@@ -1570,7 +1570,8 @@ struct Config {
     // as one (win/dx7 Device7, core/quad_batch); 0: a draw each, as the game gives them
     bool batchGround = true;
     // 2.5.20: [quality] super_light - the weakest cards' mode (core/light_mode.hpp): no effect, no AI picture, the
-    // world at half size, its textures as their colour alone, 16-bit, in a running game and given back when it ends
+    // world at half size (3.0.27-beta.72: with Direct3D 12 too, the characters whole), with Direct3D 11 its textures as
+    // their colour alone, 16-bit; in a running game and given back when it ends
     bool superLight = false;
     // 0.62: [display] ui_native - with render_scale over 100 % on Direct3D 12 (no DLSS): the world drawn larger and
     // made smaller, the interface drawn at the screen's own pixels (not drawn larger and made smaller with it)

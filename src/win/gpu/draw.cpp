@@ -179,6 +179,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         CpuTime t(cpuPartTicks[kCpuGameModels]);
         if (!drawGameModelsAlone()) return;
     }
+    // 3.0.27-beta.72 (core/small_world): the ground and the houses drawn smaller go into the picture here - the passes
+    // over them, the characters, the effects and the interface at its own pixels
+    if (!inner && (s.ui || s.blend) && !liftSmallWorld()) return;
     // 3.0.24-beta.66 (the full check 29.11, the laptop at gef_fild07 341,181: the 3D view high over the map's east edge
     // looking out - black; .65's line: 438 draws, none of the game's ground, the own ground's ring drawn, no sky):
     // none of the game's map in sight, and its ground was the one sign of a world - the sky and the haze never came,
@@ -592,8 +595,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // draw, the soft shadows and the grass at the world's first blended one, its material) - R-8Q9FJP's login screen
     // showed its background under «lights and torches»
     crumb(span);
+    const bool toSmall = !s.ui && !toWorld && !toLayer && drawnSmall();  // 3.0.27-beta.72
     bindPass(toWorld ? (toGlow ? kPassWorldGlow : kPassWorld)
-                     : toLayer ? kPassLayer : toGlow ? kPassTargetGlow : kPassTarget);
+                     : toLayer ? kPassLayer : toSmall ? kPassSmall : toGlow ? kPassTargetGlow : kPassTarget);
     worldDrawn = worldDrawn || toWorld;
     layerDrawn = layerDrawn || toLayer;
     glowDrawn = glowDrawn || (toGlow && adds);
@@ -640,8 +644,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     if ((cardModelsDraw || cardGroundDraw) && !next.hasScene) sceneOf(srv[0], srv[0], kNoSrv);  // t6 alone wanted
     Constants c{};
-    c.targetSize[0] = float(toWorld ? renderWidth : width);
-    c.targetSize[1] = float(toWorld ? renderHeight : height);
+    c.targetSize[0] = float(toWorld ? renderWidth : toSmall ? smallWidth : width);
+    c.targetSize[1] = float(toWorld ? renderHeight : toSmall ? smallHeight : height);
     if (toWorld) {
         c.jitter[0] = jitter[0];
         c.jitter[1] = jitter[1];
@@ -769,7 +773,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     } else if (c.uiMode != 0) {
         uiPixels(rec, d, c.uiPixels);
     }
-    c.scale = float(toWorld ? worldScale : scale);
+    c.scale = float(toWorld ? worldScale : toSmall ? scale * smallShare : scale);
     if (!s.ui && d.fvf == d3d7::FVF_TL2 && c.uiMode == 0 && effects.relief && effects.reliefStrength > 0) {
         c.stage1[1] |= 1u << 26;  // 0.71: the ground's relief (shaders.cpp relief())
         c.uiPixels[0] = float(std::clamp(effects.reliefStrength, 0, 200)) / 100.0f;

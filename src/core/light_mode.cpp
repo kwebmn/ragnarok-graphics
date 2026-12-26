@@ -47,6 +47,12 @@ Overrides overridesOf(const Config& c, bool onBattery, Role role) {
     return o;
 }
 
+AiSettings aiAtStart(const Config& c) {
+    AiSettings ai = c.ai;
+    if (c.superLight) ai.enabled = ai.generate = false;
+    return ai;
+}
+
 EffectSettings effectsOf(const EffectSettings& effective, const Overrides& o) {
     return o.effectsLevel >= 3 ? effective : effect_groups::atMost(effective, o.effectsLevel);
 }

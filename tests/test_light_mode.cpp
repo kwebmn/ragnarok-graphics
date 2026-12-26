@@ -42,6 +42,22 @@ TEST(light_super_light_strips_down_to_the_game) {
     CHECK(!none.torch && !none.smoothLight && !none.glow && !none.nightWindows);  // the fixes too
 }
 
+TEST(light_super_light_starts_no_ai_pictures) {  // 3.0.27-beta.72: with Direct3D 12 too
+    Config c;
+    c.ai.enabled = c.ai.generate = true;
+    c.ai.monsters = true;
+    CHECK(light::aiAtStart(c).enabled);
+    CHECK(light::aiAtStart(c).generate);
+    CHECK(light::aiAtStart(c).monsters);
+    c.superLight = true;
+    CHECK(!light::aiAtStart(c).on());
+    CHECK(light::aiAtStart(c).monsters);  // what it would work on: as the file has it
+    CHECK(c.ai.on());
+    c.superLight = false;
+    c.batterySaver = true;  // the battery's mode shows them
+    CHECK(light::aiAtStart(c).on());
+}
+
 TEST(light_battery_keeps_the_weak_set_and_the_frames) {
     Config c;
     c.batterySaver = true;

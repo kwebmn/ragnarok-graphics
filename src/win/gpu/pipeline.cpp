@@ -264,7 +264,8 @@ bool Renderer::Impl::createPipelines(std::string& error) {
                    {"weather3d_vs", "vs_5_0", &weather3dVs},      {"weather3d_ps", "ps_5_0", &weather3dPs},
                    {"model_vs", "vs_5_0", &modelVs},  // 3.0.20-beta.11: the game's still models from the card
                    {"ground_vs", "vs_5_0", &groundVs},  // 3.0.20-beta.23: the own ground from the card
-                   {"leaf_vs", "vs_5_0", &leafVs}};  // 3.0.20-beta.33: the game's models' leaves from the card
+                   {"leaf_vs", "vs_5_0", &leafVs},  // 3.0.20-beta.33: the game's models' leaves from the card
+                   {"small_lift_ps", "ps_5_0", &smallLiftPs}};  // 3.0.27-beta.72: the smaller world into the picture
     store.sink = startSink;  // 0.40
     store.context = startContext;
     store.total = 6 + int(sizeof effects / sizeof effects[0]);  // the six below and the effects'

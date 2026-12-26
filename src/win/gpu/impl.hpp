@@ -164,15 +164,17 @@ constexpr UINT kRtvGrassRoots = kRtvAoDepth + 1;  // 3.0.20-beta.47: the 3D view
 constexpr UINT kRtvGrassRootsNow = kRtvGrassRoots + 1;  // 3.0.24-beta.110: the frame's own roots, before they are held
 constexpr UINT kRtvGrassNearest = kRtvGrassRootsNow + 1;  // 3.0.24-beta.124: the nearest blade a pixel shows
 constexpr UINT kRtvWaterSky = kRtvGrassNearest + 1;  // 3.0.24-beta.129: the sky the water reflects
-constexpr UINT kRtvCount = kRtvWaterSky + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvSmall = kRtvWaterSky + 1;  // 3.0.27-beta.72: the ground and the houses drawn smaller
+constexpr UINT kRtvCount = kRtvSmall + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvMirror = 3;  // 1.16: the mirrored world's depth
+constexpr UINT kDsvSmall = 2;   // 3.0.27-beta.72: the smaller world's
 constexpr UINT kDsvShadow = 4;  // 3.0.16-beta.16: the torches' and lamps' shadows' atlas (torch_shadows.cpp)
 constexpr UINT kDsvSun = 5;     // 3.0.20-beta.50: the 3D view's real shadows' map (sun_shadows.cpp)
 
 // What the open command list draws into (bindPass); the glow's passes add its target as the second one (0.18).
-enum Pass { kPassNone = 0, kPassTarget, kPassWorld, kPassLayer, kPassTargetGlow, kPassWorldGlow };
+enum Pass { kPassNone = 0, kPassTarget, kPassWorld, kPassLayer, kPassTargetGlow, kPassWorldGlow, kPassSmall };
 
 constexpr UINT kRootConstants = 0;
 constexpr UINT kRootTextures = 1;
@@ -1158,6 +1160,28 @@ struct Renderer::Impl {
     bool makeRoom(const StageSetup& s0, const StageSetup& s1, int aniso, UINT descriptors = 2, float bias = 0.0f,
                   bool fromDraw = false);
     // 0.19, kRootScene; 3.0.20-beta.11: t6 - the game's still models' faces for model_vs (t2 when none)
+    // 3.0.27-beta.72 (small_world.cpp; core/small_world): the map's ground and houses drawn at a share of the picture's
+    // size and laid into it with their depth before the world's first blended draw
+    double worldShare = 1.0;   // the share asked for (Renderer::setWorldScale); 1: whole
+    bool smallMay = false;     // this picture's ground and houses may go there: cleared whole, none drawn yet
+    bool smallOpen = false;    // they go there now
+    double smallShare = 1.0;   // the share of the picture being drawn
+    int smallWidth = 0, smallHeight = 0;  // the pictures' size; without pictures: could not be made at it
+    float smallClear[4] = {0.0f, 0.0f, 0.0f, 1.0f}, smallClearZ = 1.0f;  // the game's own clear
+    ID3D12Resource* smallWorld = nullptr;
+    ID3D12Resource* smallDepth = nullptr;
+    D3D12_RESOURCE_STATES smallState = D3D12_RESOURCE_STATE_COMMON, smallDepthState = D3D12_RESOURCE_STATE_COMMON;
+    UINT smallSrv = kNoSrv, smallDepthSrv = kNoSrv;
+    ID3DBlob* smallLiftPs = nullptr;
+    ID3D12PipelineState* smallLiftPipeline = nullptr;
+    D3D12_VIEWPORT smallViewport{};
+    D3D12_RECT smallScissor{};
+    void noteSmallWorld(const ClearCmd& c);
+    void placeSmallViewport();
+    bool ensureSmallWorld();
+    bool drawnSmall();
+    bool liftSmallWorld();
+    void releaseSmallWorld();
     D3D12_GPU_DESCRIPTOR_HANDLE sceneTable(UINT t2, UINT t3, UINT t4, UINT t5 = kNoSrv, UINT t6 = kNoSrv);
     // 3.0.5-beta.3: `keyOut` - the pipeline's key (the state's own draw shader is chosen by it, variantPipeline)
     ID3D12PipelineState* pipelineFor(const DrawSetup& s, uint32_t fvf, bool coverage, bool toLayer = false,
@@ -1553,6 +1577,7 @@ struct Renderer::Impl {
         // off for 10 s (the switch) - its textures and the map's own ground let go; for less (Pause, to compare) kept
         // 3.0.22-beta.30 (the owner's video session: the sky black a moment after Pause): Pause's however long
         // 3.0.23-beta.6 (R-NCQWGU: the walls alone dropped each picture and made again of pictures let go - grey, 0
+        smallMay = smallOpen = false;  // 3.0.27-beta.72
         // of 4 textures): kept while the 3D view wants the room walls; let go 10 s after, read again at its return
         // 3.0.24-beta.62: and while the near ring alone is wanted (the 3D view outdoors) - the map's pictures went up
         // once; its reads stop 10 s after it is not
