@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.83 — what's new · 2026-12-26
+
+- Words and numbers in the windows stand on one line: «Total», «Your zeny» and «Weight after buying» in the shops, the pet's fullness and closeness, the name at the top of the party's window, the free points in «Status». The words used to stand lower or higher than their numbers.
+- The words you type stand in the middle of the field, not pressed to its top: the chat macros (Alt+M), a new chat room (Alt+C), how many pieces to move, the name and the prices of your own shop, an answer to an NPC. The fields and the windows with them are lower now.
+- A word goes with its number: «1 lot», «1 cell away», «1 more point» instead of «1 lots» and «1 cells away» - in the market's prices, the monsters' cards, the plan of stats, the skills, the guild and the reference.
+
 # uaRO Graphics 3.0.27-beta.82 — what's new · 2026-12-26
 
 - Windows stand by their own size: the command list (Alt+Y), the chat macros (Alt+M), a new chat room (Alt+C), opening a shop and another player's shop are in the middle of the screen. They used to stand to the right of it.
