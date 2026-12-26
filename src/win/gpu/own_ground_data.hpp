@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/ground_cells.hpp"
+#include "core/own_models.hpp"
 #include "core/sprite_file.hpp"
 #include "core/sun_shadows.hpp"
 #include "core/terrain.hpp"
@@ -106,6 +107,7 @@ struct OwnGround {
     // 3.0.4-beta.14 (the user chose «Дома и деревья вдали»): the map's models placed (core/own_models.hpp), their
     // textures (the magenta keyed away, as the game does), the way to the map's light (file places, up along -y)
     terrain::Mesh models;
+    own_models::Middles modelMiddles;  // 3.0.27-beta.73: for the renderer's Learning
     std::vector<Picture> modelTextures;
     float toLight[3] = {0.0f, -1.0f, 0.0f};
     float lightAmbient[3] = {1.0f, 1.0f, 1.0f}, lightDiffuse[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.69: by its file

@@ -3753,6 +3753,11 @@ void MapWorld::loop() {
             pitwalls::raise(own->outskirts, tall);
             LOG_INFO("own ground: %s - its pits' walls %.0f high (the ceiling's)", name.c_str(), double(tall));
         }
+        if (own) try {
+            own->modelMiddles = own_models::Middles(own->models);  // 3.0.27-beta.73: here, where there is time
+        } catch (const std::bad_alloc&) {
+            LOG_INFO("own ground: %s - no room for its models' middles: the game's colours not learnt", name.c_str());
+        }
         auto read = std::make_unique<Read>();
         read->name = name;
         read->ahead = ahead;

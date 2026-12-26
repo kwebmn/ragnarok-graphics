@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -85,9 +86,10 @@ TEST(own_models_learn_the_game_s_colours) {
     std::vector<std::string> textures;
     const terrain::Mesh m = own_models::place({at}, {&wall}, 200, 200, 10.0f, textures);
     const float toLight[3] = {0.0f, -1.0f, 0.0f};  // straight above
+    const own_models::Middles middles(m);
     own_models::Learning l;
     const float ambient[3] = {0.3f, 0.3f, 0.3f}, diffuse[3] = {1.0f, 1.0f, 1.0f};
-    l.reset(m, toLight, ambient, diffuse);
+    l.reset(m, middles, toLight, ambient, diffuse);
     CHECK(m.vertices.size() == 4 && m.indices.size() == 6);
     if (m.vertices.size() != 4 || m.indices.size() != 6) return;
     // the game's first triangle of the wall, as it reached the screen and back (a hair off)
@@ -138,15 +140,16 @@ TEST(own_models_in_the_maps_light_before_the_games_first) {
     if (m.vertices.size() != 4) return;
     const float* n = m.vertices[0].normal;
     const float ambient[3] = {0.2f, 0.4f, 0.6f}, diffuse[3] = {0.4f, 0.2f, 1.0f};  // red, green, blue
+    const own_models::Middles middles(m);
     own_models::Learning l;
     // the light straight on its face: what is round it and the whole of the light, a channel each (blue past white)
     const float on[3] = {n[0], n[1], n[2]};
-    l.reset(m, on, ambient, diffuse);
+    l.reset(m, middles, on, ambient, diffuse);
     l.fit();
     CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
     // from behind: what is round it alone
     const float behind[3] = {-n[0], -n[1], -n[2]};
-    l.reset(m, behind, ambient, diffuse);
+    l.reset(m, middles, behind, ambient, diffuse);
     l.fit();
     CHECK_EQ(l.colourOf(0), 0xFF336699u);
     // the game's first models seen: as it lights them, whatever the map's file says - here from under them, and those
@@ -155,19 +158,92 @@ TEST(own_models_in_the_maps_light_before_the_games_first) {
     const float seen[3][3][3] = {
         {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}}, {{0, 0, 0}, {0, 0, 10}, {10, 0, 0}}, {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}}};
     const uint32_t dark[3] = {0xC0202020u, 0xC0202020u, 0xC0202020u}, lit[3] = {0x80E0E0E0u, 0x80E0E0E0u, 0x80E0E0E0u};
-    l.reset(m, up, ambient, diffuse);
+    l.reset(m, middles, up, ambient, diffuse);
     CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
     l.fit();
     CHECK_EQ(l.colourOf(0), 0xC0202020u);
     // another map: its own light again, nothing of the last one's kept
-    l.reset(m, behind, ambient, diffuse);
+    l.reset(m, middles, behind, ambient, diffuse);
     l.fit();
     CHECK_EQ(l.colourOf(0), 0xFF336699u);
-    l.reset(m, up, ambient, diffuse);
+    l.reset(m, middles, up, ambient, diffuse);
     CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
     l.fit();
-    l.reset(m, on, ambient, diffuse);
+    l.reset(m, middles, on, ambient, diffuse);
     CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
+}
+
+// 3.0.27-beta.73 (F176): a map's 200 thousand triangles are found by one table made at its change - each of a great
+// many, of two on one place the first, none of the map before's
+TEST(own_models_find_each_of_a_great_many) {
+    const auto some = [](int count, float from) {  // each its own corners, 3 units from the next one
+        terrain::Mesh m;
+        for (int k = 0; k < count; ++k)
+            for (int c = 0; c < 3; ++c) {
+                terrain::Vertex v{};
+                v.pos[0] = from + float(k % 80) * 3.0f + (c == 1 ? 1.0f : 0.0f);
+                v.pos[1] = -float(k / 80 % 20) * 3.0f;
+                v.pos[2] = float(k / 1600) * 3.0f - from + (c == 2 ? 1.0f : 0.0f);
+                m.vertices.push_back(v);
+                m.indices.push_back(uint32_t(m.vertices.size() - 1));
+            }
+        return m;
+    };
+    const auto batch = [](terrain::Mesh& m) {  // two of them: the triangles' corners are counted from their batch's
+        terrain::Batch b{};
+        b.vertexCount = b.indexCount = uint32_t(m.vertices.size() / 6 * 3);
+        m.batches.push_back(b);
+        b.firstVertex = b.firstIndex = b.vertexCount;
+        b.vertexCount = b.indexCount = uint32_t(m.vertices.size()) - b.firstVertex;
+        for (uint32_t i = b.firstIndex; i < m.indices.size(); ++i) m.indices[i] -= b.firstVertex;
+        m.batches.push_back(b);
+    };
+    const auto noted = [](own_models::Learning& l, const terrain::Mesh& m, uint32_t k, uint32_t colour) {
+        float corners[3][3];
+        for (int c = 0; c < 3; ++c) std::copy(m.vertices[k * 3 + c].pos, m.vertices[k * 3 + c].pos + 3, corners[c]);
+        const uint32_t colours[3] = {colour, colour, colour};
+        return l.note(corners, colours);
+    };
+    constexpr uint32_t kMany = 9000;
+    terrain::Mesh first = some(int(kMany), -700.0f), second = some(512, 100000.0f);
+    // the last thousand over again where the first ones lie
+    for (uint32_t v = 0; v < 3000; ++v) first.vertices[(kMany - 1000) * 3 + v] = first.vertices[v];
+    batch(first), batch(second);
+    const float up[3] = {0, -1, 0}, light[3] = {1, 1, 1};
+    const own_models::Middles middles(first), after(second);
+    own_models::Learning l;
+    l.reset(first, middles, up, light, light);
+    uint32_t found = 0, right = 0;
+    for (uint32_t k = 0; k < kMany - 1000; ++k) found += noted(l, first, k, 0xFF000000u + k) ? 1u : 0u;
+    for (uint32_t k = 0; k < kMany - 1000; ++k) right += l.colourOf(k * 3 + 2) == 0xFF000000u + k ? 1u : 0u;
+    CHECK_EQ(found, kMany - 1000);
+    CHECK_EQ(right, kMany - 1000);
+    CHECK(l.colourOf((kMany - 1000) * 3) != 0xFF000000u);  // the second one there learns nothing
+    CHECK(!noted(l, second, 7, 0xFF112233u));              // the next map's: not here yet
+    l.reset(second, after, up, light, light);
+    CHECK(l.colourOf(3 * 3) != 0xFF000003u);  // learnt on the map before
+    CHECK(noted(l, second, 7, 0xFF112233u) && l.colourOf(7 * 3) == 0xFF112233u);
+    CHECK(!noted(l, first, 7, 0xFF445566u));
+    const terrain::Mesh none;  // a map of no models of ours
+    const own_models::Middles empty;
+    l.reset(none, empty, up, light, light);
+    CHECK(!noted(l, second, 7, 0xFF112233u) && l.seen() == 1 && l.matched() == 0);
+    // small tables of many sizes: a row of taken places goes on from the table's last at its first
+    uint32_t wrong = 0;
+    for (int count = 1; count <= 128; ++count) {
+        terrain::Mesh m = some(count, float(count) * 37.0f);
+        batch(m);
+        const own_models::Middles its(m);
+        l.reset(m, its, up, light, light);
+        for (uint32_t k = 0; k < uint32_t(count); ++k) wrong += noted(l, m, k, 0xFF000001u + k) ? 0u : 1u;
+        for (uint32_t k = 0; k < uint32_t(count); ++k) wrong += l.colourOf(k * 3) == 0xFF000001u + k ? 0u : 1u;
+        wrong += noted(l, second, 7, 0xFF112233u) ? 1u : 0u;
+    }
+    CHECK_EQ(wrong, 0u);
+    second.indices[10] = 0x10000000u;  // no such corner: that triangle alone is left out
+    const own_models::Middles damaged(second);
+    l.reset(second, damaged, up, light, light);
+    CHECK(!noted(l, second, 3, 0xFF112233u) && noted(l, second, 4, 0xFF112233u));
 }
 
 TEST(own_models_note_the_game_s_triangles_in_turn) {

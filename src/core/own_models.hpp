@@ -1,7 +1,6 @@
 #pragma once
 #include <cstdint>
 #include <string>
-#include <unordered_map>
 #include <vector>
 
 #include "core/rsm.hpp"
@@ -50,6 +49,28 @@ struct NotingTurn {
 uint32_t packShade(const float tint[3]);
 uint32_t shaded(uint32_t colour, uint32_t shade);
 
+// 3.0.27-beta.73 (F176): a map's model triangles by their middles (quarter units), for Learning to find the game's
+// among them - a power of two of places, half of them free at the least, the next one tried where another's middle is.
+// Made by the maps' reader: a std::unordered_map of them, one for each new map, took the renderer's thread 24-41 ms
+// (51 and 82 ms with the rest of the new world taken over, TestHD 26.12)
+class Middles {
+public:
+    struct Triangle {
+        uint32_t v[3];  // the mesh's vertices
+    };
+    Middles() = default;  // of no triangles
+    explicit Middles(const terrain::Mesh& models);
+    const Triangle* at(int x, int y, int z) const;  // the first of the mesh's with its middle there; null: none
+
+private:
+    static constexpr uint32_t kFree = 0xFFFFFFFFu;
+    size_t placeOf(uint64_t key) const;  // its own, or the free one it would take
+    std::vector<Triangle> triangles_;
+    std::vector<uint64_t> keys_ = std::vector<uint64_t>(2);
+    std::vector<uint32_t> taken_ = std::vector<uint32_t>(2, kFree);  // by a triangle of the above
+    int shift_ = 63;  // 64 less the power
+};
+
 // The game's colours of its models, learnt from its own draws of them near (the own ground's way, own_ground::Shading):
 // a triangle of the game's where one of ours lies (its middle, then each corner within 0.3) gives our corners its
 // colours - and tells that ours stand where the game's do; the rest lit as the game lights those it drew, a line
@@ -59,8 +80,9 @@ class Learning {
 public:
     // a map's own models (place()), the way to its light (file places, up along -y) and its light by its file (red,
     // green, blue): what is round everything, what falls on a face turned to it - a model's colour until the game has
-    // drawn one of its own there (3.0.27-beta.69: all white before); kept: the mesh outlives this
-    void reset(const terrain::Mesh& models, const float toLight[3], const float ambient[3], const float diffuse[3]);
+    // drawn one of its own there (3.0.27-beta.69: all white before); kept: the mesh and its middles outlive this
+    void reset(const terrain::Mesh& models, const Middles& middles, const float toLight[3], const float ambient[3],
+               const float diffuse[3]);
     // a triangle of the game's models: its corners in the file's places and their colours; true: one of ours
     bool note(const float corners[3][3], const uint32_t colours[3]);
     void fit();  // the line through the colours noted so far
@@ -70,15 +92,10 @@ public:
     size_t changes() const { return changes_; }  // 3.0.4-beta.20: the vertices' colours learnt anew so far
 
 private:
-    static uint64_t keyOf(int x, int y, int z);
     const terrain::Mesh* mesh_ = nullptr;
+    const Middles* middles_ = nullptr;
     float toLight_[3] = {0, -1, 0};
-    struct Triangle {
-        uint32_t v[3];
-    };
-    std::vector<Triangle> triangles_;
-    std::unordered_map<uint64_t, uint32_t> middles_;  // a triangle's middle (quarter units) -> the triangle
-    std::vector<uint32_t> learnt_;                    // each vertex's colour from the game, 0 none
+    std::vector<uint32_t> learnt_;  // each vertex's colour from the game, 0 none
     double sums_[2][4][5] = {};                       // by side, channel: n, sx, sxx, sc, sxc
     float a_[4] = {255, 255, 255, 255}, b_[4] = {0, 0, 0, 0};
     float side_ = 1.0f;
