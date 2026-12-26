@@ -30,6 +30,7 @@
 #include "core/mcp.hpp"
 #include "core/next_map.hpp"
 #include "core/overlay_line.hpp"
+#include "core/parts_turn.hpp"
 #include "core/pixel.hpp"
 #include "core/scale.hpp"
 #include "core/throttle.hpp"
@@ -210,6 +211,14 @@ private:
     SeveralWindows severalWindows_;  // 3.0.3-beta.2: the name in the title, each character's window at its place
     WindowSwitch windowSwitch_;      // 3.0.3-beta.6: the windows' list the games share, the keys that switch them
     panel::FrameSlot panelSlot_;     // 3.0.3-beta.12: the panel into the game's scene at its EndScene, once a frame
+    // 3.0.27-beta.79 (F189, core/parts_turn): the interface's parts are drawn as laid out at the last present - not
+    // over a map's loading picture (its bar alone, laid out for that very picture) nor over another place's first one
+    partsturn::Turn partsTurn_;
+    double partsK_ = 0.0;  // the last present's: the target's pixels a game's one, the target's size
+    int partsW_ = 0, partsH_ = 0;
+    uitheme::Look interfaceLook() const;
+    partsturn::Where whereNow() const;
+    bool drawOwnParts();  // those of a picture that takes not all of them, drawn; false: it takes all
     void behind();                   // 3.0.3-beta.12: behind another window, by the clock - what the presents did
     ULONGLONG windowsAt_ = 0;  // 3.0.3-beta.7: checked by the clock (a light window draws 10 frames a second)
     bool checkingWindows_ = false;  // 3.0.3-beta.4: a present from the game's WM_MOVE handler meanwhile skips it
