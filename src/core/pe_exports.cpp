@@ -13,15 +13,18 @@ bool get(const Read& read, uint32_t rva, T& out) {
     return read(rva, &out, sizeof out);
 }
 
-// The optional header's place and its size, and the sections' count (IMAGE_NT_HEADERS32); false when not a PE32
-bool headers(const Read& read, uint32_t& optional, uint16_t& optionalSize, uint16_t& sections) {
+// The optional header's place and its size, and the sections' count (IMAGE_NT_HEADERS32); false when not a PE32.
+// `wide` asked for (3.0.27-beta.71): a 64-bit image (PE32+) taken too, told by it
+bool headers(const Read& read, uint32_t& optional, uint16_t& optionalSize, uint16_t& sections, bool* wide = nullptr) {
     uint16_t mz = 0, magic = 0;
     uint32_t at = 0, signature = 0;
     if (!get(read, 0, mz) || mz != 0x5A4D || !get(read, 0x3C, at) || !get(read, at, signature) ||
         signature != 0x4550 || !get(read, at + 6, sections) || !get(read, at + 20, optionalSize))
         return false;
     optional = at + 24;
-    return get(read, optional, magic) && magic == 0x10B;
+    if (!get(read, optional, magic)) return false;
+    if (wide) *wide = magic == 0x20B;
+    return magic == 0x10B || (wide && *wide);
 }
 
 }  // namespace
@@ -30,8 +33,11 @@ std::vector<Export> exportsOf(const Read& read) {
     std::vector<Export> out;
     uint32_t optional = 0, count = 0, dir = 0, dirSize = 0;
     uint16_t optionalSize = 0, sections = 0;
-    if (!headers(read, optional, optionalSize, sections) || !get(read, optional + 92, count) || count < 1 ||
-        !get(read, optional + 96, dir) || !get(read, optional + 100, dirSize) || !dir)
+    bool wide = false;
+    if (!headers(read, optional, optionalSize, sections, &wide)) return out;
+    const uint32_t directories = optional + (wide ? 108 : 92);  // a PE32+'s places of 8 bytes push them 16 on
+    if (!get(read, directories, count) || count < 1 || !get(read, directories + 4, dir) ||
+        !get(read, directories + 8, dirSize) || !dir)
         return out;
     uint32_t functions = 0, names = 0, places = 0, nameList = 0, ordinals = 0;
     if (!get(read, dir + 20, functions) || !get(read, dir + 24, names) || !get(read, dir + 28, places) ||

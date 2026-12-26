@@ -9,7 +9,7 @@ namespace uagfx::pe {
 
 // 3.0.2-beta.12 (a map's loading measured): a loaded module's named functions, so that the profile says which of
 // Windows' functions the game's thread was in ("Sleep", "ReadFile") - read from the module's image in memory, 32-bit
-// (the game's modules).
+// (the game's modules); 3.0.27-beta.71: the functions of a 64-bit one too (the 64-bit renderer's own).
 using Read = std::function<bool(uint32_t rva, void* out, size_t size)>;  // false past the image or not mapped
 
 struct Export {
@@ -18,7 +18,7 @@ struct Export {
 };
 
 // Its named functions in the order of their places (forwarders to other modules left out); empty when it has none
-// or its headers are not a 32-bit PE's.
+// or its headers are not a PE's.
 std::vector<Export> exportsOf(const Read& read);
 // The function a place is in: the nearest at or before it; nullptr before the first.
 const Export* exportAt(const std::vector<Export>& sorted, uint32_t rva);

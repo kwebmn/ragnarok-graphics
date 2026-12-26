@@ -30,6 +30,7 @@
 #include "host/faults.hpp"
 #include "host/gpu_priority.hpp"
 #include "host/hang_watch.hpp"
+#include "host/start_looks.hpp"
 #include "host/streamline.hpp"
 #include "win/bridge/channel.hpp"
 #include "win/bridge/serve.hpp"
@@ -195,8 +196,10 @@ DWORD WINAPI startDlssLate(void* context) {
     // texture's creation at a map's start): its steps told in the log, and to the hang watch for its lines
     const ULONGLONG began = GetTickCount64();
     host::hangwatch::sideStep("Streamline's own start (slInit)");
+    host::startlooks::begin();  // 3.0.27-beta.71 (F174)
     bool ok = late->dlss->init(late->folder, late->logs, late->mode, 0, true, why);
     const ULONGLONG started = GetTickCount64();
+    host::startlooks::told("Streamline's own start");
     if (ok) {
         LOG_INFO("DLSS: Streamline started in the background in %.1f s; the device given to it now",
                  double(started - began) / 1000.0);
@@ -204,7 +207,9 @@ DWORD WINAPI startDlssLate(void* context) {
         ok = late->dlss->attach(late->device, why);
         LOG_INFO("DLSS: Streamline %s the device in %.1f s", ok ? "took" : "did not take",
                  double(GetTickCount64() - started) / 1000.0);
+        host::startlooks::told("the device given to Streamline");
     }
+    host::startlooks::end();
     host::hangwatch::sideStep(nullptr);
     late->why = why;
     late->state.store(ok ? 1 : 2, std::memory_order_release);
