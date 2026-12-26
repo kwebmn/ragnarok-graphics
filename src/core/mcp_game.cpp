@@ -128,6 +128,19 @@ json::Value settings(const Config& c, const std::string& prefix, settings::Lang 
         if (!skip.empty()) x.set("skip", skip);
         out.push(x);
     }
+    // 3.0.27-beta.84: the words' language - no row of the catalogue, the login window's strip changes it
+    if (const std::string key = "utility.language"; key.compare(0, prefix.size(), prefix) == 0) {
+        json::Value x = json::Value::object(), values = json::Value::array();
+        for (const char* t : {"auto", "en", "uk", "ru"}) values.push(std::string(t));
+        x.set("key", key);
+        x.set("value", c.language.empty() ? "auto" : c.language);
+        x.set("kind", "choice");
+        x.set("values", values);
+        x.set("label", "The language of the windows' words (the login window's strip)");
+        x.set("live", appliesNow(key));
+        x.set("skip", checkprobe::skipReason(key));
+        out.push(x);
+    }
     return out;
 }
 
