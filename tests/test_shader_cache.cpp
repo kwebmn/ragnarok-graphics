@@ -71,19 +71,32 @@ TEST(shader_cache_uses_nothing_of_a_damaged_file) {
 
 TEST(shader_cache_believes_no_count_its_shaders_do_not_bear_out) {
     // a whole file whose count tells more shaders than there is room for, or fewer than there are: nothing of it
-    const auto sealed = [](std::vector<uint8_t> f, uint8_t count, uint8_t high) {
-        f[8] = count;
-        f[11] = high;
+    const auto summed = [](std::vector<uint8_t> f) {
         uint64_t h = 0xcbf29ce484222325ull;  // the file's own sum at its end
         for (size_t i = 0; i + 8 < f.size(); ++i) h = (h ^ f[i]) * 0x100000001b3ull;
         for (int i = 0; i < 8; ++i) f[f.size() - 8 + size_t(i)] = uint8_t(h >> (8 * i));
         return f;
+    };
+    const auto sealed = [&](std::vector<uint8_t> f, uint8_t count, uint8_t high) {
+        f[8] = count;
+        f[11] = high;
+        return summed(std::move(f));
     };
     const std::vector<uint8_t> file = shader_cache::pack(twoShaders());
     CHECK(same(shader_cache::unpack(sealed(file, 2, 0)), twoShaders()));
     CHECK(shader_cache::unpack(sealed(file, 1, 0)).empty());
     CHECK(shader_cache::unpack(sealed(file, 3, 0)).empty());
     CHECK(shader_cache::unpack(sealed(file, 2, 0xff)).empty());  // no memory asked for four thousand million
+    // whole in itself, but the versions' before .77: their files have no keys of the shaders
+    std::vector<uint8_t> older = file;
+    older[4] = 1;
+    CHECK(shader_cache::unpack(summed(older)).empty());
+    // whole in itself, and its last shader's code goes on past the file's end
+    std::vector<uint8_t> endless = file;
+    const size_t length = endless.size() - 8 - twoShaders()[1].code.size() - 4;
+    CHECK_EQ(int(endless[length]), 3);
+    endless[length + 1] = 0x40;
+    CHECK(shader_cache::unpack(summed(endless)).empty());
 }
 
 // 3.0.27-beta.77 (F182): the draw shaders made for one state of the game's draws were lost at every update that
@@ -114,6 +127,9 @@ TEST(shader_cache_a_states_key_follows_its_draw_shader_not_the_whole_text) {
     moreOther.replace(moreOther.find("a() { return 1"), 14, "a() { return 2");
     CHECK(shader_cache::keyOfState(base, more) != key);
     CHECK(shader_cache::keyOfState(base, moreOther) != shader_cache::keyOfState(base, more));
+    std::string morePut = more;  // its first place changed, the second as it was
+    morePut.replace(morePut.find("UAGFX_FOG"), 9, "UAGFX_KEY");
+    CHECK(shader_cache::keyOfState(base, morePut) != shader_cache::keyOfState(base, more));
     CHECK(shader_cache::keyOfState(base, "#ifdef UAGFX_FIXED with no end") != 0);
     CHECK_EQ(shader_cache::keyOfState({}, source), uint64_t(0));  // its draw shader did not compile: none
 }
