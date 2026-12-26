@@ -12,6 +12,7 @@
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
 #include "core/states.hpp"
+#include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
@@ -24,7 +25,6 @@
 
 namespace uagfx::win {
 namespace {
-
 
 std::wstring levelsOf(const gamewindows::Window& w) {
     if (w.baseLevel <= 0) return L"";
@@ -50,7 +50,8 @@ void WindowPanel::update(const std::vector<gamewindows::Window>& all, uint32_t s
     marks_.clear();
     for (const gamewindows::Window& w : all_)
         marks_.push_back(w.pid == self_ ? gamewindows::Marks{} : gamewindows::marks(w, now));
-    std::string data;  // what the cards say: drawn again only when it changes
+    // what the cards say: drawn again only when it changes - 3.0.27-beta.85 (F207): or our words' language, the look
+    std::string data = std::to_string(uistyle::generation()) + ';';
     for (size_t i = 0; i < all_.size(); ++i) {
         const gamewindows::Window& w = all_[i];
         const gamewindows::Marks& m = marks_[i];
