@@ -65,8 +65,9 @@ const std::vector<Tool>& table() {
     static const std::vector<Tool> kTools = {
         {"state",
          "Where the character is and what the client shows now: the map, the character's cell (x, y on the map's "
-         "grid), the camera (the 3D view's mode, its yaw and pitch), Pause (the old client to compare), the photo "
-         "mode, the time of day the picture uses, the game's window (its size, its frame, in front or not).",
+         "grid), the camera (the 3D view's mode, its yaw and pitch; from above the game's own yaw and distance), Pause "
+         "(the old client to compare), the photo mode, the time of day the picture uses, the game's window (its size, "
+         "its frame, in front or not).",
          R"({"type":"object","properties":{}})"},
         {"screenshot",
          "The frame as the player sees it now, as a JPEG (1280 pixels wide unless `width` says, 320-1920; `crop` "
@@ -96,9 +97,11 @@ const std::vector<Tool>& table() {
          R"("y":{"type":"integer","minimum":0,"maximum":1023}},"required":["x","y"]})"},
         {"view",
          "The camera: `mode` off (the game's own, from above), behind (the 3D view over the shoulder) or first (from "
-         "the eyes); in the 3D view `yaw` (degrees, where it looks) and `pitch` (degrees, up positive, -89..89).",
+         "the eyes); in the 3D view `yaw` (degrees, where it looks) and `pitch` (degrees, up positive, -89..89); from "
+         "above `yaw` and `distance` (the game's own zoom: 300 at its start, 1400 the farthest).",
          R"({"type":"object","properties":{"mode":{"type":"string","enum":["off","behind","first"]},)"
-         R"("yaw":{"type":"number"},"pitch":{"type":"number","minimum":-89,"maximum":89}}})"},
+         R"("yaw":{"type":"number"},"pitch":{"type":"number","minimum":-89,"maximum":89},)"
+         R"("distance":{"type":"number","minimum":50,"maximum":1400}}})"},
         {"pause",
          "The old client to compare with, as Pause or Scroll Lock: on - every improvement off (the game's own "
          "picture and windows; the 3D view held), off - all of it back as it was.",
@@ -571,7 +574,8 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
     } else if (tool == "walk") {
         if (!wholeIn(args["x"], 0, 1023) || !wholeIn(args["y"], 0, 1023)) return "x and y: whole numbers, 0-1023";
     } else if (tool == "view") {
-        if (!args.has("mode") && !args.has("yaw") && !args.has("pitch")) return "mode, yaw or pitch - at least one";
+        if (!args.has("mode") && !args.has("yaw") && !args.has("pitch") && !args.has("distance"))
+            return "mode, yaw, pitch or distance - at least one";
         if (args.has("mode")) {
             const std::string m = args["mode"].asString();
             if (m != "off" && m != "behind" && m != "first") return "mode: off, behind or first";
@@ -581,6 +585,10 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         if (args.has("pitch") && (args["pitch"].type() != json::Value::Number || !(args["pitch"].asNumber() >= -89.0) ||
                                   !(args["pitch"].asNumber() <= 89.0)))
             return "pitch: degrees, -89..89";
+        const json::Value& d = args["distance"];  // 3.0.27-beta.77: the game's own camera, from above
+        if (args.has("distance") &&
+            (d.type() != json::Value::Number || !(d.asNumber() >= 50.0) || !(d.asNumber() <= 1400.0)))
+            return "distance: 50-1400";
     } else if (tool == "settings") {  // 3.0.24-beta.34
         const std::string p = args["prefix"].asString();
         static const std::regex word("^[a-z0-9_.]{0,40}$");
