@@ -36,7 +36,8 @@ class Reads {
     // (true - the thread drops what it has made; an ask told a moment later starts anew)
     bool leave();
     Given done(uint32_t& serial);  // done: whose it is, and the number of the ask it answers
-    // a wish the thread looks at there, told now: is the map `name` read with it all the same
+    // a wish the thread looks at there, told now: is the map `name` read with it all the same. 3.0.27-beta.71 (F177):
+    // the read ahead taken over by an ask - any wish: those it was made with, foretold, are looked at when it is taken
     bool inTime(const std::string& name, Look at) const;
 
   private:
@@ -45,6 +46,7 @@ class Reads {
     std::string wanted_, reading_, nextName_;
     bool asked_ = false, busy_ = false;
     bool ahead_ = false, given_ = false;  // busy_ with the expected one; expected no more
+    bool foretold_ = false;               // begun as the expected one, whoever it is for by now
     Next next_ = Next::None;
     Look looked_ = Look::None;
     uint32_t serial_ = 0, readingSerial_ = 0;
