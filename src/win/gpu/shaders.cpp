@@ -4332,6 +4332,10 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     // held height, of where the eye had been when the root was last seen
     float h = tall * 0.8 * (0.85 + 0.3 * own) * (1.0 + 0.35 * min(need, float(rings - 1u)));
     if (h < 0.05) return o;
+    // 3.0.27-beta.80 (F194): the first two cards of a clump with flowers bear heads (core grass3d kFlowerCards), wide
+    // enough that they stay round (flowerWidthAt)
+    bool blooms = flower && card < 2u;
+    if (blooms) wide = max(wide, h * 0.6);
     // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the field's thinning far off (the
     // roots' presence by their level, meadow_roots_ps's growKeep), the reach's end (taper) and the third card's going
     // (thirdOf) by the cards' coverage - the tufts came in growing out of the ground as one walked up to them
@@ -4378,7 +4382,7 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     o.colour = rc * (0.95 + 0.10 * own) * (0.9 + 0.2 * hue);
     o.tip = upOf;
     o.fade = coming * close;
-    if (flower && card == 0u)  // a clump with flowers: its first card's heads (the picture's R) in the map's colours
+    if (blooms)  // the heads (the picture's R) in the map's colours
         o.head = float4(flowerColour(hash12(cell + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * rc.g), 1.0);
     float2 px = float2(v.x / v.z * f0 + cx, v.y / v.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
     o.pos = float4(px.x * 2.0 / targetSize.x - 1.0, 1.0 - px.y * 2.0 / targetSize.y, 0.5, 1.0);
@@ -4387,9 +4391,12 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
 }
 
 float4 meadow_ps(BladeOut i) : SV_Target {
-    // 3.0.24-beta.111 (way Б): the cards' picture (core grass_card; t1, s1 a linear sampler with mips) - R a flower's
-    // head, G the blades' shade (dark at their roots, light to their tips), A their coverage - by the root's colour
+    // 3.0.24-beta.111 (way Б): the cards' picture (core grass_card; t1, s1 a linear sampler with mips) - G the blades'
+    // shade (dark at their roots, light to their tips), A their coverage - by the root's colour. 3.0.27-beta.80 (F194):
+    // over them, on a card that bears flowers, the heads - R their coverage, B their hearts'
     float4 card = tex1.Sample(samp1, i.uv);
+    float heads = card.r * i.head.a;
+    float covered = heads + card.a * (1.0 - heads);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
     // 3.0.24-beta.128 (the owner: «мигает именно по поверхности»): fading into the surface behind it over 0.8 (core
@@ -4397,13 +4404,16 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     // rock ran over the pixels as the camera moved
     float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);
     if (soft <= 0.0) discard;  // something nearer in front of it
-    float a = card.a * i.fade * soft;
+    float a = covered * i.fade * soft;
     if (a < 0.02) discard;
     // 3.0.24-beta.124: only the nearest blade laid where one covers the pixel (meadow_near_ps's, t5; holeZ 1 while it
     // is there) - the cards' overlaps no longer by the order they are drawn in
     if (holeZ > 0.5 && i.viewZ > mirrorTex.Load(int3(int2(i.pos.xy), 0)).r + 0.05) discard;
     float3 c = i.colour * (0.25 + 0.95 * card.g) * (0.94 + 0.10 * i.tip);
-    if (i.head.a > 0.0 && card.r > 0.5) c = i.head.rgb;
+    if (heads > 0.0) {  // by how much of the pixel each has: far off the flowers melt into the grass, none blinks
+        float3 heart = float3(0.86, 0.60, 0.14) * (0.75 + 0.4 * i.colour.g);
+        c = (c * card.a * (1.0 - heads) + i.head.rgb * (card.r - card.b) + heart * card.b) / covered;
+    }
     return float4(c, a);
 }
 
@@ -4417,7 +4427,8 @@ float meadow_near_ps(BladeOut i) : SV_Target {
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
     float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);  // 3.0.24-beta.128: as meadow_ps's
-    if (card.a * i.fade * soft < 0.5) discard;
+    float heads = card.r * i.head.a;                          // 3.0.27-beta.80: as well
+    if ((heads + card.a * (1.0 - heads)) * i.fade * soft < 0.5) discard;
     return float4(i.viewZ, 0.0, 0.0, 0.0);
 }
 
