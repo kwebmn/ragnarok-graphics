@@ -8,6 +8,67 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.85 (F204, F205): the whole talk of a whisper's window, read back by the wheel, in colours made
+        // for our ground - before, its last eight rows in those of the game's white window
+        {"whisper_talk_27b85", "3.0.27-beta.85", "interface.whispers",
+         {"A whisper window keeps the whole talk",
+          "Вікно шепоту зберігає всю розмову",
+          "Окно шёпота хранит весь разговор"},
+         {"Open a whisper window (a right click on a player, «Open 1:1 Chat») and write more than eight lines to each "
+          "other: the mouse wheel or the bar on the right should read the talk back. New lines do not move what you "
+          "read; a mark in the corner counts them, and a click on it leads to the end. The other's words should be "
+          "light, your own green. A problem - when a line is missing or hard to read.",
+          "Відкрийте вікно шепоту (права кнопка на гравці, «Open 1:1 Chat») і напишіть одне одному понад вісім "
+          "рядків: коліщатко миші або смужка праворуч мають гортати розмову назад. Нові рядки не зсувають те, що ви "
+          "читаєте; позначка в кутку їх рахує, а клік по ній веде до кінця. Слова співрозмовника мають бути світлими, "
+          "ваші — зеленими. Проблема — коли рядка бракує або його важко прочитати.",
+          "Откройте окно шёпота (правая кнопка на игроке, «Open 1:1 Chat») и напишите друг другу больше восьми строк: "
+          "колесо мыши или полоска справа должны листать разговор назад. Новые строки не сдвигают то, что вы читаете; "
+          "метка в углу их считает, а щелчок по ней ведёт в конец. Слова собеседника должны быть светлыми, ваши — "
+          "зелёными. Проблема — когда строки не хватает или её трудно прочитать."}},
+        // 3.0.27-beta.85 (F204, F205): a chat room's talk the same way - before, its last fourteen rows
+        {"room_talk_27b85", "3.0.27-beta.85", "interface.chat_rooms",
+         {"A chat room keeps the whole talk too",
+          "Чат-кімната теж зберігає всю розмову",
+          "Чат-комната тоже хранит весь разговор"},
+         {"Enter a chat room (Alt+C makes your own) and talk: the mouse wheel over the lines should read them back, "
+          "further than the last fourteen. Who came and who left stands in its own colour, and every word can be read "
+          "on the dark window. A problem - when you see only the last lines or a line is too dark.",
+          "Зайдіть у чат-кімнату (свою відкриває Alt+C) і поговоріть: коліщатко миші над рядками має гортати їх "
+          "назад, далі, ніж останні чотирнадцять. Хто прийшов і хто вийшов — окремим кольором, і кожне слово "
+          "читається на темному вікні. Проблема — коли видно лише останні рядки або рядок надто темний.",
+          "Зайдите в чат-комнату (свою открывает Alt+C) и поговорите: колесо мыши над строками должно листать их "
+          "назад, дальше, чем последние четырнадцать. Кто пришёл и кто вышел — отдельным цветом, и каждое слово "
+          "читается на тёмном окне. Проблема — когда видны только последние строки или строка слишком тёмная."}},
+        // 3.0.27-beta.85 (F205): the scripts' blue words (^3355FF alone 5721 times in 94 files) lit till they are
+        // read, their hue kept
+        {"npc_blue_27b85", "3.0.27-beta.85", "interface.npc_talk",
+         {"Blue words of NPCs can be read",
+          "Сині слова NPC легко прочитати",
+          "Синие слова NPC легко прочитать"},
+         {"In Prontera talk to the card exchanger (136, 178): the words «Old Card Album» should be blue and easy to "
+          "read on the dark window, and the number before them red. The coloured words of item descriptions follow "
+          "the same rule. A problem - when a coloured word is darker than the rest or has lost its colour.",
+          "У Пронтері поговоріть з обмінником карт (136, 178): слова «Old Card Album» мають бути синіми й легко "
+          "читатися на темному вікні, а число перед ними — червоним. За тим самим правилом показано кольорові слова в "
+          "описах предметів. Проблема — коли кольорове слово темніше за решту або втратило свій колір.",
+          "В Пронтере поговорите с обменщиком карт (136, 178): слова «Old Card Album» должны быть синими и легко "
+          "читаться на тёмном окне, а число перед ними — красным. По тому же правилу показаны цветные слова в "
+          "описаниях предметов. Проблема — когда цветное слово темнее остальных или потеряло свой цвет."}},
+        // 3.0.27-beta.85 (F206): the friends' tab had lost its «Setup» in 3.0.18-beta.141
+        {"whisper_setup_27b85", "3.0.27-beta.85", "interface.whisper_setup",
+         {"Whose whispers open a window",
+          "Чий шепіт відкриває вікно",
+          "Чей шёпот открывает окно"},
+         {"Open the friends' window (Alt+H), the tab «Friends»: «Settings» stands on the right over the list. It "
+          "opens three switches of the game itself: a window for strangers' whispers, a window for friends' whispers "
+          "and their sound. A problem - when «Settings» is missing or a switch does nothing.",
+          "Відкрийте вікно друзів (Alt+H), вкладку «Друзі»: праворуч над списком є «Налаштування». Там три перемикачі "
+          "самої гри: окреме вікно для шепоту незнайомих, окреме вікно для шепоту друзів і звук. Проблема — коли "
+          "«Налаштування» немає або перемикач не діє.",
+          "Откройте окно друзей (Alt+H), вкладку «Друзья»: справа над списком есть «Настройки». Там три переключателя "
+          "самой игры: отдельное окно для шёпота незнакомых, отдельное окно для шёпота друзей и звук. Проблема — "
+          "когда «Настройки» нет или переключатель не действует."}},
         // 3.0.27-beta.84 (F202): <ua-field> - the end of what is typed in sight, the caret and the choice the game's
         {"typed_27b84", "3.0.27-beta.84", "interface.whispers",
          {"What you type stays in sight",
