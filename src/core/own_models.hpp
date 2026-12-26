@@ -57,8 +57,10 @@ uint32_t shaded(uint32_t colour, uint32_t shade);
 // the better fit).
 class Learning {
 public:
-    // a map's own models (place()) and the way to its light (file places, up along -y); kept: the mesh outlives this
-    void reset(const terrain::Mesh& models, const float toLight[3]);
+    // a map's own models (place()), the way to its light (file places, up along -y) and its light by its file (red,
+    // green, blue): what is round everything, what falls on a face turned to it - a model's colour until the game has
+    // drawn one of its own there (3.0.27-beta.69: all white before); kept: the mesh outlives this
+    void reset(const terrain::Mesh& models, const float toLight[3], const float ambient[3], const float diffuse[3]);
     // a triangle of the game's models: its corners in the file's places and their colours; true: one of ours
     bool note(const float corners[3][3], const uint32_t colours[3]);
     void fit();  // the line through the colours noted so far

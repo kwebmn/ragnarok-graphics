@@ -118,3 +118,32 @@ TEST(ground_states_the_grounds_rim_as_the_soft_pictures) {
     CHECK(terrain::soft(terrain::kSoft) && terrain::soft(terrain::kRim));
     CHECK(!terrain::soft(terrain::kGround) && !terrain::soft(terrain::kOwnBand) && !terrain::soft(terrain::kNeighbour));
 }
+
+// 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 looking north: the next map's trees and bridge not there till the
+// camera had turned to one of the map's own trees): the models' state before the game has drawn any of its own on the
+// map - as it draws them on every map (441 lines of the players' logs, one and the same): alpha test 1 (func 7, ref
+// 207), colour key 1, depth 1/1 (func 4), blend 0, stage 0 colour 4 alpha 4
+TEST(ground_states_the_models_before_the_games_first) {
+    DrawSetup like = gamesGround();  // whatever the ground's own is
+    like.blend = true, like.srcBlend = d3d7::BLEND_SRCALPHA, like.dstBlend = d3d7::BLEND_INVSRCALPHA;
+    like.zEnable = like.zWrite = false, like.zFunc = d3d7::CMP_ALWAYS;
+    like.stage[0].colorOp = like.stage[0].alphaOp = d3d7::TOP_SELECTARG1;
+    like.stage[0].colorArg1 = like.stage[0].alphaArg1 = d3d7::TA_CURRENT;
+    like.stage[0].colorArg2 = like.stage[0].alphaArg2 = d3d7::TA_CURRENT;
+    like.stage[0].texCoord = 1;
+    const DrawSetup s = own_ground::modelStateOf(like);
+    CHECK(s.zEnable && s.zWrite && s.zFunc == 4);
+    CHECK(s.cull == d3d7::CULL_NONE);
+    CHECK(!s.blend && s.srcBlend == d3d7::BLEND_ONE && s.dstBlend == d3d7::BLEND_ZERO);
+    CHECK(s.alphaTest && s.alphaFunc == 7 && s.alphaRef == 207 && s.colorKey);
+    const StageSetup& a = s.stage[0];
+    CHECK(a.colorOp == 4 && a.colorArg1 == d3d7::TA_TEXTURE && a.colorArg2 == d3d7::TA_DIFFUSE);
+    CHECK(a.alphaOp == 4 && a.alphaArg1 == d3d7::TA_TEXTURE && a.alphaArg2 == d3d7::TA_DIFFUSE);
+    CHECK(s.stage[1] == StageSetup{});  // one picture: no lightmap over it
+    // the map's fog, and what the game sets once for its whole run: the picture's filters, its edges
+    CHECK(s.fog && s.fogColor == like.fogColor);
+    CHECK(a.magFilter == like.stage[0].magFilter && a.minFilter == like.stage[0].minFilter);
+    CHECK(a.addressU == like.stage[0].addressU && a.addressV == like.stage[0].addressV && a.texCoord == 0);
+    like.fog = false, like.fogColor = 0;
+    CHECK(!own_ground::modelStateOf(like).fog);
+}

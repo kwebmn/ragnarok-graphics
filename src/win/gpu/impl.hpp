@@ -40,6 +40,7 @@
 #include "core/hills.hpp"
 #include "core/game_models_card.hpp"
 #include "core/model_probe.hpp"
+#include "core/next_map.hpp"
 #include "core/upload_later.hpp"
 #include "win/gpu/looks_worker.hpp"
 #include "win/gpu/sharp_art_stats.hpp"
@@ -532,6 +533,11 @@ struct Renderer::Impl {
     bool aoFailed = false;
     bool aoDone = false;       // this frame's shadows are on the picture, or could not be
     bool groundDrawn = false;  // this frame has drawn ground (two UV sets): the map is there
+    int mapPictures = 0;       // 3.0.27-beta.69: this map's with it, this one too (0: the loading picture's)
+    void groundSeen() {
+        mapPictures += groundDrawn ? 0 : 1;
+        groundDrawn = true;
+    }
     // 3.0.24-beta.65 (the full check 29.11: the 3D view black at gef_fild07 341,181, high over the map's edge looking
     // out): this picture's draws, the interface's of them - told for a 3D picture with none of the game's ground
     uint32_t frameDraws = 0, frameUiDraws = 0;
@@ -1455,15 +1461,30 @@ struct Renderer::Impl {
     // 2.6.22: the map's trees, place and year by the month of the season chosen (effects.season; core/seasons.hpp)
     // 3.0.22-beta.24: a new map takes its year at once, another season chosen on the same map goes there by easeYear
     void takeSeason(bool newMap = false) {
-        const int month = seasons::monthFor(effects.season, trees::monthNow());
-        mapSeason = trees::seasonOf(mapName, month);
-        mapPlace = living::placeOf(mapName, outdoors(mapName), mapSeason == trees::Season::Autumn);
-        yearTarget = seasons::of(mapName, month, outdoors(mapName), mapPlace);
-        if (effects.seasons && effects.seasonAutumn) yearTarget = seasons::withBrightAutumn(yearTarget, month);  // .7
+        mapSeason = trees::seasonOf(mapName, seasons::monthFor(effects.season, trees::monthNow()));
+        yearTarget = yearOf(mapName, mapPlace);
         if (newMap) mapYear = yearTarget;
         mapPlace = seasons::withYear(mapPlace, yearTarget);  // 2.7.5: no insects in winter
         mapPlace = seasons::withTrees(mapPlace, treeSeasonShown());  // 3.0.25-beta.13: no leaves from rime
     }
+    // a map's place and its year by the settings: the shown one's, 3.0.27-beta.69 the one's the player walks to
+    seasons::Look yearOf(const std::string& map, living::Place& place) const {
+        const int month = seasons::monthFor(effects.season, trees::monthNow());
+        const bool open = outdoors(map);
+        place = living::placeOf(map, open, trees::seasonOf(map, month) == trees::Season::Autumn);
+        const seasons::Look year = seasons::of(map, month, open, place);
+        return effects.seasons && effects.seasonAutumn ? seasons::withBrightAutumn(year, month) : year;  // .7
+    }
+    // 3.0.27-beta.69 (F168; core/next_map): the map the player walks to, the driver's word, "" none; four times a
+    // second told to mapWorld, to be read ahead - once the shown one's world has stood whole for two seconds (till
+    // then what was told stays), while the ring is in view and the computer has room for it (own_ground.cpp)
+    std::string nextMap;
+    // looked at last; the shown one's whole since, 0 not yet; none wanted since, 0 one is
+    ULONGLONG nextMapAt = 0, nextMapCalm = 0, nextMapIdle = 0;
+    bool nextMapTold = false;                  // mapWorld has one to read or to keep
+    nextmap::WhyNot nextMapNot = nextmap::WhyNot::None;  // the log's
+    void expectNextMap();
+    MapWorld::Season seasonAsks(const std::string& map) const;  // of a map's read, by its year
     // once a frame: the year shown a step nearer the map's (a stall counts a quarter of a second at most)
     void easeYear() {
         const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -1524,6 +1545,7 @@ struct Renderer::Impl {
             mapWorld.setNearRing(false);
             mapWorld.setOwnGround(false);
         }
+        expectNextMap();      // 3.0.27-beta.69
         waterCopied = false;  // 0.19: its water copies what is under it anew
         waterSkyReady = false;  // 3.0.24-beta.129: its sky map drawn anew with them
         waterTiming = false;  // 3.0.24-beta.42: one left open with the last frame's list goes untold
@@ -1646,7 +1668,8 @@ struct Renderer::Impl {
     UINT holidayDataSrv = 0;
     bool holidayDone = false, holidayFireworksLogged = false;
     std::string holidayLoggedMap;
-    bool garlandsWanted() const;  // a town's, the holiday's days ([effects] holiday_garlands)
+    bool garlandsWanted() const { return garlandsIn(mapName); }  // the holiday's days ([effects] holiday_garlands)
+    bool garlandsIn(const std::string& map) const;               // a town's
     float fireworksNow() const;   // the show's strength now (0 none)
     bool holidayTreeShown() const;  // 3.0.25-beta.41: Lutie's tree on Prontera's square ([effects] holiday_tree)
     std::string treeGreenToldFor;   // 3.0.25-beta.41: the map the snow left Lutie's tree alone on was told for
@@ -1658,7 +1681,8 @@ struct Renderer::Impl {
     // icicles while its snow lies ([effects] season_icicles); the players' breath where the snow lies outdoors
     // ([effects] season_breath) - their mouths noted from the frame's record once a frame (noteBreath, as the
     // characters' shadows walk it), their puffs followed by breathTracker
-    bool iciclesWanted() const;
+    bool iciclesWanted() const { return iciclesIn(mapName, mapYear); }
+    bool iciclesIn(const std::string& map, const seasons::Look& year) const;
     bool breathWanted() const;
     bool breathDue() const { return breathWanted() && groundDrawn && !breathNoted; }
     void noteBreath(const FrameRecord& rec, size_t from);
@@ -1800,6 +1824,13 @@ struct Renderer::Impl {
         bool up = false;            // all of them up
         bool groundUp = false;      // 3.0.4-beta.27: the ground's own (its textures, its lightmaps): drawn from then
         bool refused = false;       // 3.0.18-beta.204: a picture of it not made on the card - the game's ground
+        struct GoingUp {  // 3.0.27-beta.69 (F169): how it went up onto the card (putUpWorld), for the log
+            ULONGLONG from = 0;
+            int pictures = 0, loading = 0, lists = 0;  // the loading picture's of them; lists begun anew in them
+            double ms = 0.0, most = 0.0;               // the renderer's time, a picture's most
+            uint64_t bytes = 0;
+        };
+        GoingUp going;
         bool decided = false, frame = false, drawn = false;  // this picture's: drawn in place of the game's
         bool wallsOnly = false;  // 3.0.23-beta.6: this picture's own ground the room walls alone (OwnGround)
         bool nearOnly = false;   // 3.0.24-beta.62: the near ring alone (OwnGround::nearOnly)
@@ -1879,6 +1910,7 @@ struct Renderer::Impl {
         own_models::Learning learning;
         bool modelLikeKnown = false;
         DrawSetup modelLike;
+        uint32_t modelsAhead = 0;  // 3.0.27-beta.69: the pictures of ours before the game's first model of the map
         struct ModelPending {  // a texture's pieces of the models past the far plane, one draw
             std::vector<own_ground::Tl1> verts;
             std::vector<uint16_t> idx;
@@ -1925,6 +1957,7 @@ struct Renderer::Impl {
             int hidePart = 0;         // 3.0.25-beta.30: [view3d] hide_part (a still camera kept the record before it)
             // 3.0.27-beta.17: the land past the edges (the near ring) drawn - its switches with a still camera
             bool outskirts = false;
+            bool modelsByGame = false;  // 3.0.27-beta.69: its models in the game's own state, not in one made for them
             bool wide = false;  // 3.0.27-beta.58: in the 3D view - the steps' walls (OwnGround::stepsFrom) with it
             bool valid = false;
         } made;
@@ -2017,6 +2050,7 @@ struct Renderer::Impl {
     uint32_t ownTexture(int width, int height, int levels);
     void dropOwnGround();
     bool prepareOwnGround();  // its textures made and put up, a few a frame; true: drawn this picture
+    bool putUpWorld(const OwnGround& g);  // 3.0.27-beta.69: them and its vertices, a picture's share (core/put_up)
     // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;
@@ -2065,6 +2099,13 @@ struct Renderer::Impl {
     void noteOwnWall(const FrameRecord& rec, const OwnNotePart::Wall& w);
     void noteOwnModels(const FrameRecord& rec, const DrawCmd& d);  // 3.0.4-beta.14: the game's own models near
     void drawOwnModels(const own_ground::View& view, const camera::Projection& p, const map::Axes& axes);
+    // 3.0.27-beta.69 (mjolnir_07 215,370 N: no trees, no bridge, no water past the seam till the camera had turned to
+    // one of the map's own models): the state our models are drawn in, the airships, the ships and the neighbours'
+    // water by it - the game's once it has drawn a model of its on this map, before that one made of its ground's;
+    // the two compared in the log, once a map
+    bool modelStateKnown() const { return ownState.modelLikeKnown || ownState.likeKnown; }
+    DrawSetup modelState() const;
+    void tellModelState(const DrawSetup& game);
     // 3.0.20-beta.3 (stage 2a of «Модели нашим рендером»): the game's static model nodes as the driver captured them
     // (core/game_models), by their node, and the map they came on; their corners checked against our own models'
     // (placed from the map's files) once those are up; a line every 30 s when more came (win/gpu/game_models.cpp)
@@ -2242,7 +2283,7 @@ struct Renderer::Impl {
     own_ground::card::Layout groundLayout;
     uint32_t groundCardSerial = 0;  // the ground (OwnGround::serial) it is made for, 0 none
     uint32_t groundCardUp = 0;      // its vertices put up so far
-    int groundCardPictures = 0;     // pictures putting them up, for the log
+    int groundCardPieces = 0;       // in so many pieces, for the log
     bool groundCardFailed = false;
     // each chunk's colours on the card (the smooth mesh's, the plain one's, the outskirts')
     std::vector<uint8_t> groundCardFresh[3];
@@ -2259,6 +2300,8 @@ struct Renderer::Impl {
                groundCardUp >= groundLayout.all;
     }
     bool ensureGroundCard(const OwnGround& g);  // made for g, a piece more put up; true: all of it is up
+    bool beginGroundCard(const OwnGround& g);   // 3.0.27-beta.69: its buffer, once
+    bool putGroundPiece(const OwnGround& g);    // and its vertices, a piece
     void sendGroundColours(const OwnGround& g, int which, size_t chunk);
     // 3.0.24-beta.77 (R-EE2R7D «почемуто фпс упал»; the owner: «делать» - the own world kept on the card): the models
     // past the far plane on the card too - their vertices put up once a map in own_ground_card's layout (the models as
@@ -2540,10 +2583,11 @@ struct Renderer::Impl {
     int snowHoldWidth = 0, snowHoldHeight = 0;
     uint32_t snowHoldKey = 0;  // MapWorld's of what is on the card; 0 none
     bool snowHoldFailed = false;
-    bool snowHoldWanted() const {
-        return mapOutdoors && effects.seasons &&
-               ((effects.seasonSnow && mapYear.snow > 0.0f) ||
-                (effects.seasonGrass && (mapYear.dry > 0.0f || mapYear.lush > 0.0f)));
+    bool snowHoldWanted() const { return snowHoldBy(mapOutdoors, mapYear); }
+    bool snowHoldBy(bool open, const seasons::Look& year) const {
+        return open && effects.seasons &&
+               ((effects.seasonSnow && year.snow > 0.0f) ||
+                (effects.seasonGrass && (year.dry > 0.0f || year.lush > 0.0f)));
     }
     bool uploadSnowHold();  // into the frame's list once worked out; false: not on the card
     // a grid of four floats a cell onto the card (its texture made anew for another size), in this frame's list
@@ -2560,8 +2604,9 @@ struct Renderer::Impl {
     bool driftCells() const {
         return effects.seasonSnowdrifts || effects.seasonDriftPosts || effects.seasonRoadSnow != 0;
     }
-    bool driftPostsWanted() const {
-        return effects.seasons && effects.seasonSnow && effects.seasonDriftPosts && mapYear.snow > 0.0f && mapOutdoors;
+    bool driftPostsWanted() const { return driftPostsBy(mapOutdoors, mapYear); }
+    bool driftPostsBy(bool open, const seasons::Look& year) const {
+        return effects.seasons && effects.seasonSnow && effects.seasonDriftPosts && year.snow > 0.0f && open;
     }
     // 3.0.25-beta.4 (the seasons page's 8): the 3D grass's winter - dry straw, sparser and lower, from under the snow
     // (meadow_roots_ps sourceRect.x the snow lying; the map's cells tell its grass from its roads)

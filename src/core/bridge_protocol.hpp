@@ -8,7 +8,7 @@ namespace uagfx::bridge {
 // process (DLSS and frame generation exist only for 64-bit programs). They share one block of memory: BlockHeader,
 // the ring from the driver to the renderer, then the ring back (core/bridge_ring.hpp).
 constexpr uint32_t kMagic = 0x52423455;  // "U4BR"
-constexpr uint32_t kVersion = 64;  // 2: uploads carry the sprite cache's cells (0.13); 3: icons (0.14); 4: what
+constexpr uint32_t kVersion = 65;  // 2: uploads carry the sprite cache's cells (0.13); 3: icons (0.14); 4: what
                                   // sprite a cell's frame is of (0.16); 5: effects (0.18); 6: the water (0.19);
                                   // 7: soft shadows, the glow's light (0.20); 8: colours (0.21); 9: depth of
                                   // field (0.22); 10: smooth map light (0.22.6); 11: torches (0.23); 12: the
@@ -45,7 +45,8 @@ constexpr uint32_t kVersion = 64;  // 2: uploads carry the sprite cache's cells 
                                   // cave_crystals, cave_grotto (3.0.24-beta.11); 62: the glass windows'
                                   // effect gone (Wings one lower, 3.0.24-beta.19); 63: [view3d] crown_light
                                   // gone (3.0.26-beta.31); 64: the Camera message carries where the character
-                                  // stands (3.0.27-beta.45)
+                                  // stands (3.0.27-beta.45); 65: the map the player walks to (NextMap,
+                                  // 3.0.27-beta.69)
 
 struct alignas(16) BlockHeader {
     uint32_t magic;
@@ -111,6 +112,7 @@ enum class Msg : uint32_t {
     GameModel,          // 3.0.20-beta.3: a static model node of the game's as it draws it (core/game_models write)
     GameModelsFrame,    // 3.0.20-beta.4: the frame's nodes drawn by the renderer, the colour factors (game_models Frame)
     MapWarps,           // 3.0.25-beta.3: str map, u32 count, count x (i32 x, y) - its warps' cells (writeMapWarps)
+    NextMap,            // 3.0.27-beta.69: str: the map the player walks to, "" none (core/next_map)
     // renderer -> driver
     Hello = 100,        // u8 ok, str adapter (ok) or what failed; u8 DLSS ready (when ok)
     Log,                // u8 level, str text

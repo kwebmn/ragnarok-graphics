@@ -27,6 +27,7 @@
 #include "core/image.hpp"
 #include "core/json.hpp"
 #include "core/mcp.hpp"
+#include "core/next_map.hpp"
 #include "core/overlay_line.hpp"
 #include "core/pixel.hpp"
 #include "core/scale.hpp"
@@ -189,6 +190,13 @@ private:
     bool cameraKnown_ = false;    // the game's camera was read last frame (part 3, for the log)
     std::string map_;  // the map the game showed at the last present (AI textures)
     std::string warpsSent_;  // 3.0.25-beta.3: the map whose warps the renderer has (the trodden paths)
+    // 3.0.27-beta.69 (core/next_map): the map the player walks to, four times a second - the shown one's ways off it by
+    // the reference, what the renderer was told last
+    nextmap::Chooser nextMap_;
+    std::vector<nextmap::Door> doors_;
+    std::string doorsOf_, nextMapSent_;
+    ULONGLONG nextMapAt_ = 0;
+    void tellNextMap();
     ULONGLONG mapLightAt_ = 0;  // 3.0.18-beta.5: when to log the light the game holds for the map (0: done)
     // 3.0.2-beta.12: a map's loading measured (watchMapLoad) - the frames over it, the bridge's times and cps.dll's
     // count at its start; 3.0.2-beta.13: its loading pictures and the game's frames apart, the ones shown, the picks

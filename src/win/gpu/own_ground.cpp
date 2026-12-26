@@ -14,6 +14,7 @@
 #include "core/near_ring.hpp"
 #include "core/own_ground.hpp"
 #include "core/own_ground_card.hpp"
+#include "core/put_up.hpp"
 #include "core/quad_batch.hpp"
 #include "core/trees.hpp"
 #include "core/view3d.hpp"
@@ -24,7 +25,6 @@
 namespace uagfx::gpu {
 namespace {
 
-constexpr size_t kTexelsAFrame = size_t(1) << 19;  // pictures put up a frame (2 MB): the upload buffers stay small
 constexpr int kAtlasStrip = 256;                    // the lightmaps' rows a piece
 // smooth (and the strips between the textures) where a cell is 40 pixels or more on the screen (about 1000 at the
 // game's 1080), the game's own cells past it - 3.0.4-beta.15: to 1500 before, much of the pass's 7.7 ms a frame on an
@@ -33,8 +33,9 @@ constexpr int kRelitAPicture = 8;  // 3.0.4-beta.28: chunks made again a picture
 constexpr unsigned kWallsChecked = 32;  // 3.0.7-beta.3: the game's walls seen before the log tells how many are alike
 constexpr unsigned kTopsChecked = 1000;  // 3.0.27-beta.47: likewise the corners of its tops
 constexpr float kFactorsJump = 0.1f;     // 3.0.27-beta.47: the game's ground factors moved so far at once - no fade
-// 3.0.20-beta.23: the own ground's vertices put up on the card a picture (2 MB of them, their blends)
-constexpr uint32_t kGroundPiece = 65536;
+// 3.0.20-beta.23: the own ground's vertices put up on the card a piece (4 MB of them, their blends; 3.0.27-beta.69: as
+// many pieces a picture as core/put_up says, on the own ground's threads)
+constexpr uint32_t kGroundPiece = 131072;
 constexpr uint32_t kModelsColourPiece = 131072;
 // 3.0.24-beta.77: all of the game's ground cells' colours noted while the corners seen are fewer than kNotesAllBelow or
 // the last picture's notes gave more than kNotesNewMost new ones (a map's first pictures, land never seen); a quarter
@@ -91,6 +92,7 @@ void Renderer::Impl::dropOwnGround() {
     ownState.waterIds.clear();
     ownState.waterPicture = ownState.waterPictureLevel = 0;
     ownState.modelLikeKnown = false;
+    ownState.modelsAhead = 0;
     ownState.modelFrames = 0;
     ownState.waterTexture = ownState.waterColour = 0;  // 3.0.4-beta.20: the game's water picture of another map
     ownState.lightOn = false;  // 3.0.4-beta.30: the corners' light made again for the next map
@@ -219,6 +221,57 @@ void Renderer::Impl::seaLevelsTo(float out[3]) const {
     out[0] = at[1] * sign[1], out[1] = (at[0] - at[1]) * sign[1], out[2] = (at[2] - at[1]) * sign[1];
 }
 
+// 3.0.27-beta.69 (F168): what is wanted of the read of a map by its year - as finishWorld and setMap ask for the shown
+// one's
+MapWorld::Season Renderer::Impl::seasonAsks(const std::string& map) const {
+    living::Place place;
+    const seasons::Look year = yearOf(map, place);
+    const bool open = outdoors(map);
+    MapWorld::Season out;
+    out.eaves = garlandsIn(map) || iciclesIn(map, year);
+    out.driftPosts = driftPostsBy(open, year);
+    out.snowHold = snowHoldBy(open, year);
+    return out;
+}
+
+void Renderer::Impl::expectNextMap() {
+    const ULONGLONG now = GetTickCount64();
+    if (sizeof(void*) == 4 || now - nextMapAt < 250) return;
+    nextMapAt = now;
+    // the ring is drawn by the card alone
+    const bool wanted = effects.nextMapAhead && effects.nearMaps && groundOnCard() && ringView() && !nextMap.empty();
+    if (wanted)
+        nextMapIdle = 0;
+    else if (!nextMapIdle)
+        nextMapIdle = now;
+    if (!wanted && (!nextMapTold || now - nextMapIdle < 10000)) return;  // kept a while: a step aside, a map loading
+    if (mapWorld.reading() || (ownState.serial && !ownState.up)) {  // the shown one's first
+        nextMapCalm = 0;
+        return;
+    }
+    if (!nextMapCalm) nextMapCalm = now;
+    if (now - nextMapCalm < 2000) return;
+    nextmap::WhyNot not_ = nextmap::WhyNot::None;
+    if (wanted) {
+        SYSTEM_INFO si{};
+        GetSystemInfo(&si);
+        MEMORYSTATUSEX memory{};
+        memory.dwLength = sizeof memory;
+        SYSTEM_POWER_STATUS power{};
+        nextmap::Machine m;
+        m.threads = unsigned(si.dwNumberOfProcessors);
+        m.freeMb = GlobalMemoryStatusEx(&memory) ? memory.ullAvailPhys >> 20 : 0;
+        m.battery = GetSystemPowerStatus(&power) && power.ACLineStatus == 0;
+        not_ = nextmap::whyNot(m, nextMapTold);
+        if (not_ != nextMapNot && not_ != nextmap::WhyNot::None)
+            LOG_INFO("next map: %s not read ahead - %s (%u threads, %llu MB free)", nextMap.c_str(),
+                     nextmap::word(not_), m.threads, static_cast<unsigned long long>(m.freeMb));
+        nextMapNot = not_;
+    }
+    nextMapTold = wanted && not_ == nextmap::WhyNot::None;
+    mapWorld.expect(nextMapTold ? nextMap : std::string(), nextMapTold ? seasonAsks(nextMap) : MapWorld::Season{});
+}
+
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
@@ -226,6 +279,7 @@ bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setSeamsByPortals(effects.seamsByPortals);  // 3.0.27-beta.8: the landing rule ([view3d] seams_by_portals)
     // 3.0.24-beta.80 ([view3d] far_maps, world_sea); 3.0.24-beta.155 (far_textures)
     mapWorld.setFarMaps(effects.farMaps, effects.worldSea, effects.farTextures);
+    mapWorld.setSunTops(sizeof(void*) != 4 && effects.sunShadows3d && camera::wideView());  // 3.0.27-beta.69
     mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
     mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
     mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)
@@ -265,95 +319,144 @@ bool Renderer::Impl::prepareOwnGround() {
             o.chunkAt[size_t(c.cellY / terrain::kChunk) * size_t(o.chunksWide) + size_t(c.cellX / terrain::kChunk)] =
                 int32_t(k);
         }
-        for (const OwnGround::Picture& p : g->textures)
-            o.ids.push_back(p.levels.empty() ? 0 : ownTexture(p.width, p.height, int(p.levels.size())));
-        o.atlas = g->atlas.argb.empty() ? 0 : ownTexture(g->atlas.width, g->atlas.height, 1);
-        // 3.0.18-beta.204 (R-7XY449: the ground white): a texture of it or its lightmaps not made on the card (its
-        // memory, its views) would be drawn white (a texture not there is) - the game's own ground on this map
-        unsigned unmade = 0;
-        for (size_t k = 0; k < g->textures.size(); ++k) unmade += !g->textures[k].levels.empty() && !o.ids[k];
-        unmade += !g->atlas.argb.empty() && !o.atlas;
-        o.refused = unmade > 0;
-        if (o.refused)
-            LOG_INFO("own ground: %s - %u of its pictures not made on the card (its memory?) - the game's own ground "
-                     "on this map, not a white one", g->map.c_str(), unmade);
-        for (const OwnGround::Picture& p : g->modelTextures)  // 3.0.4-beta.14
-            o.modelIds.push_back(p.levels.empty() ? 0 : ownTexture(p.width, p.height, int(p.levels.size())));
-        for (const OwnGround::Picture& p : g->waterPictures)  // 3.0.4-beta.20
-            o.waterIds.push_back(p.levels.empty() ? 0 : ownTexture(p.width, p.height, int(p.levels.size())));
-        o.learning.reset(g->models, g->toLight);
+        // 3.0.27-beta.69: each made on the card as its turn comes to go up (some 450 of them at once held a picture)
+        o.ids.assign(g->textures.size(), 0);
+        o.modelIds.assign(g->modelTextures.size(), 0);
+        o.waterIds.assign(g->waterPictures.size(), 0);
+        o.going = OwnState::GoingUp{};
+        o.going.from = GetTickCount64();
+        o.learning.reset(g->models, g->toLight, g->lightAmbient, g->lightDiffuse);
         o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
     }
     if (o.refused) return false;  // 3.0.18-beta.204
-    if (o.up) return true;
-    o.uploads.reset();
-    size_t texels = 0;
-    // 3.0.4-beta.14: the models' pictures, then (3.0.4-beta.20) the water's - a level of the next one; false: all up
-    const auto putUp = [&](const std::vector<OwnGround::Picture>& pictures, const std::vector<uint32_t>& ids,
-                           size_t& index, size_t& level) {
-        while (index < pictures.size()) {
+    return o.up || putUpWorld(*g);
+}
+
+// 3.0.27-beta.69 (F169): the new map's own world onto the card, as much of it a picture as core/put_up says: its
+// ground's pictures and lightmaps, its ground's vertices where the card draws it (until now they went up while the
+// processor drew it) - shown from then on -, its models' pictures, its water's. True: shown this picture
+bool Renderer::Impl::putUpWorld(const OwnGround& g) {
+    OwnState& o = ownState;
+    enum class What { Ground, Lights, Vertices, Models, Water, Nothing };
+    // the next level of `pictures` there is anything of, its bytes in the upload buffer; false: all up
+    const auto due = [](const std::vector<OwnGround::Picture>& pictures, size_t& index, size_t& level,
+                        uint64_t& bytes) {
+        for (; index < pictures.size(); ++index, level = 0) {
             const OwnGround::Picture& p = pictures[index];
-            const int w = std::max(p.width >> level, 1), h = std::max(p.height >> level, 1);
-            if (index >= ids.size() || !ids[index] || level >= p.levels.size() ||
-                p.levels[level].size() != size_t(w) * size_t(h)) {
-                ++index;
-                level = 0;
-                continue;
-            }
-            o.uploads.upload(ids[index], uint32_t(level), Rect{0, 0, w, h}, p.levels[level].data(), {},
-                             level == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
-            texels += size_t(w) * size_t(h);
-            ++level;
+            const uint64_t w = uint64_t(std::max(p.width >> level, 1)), h = uint64_t(std::max(p.height >> level, 1));
+            if (level >= p.levels.size() || p.levels[level].size() != w * h) continue;
+            const uint64_t pitch = D3D12_TEXTURE_DATA_PITCH_ALIGNMENT;  // as device.cpp's stage() lays its rows
+            bytes = (w * 4 + pitch - 1) / pitch * pitch * h + D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT;
             return true;
         }
         return false;
     };
-    while (texels < kTexelsAFrame) {
-        if (o.texture < g->textures.size()) {
-            const OwnGround::Picture& p = g->textures[o.texture];
-            const int w = std::max(p.width >> o.level, 1), h = std::max(p.height >> o.level, 1);
-            if (!o.ids[o.texture] || o.level >= p.levels.size() || p.levels[o.level].size() != size_t(w) * size_t(h)) {
-                ++o.texture;
-                o.level = 0;
-                continue;
+    // that level put up, its texture made with the first one; false: no memory on the card for it - passed over
+    const auto putLevel = [&](const std::vector<OwnGround::Picture>& pictures, std::vector<uint32_t>& ids,
+                              size_t& index, size_t& level) {
+        const OwnGround::Picture& p = pictures[index];
+        if (level == 0) ids[index] = ownTexture(p.width, p.height, int(p.levels.size()));
+        if (!ids[index]) {
+            ++index;
+            return false;
+        }
+        const Rect whole{0, 0, std::max(p.width >> level, 1), std::max(p.height >> level, 1)};
+        o.uploads.reset();
+        o.uploads.upload(ids[index], uint32_t(level), whole, p.levels[level].data(), {},
+                         level == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
+        for (const UploadCmd& u : o.uploads.uploads()) upload(o.uploads, u);
+        ++level;
+        return true;
+    };
+    const auto refuse = [&](const char* what) {
+        o.refused = true;  // 3.0.18-beta.204 (R-7XY449: the ground white): not there, it would be drawn white
+        LOG_INFO("own ground: %s - %s not made on the card (its memory?) - the game's own ground on this map, not a "
+                 "white one", g.map.c_str(), what);
+        return false;
+    };
+    const uint64_t lights = g.atlas.argb.empty() ? 0 : uint64_t(std::max(g.atlas.height, 0));
+    putup::Now now;
+    now.seen = mapPictures > 1;
+    LARGE_INTEGER began;
+    QueryPerformanceCounter(&began);
+    while (!o.up) {
+        uint64_t bytes = 0;
+        What what = What::Nothing;
+        if (due(g.textures, o.texture, o.level, bytes)) {
+            what = What::Ground;
+        } else if (uint64_t(o.atlasRow) < lights) {
+            what = What::Lights;
+            bytes = uint64_t(kAtlasStrip) * uint64_t(g.atlas.width) * 4;
+        } else if (groundOnCard() && beginGroundCard(g) && groundCardUp < groundLayout.all) {
+            what = What::Vertices;
+            bytes = uint64_t(kGroundPiece) * own_ground::card::kVertexWords * 4 + uint64_t(kGroundPiece) * 4;
+        } else if (due(g.modelTextures, o.modelTexture, o.modelLevel, bytes)) {
+            what = What::Models;
+        } else if (due(g.waterPictures, o.waterPicture, o.waterPictureLevel, bytes)) {
+            what = What::Water;
+        }
+        if (!o.groundUp && what > What::Vertices) {
+            o.groundUp = true;  // 3.0.4-beta.27: before the models' and the water's pictures
+            unsigned made = 0, own = 0;
+            for (uint32_t id : o.ids) made += id != 0;
+            for (const OwnGround::Picture& pic : g.textures) own += pic.of < 0 ? 1 : 0;  // .27-beta.46: not the land's
+            LOG_INFO("own ground: %s's pictures up - %u of %u textures, lightmaps %dx%d; %s", g.map.c_str(), made,
+                     own, g.atlas.width, g.atlas.height,
+                     g.wallsOnly ? "its room walls drawn in the 3D view, the ground the game's"
+                                 : "the game's ground left out from now");
+        }
+        if (what == What::Nothing) {
+            o.up = true;
+            break;
+        }
+        now.room = slots[slot].size - std::min(slots[slot].used, slots[slot].size);
+        const putup::Go go = putup::next(now, bytes);
+        if (go == putup::Go::Stop) break;
+        if (go == putup::Go::AnotherList) {
+            submit();
+            if (!begin()) return false;
+            ++o.going.lists;
+            now.inList = 0;
+            continue;
+        }
+        switch (what) {
+            case What::Ground:
+                if (!putLevel(g.textures, o.ids, o.texture, o.level)) return refuse("a picture of its ground");
+                break;
+            case What::Lights: {
+                if (!o.atlas) o.atlas = ownTexture(g.atlas.width, g.atlas.height, 1);
+                if (!o.atlas) return refuse("its lightmaps");
+                const int rows = std::min(kAtlasStrip, g.atlas.height - o.atlasRow);
+                o.uploads.reset();
+                o.uploads.upload(o.atlas, 0, Rect{0, o.atlasRow, g.atlas.width, o.atlasRow + rows},
+                                 g.atlas.argb.data() + size_t(o.atlasRow) * size_t(g.atlas.width));
+                for (const UploadCmd& u : o.uploads.uploads()) upload(o.uploads, u);
+                o.atlasRow += rows;
+                break;
             }
-            o.uploads.upload(o.ids[o.texture], uint32_t(o.level), Rect{0, 0, w, h}, p.levels[o.level].data(), {},
-                             o.level == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
-            texels += size_t(w) * size_t(h);
-            ++o.level;
-            continue;
+            case What::Vertices:
+                if (!putGroundPiece(g)) return false;
+                break;
+            case What::Models: putLevel(g.modelTextures, o.modelIds, o.modelTexture, o.modelLevel); break;
+            case What::Water: putLevel(g.waterPictures, o.waterIds, o.waterPicture, o.waterPictureLevel); break;
+            case What::Nothing: break;
         }
-        if (o.atlas && o.atlasRow < g->atlas.height) {
-            const int rows = std::min(kAtlasStrip, g->atlas.height - o.atlasRow);
-            o.uploads.upload(o.atlas, 0, Rect{0, o.atlasRow, g->atlas.width, o.atlasRow + rows},
-                             g->atlas.argb.data() + size_t(o.atlasRow) * size_t(g->atlas.width));
-            texels += size_t(rows) * size_t(g->atlas.width);
-            o.atlasRow += rows;
-            continue;
-        }
-        if (putUp(g->modelTextures, o.modelIds, o.modelTexture, o.modelLevel) ||
-            putUp(g->waterPictures, o.waterIds, o.waterPicture, o.waterPictureLevel))
-            continue;
-
-        o.up = true;
-        break;
+        ++now.inList;
+        o.going.bytes += bytes;
+        now.ms = msSince(began);
     }
-    for (const UploadCmd& u : o.uploads.uploads()) upload(o.uploads, u);
     o.uploads.reset();
-    // 3.0.4-beta.27: the own ground drawn as soon as its own pictures are up - the game's ground showed for most of a
-    // second after a map's start, then gave way to it; the models' and the water's go up on while it is drawn
-    if (!o.groundUp && (o.up || (o.texture >= g->textures.size() && (!o.atlas || o.atlasRow >= g->atlas.height)))) {
-        o.groundUp = true;
-        unsigned made = 0, own = 0;
-        for (uint32_t id : o.ids) made += id != 0;
-        for (const OwnGround::Picture& pic : g->textures) own += pic.of < 0 ? 1 : 0;  // .27-beta.46: not the land's
-        LOG_INFO("own ground: %s's pictures up - %u of %u textures, lightmaps %dx%d; %s", g->map.c_str(), made,
-                 own, g->atlas.width, g->atlas.height,
-                 g->wallsOnly ? "its room walls drawn in the 3D view, the ground the game's"
-                              : "the game's ground left out from now");
-    }
+    ++o.going.pictures;
+    o.going.loading += now.seen ? 0 : 1;
+    o.going.ms += now.ms;
+    o.going.most = std::max(o.going.most, now.ms);
     if (o.up) {
-        LOG_INFO("own ground: %s's models' and water's pictures up", g->map.c_str());
+        LOG_INFO("own ground: %s's models' and water's pictures up", g.map.c_str());
+        LOG_INFO("own ground: %s's world on the card %llu ms after it was read - %.0f MB in %d picture(s) (%d of them "
+                 "before the map was seen, %d lists more), %.1f ms of the renderer's, %.1f at most a picture",
+                 g.map.c_str(), static_cast<unsigned long long>(GetTickCount64() - o.going.from),
+                 double(o.going.bytes) / 1048576.0, o.going.pictures, o.going.loading, o.going.lists, o.going.ms,
+                 o.going.most);
         mapWorld.ownPicturesUp();  // the renderer has them all: their memory back
     }
     return o.groundUp;
@@ -1042,6 +1145,7 @@ bool Renderer::Impl::drawOwnGround() {
     sunlessDrawn = sunless;
     now.hidePart = effects.hidePart;  // 3.0.25-beta.30: hugel's rim - the ring hidden kept till the camera moved
     now.outskirts = outskirts;        // 3.0.27-beta.17: the ring's switches likewise
+    now.modelsByGame = o.modelLikeKnown;  // 3.0.27-beta.69
     now.wide = camera::wideView();    // 3.0.27-beta.58: the steps' walls are the 3D view's
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
@@ -1055,7 +1159,8 @@ bool Renderer::Impl::drawOwnGround() {
                       o.made.fog[0] == now.fog[0] && o.made.fog[1] == now.fog[1] && o.made.like == now.like &&
                       o.made.gameModels == now.gameModels && o.made.onCard == now.onCard &&
                       o.made.sunless == now.sunless && o.made.hidePart == now.hidePart &&
-                      o.made.outskirts == now.outskirts && o.made.wide == now.wide;
+                      o.made.outskirts == now.outskirts && o.made.modelsByGame == now.modelsByGame &&
+                      o.made.wide == now.wide;
     size_t chunks = o.madeChunks, vertices = o.madeVertices, triangles = o.madeTriangles;
     if (same) ++o.reused, ++o.minuteReused, o.sinceMade = std::min(o.sinceMade + 1, 1 << 20);
     if (!same && o.made.valid) {  // 3.0.4-beta.27: the first reason found
@@ -1521,6 +1626,34 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
     }
 }
 
+DrawSetup Renderer::Impl::modelState() const {
+    return ownState.modelLikeKnown ? ownState.modelLike : own_ground::modelStateOf(ownState.like);
+}
+
+// 3.0.27-beta.69: the game's first model of the map, against the state ours had before it (its culling its own: ours
+// are drawn from both sides)
+void Renderer::Impl::tellModelState(const DrawSetup& game) {
+    DrawSetup g = game;
+    const DrawSetup made = own_ground::modelStateOf(ownState.like);
+    g.cull = made.cull;
+    const StageSetup &a = g.stage[0], &m = made.stage[0];
+    LOG_INFO("own models: %s - the game's first model of the map after %u picture(s) of ours; its state %s (alpha %d "
+             "%u %u / %d %u %u, key %d / %d, depth %d %d %u / %d %d %u, blend %d, fog %d #%06X / %d #%06X, its "
+             "picture %u %u %u, %u %u %u, edges %u %u, filters %u %u %u / %u %u %u, %u %u %u, %u %u, %u %u %u, the "
+             "second's %u)",
+             mapName.c_str(), ownState.modelsAhead, g == made ? "the one ours had" : "ANOTHER than ours had",
+             int(g.alphaTest), unsigned(g.alphaFunc), unsigned(g.alphaRef), int(made.alphaTest),
+             unsigned(made.alphaFunc), unsigned(made.alphaRef), int(g.colorKey), int(made.colorKey), int(g.zEnable),
+             int(g.zWrite), unsigned(g.zFunc), int(made.zEnable), int(made.zWrite), unsigned(made.zFunc), int(g.blend),
+             int(g.fog), g.fogColor & 0xFFFFFFu, int(made.fog), made.fogColor & 0xFFFFFFu, unsigned(a.colorOp),
+             unsigned(a.colorArg1), unsigned(a.colorArg2), unsigned(a.alphaOp), unsigned(a.alphaArg1),
+             unsigned(a.alphaArg2), unsigned(a.addressU), unsigned(a.addressV), unsigned(a.magFilter),
+             unsigned(a.minFilter), unsigned(a.mipFilter), unsigned(m.colorOp), unsigned(m.colorArg1),
+             unsigned(m.colorArg2), unsigned(m.alphaOp), unsigned(m.alphaArg1), unsigned(m.alphaArg2),
+             unsigned(m.addressU), unsigned(m.addressV), unsigned(m.magFilter), unsigned(m.minFilter),
+             unsigned(m.mipFilter), unsigned(g.stage[1].colorOp));
+}
+
 // 3.0.4-beta.14: the parts of the map's models past the game's far plane (own_ground::pastDepth) - the chunks reaching
 // past it, each triangle cut at it, in the colours learnt (own_models::Learning), a draw a texture with the game's
 // model state (both sides; its alpha test lower: the leaves stay at the smaller mipmaps)
@@ -1531,13 +1664,14 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     // the map's own past the far plane by its switch (the near ring alone: always); 3.0.24-beta.62: the neighbours'
     // whenever the ring is drawn - they are its own
     const bool oursWanted = effects.ownFarModels || o.nearOnly, ringWanted = nearRingDrawn();
-    if (!g || (!oursWanted && !ringWanted) || !o.modelLikeKnown || g->models.chunks.empty() || !o.up) return;
+    if (!g || (!oursWanted && !ringWanted) || !modelStateKnown() || g->models.chunks.empty() || !o.up) return;
+    if (!o.modelLikeKnown) ++o.modelsAhead;
     o.learning.fit();
     // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
     // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane);
     // 3.0.24-beta.156: a map with no ring's far reach as well
     const float from = farReachDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
-    DrawSetup ms = o.modelLike;
+    DrawSetup ms = modelState();
     ms.cull = d3d7::CULL_NONE;
     ms.stage[0].mipFilter = d3d7::TFP_LINEAR;
     if (ms.alphaTest && ms.alphaRef > 0x60) ms.alphaRef = 0x60;
@@ -1875,9 +2009,9 @@ bool Renderer::Impl::drawOwnWater() {
         texture = o.waterIds[size_t(tick % o.waterIds.size())];
     }
     if (!texture) texture = o.waterTexture;
-    if (!o.waterLikeKnown && o.modelLikeKnown) {
+    if (!o.waterLikeKnown && modelStateKnown()) {
         DrawSetup& w = o.waterLike;
-        w = o.modelLike;
+        w = modelState();
         w.blend = true;
         w.srcBlend = d3d7::BLEND_SRCALPHA;
         w.dstBlend = d3d7::BLEND_INVSRCALPHA;
@@ -2236,15 +2370,22 @@ bool Renderer::Impl::drawOwnWater() {
 // default heap's buffer of its Layout, its vertices and their blends put up kGroundPiece a picture through this list
 // (the upload ring's room), its colours sent a chunk at a time as they are made (sendGroundColours); true once all of
 // it is up. A buffer the card cannot make: the processor's way from then on
+// 3.0.27-beta.69: in parts - putUpWorld puts its pieces up before the ground is shown, as many a picture as there is
+// time for; here a piece a picture when the card's way is turned on over a ground already shown
 bool Renderer::Impl::ensureGroundCard(const OwnGround& g) {
+    if (!groundOnCard() || !open || !beginGroundCard(g)) return false;
+    return groundCardUp >= groundLayout.all || (putGroundPiece(g) && groundCardUp >= groundLayout.all);
+}
+
+// The card's buffer for g's ground, made once; false: none
+bool Renderer::Impl::beginGroundCard(const OwnGround& g) {
     namespace card = own_ground::card;
-    if (!groundOnCard() || !open) return false;
     if (groundCardSerial != g.serial) {
         if (groundCard) discard(groundCard);  // the card may still read the last map's: let go with its list
         groundCard = nullptr;
         groundCardSerial = g.serial;
         groundCardUp = 0;
-        groundCardPictures = 0;
+        groundCardPieces = 0;
         groundLayout = card::layoutOf(card::Meshes{&g.mesh, &g.distant, &g.outskirts});
         groundCardFresh[0].assign(g.mesh.chunks.size(), 0);
         groundCardFresh[1].assign(g.distant.chunks.size(), 0);
@@ -2283,16 +2424,25 @@ bool Renderer::Impl::ensureGroundCard(const OwnGround& g) {
         v.Buffer.NumElements = groundLayout.size();
         device->CreateShaderResourceView(groundCard, &v, cpuSrvHandle(groundCardSrv));
     }
-    if (!groundCard) return false;
-    if (groundCardUp >= groundLayout.all) return true;
-    const uint32_t count = std::min(groundLayout.all - groundCardUp, kGroundPiece);
+    return groundCard != nullptr;
+}
+
+// The next piece of its vertices and their blends; false: no room for it
+bool Renderer::Impl::putGroundPiece(const OwnGround& g) {
+    namespace card = own_ground::card;
+    const uint32_t first = groundCardUp, count = std::min(groundLayout.all - groundCardUp, kGroundPiece);
     const UINT64 vertexBytes = UINT64(count) * card::kVertexWords * 4;
     const Upload u = allocUpload(vertexBytes + UINT64(count) * 4, 16);
     if (!u.cpu) return false;
     uint32_t* words = reinterpret_cast<uint32_t*>(u.cpu);
     const card::Meshes meshes{&g.mesh, &g.distant, &g.outskirts};
-    card::vertexWords(meshes, groundCardUp, count, words);
-    card::blendWords(meshes, groundCardUp, count, words + size_t(count) * card::kVertexWords);
+    constexpr size_t kParts = 16;  // parallelChunks' helpers take 16 or more
+    parallelChunks(kParts, [&](size_t part) {
+        const uint32_t from = uint32_t(uint64_t(count) * part / kParts);
+        const uint32_t to = uint32_t(uint64_t(count) * (part + 1) / kParts);
+        card::vertexWords(meshes, first + from, to - from, words + size_t(from) * card::kVertexWords);
+        card::blendWords(meshes, first + from, to - from, words + size_t(count) * card::kVertexWords + from);
+    });
     flushDraws();  // the draws gathered so far before the copies' barriers
     transition(groundCard, groundCardState, D3D12_RESOURCE_STATE_COPY_DEST);
     list->CopyBufferRegion(groundCard, UINT64(groundCardUp) * card::kVertexWords * 4, slots[slot].upload, u.offset,
@@ -2300,12 +2450,12 @@ bool Renderer::Impl::ensureGroundCard(const OwnGround& g) {
     list->CopyBufferRegion(groundCard, UINT64(groundLayout.blendsAt()) * 16 + UINT64(groundCardUp) * 4,
                            slots[slot].upload, u.offset + vertexBytes, UINT64(count) * 4);
     groundCardUp += count;
-    ++groundCardPictures;
-    if (groundCardUp < groundLayout.all) return false;
-    LOG_INFO("own ground: %s on the card - %u vertices (%u of the smooth ground), %.1f MB, put up in %d picture(s); "
+    ++groundCardPieces;
+    if (groundCardUp < groundLayout.all) return true;
+    LOG_INFO("own ground: %s on the card - %u vertices (%u of the smooth ground), %.1f MB, put up in %d piece(s); "
              "ground_vs puts them",
              g.map.c_str(), groundLayout.all, groundLayout.fine, double(groundLayout.size()) * 16.0 / 1048576.0,
-             groundCardPictures);
+             groundCardPieces);
     return true;
 }
 

@@ -417,6 +417,13 @@ void Remote::setMap(const std::string& map) {
     m.send(Msg::Map);
 }
 
+void Remote::expectMap(const std::string& map) {  // 3.0.27-beta.69
+    Message m(*this);
+    WireWriter w(m.bytes());
+    w.str(map);
+    m.send(Msg::NextMap);
+}
+
 void Remote::setMapWarps(const std::string& map, const std::vector<std::pair<int, int>>& warps) {  // 3.0.25-beta.3
     Message m(*this);
     WireWriter w(m.bytes());

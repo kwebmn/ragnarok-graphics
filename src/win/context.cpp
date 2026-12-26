@@ -732,6 +732,32 @@ void Context::flushIfFull() {
     if (record.full()) flush();
 }
 
+// 3.0.27-beta.69 (F168): the map the player walks to, told to the renderer when it is another one. While the character
+// is not known - a map loading - the last word stands: that is when it is needed
+void Context::tellNextMap() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - nextMapAt_ < 250) return;
+    nextMapAt_ = now;
+    int x = 0, y = 0, width = 0, height = 0;
+    if (map_.empty() || !readPlayerCell(x, y, width, height)) return;
+    std::string next;
+    if (config.effects.nextMapAhead && config.effects.nearMaps) {
+        if (doorsOf_ != map_) {
+            const std::shared_ptr<const refindex::Index> index = reference::index();
+            if (!index) return;  // not read yet
+            doors_.clear();
+            const auto it = index->maps.find(map_);
+            if (it != index->maps.end())
+                for (const refindex::Warp& w : it->second.warps) doors_.push_back({w.x, w.y, w.dest});
+            doorsOf_ = map_;
+        }
+        next = nextMap_.at(map_, doors_, x, y);
+    }
+    if (next == nextMapSent_) return;
+    nextMapSent_ = next;
+    renderer->expectMap(next);
+}
+
 void Context::updateLight() {
     const ULONGLONG now = GetTickCount64();
     if (!config.batterySaver) {
@@ -1744,6 +1770,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         if (map != map_) {
             map_ = map;
             renderer->setMap(map);
+            if (!map.empty()) nextMapSent_.clear();  // 3.0.27-beta.69: none expected with a new one
             modelcensus::mapChanged();  // 3.0.20-beta.3: the captured model nodes let go
             if (!map.empty()) LOG_INFO("map: %s", map.c_str());
             // 3.0.23-beta.5 (R-FPT4TT): a debug view on told at each map, with where to turn it off
@@ -1777,6 +1804,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
             warpsSent_ = map_;
             LOG_INFO("trodden paths: %s's %zu warps to the renderer", map_.c_str(), warps.size());
         }
+    tellNextMap();
     // 3.0.18-beta.5 (the owner: «засветление стен» - the game's walls on in_sphinx1, moc_pryd05 half of the map's
     // light): the light uaRO.exe holds for the map (its way 0x74A858, diffuse 0x74A868, all round 0x74A828, as
     // FUN_004e4190 lights the ground by them), its environment at 0x7710B8 (the dark byte, the factors after it) and

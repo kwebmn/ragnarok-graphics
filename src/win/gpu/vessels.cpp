@@ -66,7 +66,7 @@ struct Shown {
 
 bool Renderer::Impl::vesselsDue() const {
     return (effects.seaShips || effects.lakeBoats) && camera::wideView() && mapOutdoors && !vesselsDone &&
-           viewToWorldValid && ownState.modelLikeKnown && mapWorld.vessels() != nullptr;
+           viewToWorldValid && modelStateKnown() && mapWorld.vessels() != nullptr;
 }
 
 bool Renderer::Impl::drawVessels() {
@@ -245,7 +245,7 @@ bool Renderer::Impl::drawVessels() {
     const float start = p.nearZ + 0.5f, squeeze = own_ground::ownFrom(p);
     float cuts[2];
     const int cutCount = own_ground::pastCuts(start, squeeze, cuts);
-    DrawSetup ms = ownState.modelLike;  // as the game's models: its fog with them
+    DrawSetup ms = modelState();  // as the game's models: its fog with them
     ms.cull = d3d7::CULL_NONE;
     ms.zEnable = true;
     ms.zWrite = true;  // the water after them by their depth

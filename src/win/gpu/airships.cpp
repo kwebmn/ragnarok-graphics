@@ -40,7 +40,7 @@ constexpr float kFarthest = 3900.0f;       // past it none (the squeezed depth e
 
 bool Renderer::Impl::airshipsDue() const {
     return effects.airships && camera::wideView() && mapOutdoors && groundDrawn && !airshipsDone &&
-           viewToWorldValid && ownState.modelLikeKnown && mapWorld.airship() != nullptr;
+           viewToWorldValid && modelStateKnown() && mapWorld.airship() != nullptr;
 }
 
 bool Renderer::Impl::drawAirships() {
@@ -97,7 +97,7 @@ bool Renderer::Impl::drawAirships() {
     const terrain::Mesh& mesh = model->mesh;
     std::vector<std::vector<own_ground::Tl1>> verts(airshipIds.size());
     std::vector<std::vector<uint16_t>> idx(airshipIds.size());
-    DrawSetup ms = ownState.modelLike;
+    DrawSetup ms = modelState();
     ms.cull = d3d7::CULL_NONE;
     ms.zEnable = true;
     ms.zWrite = true;  // its own parts hide each other (the gondola behind the envelope); nothing 3D after it

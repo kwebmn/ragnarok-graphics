@@ -92,49 +92,31 @@ struct MapWorld::Shared {
     CRITICAL_SECTION lock;
     HANDLE wake = nullptr;
     bool stop = false;
-    std::string gameDir;   // set before the first map
+    std::string gameDir;    // set before the first map
     mapreads::Reads reads;  // the maps to read; the thread takes the latest
-    std::string doneName;   // a finished read
-    rsw::World done;
-    ground_heights::Ground doneGround;  // 2.6.18: its .gnd's heights (none: not read)
-    std::vector<grass_beds::Box> doneBeds;  // 3.0.1-beta.3: its flower beds' tops
-    std::vector<cave_vault::Post> donePosts;  // 3.0.20-beta.46: a dungeon's posts
-    bool eaves = false;                        // 3.0.25-beta.6: a town's garlands wanted, .13 or its icicles
-    std::vector<garlands::Bulb> doneGarlands;  // and its bulbs
-    std::vector<garlands::Icicle> doneIcicles;  // 3.0.25-beta.13
-    bool doneEavesWanted = false;
-    bool driftPosts = false;                       // 3.0.25-beta.35: an outdoor map's posts wanted for the drifts
-    std::vector<snowdrifts::Foot> doneDriftFeet;  // and their feet
-    bool doneDriftPostsWanted = false;
-    bool snowHold = false;  // 3.0.27-beta.51: an outdoor map's ground's own hold of the snow wanted
-    snowhold::Map doneSnowHold;
-    bool doneSnowHoldWanted = false;
-    float doneWalls = 0.0f;                   // 3.0.20-beta.52: indoors, the walls' height by the models
-    float doneWallsColour[3] = {0.0f, 0.0f, 0.0f};  // 3.0.20-beta.54: and their upper part's colour
-    bool doneWallsColourKnown = false;
-    MapWorld::VaultRock doneRock;             // 3.0.20-beta.54: a dungeon's own rock for its vault
-    rooms::Map doneRooms;                     // 3.0.20-beta.57: a house's rooms
-    terrain::Mesh doneFlatWalls;              // 3.0.23-beta.8: the room walls' mesh alone (Direct3D 11)
-    bool flatWalls = false;                   // 3.0.23-beta.8: wanted (Direct3D 11's 3D view)
-    bool ownWanted = false;                 // 3.0.4-beta.10: the own ground read with the map
-    bool roomWalls = true;                  // 3.0.20-beta.71: [view3d] room_walls
-    bool wallsWanted = false;               // 3.0.23-beta.6: the own ground for its walls alone
-    bool outskirtsRelief = true;            // 3.0.22-beta.16: off under the horizon panorama
-    bool nearRing = false;                  // 3.0.24-beta.61: the neighbours past the edges
-    bool easeSeams = true;                  // 3.0.24-beta.79: their borders by the seams eased
-    bool realTowns = true;                  // 3.0.24-beta.159: a field's painted copy of a town left out
-    bool seamsByPortals = true;             // 3.0.27-beta.8: the maps placed by the landing rule
-    bool farMaps = true;                    // 3.0.24-beta.80: the next maps' real ground past the ring
-    bool farTextures = true;                // 3.0.24-beta.155: their land in their own pictures (fartiles)
-    bool worldSea = true;                   // 3.0.24-beta.80: the world map painting's open sea past a coast
-    std::unique_ptr<OwnGround> doneOwn;
+    Wishes wishes, ahead;   // the map's asked for; 3.0.27-beta.69: the next one's
+    std::unique_ptr<Read> done;  // a finished read, till the next poll
+    std::unique_ptr<Read> kept;  // 3.0.27-beta.69: the next map's, till the player comes there (Reads::keeps)
+    std::vector<std::unique_ptr<Read>> gone;  // 3.0.27-beta.69: let go - by the thread: 0.2 GB, no frame waits for it
     std::shared_ptr<const AirshipModel> airship;  // 3.0.24-beta.74: once made, kept for the run
     std::shared_ptr<const VesselModels> vessels;  // 3.0.24-beta.131: likewise
-    std::shared_ptr<const SleighModel> sleigh;     // 3.0.25-beta.46: likewise
-    bool doneOk = false;
-    bool doneReady = false;
-    uint32_t doneSerial = 0;  // 3.0.6-beta.3: the finished read's number (each ask has one)
+    std::shared_ptr<const SleighModel> sleigh;    // 3.0.25-beta.46: likewise
 };
+
+namespace {
+
+// 3.0.27-beta.69: a read given up on the way - thrown out of it (MapWorld::loop)
+struct ReadLeft {};
+
+struct Locked {
+    explicit Locked(CRITICAL_SECTION& c) : lock(c) { EnterCriticalSection(&lock); }
+    ~Locked() { LeaveCriticalSection(&lock); }
+    Locked(const Locked&) = delete;
+    Locked& operator=(const Locked&) = delete;
+    CRITICAL_SECTION& lock;
+};
+
+}  // namespace
 
 MapWorld::MapWorld() : shared_(new Shared) {
     InitializeCriticalSection(&shared_->lock);
@@ -147,7 +129,7 @@ MapWorld::~MapWorld() {
         shared_->stop = true;
         LeaveCriticalSection(&shared_->lock);
         SetEvent(shared_->wake);
-        WaitForSingleObject(thread_, INFINITE);  // a read under way ends first: the thread uses what goes next
+        WaitForSingleObject(thread_, INFINITE);  // a read under way is left first: the thread uses what goes next
         CloseHandle(thread_);
     }
     if (shared_->wake) CloseHandle(shared_->wake);
@@ -175,250 +157,286 @@ void MapWorld::setMap(const std::string& name) {
     if (name == shown_) return;
     shown_ = name;
     ready_ = false;
-    world_ = rsw::World{};
-    ground_ = ground_heights::Ground{};
-    beds_.clear();
-    posts_.clear();
-    garlands_.clear();  // 3.0.25-beta.6
-    icicles_.clear();   // 3.0.25-beta.13
-    eavesRead_ = false;
-    driftFeet_.clear();  // 3.0.25-beta.35
-    driftPostsRead_ = false;
-    snowHold_ = snowhold::Map{};  // 3.0.27-beta.51
-    snowHoldRead_ = false;
-    walls_ = 0.0f;
-    wallsColourKnown_ = false;
-    rock_ = VaultRock{};
-    rooms_ = rooms::Map{};
-    flatWalls_ = terrain::Mesh();  // 3.0.23-beta.8
+    letGo(std::make_unique<Read>(std::move(read_)));
+    read_ = Read{};
     placed_.clear();
     lamps_.clear();
     seen_.clear();
-    own_.reset();
     ask(name);
+    if (!name.empty()) expect("", Season{});  // 3.0.27-beta.69: a way off the map before ("": between two maps)
 }
 
+void MapWorld::letGo(std::unique_ptr<Read> read) {
+    if (!read || !thread_) return;  // (no thread: nothing read yet)
+    {
+        Locked l(shared_->lock);
+        shared_->gone.push_back(std::move(read));
+    }
+    SetEvent(shared_->wake);
+}
+
+// 3.0.27-beta.69: the one read ahead is given to the next poll, or its read under way goes on for this ask - made for
+// the settings as they are now, that is
 void MapWorld::ask(const std::string& name) {
     if (name.empty() || gameDir_.empty()) return;
-    EnterCriticalSection(&shared_->lock);
-    asked_ = shared_->reads.ask(name);
-    LeaveCriticalSection(&shared_->lock);
+    std::unique_ptr<Read> gone;
+    uint32_t served = 0;
+    {
+        Locked l(shared_->lock);
+        mapreads::Reads& reads = shared_->reads;
+        if (!shared_->ahead.settings.same(wishes_.settings)) reads.expect("");
+        served = reads.serve(name);
+        asked_ = served ? served : reads.ask(name);
+        if (served) {
+            gone = std::move(shared_->done);
+            shared_->done = std::move(shared_->kept);
+            shared_->done->serial = served;
+        } else if (!reads.keeps()) {
+            gone = std::move(shared_->kept);
+        }
+        if (thread_) SetThreadPriority(thread_, THREAD_PRIORITY_NORMAL);
+    }
+    letGo(std::move(gone));
+    if (served) {
+        LOG_INFO("map objects: %s - read before the player came there: its world at once", name.c_str());
+        return;
+    }
     if (!thread_) thread_ = CreateThread(nullptr, 0, &MapWorld::threadMain, this, 0, nullptr);
     SetEvent(shared_->wake);
 }
 
 // 3.0.27-beta.48: a wish of the map shown told, one the thread looks at there: the map read again for it - unless the
-// read asked for or under way has yet to come to it
+// read asked for or under way has yet to come to it, 3.0.27-beta.69: or one made ahead waits for the next poll (it
+// looks at what that one was made for)
 void MapWorld::askFor(mapreads::Look at) {
-    EnterCriticalSection(&shared_->lock);
-    const bool inTime = shared_->reads.inTime(shown_, at);
-    LeaveCriticalSection(&shared_->lock);
+    bool inTime = false;
+    {
+        Locked l(shared_->lock);
+        inTime = shared_->reads.inTime(shown_, at) ||
+                 (shared_->done && shared_->done->ahead && shared_->done->name == shown_);
+    }
     if (!inTime) ask(shown_);
 }
 
+void MapWorld::expect(const std::string& name, const Season& season) {
+    if (gameDir_.empty()) return;
+    std::unique_ptr<Read> gone;
+    bool fresh = false;
+    {
+        Locked l(shared_->lock);
+        Wishes& a = shared_->ahead;
+        if (!a.settings.same(wishes_.settings) || a.eaves != season.eaves || a.driftPosts != season.driftPosts ||
+            a.snowHold != season.snowHold)
+            shared_->reads.expect("");  // what was read of it was read for others
+        static_cast<Season&>(a) = season;
+        a.settings = wishes_.settings;
+        fresh = shared_->reads.expect(name);
+        if (!shared_->reads.keeps()) gone = std::move(shared_->kept);
+    }
+    letGo(std::move(gone));
+    if (!fresh) return;
+    if (!thread_) thread_ = CreateThread(nullptr, 0, &MapWorld::threadMain, this, 0, nullptr);
+    SetEvent(shared_->wake);
+}
+
+void MapWorld::tell() {
+    Locked l(shared_->lock);
+    shared_->wishes = wishes_;
+}
+
 void MapWorld::setRoomWalls(bool wanted) {
-    if (wanted == roomWalls_) return;
-    roomWalls_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->roomWalls = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.roomWalls) return;
+    wishes_.settings.roomWalls = wanted;
+    tell();
 }
 
 void MapWorld::setOutskirtsRelief(bool wanted) {
-    if (wanted == outskirtsRelief_) return;
-    outskirtsRelief_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->outskirtsRelief = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.outskirtsRelief) return;
+    wishes_.settings.outskirtsRelief = wanted;
+    tell();
 }
 
 void MapWorld::setNearRing(bool wanted) {
-    if (wanted == nearRing_) return;
-    nearRing_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->nearRing = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.nearRing) return;
+    wishes_.settings.nearRing = wanted;
+    tell();
     // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off - the near ring's own ground read for it alone, or let go
-    if (!wanted && own_ && own_->nearOnly) own_.reset();
-    if (wanted && !own_ && !ownWanted_) askFor(mapreads::Look::Ground);
+    if (!wanted && read_.own && read_.own->nearOnly) read_.own.reset();
+    if (wanted && !read_.own && !wishes_.settings.ownGround) askFor(mapreads::Look::Ground);
 }
 
 void MapWorld::setEaves(bool wanted) {
-    if (wanted == eavesWanted_) return;
-    eavesWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->eaves = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.eaves) return;
+    wishes_.eaves = wanted;
+    tell();
     if (!wanted) {
-        garlands_.clear();
-        icicles_.clear();
-        eavesRead_ = false;
+        read_.garlands.clear();
+        read_.icicles.clear();
+        read_.wishes.eaves = false;
         return;
     }
-    if (!eavesRead_ && town(shown_)) askFor(mapreads::Look::Eaves);  // read again for them
+    if (!read_.wishes.eaves && town(shown_)) askFor(mapreads::Look::Eaves);  // read again for them
 }
 
 void MapWorld::setDriftPosts(bool wanted) {
-    if (wanted == driftPostsWanted_) return;
-    driftPostsWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->driftPosts = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.driftPosts) return;
+    wishes_.driftPosts = wanted;
+    tell();
     if (!wanted) {
-        driftFeet_.clear();
-        driftPostsRead_ = false;
+        read_.driftFeet.clear();
+        read_.wishes.driftPosts = false;
         return;
     }
-    if (!driftPostsRead_ && outdoors(shown_)) askFor(mapreads::Look::Eaves);  // read again for them
+    if (!read_.wishes.driftPosts && outdoors(shown_)) askFor(mapreads::Look::Eaves);  // read again for them
 }
 
 void MapWorld::setSnowHold(bool wanted) {
-    if (wanted == snowHoldWanted_) return;
-    snowHoldWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->snowHold = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.snowHold) return;
+    wishes_.snowHold = wanted;
+    tell();
     if (!wanted) {
-        snowHold_ = snowhold::Map{};
-        snowHoldRead_ = false;
+        read_.snowHold = snowhold::Map{};
+        read_.wishes.snowHold = false;
         return;
     }
-    if (!snowHoldRead_ && outdoors(shown_)) askFor(mapreads::Look::Snow);  // read again for it
+    if (!read_.wishes.snowHold && outdoors(shown_)) askFor(mapreads::Look::Snow);  // read again for it
 }
 
 void MapWorld::setEaseSeams(bool wanted) {
-    if (wanted == easeSeams_) return;
-    easeSeams_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->easeSeams = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.easeSeams) return;
+    wishes_.settings.easeSeams = wanted;
+    tell();
 }
 
 void MapWorld::setRealTowns(bool wanted) {
-    if (wanted == realTowns_) return;
-    realTowns_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->realTowns = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.realTowns) return;
+    wishes_.settings.realTowns = wanted;
+    tell();
 }
 
 void MapWorld::setSeamsByPortals(bool wanted) {
-    if (wanted == seamsByPortals_) return;
-    seamsByPortals_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->seamsByPortals = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.seamsByPortals) return;
+    wishes_.settings.seamsByPortals = wanted;
+    tell();
     // the ring placed again now: to compare the two rules
-    if (nearRing_ && own_ && own_->nearRing) askFor(mapreads::Look::Ground);
+    if (wishes_.settings.nearRing && read_.own && read_.own->nearRing) askFor(mapreads::Look::Ground);
 }
 
 void MapWorld::setFarMaps(bool farMaps, bool worldSea, bool farTextures) {
-    if (farMaps == farMaps_ && worldSea == worldSea_ && farTextures == farTextures_) return;
-    farMaps_ = farMaps, worldSea_ = worldSea, farTextures_ = farTextures;
-    EnterCriticalSection(&shared_->lock);
-    shared_->farMaps = farMaps;
-    shared_->worldSea = worldSea;
-    shared_->farTextures = farTextures;  // 3.0.24-beta.155
-    LeaveCriticalSection(&shared_->lock);
+    Settings& w = wishes_.settings;
+    if (farMaps == w.farMaps && worldSea == w.worldSea && farTextures == w.farTextures) return;
+    w.farMaps = farMaps, w.worldSea = worldSea, w.farTextures = farTextures;
+    tell();
+}
+
+void MapWorld::setSunTops(bool wanted) {
+    if (wanted == wishes_.settings.sunTops) return;
+    wishes_.settings.sunTops = wanted;
+    tell();
+}
+
+void MapWorld::sunTopsUp() {
+    if (!read_.own || read_.own->sunTops.texels.empty()) return;
+    auto gone = std::make_unique<Read>();
+    gone->own = std::make_unique<OwnGround>();
+    std::swap(gone->own->sunTops, read_.own->sunTops);
+    letGo(std::move(gone));
 }
 
 void MapWorld::setOwnGround(bool wanted) {
-    if (wanted == ownWanted_) return;
-    ownWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->ownWanted = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.ownGround) return;
+    wishes_.settings.ownGround = wanted;
+    tell();
+    const OwnGround* own = read_.own.get();
     if (!wanted) {
-        own_.reset();
+        read_.own.reset();
         // 3.0.23-beta.6: for its walls alone (.24-beta.62: or its ring)
-        if (wallsWanted_ || nearRing_) askFor(mapreads::Look::Ground);
+        if (wishes_.settings.walls || wishes_.settings.nearRing) askFor(mapreads::Look::Ground);
         return;
     }
-    if (!own_ || own_->wallsOnly || own_->nearOnly) askFor(mapreads::Look::Ground);  // read again, with it (whole)
+    if (!own || own->wallsOnly || own->nearOnly) askFor(mapreads::Look::Ground);  // read again, with it (whole)
 }
 
 void MapWorld::setFlatWalls(bool wanted) {
-    if (wanted == flatWallsWanted_) return;
-    flatWallsWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->flatWalls = wanted;
-    LeaveCriticalSection(&shared_->lock);
-    if (wanted && flatWalls_.indices.empty()) askFor(mapreads::Look::FlatWalls);  // read again for them
+    if (wanted == wishes_.settings.flatWalls) return;
+    wishes_.settings.flatWalls = wanted;
+    tell();
+    if (wanted && read_.flatWalls.indices.empty()) askFor(mapreads::Look::FlatWalls);  // read again for them
 }
 
 void MapWorld::setWallsWanted(bool wanted) {
-    if (wanted == wallsWanted_) return;
-    wallsWanted_ = wanted;
-    EnterCriticalSection(&shared_->lock);
-    shared_->wallsWanted = wanted;
-    LeaveCriticalSection(&shared_->lock);
+    if (wanted == wishes_.settings.walls) return;
+    wishes_.settings.walls = wanted;
+    tell();
     // not wanted: the walls' own ground let go (its pictures went to the renderer and are gone here) - read again,
     // whole, when they are wanted again
-    if (!wanted && own_ && own_->wallsOnly) own_.reset();
+    if (!wanted && read_.own && read_.own->wallsOnly) read_.own.reset();
     // read again for its walls (none read for this map yet)
-    if (wanted && !own_ && !ownWanted_) askFor(mapreads::Look::Ground);
+    if (wanted && !read_.own && !wishes_.settings.ownGround) askFor(mapreads::Look::Ground);
 }
 
 void MapWorld::ownPicturesUp() {
-    if (!own_) return;
-    for (OwnGround::Picture& p : own_->textures) std::vector<std::vector<uint32_t>>().swap(p.levels);
-    for (OwnGround::Picture& p : own_->modelTextures) std::vector<std::vector<uint32_t>>().swap(p.levels);
-    for (OwnGround::Picture& p : own_->waterPictures) std::vector<std::vector<uint32_t>>().swap(p.levels);
+    OwnGround* own = read_.own.get();
+    if (!own) return;
+    auto gone = std::make_unique<Read>();  // 3.0.27-beta.69: some 130 MB of them - by the thread
+    gone->own = std::make_unique<OwnGround>();
+    for (std::vector<OwnGround::Picture>* pictures : {&own->textures, &own->modelTextures, &own->waterPictures})
+        for (OwnGround::Picture& p : *pictures) {
+            gone->own->textures.emplace_back();
+            gone->own->textures.back().levels.swap(p.levels);
+        }
+    letGo(std::move(gone));
     // 3.0.20-beta.50: the lightmaps kept where there is room (the 64-bit renderer) - the ground's light without its
     // painted shadows is made of them when the 3D view's real shadows are turned on, any time
-    if (sizeof(void*) == 4) std::vector<uint32_t>().swap(own_->atlas.argb);
+    if (sizeof(void*) == 4) std::vector<uint32_t>().swap(own->atlas.argb);
 }
 
 void MapWorld::poll() {
-    EnterCriticalSection(&shared_->lock);
-    if (!airship_ && shared_->airship) airship_ = shared_->airship;  // 3.0.24-beta.74
-    if (!vessels_ && shared_->vessels) vessels_ = shared_->vessels;  // 3.0.24-beta.131
-    if (!sleigh_ && shared_->sleigh) sleigh_ = shared_->sleigh;      // 3.0.25-beta.46
-    const bool fresh = shared_->doneReady && shared_->doneName == shown_;
-    if (shared_->doneReady && shared_->doneName == shown_) {
-        world_ = std::move(shared_->done);
-        ground_ = std::move(shared_->doneGround);
-        beds_ = std::move(shared_->doneBeds);
-        posts_ = std::move(shared_->donePosts);
-        garlands_ = std::move(shared_->doneGarlands);  // 3.0.25-beta.6
-        icicles_ = std::move(shared_->doneIcicles);    // 3.0.25-beta.13
-        eavesRead_ = shared_->doneEavesWanted;
-        if (!eavesWanted_) {  // read before they were turned off
-            garlands_.clear();
-            icicles_.clear();
-        }
-        driftFeet_ = std::move(shared_->doneDriftFeet);  // 3.0.25-beta.35
-        driftPostsRead_ = shared_->doneDriftPostsWanted && driftPostsWanted_;
-        if (!driftPostsWanted_) driftFeet_.clear();
-        snowHold_ = std::move(shared_->doneSnowHold);  // 3.0.27-beta.51
-        snowHoldRead_ = shared_->doneSnowHoldWanted && snowHoldWanted_;
-        if (!snowHoldWanted_) snowHold_ = snowhold::Map{};
-        walls_ = shared_->doneWalls;
-        std::copy(shared_->doneWallsColour, shared_->doneWallsColour + 3, wallsColour_);
-        wallsColourKnown_ = shared_->doneWallsColourKnown;
-        rock_ = std::move(shared_->doneRock);
-        rooms_ = std::move(shared_->doneRooms);
-        flatWalls_ = std::move(shared_->doneFlatWalls);  // 3.0.23-beta.8
-        own_ = std::move(shared_->doneOwn);  // 3.0.4-beta.10
-        if (!ownWanted_ && !(wallsWanted_ && own_ && own_->wallsOnly) && !(nearRing_ && own_ && own_->nearOnly))
-            own_.reset();  // read before it was turned off
-        if (own_) own_->serial = ++ownSerial_;
-        ready_ = shared_->doneOk;
-        ++reads_;
-        taken_ = shared_->doneSerial;
+    std::unique_ptr<Read> read;
+    {
+        Locked l(shared_->lock);
+        if (!airship_ && shared_->airship) airship_ = shared_->airship;  // 3.0.24-beta.74
+        if (!vessels_ && shared_->vessels) vessels_ = shared_->vessels;  // 3.0.24-beta.131
+        if (!sleigh_ && shared_->sleigh) sleigh_ = shared_->sleigh;      // 3.0.25-beta.46
+        if (shared_->done && shared_->done->name == shown_) read = std::move(shared_->done);
     }
-    shared_->doneReady = shared_->doneReady && !fresh;
-    LeaveCriticalSection(&shared_->lock);
-    if (!fresh || !ready_) return;
+    if (!read) return;
+    std::swap(read_, *read);
+    if (read->own) letGo(std::move(read));  // 3.0.27-beta.69: the read before of this map
+    taken_ = read_.serial;
+    ++reads_;
+    ready_ = read_.ok;
+    const Wishes made = read_.wishes;
+    const Settings& set = wishes_.settings;
+    if (!wishes_.eaves) {  // read before they were turned off
+        read_.garlands.clear();
+        read_.icicles.clear();
+        read_.wishes.eaves = false;
+    }
+    if (!wishes_.driftPosts) read_.driftFeet.clear(), read_.wishes.driftPosts = false;
+    if (!wishes_.snowHold) read_.snowHold = snowhold::Map{}, read_.wishes.snowHold = false;
+    OwnGround* own = read_.own.get();
+    if (own && !set.ownGround && !(set.walls && own->wallsOnly) && !(set.nearRing && own->nearOnly))
+        read_.own.reset();  // read before it was turned off
+    if (read_.own) read_.own->serial = ++ownSerial_;
+    // 3.0.27-beta.69: a read begun ahead whose season was foretold wrong, or whose settings changed since: shown, and
+    // read again
+    if (read_.ahead && ready_ && asked_ == taken_ &&
+        (!made.settings.same(set) || (wishes_.eaves && !made.eaves && town(shown_)) ||
+         (outdoors(shown_) && ((wishes_.driftPosts && !made.driftPosts) || (wishes_.snowHold && !made.snowHold))))) {
+        LOG_INFO("map objects: %s - read ahead for other wishes than now: once more", shown_.c_str());
+        ask(shown_);
+    }
+    if (!ready_) return;
     placed_.clear();
     std::vector<map::Point> torches;  // the game's and those it does not show (red, green, purple)
-    for (const rsw::Effect& e : world_.effects) {
+    for (const rsw::Effect& e : read_.world.effects) {
         if (e.id == 47) placed_.push_back(map::Point{e.pos[0], e.pos[1], e.pos[2]});
         if (e.id == 47 || e.id == 690 || e.id == 691 || e.id == 696)
             torches.push_back(map::Point{e.pos[0], e.pos[1], e.pos[2]});
     }
     lamps_.clear();
-    for (const rsw::Light& l : world_.lights) {
+    for (const rsw::Light& l : read_.world.lights) {
         bool onTorch = false;
         for (const map::Point& t : torches)
             onTorch = onTorch || std::hypot(l.pos[0] - t.x, l.pos[2] - t.z) < 20.0f;
@@ -447,13 +465,13 @@ bool MapWorld::laidAt(float x, float z) const {
 bool MapWorld::insideAt(float x, float z) const {
     if (!hallsKnown()) return false;
     const map::Point at = map::toWorld(axes_, map::Point{x, 0.0f, z});
-    return ground_heights::insideAt(ground_, at.x, at.z);
+    return ground_heights::insideAt(read_.ground, at.x, at.z);
 }
 
 bool MapWorld::bareAt(float x, float z) const {
     if (!bareKnown()) return false;
     const map::Point at = map::toWorld(axes_.known() ? axes_ : map::Axes{1, 1, 1}, map::Point{x, 0.0f, z});
-    return ground_heights::bareAt(ground_, at.x, at.z);
+    return ground_heights::bareAt(read_.ground, at.x, at.z);
 }
 
 void MapWorld::noteTorch(const map::Point& world) {
@@ -501,17 +519,49 @@ void MapWorld::loop() {
     bool airshipTried = false;  // 3.0.24-beta.74
     bool vesselsTried = false;  // 3.0.24-beta.131
     bool sleighTried = false;   // 3.0.25-beta.46
-    for (;;) {
-        WaitForSingleObject(shared_->wake, INFINITE);
-        EnterCriticalSection(&shared_->lock);
-        const bool stop = shared_->stop;
-        const std::string dir = shared_->gameDir;
-        std::string name;
+    std::string name;
+    ULONGLONG begun = 0;
+    for (;;) try {
+        std::string dir;
         uint32_t serial = 0;
-        const bool asked = !dir.empty() && shared_->reads.take(name, serial) && !name.empty();
-        LeaveCriticalSection(&shared_->lock);
+        bool stop = false, asked = false, ahead = false;
+        std::vector<std::unique_ptr<Read>> gone;
+        {
+            Locked l(shared_->lock);
+            gone.swap(shared_->gone);
+            stop = shared_->stop;
+            dir = shared_->gameDir;
+            asked = !stop && !dir.empty() && shared_->reads.take(name, serial);
+            ahead = asked && shared_->reads.ahead();
+            // 3.0.27-beta.69: the next map's gives way to the game and the picture (raised where it is asked for)
+            if (asked)
+                SetThreadPriority(GetCurrentThread(), ahead ? THREAD_PRIORITY_BELOW_NORMAL : THREAD_PRIORITY_NORMAL);
+        }
+        gone.clear();
         if (stop) return;
-        if (!asked) continue;
+        if (!asked) {
+            WaitForSingleObject(shared_->wake, INFINITE);
+            continue;
+        }
+        begun = GetTickCount64();
+        if (ahead) LOG_INFO("map objects: %s - the player is near the way there: read ahead", name.c_str());
+        // 3.0.27-beta.69: a read of use to no one any more, or in another's way, is left - before each file and the
+        // steps that take long
+        const auto goOn = [&] {
+            bool left = false;
+            {
+                Locked l(shared_->lock);
+                left = shared_->stop || shared_->reads.leave();
+            }
+            if (left) throw ReadLeft{};
+        };
+        // the wishes at the place the thread looks at them; those it was made with go with the read
+        Wishes wished;
+        const auto lookAt = [&](mapreads::Look at) {
+            Locked l(shared_->lock);
+            shared_->reads.look(at);
+            return shared_->reads.ahead() ? shared_->ahead : shared_->wishes;
+        };
         if (listedFor != dir) {  // DATA.INI's archives, opened when first looked in
             listedFor = dir;
             archives.clear();
@@ -573,6 +623,7 @@ void MapWorld::loop() {
         std::string readWhy;  // (3.0.20-beta.54: the readers here - the walls' colour indoors reads pictures too)
         // a file of the game's: the data folder first, then its archives (names as written, or lower case)
         const auto readGame = [&](const std::string& given, std::vector<uint8_t>& out) {
+            goOn();
             const std::string entry = win::gamefiles::Reader::realName(dir, given);  // 3.0.24-beta.140
             const std::string low = lower(entry);
             bool got = win::gamefiles::readWhole(dir + "\\" + entry, out);
@@ -632,36 +683,34 @@ void MapWorld::loop() {
         // двигались в небе»): the airship's model and pictures with the run's first map - Izlude's own (core/airships
         // kModel), at the middle with no turn; the renderer turns and moves it
         if (!airshipTried) {
-            airshipTried = true;
             std::vector<uint8_t> mb;
             rsm::Model file;
             std::string why;
             if (readGame(std::string("data\\model\\") + airships::kModel, mb) &&
                 rsm::parse(mb.data(), mb.size(), file, why)) {
-                auto made = std::make_shared<AirshipModel>();
+                auto model = std::make_shared<AirshipModel>();
                 rsw::Model at;
                 at.file = airships::kModel;
                 std::vector<std::string> names;
-                made->mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
+                model->mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
                 unsigned read = 0;
                 for (const std::string& t : names) {
-                    made->pictures.push_back(picture(t, true));
-                    read += made->pictures.back().levels.empty() ? 0 : 1;
+                    model->pictures.push_back(picture(t, true));
+                    read += model->pictures.back().levels.empty() ? 0 : 1;
                 }
                 LOG_INFO("airships: the model read - %u triangles, %u of %u pictures",
-                         unsigned(made->mesh.indices.size() / 3), read, unsigned(names.size()));
-                EnterCriticalSection(&shared_->lock);
-                shared_->airship = std::move(made);
-                LeaveCriticalSection(&shared_->lock);
+                         unsigned(model->mesh.indices.size() / 3), read, unsigned(names.size()));
+                Locked l(shared_->lock);
+                shared_->airship = std::move(model);
             } else {
                 LOG_INFO("airships: the model not read (%s)", why.empty() ? "not among the game's files" : why.c_str());
             }
+            airshipTried = true;
         }
         // 3.0.24-beta.131 (the owner 1.12: «в море корабли плавать должны, а в озерах лодки»; core/vessels): the
         // ships' and the boats' models and pictures with the run's first map, each at its kind's scale
         if (!vesselsTried) {
-            vesselsTried = true;
-            auto made = std::make_shared<VesselModels>();
+            auto models = std::make_shared<VesselModels>();
             unsigned read = 0, triangles = 0;
             std::string missing;
             const auto readOne = [&](const vessels::Kind& kind, AirshipModel& into) {
@@ -683,21 +732,22 @@ void MapWorld::loop() {
                 ++read;
                 triangles += unsigned(into.mesh.indices.size() / 3);
             };
-            for (int k = 0; k < vessels::kShipKinds; ++k) readOne(vessels::kShips[k], made->ships[k]);
-            for (int k = 0; k < vessels::kBoatKinds; ++k) readOne(vessels::kBoats[k], made->boats[k]);
+            for (int k = 0; k < vessels::kShipKinds; ++k) readOne(vessels::kShips[k], models->ships[k]);
+            for (int k = 0; k < vessels::kBoatKinds; ++k) readOne(vessels::kBoats[k], models->boats[k]);
             LOG_INFO("vessels: %u of %d models read (ships and boats), %u triangles%s%s", read,
                      vessels::kShipKinds + vessels::kBoatKinds, triangles, missing.empty() ? "" : "; not read: ",
                      missing.c_str());
-            EnterCriticalSection(&shared_->lock);
-            shared_->vessels = std::move(made);
-            LeaveCriticalSection(&shared_->lock);
+            {
+                Locked l(shared_->lock);
+                shared_->vessels = std::move(models);
+            }
+            vesselsTried = true;
         }
         // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6»; core/sleigh): Lutie's sleigh, its reindeer and Santa with
         // the run's first map - the model as the airship's at kScale, the NPCs' sprites as the game has them (their
         // palette pictures with mipmaps, their actions)
         if (!sleighTried) {
-            sleighTried = true;
-            auto made = std::make_shared<SleighModel>();
+            auto model = std::make_shared<SleighModel>();
             std::vector<uint8_t> mb;
             rsm::Model file;
             std::string why;
@@ -708,10 +758,10 @@ void MapWorld::loop() {
                 at.file = sleigh::kModel;
                 at.scale[0] = at.scale[1] = at.scale[2] = sleigh::kScale;
                 std::vector<std::string> names;
-                made->sleigh.mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
+                model->sleigh.mesh = own_models::place({at}, {&file}, 1, 1, 10.0f, names);
                 for (const std::string& t : names) {
-                    made->sleigh.pictures.push_back(picture(t, true));
-                    read += made->sleigh.pictures.back().levels.empty() ? 0 : 1;
+                    model->sleigh.pictures.push_back(picture(t, true));
+                    read += model->sleigh.pictures.back().levels.empty() ? 0 : 1;
                 }
             }
             const auto sprite = [&](const char* base, SleighModel::Sprite& into) {
@@ -739,16 +789,18 @@ void MapWorld::loop() {
                 }
                 return !into.pictures.empty() && !into.act.actions.empty();
             };
-            const bool deer = sprite(sleigh::kReindeerSprite, made->reindeer);
-            const bool santa = sprite(sleigh::kSantaSprite, made->santa);
+            const bool deer = sprite(sleigh::kReindeerSprite, model->reindeer);
+            const bool santa = sprite(sleigh::kSantaSprite, model->santa);
             LOG_INFO("sleigh: Lutie's sleigh read - %u triangles, %u of %u pictures%s%s; its reindeer %s, Santa %s",
-                     unsigned(made->sleigh.mesh.indices.size() / 3), read, unsigned(made->sleigh.pictures.size()),
+                     unsigned(model->sleigh.mesh.indices.size() / 3), read, unsigned(model->sleigh.pictures.size()),
                      why.empty() ? "" : " - ", why.c_str(), deer ? "read" : "not read", santa ? "read" : "not read");
-            if (!deer) made->reindeer = SleighModel::Sprite{};
-            if (!santa) made->santa = SleighModel::Sprite{};
-            EnterCriticalSection(&shared_->lock);
-            shared_->sleigh = std::move(made);
-            LeaveCriticalSection(&shared_->lock);
+            if (!deer) model->reindeer = SleighModel::Sprite{};
+            if (!santa) model->santa = SleighModel::Sprite{};
+            {
+                Locked l(shared_->lock);
+                shared_->sleigh = std::move(model);
+            }
+            sleighTried = true;
         }
         // 2.6.18: its ground's heights, where its .rsw came from or after it (the walls between a fire and a shadow)
         ground_heights::Ground ground;
@@ -760,16 +812,13 @@ void MapWorld::loop() {
         // the neighbours' with ours where they were read. Its wish looked at once, as late as that ground lives: told
         // with the map's first pictures, the map is not read again for it
         snowhold::Map hold;
-        bool holdLooked = false, holdWanted = false;
+        bool holdLooked = false;
         const auto wantHold = [&] {
             if (!holdLooked) {
-                EnterCriticalSection(&shared_->lock);
-                shared_->reads.look(mapreads::Look::Snow);
-                holdWanted = shared_->snowHold;
-                LeaveCriticalSection(&shared_->lock);
+                wished.snowHold = lookAt(mapreads::Look::Snow).snowHold;
                 holdLooked = true;
             }
-            return holdWanted && outdoors(name);
+            return wished.snowHold && outdoors(name);
         };
         const auto toldHold = [&](const char* whose) {
             LOG_INFO("snow: %s - its ground's own hold of it by its slopes, %dx%d cells (%s), the land's past it %dx%d",
@@ -791,20 +840,19 @@ void MapWorld::loop() {
                 LOG_INFO("map objects: %s.gnd is in neither the data folder nor DATA.INI's archives", name.c_str());
             else if (!ground_heights::parse(gb.data(), gb.size(), ground, why))
                 LOG_INFO("map objects: %s.gnd (%s): %s", name.c_str(), gfrom.c_str(), why.c_str());
-            EnterCriticalSection(&shared_->lock);
-            shared_->reads.look(mapreads::Look::Ground);
-            const bool ownWanted = shared_->ownWanted;
-            const bool roomWalls = shared_->roomWalls;  // 3.0.20-beta.71
-            const bool wallsWanted = shared_->wallsWanted;  // 3.0.23-beta.6
-            const bool outskirtsRelief = shared_->outskirtsRelief;  // 3.0.22-beta.16
-            const bool nearRing = shared_->nearRing;  // 3.0.24-beta.61
-            const bool easeSeams = shared_->easeSeams;  // 3.0.24-beta.79
-            const bool realTowns = shared_->realTowns;  // 3.0.24-beta.159
-            const bool seamsByPortals = shared_->seamsByPortals;  // 3.0.27-beta.8
-            const bool farMapsWanted = shared_->farMaps;  // 3.0.24-beta.80
-            const bool worldSeaWanted = shared_->worldSea;
-            const bool farTexturesWanted = shared_->farTextures;  // 3.0.24-beta.155
-            LeaveCriticalSection(&shared_->lock);
+            wished.settings = lookAt(mapreads::Look::Ground).settings;
+            const bool ownWanted = wished.settings.ownGround;
+            const bool roomWalls = wished.settings.roomWalls;  // 3.0.20-beta.71
+            const bool wallsWanted = wished.settings.walls;  // 3.0.23-beta.6
+            const bool outskirtsRelief = wished.settings.outskirtsRelief;  // 3.0.22-beta.16
+            const bool nearRing = wished.settings.nearRing;  // 3.0.24-beta.61
+            const bool easeSeams = wished.settings.easeSeams;  // 3.0.24-beta.79
+            const bool realTowns = wished.settings.realTowns;  // 3.0.24-beta.159
+            const bool seamsByPortals = wished.settings.seamsByPortals;  // 3.0.27-beta.8
+            const bool farMapsWanted = wished.settings.farMaps;  // 3.0.24-beta.80
+            const bool worldSeaWanted = wished.settings.worldSea;
+            const bool farTexturesWanted = wished.settings.farTextures;  // 3.0.24-beta.155
+            const bool sunTopsWanted = wished.settings.sunTops;  // 3.0.27-beta.69
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
             // 3.0.23-beta.6: or, «Своя земля» off, for the 3D view's walls of a map under a roof alone
@@ -1569,6 +1617,7 @@ void MapWorld::loop() {
                             // no one walks on - eased to the ground across (ours as it is, two neighbours to their
                             // middle); their models there moved with their ground ([view3d] ease_seams)
                             if (easeSeams) {
+                                goOn();
                                 std::vector<nearring::Border> borders(nearMaps.size());
                                 for (size_t k = 0; k < nearMaps.size(); ++k) {
                                     NearMap& nm = nearMaps[k];
@@ -1630,6 +1679,7 @@ void MapWorld::loop() {
                                 pieces.back().pits = nm.pits.empty() ? nullptr : &nm.pits;  // 3.0.27-beta.49
                             }
                             const std::vector<uint8_t> oursLeft = nearring::leftFiller(ours, ourFiller);
+                            goOn();
                             merged = std::make_unique<nearring::Merged>(nearring::merge(
                                 ours, pieces, &oursHealed, &full, oursLeft.empty() ? nullptr : &oursLeft, &own->pits));
                             // 3.0.27-beta.19 (the owner 17.12 «похоже там какаято проблема с высотами и склейкой»:
@@ -1650,6 +1700,7 @@ void MapWorld::loop() {
                                 w.waterKnown && w.waterType != 4 ? w.waterLevel : std::nanf(""), w.waveHeight};
                             const std::vector<uint8_t> wetBefore =
                                 ringwater::wetCells(*merged, pieceWaters, ourWaters);
+                            goOn();
                             const std::vector<uint8_t> beds = nearring::bedCorners(*merged, levels);  // .59: too
                             if (easeSeams) {
                                 betweenMoved.assign(merged->g.cells.size(), 0.0f);
@@ -1687,6 +1738,7 @@ void MapWorld::loop() {
                                     if (v > level) return level;  // up is -y: a corner under it
                                 return none;
                             };
+                            goOn();
                             const size_t gaps = nearring::fillGaps(*merged, nearring::kGapFill, keepOpen, mergedWater);
                             if (gaps)
                                 LOG_INFO("near ring: %s - %zu cells of nothing between the maps' ground filled across",
@@ -1742,6 +1794,7 @@ void MapWorld::loop() {
                                          name.c_str(), told.steep, told.turned, houses, told.corners,
                                          static_cast<unsigned long long>(GetTickCount64() - slopesFrom));
                             }
+                            goOn();
                             // 3.0.27-beta.25 (moc_fild12 on TestHD 17.12: a black slit along its south crest): a
                             // neighbour's filler under its water - its sea's floor - stitched up out of it painted as
                             // the land beside it
@@ -1794,6 +1847,7 @@ void MapWorld::loop() {
                             // past its edge - into the gaps filled between them here, for the soft rims over the next
                             // map and the land further on; the ring's cells have their pictures from here on
                             {
+                                goOn();
                                 const ULONGLONG pastFrom = GetTickCount64();
                                 nearring::layPast(*merged, own->fillerCells);
                                 const ULONGLONG gapsFrom = GetTickCount64();
@@ -1815,6 +1869,7 @@ void MapWorld::loop() {
                             // gef_fild09's beside it, each lifted to ours on its own): a next map whose water meets the
                             // ring's laid at that water's level, its ground with it
                             if (!farMaps.empty()) {
+                                goOn();
                                 // 3.0.27-beta.58 (louyang looking west: gon_fild01's water 52 over the sea past
                                 // lou_fild01, a box standing in it): one that meets none of the ring's by the sea
                                 // past its maps (nearring::seaMeetLift)
@@ -1971,6 +2026,7 @@ void MapWorld::loop() {
                                         }
                                     return k ? sum / float(k) : std::nanf("");
                                 };
+                                goOn();
                                 farGround = std::make_unique<nearring::FarGround>(nearring::farGroundOf(
                                     full, farPieces, outskirts::kRing + 2 * outskirts::kChunkCells,
                                     [&mr, ow, oh](int x, int y) {
@@ -2004,6 +2060,7 @@ void MapWorld::loop() {
                         // another light): the land past them in the light and the colour of the ground beside it,
                         // each place of it by that nearest to it - told before the light is eased, their edges to it
                         const ULONGLONG landFrom = GetTickCount64();
+                        goOn();
                         landLight = landlight::fieldOf(*merged, ringWaters.surface, own->fillerCells,
                                                        w.waterKnown ? w.waterLevel : std::nanf(""), outskirts::kRing);
                         landMs = GetTickCount64() - landFrom;
@@ -2019,6 +2076,7 @@ void MapWorld::loop() {
                                      name.c_str(), e.cells, e.lent, e.lightmaps, e.at.size(), e.ours);
                         sun_shadows::giveOwn(own->sunless, e.at, std::move(e.sunless));
                     }
+                    goOn();
                     own->atlas = terrain::lightmapAtlas(merged ? merged->g : full);  // ours first: the same places
                     own->shade = sun_shadows::shadeOf(full);
                     // 3.0.4-beta.26: the smooth hills' light; 3.0.27-beta.62 (F151): the makers' border, the land
@@ -2103,6 +2161,8 @@ void MapWorld::loop() {
                         float way[3];
                         rsw::lightWay(w.lightLongitude, w.lightLatitude, way);
                         for (int k = 0; k < 3; ++k) own->toLight[k] = -way[k];
+                        std::copy(w.lightAmbient, w.lightAmbient + 3, own->lightAmbient);
+                        std::copy(w.lightDiffuse, w.lightDiffuse + 3, own->lightDiffuse);
                     }
                     LOG_INFO("own ground: %s's models - %u placed from %u of %u files, %u triangles, %u textures",
                              name.c_str(), unsigned(w.models.size()), own->modelFilesRead, own->modelFiles,
@@ -2500,6 +2560,7 @@ void MapWorld::loop() {
                                      "our seam ([view3d] seams_by_portals, ease_seams), %zu of them leaning with it",
                                      name.c_str(), stitchedModels, leaning);
                     }
+                    goOn();
                     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the walls lit as the game lights them
                     // by the map's light (FUN_004e4190), not as the ground beside them - a wall turned from the sun
                     // was up to twice as bright as the game's
@@ -2519,9 +2580,11 @@ void MapWorld::loop() {
                     others.resize(full.cells.size(), 0);
                     for (size_t i = 0; i < own->bandCells.size() && i < others.size(); ++i)
                         others[i] |= own->bandCells[i];
+                    goOn();
                     // (3.0.24-beta.62: for the near ring alone the plain one - ours drawn past the sight only)
                     own->mesh = terrain::build(full, own->nearOnly ? 1 : sizeof(void*) == 8 ? 3 : 2, own->atlas, laid,
                                                &resting, &sun, {}, &others);
+                    goOn();
                     // (3.0.24-beta.62: for the near ring alone that one is all - no second plain one)
                     if (!own->nearOnly) own->distant = terrain::build(full, 1, own->atlas, nullptr, nullptr, &sun);
                     outskirts::Runs farRuns;  // 3.0.27-beta.59 (F137): the next maps' waters down to where they end
@@ -2725,6 +2788,7 @@ void MapWorld::loop() {
                         }
                         if (!farSources.empty()) {
                             ring.farTile = [&](int ox, int oy, float dmin) {
+                                goOn();  // (asked for by outskirts::build all the way through it)
                                 const ULONGLONG bakeFrom = GetTickCount64();
                                 outskirts::FarTile tile;
                                 const int side = fartiles::texelsOfCell(dmin) * outskirts::kChunkCells;
@@ -2759,6 +2823,7 @@ void MapWorld::loop() {
                         terrain::Mesh ringMesh;
                         std::unique_ptr<ringcolour::Rim> ringRim;  // 3.0.27-beta.47: and in the ring's by its edge
                         if (merged) {
+                            goOn();
                             // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river): the ring's nothing at the
                             // outskirts' height - its walls to it end at the land past the ring, not at the editor's 0
                             gnd::Ground ringGround = nearring::ringOnly(*merged);
@@ -2806,6 +2871,7 @@ void MapWorld::loop() {
                                 for (size_t c = 0; c < 4; ++c) mean += ringWaters.surface[at * 4 + c] * 0.25f;
                                 return mean;
                             };
+                            goOn();
                             // 3.0.27-beta.47: the neighbours' ground in the game's own light, one map with ours
                             // (core/ring_colour)
                             const ringcolour::Ring colours(sm, ringGround, &corners, sun, seaAt, &own->fillerCells,
@@ -2820,6 +2886,7 @@ void MapWorld::loop() {
                             seams.colour = [&colours](int x, int y, int corner) {
                                 return colours.of(x, y, terrain::Face::Top, corner);
                             };
+                            goOn();
                             const terrain::Mesh overSeams = seamrim::over(sm, ringGround, own->atlas, seams);
                             nearring::appendMesh(ringMesh, overSeams, {});
                             if (!overSeams.batches.empty())
@@ -2838,6 +2905,7 @@ void MapWorld::loop() {
                         ring.normals = &own->cornerNormals;  // 3.0.27-beta.47: its smooth hills' light from ours on
                         outskirts::BedStats bed;  // 3.0.25-beta.33 (hugel's rim): for the log
                         ring.bedStats = &bed, ring.end = &own->end;
+                        goOn();
                         own->outskirts = outskirts::build(full, own->atlas, sun, ring, &own->seaFrame);
                         ring.bedStats = nullptr, ring.seaStats = nullptr, ring.end = nullptr, ring.runs = nullptr;
                         if (seaStats.held || seaStats.mouths || seaStats.low || seaStats.hollows)  // 3.0.27-beta.58
@@ -2927,6 +2995,7 @@ void MapWorld::loop() {
                                      bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0, plain,
                                      ring.plain.size());
                     }
+                    goOn();
                     // 3.0.20-beta.41: the grass's cells of the whole map (60 ms here, not on the renderer's thread);
                     // 3.0.20-beta.42: the land's own within the map's rectangle too (the open cells it fills)
                     // (3.0.24-beta.62: none for the near ring alone - the grass keeps the game's ground's)
@@ -3025,6 +3094,7 @@ void MapWorld::loop() {
                             if (std::count(sheet.wet.begin(), sheet.wet.end(), uint8_t(1)) == 0) continue;
                             farSheets.push_back(std::move(sheet)), farOf.push_back(&fm);
                         }
+                        goOn();
                         // 3.0.27-beta.58 (Gonryun, Yuno: plates of water in the sky): none where no land is drawn
                         farCut = farshore::cut(farSheets, full, own->outskirts, own->ringChunks);
                         // 3.0.27-beta.59 (F137): with their ground by the ring's edge, down to where they end
@@ -3088,6 +3158,7 @@ void MapWorld::loop() {
                     // and the lakes its boats keep to: off their shores, the cells players walk (its .gat) and every
                     // cell under a model of the map's reaching within kOver of the water (piers, bridges, rocks)
                     if (w.waterKnown && w.waterType != 4) {
+                        goOn();
                         // 3.0.24-beta.132 (the owner: «и учти чтобы корабли не врезались»): the models standing in
                         // it kept off too (the near ring's piers, rocks, moored ships)
                         own->sea = vessels::seaOf(own->outskirts, own->seaFrame, full.width, full.height, full.zoom,
@@ -3247,6 +3318,10 @@ void MapWorld::loop() {
                             LOG_INFO("own ground: %s - read for the 3D view's room walls alone («Своя земля» off): "
                                      "the game's ground stays its own", name.c_str());
                     }
+                    if (own && !own->wallsOnly && !own->nearOnly && sunTopsWanted && outdoors(name)) {
+                        goOn();
+                        own->sunTops = sunTopsOf(*own);
+                    }
                 }
             } catch (const std::bad_alloc&) {
                 own.reset();
@@ -3275,11 +3350,8 @@ void MapWorld::loop() {
             // 3.0.20-beta.57 (R-J3GKD9): a house's rooms - its floors joined side to side
             const bool wantRooms = cave_vault::ceilingFor(name, outdoors(name));
             // 3.0.23-beta.8: Direct3D 11's room walls - their mesh alone (no own ground there)
-            EnterCriticalSection(&shared_->lock);
-            shared_->reads.look(mapreads::Look::FlatWalls);
-            const bool flatWanted = shared_->flatWalls;
-            LeaveCriticalSection(&shared_->lock);
-            const bool wantFlat = flatWanted && roomWalls && pitwalls::wallsFor(name);
+            wished.settings.flatWalls = lookAt(mapreads::Look::FlatWalls).settings.flatWalls;
+            const bool wantFlat = wished.settings.flatWalls && roomWalls && pitwalls::wallsFor(name);
             if (!gfrom.empty() && (wantBare || wantRock || wantRooms || wantFlat)) try {
                 gnd::Ground lite;
                 const bool parsed = gnd::parse(gb.data(), gb.size(), lite, why);
@@ -3437,19 +3509,19 @@ void MapWorld::loop() {
         // 3.0.25-beta.6 (the owner 9.12 «делай все, все нравится» - the seasons page's 21; [effects]
         // holiday_garlands): a town's garlands - its roofs' eaves (core/garlands), each model as the map places it,
         // its plants' none; each file read once (not kept: a town's hundred and more)
-        EnterCriticalSection(&shared_->lock);
-        shared_->reads.look(mapreads::Look::Eaves);
-        const bool eavesWanted = shared_->eaves;
-        const bool driftPostsWanted = shared_->driftPosts;  // 3.0.25-beta.35
-        LeaveCriticalSection(&shared_->lock);
+        {
+            const Wishes now = lookAt(mapreads::Look::Eaves);
+            wished.eaves = now.eaves;
+            wished.driftPosts = now.driftPosts;  // 3.0.25-beta.35
+        }
         std::vector<garlands::Bulb> bulbs;
         std::vector<garlands::Icicle> icicles;  // 3.0.25-beta.13: along the same eaves
         // 3.0.25-beta.35 (the owner 11.12 on the drifts page: the posts «да»): an outdoor map's posts, lamps and thin
         // trees (core snowdrifts::postOf: tall, thin at the foot, standing on the ground) - their feet, the drifts'
         // heaps round them; the models read once for the eaves and the posts both
         std::vector<snowdrifts::Foot> driftFeet;
-        const bool eavesHere = ok && eavesWanted && town(name) && !ground.corners.empty();
-        const bool postsHere = ok && driftPostsWanted && outdoors(name) && !ground.corners.empty();
+        const bool eavesHere = ok && wished.eaves && town(name) && !ground.corners.empty();
+        const bool postsHere = ok && wished.driftPosts && outdoors(name) && !ground.corners.empty();
         if (eavesHere || postsHere) try {
             std::map<std::string, std::vector<size_t>> byFile;
             for (size_t i = 0; i < w.models.size(); ++i) byFile[lower(w.models[i].file)].push_back(i);
@@ -3551,31 +3623,43 @@ void MapWorld::loop() {
             pitwalls::raise(own->outskirts, tall);
             LOG_INFO("own ground: %s - its pits' walls %.0f high (the ceiling's)", name.c_str(), double(tall));
         }
-        EnterCriticalSection(&shared_->lock);
-        shared_->doneName = name;
-        shared_->done = std::move(w);
-        shared_->doneGround = std::move(ground);
-        shared_->doneBeds = std::move(beds);
-        shared_->donePosts = std::move(posts);
-        shared_->doneGarlands = std::move(bulbs);  // 3.0.25-beta.6
-        shared_->doneIcicles = std::move(icicles);  // 3.0.25-beta.13
-        shared_->doneEavesWanted = eavesWanted;
-        shared_->doneDriftFeet = std::move(driftFeet);  // 3.0.25-beta.35
-        shared_->doneDriftPostsWanted = driftPostsWanted;
-        shared_->doneSnowHold = std::move(hold);  // 3.0.27-beta.51
-        shared_->doneSnowHoldWanted = holdWanted;
-        shared_->doneWalls = walls;
-        std::copy(wallsColour, wallsColour + 3, shared_->doneWallsColour);
-        shared_->doneWallsColourKnown = wallsColourKnown;
-        shared_->doneRock = std::move(rock);
-        shared_->doneRooms = std::move(roomsOfMap);
-        shared_->doneFlatWalls = std::move(flatWallsMesh);  // 3.0.23-beta.8
-        shared_->doneOwn = std::move(own);
-        shared_->doneOk = ok;
-        shared_->doneReady = true;
-        shared_->doneSerial = serial;
-        shared_->reads.done();
-        LeaveCriticalSection(&shared_->lock);
+        auto read = std::make_unique<Read>();
+        read->name = name;
+        read->ahead = ahead;
+        read->wishes = wished;
+        read->ok = ok;
+        read->world = std::move(w);
+        read->ground = std::move(ground);
+        read->beds = std::move(beds);
+        read->posts = std::move(posts);
+        read->garlands = std::move(bulbs);  // 3.0.25-beta.6
+        read->icicles = std::move(icicles);  // 3.0.25-beta.13
+        read->driftFeet = std::move(driftFeet);  // 3.0.25-beta.35
+        read->snowHold = std::move(hold);  // 3.0.27-beta.51
+        read->walls = walls;
+        std::copy(wallsColour, wallsColour + 3, read->wallsColour);
+        read->wallsColourKnown = wallsColourKnown;
+        read->rock = std::move(rock);
+        read->rooms = std::move(roomsOfMap);
+        read->flatWalls = std::move(flatWallsMesh);  // 3.0.23-beta.8
+        read->own = std::move(own);
+        mapreads::Given given;
+        {
+            Locked l(shared_->lock);
+            given = shared_->reads.done(serial);
+            read->serial = serial;
+            if (given != mapreads::Given::None)
+                read.swap(given == mapreads::Given::Asked ? shared_->done : shared_->kept);  // the one before gone here
+        }
+        if (ahead)
+            LOG_INFO("map objects: %s read ahead in %llu ms - %s", name.c_str(),
+                     static_cast<unsigned long long>(GetTickCount64() - begun),
+                     given == mapreads::Given::Kept    ? "kept till the player comes there"
+                     : given == mapreads::Given::Asked ? "the player is there already"
+                                                       : "not wanted any more");
+    } catch (const ReadLeft&) {
+        LOG_INFO("map objects: %s's read left after %llu ms - not wanted any more, or another waits", name.c_str(),
+                 static_cast<unsigned long long>(GetTickCount64() - begun));
     }
 }
 

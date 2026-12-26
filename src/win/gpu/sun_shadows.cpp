@@ -10,6 +10,7 @@
 #include "core/d3d7.hpp"
 #include "core/frame.hpp"
 #include "core/game_camera.hpp"
+#include "core/put_up.hpp"
 #include "core/sun_shadows.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
@@ -18,7 +19,7 @@ namespace uagfx::gpu {
 namespace {
 
 constexpr UINT kSunStride = 5 * sizeof(float);  // x y z, u v
-constexpr int kSunStrip = 256;                  // the sunless lightmaps' rows a picture
+constexpr int kSunStrip = 256;                  // the sunless lightmaps' rows a piece
 
 // a buffer in the card's own memory, to be copied into
 ID3D12Resource* cardBuffer(ID3D12Device* device, UINT64 bytes) {
@@ -125,21 +126,19 @@ bool Renderer::Impl::ensureSunCasters(const OwnGround& g) {
     transition(sunIndices, state, D3D12_RESOURCE_STATE_INDEX_BUFFER);
     nameResource(sunVertices, "sun shadows' vertices");
     nameResource(sunIndices, "sun shadows' indices");
-    // 3.0.27-beta.60 (F147): the map's own tops - not where the near ring's ground is drawn over them
-    std::vector<uint8_t> taken = g.fillerCells;
-    if (taken.size() < g.bandCells.size()) taken.resize(g.bandCells.size(), 0);
-    for (size_t i = 0; i < g.bandCells.size(); ++i) taken[i] |= g.bandCells[i];
     const ULONGLONG began = GetTickCount64();
-    const sun_shadows::Tops tops = sun_shadows::topsOf(g.mesh, g.width, g.height, g.zoom, g.toLight, g.atlas,
-                                                       g.sunless, taken, &g.outskirts, g.ringChunks);
+    const bool byThread = !g.sunTops.texels.empty();  // 3.0.27-beta.69: worked out with the map
+    const sun_shadows::Tops here = byThread ? sun_shadows::Tops{} : sunTopsOf(g);
+    const sun_shadows::Tops& tops = byThread ? g.sunTops : here;
     sunTopsUp = !tops.texels.empty() && uploadCells(sunTops, sunTopsState, sunTopsSrv, sunTopsWidth, sunTopsHeight,
                                                     tops.texels.data(), tops.width, tops.height, "sun shadows' tops");
     LOG_INFO("sun shadows: %s's casters on the card - its ground's %zu vertices and its models' %zu, %u triangles in "
-             "%zu runs, %.1f MB; its tops %s, %dx%d places (%.1f MB) in %llu ms",
+             "%zu runs, %.1f MB; its tops %s, %dx%d places (%.1f MB)%s in %llu ms",
              g.map.c_str(), ground.vertices.size(), models.vertices.size(), at / 3, sunRuns.size(),
              double(sunVertexBytes + sunIndexBytes) / 1048576.0, sunTopsUp ? "told" : "not told", tops.width,
              tops.height, double(tops.texels.size() * sizeof(float)) / 1048576.0,
-             static_cast<unsigned long long>(GetTickCount64() - began));
+             byThread ? ", worked out with the map," : "", static_cast<unsigned long long>(GetTickCount64() - began));
+    mapWorld.sunTopsUp();
     return true;
 }
 
@@ -168,16 +167,27 @@ bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
             return false;
         }
     }
-    if (o.atlasSunlessRow < g.atlas.height) {
+    // 3.0.27-beta.69: as many strips as the picture has time for (core/put_up; all of them in the map's first one) -
+    // into this list alone, the own ground is under way
+    putup::Now now;
+    now.seen = mapPictures > 1;
+    LARGE_INTEGER from, at, frequency;
+    QueryPerformanceCounter(&from);
+    QueryPerformanceFrequency(&frequency);
+    while (o.atlasSunlessRow < g.atlas.height) {
         const int rows = std::min(kSunStrip, g.atlas.height - o.atlasSunlessRow);
         std::vector<uint32_t> strip(size_t(rows) * size_t(g.atlas.width));
+        now.room = slots[slot].size - std::min(slots[slot].used, slots[slot].size);
+        if (putup::next(now, strip.size() * sizeof(uint32_t)) != putup::Go::Put) return false;
         sun_shadows::sunlessRows(g.atlas, g.sunless, o.atlasSunlessRow, rows, strip.data());
         FrameRecord rec;
         rec.upload(o.atlasSunless, 0, Rect{0, o.atlasSunlessRow, g.atlas.width, o.atlasSunlessRow + rows},
                    strip.data());
         for (const UploadCmd& u : rec.uploads()) upload(rec, u);
         o.atlasSunlessRow += rows;
-        if (o.atlasSunlessRow < g.atlas.height) return false;
+        ++now.inList;
+        QueryPerformanceCounter(&at);
+        now.ms = double(at.QuadPart - from.QuadPart) * 1000.0 / double(frequency.QuadPart);
     }
     return ensureSunCasters(g);
 }

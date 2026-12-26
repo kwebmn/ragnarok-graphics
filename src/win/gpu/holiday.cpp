@@ -38,8 +38,8 @@ Clock localClock() {
 
 }  // namespace
 
-bool Renderer::Impl::garlandsWanted() const {
-    if (!effects.seasons || !effects.holidayGarlands || !mapOutdoors || !town(mapName)) return false;
+bool Renderer::Impl::garlandsIn(const std::string& map) const {
+    if (!effects.seasons || !effects.holidayGarlands || !town(map) || !outdoors(map)) return false;
     const Clock c = localClock();
     return holiday::on(effects.holiday, c.month, c.day);
 }
@@ -85,8 +85,8 @@ float Renderer::Impl::fireworksNow() const {
     return holiday::fireworksAt(effects.holiday, c.month, c.day, c.hour, c.minute, c.second);
 }
 
-bool Renderer::Impl::iciclesWanted() const {
-    return effects.seasons && effects.seasonIcicles && mapOutdoors && mapYear.snow > 0.0f && town(mapName);
+bool Renderer::Impl::iciclesIn(const std::string& map, const seasons::Look& year) const {
+    return effects.seasons && effects.seasonIcicles && year.snow > 0.0f && town(map) && outdoors(map);
 }
 
 bool Renderer::Impl::breathWanted() const {

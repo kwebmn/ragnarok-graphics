@@ -24,4 +24,11 @@ enum class Edges : uint8_t {
 // its lightmaps one level. A soft picture (terrain::kSoft) over another: its corners' alpha times its own
 DrawSetup stateOf(const DrawSetup& like, uint8_t layer, bool keyed, Edges edges, int seamsView);
 
+// 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 looking north: the next map's trees, its bridge and its water not
+// there until the camera had turned to a tree of the map's own): the state of the game's models on a map it has drawn
+// none of them on yet, by its ground's there (`ground`) - the neighbours' models, their water, the airships and the
+// ships took it from the game's first model. One and the same on every map (441 lines of the players' logs): cut by
+// their pictures' alpha, one picture times the light; the fog, the filters and the edges as the ground's
+DrawSetup modelStateOf(const DrawSetup& ground);
+
 }  // namespace uagfx::own_ground
