@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.70 — what's new · 2026-12-26
+
+- 3D view: a town's gate and houses stay where they are as you walk out of the town into the field. They used to be gone for a second (`prontera` → `prt_fild08`).
+- 3D view: after a teleport or a login the world past the map's edge comes sooner. Several threads of the processor now read the neighbouring maps at once, and the world goes onto the graphics card in the pauses of the map's load already.
+
 # uaRO Graphics 3.0.27-beta.69 — what's new · 2026-12-26
 
 - 3D view: the world past the map's edge is there as soon as you leave a portal. While you walk to a portal, the next map is read ahead with its neighbouring maps, the sea and the far land; they used to come 3–6 seconds later. To turn it off: Alt+O → «3D view» → «Sky and horizon» → «In detail» → «The next map read ahead».
