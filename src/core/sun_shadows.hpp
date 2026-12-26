@@ -27,8 +27,18 @@ struct Box {
 // the light's own axes for the way to the sun (a unit; up along -y): its right along the ground, its up square to both
 void axesOf(const float toSun[3], float right[3], float up[3]);
 // the box round `focus`: its middle the focus moved onto the map's texels along the light's right and up - the
-// shadows' edges stand still while the eye walks
-Box boxAt(const float focus[3], const float toSun[3], float half, float depth, int texels);
+// shadows' edges stand still while the eye walks. 3.0.27-beta.74 (F179): by `step` texels at once, towards the sun too:
+// the map of depths drawn for a box holds till the next (342 draws of the casters in Prontera with the maps round it,
+// 1.5 ms of the renderer's thread, were drawn anew each picture for houses and trees that never move)
+constexpr int kBoxStep = 32;  // 10 units
+Box boxAt(const float focus[3], const float toSun[3], float half, float depth, int texels, int step = 1);
+bool sameBox(const Box& a, const Box& b);
+// the focus's own place in the map less the box's middle's: half a step at most each way
+void asideOf(const Box& b, const float focus[3], float out[2]);
+// how much of the real shadows a place of the box has (placeIn): 1 round the focus, eased to 0 over kEase of the map's
+// side towards its ends - those of a box round the focus itself, half a step within the drawn one's. The shader's too
+constexpr float kEase = 0.06f;
+float insideOf(const float place[3], const float aside[2]);
 // a place in the box: where in the map (0-1 across, 0-1 down) and how deep (0 the sun's side, 1 the far one)
 void placeIn(const Box& b, const float w[3], float out[3]);
 // where the eye's box is centred: half of `half` before the eye along the ground the way it looks (more of the box in
