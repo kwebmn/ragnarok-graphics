@@ -53,6 +53,11 @@ const char* modeWord(view3d::Mode m) {
 
 double tenth(float v) { return std::round(double(v) * 10.0) / 10.0; }
 
+float turnOf(float degrees) {  // 0-360, as the game keeps it
+    const float t = std::fmod(degrees, 360.0f);
+    return t < 0.0f ? t + 360.0f : t;
+}
+
 std::string token(const Config& c, const char* key) {
     const settings::IniSetting* s = settings::findSetting(key);
     return s ? settings::tokenOf(*s, c) : std::string();
@@ -130,9 +135,13 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         json::Value view = json::Value::object();
         view.set("mode", modeWord(view3dwin::wanted()));
         float yaw = 0.0f, pitch = 0.0f;
+        float distance = 0.0f;
         if (view3dwin::look(yaw, pitch)) {
             view.set("yaw", tenth(yaw));
             view.set("pitch", tenth(pitch));
+        } else if (readCameraPose(yaw, distance)) {  // 3.0.27-beta.77: from above the game's own camera
+            view.set("yaw", tenth(turnOf(yaw)));
+            view.set("distance", tenth(distance));
         }
         view.set("freeCamera", view3dwin::freeCamera());
         int points = 0;
@@ -236,12 +245,25 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
             if (!view3dwin::ask(mode, "the MCP")) return said("the view cannot be asked now - not in the world", true);
             out = "the view " + m;
         }
-        if (args.has("yaw") || args.has("pitch")) {
+        const auto more = [&out](const std::string& what) { return (out.empty() ? "" : out + "; ") + what; };
+        const bool above = view3dwin::wanted() == view3d::Mode::Off;
+        if (args.has("distance") && !above)
+            return said(more("the distance is the game's own camera's, from above - mode off first"), true);
+        if (above && (args.has("yaw") || args.has("distance"))) {  // 3.0.27-beta.77: the game's own camera
+            if (view3dwin::active())
+                return said(more("the game's own camera is back from the next frame - its yaw and distance then"), true);
+            float yaw = 0.0f, distance = 0.0f;
+            if (!readCameraPose(yaw, distance)) return said(more("no camera to put now - not in the world"), true);
+            if (args.has("yaw")) yaw = turnOf(float(args["yaw"].asNumber()));
+            if (args.has("distance")) distance = float(args["distance"].asNumber());
+            writeCameraPose(yaw, distance, true);
+            out = more("the game's own camera put");
+        } else if (args.has("yaw") || args.has("pitch")) {
             const float yaw = args.has("yaw") ? float(args["yaw"].asNumber()) : NAN;
             const float pitch = args.has("pitch") ? float(args["pitch"].asNumber()) : NAN;
             if (!view3dwin::setLook(yaw, pitch))
-                return said((out.empty() ? "" : out + "; ") + "a look needs the 3D view - mode behind or first", true);
-            out += (out.empty() ? "" : ", ") + std::string("the look put");
+                return said(more("a look needs the 3D view - mode behind or first"), true);
+            out = more("the look put");
         }
         return said(out + " - from the next frame");
     }

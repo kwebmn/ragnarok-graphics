@@ -105,6 +105,14 @@ TEST(mcp_tools_call_runs_the_tool_and_checks_its_arguments) {
         R"({"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"view","arguments":{"mode":"sideways"}}})",
         echoCall, "x"));
     CHECK(view["result"]["isError"].asBool());  // only off, behind, first
+    // 3.0.27-beta.77: the game's own camera from above - how far out it stands, 1400 the farthest
+    const auto distance = [](const char* far) {
+        return parsed(mcp::handle(R"({"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"view",)"
+                                  R"("arguments":{"yaw":30,"distance":)" + std::string(far) + "}}}", echoCall, "x"));
+    };
+    CHECK(!distance("1400")["result"]["isError"].asBool(true));
+    CHECK(distance("1400.5")["result"]["isError"].asBool());
+    CHECK(distance("10")["result"]["isError"].asBool());
     // no such tool: JSON-RPC's own error
     const json::Value none = parsed(mcp::handle(
         R"({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"fly_away","arguments":{}}})", echoCall,
