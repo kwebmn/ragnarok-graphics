@@ -14,6 +14,7 @@
 #include "core/ground_heights.hpp"
 #include "core/map_axes.hpp"
 #include "core/map_reads.hpp"
+#include "core/map_wishes.hpp"
 #include "core/rsw.hpp"
 #include "core/snow_hold.hpp"
 #include "core/snowdrifts.hpp"
@@ -104,47 +105,19 @@ public:
     // 3.0.20-beta.57 (R-J3GKD9 «тут другие комнаты видны»): a house's rooms (core/rooms) - for the 3D view's ceiling
     // over each room's own floor and for drawing the one the player is in alone; null: none known, not indoors
     const rooms::Map* rooms() const { return read_.rooms.count > 0 ? &read_.rooms : nullptr; }
-    // 3.0.4-beta.10: the own ground (own_ground_data.hpp) read with the map while it is wanted - turned on for a map
-    // read without it, the map is read again; none not wanted, not read yet, or no .gnd. Its pictures let go once the
-    // renderer has them (ownPicturesUp).
-    void setOwnGround(bool wanted);
-    // 3.0.20-beta.71: [view3d] room_walls - a house's black blocks beside its rooms dressed in the rooms' wall
-    // pictures as the own ground is read (core/room_blocks); a change shows from the next map read
-    void setRoomWalls(bool wanted);
-    // 3.0.23-beta.6: the own ground read for a map under a roof even with «Своя земля» off - its walls alone for the 3D
-    // view (OwnGround::wallsOnly); turned on for a map read without it, the map is read again
-    void setWallsWanted(bool wanted);
+    // What of the settings a map is read for (core/map_wishes), all at once: what is not wanted any more is let go, and
+    // the map shown read again where its own ground is another by them - the old one there till then (3.0.27-beta.77).
+    // The own ground (3.0.4-beta.10, own_ground_data.hpp): none not wanted, not read yet, or no .gnd; its pictures let
+    // go once the renderer has them (ownPicturesUp), its tops for the real shadows (3.0.27-beta.69) too (sunTopsUp)
+    using Settings = mapwishes::Settings;
+    const Settings& settings() const { return wishes_.settings; }
+    void setSettings(const Settings& now);
+    void sunTopsUp();
+    const OwnGround* ownGround() const { return read_.own && read_.own->map == shown_ ? read_.own.get() : nullptr; }
     // 3.0.23-beta.8 (the owner: «стены комнат на Direct3D 11»): the room walls' mesh alone read with a map under a roof
     // (core/pit_walls, raised to the ceiling) - Direct3D 11's 3D view draws them flat (core/flat_walls); empty: none
     void setFlatWalls(bool wanted);
     const terrain::Mesh& flatWalls() const { return read_.flatWalls; }
-    // 3.0.22-beta.16 (the owner's R-D675ZA «склейка не очень», R-PTSZNW «горы в небе»): the outskirts' hills and
-    // mountains - off while the horizon panorama is on (its own land rises past the map's edge; the outskirts' hid its
-    // mountains' feet, their olive slopes a second land before it); from the next map read
-    void setOutskirtsRelief(bool wanted);
-    // 3.0.24-beta.61 (the owner 29.11: «Вариант 1: соседи в 3D вплотную»; core/near_ring): outdoors the neighbours on
-    // the world sheet read with the map - their real ground as the third mesh (the outskirts left in the sheet's
-    // gaps), their models with the far models, their water; from the next map read
-    void setNearRing(bool wanted);
-    // 3.0.24-beta.79 (the owner: «стыки между картами ... некрасиво»; [view3d] ease_seams): the neighbours' borders
-    // by the seams eased (nearring::softenBorders); from the next map read
-    void setEaseSeams(bool wanted);
-    // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»; [view3d] real_towns): a field's painted copy of the town beside it in
-    // the ring left out (nearring::backdropOf) - ours from our models (OwnGround::leftOutOwn: the game's too, by the
-    // driver), a neighbour field's from the ring; off: the town's copies of ours by the seam left out as before (.72)
-    void setRealTowns(bool wanted);
-    // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table; [view3d] seams_by_portals): the neighbours and the
-    // next maps placed by the landing rule (worldplace::Rule::Landing) - a warp's landing on the warp, their painted
-    // borders past the portals under ours; off: their edges touching (.63). The map's world built again at once
-    void setSeamsByPortals(bool wanted);
-    // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира», ideas 6 and 2; [view3d] far_maps, world_sea):
-    // the next maps' real ground past the ring, the world map painting's open sea past a coast; from the next map read
-    void setFarMaps(bool farMaps, bool worldSea, bool farTextures);  // 3.0.24-beta.155: far_textures
-    // 3.0.27-beta.69 ([view3d] shadows): the own ground's tops told to the real shadows from the next map read on; let
-    // go once they are on the card
-    void setSunTops(bool wanted);
-    void sunTopsUp();
-    const OwnGround* ownGround() const { return read_.own && read_.own->map == shown_ ? read_.own.get() : nullptr; }
     // 3.0.25-beta.6 (the seasons page's 21; [effects] holiday_garlands): a town's garlands' bulbs along its roofs'
     // eaves (core/garlands), the file's places - read with the map while wanted; turned on in a town read without
     // them, it is read again. None: not wanted, not a town, not read yet. 3.0.25-beta.13 ([effects] season_icicles):
@@ -180,29 +153,6 @@ public:
 private:
     // what a map is read for, told by the setters above: the thread looks at each at its place (mapreads::Look). The
     // settings' for any map, the season's for the one map
-    struct Settings {
-        bool ownGround = false;        // 3.0.4-beta.10
-        bool roomWalls = true;         // 3.0.20-beta.71: [view3d] room_walls
-        bool walls = false;            // 3.0.23-beta.6: the own ground for its walls alone
-        bool flatWalls = false;        // 3.0.23-beta.8: Direct3D 11's 3D view's
-        bool outskirtsRelief = true;   // 3.0.22-beta.16: off under the horizon panorama
-        bool nearRing = false;         // 3.0.24-beta.61: the neighbours past the edges
-        bool easeSeams = true;         // 3.0.24-beta.79: their borders by the seams eased
-        bool realTowns = true;         // 3.0.24-beta.159: a field's painted copy of a town left out
-        bool seamsByPortals = true;    // 3.0.27-beta.8: the maps placed by the landing rule
-        bool farMaps = true;           // 3.0.24-beta.80: the next maps' real ground past the ring
-        bool worldSea = true;          // 3.0.24-beta.80: the world map painting's open sea past a coast
-        bool farTextures = true;       // 3.0.24-beta.155: their land in their own pictures (fartiles)
-        // 3.0.27-beta.69: what the real shadows are told of its tops (sunTopsOf) - no read is made again for it, the
-        // renderer works it out where it is not there
-        bool sunTops = false;
-        bool same(const Settings& o) const {
-            return ownGround == o.ownGround && roomWalls == o.roomWalls && walls == o.walls &&
-                   flatWalls == o.flatWalls && outskirtsRelief == o.outskirtsRelief && nearRing == o.nearRing &&
-                   easeSeams == o.easeSeams && realTowns == o.realTowns && seamsByPortals == o.seamsByPortals &&
-                   farMaps == o.farMaps && worldSea == o.worldSea && farTextures == o.farTextures;
-        }
-    };
     struct Wishes : Season {
         Settings settings;
     };
@@ -236,6 +186,7 @@ private:
     void ask(const std::string& name);  // the loader's thread reads it
     void askFor(mapreads::Look at);     // 3.0.27-beta.48: the map shown, for a wish told just now
     void tell();                        // the wishes to the thread
+    void dropUnwanted();                // 3.0.27-beta.77: of the own ground read
     void letGo(std::unique_ptr<Read> read);  // 3.0.27-beta.69: by the thread
 
     std::unique_ptr<Shared> shared_;  // with the loader's thread

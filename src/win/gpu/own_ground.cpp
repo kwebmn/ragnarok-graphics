@@ -327,17 +327,20 @@ void Renderer::Impl::expectNextMap() {
 // pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
 // texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
 bool Renderer::Impl::prepareOwnGround() {
-    mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
-    mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
-    mapWorld.setRealTowns(effects.realTowns);  // 3.0.24-beta.159: a field's copy of a town out ([view3d] real_towns)
-    mapWorld.setSeamsByPortals(effects.seamsByPortals);  // 3.0.27-beta.8: the landing rule ([view3d] seams_by_portals)
-    // 3.0.24-beta.80 ([view3d] far_maps, world_sea); 3.0.24-beta.155 (far_textures)
-    mapWorld.setFarMaps(effects.farMaps, effects.worldSea, effects.farTextures);
-    mapWorld.setSunTops(sizeof(void*) != 4 && effects.sunShadows3d && camera::wideView());  // 3.0.27-beta.69
-    mapWorld.setRoomWalls(effects.roomWalls3d);  // 3.0.20-beta.71: from the next map read
-    mapWorld.setOutskirtsRelief(!effects.skyPanorama);  // 3.0.22-beta.16: likewise
-    mapWorld.setWallsWanted(ownWallsWanted());  // 3.0.23-beta.6: before the own ground's switch (its re-read)
-    mapWorld.setOwnGround(effects.ownGround);
+    MapWorld::Settings wanted;  // 3.0.27-beta.77 (F185): all at once, the map read again where they ask for it
+    wanted.ownGround = effects.ownGround;
+    wanted.roomWalls = effects.roomWalls3d;
+    wanted.walls = ownWallsWanted();
+    wanted.outskirtsRelief = !effects.skyPanorama;
+    wanted.nearRing = effects.nearMaps;
+    wanted.easeSeams = effects.easeSeams;
+    wanted.realTowns = effects.realTowns;
+    wanted.seamsByPortals = effects.seamsByPortals;
+    wanted.farMaps = effects.farMaps;
+    wanted.worldSea = effects.worldSea;
+    wanted.farTextures = effects.farTextures;
+    wanted.sunTops = sizeof(void*) != 4 && effects.sunShadows3d && camera::wideView();  // 3.0.27-beta.69
+    mapWorld.setSettings(wanted);
     mapWorld.poll();
     const OwnGround* g = mapWorld.ownGround();
     OwnState& o = ownState;

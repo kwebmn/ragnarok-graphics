@@ -243,7 +243,7 @@ struct EffectSettings {
     bool nearFade3d = true;
     // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options, «ок, а»): [view3d] room_walls - in a house's
     // map the makers' black blocks beside the rooms given the room's own wall picture in the 3D view
-    // (core/room_blocks; where the driver draws the ground itself); a change shows from the next map
+    // (core/room_blocks; where the driver draws the ground itself); 3.0.27-beta.77: a change shows at once
     bool roomWalls3d = true;
     // 3.0.20-beta.72 (the owner: «горизонт ... сделать бы его красивее», «да, нужны подробности»): [view3d] ranges -
     // far ranges along the 3D view's horizon (view3d::Ranges, skyAlong)
@@ -284,12 +284,12 @@ struct EffectSettings {
     bool view3dHaze = false;
     // 3.0.24-beta.79 (the owner 29.11 on gef_fild07: «стыки между картами ... получилось немного некрасиво», idea 1):
     // [view3d] ease_seams - the near ring's neighbours' borders by the seams (the makers' ledges, trenches and ridges
-    // no one walks on) eased to the ground across (nearring::softenBorders); from the next map read
+    // no one walks on) eased to the ground across (nearring::softenBorders)
     bool easeSeams = true;
     // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 its painted copy of Geffen stood before the real town
     // the ring draws; the owner: «прятать копию и показывать настоящий Геффен»): [view3d] real_towns - a field's
     // copy of the town beside it in the ring left out (nearring::backdropOf), the game's own of it hidden by the
-    // driver while the ring is drawn; off - as before (the town's walls by the seam left out, .72); from the next map
+    // driver while the ring is drawn; off - as before (the town's walls by the seam left out, .72)
     bool realTowns = true;
     // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table of 266 joins - ours edges touching stood 20-102
     // cells too far, median 50, the painted borders of two maps side by side): [view3d] seams_by_portals - the near
@@ -301,12 +301,12 @@ struct EffectSettings {
     // 3.0.24-beta.80 (the owner 29.11: «посмотри на нарисованную карту мира, как должен выглядеть мир», ideas 6 and
     // 2): [view3d] far_maps - past the near ring the next maps' real ground (their hills and valleys, their light,
     // their water) in the made-up land's place; [view3d] world_sea - past a coast the open sea of the world map's
-    // painting (worldmap::openSea); both from the next map read
+    // painting (worldmap::openSea)
     bool farMaps = true;
     bool worldSea = true;
     // 3.0.24-beta.155 (R-PE6GJP, cmd_fild02: «в дали есть без текстур горы»; the owner's «делать»): [view3d]
     // far_textures - the next maps' land in their own pictures, small (core/far_tiles: a chunk's own), not in one
-    // colour a place (3.0.24-beta.92); from the next map read
+    // colour a place (3.0.24-beta.92)
     bool farTextures = true;
     // 3.0.24-beta.129 (the owner's «делай 1-5», 1): [view3d] one_sea - in the 3D view the map's water all ours (core
     // terrain::waterFlat: its cells joined into rectangles, flat at the level) from the camera on, the game's quads of

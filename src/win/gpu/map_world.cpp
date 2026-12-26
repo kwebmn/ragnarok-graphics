@@ -110,6 +110,9 @@ namespace {
 // 3.0.27-beta.69: a read given up on the way - thrown out of it (MapWorld::loop)
 struct ReadLeft {};
 
+// What the settings mean on a map (core/map_wishes) - its neighbours read by the 64-bit renderer alone
+mapwishes::Kind kindOf(const std::string& map) { return {outdoors(map), sizeof(void*) == 8}; }
+
 struct Locked {
     explicit Locked(CRITICAL_SECTION& c) : lock(c) { EnterCriticalSection(&lock); }
     ~Locked() { LeaveCriticalSection(&lock); }
@@ -253,25 +256,22 @@ void MapWorld::tell() {
     shared_->wishes = wishes_;
 }
 
-void MapWorld::setRoomWalls(bool wanted) {
-    if (wanted == wishes_.settings.roomWalls) return;
-    wishes_.settings.roomWalls = wanted;
+void MapWorld::setSettings(const Settings& now) {
+    const Settings was = wishes_.settings;
+    if (now.same(was) && now.sunTops == was.sunTops) return;
+    wishes_.settings = now;
     tell();
+    dropUnwanted();
+    if (mapwishes::groundAgain(was, now, kindOf(shown_))) askFor(mapreads::Look::Ground);
 }
 
-void MapWorld::setOutskirtsRelief(bool wanted) {
-    if (wanted == wishes_.settings.outskirtsRelief) return;
-    wishes_.settings.outskirtsRelief = wanted;
-    tell();
-}
-
-void MapWorld::setNearRing(bool wanted) {
-    if (wanted == wishes_.settings.nearRing) return;
-    wishes_.settings.nearRing = wanted;
-    tell();
-    // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off - the near ring's own ground read for it alone, or let go
-    if (!wanted && read_.own && read_.own->nearOnly) read_.own.reset();
-    if (wanted && !read_.own && !wishes_.settings.ownGround) askFor(mapreads::Look::Ground);
+void MapWorld::dropUnwanted() {
+    const OwnGround* own = read_.own.get();
+    const Settings& s = wishes_.settings;
+    if (!own || s.ownGround || (own->wallsOnly && s.walls) || (own->nearOnly && s.nearRing)) return;
+    auto gone = std::make_unique<Read>();
+    gone->own = std::move(read_.own);
+    letGo(std::move(gone));
 }
 
 void MapWorld::setEaves(bool wanted) {
@@ -311,39 +311,6 @@ void MapWorld::setSnowHold(bool wanted) {
     if (!read_.wishes.snowHold && outdoors(shown_)) askFor(mapreads::Look::Snow);  // read again for it
 }
 
-void MapWorld::setEaseSeams(bool wanted) {
-    if (wanted == wishes_.settings.easeSeams) return;
-    wishes_.settings.easeSeams = wanted;
-    tell();
-}
-
-void MapWorld::setRealTowns(bool wanted) {
-    if (wanted == wishes_.settings.realTowns) return;
-    wishes_.settings.realTowns = wanted;
-    tell();
-}
-
-void MapWorld::setSeamsByPortals(bool wanted) {
-    if (wanted == wishes_.settings.seamsByPortals) return;
-    wishes_.settings.seamsByPortals = wanted;
-    tell();
-    // the ring placed again now: to compare the two rules
-    if (wishes_.settings.nearRing && read_.own && read_.own->nearRing) askFor(mapreads::Look::Ground);
-}
-
-void MapWorld::setFarMaps(bool farMaps, bool worldSea, bool farTextures) {
-    Settings& w = wishes_.settings;
-    if (farMaps == w.farMaps && worldSea == w.worldSea && farTextures == w.farTextures) return;
-    w.farMaps = farMaps, w.worldSea = worldSea, w.farTextures = farTextures;
-    tell();
-}
-
-void MapWorld::setSunTops(bool wanted) {
-    if (wanted == wishes_.settings.sunTops) return;
-    wishes_.settings.sunTops = wanted;
-    tell();
-}
-
 void MapWorld::sunTopsUp() {
     if (!read_.own || read_.own->sunTops.texels.empty()) return;
     auto gone = std::make_unique<Read>();
@@ -352,36 +319,11 @@ void MapWorld::sunTopsUp() {
     letGo(std::move(gone));
 }
 
-void MapWorld::setOwnGround(bool wanted) {
-    if (wanted == wishes_.settings.ownGround) return;
-    wishes_.settings.ownGround = wanted;
-    tell();
-    const OwnGround* own = read_.own.get();
-    if (!wanted) {
-        read_.own.reset();
-        // 3.0.23-beta.6: for its walls alone (.24-beta.62: or its ring)
-        if (wishes_.settings.walls || wishes_.settings.nearRing) askFor(mapreads::Look::Ground);
-        return;
-    }
-    if (!own || own->wallsOnly || own->nearOnly) askFor(mapreads::Look::Ground);  // read again, with it (whole)
-}
-
 void MapWorld::setFlatWalls(bool wanted) {
     if (wanted == wishes_.settings.flatWalls) return;
     wishes_.settings.flatWalls = wanted;
     tell();
     if (wanted && read_.flatWalls.indices.empty()) askFor(mapreads::Look::FlatWalls);  // read again for them
-}
-
-void MapWorld::setWallsWanted(bool wanted) {
-    if (wanted == wishes_.settings.walls) return;
-    wishes_.settings.walls = wanted;
-    tell();
-    // not wanted: the walls' own ground let go (its pictures went to the renderer and are gone here) - read again,
-    // whole, when they are wanted again
-    if (!wanted && read_.own && read_.own->wallsOnly) read_.own.reset();
-    // read again for its walls (none read for this map yet)
-    if (wanted && !read_.own && !wishes_.settings.ownGround) askFor(mapreads::Look::Ground);
 }
 
 void MapWorld::ownPicturesUp() {
@@ -424,14 +366,13 @@ void MapWorld::poll() {
     }
     if (!wishes_.driftPosts) read_.driftFeet.clear(), read_.wishes.driftPosts = false;
     if (!wishes_.snowHold) read_.snowHold = snowhold::Map{}, read_.wishes.snowHold = false;
-    OwnGround* own = read_.own.get();
-    if (own && !set.ownGround && !(set.walls && own->wallsOnly) && !(set.nearRing && own->nearOnly))
-        read_.own.reset();  // read before it was turned off
+    dropUnwanted();  // read before it was turned off
     if (read_.own) read_.own->serial = ++ownSerial_;
     // 3.0.27-beta.69: a read begun ahead whose season was foretold wrong, or whose settings changed since: shown, and
     // read again
     if (read_.ahead && ready_ && asked_ == taken_ &&
-        (!made.settings.same(set) || (wishes_.eaves && !made.eaves && town(shown_)) ||
+        (mapwishes::groundAgain(made.settings, set, kindOf(shown_)) ||
+         (wishes_.eaves && !made.eaves && town(shown_)) ||
          (outdoors(shown_) && ((wishes_.driftPosts && !made.driftPosts) || (wishes_.snowHold && !made.snowHold))))) {
         LOG_INFO("map objects: %s - read ahead for other wishes than now: once more", shown_.c_str());
         ask(shown_);
@@ -882,9 +823,7 @@ void MapWorld::loop() {
             else if (!ground_heights::parse(gb.data(), gb.size(), ground, why))
                 LOG_INFO("map objects: %s.gnd (%s): %s", name.c_str(), gfrom.c_str(), why.c_str());
             wished.settings = lookAt(mapreads::Look::Ground).settings;
-            const bool ownWanted = wished.settings.ownGround;
             const bool roomWalls = wished.settings.roomWalls;  // 3.0.20-beta.71
-            const bool wallsWanted = wished.settings.walls;  // 3.0.23-beta.6
             const bool outskirtsRelief = wished.settings.outskirtsRelief;  // 3.0.22-beta.16
             const bool nearRing = wished.settings.nearRing;  // 3.0.24-beta.61
             const bool easeSeams = wished.settings.easeSeams;  // 3.0.24-beta.79
@@ -897,15 +836,13 @@ void MapWorld::loop() {
             // 3.0.4-beta.10: the own ground - its whole .gnd, its textures. 3.0.4-beta.20: no room for it in the game's
             // memory (32-bit) - the game's own ground, the game goes on
             // 3.0.23-beta.6: or, «Своя земля» off, for the 3D view's walls of a map under a roof alone
-            const bool wallsAlone = !ownWanted && wallsWanted && roomWalls && pitwalls::wallsFor(name);
             // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, outdoors - read for the near ring alone: the
             // neighbours' ground, ours past the game's sight, the models and the water there (the game's ground kept)
-            // (the 64-bit renderer's alone: the ring's ~100 MB has no room in the game's own process)
-            const bool nearAlone = sizeof(void*) == 8 && !ownWanted && !wallsAlone && nearRing && outdoors(name);
-            if ((ownWanted || wallsAlone || nearAlone) && !gfrom.empty()) try {
+            const mapwishes::Part part = mapwishes::partOf(wished.settings, kindOf(name));
+            if (part != mapwishes::Part::None && !gfrom.empty()) try {
                 own = std::make_unique<OwnGround>();
-                own->wallsOnly = wallsAlone;
-                own->nearOnly = nearAlone;
+                own->wallsOnly = part == mapwishes::Part::Walls;
+                own->nearOnly = part == mapwishes::Part::Ring;
                 gnd::Ground full;
                 if (!gnd::parse(gb.data(), gb.size(), full, why)) {
                     LOG_INFO("own ground: %s.gnd (%s): %s", name.c_str(), gfrom.c_str(), why.c_str());
