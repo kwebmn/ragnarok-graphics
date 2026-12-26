@@ -137,11 +137,19 @@ TEST(keys_release_all) {
 }
 
 TEST(background_sleep_only_when_idle_and_behind) {
-    CHECK_EQ(backgroundSleepMs(true, false, false, 10), 10);
-    CHECK_EQ(backgroundSleepMs(true, true, false, 10), 0);   // in front
-    CHECK_EQ(backgroundSleepMs(true, true, true, 10), 10);   // minimized
-    CHECK_EQ(backgroundSleepMs(false, false, false, 10), 0);  // messages waiting
-    CHECK_EQ(backgroundSleepMs(true, false, false, 0), 0);    // switched off
+    CHECK_EQ(backgroundSleepMs(true, false, false, false, 10), 10);
+    CHECK_EQ(backgroundSleepMs(true, true, false, false, 10), 0);   // in front
+    CHECK_EQ(backgroundSleepMs(true, true, true, false, 10), 10);   // minimized
+    CHECK_EQ(backgroundSleepMs(false, false, false, false, 10), 0);  // messages waiting
+    CHECK_EQ(backgroundSleepMs(true, false, false, false, 0), 0);    // switched off
+}
+
+TEST(background_sleep_not_while_a_map_loads) {
+    // 3.0.27-beta.69 (TestHD 26.12): the game's map start shows some 101 pictures and empties its queue after each -
+    // a map in 1.38-1.46 s behind another window, 0.24-0.40 s in front; the longest wait of 709 of the players' 4408
+    // loads
+    CHECK_EQ(backgroundSleepMs(true, false, false, true, 10), 0);
+    CHECK_EQ(backgroundSleepMs(true, false, true, true, 10), 0);  // minimized
 }
 
 // 3.0.11-beta.24: the driver's parts in the game's picture are the game's windows for its cursor - the world

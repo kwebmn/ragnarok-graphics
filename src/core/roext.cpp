@@ -152,4 +152,6 @@ bool transform(Message& m, const Settings& s, bool ctrlDown) {
     }
 }
 
+int freeCpuMs(int freeCpu, bool front, bool loading) { return front || loading ? 0 : freeCpu; }
+
 }  // namespace uagfx::roext

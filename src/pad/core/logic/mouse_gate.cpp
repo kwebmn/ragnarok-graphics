@@ -72,8 +72,8 @@ std::vector<MouseKeys::KeyEvent> MouseKeys::releaseAll() {
     return out;
 }
 
-int backgroundSleepMs(bool queueEmpty, bool foreground, bool minimized, int sleepMs) {
-    if (!queueEmpty || sleepMs <= 0) return 0;
+int backgroundSleepMs(bool queueEmpty, bool foreground, bool minimized, bool loading, int sleepMs) {
+    if (!queueEmpty || loading || sleepMs <= 0) return 0;
     return !foreground || minimized ? sleepMs : 0;
 }
 

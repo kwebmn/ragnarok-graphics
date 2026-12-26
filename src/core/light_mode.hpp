@@ -53,6 +53,9 @@ int savePowerFps(bool foreground, bool mapShown, bool driven = false);
 // window's 2; else with save_power 10 (were some 36 on the mains, 15 ms apart); 0 - none, the loop's own 15 ms nap:
 // save_power off, or the game driven over the MCP (as savePowerFps)
 int minimisedFps(bool savePower, bool driven, const Overrides& o);
+// 3.0.27-beta.69: how long a minimised game's picture is held for them, ms - none while a map loads (its start shows
+// some 101 pictures: ten seconds of a map read in 0.3 s)
+int minimisedWaitMs(int fps, bool loading);
 // An MCP call within kDrivenMs and [mcp] enabled: the game is being driven from afar - it draws, keeps its frames and
 // judges its card behind another window as in front
 constexpr uint64_t kDrivenMs = 300000;

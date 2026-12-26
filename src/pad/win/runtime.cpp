@@ -55,6 +55,7 @@
 #include "win/chat_wheel.hpp"
 #include "win/osk_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/map_start.hpp"
 #include "core/heal_pick.hpp"
 #include "core/char_status.hpp"
 #include "win/mob_hp.hpp"
@@ -2142,7 +2143,7 @@ void onQueueEmpty() {
     guarded("idle", [&] {
         if (!s.hwnd || !onGameThread()) return;
         const int ms = backgroundSleepMs(true, GetForegroundWindow() == s.hwnd, IsIconic(s.hwnd) != 0,
-                                         s.cfg.backgroundSleepMs);
+                                         uagfx::win::mapStarting(), s.cfg.backgroundSleepMs);
         if (ms > 0) Sleep(DWORD(ms));  // the client spins at full speed even behind other windows
     });
 }

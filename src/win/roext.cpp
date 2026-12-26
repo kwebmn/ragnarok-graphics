@@ -14,6 +14,7 @@
 #include "core/settings/input_module.hpp"
 #include "win/iat.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/paths.hpp"
 
 namespace uagfx::win {
@@ -106,8 +107,9 @@ BOOL WINAPI peekMessage(LPMSG m, HWND hwnd, UINT lo, UINT hi, UINT remove) {
     for (;;) {
         if (!g_peek(m, hwnd, lo, hi, remove)) {
             // ROExt's AutoFreeCPU: behind another window with nothing to do, wait for input a while
-            if (g_s.freeCpu > 0 && g_window && GetForegroundWindow() != g_window)
-                MsgWaitForMultipleObjectsEx(0, nullptr, DWORD(g_s.freeCpu), 0x1C07, 0);  // QS_INPUT
+            const bool front = !g_window || GetForegroundWindow() == g_window;
+            if (const int ms = roext::freeCpuMs(g_s.freeCpu, front, mapStarting()); ms > 0)
+                MsgWaitForMultipleObjectsEx(0, nullptr, DWORD(ms), 0x1C07, 0);  // QS_INPUT
             return FALSE;
         }
         if (m->message == WM_CHAR && g_s.codePage == CP_UTF8) {
