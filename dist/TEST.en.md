@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.75 — what's new · 2026-12-26
+
+- Changing maps: the game draws its loading picture ten times a second at most, not anew for each per cent (some hundred times a load; of those three to five came onto the screen with the 64-bit renderer). The bar goes on in steps of a tenth of a second, and the processor and the card are busy with the new map instead of those pictures. So it is with the 64-bit renderer and on Direct3D 11 alike.
+- Under the first loading picture the sky and the weather are no longer drawn by the old map's camera (they were never seen), and it does not wait for the screen.
+- The log tells what the longest picture of a load was made of (with the profile on, which of the renderer's functions had it too), and where the time from the old map's last picture to the loading picture went.
+
 # uaRO Graphics 3.0.27-beta.74 — what's new · 2026-12-26
 
 - 3D view: a picture of a town takes less of the processor's time while you stand still. The shadows of the houses, the sea and the colours of the ground are worked out anew only when something has moved, not for every picture; they look as before.
