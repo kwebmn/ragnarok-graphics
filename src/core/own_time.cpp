@@ -45,8 +45,10 @@ std::vector<std::string> Tally::report(double seconds) {
     std::vector<std::string> lines;
     if (!looks_) return lines;
     char s[160];
-    std::snprintf(s, sizeof s, "%zu looks in %.1f s,%s with none of ours among its callers - it stood in", looks_,
-                  seconds, share(lost_, looks_).c_str());
+    const bool whole = seconds >= 1.0;  // 3.0.27-beta.75: a message's in ms
+    std::snprintf(s, sizeof s, whole ? "%zu looks in %.1f s,%s with none of ours among its callers - it stood in"
+                                     : "%zu looks in %.0f ms,%s with none of ours among its callers - it stood in",
+                  looks_, whole ? seconds : seconds * 1000.0, share(lost_, looks_).c_str());
     std::string line = s;
     for (const auto& [image, n] : longest(stood_)) line += (line.back() == 'n' ? " " : ", ") + image + share(n, looks_);
     lines.push_back(line);
@@ -74,6 +76,31 @@ std::vector<std::string> Tally::report(double seconds) {
     tell("our functions, their own and what they ask of others -", own_, true);
     *this = Tally();
     return lines;
+}
+
+void Longest::add(uint32_t message, double nowMs, const std::vector<callers64::Caller>& calls,
+                  const std::vector<stackscan::Module>& images, int ours) {
+    if (message != message_) {
+        over();
+        message_ = message;
+        now_.from = nowMs;
+    }
+    if (!message) return;
+    now_.to = nowMs;
+    now_.looks.add(calls, images, ours);
+}
+
+void Longest::over() {
+    if (!most_.looks.looks() || now_.to - now_.from > most_.to - most_.from) std::swap(most_, now_);
+    now_ = Message();
+}
+
+std::vector<std::string> Longest::report() {
+    over();
+    message_ = 0;
+    Message told;
+    std::swap(told, most_);
+    return told.looks.report((told.to - told.from) / 1000.0);
 }
 
 }  // namespace uagfx::owntime

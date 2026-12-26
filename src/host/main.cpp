@@ -433,8 +433,12 @@ int Host::run(const Args& a) {
         if (type == Msg::SetProfile) host::drawlooks::set(size && data[0]);  // 3.0.27-beta.73 (F179)
         host::hangwatch::busy(uint32_t(type), width, height, levels);
         channel_.placeTaken(uint32_t(type), GetTickCount());
+        const bool ofLoad = renderer_.loading();  // 3.0.27-beta.75 (F180): with [debug] profile the longest looked into
+        if (ofLoad) host::drawlooks::message(true);
         dispatch(type, data, size);
         renderer_.loadStep(partOf(type));
+        if (ofLoad) host::drawlooks::message(false);
+        if (ofLoad && !renderer_.loading()) host::drawlooks::loaded();
         if (type == Msg::Present) checkLateDlss();
         server_.sendLost();
         channel_.placeDone();

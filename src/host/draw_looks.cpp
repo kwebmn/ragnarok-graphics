@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -35,10 +36,20 @@ struct Looked {
     }
 };
 std::unique_ptr<Looked> g_looked;
+std::atomic<uint32_t> g_message{0};  // 3.0.27-beta.75: a load's message under way by its number, 0 in none
+std::atomic<uint32_t> g_loads{0};    // the loads over
+
+double nowMs() {
+    LARGE_INTEGER now, of;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&of);
+    return double(now.QuadPart) * 1000.0 / double(of.QuadPart);
+}
 
 // Held still: no memory asked for, no lock, no line of the log till it runs on
-bool look(Looked& l, CONTEXT& c, size_t& count) {
+bool look(Looked& l, CONTEXT& c, size_t& count, uint32_t& message) {
     if (SuspendThread(l.thread) == DWORD(-1)) return false;
+    message = g_message.load(std::memory_order_relaxed);
     const bool taken = GetThreadContext(l.thread, &c) && c.Rsp >= l.low && c.Rsp < l.top;
     if (taken) {
         count = std::min<size_t>(size_t((l.top - c.Rsp) / 8), kWords);
@@ -62,6 +73,8 @@ DWORD WINAPI watch(void* looked) {
     const uint64_t own = uint64_t(uintptr_t(GetModuleHandleW(nullptr)));
     callers64::Walker walker(selfread::readSelf, nullptr);
     owntime::Tally tally;
+    owntime::Longest longest;
+    uint32_t loads = g_loads.load(std::memory_order_relaxed);
     std::vector<stackscan::Module> images;
     int ours = -1;
     uint64_t from = GetTickCount64(), listed = 0;
@@ -75,11 +88,19 @@ DWORD WINAPI watch(void* looked) {
         CONTEXT c{};
         c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
         size_t count = 0;
-        if (look(l, c, count)) {
+        uint32_t message = 0;
+        if (look(l, c, count, message)) {
             callers64::Registers r;
             r.rip = c.Rip;
             std::memcpy(r.of, &c.Rax, sizeof r.of);  // rax to r15 lie in the instructions' order
-            tally.add(walker.walk(r, l.words.data(), count, images, kMostCalls), images, ours);
+            const std::vector<callers64::Caller> calls = walker.walk(r, l.words.data(), count, images, kMostCalls);
+            tally.add(calls, images, ours);
+            longest.add(message, nowMs(), calls, images, ours);
+        }
+        if (const uint32_t over = g_loads.load(std::memory_order_relaxed); over != loads) {
+            loads = over;
+            for (const std::string& line : longest.report())
+                LOG_INFO("profile: the load's longest message on the renderer's thread - %s", line.c_str());
         }
         if (now - from < kToldMs) continue;
         for (const std::string& line : tally.report(double(now - from) / 1000.0))
@@ -90,6 +111,13 @@ DWORD WINAPI watch(void* looked) {
 }
 
 }  // namespace
+
+void message(bool begins) {
+    static uint32_t count = 0;
+    g_message.store(begins ? ++count : 0, std::memory_order_relaxed);
+}
+
+void loaded() { g_loads.fetch_add(1, std::memory_order_relaxed); }
 
 void set(bool on) {
     if (!on && g_looked) {

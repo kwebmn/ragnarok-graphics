@@ -171,6 +171,7 @@ bool Renderer::Impl::begin() {
         const LoadNote gone(mapLoad, loadparts::Note::LetGo, s.garbage.size());
         letGo.give(s.garbage);
     }
+    const LoadNote begun(mapLoad, loadparts::Note::Begun);  // 3.0.27-beta.75 (F180)
     for (const Place& p : s.rooms) roomRows[p.row].rooms.give(p);  // .27-beta.73: the card is done with their textures
     s.rooms.clear();
     closeRooms();
@@ -894,6 +895,7 @@ void Renderer::Impl::dredReport() {
 }
 
 bool Renderer::Impl::growUpload(Slot& s, UINT64 size) {
+    const LoadNote grown(mapLoad, loadparts::Note::Room);  // 3.0.27-beta.75 (F180)
     if (s.upload) s.garbage.push_back(s.upload);  // still used by what this slot recorded so far
     s.upload = createBuffer(device, D3D12_HEAP_TYPE_UPLOAD, size, D3D12_RESOURCE_STATE_GENERIC_READ);
     if (s.upload) nameResource(s.upload, (std::string("upload ring of slot ") + std::to_string(&s - slots)).c_str());
@@ -2647,7 +2649,10 @@ void Renderer::loadStep(loadparts::Part part) {
     if (remix_ || d3d11_ || remote_ || !impl_ || !impl_->mapLoad.going()) return;
     if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, nowMs());
     LOG_INFO("%s; %s", impl_->mapLoad.end(nowMs()).c_str(), impl_->roomWords().c_str());
+    if (!impl_->mapLoad.longest().empty()) LOG_INFO("%s", impl_->mapLoad.longest().c_str());  // 3.0.27-beta.75 (F180)
 }
+
+bool Renderer::loading() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->mapLoad.going(); }
 
 bool Renderer::idleWork() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->idleWork(); }
 
@@ -3350,6 +3355,7 @@ void Renderer::execute(const FrameRecord& record) {
     }
     {
         Impl::CpuTime t(m.geometryTicks);  // 3.0.19-beta.26
+        const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Geometry);
         m.prepareGeometry(record);
     }
     // 3.0.25-beta.32 (hugel's rim with the ring alone: the game's black edge left) - the faces over our edge band left
@@ -3406,6 +3412,7 @@ void Renderer::execute(const FrameRecord& record) {
                 QueryPerformanceCounter(&to);
                 const LONGLONG spent = to.QuadPart - from.QuadPart;
                 m.drawsTicks += spent;
+                if (m.mapLoad.going()) m.mapLoad.note(loadparts::Note::Draws, msOf(spent), 1);  // 3.0.27-beta.75 (F180)
                 m.kindTicks[kind] += std::max<LONGLONG>(spent - (m.partsNow() - partsBefore), 0);
                 ++m.kindDraws[kind];
                 if (m.looking && s.ui) m.lookedInterface += covered::pixels(record, d, m.gameWidth, m.gameHeight);
@@ -3425,10 +3432,14 @@ void Renderer::execute(const FrameRecord& record) {
     m.casterRec = nullptr;
     const UINT64 before = m.fenceValue;
     renderplace::step(renderplace::kSubmit);
-    Impl::CpuTime submitTime(m.submitTicks);  // 3.0.19-beta.26
-    m.submit();
-    submitTime.stop();
-    if (m.fenceValue != before) m.retireDying();  // only once the record really went to the GPU
+    {
+        Impl::CpuTime t(m.submitTicks);  // 3.0.19-beta.26
+        const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Given);
+        m.submit();
+    }
+    if (m.fenceValue == before) return;  // only once the record really went to the GPU
+    const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Struck, m.dying.size());  // 3.0.27-beta.75 (F180)
+    m.retireDying();
 }
 
 bool Renderer::readTarget(std::vector<uint32_t>& argb) {
