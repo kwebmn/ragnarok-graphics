@@ -75,8 +75,7 @@ uint64_t keyOfState(const std::vector<uint8_t>& base, const std::string& source)
         h = fnv(source.data() + from, to - from, h);
         from = source.find("UAGFX_FIXED", to);
     }
-    h = fnv(base.data(), base.size(), h);
-    return h ? h : 1;
+    return fnv(base.data(), base.size(), h);
 }
 
 std::vector<Shader> ofKey(const std::vector<Shader>& all, uint64_t key) {
