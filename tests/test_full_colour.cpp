@@ -127,3 +127,21 @@ TEST(full_colour_a_row_is_merged_as_each_texel) {
     }
     CHECK(taken > 800 && left > 800);  // both kinds among them
 }
+
+// 3.0.27-beta.78 (F183): the whole of a picture as the game keeps it, each texel as gameTexel has it
+TEST(full_colour_the_games_view_of_a_picture_as_of_each_texel) {
+    uint32_t seed = 78;
+    const auto random = [&seed] { return seed = seed * 1664525u + 1013904223u; };
+    std::vector<uint32_t> texels(3000), view;
+    for (uint32_t& c : texels) {
+        c = random() ^ random() >> 13;
+        if (random() >> 20 & 1) c &= 0x00FFFFFFu;  // keyed away
+    }
+    for (const PixelFormat f : {PixelFormat::R5G6B5, PixelFormat::X1R5G5B5, PixelFormat::A1R5G5B5,
+                                PixelFormat::A4R4G4B4, PixelFormat::A8R8G8B8, PixelFormat::X8R8G8B8}) {
+        std::vector<uint32_t> want;
+        for (uint32_t c : texels) want.push_back(full_colour::gameTexel(f, c));
+        full_colour::gameView(f, texels.data(), texels.size(), view);
+        CHECK(view == want);
+    }
+}

@@ -24,6 +24,15 @@ void mergeRowOf(const uint8_t* raw, uint32_t* argb, const uint32_t* full, int co
     }
 }
 
+// 3.0.27-beta.78 (F183): gameTexel of a row, its format known when compiled (a map's first picture: 7.6 ms of these)
+template <PixelFormat F>
+void gameViewOf(const uint32_t* texels, size_t count, uint32_t* out) {
+    for (size_t i = 0; i < count; ++i) {
+        const uint32_t c = texels[i];
+        out[i] = (c >> 24) == 0 ? c : toArgb8(F, fromArgb8(F, c));
+    }
+}
+
 }  // namespace
 
 bool shortFormat(PixelFormat f) {
@@ -101,7 +110,13 @@ uint32_t gameTexel(PixelFormat f, uint32_t texel) {
 
 void gameView(PixelFormat f, const uint32_t* texels, size_t count, std::vector<uint32_t>& out) {
     out.resize(count);
-    for (size_t i = 0; i < count; ++i) out[i] = gameTexel(f, texels[i]);
+    switch (f) {
+        case PixelFormat::R5G6B5: return gameViewOf<PixelFormat::R5G6B5>(texels, count, out.data());
+        case PixelFormat::X1R5G5B5: return gameViewOf<PixelFormat::X1R5G5B5>(texels, count, out.data());
+        case PixelFormat::A1R5G5B5: return gameViewOf<PixelFormat::A1R5G5B5>(texels, count, out.data());
+        case PixelFormat::A4R4G4B4: return gameViewOf<PixelFormat::A4R4G4B4>(texels, count, out.data());
+        default: std::copy(texels, texels + count, out.data());  // full already
+    }
 }
 
 const uint32_t* aiTexels(const UploadCmd& u, const uint32_t* pixels, std::vector<uint32_t>& keep) {

@@ -110,6 +110,6 @@ TEST(map_wishes_the_same_but_for_the_shadows) {
         CHECK(!s.same(whole()) && !whole().same(s) && s.same(s));
     }
     Settings s = whole();
-    s.sunTops = true;
+    s.sunShadows = true;
     CHECK(s.same(whole()) && !groundAgain(whole(), s, kField));
 }

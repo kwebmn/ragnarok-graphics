@@ -28,10 +28,10 @@ struct Settings {
     // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира», ideas 6 and 2): the next maps' real ground past
     // them, the world map painting's open sea past a coast; 3.0.24-beta.155: the next maps in their own pictures
     bool farMaps = true, worldSea = true, farTextures = true;
-    // 3.0.27-beta.69: what the real shadows are told of the ground's tops (sunTopsOf) - no read is made again for it,
-    // the renderer works it out where it is not there
-    bool sunTops = false;
-    bool same(const Settings& o) const;  // but for sunTops
+    // 3.0.27-beta.69: what the real shadows need of the ground and its models worked out with them (OwnGround's
+    // sunMade) - no read is made again for it, the renderer works it out where it is not there
+    bool sunShadows = false;
+    bool same(const Settings& o) const;  // but for sunShadows
 };
 
 // What the settings mean on a map: under the open sky (outdoors) the land past its edges - with its neighbours where

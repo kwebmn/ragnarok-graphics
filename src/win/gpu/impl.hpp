@@ -106,6 +106,13 @@ void releaseCom(T*& p) {
     }
 }
 
+inline double msSince(const LARGE_INTEGER& from) {
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    return double(now.QuadPart - from.QuadPart) * 1000.0 / double(f.QuadPart);
+}
+
 constexpr UINT kSlots = 2;              // submissions in flight
 constexpr UINT kMarks12 = 256;          // 3.0.5-beta.2: [debug] profile's marks a list (more stretch the last span)
 // 0.39.2: the effects timed one by one, for the log; 0.76: the sky, the light in the air and the floors' reflections
@@ -707,16 +714,21 @@ struct Renderer::Impl {
     UINT sunMapSrv = kNoSrv;
     ID3D12Resource* sunVertices = nullptr;  // x y z, u v a vertex: the ground's, then the models'
     ID3D12Resource* sunIndices = nullptr;   // the ground's in one run, then the models' a texture a run
-    struct SunRun {
-        int texture = -1;  // the models' texture (the own ground's modelIds); -1 the ground: no holes
-        uint32_t first = 0, count = 0;
-        // 3.0.27-beta.24 (moc_fild12: a thin dark line along its south edge): the makers' filler's cells - none while
-        // the picture leaves them out (OwnState::fillerLeftOut), the near ring's healed band drawn there instead
-        bool filler = false;
-    };
-    std::vector<SunRun> sunRuns;
-    uint32_t sunCastersOf = 0;  // the own ground (its serial) the buffers hold
+    // their pictures the own ground's modelIds; 3.0.27-beta.24 (moc_fild12: a thin dark line along its south edge): the
+    // makers' filler's cells none while the picture leaves them out (OwnState::fillerLeftOut), the near ring's healed
+    // band drawn there instead
+    std::vector<sun_shadows::CasterRun> sunRuns;
     uint64_t sunVertexBytes = 0, sunIndexBytes = 0;
+    // 3.0.27-beta.78 (F183): a map's parts of them on their way onto the card, a piece at a time (putUpSun)
+    struct SunGoing {
+        uint32_t of = 0;                     // the own ground (its serial) whose they are; 0 none
+        bool begun = false, done = false;    // the buffers made for them; all up - or none to be
+        uint64_t vertices = 0, indices = 0;  // bytes of the buffers up so far
+        int topsRow = 0;                     // rows of the tops
+        sun_shadows::Tops tops;              // worked out here, the map read without them
+        sun_shadows::Casters casters;
+        double ms = 0.0, bytes = 0.0, pausesBytes = 0.0;  // the renderer's time; all of it; what the load's pauses took
+    } sunGoing;
     // 3.0.27-beta.60 (F147): the same map's own tops for the pass (core sun_shadows::Tops) - the heights drawn, what of
     // the real shadow each place takes and the light painted there; none (the mesh cut another way): as before
     ID3D12Resource* sunTops = nullptr;
@@ -726,13 +738,23 @@ struct Renderer::Impl {
     bool sunTopsUp = false;
     bool sunShadowsFailed = false, sunShadowsDone = false, sunlessDrawn = false;
     std::string sunShadowsLogged;
-    // wanted now: the switch, the 3D view under the open sky, shaders made
-    bool sunShadowsWanted() const {
+    // wanted on this map (Set): the switch, the 3D view under the open sky, shaders made; and drawn (Wanted) in a
+    // picture whose camera is known - a loading one's is not (3.0.27-beta.78)
+    bool sunShadowsSet() const {
         return effects.sunShadows3d && !sunShadowsFailed && sunCasterVs && sunCasterPs && sunShadowPs &&
-               camera::wideView() && mapOutdoors && viewToWorldValid;
+               camera::wideView() && mapOutdoors;
     }
+    bool sunShadowsWanted() const { return sunShadowsSet() && viewToWorldValid; }
     bool sunShadowsReady(const OwnGround& g);  // wanted, and its buffers and the sunless light up: drawn this picture
-    bool ensureSunCasters(const OwnGround& g);
+    bool sunWaits(const OwnGround& g) const;   // what the map's reader worked out for them waits to go up
+    bool putUpSun(const OwnGround& g, bool pause, int inList);  // as much of it as there is time for
+    struct SunTurn;
+    bool putSunlessLight(const OwnGround& g, SunTurn& turn);
+    bool putSunCasters(const OwnGround& g, SunTurn& turn);
+    bool beginSunBuffers(const OwnGround& g, const sun_shadows::Casters& casters);
+    bool putSunBuffer(ID3D12Resource* into, const void* from, uint64_t all, uint64_t& up, D3D12_RESOURCE_STATES last,
+                      SunTurn& turn);
+    bool putSunTops(const sun_shadows::Tops& tops, SunTurn& turn);
     bool sunShadowsDue() const { return sunlessDrawn && !sunShadowsDone; }
     bool applySunShadows();  // once a picture, after the own ground, before the blended draws; false: lost
     // 3.0.27-beta.74 (F179): what sunMap holds - the casters of which own ground (its serial; 0: none, or not all of
@@ -1187,6 +1209,13 @@ struct Renderer::Impl {
     void clear(const ClearCmd& c);
     void setViewport(const ViewportCmd& v);
     void upload(const FrameRecord& rec, const UploadCmd& u);
+    // its pixels, its sprite cells (u.slotCount of them), the record's all pixels (a dyed cell's own colours)
+    void upload(const UploadCmd& u, const uint32_t* px, const SpriteCell* cells, const uint32_t* pixels);
+    // 3.0.27-beta.78 (F183): a picture of ours straight from where it lies - until then the world's 200 MB were copied
+    // into a record first. own: never the AI pack's; fullFrom: the pack knows it by that format's texels
+    void uploadOurs(uint32_t texture, uint32_t level, const Rect& rect, const uint32_t* argb,
+                    PixelFormat fullFrom = PixelFormat::Unknown, bool own = false);
+    void uploadLevels(uint32_t texture, const OwnGround::Picture& p, bool own = false);  // all its levels
     void writeTarget(const FrameRecord& rec, const WriteTargetCmd& w);
     void bindTarget() { bindPass(kPassTarget); }
     // 3.0.27-beta.72 (small_world.cpp; core/small_world): the map's ground and houses drawn at a share of the picture's
@@ -1958,7 +1987,7 @@ struct Renderer::Impl {
         bool notesTurnMoved = false, notesAllNow = true;
         std::vector<OwnNotePart> noteParts;
         std::string wallApartDraw;  // 3.0.18-beta.5: the first wall apart's draw, for the log
-        FrameRecord rec, uploads;
+        FrameRecord rec;
         // 3.0.20-beta.20: the layers' textures' vertices go straight into rec's draws (Batch, PiecePlace below)
         std::vector<uint8_t> drawLayer;  // of each of rec's draws: the ground's layer (terrain::kGround ...) or
         static constexpr uint8_t kModelsLayer = 255;  // the models'
@@ -2323,7 +2352,7 @@ struct Renderer::Impl {
     bool drawAirships();
     bool airshipsDone = false;
     std::vector<uint32_t> airshipIds;
-    FrameRecord airRec, airUploads;
+    FrameRecord airRec;
     struct AirshipPass {
         int64_t number = INT64_MIN;
         airships::Flight flight;  // 3.0.24-beta.75: clear of the others (airships::clearFlight)
@@ -2753,6 +2782,15 @@ struct Renderer::Impl {
     // a grid of four floats a cell onto the card (its texture made anew for another size), in this frame's list
     bool uploadCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width, int& height,
                      const float* texels, int w, int h, const char* what);
+    // 3.0.27-beta.78 (F183): the same in parts - its texture, then rows of the whole's `texels` as many at a time as
+    // there is time for; and rows of any texture of one level written by `fill` straight into the upload memory, each
+    // `pitch` bytes after the one before it. Left to be copied into; false: no memory for them
+    bool makeCells(ID3D12Resource*& data, D3D12_RESOURCE_STATES& state, UINT& srv, int& width, int& height, int w,
+                   int h, const char* what);
+    bool putCells(ID3D12Resource* data, D3D12_RESOURCE_STATES& state, int width, const float* texels, int row,
+                  int rows);
+    bool putRows(ID3D12Resource* into, D3D12_RESOURCE_STATES& state, DXGI_FORMAT format, int width, int row, int rows,
+                 const std::function<void(uint8_t* to, size_t pitch)>& fill);
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2, 3): the cells under the winter's snow too -
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)

@@ -114,23 +114,13 @@ bool Renderer::Impl::drawSleigh() {
         for (const uint32_t id : ids) up = up && (!id || textures.count(id));
         if (up) return 0u;
         ids.clear();
-        airUploads.reset();
         unsigned made = 0;
         for (const OwnGround::Picture& pic : pictures) {
             const uint32_t id = pic.levels.empty() ? 0 : ownTexture(pic.width, pic.height, int(pic.levels.size()));
             ids.push_back(id);
             made += id ? 1 : 0;
-            for (size_t l = 0; id && l < pic.levels.size(); ++l) {
-                const int w = std::max(pic.width >> l, 1), h = std::max(pic.height >> l, 1);
-                if (pic.levels[l].size() != size_t(w) * size_t(h)) break;
-                if (own) airUploads.uploadOwn(id, uint32_t(l), Rect{0, 0, w, h}, pic.levels[l].data());
-                else
-                    airUploads.upload(id, uint32_t(l), Rect{0, 0, w, h}, pic.levels[l].data(), {},
-                                      l == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
-            }
+            uploadLevels(id, pic, own);
         }
-        for (const UploadCmd& u : airUploads.uploads()) upload(airUploads, u);
-        airUploads.reset();
         return made + 1;
     };
     const unsigned madeModel = upPictures(model->sleigh.pictures, sleighIds, false);
@@ -150,11 +140,8 @@ bool Renderer::Impl::drawSleigh() {
         const std::vector<uint32_t> white(16, 0xFFFFFFFFu);
         sleighDot = ownTexture(kDot, kDot, 1);
         sleighWhite = ownTexture(4, 4, 1);
-        airUploads.reset();
-        if (sleighDot) airUploads.uploadOwn(sleighDot, 0, Rect{0, 0, kDot, kDot}, dot.data());
-        if (sleighWhite) airUploads.uploadOwn(sleighWhite, 0, Rect{0, 0, 4, 4}, white.data());
-        for (const UploadCmd& u : airUploads.uploads()) upload(airUploads, u);
-        airUploads.reset();
+        if (sleighDot) uploadOurs(sleighDot, 0, Rect{0, 0, kDot, kDot}, dot.data(), PixelFormat::Unknown, true);
+        if (sleighWhite) uploadOurs(sleighWhite, 0, Rect{0, 0, 4, 4}, white.data(), PixelFormat::Unknown, true);
     }
     if (madeModel || madeDeer || madeSanta)
         LOG_INFO("sleigh: its pictures up - the sleigh %u of %u, the reindeer %u, Santa %u",

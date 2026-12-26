@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -295,6 +297,64 @@ TEST(sun_shadows_the_painted_shadows_out_of_the_grounds_light) {
     CHECK(std::fabs(sun_shadows::shadeOf(flat) - sun_shadows::kShadeUsual) < 1e-4f);
 }
 
+// 3.0.27-beta.78 (F183): a strip of it into the card's memory, a lightmap's eight texels at once - by the rules a texel
+// at a time: a lightmap's own light, the land's levels past the ramp's first, the tops' lit, the rest as painted
+TEST(sun_shadows_a_strip_of_the_sunless_light_texel_by_texel) {
+    std::mt19937 r(8);
+    size_t of[4] = {};
+    for (int t = 0; t < 150; ++t) {
+        terrain::Atlas a;
+        const int cols = 1 + int(r() % 9);
+        a.width = cols * 8 + (t % 4 ? 0 : 3), a.height = 1 + int(r() % 44);
+        a.argb.resize(size_t(a.width * a.height));
+        for (uint32_t& c : a.argb) c = r();
+        const size_t all = size_t((a.height + 7) / 8 * cols);
+        a.ramp = t % 3 ? int(r() % (all + 1)) : -1;
+        sun_shadows::Sunless s;
+        s.lit = r() % 256;
+        s.tops.resize(r() % (all + 3));
+        for (uint8_t& c : s.tops) c = r() % 2;
+        std::vector<uint32_t> at;
+        std::vector<std::array<uint8_t, 64>> light;
+        for (size_t k = 0; k < all; ++k) {
+            if (r() % 4) continue;
+            at.push_back(uint32_t(k));
+            light.emplace_back();
+            for (uint8_t& c : light.back()) c = uint8_t(r());
+        }
+        sun_shadows::giveOwn(s, at, light);
+        const auto want = [&](int x, int y) {
+            const uint32_t c = a.argb[size_t(y * a.width + x)], rgb = c & 0x00FFFFFFu, level = c >> 24;
+            const size_t lightmap = x / 8 < cols ? size_t(y / 8 * cols + x / 8) : ~size_t(0);
+            const auto own = std::find(at.begin(), at.end(), lightmap);
+            if (own != at.end()) {
+                ++of[0];
+                return rgb | uint32_t(light[size_t(own - at.begin())][size_t(y % 8 * 8 + x % 8)]) << 24;
+            }
+            if (a.ramp >= 0 && lightmap >= size_t(a.ramp)) {
+                ++of[1];
+                const uint32_t to = std::max(s.lit, level) - level;
+                return rgb | (level + (to * uint32_t(y % 8) + 3) / 7) << 24;
+            }
+            if (lightmap < s.tops.size() && s.tops[lightmap] && level < s.lit) return ++of[2], rgb | s.lit << 24;
+            return ++of[3], c;
+        };
+        const int from = int(r() % 6) - 2, rows = int(r() % 60);  // from before its first row to past its last
+        const size_t pitch = t % 2 ? 0 : size_t(a.width) + r() % 5, wide = pitch ? pitch : size_t(a.width);
+        constexpr uint32_t kLeft = 0xDEADBEEFu;
+        std::vector<uint32_t> out(size_t(rows) * wide, kLeft);
+        sun_shadows::sunlessRows(a, s, from, rows, out.data(), pitch);
+        size_t wrong = 0;
+        for (int y = 0; y < rows; ++y)
+            for (size_t x = 0; x < wide; ++x) {
+                const bool in = x < size_t(a.width) && from + y >= 0 && from + y < a.height;
+                wrong += out[size_t(y) * wide + x] != (in ? want(int(x), from + y) : kLeft);
+            }
+        CHECK_EQ(wrong, size_t(0));
+    }
+    for (size_t n : of) CHECK(n > 1000);
+}
+
 // its switch: [view3d] shadows - a trial, off at first (the owner 2026-10-15: «тени тоже мне кажется лишнее» -
 // 2.1.4 took the old ones out); live. 3.0.21-beta.2: a trial of the catalogue - a row of the console's «Проби»
 // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts): a setting of Alt+O now, still off by default
@@ -342,6 +402,59 @@ TEST(sun_shadows_the_grounds_casters_with_the_filler_apart) {
     r = sun_shadows::groundRuns(m, {1, 0});
     CHECK_EQ(r.drawn, 6u);
     for (uint32_t i = 0; i < 6; ++i) CHECK(r.indices[i] >= 4u && r.indices[i] < 8u);
+}
+
+// 3.0.27-beta.78 (F183): all of a map's casters worked out with it, not in the map's first picture - its ground's
+// cells, the filler's after them, then its models a picture a run, each picture's faces in the mesh's order; the
+// vertices the ground's, then the models', by their places and their pictures' alone
+TEST(sun_shadows_the_casters_as_the_card_is_given_them) {
+    const auto meshOf = [](const std::vector<int>& pictures, float from) {  // a triangle of its own vertices each
+        terrain::Mesh m;
+        for (int texture : pictures) {
+            terrain::Batch b;
+            b.texture = texture;
+            b.firstVertex = uint32_t(m.vertices.size()), b.vertexCount = 3;
+            b.firstIndex = uint32_t(m.indices.size()), b.indexCount = 3;
+            for (uint32_t i : {2u, 0u, 1u}) m.indices.push_back(i);
+            for (int k = 0; k < 3; ++k) {
+                terrain::Vertex v{};
+                const float n = from + float(m.vertices.size());
+                v.pos[0] = n, v.pos[1] = n + 0.25f, v.pos[2] = n + 0.5f;
+                v.uv[0] = -n, v.uv[1] = -n - 0.5f;
+                m.vertices.push_back(v);
+            }
+            m.batches.push_back(b);
+        }
+        return m;
+    };
+    const terrain::Mesh ground = meshOf({1, 0, 1}, 100.0f), models = meshOf({2, -1, 0, 2, 5}, 200.0f);
+    const sun_shadows::Casters c = sun_shadows::castersOf(ground, models, {0, 1});
+    const std::vector<uint32_t> first = {3, 0, 6, 12, 15, 9, 18, 21};  // of each triangle, in the runs' order
+    CHECK_EQ(c.indices.size(), first.size() * 3);
+    for (size_t t = 0; t < first.size() && t * 3 + 2 < c.indices.size(); ++t) {
+        CHECK_EQ(c.indices[t * 3], first[t] + 2);
+        CHECK_EQ(c.indices[t * 3 + 1], first[t]);
+        CHECK_EQ(c.indices[t * 3 + 2], first[t] + 1);
+    }
+    const sun_shadows::CasterRun runs[] = {{-1, 0, 3, false}, {-1, 3, 6, true}, {-1, 9, 3, false},
+                                           {0, 12, 3, false}, {2, 15, 6, false}, {5, 21, 3, false}};
+    CHECK_EQ(c.runs.size(), std::size(runs));
+    for (size_t k = 0; k < std::min(c.runs.size(), std::size(runs)); ++k) {
+        CHECK_EQ(c.runs[k].texture, runs[k].texture);
+        CHECK_EQ(c.runs[k].first, runs[k].first);
+        CHECK_EQ(c.runs[k].count, runs[k].count);
+        CHECK_EQ(c.runs[k].filler, runs[k].filler);
+    }
+    CHECK_EQ(c.vertices.size(), size_t(9 + 15) * sun_shadows::kCasterFloats);
+    for (size_t v = 0; v < c.vertices.size() / sun_shadows::kCasterFloats; ++v) {
+        const float n = v < 9 ? 100.0f + float(v) : 200.0f + float(v - 9);
+        const float is[] = {n, n + 0.25f, n + 0.5f, -n, -n - 0.5f};
+        for (size_t k = 0; k < std::size(is); ++k)
+            CHECK_EQ(c.vertices[v * sun_shadows::kCasterFloats + k], is[k]);
+    }
+    // the ground alone, none of its cells the filler's; nothing at all: no run
+    CHECK_EQ(sun_shadows::castersOf(ground, terrain::Mesh{}, {}).runs.size(), size_t(1));
+    CHECK(sun_shadows::castersOf(terrain::Mesh{}, terrain::Mesh{}, {}).runs.empty());
 }
 
 namespace {

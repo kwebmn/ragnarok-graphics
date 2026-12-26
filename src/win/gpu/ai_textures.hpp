@@ -27,6 +27,10 @@
 #include "core/texture_pack.hpp"
 #include "win/gpu/renderer.hpp"
 
+namespace uagfx::ai {
+class PlainLevels;  // core/ai/texture_cache.hpp
+}
+
 namespace uagfx::gpu {
 
 struct Texture;
@@ -299,7 +303,7 @@ private:
     void lookUpIcon(Job j);
     bool makeAtlas(uint32_t id, Texture& t);
     void standIn(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch);
-    void writeRegion(Texture& t, int level, int x, int y, int w, int h, const std::vector<uint32_t>& argb);
+    void writeLevel(Texture& t, int level, int x, int y, ai::PlainLevels& plain);
     bool cellCurrent(const Job& job) const;
     bool finishCell(Job& job);
     bool finishIcon(Job& job);

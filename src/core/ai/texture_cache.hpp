@@ -54,5 +54,30 @@ void enlargeNearest(const uint32_t* argb, int width, int height, int scale, std:
 // or nothing.
 void halve(const std::vector<uint32_t>& argb, int width, int height, std::vector<uint32_t>& out, int& outWidth,
            int& outHeight);
+// 3.0.27-beta.78 (F183; a map's first picture writes a hundred frames and more: 14 of its 128 ms were enlargeNearest
+// and halve's): the levels of a frame's plainly enlarged copy, each from the frame itself - the first enlargeNearest's,
+// each next one halve's of the one before it, texel for texel: half of an enlarged texel is that texel, its alpha cut
+class PlainLevels {
+public:
+    // `argb` (its rows `pitch` texels apart) must stay while it is asked
+    PlainLevels(const uint32_t* argb, int pitch, int width, int height, int scale, int levels);
+    int width(int level) const;
+    int height(int level) const;
+    const uint32_t* row(int level, int y);  // width(level) texels, till the next call; null: no such row
+
+private:
+    struct Past {  // a level smaller than the frame
+        std::vector<uint32_t> argb;
+        int width = 0, height = 0;
+    };
+    uint32_t at(int x, int y) const { return argb_[size_t(y) * size_t(pitch_) + size_t(x)]; }
+    static uint32_t cut(uint32_t c) { return (c & 0x00FFFFFFu) | (c >> 31 ? 0xFF000000u : 0u); }  // as halve's alpha
+    const Past* pastAt(int level) const;
+    const uint32_t* argb_;
+    int pitch_, width_, height_, scale_;
+    std::vector<Past> past_;
+    std::vector<uint32_t> line_;
+    int lineLevel_ = -1, lineAt_ = -1;
+};
 
 }  // namespace uagfx::ai

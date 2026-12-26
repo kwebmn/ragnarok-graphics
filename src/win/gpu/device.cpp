@@ -1212,11 +1212,34 @@ void Renderer::Impl::workLater(double budgetMs) {
 }
 
 void Renderer::Impl::upload(const FrameRecord& rec, const UploadCmd& u) {
+    upload(u, rec.pixels().data() + u.pixels, rec.slots().data() + u.firstSlot, rec.pixels().data());
+}
+
+void Renderer::Impl::uploadOurs(uint32_t texture, uint32_t level, const Rect& rect, const uint32_t* argb,
+                                PixelFormat fullFrom, bool own) {
+    UploadCmd u;
+    u.texture = texture;
+    u.level = level;
+    u.rect = rect;
+    u.fullFrom = uint8_t(fullFrom);
+    u.own = own;
+    upload(u, argb, nullptr, argb);
+}
+
+void Renderer::Impl::uploadLevels(uint32_t texture, const OwnGround::Picture& p, bool own) {
+    for (size_t l = 0; texture && l < p.levels.size(); ++l) {
+        const int w = std::max(p.width >> l, 1), h = std::max(p.height >> l, 1);
+        if (p.levels[l].size() != size_t(w) * size_t(h)) break;
+        uploadOurs(texture, uint32_t(l), Rect{0, 0, w, h}, p.levels[l].data(),
+                   l == 0 && !own ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown, own);
+    }
+}
+
+void Renderer::Impl::upload(const UploadCmd& u, const uint32_t* px, const SpriteCell* cells, const uint32_t* pixels) {
     auto it = textures.find(u.texture);
     if (it == textures.end() || u.rect.empty()) return;
     profileMark("the game's textures written");  // 3.0.5-beta.2
     Texture& t = it->second;
-    const uint32_t* px = rec.pixels().data() + u.pixels;
     const bool whole = u.level == 0 && u.rect.left == 0 && u.rect.top == 0 && u.rect.right == t.width &&
                        u.rect.bottom == t.height;
     const bool spriteCache = u.slotCount > 0 || !t.spriteCells.empty();
@@ -1246,12 +1269,11 @@ void Renderer::Impl::upload(const FrameRecord& rec, const UploadCmd& u) {
     dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
     dst.SubresourceIndex = u.level;
     list->CopyTextureRegion(&dst, UINT(u.rect.left), UINT(u.rect.top), 0, &src, nullptr);
-    if (u.slotCount) noteSpriteCells(t, rec.slots().data() + u.firstSlot, u.slotCount);  // 0.32
+    if (u.slotCount) noteSpriteCells(t, cells, u.slotCount);  // 0.32
     if (ai && !u.own && !later) {  // 3.0.18-beta.178: the driver's own picture is none of the pack's
         std::vector<uint32_t> game;  // 2.5.18: the texels the pack knows it by
-        ai->noteUpload(u.texture, t, u, full_colour::aiTexels(u, rec.pixels().data() + u.pixels, game),
-                       u.slotCount ? rec.slots().data() + u.firstSlot : nullptr, u.slotCount,  // with their sources
-                       rec.pixels().data());  // 2.5.23: a dyed frame's own colours
+        ai->noteUpload(u.texture, t, u, full_colour::aiTexels(u, px, game), u.slotCount ? cells : nullptr,
+                       u.slotCount, pixels);  // with their sources; 2.5.23: a dyed frame's own colours
     }
 }
 
@@ -2117,6 +2139,7 @@ void Renderer::Impl::destroy() {
     releaseCom(sunVertices);
     releaseCom(sunIndices);
     releaseCom(sunTops);  // 3.0.27-beta.60
+    sunGoing = SunGoing{};  // 3.0.27-beta.78: up again on the next device
     releaseCom(sunCasterVs);
     releaseCom(sunCasterPs);
     releaseCom(sunShadowPs);
@@ -3096,13 +3119,11 @@ bool Renderer::create(std::string& error) {
     // The texture bound wherever the client binds none: D3D7 reads it as white (states.md §5).
     m.white = createTexture(1, 1, 1);
     const uint32_t whitePixel = 0xFFFFFFFF;
-    FrameRecord rec;
-    rec.upload(m.white, 0, Rect{0, 0, 1, 1}, &whitePixel);
     if (!m.white || !m.begin()) {
         error = "white texture";
         return false;
     }
-    m.upload(rec, rec.uploads()[0]);
+    m.uploadOurs(m.white, 0, Rect{0, 0, 1, 1}, &whitePixel);
     m.waitIdle();
     return true;
 }

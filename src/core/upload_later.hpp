@@ -15,7 +15,10 @@
 // works on one past it at once)
 namespace uagfx::uploadlater {
 
-constexpr size_t kMostBytes = 64u << 20;
+constexpr size_t kMostBytes = (sizeof(void*) == 8 ? 96u : 64u) << 20;
+// 3.0.27-beta.78 (F183): of them what the renderer's own pictures may fill - a new map's world, some 100 MB of them
+// while it loads: 144 of the game's in the map's first picture were looked at at once, the queue full of ours
+constexpr size_t kOursBytes = kMostBytes / 3 * 2;
 
 struct Job {
     UploadCmd upload;  // its texture, rect, level, formats; its pixels from 0 of `pixels`
@@ -57,7 +60,7 @@ public:
     void drop(uint32_t texture);
     size_t size() const { return jobs_.size(); }
     size_t bytes() const { return bytes_; }
-    bool takes(size_t bytes) const { return bytes_ + bytes <= kMostBytes; }  // push() of so many now
+    bool takesOurs(size_t bytes) const { return bytes_ + bytes <= kOursBytes; }  // asked before a push of our own
 
 private:
     std::deque<Job> jobs_;

@@ -47,13 +47,6 @@ const terrain::Mesh& meshOf(const OwnGround& g, int which) {
 }
 constexpr float kMorphFrom = 0.75f;  // 3.0.4-beta.29: of fineDepth - the smooth ground eased onto the plain past it
 
-double msSince(const LARGE_INTEGER& from) {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart - from.QuadPart) * 1000.0 / double(f.QuadPart);
-}
-
 }  // namespace
 
 // 3.0.4-beta.10: a texture of the own ground's - made as Renderer::createTexture makes the game's, its id the driver's
@@ -339,7 +332,7 @@ bool Renderer::Impl::prepareOwnGround() {
     wanted.farMaps = effects.farMaps;
     wanted.worldSea = effects.worldSea;
     wanted.farTextures = effects.farTextures;
-    wanted.sunTops = sizeof(void*) != 4 && effects.sunShadows3d && camera::wideView();  // 3.0.27-beta.69
+    wanted.sunShadows = sizeof(void*) != 4 && effects.sunShadows3d && camera::wideView();  // 3.0.27-beta.69
     mapWorld.setSettings(wanted);
     mapWorld.poll();
     const OwnGround* g = mapWorld.ownGround();
@@ -423,7 +416,7 @@ bool Renderer::Impl::idleWork() const {
     p.wanted = g ? ownSet(*g) : ownAnySet();
     p.coming = g || mapWorld.reading();
     p.taken = g && g->serial == ownState.serial;
-    p.up = ownState.refused || (ownState.up && !horizonLoads);
+    p.up = ownState.refused || (ownState.up && !horizonLoads && !(g && sunWaits(*g)));
     return putup::uses(p);
 }
 
@@ -447,7 +440,14 @@ int Renderer::Impl::idle() {
         }
         if (horizonLoads) showHorizon(strip);
         horizonLoads = horizonLoads && !horizonShown && !horizonFailed;
-        return horizonShow.rowsUp != before ? 0 : kLater;
+        if (horizonShow.rowsUp != before) return 0;
+        // 3.0.27-beta.78 (F183): none of it to go up now - what the real shadows need of the map
+        if (!sunWaits(*g) || !begin()) return kLater;
+        const double was = sunGoing.of == g->serial ? sunGoing.bytes : 0.0;
+        putMost = putup::kIdleMs;
+        putUpSun(*g, true, begun ? 1 : 0);
+        if (!begun) submit();
+        return sunGoing.bytes != was ? 0 : kLater;
     }
     if (!begin()) return kLater;
     if (g->serial != ownState.serial) takeOwnGround(*g);
@@ -495,10 +495,8 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
             return false;
         }
         const Rect whole{0, 0, std::max(p.width >> level, 1), std::max(p.height >> level, 1)};
-        o.uploads.reset();
-        o.uploads.upload(ids[index], uint32_t(level), whole, p.levels[level].data(), {},
-                         level == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
-        for (const UploadCmd& u : o.uploads.uploads()) upload(o.uploads, u);
+        uploadOurs(ids[index], uint32_t(level), whole, p.levels[level].data(),
+                   level == 0 ? PixelFormat::A1R5G5B5 : PixelFormat::Unknown);
         ++level;
         return true;
     };
@@ -551,7 +549,7 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
                              : what == What::Models ? o.modelLevel
                              : what == What::Water  ? o.waterPictureLevel
                                                     : 1;
-        now.behind = level == 0 && !laterLooks.takes(size_t(bytes));
+        now.behind = level == 0 && !laterLooks.takesOurs(size_t(bytes));
         const putup::Go go = putup::next(now, bytes);
         if (go == putup::Go::Stop) break;
         if (go == putup::Go::AnotherList) {
@@ -569,10 +567,8 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
                 if (!o.atlas) o.atlas = ownTexture(g.atlas.width, g.atlas.height, 1);
                 if (!o.atlas) return refuse("its lightmaps");
                 const int rows = std::min(kAtlasStrip, g.atlas.height - o.atlasRow);
-                o.uploads.reset();
-                o.uploads.upload(o.atlas, 0, Rect{0, o.atlasRow, g.atlas.width, o.atlasRow + rows},
-                                 g.atlas.argb.data() + size_t(o.atlasRow) * size_t(g.atlas.width));
-                for (const UploadCmd& u : o.uploads.uploads()) upload(o.uploads, u);
+                uploadOurs(o.atlas, 0, Rect{0, o.atlasRow, g.atlas.width, o.atlasRow + rows},
+                           g.atlas.argb.data() + size_t(o.atlasRow) * size_t(g.atlas.width));
                 o.atlasRow += rows;
                 break;
             }
@@ -587,7 +583,6 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
         o.going.bytes += bytes;
         now.ms = msSince(began);
     }
-    o.uploads.reset();
     putMost = std::max(putMost - now.ms, 0.0);  // what is left of it the sun's light's (sunShadowsReady)
     o.going.ms += now.ms;
     if (pause) {

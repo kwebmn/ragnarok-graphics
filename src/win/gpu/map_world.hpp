@@ -108,11 +108,11 @@ public:
     // What of the settings a map is read for (core/map_wishes), all at once: what is not wanted any more is let go, and
     // the map shown read again where its own ground is another by them - the old one there till then (3.0.27-beta.77).
     // The own ground (3.0.4-beta.10, own_ground_data.hpp): none not wanted, not read yet, or no .gnd; its pictures let
-    // go once the renderer has them (ownPicturesUp), its tops for the real shadows (3.0.27-beta.69) too (sunTopsUp)
+    // go once the renderer has them (ownPicturesUp), what it made for the real shadows (3.0.27-beta.69) too (sunUp)
     using Settings = mapwishes::Settings;
     const Settings& settings() const { return wishes_.settings; }
     void setSettings(const Settings& now);
-    void sunTopsUp();
+    void sunUp();
     const OwnGround* ownGround() const { return read_.own && read_.own->map == shown_ ? read_.own.get() : nullptr; }
     // 3.0.23-beta.8 (the owner: «стены комнат на Direct3D 11»): the room walls' mesh alone read with a map under a roof
     // (core/pit_walls, raised to the ceiling) - Direct3D 11's 3D view draws them flat (core/flat_walls); empty: none

@@ -18,8 +18,18 @@
 namespace uagfx::gpu {
 namespace {
 
-constexpr UINT kSunStride = 5 * sizeof(float);  // x y z, u v
-constexpr int kSunStrip = 256;                  // the sunless lightmaps' rows a piece
+constexpr UINT kSunStride = sun_shadows::kCasterFloats * sizeof(float);
+constexpr uint64_t kSunPiece = 2ull << 20;  // bytes of them put up at a time, about: a millisecond's work at the most
+
+// the rows of `bytes` each a piece holds
+int rowsAPiece(uint64_t bytes) { return int(std::max<uint64_t>(kSunPiece / bytes, 1)); }
+
+// the ground's lightmaps there to be made without their painted shadows (a 32-bit renderer lets them go)
+bool lightKept(const OwnGround& g) {
+    const terrain::Atlas& a = g.atlas;
+    return !g.sunless.tops.empty() && a.width > 0 && a.height > 0 &&
+           a.argb.size() >= size_t(a.width) * size_t(a.height);
+}
 
 // a buffer in the card's own memory, to be copied into
 ID3D12Resource* cardBuffer(ID3D12Device* device, UINT64 bytes) {
@@ -43,121 +53,33 @@ ID3D12Resource* cardBuffer(ID3D12Device* device, UINT64 bytes) {
 
 }  // namespace
 
-// 3.0.20-beta.50 (the owner's «делай 1-9», 2 - a trial of real shadows in the 3D view): the casters on the card - the
-// map's own ground (its plain cells: OwnGround::distant, two triangles a cell and the walls) and its own models
-// (OwnGround::models, every one the map places - not those the game happened to draw), in the map file's places. One
-// buffer of vertices (x y z, u v), one of indices: the ground's in one run, then the models' a texture a run (a
-// picture's holes cast none). Put up once a map, whole.
-bool Renderer::Impl::ensureSunCasters(const OwnGround& g) {
-    if (sunCastersOf == g.serial) return sunVertices && sunIndices && !sunRuns.empty();
-    sunCastersOf = g.serial;
-    discard(sunVertices);
-    discard(sunIndices);
-    sunVertices = sunIndices = nullptr;
-    sunRuns.clear();
-    sunTopsUp = false;
-    const terrain::Mesh& ground = g.distant;
-    const terrain::Mesh& models = g.models;
-    const size_t vertices = ground.vertices.size() + models.vertices.size();
-    size_t indices = 0;
-    for (const terrain::Batch& b : ground.batches) indices += b.layer == terrain::kGround ? b.indexCount : 0;
-    for (const terrain::Batch& b : models.batches) indices += b.indexCount;
-    if (!vertices || !indices) return false;
-    sunVertexBytes = UINT64(vertices) * kSunStride;
-    sunIndexBytes = UINT64(indices) * sizeof(uint32_t);
-    sunVertices = cardBuffer(device, sunVertexBytes);
-    sunIndices = cardBuffer(device, sunIndexBytes);
-    const Upload uv = sunVertices && sunIndices ? allocUpload(sunVertexBytes, 16) : Upload{nullptr, 0, 0};
-    if (!uv.cpu) {
-        LOG_ERROR("sun shadows: no memory on the card for %s's casters (%zu vertices, %zu indices) - none on this map",
-                  g.map.c_str(), vertices, indices);
-        releaseCom(sunVertices);
-        releaseCom(sunIndices);
-        return false;
-    }
-    float* v = reinterpret_cast<float*>(uv.cpu);
-    for (const terrain::Mesh* mesh : {&ground, &models})
-        for (const terrain::Vertex& t : mesh->vertices) {
-            const float one[5] = {t.pos[0], t.pos[1], t.pos[2], t.uv[0], t.uv[1]};
-            std::memcpy(v, one, sizeof one);
-            v += 5;
-        }
-    flushDraws();  // the draws gathered so far before the copies
-    list->CopyBufferRegion(sunVertices, 0, slots[slot].upload, uv.offset, sunVertexBytes);
-    const Upload ui = allocUpload(sunIndexBytes, 16);
-    if (!ui.cpu) {
-        releaseCom(sunVertices);
-        releaseCom(sunIndices);
-        return false;
-    }
-    uint32_t* into = reinterpret_cast<uint32_t*>(ui.cpu);
-    // the ground's, no picture: its cells drawn always, then (3.0.27-beta.24) the makers' filler's apart - left out
-    // while the picture leaves them out (the near ring's healed band over them, their raw heights a few units above)
-    const sun_shadows::GroundRuns cells = sun_shadows::groundRuns(ground, g.fillerTextures);
-    const uint32_t at0 = uint32_t(std::min(cells.indices.size(), indices));
-    if (at0) std::memcpy(into, cells.indices.data(), size_t(at0) * sizeof(uint32_t));
-    uint32_t at = at0;
-    SunRun run;
-    run.count = std::min(cells.drawn, at0);
-    if (run.count) sunRuns.push_back(run);
-    SunRun filler;
-    filler.first = run.count, filler.count = at0 - run.count, filler.filler = true;
-    if (filler.count) sunRuns.push_back(filler);
-    const uint32_t base = uint32_t(ground.vertices.size());  // the models' vertices after the ground's
-    int most = -1;
-    for (const terrain::Batch& b : models.batches) most = std::max(most, b.texture);
-    for (int picture = -1; picture <= most; ++picture) {  // (-1: a face of no picture - whole)
-        SunRun r;
-        r.texture = picture < 0 ? -2 : picture;
-        r.first = at;
-        for (const terrain::Batch& b : models.batches) {
-            if (b.texture != picture) continue;
-            for (uint32_t i = 0; i < b.indexCount; ++i)
-                into[at + i] = base + b.firstVertex + models.indices[b.firstIndex + i];
-            at += b.indexCount;
-        }
-        r.count = at - r.first;
-        if (r.count) sunRuns.push_back(r);
-    }
-    list->CopyBufferRegion(sunIndices, 0, slots[slot].upload, ui.offset, sunIndexBytes);
-    D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
-    transition(sunVertices, state, D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER);
-    state = D3D12_RESOURCE_STATE_COPY_DEST;
-    transition(sunIndices, state, D3D12_RESOURCE_STATE_INDEX_BUFFER);
-    nameResource(sunVertices, "sun shadows' vertices");
-    nameResource(sunIndices, "sun shadows' indices");
-    const ULONGLONG began = GetTickCount64();
-    const bool byThread = !g.sunTops.texels.empty();  // 3.0.27-beta.69: worked out with the map
-    const sun_shadows::Tops here = byThread ? sun_shadows::Tops{} : sunTopsOf(g);
-    const sun_shadows::Tops& tops = byThread ? g.sunTops : here;
-    sunTopsUp = !tops.texels.empty() && uploadCells(sunTops, sunTopsState, sunTopsSrv, sunTopsWidth, sunTopsHeight,
-                                                    tops.texels.data(), tops.width, tops.height, "sun shadows' tops");
-    LOG_INFO("sun shadows: %s's casters on the card - its ground's %zu vertices and its models' %zu, %u triangles in "
-             "%zu runs, %.1f MB; its tops %s, %dx%d places (%.1f MB)%s in %llu ms",
-             g.map.c_str(), ground.vertices.size(), models.vertices.size(), at / 3, sunRuns.size(),
-             double(sunVertexBytes + sunIndexBytes) / 1048576.0, sunTopsUp ? "told" : "not told", tops.width,
-             tops.height, double(tops.texels.size() * sizeof(float)) / 1048576.0,
-             byThread ? ", worked out with the map," : "", static_cast<unsigned long long>(GetTickCount64() - began));
-    mapWorld.sunTopsUp();
-    return true;
-}
+// 3.0.27-beta.78 (F183): a picture's, or a pause's, share of the shadows' parts - by core/put_up, as the own world's
+struct Renderer::Impl::SunTurn {
+    Impl& m;
+    putup::Now now;
+    double bytes = 0.0;
+    LARGE_INTEGER began{};
 
-// Whether the trial's shadows are drawn this picture: wanted, the own ground's pictures up, its light without the
-// painted shadows up (made and put up here, a strip a picture) and the casters on the card. The own ground is drawn
-// with that light when so - and the shadows must follow (sunShadowsDue).
-bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
-    OwnState& o = ownState;
-    // (its models' pictures up too - o.up: their holes cast none)
-    if (!sunShadowsWanted() || !o.up || !o.atlas || g.serial != o.serial) return false;
-    if (g.sunless.tops.empty() || g.atlas.width <= 0 || g.atlas.height <= 0 ||
-        g.atlas.argb.size() < size_t(g.atlas.width) * size_t(g.atlas.height)) {
-        if (sunShadowsLogged != g.map + "!") {
-            sunShadowsLogged = g.map + "!";
-            LOG_INFO("sun shadows: %s's lightmaps are not kept (a 32-bit renderer lets them go) - none on this map",
-                     g.map.c_str());
-        }
-        return false;
+    SunTurn(Impl& impl, int inList) : m(impl) {
+        now.first = m.mapPictures == 1;
+        now.most = m.putMost;
+        now.inList = inList;
+        QueryPerformanceCounter(&began);
     }
+    // whether there is time for `more` bytes, and room - in the map's first picture always (allocUpload makes it): the
+    // own ground is under way in this list, it cannot go on in another
+    bool takes(uint64_t more) {
+        const Slot& s = m.slots[m.slot];
+        now.ms = msSince(began);
+        now.room = now.first ? ~0ull : s.size - std::min(s.used, s.size);
+        return putup::next(now, more) == putup::Go::Put;
+    }
+    void put(uint64_t those) { ++now.inList, bytes += double(those); }
+};
+
+// The ground's light without its painted shadows, the own ground drawn with it while the shadows are; true: all up
+bool Renderer::Impl::putSunlessLight(const OwnGround& g, SunTurn& turn) {
+    OwnState& o = ownState;
     if (!o.atlasSunless) {
         o.atlasSunless = ownTexture(g.atlas.width, g.atlas.height, 1);
         o.atlasSunlessRow = 0;
@@ -167,31 +89,156 @@ bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
             return false;
         }
     }
-    // 3.0.27-beta.69: as many strips as the picture has time for (core/put_up; all of them in the map's first one) -
-    // into this list alone, the own ground is under way
-    CpuTime putting(putTicks);
-    putup::Now now;
-    now.first = mapPictures == 1;
-    now.most = putMost;
-    LARGE_INTEGER from, at, frequency;
-    QueryPerformanceCounter(&from);
-    QueryPerformanceFrequency(&frequency);
+    Texture& light = textures[o.atlasSunless];
+    const uint64_t row = uint64_t(g.atlas.width) * 4;
     while (o.atlasSunlessRow < g.atlas.height) {
-        const int rows = std::min(kSunStrip, g.atlas.height - o.atlasSunlessRow);
-        std::vector<uint32_t> strip(size_t(rows) * size_t(g.atlas.width));
-        now.room = slots[slot].size - std::min(slots[slot].used, slots[slot].size);
-        if (putup::next(now, strip.size() * sizeof(uint32_t)) != putup::Go::Put) return false;
-        sun_shadows::sunlessRows(g.atlas, g.sunless, o.atlasSunlessRow, rows, strip.data());
-        FrameRecord rec;
-        rec.upload(o.atlasSunless, 0, Rect{0, o.atlasSunlessRow, g.atlas.width, o.atlasSunlessRow + rows},
-                   strip.data());
-        for (const UploadCmd& u : rec.uploads()) upload(rec, u);
+        const int rows = std::min(rowsAPiece(row), g.atlas.height - o.atlasSunlessRow);
+        const uint64_t bytes = row * uint64_t(rows);
+        const auto fill = [&](uint8_t* to, size_t pitch) {
+            sun_shadows::sunlessRows(g.atlas, g.sunless, o.atlasSunlessRow, rows, reinterpret_cast<uint32_t*>(to),
+                                     pitch / 4);
+        };
+        if (!turn.takes(bytes) || !putRows(light.resource, light.state, DXGI_FORMAT_B8G8R8A8_UNORM, g.atlas.width,
+                                           o.atlasSunlessRow, rows, fill))
+            return false;
+        turn.put(bytes);
         o.atlasSunlessRow += rows;
-        ++now.inList;
-        QueryPerformanceCounter(&at);
-        now.ms = double(at.QuadPart - from.QuadPart) * 1000.0 / double(frequency.QuadPart);
     }
-    return ensureSunCasters(g);
+    return true;
+}
+
+// The casters' buffers made; false: none - nothing casts there, or no memory on the card for them
+bool Renderer::Impl::beginSunBuffers(const OwnGround& g, const sun_shadows::Casters& casters) {
+    if (sunGoing.begun) return sunVertices != nullptr;
+    sunGoing.begun = true;
+    discard(sunVertices);
+    discard(sunIndices);
+    sunVertices = sunIndices = nullptr;
+    sunTopsUp = false;
+    sunRuns = casters.runs;
+    if (sunRuns.empty()) return false;
+    sunVertexBytes = casters.vertices.size() * sizeof(float);
+    sunIndexBytes = casters.indices.size() * sizeof(uint32_t);
+    sunVertices = cardBuffer(device, sunVertexBytes);
+    sunIndices = cardBuffer(device, sunIndexBytes);
+    if (!sunVertices || !sunIndices) {
+        LOG_ERROR("sun shadows: no memory on the card for %s's casters (%.1f MB) - none on this map", g.map.c_str(),
+                  double(sunVertexBytes + sunIndexBytes) / 1048576.0);
+        releaseCom(sunVertices);
+        releaseCom(sunIndices);
+        return false;
+    }
+    nameResource(sunVertices, "sun shadows' vertices");
+    nameResource(sunIndices, "sun shadows' indices");
+    return true;
+}
+
+// `all` bytes into one of them, `up` of them there already; true: whole, to be read as `last`
+bool Renderer::Impl::putSunBuffer(ID3D12Resource* into, const void* from, uint64_t all, uint64_t& up,
+                                  D3D12_RESOURCE_STATES last, SunTurn& turn) {
+    while (up < all) {
+        const uint64_t bytes = std::min(all - up, kSunPiece);
+        if (!turn.takes(bytes)) return false;
+        const Upload u = allocUpload(bytes, 16);
+        if (!u.cpu) return false;
+        std::memcpy(u.cpu, static_cast<const uint8_t*>(from) + up, size_t(bytes));
+        flushDraws();  // the draws gathered so far before the copies
+        list->CopyBufferRegion(into, up, slots[slot].upload, u.offset, bytes);
+        turn.put(bytes);
+        up += bytes;
+        // (in this list alone it is in its copies' state: a buffer has none between two)
+        D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
+        if (up == all) transition(into, state, last);
+    }
+    return true;
+}
+
+// The map's own tops (3.0.27-beta.60); true: up, or not to be told at all - none, no memory on the card
+bool Renderer::Impl::putSunTops(const sun_shadows::Tops& tops, SunTurn& turn) {
+    if (tops.texels.empty() || !makeCells(sunTops, sunTopsState, sunTopsSrv, sunTopsWidth, sunTopsHeight, tops.width,
+                                          tops.height, "sun shadows' tops"))
+        return true;
+    int& up = sunGoing.topsRow;
+    const uint64_t row = uint64_t(tops.width) * 16;
+    while (up < tops.height) {
+        const int rows = std::min(rowsAPiece(row), tops.height - up);
+        const uint64_t bytes = row * uint64_t(rows);
+        if (!turn.takes(bytes) || !putCells(sunTops, sunTopsState, tops.width, tops.texels.data(), up, rows))
+            return false;
+        turn.put(bytes);
+        up += rows;
+    }
+    transition(sunTops, sunTopsState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    sunTopsUp = true;
+    return true;
+}
+
+// All that casts them (core castersOf) - one buffer of vertices, one of indices - and the tops; true: all up. Worked
+// out by the map's reader, or here where it was read without them
+bool Renderer::Impl::putSunCasters(const OwnGround& g, SunTurn& turn) {
+    SunGoing& s = sunGoing;
+    if (s.done) return sunVertices != nullptr;
+    if (!s.begun && !g.sunMade) s.casters = sunCastersOf(g), s.tops = sunTopsOf(g);
+    const sun_shadows::Casters& casters = g.sunMade ? g.sunCasters : s.casters;
+    const sun_shadows::Tops& tops = g.sunMade ? g.sunTops : s.tops;
+    const bool cast = beginSunBuffers(g, casters);
+    if (cast && !(putSunBuffer(sunVertices, casters.vertices.data(), sunVertexBytes, s.vertices,
+                               D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER, turn) &&
+                  putSunBuffer(sunIndices, casters.indices.data(), sunIndexBytes, s.indices,
+                               D3D12_RESOURCE_STATE_INDEX_BUFFER, turn) &&
+                  putSunTops(tops, turn)))
+        return false;
+    s.done = true;
+    if (cast)
+        LOG_INFO("sun shadows: %s's casters on the card - its ground's %zu vertices and its models' %zu, %zu triangles "
+                 "in %zu runs, %.1f MB; its tops %s, %dx%d places (%.1f MB); worked out %s", g.map.c_str(),
+                 g.distant.vertices.size(), g.models.vertices.size(), casters.indices.size() / 3, casters.runs.size(),
+                 double(sunVertexBytes + sunIndexBytes) / 1048576.0, sunTopsUp ? "told" : "not told", tops.width,
+                 tops.height, double(tops.texels.size() * sizeof(float)) / 1048576.0,
+                 g.sunMade ? "with the map" : "by the renderer");
+    s.casters = sun_shadows::Casters{};
+    s.tops = sun_shadows::Tops{};
+    mapWorld.sunUp();
+    return cast;
+}
+
+bool Renderer::Impl::sunWaits(const OwnGround& g) const { return g.sunMade && sunShadowsSet() && lightKept(g); }
+
+// 3.0.20-beta.50 (the owner's «делай 1-9», 2 - a trial of real shadows in the 3D view): what they need of a map onto
+// the card. 3.0.27-beta.78 (F183; .76 on the owner's PC 26.12: 56 of the 128 ms of a load's longest record, the map's
+// first picture): a piece at a time, as its world goes (putUpWorld) - in the load's pauses once that is up, what is
+// left then in the pictures. True: all of them up, the shadows can be drawn
+bool Renderer::Impl::putUpSun(const OwnGround& g, bool pause, int inList) {
+    SunGoing& s = sunGoing;
+    if (s.of != g.serial) s = SunGoing{}, s.of = g.serial;
+    CpuTime putting(putTicks);
+    SunTurn turn(*this, inList);
+    const bool was = s.done, ready = putSunlessLight(g, turn) && putSunCasters(g, turn);
+    s.ms += msSince(turn.began);
+    s.bytes += turn.bytes;
+    s.pausesBytes += pause ? turn.bytes : 0.0;
+    if (s.done && !was)
+        LOG_INFO("sun shadows: %s - %.1f MB of them put up in %.1f ms of the renderer's, %.1f MB while the map loaded",
+                 g.map.c_str(), s.bytes / 1048576.0, s.ms, s.pausesBytes / 1048576.0);
+    return ready;
+}
+
+// Whether they are drawn this picture: wanted, the own ground's pictures up, and all their own parts. The own ground is
+// drawn with the light without the painted shadows when so - and the shadows must follow (sunShadowsDue)
+bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
+    const OwnState& o = ownState;
+    // (its models' pictures up too - o.up: their holes cast none; the game's own ground kept - its walls or its ring
+    // alone drawn: no shadows laid over it, 3.0.27-beta.78: and the ring keeps its painted ones as the game's does)
+    if (!sunShadowsWanted() || !o.up || !o.atlas || g.serial != o.serial || g.wallsOnly || g.nearOnly) return false;
+    if (!lightKept(g)) {
+        if (sunShadowsLogged != g.map + "!") {
+            sunShadowsLogged = g.map + "!";
+            LOG_INFO("sun shadows: %s's lightmaps are not kept (a 32-bit renderer lets them go) - none on this map",
+                     g.map.c_str());
+        }
+        return false;
+    }
+    return putUpSun(g, false, 0);
 }
 
 // The casters into the map of depths, from `box` (its places in c).
@@ -216,7 +263,7 @@ bool Renderer::Impl::drawSunMap(const OwnGround& g, const sun_shadows::Box& box,
     const auto lit = textures.find(ownState.atlas);  // a picture for a run without one (read by none)
     size_t draws = 0, holed = 0, missing = 0;
     boundPipeline = nullptr;
-    for (const SunRun& run : sunRuns) {
+    for (const sun_shadows::CasterRun& run : sunRuns) {
         if (run.filler && ownState.fillerLeftOut) continue;  // 3.0.27-beta.24: as the picture has it
         UINT srv = kNoSrv;
         bool holes = false;
@@ -267,7 +314,7 @@ bool Renderer::Impl::drawSunMap(const OwnGround& g, const sun_shadows::Box& box,
     boundPipeline = nullptr;  // the next draws bind everything again
     boundTextures = boundSamplers = ~0ull;
     pass = kPassNone;
-    if (!missing) sunMapOf = sunCastersOf, sunMapFiller = ownState.fillerLeftOut, sunMapBox = box;
+    if (!missing) sunMapOf = sunGoing.of, sunMapFiller = ownState.fillerLeftOut, sunMapBox = box;
     if (sunShadowsLogged != g.map) {
         sunShadowsLogged = g.map;
         LOG_INFO("sun shadows: on %s - a map of %dx%d over %.0f units round the eye (%.2f a texel), %zu draws of the "
@@ -369,7 +416,7 @@ bool Renderer::Impl::applySunShadows() {
     c.sourceRect[3] = box.half;
     c.sourceClamp[3] = box.depth;
     // the map of depths: as it was drawn while the casters and the box are (3.0.27-beta.74, F179)
-    const bool holds = sunMapOf && sunMapOf == sunCastersOf && sunMapFiller == ownState.fillerLeftOut &&
+    const bool holds = sunMapOf && sunMapOf == sunGoing.of && sunMapFiller == ownState.fillerLeftOut &&
                        sun_shadows::sameBox(sunMapBox, box);
     if (!holds && !drawSunMap(*g, box, c)) return false;
     // the shadows over the picture

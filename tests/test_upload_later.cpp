@@ -47,13 +47,20 @@ TEST(upload_later_lets_go_and_holds_so_much) {
     q.drop(5);  // the texture let go
     uploadlater::Job j;
     CHECK(!q.take(j) && q.bytes() == 0);
-    const int side = 2048;  // 16 MB a picture: four fill the queue
+    const int side = 2048;  // 16 MB a picture: six fill the queue, four its part for our own (32 bits: four, two)
+    const size_t one = size_t(side) * side * 4;
     const std::vector<uint32_t> big(size_t(side) * side, 7u);
-    int kept = 0;
-    for (uint32_t t = 10; t < 20; ++t) kept += q.push(wholeOf(t, side, side), big.data(), false) ? 1 : 0;
-    CHECK(kept == int(uploadlater::kMostBytes / (size_t(side) * side * 4)) && q.bytes() <= uploadlater::kMostBytes);
-    CHECK(!q.takes(4));  // 3.0.27-beta.70: asked before a push
-    CHECK(q.take(j) && q.takes(size_t(side) * side * 4) && !q.takes(size_t(side) * side * 4 + 4));
+    int kept = 0, ours = 0;
+    for (uint32_t t = 10; t < 20; ++t) {
+        ours += q.takesOurs(one) ? 1 : 0;  // 3.0.27-beta.70: asked before a push
+        kept += q.push(wholeOf(t, side, side), big.data(), false) ? 1 : 0;
+    }
+    CHECK(kept == int(uploadlater::kMostBytes / one) && q.bytes() <= uploadlater::kMostBytes);
+    // 3.0.27-beta.78 (F183): a new map's world fills no more than its part - the game's own pictures still go in then
+    CHECK(ours == int(uploadlater::kOursBytes / one) && ours < kept);
+    while (q.bytes() + one > uploadlater::kOursBytes) CHECK(q.take(j));
+    const size_t left = uploadlater::kOursBytes - q.bytes();
+    CHECK(q.takesOurs(left) && !q.takesOurs(left + 4));
 }
 
 // 3.0.20-beta.36 (the owner's «6,7,8,9», 9 - the frame's work on more threads): a job carries its upload's serial - what

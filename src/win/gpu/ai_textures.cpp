@@ -1389,33 +1389,20 @@ bool AiTextures::makeAtlas(uint32_t id, Texture& t) {
 }
 
 void AiTextures::standIn(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch) {
-    const int w = r.width(), h = r.height();
-    std::vector<uint32_t> src(size_t(w) * size_t(h));
-    for (int y = 0; y < h; ++y)
-        std::memcpy(src.data() + size_t(y) * size_t(w), argb + size_t(y) * size_t(pitch), size_t(w) * 4);
-    std::vector<uint32_t> level, next;
-    ai::enlargeNearest(src.data(), w, h, scale_, level);  // the game's own look until the network's picture comes
-    int lw = w * scale_, lh = h * scale_;
-    for (int i = 0; i < a.levels; ++i) {
-        writeRegion(t, i, (r.left * scale_) >> i, (r.top * scale_) >> i, lw, lh, level);
-        if (i + 1 == a.levels) break;
-        int nw = 0, nh = 0;
-        ai::halve(level, lw, lh, next, nw, nh);
-        level.swap(next);
-        lw = nw;
-        lh = nh;
-    }
+    // The game's own look until the network's picture comes; 3.0.27-beta.78 (F183): written row by row, no level kept.
+    ai::PlainLevels plain(argb, pitch, r.width(), r.height(), scale_, a.levels);
+    for (int i = 0; i < a.levels; ++i) writeLevel(t, i, (r.left * scale_) >> i, (r.top * scale_) >> i, plain);
 }
 
-void AiTextures::writeRegion(Texture& t, int level, int x, int y, int w, int h, const std::vector<uint32_t>& argb) {
+void AiTextures::writeLevel(Texture& t, int level, int x, int y, ai::PlainLevels& plain) {
     const int dw = std::max(1, (t.width * scale_) >> level), dh = std::max(1, (t.height * scale_) >> level);
-    const int cw = std::min(w, dw - x), ch = std::min(h, dh - y);
+    const int cw = std::min(plain.width(level), dw - x), ch = std::min(plain.height(level), dh - y);
     if (cw <= 0 || ch <= 0) return;
     const UINT pitch = UINT(alignUp64(UINT64(cw) * 4, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
     const Upload up = m_.allocUpload(UINT64(pitch) * UINT64(ch), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
     if (!up.cpu) return;  // no room this frame: the cell keeps what it had until its picture comes
     for (int row = 0; row < ch; ++row)
-        std::memcpy(up.cpu + UINT64(row) * pitch, argb.data() + size_t(row) * size_t(w), size_t(cw) * 4);
+        std::memcpy(up.cpu + UINT64(row) * pitch, plain.row(level, row), size_t(cw) * 4);
     m_.transition(t.ai, t.aiState, D3D12_RESOURCE_STATE_COPY_DEST);
     D3D12_TEXTURE_COPY_LOCATION src{}, dst{};
     src.pResource = m_.slots[m_.slot].upload;
