@@ -13,17 +13,18 @@ const std::vector<Check>& all() {
          {"The level chosen for a skill stays: another map, another login",
           "Вибраний рівень уміння лишається: інша карта, новий вхід",
           "Выбранный уровень умения остаётся: другая карта, новый вход"},
-         {"Alt+S: with the arrows of a skill choose a lower level for it and go to another map. Then leave to the "
-          "characters' window and enter again: the skill is still at that level. The game wrote the levels of all the "
-          "skills, over a thousand, anew at every change of the map; now only the changed ones, and the loading "
-          "picture comes sooner.",
-          "Alt+S: стрілками біля вміння виберіть йому нижчий рівень і перейдіть на іншу карту. Потім вийдіть до вікна "
-          "персонажів і зайдіть знову: уміння й далі на цьому рівні. Гра на кожній зміні карти заново записувала "
-          "рівні всіх умінь, понад тисячу; тепер лише змінені, і екран завантаження з'являється раніше.",
-          "Alt+S: стрелками у умения выберите ему уровень ниже и перейдите на другую карту. Потом выйдите к окну "
-          "персонажей и войдите снова: умение по-прежнему на этом уровне. Игра при каждой смене карты заново "
-          "записывала уровни всех умений, больше тысячи; теперь только изменённые, и экран загрузки появляется "
-          "раньше."}},
+         {"Alt+S, the look «List»: with the arrows of a skill choose a lower level for it and go to another map. Then "
+          "leave to the characters' window and enter again: the skill is still at that level. The game wrote the "
+          "levels of all the skills, over a thousand, anew at every change of the map; now only the changed ones, and "
+          "the loading picture comes sooner.",
+          "Alt+S, вигляд «Список»: стрілками біля вміння виберіть йому нижчий рівень і перейдіть на іншу карту. "
+          "Потім вийдіть до вікна персонажів і зайдіть знову: уміння й далі на цьому рівні. Гра на кожній зміні "
+          "карти заново записувала рівні всіх умінь, понад тисячу; тепер лише змінені, і екран завантаження "
+          "з'являється раніше.",
+          "Alt+S, вид «Список»: стрелками у умения выберите ему уровень ниже и перейдите на другую карту. Потом "
+          "выйдите к окну персонажей и войдите снова: умение по-прежнему на этом уровне. Игра при каждой смене карты "
+          "заново записывала уровни всех умений, больше тысячи; теперь только изменённые, и экран загрузки "
+          "появляется раньше."}},
         // 3.0.27-beta.75 (F180): the game draws its loading picture ten times a second, not for each per cent
         {"loading_bar_27b75", "3.0.27-beta.75", "",
          {"A map loads: its bar goes on in short steps",
