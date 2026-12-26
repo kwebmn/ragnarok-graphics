@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.79 — what's new · 2026-12-26
+
+- Changing maps: the loading picture comes alone now, with its bar from the first moment. The last map's minimap, chat and «Please wait» used to stay over it, and after it a black picture with «0%» and a hint flashed by.
+- 3D view: no grass is left hanging in the air or lying over the paving after a change of map (for example in Aldebaran after Alberta). A part of it used to stand on the last map's heights for as long as you stayed on the new one.
+- 3D view: the flowers in the grass have their region's colours again: red and orange round Payon, Hugel and Gonryun, pink in Amatsu and Louyang. On every map they had been a meadow's: yellow, white and violet.
+
 # uaRO Graphics 3.0.27-beta.78 — what's new · 2026-12-26
 
 - Changing maps: the sun's shadows and all that they need are now made ready while the map is still being read, and go onto the graphics card in parts behind the loading picture. They used to fall on the new map's first frame - the longest of the whole load.
