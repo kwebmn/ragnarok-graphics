@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.76 — what's new · 2026-12-26
+
+- Changing maps: every time a character left a map the game wrote the levels chosen for all the skills into the registry anew - 1075 values, changed or not (0.13-0.19 s on the test computer, before the loading picture even came). Now only the changed ones are written on the way from map to map; when you leave to the characters' window or close the game, all of them, as before. So it is on every graphics card, with the 64-bit renderer and on Direct3D 11 alike.
+- The log tells how many of the skills' levels were read as the character entered, how many were written at a change of the map, and what it took.
+
 # uaRO Graphics 3.0.27-beta.75 — what's new · 2026-12-26
 
 - Changing maps: the game draws its loading picture ten times a second at most, not anew for each per cent (some hundred times a load; of those three to five came onto the screen with the 64-bit renderer). The bar goes on in steps of a tenth of a second, and the processor and the card are busy with the new map instead of those pictures. So it is with the 64-bit renderer and on Direct3D 11 alike.
