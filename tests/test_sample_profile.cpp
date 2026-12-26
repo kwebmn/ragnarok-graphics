@@ -89,6 +89,21 @@ TEST(profile_step_the_innermost_known) {
     CHECK_EQ(std::string(profile::stepName(-1)), std::string("elsewhere"));
 }
 
+TEST(profile_step_leaving_the_old_map) {
+    // 3.0.27-beta.75 (.73 on TestHD: 0.24-0.40 s from a map's last frame to the next one's loading picture, in no line
+    // of the log): the game mode's exit is a step of its own; in it a texture let go by the game's manager, in our
+    // module
+    using profile::Step;
+    const uint32_t texture[] = {0x40cab7, 0x559c07, 0x4f6b20};
+    CHECK_EQ(profile::stepOf(0x6a012345, texture, 3), int(Step::Leaving));
+    CHECK_EQ(profile::stepOf(0x559b60, nullptr, 0), int(Step::Leaving));  // its first byte and its last
+    CHECK_EQ(profile::stepOf(0x559eab, nullptr, 0), int(Step::Leaving));
+    CHECK_EQ(profile::stepOf(0x559b5f, nullptr, 0), -1);
+    CHECK_EQ(profile::stepOf(0x559eac, nullptr, 0), -1);
+    CHECK_EQ(std::string(profile::stepName(int(Step::Leaving))), std::string("leaving the old map"));
+    CHECK_EQ(std::string(profile::stepName(int(Step::Pick))), std::string("the cell under the mouse"));
+}
+
 TEST(profile_tallies_our_own_functions_with_what_they_call) {
     // 3.0.6-beta.3 (R-ZSDWYU: the driver's share of a FirePro laptop's game thread spread over its 64-byte places, the
     // memcpy and memset it called counted apart as Windows'): by our module's functions (its unwind table), each with

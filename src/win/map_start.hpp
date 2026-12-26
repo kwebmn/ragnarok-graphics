@@ -10,6 +10,12 @@ namespace uagfx::win {
 bool installMapStartHook();
 bool mapStarting();     // the game's map start runs now
 unsigned mapStarts();  // how many times it began so far
+// 3.0.27-beta.75: when the game last began to leave a map and to start one (QueryPerformanceCounter's milliseconds; 0
+// not yet) - what lies between the old map's last frame and the loading picture
+struct MapTimes {
+    double left = 0.0, began = 0.0;
+};
+MapTimes mapTimes();  // (the game's thread's)
 // 3.0.26-beta.7 (R-B3F24Y; «чат активується при вінгі або телепорті від нпц»): a map move told by the server (the
 // packet tap: 0x0091 a teleport, a wing, a warp; 0x0092 another map server's) - on the same map no start follows (the
 // game darkens the screen, the new place drawn)

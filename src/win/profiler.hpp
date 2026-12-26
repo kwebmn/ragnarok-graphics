@@ -25,6 +25,10 @@ public:
     // 3.0.2-beta.12: a map's loading - its tally's lines under `prefix` ("map prontera"), the first with `head`'s
     // words ("loaded in 3.69 s"), then `more`; drop(): none
     void open(DWORD gameThread);
+    // 3.0.27-beta.75 (.73 on TestHD 26.12: 0.24-0.40 s from a map's last frame to the next one's loading picture, in no
+    // line of the log): the game on its way out of a map (its exit, win/map_start) - sampled from here to open() into a
+    // tally of its own, its lines after the load's
+    void leaving(DWORD gameThread);
     void close(const std::string& prefix, const std::string& head, const std::vector<std::string>& more);
     void drop();
     void stop();  // the game closing
@@ -45,6 +49,7 @@ private:
     bool failed_ = false;    // the game's thread cannot be opened: said once
     volatile LONG on_ = 0;
     volatile LONG window_ = kShut;
+    volatile LONG leaving_ = 0;  // 3.0.27-beta.75: the window open for the way out of a map, its loading not begun
     volatile LONG quit_ = 0;
     volatile LONG watching_ = 0;   // 3.0.11-beta.94: the stall watch on
     bool watchAsked_ = false;      // the game's thread's: watch() did its work
