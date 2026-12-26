@@ -154,6 +154,14 @@ inline float thirdOf(const Grid& g, float dist) {
     const float t = a <= 0.0f ? 0.0f : a >= 1.0f ? 1.0f : a;
     return 1.0f - t * t * (3.0f - 2.0f * t);
 }
+// 3.0.27-beta.80 (F194): a flowers' clump - its first kFlowerCards cards bear heads (60 degrees apart: from wherever
+// one looks, one of them does not stand edge-on), each at least kFlowerWide of its height wide - the heads are painted
+// on the card, and a tall narrow one drew them out into buds
+constexpr uint32_t kFlowerCards = 2;
+constexpr float kFlowerWide = 0.6f;
+inline float flowerWidthAt(float wide, float height) {
+    return wide > height * kFlowerWide ? wide : height * kFlowerWide;
+}
 inline float cardWidthAt(float need, int rings) {
     return 1.0f + kCardWideMore * (need < float(rings - 1) ? need : float(rings - 1));
 }

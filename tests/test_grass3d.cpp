@@ -4,6 +4,9 @@
 #include <cmath>
 #include <cstdio>
 #include <deque>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <vector>
 
 #include "core/config.hpp"
@@ -554,4 +557,30 @@ TEST(grass3d_a_blade_fades_into_the_surface) {
         before = f;
     }
     CHECK(grass3d::kSurfaceSoft >= 0.5f && grass3d::kSurfaceSoft <= 1.2f);
+}
+
+// 3.0.27-beta.80 (F194: no flower was seen from the usual 3D camera): a flowers' clump - two of its cards bear heads in
+// every ring, none of them so narrow for its height that its round heads would be drawn out into buds
+TEST(grass3d_a_flowers_clump) {
+    CHECK(grass3d::kFlowerCards >= 2 && grass3d::kFlowerCards <= grass3d::kCardsFar);
+    CHECK(grass3d::flowerWidthAt(1.6f, 1.2f) == 1.6f);  // a low one as it is
+    // the tallest tuft's card (meadow_roots_ps: 4.6, a tenth more with flowers) at its widest and its narrowest
+    const float tall = 4.6f * 1.1f * grass3d::kCardTall * 1.15f;
+    const float least = grass3d::kCardWide, most = grass3d::kCardWide + grass3d::kCardWideRange;
+    for (const float wide : {least, most}) CHECK(tall / grass3d::flowerWidthAt(wide, tall) < 1.7f);
+    CHECK(tall / least > 2.5f);  // what it would have been
+}
+
+// ... and the shader's numbers are these
+TEST(grass3d_a_flowers_clump_in_the_shader) {
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    std::stringstream b;
+    b << f.rdbuf();
+    const std::string s = b.str();
+    CHECK(!s.empty());
+    const auto has = [&](const std::string& w) { return s.find(w) != std::string::npos; };
+    CHECK(has("bool blooms = flower && card < " + std::to_string(grass3d::kFlowerCards) + "u;"));
+    char wide[64];
+    std::snprintf(wide, sizeof wide, "if (blooms) wide = max(wide, h * %.1f);", double(grass3d::kFlowerWide));
+    CHECK(has(wide));
 }
