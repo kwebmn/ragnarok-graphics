@@ -13,6 +13,7 @@
 
 #include "core/checks_now.hpp"
 #include "core/console_tiles.hpp"
+#include "core/setting_change.hpp"
 #include "core/settings/catalogue.hpp"
 #include "core/window_stack.hpp"
 #include "core/options_card.hpp"
@@ -436,7 +437,8 @@ static std::vector<SetRowView> buildRows(const State& s) {
             c.key = f.key;
             const settings::IniSetting* st = settings::findSetting(f.key);
             c.label = st ? say(st->label) : f.key;
-            c.desc = say(f.desc);
+            // 3.0.27-beta.73 (F178): the controller's and the sound engine's cards - changed, the game goes on without
+            c.desc = say(s.config && settingchange::waits(*s.config, f.key) ? settings::Text::WhyNextStart : f.desc);
             const std::string now = s.config && st ? settings::tokenOf(*st, shown) : "";
             c.on = st && st->tokens.size() > 1 && now == st->tokens[1];
             if (f.inside > 1) {
@@ -483,6 +485,8 @@ static std::vector<SetRowView> buildRows(const State& s) {
             const auto c = settings::presets::Choice(f.key.back() - '0');
             r.label = say(settings::presets::headOf(c));
             const int now = s.config ? settings::presets::match(c, shown).variant : -1;
+            for (const auto& key : settings::presets::keysOf(c, now))  // 3.0.27-beta.73: the textures' size
+                if (settingchange::waits(*s.config, key.first)) r.warn = say(settings::Text::WhyNextStart);
             for (int v = 0; v < settings::presets::variants(c); ++v)
                 r.choices.push_back(ChoiceView{say(settings::presets::nameOf(c, v)), v == now});
         } else if (const settings::IniSetting* st = settings::findSetting(f.key)) {

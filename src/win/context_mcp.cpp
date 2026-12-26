@@ -6,6 +6,7 @@
 
 #include "core/effect_groups.hpp"
 #include "core/hotbar_panel.hpp"
+#include "core/live_config.hpp"
 #include "core/mcp_game.hpp"
 #include "core/mcp_perf.hpp"
 #include "core/setting_change.hpp"
@@ -317,7 +318,12 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         if (!editIniFile(ourFile(layout::File::Ini), edits))
             return said("uaro-graphics.ini could not be written", true);
         const bool ownSet = edits.size() > 1 && effect_groups::memberOf(key);
-        return said("written: " + key + " = " + value + " - applied in a moment (a few settings need a restart)" +
+        // 3.0.27-beta.73 (F178): when - a value that waits read back as the running game's was taken for unwritten
+        const bool kinds = key.compare(0, 3, "ai.") == 0;  // most of its switches at once, the rest at a start
+        return said("written: " + key + " = " + value +
+                    (appliesNow(key) ? " - applied in a moment"
+                     : kinds         ? " - applied in a moment, or at the game's next start (`settings` says «next»)"
+                                     : " - the game takes it at its next start, till then it runs on as it did") +
                     (ownSet ? "; the effects' set made your own first (effects.preset = custom, each switch as the "
                               "set had it)"
                             : ""));

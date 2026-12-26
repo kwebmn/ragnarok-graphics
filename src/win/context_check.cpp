@@ -417,7 +417,7 @@ mcp::CallResult Context::checkCall(const std::string& tool, const json::Value& a
         if (restart && only.empty() && (key.rfind("client.", 0) == 0 || key.rfind("renderer.", 0) == 0)) continue;
         checkprobe::Item it;
         it.key = key;
-        it.from = settings::tokenOf(s, config);
+        it.from = settings::tokenOf(s, restart && config.written ? *config.written : config);  // .27-b73: the file's
         it.skip = checkprobe::skipReason(key);
         if (it.skip.empty()) it.to = checkprobe::testValue(s, it.from);
         if (!it.skip.empty() || it.to.empty()) ++left;

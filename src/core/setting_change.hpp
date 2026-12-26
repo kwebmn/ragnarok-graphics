@@ -13,8 +13,12 @@ namespace uagfx::settingchange {
 
 enum class Outcome { Edits, Same, Unknown, Invalid };
 
-// What Alt+O shows: the effects' switches as their set has them, the AI pictures as the file says now
+// What Alt+O shows: the file as it is now, the effects' switches as their set has them. 3.0.27-beta.73 (F178): a key
+// that waits for the game's next start was shown as the game runs with it - the controller's and the sound engine's
+// cards went back at once, and what it was before could not be chosen again («so already»: the file kept the change)
 Config shown(const Config& c, int cardLevel);
+// `key` ("section.key") is something else in the file than the game runs with, till its next start
+bool waits(const Config& c, const std::string& key);
 // The lines writing `key` ("section.key") = `token` takes, into `out` (Edits); Same: it is so already (as shown);
 // Unknown: no such setting; Invalid: a value it does not take - `out` left as it was for these
 Outcome edits(const Config& c, int cardLevel, const std::string& key, const std::string& token,

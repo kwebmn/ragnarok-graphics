@@ -16,6 +16,7 @@
 #include "core/effect_costs.hpp"
 #include "core/effect_groups.hpp"
 #include "core/effect_where.hpp"
+#include "core/setting_change.hpp"
 #include "core/settings/catalogue.hpp"
 #include "core/settings/effects_layout.hpp"
 #include "core/settings/ini_edit.hpp"
@@ -86,15 +87,6 @@ catalogue::About aboutNow(const std::string& key, const Config& shown, Lang lang
              : catalogue::About{};
 }
 
-// 2.2: the settings as the console shows them - each effect's switch as the set has it (the groups aside: they
-// stay over the switches, as on the Effects page); a set other than custom decides them, not the file's lines.
-Config shownConfig(const Config& c) {
-    Config shown = c;
-    shown.effects = effect_groups::shown(c.effects, Context::get().cardLevel());
-    shown.ai = c.aiNow;  // 2.2.1: the AI pictures as the file says now (shown so at once)
-    return shown;
-}
-
 }  // namespace
 
 Console::~Console() {
@@ -149,7 +141,7 @@ void Console::labRow(const std::string& key, const Config& config) {
     const size_t before = rows_.size();
     interfaceRow(key.c_str(), 0);
     if (rows_.size() == before) return;
-    if (!aboutNow(key, shownConfig(config), lang_).empty()) rows_.push_back(Row{Kind::About, key, 0});
+    if (!aboutNow(key, settingedit::shown(config), lang_).empty()) rows_.push_back(Row{Kind::About, key, 0});
 }
 
 // 3.0.21-beta.7 (the concept «Настройки uaRO Graphics», variant 4; the owner on the new «Налаштування»: «работает»):
@@ -363,7 +355,7 @@ bool Console::change(const std::string& iniPath, const Config& config, int step)
     }
     const IniSetting* s = passive(r.kind) ? nullptr : settingOf(chosenKey());  // .27: a tile's
     if (!s) return false;
-    const Config shown = shownConfig(config);
+    const Config shown = settingedit::shown(config);
     const std::string now = tokenOf(*s, shown);
     std::string next = now;
     if (s->control == Control::Check) {
@@ -572,7 +564,7 @@ void Console::hide() {
 
 void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
     // Redrawn when anything shown changed: the values come from the config the driver read (2.2: as the set has them).
-    const Config config = shownConfig(file);
+    const Config config = settingedit::shown(file);
     std::string state = std::to_string(at_) + "|" + comparing_ + "|" + std::to_string(timing ? timing->serial : 0) +
                         "|" + filter_ + "|" + (thisMap_ ? "1" : "0") + map_ + "|" + std::to_string(file.hudOpacity);
     // 3.0.11-beta.270 (the tester: «перекриває і курсор миші, і прицілитись важко»): the console opaque over the
@@ -749,6 +741,8 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
             const IniSetting* s = settingOf(r.key);
             if (!s) continue;
             const std::string tok = tokenOf(*s, config);
+            // 2.2.1: at the next start (3.0.24-beta.26: * - no ↻ in Plex); 3.0.27-beta.73: of any setting, not [ai]'s
+            const std::wstring later = settingchange::waits(file, r.key) ? L"  *" : L"";
             const int x = fontH + r.depth * fontH * 2;
             const bool held = !comparing_.empty() && comparing_ == r.key;
             if (s->control == Control::Check) {
@@ -761,8 +755,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 text(x, y, on ? L"\x2022" : L"\x00B7", lit ? RGB(143, 194, 122) : RGB(150, 150, 150));
                 std::wstring label = wide(tr(lang_, s->label));
                 if (consolepins::pinned(pins_, r.key)) label = L"\u2022 " + label;  // 3.0.17-beta.4; .26: •
-                if (r.key.compare(0, 3, "ai.") == 0 && aiWaits(r.key, file.ai, file.aiNow))
-                    label += L"  *";  // 2.2.1: at the next start (3.0.24-beta.26: * - no ↻ in Plex)
+                label += later;
                 if (muted) label += L"  (" + wide(tr(lang_, Text::ConsoleGroupOff)) + L")";
                 text(x + fontH * 3 / 2, y, label, lit ? RGB(240, 236, 226) : RGB(170, 170, 170));
                 // 2.2.1: its timed pass's ms (a group's: its effects' passes, each once)
@@ -786,7 +779,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                     textRight(w - fontH, y, wide(v), RGB(150, 160, 160));
                 }
             } else if (s->control == Control::Slider) {
-                text(x, y, wide(tr(lang_, s->label)), RGB(200, 200, 190));
+                text(x, y, wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
                 textRight(w - fontH, y, wide(tok + s->unit), RGB(240, 236, 226));
             } else if (s->control == Control::Choice) {
                 std::string choice = tok;
@@ -798,7 +791,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                     const int level = std::clamp(Context::get().cardLevel(), 0, 3);
                     choice = fmt(tr(lang_, Text::FxPresetAuto), {tr(lang_, kLevels[level])});
                 }
-                text(x, y, wide(tr(lang_, s->label)), RGB(200, 200, 190));
+                text(x, y, wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
                 textRight(w - fontH, y, L"\x2039 " + wide(choice) + L" \x203A", RGB(240, 236, 226));
             }
         }
