@@ -190,17 +190,17 @@ void Renderer::Impl::dropOwnGround() {
     for (std::vector<uint8_t>& f : groundCardFresh) std::vector<uint8_t>().swap(f);
 }
 
-// At the picture's first ground draw of the game's: the map's own ground read (MapWorld), its textures made and their
-// pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
-// texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
-bool Renderer::Impl::nearOnlyWanted() const {  // the 64-bit renderer's alone (MapWorld reads it there alone)
-    return sizeof(void*) == 8 && !effects.ownGround && effects.nearMaps && ringView() && mapOutdoors &&
-           viewToWorldValid && gameWidth > 0 && gameHeight > 0;
+bool Renderer::Impl::nearOnlySet() const {  // the 64-bit renderer's alone (MapWorld reads it there alone)
+    return sizeof(void*) == 8 && !effects.ownGround && effects.nearMaps && ringView() && mapOutdoors;
 }
 
-bool Renderer::Impl::ownWallsWanted() const {
-    return !effects.ownGround && effects.roomWalls3d && camera::wideView() && viewToWorldValid && gameWidth > 0 &&
-           gameHeight > 0;
+bool Renderer::Impl::ownWallsSet() const {
+    return !effects.ownGround && effects.roomWalls3d && camera::wideView();
+}
+
+// 3.0.23-beta.6: «Своя земля» on - the whole of it; off - its walls alone, in the 3D view
+bool Renderer::Impl::ownSet(const OwnGround& g) const {
+    return g.wallsOnly ? ownWallsSet() : g.nearOnly ? nearOnlySet() : effects.ownGround;
 }
 
 // 3.0.27-beta.16 (RO Classic+ idea 21): the 3D view's, or the game's own with [view3d] near_maps_normal
@@ -323,6 +323,9 @@ void Renderer::Impl::expectNextMap() {
     mapWorld.expect(nextMapTold ? nextMap : std::string(), nextMapTold ? seasonAsks(nextMap) : MapWorld::Season{});
 }
 
+// At the picture's first ground draw of the game's: the map's own ground read (MapWorld), its textures made and their
+// pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
+// texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
 bool Renderer::Impl::prepareOwnGround() {
     mapWorld.setNearRing(effects.nearMaps);  // 3.0.24-beta.61: the near ring ([view3d] near_maps, .62)
     mapWorld.setEaseSeams(effects.easeSeams);  // 3.0.24-beta.79: its seams eased ([view3d] ease_seams)
@@ -338,50 +341,54 @@ bool Renderer::Impl::prepareOwnGround() {
     mapWorld.poll();
     const OwnGround* g = mapWorld.ownGround();
     OwnState& o = ownState;
-    // 3.0.23-beta.6: «Своя земля» on - the whole of it; off - its walls alone, in the 3D view
-    if (g && (g->wallsOnly ? !ownWallsWanted() : g->nearOnly ? !nearOnlyWanted() : !effects.ownGround)) g = nullptr;
+    if (g && !ownSet(*g)) g = nullptr;
     o.wallsOnly = g && g->wallsOnly;
     o.nearOnly = g && g->nearOnly;  // 3.0.24-beta.62
     if (!g) {
         if (o.serial) dropOwnGround();
         return false;
     }
-    if (o.serial != g->serial) {
-        dropOwnGround();
-        o.serial = g->serial;
-        o.shading.reset(g->width, g->height, g->zoom);
-        // 3.0.27-beta.47: its corners in the light the game gives them, by the map's file - till the game draws them
-        o.shading.setFile(g->cornersGame, g->cornersLand);
-        o.topsTold = false;
-        o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
-        o.wallCheck.reset(g->width, g->height, g->zoom);  // 3.0.7-beta.3
-        o.wallApartDraw.clear();
-        o.wallsTold = false;
-        o.colours[0].assign(g->mesh.vertices.size(), 0);  // 3.0.4-beta.12: the colours made as the chunks show
-        o.colours[1].assign(g->distant.vertices.size(), 0);
-        o.colours[2].assign(g->outskirts.vertices.size(), 0);  // 3.0.20-beta.30
-        o.fresh[0].assign(g->mesh.chunks.size(), 0);
-        o.fresh[1].assign(g->distant.chunks.size(), 0);
-        o.fresh[2].assign(g->outskirts.chunks.size(), 0);
-        o.chunksWide = (g->width + terrain::kChunk - 1) / terrain::kChunk;
-        o.chunkAt.assign(size_t(o.chunksWide) * size_t((g->height + terrain::kChunk - 1) / terrain::kChunk), -1);
-        for (size_t k = 0; k < g->mesh.chunks.size(); ++k) {
-            const terrain::Chunk& c = g->mesh.chunks[k];
-            o.chunkAt[size_t(c.cellY / terrain::kChunk) * size_t(o.chunksWide) + size_t(c.cellX / terrain::kChunk)] =
-                int32_t(k);
-        }
-        // 3.0.27-beta.69: each made on the card as its turn comes to go up (some 450 of them at once held a picture)
-        o.ids.assign(g->textures.size(), 0);
-        o.modelIds.assign(g->modelTextures.size(), 0);
-        o.waterIds.assign(g->waterPictures.size(), 0);
-        o.going = OwnState::GoingUp{};
-        o.going.from = GetTickCount64();
-        o.learning.reset(g->models, g->toLight, g->lightAmbient, g->lightDiffuse);
-        o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
-    }
+    if (o.serial != g->serial) takeOwnGround(*g);
     if (o.refused) return false;  // 3.0.18-beta.204
     takePutTime();
     return o.up || putUpWorld(*g);
+}
+
+void Renderer::Impl::takeOwnGround(const OwnGround& g) {
+    dropOwnGround();
+    OwnState& o = ownState;
+    o.serial = g.serial;
+    o.wallsOnly = g.wallsOnly;
+    o.nearOnly = g.nearOnly;
+    o.shading.reset(g.width, g.height, g.zoom);
+    // 3.0.27-beta.47: its corners in the light the game gives them, by the map's file - till the game draws them
+    o.shading.setFile(g.cornersGame, g.cornersLand);
+    o.topsTold = false;
+    o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
+    o.wallCheck.reset(g.width, g.height, g.zoom);  // 3.0.7-beta.3
+    o.wallApartDraw.clear();
+    o.wallsTold = false;
+    o.colours[0].assign(g.mesh.vertices.size(), 0);  // 3.0.4-beta.12: the colours made as the chunks show
+    o.colours[1].assign(g.distant.vertices.size(), 0);
+    o.colours[2].assign(g.outskirts.vertices.size(), 0);  // 3.0.20-beta.30
+    o.fresh[0].assign(g.mesh.chunks.size(), 0);
+    o.fresh[1].assign(g.distant.chunks.size(), 0);
+    o.fresh[2].assign(g.outskirts.chunks.size(), 0);
+    o.chunksWide = (g.width + terrain::kChunk - 1) / terrain::kChunk;
+    o.chunkAt.assign(size_t(o.chunksWide) * size_t((g.height + terrain::kChunk - 1) / terrain::kChunk), -1);
+    for (size_t k = 0; k < g.mesh.chunks.size(); ++k) {
+        const terrain::Chunk& c = g.mesh.chunks[k];
+        o.chunkAt[size_t(c.cellY / terrain::kChunk) * size_t(o.chunksWide) + size_t(c.cellX / terrain::kChunk)] =
+            int32_t(k);
+    }
+    // 3.0.27-beta.69: each made on the card as its turn comes to go up (some 450 of them at once held a picture)
+    o.ids.assign(g.textures.size(), 0);
+    o.modelIds.assign(g.modelTextures.size(), 0);
+    o.waterIds.assign(g.waterPictures.size(), 0);
+    o.going = OwnState::GoingUp{};
+    o.going.from = GetTickCount64();
+    o.learning.reset(g.models, g.toLight, g.lightAmbient, g.lightDiffuse);
+    o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
 }
 
 // 3.0.27-beta.70 (F173): this picture's time for the pieces that go up onto the card, by how the one before it went -
@@ -403,22 +410,48 @@ void Renderer::Impl::takePutTime() {
 }
 
 // 3.0.27-beta.70 (F173): while a map loads the renderer mostly waits for the game's next message - the new world goes
-// up meanwhile, once a loading picture has taken it from its reader (prepareOwnGround)
+// up meanwhile. 3.0.27-beta.71 (F176): taken from its reader here too, the moment it is read
 bool Renderer::Impl::idleWork() const {
-    return !mapPictures && ownState.serial && !ownState.up && !ownState.refused && !lost;
+    const OwnGround* g = mapWorld.ownGround();
+    putup::Pause p;
+    p.loading = !mapPictures && !mapName.empty() && !lost;
+    p.wanted = g ? ownSet(*g) : ownAnySet();
+    p.coming = g || mapWorld.reading();
+    p.taken = g && g->serial == ownState.serial;
+    p.up = ownState.refused || (ownState.up && !horizonLoads);
+    return putup::uses(p);
 }
 
 int Renderer::Impl::idle() {
-    constexpr int kLater = 5;  // nothing could go up now: the list full of the game's own, the looks' thread behind
+    // nothing could go up now: still read, the list full of the game's own, the looks' thread behind
+    constexpr int kLater = 5;
+    if (!idleWork()) return kLater;
+    mapWorld.poll();
     const OwnGround* g = mapWorld.ownGround();
-    if (!idleWork() || !g || g->serial != ownState.serial) return kLater;
+    if (!g || !ownSet(*g)) return kLater;
     const bool begun = open;  // the game's textures or half a picture in the list: into the room it has left
+    std::string strip;
+    if (g->serial == ownState.serial && ownState.up) {
+        // its world up, then its horizon's strip: there with the map's first picture, not eased in after it
+        const int before = horizonShow.rowsUp;
+        horizonLoads = askHorizon(strip);
+        if (horizonLoads && takeHorizon()) {  // (its thread has made it, or read it)
+            if (!begin()) return kLater;
+            horizonUploadRows();
+            if (!begun) submit();
+        }
+        if (horizonLoads) showHorizon(strip);
+        horizonLoads = horizonLoads && !horizonShown && !horizonFailed;
+        return horizonShow.rowsUp != before ? 0 : kLater;
+    }
     if (!begin()) return kLater;
+    if (g->serial != ownState.serial) takeOwnGround(*g);
     workLater(putup::kIdleMs / 2.0);  // the looks' thread its work, what it made taken
     const uint64_t bytes = ownState.going.bytes;
     putMost = putup::kIdleMs;
     putUpWorld(*g, true, begun ? 1 : 0);
     if (!begun) submit();
+    if (ownState.groundUp && !horizonLoads) horizonLoads = askHorizon(strip);  // (by the ring drawn: its cut)
     return ownState.up || ownState.going.bytes != bytes ? 0 : kLater;
 }
 

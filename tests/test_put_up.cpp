@@ -139,3 +139,25 @@ TEST(put_up_waits_for_the_looks_thread) {
         CHECK(putup::next(now, 1u << 20) == putup::Go::Put);
     }
 }
+
+// 3.0.27-beta.71 (F176; .70 on TestHD 26.12: not one of 16 loads had put anything up in its pauses - the world of the
+// map before stood whole on the card, the next one read already and not taken till the map's first picture): what the
+// renderer has to do between the game's messages while a map loads
+TEST(put_up_pauses_of_a_load) {
+    putup::Pause p;
+    p.loading = p.wanted = p.coming = true;
+    p.up = true;  // the world of the map before
+    CHECK(putup::uses(p));  // read, or on its way from the reader: taken the moment it is there
+    p.coming = false;
+    CHECK(!putup::uses(p));  // none to come: a map of no file
+    p.taken = true;
+    CHECK(!putup::uses(p));  // this map's, whole on the card (or refused by it)
+    p.up = false;
+    CHECK(putup::uses(p));  // on its way up
+    p.wanted = false;
+    CHECK(!putup::uses(p));  // «Своя земля» off, no ring in this view
+    p.wanted = true, p.loading = false;
+    CHECK(!putup::uses(p));  // the map in the picture: each picture its share
+    p.taken = false, p.coming = true;
+    CHECK(!putup::uses(p));
+}

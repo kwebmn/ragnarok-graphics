@@ -21,14 +21,14 @@ bool Show::next(int rowsAFrame, int& layer, int& row0, int& rows) const {
     return true;
 }
 
-void Show::advance(int rows, uint64_t now) {
+void Show::advance(int rows, uint64_t now, bool unseen) {
     if (!uploading) return;
     rowsUp = std::min(2 * h, rowsUp + std::max(0, rows));
     if (rowsUp < 2 * h) return;
     uploading = false;
     shown = true;
     shownKey = key;
-    shownAt = now;
+    shownAt = unseen ? 0 : now;
 }
 
 float Show::fade(const std::string& askNow, uint64_t now) const {

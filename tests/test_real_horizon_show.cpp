@@ -46,3 +46,21 @@ TEST(real_horizon_show_new_strip_hides_the_old) {
     CHECK(s.fade("a", 100 + kShowFadeMs) == 0.0f);
     CHECK(s.fade("b", 100 + kShowFadeMs) == 0.0f);
 }
+
+// 3.0.27-beta.71 (F176): its last rows up while the map loads, none of its pictures seen yet - there whole with the
+// first one, nothing to ease in
+TEST(real_horizon_show_unseen) {
+    Show s;
+    s.start(64, 4, "a");
+    s.advance(4, 9000, true);
+    CHECK(s.uploading && s.fade("a", 9000) == 0.0f);  // half of it
+    s.advance(4, 9010, true);
+    CHECK(!s.uploading);
+    CHECK_EQ(s.fade("a", 9010), 1.0f);
+    CHECK_EQ(s.fade("b", 9010), 0.0f);
+    s.start(64, 4, "a");
+    s.advance(4, 9100, true);
+    s.advance(4, 9100, false);  // the rest in the map's pictures: eased in as ever
+    CHECK_EQ(s.fade("a", 9100), 0.0f);
+    CHECK(s.fade("a", 9100 + kShowFadeMs / 2) < 0.55f);
+}

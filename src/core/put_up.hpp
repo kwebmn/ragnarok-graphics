@@ -42,4 +42,16 @@ struct Now {
 };
 Go next(const Now& now, uint64_t bytes);  // `bytes`: the next piece's
 
+// 3.0.27-beta.71 (F176; .70 on TestHD 26.12: not one of 16 loads had a pause used - a loading picture has no camera of
+// the game's, the new world was not wanted in it and stood read till the map's first picture): what the renderer finds
+// between the game's messages
+struct Pause {
+    bool loading = false;  // a map named, no picture with its ground yet
+    bool wanted = false;   // its world is drawn - by the settings and the view, the camera known or not
+    bool coming = false;   // read, or its read under way
+    bool taken = false;    // from the reader: what goes up is this map's
+    bool up = false;       // what went up last is whole on the card, or the card has refused it
+};
+bool uses(const Pause& p);  // there is some of the new world to take or to put up, now or in a moment
+
 }  // namespace uagfx::putup

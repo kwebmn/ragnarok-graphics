@@ -2527,6 +2527,7 @@ void Renderer::setMap(const std::string& map) {
     if (remote_) return remote_->setMap(map);
     impl_->mapWorld.setMap(map);
     impl_->mapPictures = 0;                    // 3.0.27-beta.69
+    impl_->horizonShown = impl_->horizonLoads = false;  // 3.0.27-beta.71: the map before's
     if (!map.empty()) impl_->nextMap.clear();  // likewise: the way off the map before
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps

@@ -72,24 +72,25 @@ bool Renderer::Impl::horizonUploadRows() {
     to.SubresourceIndex = 0;
     transition(horizonTex[layer], horizonState[layer], D3D12_RESOURCE_STATE_COPY_DEST);
     list->CopyTextureRegion(&to, 0, UINT(row0), 0, &src, nullptr);
-    horizonShow.advance(rows, GetTickCount64());
+    horizonShow.advance(rows, GetTickCount64(), !mapPictures);
     if (!horizonShow.uploading) {
-        LOG_INFO("horizon: %s - shown (%s, %dx%d)", horizonPending.ask.map.c_str(),
+        LOG_INFO("horizon: %s - shown%s (%s, %dx%d)", horizonPending.ask.map.c_str(),
+                 mapPictures ? "" : " from its first picture on",
                  horizonPending.real ? "its neighbours" : "its climate", horizonPending.w, horizonPending.h);
         horizonPending = HorizonBaker::Result{};  // its rows are on the card
     }
     return true;
 }
 
-void Renderer::Impl::horizonFrame() {
-    horizonShown = false;
-    if (horizonFailed) return;
+// The strip of the map shown asked for, `key` its ask's text; false: none is drawn here
+bool Renderer::Impl::askHorizon(std::string& key) {
+    if (horizonFailed) return false;
     // 3.0.22-beta.17: hung as the sky's parts take it - by its name, or no land made past its edges (skyPartsNow)
     const OwnGround* own = mapWorld.ownGround();
     const bool hung = view3d::hungMap(mapName) || (own && own->outskirts.chunks.empty());
-    if (!horizon::wanted(effects.skyPanorama, camera::wideView(), mapOutdoors, hung)) return;
+    if (!horizon::wanted(effects.skyPanorama, camera::wideView(), mapOutdoors, hung)) return false;
     const ground_heights::Ground* g = mapWorld.ground();
-    if (!g || g->width <= 0 || g->height <= 0) return;  // the map's ground not read yet: its size not known
+    if (!g || g->width <= 0 || g->height <= 0) return false;  // the map's ground not read yet: its size not known
     const horizon::Level level = horizon::levelForCard(effect_groups::cardLevel(true, adapterMb));
     // 3.0.24-beta.61: the near ring drawn in 3D - the strip leaves out what it draws
     const OwnGround* ringOf = nearRingDrawn() ? mapWorld.ownGround() : nullptr;
@@ -100,18 +101,35 @@ void Renderer::Impl::horizonFrame() {
         horizonAsk(mapName, gameDir, effects.farLandmarks, effects.worldSea, level, *g, mapWorld.axes(),
                    mapWorld.world(), nearCut, ringOf ? &ringOf->end : nullptr);
     horizonBaker.ask(a);
+    key = a.text();
+    return true;
+}
+
+// The last one asked for taken, once its thread has it; true: rows of it to go up
+bool Renderer::Impl::takeHorizon() {
     HorizonBaker::Result r;
     if (horizonBaker.take(r)) {
         if (!horizonTextures(r.w, r.h)) {
             horizonFailed = true;
-            return;
+            return false;
         }
         horizonShow.start(r.w, r.h, r.ask.text());
         horizonPending = std::move(r);
     }
-    if (horizonShow.uploading && !horizonUploadRows()) return;
-    horizonFade = horizonShow.fade(a.text(), GetTickCount64());
-    horizonShown = horizonFade > 0.0f;
+    return horizonShow.uploading;
+}
+
+// Whether the strip on the card is the one asked for, all of it up - and how far it is eased in
+void Renderer::Impl::showHorizon(const std::string& key) {
+    horizonFade = horizonShow.fade(key, GetTickCount64());
+    horizonShown = horizonFade > 0.0f && !horizonFailed;
+}
+
+void Renderer::Impl::horizonFrame() {
+    horizonShown = false;
+    std::string key;
+    if (!askHorizon(key) || (takeHorizon() && !horizonUploadRows())) return;
+    showHorizon(key);
 }
 
 }  // namespace uagfx::gpu
