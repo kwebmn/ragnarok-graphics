@@ -227,6 +227,7 @@ public:
     // 3.0.27-beta.72 (F176): uaro-render64.exe's thread after each thing it did while a map loads (core/load_parts):
     // the map's first picture shown, the load's line goes into the log
     void loadStep(loadparts::Part part);
+    bool loading() const;  // 3.0.27-beta.75 (F180): from a map's name to its first picture shown
     // 0.25: the game's folder - its data and DATA.INI (the driver's own renderer; uaro-render64.exe has it at start).
     void setGameDir(const std::string& dir);
     // 3.0.25-beta.3 (the trodden paths, [effects] trodden_paths / trodden_grass): the map's warps' cells (x east, y
