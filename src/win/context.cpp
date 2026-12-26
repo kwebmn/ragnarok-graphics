@@ -203,6 +203,7 @@
 #include "win/texture_hook.hpp"
 #include "win/light_skills.hpp"
 #include "win/load_pictures.hpp"
+#include "win/loading_ahead.hpp"
 #include "win/skill_saves.hpp"
 #include "win/loading_bar.hpp"
 #include "win/log.hpp"
@@ -588,6 +589,7 @@ bool Context::open(std::string& error) {
     installWorldMouse();               // 3.0.11-beta.24: the driver's parts are windows for the game's cursor
     installWindowsDraw();              // 3.0.11-beta.53: the replaced windows hidden before the game draws them
     installLoadPictures();             // 3.0.27-beta.75: a map's loading picture ten times a second at most
+    loadingahead::install();           // 3.0.27-beta.78: and it unpacked ahead, while the map before is played
     installSkillSaves();               // 3.0.27-beta.76: from map to map only the changed skill levels written
     installWindowGuard();              // 3.0.11-beta.194 (R-ZS5B2D): Enter through a freed window's name
     buffcolumn::installBuffIcons();    // 3.0.11-beta.35: the game's status icons hidden for the buffs' column
@@ -1839,6 +1841,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     keepFrameRate(config, window);
     g_parts.mark("keepFrameRate", nowMs());
     readaheadwin::frame(map_);  // 3.0.22-beta.2: the slow reads kept by map, a map's read ahead off this thread
+    loadingahead::frame();      // 3.0.27-beta.78: the next loading picture
     // 3.0.18-beta.186: [frames] light_skills - the game's light skill effects when the frames run short in a crowd
     if (const int fps =
             lightskillswin::frame(config.lightSkills && !config.keepEffects, keepAim(config), foreground, map_);
