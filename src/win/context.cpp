@@ -867,6 +867,32 @@ void Context::markInterfaceEnd(size_t faces) {
     interfaceFaces_ = faces;
 }
 
+uitheme::Look Context::interfaceLook() const {
+    uitheme::Look look = lookOf(config);
+    look.winter = winterPart(effects(), effects().seasonUi);  // 3.0.25-beta.7: winter's frost on the windows
+    return look;
+}
+
+partsturn::Where Context::whereNow() const { return {mapStarts(), mapStarting(), inGameWorld()}; }
+
+bool Context::drawOwnParts() {
+    switch (partsTurn_.of(whereNow())) {
+        case partsturn::Parts::All: return false;
+        case partsturn::Parts::LoadingBar:
+            if (partsK_ <= 0.0) break;  // no present yet
+            uaui::begin(window, true, gameCodePage(config), partsK_, partsW_, partsH_, interfaceLook());
+            loadingbarwin::frame(interfaceConfig().loadingBar, partsK_, partsW_, partsH_);
+            uaui::end();
+            uaui::draw(record, *renderer, uaui::Layer::Top);
+            break;
+        case partsturn::Parts::Pointer:
+            hidePadCursor(record, config.padWalk);
+            cursorlook::draw(record, *renderer);
+            break;
+    }
+    return true;
+}
+
 void Context::endScene() {
     // 3.0.3-beta.12 (the user's R-KVTEMT: «всеравно курсор не видно»): the scene goes to the GPU here, before the
     // present - beta.9's and beta.11's panel, put in at the present, found no cursor in an empty record and covered it
@@ -887,8 +913,12 @@ void Context::endScene() {
                      "driver's windows not drawn)", dropped);
         }
     }
-    if (drawn && renderer && !photoNow()) buffoverlay::draw(record, *renderer);  // 3.0.4-beta.6: the buffs' times
-    if (panelSlot_.endScene(drawn) && renderer && !photoNow()) {
+    if (drawn && renderer && !photoNow() && partsTurn_.of(whereNow()) == partsturn::Parts::All)
+        buffoverlay::draw(record, *renderer);  // 3.0.4-beta.6: the buffs' times
+    const bool parts = panelSlot_.endScene(drawn) && renderer && !photoNow();
+    if (parts && drawOwnParts()) {  // 3.0.27-beta.79 (F189): a map's loading picture, another place's first one
+        record.takeWork();
+    } else if (parts) {
         hidePadCursor(record, config.padWalk);  // 3.0.11-beta.102: no cursor while the controller plays
         // 3.0.11-beta.109 (the concept «Концепция окон и инвентаря», question 5 «да»): the game's own windows (the ones
         // the driver does not draw anew - the arrows' list, the storage, the trade, its options) and its cursor out of
@@ -1064,7 +1094,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     paceWork_ += presentWork;  // 3.0.19-beta.52
     const bool drawnAnew = presentWork > 0;
     drawSparkles();  // 2.7.14: a frame with no interface draw
-    if (panelSlot_.present(drawnAnew) && renderer && !photoNow()) {
+    if (panelSlot_.present(drawnAnew) && renderer && !photoNow() && !drawOwnParts()) {
         hidePadCursor(record, config.padWalk);  // 3.0.11-beta.102
         lowhpedge::draw(record, *renderer);     // 3.0.11-beta.50
         g_parts.mark("lowhpedge draw", nowMs());
@@ -1436,9 +1466,10 @@ void Context::present(const Rect& source, bool waitForVblank) {
     uaui::setMotion(config.uauiMotion);  // 3.0.18-beta.58
     uaui::setEffects(config.uauiEffects);  // 3.0.18-beta.61
     // 3.0.18-beta.75 (stage 6): uaUI always - the old painters are gone ([interface] uaui read and dropped)
-    uitheme::Look look = lookOf(config);
-    look.winter = winterPart(effects(), effects().seasonUi);  // 3.0.25-beta.7: winter's frost on the windows
-    uaui::begin(window, true, gameCodePage(config), pk, pw, ph, look);  // 3.0.18-beta.11: uaUI's frame, its parts next
+    uaui::begin(window, true, gameCodePage(config), pk, pw, ph,
+                interfaceLook());  // 3.0.18-beta.11: uaUI's frame, its parts next
+    partsK_ = pk, partsW_ = pw, partsH_ = ph;
+    partsTurn_.laid(whereNow());  // 3.0.27-beta.79 (F189)
     g_parts.mark("uaui begin", nowMs());
     netwatchwin::frame();  // 3.0.11-beta.122: the map server's connection read each second (the minimap's badge)
     nettrailwin::frame(config.reportDisconnects, map_, foreground);  // 3.0.20-beta.60: a lost connection told

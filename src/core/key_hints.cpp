@@ -30,6 +30,7 @@ const char* keyOf(Moment m) {
 
 std::array<bool, kMoments> momentsOf(const Now& n) {
     std::array<bool, kMoments> a{};
+    if (n.mapStarting) return a;  // 3.0.27-beta.79 (F189)
     a[size_t(Moment::View3dWindow)] = n.view3d && !n.freeCamera && n.looking && n.windowOpen;
     a[size_t(Moment::View3dSkill)] = n.view3d && !n.freeCamera && n.looking && n.skillWait != 0;
     const bool aimWait = n.skillWait == 1 || n.skillWait == 2 || n.skillWait == 4;  // 3.0.25-beta.24

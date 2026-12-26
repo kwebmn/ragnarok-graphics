@@ -12,6 +12,7 @@
 #include "win/chat_window.hpp"
 #include "win/item_window.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/pad_hint.hpp"
 #include "win/party_frames.hpp"
 #include "win/party_panel.hpp"
@@ -95,6 +96,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         }
         kh::Now n;
         const bool front = game && GetForegroundWindow() == game;
+        n.mapStarting = mapStarting();  // 3.0.27-beta.79 (F189)
         n.view3d = view3dwin::active();
         n.behind = view3dwin::behind();
         n.looking = view3dwin::looking();

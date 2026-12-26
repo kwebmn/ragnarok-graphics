@@ -73,6 +73,19 @@ TEST(key_hints_moments) {
     CHECK(has(kh::momentsOf(n), Moment::ItemPicks));
 }
 
+// 3.0.27-beta.79 (F189: «Click the skill on the monster» on the black picture after a gate): while a map starts the
+// game's mode is half made - what is read from it says nothing, no line is seen, and none is counted as shown
+TEST(key_hints_none_while_a_map_starts) {
+    kh::Now n;
+    n.view3d = n.looking = n.behind = true;
+    n.skillWait = 2;
+    n.sleighReady = n.chatRows = true;
+    CHECK(has(kh::momentsOf(n), Moment::View3dSkill) && has(kh::momentsOf(n), Moment::Sleigh));
+    n.mapStarting = true;
+    const std::array<bool, kh::kMoments> nothing{};
+    CHECK(kh::momentsOf(n) == nothing);
+}
+
 // What each line says - the keys as caps, the words after them, in the player's language
 TEST(key_hints_lines) {
     kh::Now n;

@@ -64,6 +64,7 @@ struct Now {
     bool chatLine = false;    // the chat's line takes words (the chat shown)
     bool chatRows = false;    // 3.0.26-beta.10: the pointer over the chat's rows
     bool partyRows = false;   // 3.0.27-beta.13: the pointer over the party panel's rows, [interface] party_frames on
+    bool mapStarting = false; // 3.0.27-beta.79: the game's map start runs (its loading picture): no line
 };
 std::array<bool, kMoments> momentsOf(const Now& n);
 
