@@ -8,6 +8,48 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.83 (F199): a label over a field gave its room to the labels beside a number
+        {"rows_level_27b83", "3.0.27-beta.83", "",
+         {"Words stand level with their numbers",
+          "Слова стоять на одному рядку зі своїми числами",
+          "Слова стоят на одной строке со своими числами"},
+         {"Open another player's shop: «Total», «Your zeny» and «Weight after buying» should stand level with their "
+          "numbers, they used to stand lower. The same goes for the pet's card (Alt+J) and the top of the party's "
+          "window (Alt+Z). A problem - when a word still stands above or below its number.",
+          "Відкрийте чужу лавку: «Разом», «Ваші зені» і «Вага після покупки» мають стояти на одному рядку зі своїми "
+          "числами, раніше вони стояли нижче. Те саме стосується картки улюбленця (Alt+J) і верху вікна групи "
+          "(Alt+Z). Проблема — коли слово й далі стоїть вище або нижче свого числа.",
+          "Откройте чужую лавку: «Итого», «Ваши зени» и «Вес после покупки» должны стоять на одной строке со своими "
+          "числами, раньше они стояли ниже. То же касается карточки питомца (Alt+J) и верха окна группы (Alt+Z). "
+          "Проблема — когда слово всё ещё стоит выше или ниже своего числа."}},
+        // 3.0.27-beta.83 (F199): a field's height written with its padding, laid out without it
+        {"fields_27b83", "3.0.27-beta.83", "interface.macros",
+         {"Words stand in the middle of a field",
+          "Слова стоять посередині поля",
+          "Слова стоят посередине поля"},
+         {"Open the chat macros (Alt+M) or a new chat room (Alt+C) and type something: the words should stand in the "
+          "middle of the field, they used to be pressed to its top. The fields are lower now, and so are the windows. "
+          "A problem - when the words are cut or stand to one side.",
+          "Відкрийте макроси чату (Alt+M) або нову чат-кімнату (Alt+C) і наберіть щось: слова мають стояти посередині "
+          "поля, раніше вони були притиснуті до його верху. Поля тепер нижчі, а з ними й вікна. Проблема — коли слова "
+          "обрізані або стоять не посередині.",
+          "Откройте макросы чата (Alt+M) или новую чат-комнату (Alt+C) и наберите что-нибудь: слова должны стоять "
+          "посередине поля, раньше они были прижаты к его верху. Поля теперь ниже, а с ними и окна. Проблема — когда "
+          "слова обрезаны или стоят не посередине."}},
+        // 3.0.27-beta.83 (F200): the forms of a counted word, {N|one|few|many}
+        {"counted_27b83", "3.0.27-beta.83", "",
+         {"A number and its word agree",
+          "Число і слово при ньому узгоджені",
+          "Число и слово при нём согласованы"},
+         {"Point at a thing in your bag (Alt+E) that is sold in the shops: the line «Market» should read «1 lot» or "
+          "«3 lots», it used to read «1 lots». The same goes for the cards of monsters and the plan in «Status» "
+          "(Alt+A). A problem - when a word does not go with its number.",
+          "Наведіть курсор на річ у сумці (Alt+E), яку продають у лавках: рядок «Ринок» має казати «1 лот», «3 лоти» "
+          "або «5 лотів». Те саме стосується карток монстрів і плану в характеристиках (Alt+A). Проблема — коли слово "
+          "не пасує до свого числа.",
+          "Наведите курсор на вещь в сумке (Alt+E), которую продают в лавках: строка «Рынок» должна говорить «1 лот», "
+          "«3 лота» или «5 лотов». То же касается карточек монстров и плана в характеристиках (Alt+A). Проблема — "
+          "когда слово не подходит к своему числу."}},
         // 3.0.27-beta.82 (F197): the windows placed by their own size, not by the old edition's worked-out one
         {"windows_middle_27b82", "3.0.27-beta.82", "",
          {"Windows stand in the middle",
