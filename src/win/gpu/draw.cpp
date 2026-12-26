@@ -124,7 +124,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 0.20, soft shadows: once the frame's ground (two UV sets) is drawn, at the world's first blended draw - the
     // characters' list comes first of those - or at the interface, the shadows go onto what is drawn so far: the
     // map and its models, before the characters and the effects.
-    if (!s.ui && d.fvf == d3d7::FVF_TL2) groundDrawn = true;
+    if (!s.ui && d.fvf == d3d7::FVF_TL2) groundSeen();
     // 3.0.19-beta.22 (R-8HBYXU): not in the 3D view over the own ground - its seams, hills and grass's cells are for
     // the game's ground, left out then, and the grass is off there; from the eyes the game draws its ground to 1500
     if (!seamPass && !ownPass && !s.ui && d.fvf == d3d7::FVF_TL2 && s.zWrite &&
@@ -177,7 +177,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // ring drawn is a world: its passes go as on a picture with the game's ground. 3.0.27-beta.43: known at its first
     // blended draw already - the passes go before the water
     if (!inner && (s.ui || s.blend) && !groundDrawn && ownState.drawn && camera::wideView() && viewToWorldValid) {
-        groundDrawn = true;
+        groundSeen();
         if (worldAloneSkyMap != mapName) {
             worldAloneSkyMap = mapName;
             LOG_INFO("3D view: %s - none of the game's ground in sight; the sky and the world's passes over ours",
@@ -210,6 +210,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // not), and the fog of its world draws (for ours without the own ground)
     if (!inner && !s.ui && s.zWrite && !s.blend && d.effect == 0) {
         if (d.fvf == d3d7::FVF_TL1 && !gameLikeTaken) {
+            if (!ownState.modelLikeKnown && ownState.likeKnown) tellModelState(rec.states()[d.state]);  // .27-beta.69
             ownState.modelLike = rec.states()[d.state];
             ownState.modelLikeKnown = gameLikeTaken = true;
         }

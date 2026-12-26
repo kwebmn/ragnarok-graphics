@@ -86,7 +86,8 @@ TEST(own_models_learn_the_game_s_colours) {
     const terrain::Mesh m = own_models::place({at}, {&wall}, 200, 200, 10.0f, textures);
     const float toLight[3] = {0.0f, -1.0f, 0.0f};  // straight above
     own_models::Learning l;
-    l.reset(m, toLight);
+    const float ambient[3] = {0.3f, 0.3f, 0.3f}, diffuse[3] = {1.0f, 1.0f, 1.0f};
+    l.reset(m, toLight, ambient, diffuse);
     CHECK(m.vertices.size() == 4 && m.indices.size() == 6);
     if (m.vertices.size() != 4 || m.indices.size() != 6) return;
     // the game's first triangle of the wall, as it reached the screen and back (a hair off)
@@ -120,6 +121,53 @@ TEST(own_models_learn_the_game_s_colours) {
             unseen = m.indices[k];
     const uint32_t c = l.colourOf(unseen);
     CHECK(std::abs(int(c & 0xFF) - 0x50) <= 2);
+}
+
+// 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 N): ours are drawn before the game has drawn any model of its own on
+// the map - in the map's light by its file till one is seen, not all white
+TEST(own_models_in_the_maps_light_before_the_games_first) {
+    const std::vector<uint8_t> b = testfiles::rsmWall();
+    rsm::Model wall;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    rsw::Model at;
+    at.pos[0] = 100.0f, at.pos[2] = 50.0f;
+    std::vector<std::string> textures;
+    const terrain::Mesh m = own_models::place({at}, {&wall}, 200, 200, 10.0f, textures);
+    CHECK(m.vertices.size() == 4);
+    if (m.vertices.size() != 4) return;
+    const float* n = m.vertices[0].normal;
+    const float ambient[3] = {0.2f, 0.4f, 0.6f}, diffuse[3] = {0.4f, 0.2f, 1.0f};  // red, green, blue
+    own_models::Learning l;
+    // the light straight on its face: what is round it and the whole of the light, a channel each (blue past white)
+    const float on[3] = {n[0], n[1], n[2]};
+    l.reset(m, on, ambient, diffuse);
+    l.fit();
+    CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
+    // from behind: what is round it alone
+    const float behind[3] = {-n[0], -n[1], -n[2]};
+    l.reset(m, behind, ambient, diffuse);
+    l.fit();
+    CHECK_EQ(l.colourOf(0), 0xFF336699u);
+    // the game's first models seen: as it lights them, whatever the map's file says - here from under them, and those
+    // lit seen through (a floor, the same from below, a wall as ours)
+    const float up[3] = {0, -1, 0};
+    const float seen[3][3][3] = {
+        {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}}, {{0, 0, 0}, {0, 0, 10}, {10, 0, 0}}, {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}}};
+    const uint32_t dark[3] = {0xC0202020u, 0xC0202020u, 0xC0202020u}, lit[3] = {0x80E0E0E0u, 0x80E0E0E0u, 0x80E0E0E0u};
+    l.reset(m, up, ambient, diffuse);
+    CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
+    l.fit();
+    CHECK_EQ(l.colourOf(0), 0xC0202020u);
+    // another map: its own light again, nothing of the last one's kept
+    l.reset(m, behind, ambient, diffuse);
+    l.fit();
+    CHECK_EQ(l.colourOf(0), 0xFF336699u);
+    l.reset(m, up, ambient, diffuse);
+    CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
+    l.fit();
+    l.reset(m, on, ambient, diffuse);
+    CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
 }
 
 TEST(own_models_note_the_game_s_triangles_in_turn) {

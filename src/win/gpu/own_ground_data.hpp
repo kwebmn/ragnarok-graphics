@@ -85,6 +85,9 @@ struct OwnGround {
     // is made of (sun_shadows::sunlessRows of the atlas) and how dark the map paints its shadows
     sun_shadows::Sunless sunless;
     float shade = sun_shadows::kShadeUsual;
+    // 3.0.27-beta.69: what those shadows are told of its tops (sunTopsOf), worked out by the thread with [view3d]
+    // shadows on - 47 ms of a picture until now; let go once on the card. Empty: the renderer works them out itself
+    sun_shadows::Tops sunTops;
     std::vector<float> cornerNormals;  // 3.0.4-beta.26: the cells' corners' (own_ground::cornerNormals) - its light
     unsigned restingCells = 0;  // 3.0.6-beta.3: the cells a model rests on (terrain::restingOn), for the log
     // 3.0.7-beta.3 (R-YXZM7Y «посмотри насчет освещения стен»): the light the game gives its walls (terrain::wallLight,
@@ -105,6 +108,7 @@ struct OwnGround {
     terrain::Mesh models;
     std::vector<Picture> modelTextures;
     float toLight[3] = {0.0f, -1.0f, 0.0f};
+    float lightAmbient[3] = {1.0f, 1.0f, 1.0f}, lightDiffuse[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.69: by its file
     unsigned modelFiles = 0, modelFilesRead = 0;
     // 3.0.4-beta.20 (the own ground on every map): its water as the game lays it (core/terrain.hpp water) - drawn past
     // the game's far plane, where the game lays none; its kind (4 lava) and level
@@ -126,6 +130,15 @@ struct OwnGround {
     vessels::SeaGrid sea;
     std::vector<vessels::Lake> lakes;
 };
+
+// The map's own tops for the real shadows (3.0.27-beta.60, F147) - not where the near ring's ground is drawn over them
+inline sun_shadows::Tops sunTopsOf(const OwnGround& g) {
+    std::vector<uint8_t> taken = g.fillerCells;
+    if (taken.size() < g.bandCells.size()) taken.resize(g.bandCells.size(), 0);
+    for (size_t i = 0; i < g.bandCells.size(); ++i) taken[i] |= g.bandCells[i];
+    return sun_shadows::topsOf(g.mesh, g.width, g.height, g.zoom, g.toLight, g.atlas, g.sunless, taken, &g.outskirts,
+                               g.ringChunks);
+}
 
 // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались в
 // небе»; core/airships): the airship's model, read once a run - placed at the map's middle with no turn (the file's

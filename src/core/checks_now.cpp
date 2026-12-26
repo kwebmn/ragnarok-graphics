@@ -8,6 +8,45 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.69 (F168, F169): the neighbours, the sea and the far land came 3-6 seconds after the map
+        {"next_map_ahead_27b69", "3.0.27-beta.69", "view3d.next_map_ahead",
+         {"The world past the map's edge is there as you leave a portal",
+          "Світ за краєм карти стоїть на місці, щойно ви вийшли з порталу",
+          "Мир за краем карты стоит на месте, как только вы вышли из портала"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp prontera 156 100, walk south out of the gate to "
+          "prt_fild08: the meadows, the trees and the hills past the field's edge are there at once (they came 3-6 "
+          "seconds later). Walk on through the next portal: the same there.",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp prontera 156 100, вийдіть пішки через південні ворота на "
+          "prt_fild08: луки, дерева й пагорби за краєм поля на місці одразу (раніше вони з'являлися через 3-6 секунд). "
+          "Пройдіть далі крізь наступний портал: там так само.",
+          "3D-режим, «Соседние карты рядом» включены. @warp prontera 156 100, выйдите пешком через южные ворота на "
+          "prt_fild08: луга, деревья и холмы за краем поля на месте сразу (раньше они появлялись через 3-6 секунд). "
+          "Пройдите дальше через следующий портал: там так же."}},
+        // 3.0.27-beta.69 (F170): they waited for the first model the game itself draws on the map
+        {"models_at_once_27b69", "3.0.27-beta.69", "view3d.near_maps",
+         {"The next map's trees and bridges are there at the first look",
+          "Дерева й мости сусідньої карти видно з першого погляду",
+          "Деревья и мосты соседней карты видны с первого взгляда"},
+         {"The 3D view, «Neighbouring maps up close» on. Turn the camera to the north, then @warp mjolnir_07 215 370 "
+          "and touch nothing: the mountain past the edge has its trees and its bridge (it stood bare till the camera "
+          "was turned).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. Поверніть камеру на північ, потім @warp mjolnir_07 215 370 і "
+          "нічого не чіпайте: на горі за краєм карти стоять дерева й міст (раніше вона була гола, доки не повернути "
+          "камеру).",
+          "3D-режим, «Соседние карты рядом» включены. Поверните камеру на север, потом @warp mjolnir_07 215 370 и "
+          "ничего не трогайте: на горе за краем карты стоят деревья и мост (раньше она была голой, пока не повернёшь "
+          "камеру)."}},
+        // 3.0.27-beta.69 (F171): each of the some 101 loading pictures was held for a window not in front
+        {"load_behind_27b69", "3.0.27-beta.69", "",
+         {"A map loads as fast with the game minimised",
+          "Карта завантажується так само швидко, коли гру згорнуто",
+          "Карта загружается так же быстро, когда игра свёрнута"},
+         {"@warp payon 160 60 and minimise the game at once. Bring it back in two or three seconds: Payon is there (it "
+          "took much longer minimised, and a second longer behind another window).",
+          "@warp payon 160 60 і одразу згорніть гру. Розгорніть її за дві-три секунди: Пайон уже завантажено (у "
+          "згорнутій грі це тривало набагато довше, а за іншим вікном на секунду довше).",
+          "@warp payon 160 60 и сразу сверните игру. Разверните её через две-три секунды: Пайон уже загружен (в "
+          "свёрнутой игре это длилось намного дольше, а за другим окном на секунду дольше)."}},
         // 3.0.27-beta.68 (F165): the far half of a bridge over the seam hung in the sky, as high as its own map had it
         {"bridge_ends_27b68", "3.0.27-beta.68", "view3d.near_maps",
          {"Bridges to the next map come down to the ground there",

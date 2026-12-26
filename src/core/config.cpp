@@ -202,6 +202,7 @@ EffectSettings effectsOff() {
     e.ownGroundCard = false;  // 3.0.20-beta.23
     e.nearMaps = false;       // 3.0.24-beta.62: the neighbouring maps in 3D - the own ground's work
     e.nearMapsNormal = false;  // 3.0.27-beta.16 (idea 21): and in the game's view
+    e.nextMapAhead = false;    // 3.0.27-beta.69: no ring, nothing to read ahead
     e.leavesCard = false;     // 3.0.20-beta.34
     e.groundSeams = false;
     e.materials = false;

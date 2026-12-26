@@ -2517,6 +2517,8 @@ void Renderer::setMap(const std::string& map) {
     if (d3d11_) return d3d11_->setMap(map);  // 0.79: the region's look
     if (remote_) return remote_->setMap(map);
     impl_->mapWorld.setMap(map);
+    impl_->mapPictures = 0;                    // 3.0.27-beta.69
+    if (!map.empty()) impl_->nextMap.clear();  // likewise: the way off the map before
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
@@ -2540,6 +2542,12 @@ void Renderer::setMap(const std::string& map) {
     if (impl_->mapRegion) LOG_INFO("region: %s (%s)", region_look::of(map, 100).region, map.c_str());
     impl_->weatherLogged = false;
     if (impl_->ai) impl_->ai->setMap(map);
+}
+
+void Renderer::expectMap(const std::string& map) {
+    if (remix_ || d3d11_) return;  // no ring there
+    if (remote_) return remote_->expectMap(map);
+    impl_->nextMap = map;  // expectNextMap, at the next picture
 }
 
 void Renderer::setShaderCache(const std::string& file, const std::string& other) {

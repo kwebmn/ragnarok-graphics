@@ -208,6 +208,9 @@ public:
     // The map the game shows ("prontera"; "" none): the texture pack's index notes the textures seen on it (AI
     // textures made); 0.25: its file is read for its lamps and the torches the game does not show.
     void setMap(const std::string& map);
+    // 3.0.27-beta.69 (F168; core/next_map): the map the player walks to, "" none - Direct3D 12's 64-bit renderer reads
+    // its world before they come there
+    void expectMap(const std::string& map);
     // 0.25: the game's folder - its data and DATA.INI (the driver's own renderer; uaro-render64.exe has it at start).
     void setGameDir(const std::string& dir);
     // 3.0.25-beta.3 (the trodden paths, [effects] trodden_paths / trodden_grass): the map's warps' cells (x east, y

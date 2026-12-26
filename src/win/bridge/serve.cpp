@@ -192,6 +192,11 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             if (rd.ok()) renderer_.setMap(map);
             break;
         }
+        case Msg::NextMap: {  // 3.0.27-beta.69: read before the player comes there
+            const std::string map = rd.str();
+            if (rd.ok()) renderer_.expectMap(map);
+            break;
+        }
         case Msg::MapWarps: {  // 3.0.25-beta.3: the trodden paths' ends
             std::string map;
             std::vector<std::pair<int, int>> warps;

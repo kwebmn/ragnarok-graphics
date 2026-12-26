@@ -11877,6 +11877,19 @@ constexpr Entry kTexts[] = {
      "Переход на соседнюю карту остановлен: не удалось дойти"},
     // 3.0.27-beta.17: a click on the land short of the edge with the edges touching - over the exit, no farther
     {Text::EdgeWalkToExit, "To the exit to {1}", "До виходу на {1}", "К выходу на {1}"},
+    // 3.0.27-beta.69 (F168): the next map's world read while the player walks to its portal
+    {Text::View3dNextMapAhead, "The next map read ahead", "Наступна карта заздалегідь", "Следующая карта заранее"},
+    {Text::View3dNextMapAheadHint,
+     "While you walk to a portal, the map behind it is read ahead with all that lies round it: its neighbouring maps, "
+     "sea and far land are there right after the portal (Direct3D 12). Off: they come a few seconds after the map.",
+     "Поки ви йдете до порталу, карта за ним читається заздалегідь разом з усім, що навколо неї: сусідні карти, море й "
+     "далека земля з'являються одразу за порталом (Direct3D 12). Вимкнено - за кілька секунд після карти.",
+     "Пока вы идёте к порталу, карта за ним читается заранее вместе со всем, что вокруг неё: соседние карты, море и "
+     "дальняя земля появляются сразу за порталом (Direct3D 12). Выключено - через несколько секунд после карты."},
+    {Text::WhyNextMapAhead,
+     "Works near a portal, on mains power, with 2 GB of memory free and a processor of 4 threads or more",
+     "Діє біля порталу, від мережі живлення, з 2 ГБ вільної пам'яті та процесором від 4 потоків",
+     "Действует рядом с порталом, при питании от сети, с 2 ГБ свободной памяти и процессором от 4 потоков"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

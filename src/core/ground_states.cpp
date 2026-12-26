@@ -42,4 +42,25 @@ DrawSetup stateOf(const DrawSetup& like, uint8_t layer, bool keyed, Edges edges,
     return s;
 }
 
+DrawSetup modelStateOf(const DrawSetup& ground) {
+    DrawSetup s = ground;
+    s.zEnable = s.zWrite = true;
+    s.zFunc = d3d7::CMP_LESSEQUAL;
+    s.cull = d3d7::CULL_NONE;
+    s.blend = false;
+    s.srcBlend = d3d7::BLEND_ONE;
+    s.dstBlend = d3d7::BLEND_ZERO;
+    s.colorKey = true;
+    s.alphaTest = true;
+    s.alphaFunc = d3d7::CMP_GREATEREQUAL;
+    s.alphaRef = 0xCF;
+    StageSetup& a = s.stage[0];
+    a.colorOp = a.alphaOp = d3d7::TOP_MODULATE;
+    a.colorArg1 = a.alphaArg1 = d3d7::TA_TEXTURE;
+    a.colorArg2 = a.alphaArg2 = d3d7::TA_DIFFUSE;
+    a.texCoord = 0;
+    s.stage[1] = StageSetup{};
+    return s;
+}
+
 }  // namespace uagfx::own_ground

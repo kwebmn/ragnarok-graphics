@@ -204,6 +204,7 @@ std::vector<Group> build() {
                          B("view3d.near_maps").need("effects.own_ground_card"),
                          // 3.0.27-beta.16 (RO Classic+ idea 21): the ring in the game's own view as well
                          D("view3d.near_maps_normal").need("view3d.near_maps"),
+                         D("view3d.next_map_ahead").need("view3d.near_maps"),  // 3.0.27-beta.69
                          D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
                          D("view3d.sea_ships"), D("view3d.lake_boats"),  // 3.0.24-beta.131
                          D("view3d.world_bend"), D("view3d.haze"),  // 3.0.24-beta.78
@@ -500,7 +501,8 @@ std::vector<Group> build() {
         "view3d.real_towns",  // 3.0.24-beta.159
         "view3d.far_maps",   "view3d.world_sea",  // 3.0.24-beta.80
         "view3d.far_textures",  // 3.0.24-beta.155
-        "view3d.near_maps_normal"};  // 3.0.27-beta.16
+        "view3d.near_maps_normal",  // 3.0.27-beta.16
+        "view3d.next_map_ahead"};  // 3.0.27-beta.69
     for (Group& g : out)
         for (Row& r : g.rows) {
             for (const EffectNeed& n : kEffectNeeds)
@@ -774,6 +776,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.hotbar_sets") parts.push_back(tr(l, Text::WhyHotbarSets));
     if (r.key == "interface.edge_walk") parts.push_back(tr(l, Text::WhyEdgeWalk));  // 3.0.27-beta.16 (idea 22)
     if (r.key == "view3d.near_maps_normal") parts.push_back(tr(l, Text::WhyNearMapsNormal));  // (idea 21)
+    if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));
     std::string out;

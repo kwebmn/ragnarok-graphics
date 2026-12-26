@@ -65,7 +65,7 @@ struct Bucket {
 
 bool Renderer::Impl::sleighDue() const {
     return !sleighDone && camera::wideView() && mapOutdoors && groundDrawn && viewToWorldValid &&
-           ownState.modelLikeKnown && mapWorld.sleigh() != nullptr && sleighWanted();
+           modelStateKnown() && mapWorld.sleigh() != nullptr && sleighWanted();
 }
 
 bool Renderer::Impl::drawSleigh() {
@@ -185,7 +185,7 @@ bool Renderer::Impl::drawSleigh() {
     };
     // the states: the model and the sprites as the game's models (blended for the fade, the keyed texels clear and
     // writing no depth), the reins alike, the sparks added
-    DrawSetup ms = ownState.modelLike;
+    DrawSetup ms = modelState();
     ms.cull = d3d7::CULL_NONE;
     ms.zEnable = true;
     ms.zWrite = true;

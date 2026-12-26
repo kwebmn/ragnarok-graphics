@@ -745,6 +745,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dNearMapsHint, "", &E::nearMaps},
         {"view3d", "near_maps_normal", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsNormal,
          Text::View3dNearMapsNormalHint, "", &E::nearMapsNormal},  // 3.0.27-beta.16 (RO Classic+ idea 21)
+        // 3.0.27-beta.69: the next map's world read while the player walks to its portal (core/next_map)
+        {"view3d", "next_map_ahead", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNextMapAhead,
+         Text::View3dNextMapAheadHint, "", &E::nextMapAhead},
         // 3.0.24-beta.74 (the owner: «чтобы их было видно на каждой карте»): the airships in the sky (core/airships)
         {"view3d", "airships", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAirships,
          Text::View3dAirshipsHint, "", &E::airships},

@@ -261,6 +261,10 @@ struct EffectSettings {
     // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): [view3d] near_maps_normal - the
     // near ring in the game's own view as well, where it shows black past the edge (the renderer's ringView); off
     bool nearMapsNormal = false;
+    // 3.0.27-beta.69 (F168; the owner's PC 25.12: a map there in 0.3 s, the world past its edges 3-6 s after it):
+    // [view3d] next_map_ahead - the map the player walks to (core/next_map) read before they come there
+    // (win/gpu/map_world expect), the 64-bit renderer's; its world there at once with the ring in view
+    bool nextMapAhead = true;
     // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались
     // в небе»): [view3d] airships - the game's airship crossing the sky of every map outdoors (core/airships;
     // Direct3D 12), on: asked for on every map

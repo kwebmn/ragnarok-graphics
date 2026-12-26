@@ -138,14 +138,17 @@ uint64_t Learning::keyOf(int x, int y, int z) {
            uint64_t(uint32_t(z) & 0x1FFFFF);
 }
 
-void Learning::reset(const terrain::Mesh& models, const float toLight[3]) {
+void Learning::reset(const terrain::Mesh& models, const float toLight[3], const float ambient[3],
+                     const float diffuse[3]) {
     mesh_ = &models;
     std::copy(toLight, toLight + 3, toLight_);
     middles_.clear();
     learnt_.assign(models.vertices.size(), 0u);
     std::fill(&sums_[0][0][0], &sums_[0][0][0] + sizeof sums_ / sizeof sums_[0][0][0], 0.0);
-    for (int c = 0; c < 4; ++c) a_[c] = 255.0f, b_[c] = 0.0f;
-    side_ = 1.0f;
+    a_[3] = 255.0f, b_[3] = 0.0f;
+    for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
+        a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
+    side_ = 1.0f;  // the files' faces look outwards (nine maps' models measured)
     seen_ = matched_ = changes_ = 0;
     triangles_.clear();
     for (const terrain::Batch& b : models.batches)
