@@ -627,7 +627,15 @@ select selectbox option:checked { color: #e6cb8a; }
 .lw .btn.main { background-color: #f3c65338; border-color: #f3c653cc; font-weight: bold; }
 .lw .btn.main:hover { background-color: #f3c65357; }
 .lw .btn .key { margin-left: 8dp; font-size: 10.5dp; color: #9aa3b5; font-weight: normal; }
-.mw .field { display: block; height: 30dp; line-height: 18dp; padding: 6dp 10dp; margin-bottom: 8dp;
+/* 3.0.27-beta.83 (F199): the height with the padding and the frame in it, as it was meant - without them (RmlUi's
+   default) the field came out 12dp higher, its words pressed to its top; before .mw's own, which this one had undone */
+.lw .field { display: block; flex: 1; box-sizing: border-box; height: 30dp; line-height: 18dp; padding: 5dp 8dp;
+             border-radius: 6dp; background-color: #00000059; border: 1dp #ffffff1a; font-size: 12.5dp;
+             white-space: nowrap; overflow: hidden; }
+.lw .field.typing { border-color: #c9a55b99; }
+.lw .caret { display: inline-block; width: 1.5dp; height: 14dp; margin-left: 1dp; background-color: #eef2f8;
+             vertical-align: middle; }
+.mw .field { display: block; height: 32dp; line-height: 18dp; padding: 6dp 10dp; margin-bottom: 8dp;
              border-radius: 7dp; background-color: #00000059; border: 1dp #f3c6538c; font-size: 13dp; }
 .mw .caret { display: inline-block; width: 1.5dp; height: 15dp; margin-left: 1dp; background-color: #eef2f8;
              vertical-align: middle; }
@@ -638,7 +646,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .lw .name { font-size: 15dp; font-weight: bold; color: #e6cb8a; }
 .lw .lv { font-size: 12.5dp; color: #9aa3b5; }
 .lw .stat { display: flex; justify-content: space-between; font-size: 12dp; margin-top: 6dp; }
-.lw .stat .lbl { color: #9aa3b5; }
+.lw .stat .lbl { margin: 0; color: #9aa3b5; }
 .lw .stat .val { font-weight: bold; }
 .lw .gauge { display: block; height: 7dp; margin-top: 4dp; border-radius: 4dp; background-color: #ffffff1a; }
 .lw .gauge .fill { display: block; height: 7dp; border-radius: 4dp; background-color: #5fd08a; }
@@ -651,12 +659,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .macw { width: 460dp; }
 .macw .mrow { display: flex; align-items: center; margin-bottom: 4dp; }
 .macw .mrow .key { width: 52dp; font-size: 12dp; font-weight: bold; color: #e6cb8a; }
-.lw .field { display: block; flex: 1; height: 26dp; line-height: 14dp; padding: 5dp 8dp; border-radius: 6dp;
-             background-color: #00000059; border: 1dp #ffffff1a; font-size: 12.5dp; white-space: nowrap;
-             overflow: hidden; }
-.lw .field.typing { border-color: #c9a55b99; }
-.lw .caret { display: inline-block; width: 1.5dp; height: 14dp; margin-left: 1dp; background-color: #eef2f8;
-             vertical-align: middle; }
+.macw .mrow .field { height: 26dp; line-height: 14dp; }
+.macw .hint { margin-bottom: 8dp; }
 .crw { width: 380dp; }
 .lw .lbl { display: block; margin: 8dp 0 4dp 0; font-size: 12dp; color: #9aa3b5; }
 .lw .chips { display: flex; flex-wrap: wrap; margin-top: 4dp; }
@@ -682,7 +686,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .socw .row.off { color: #9aa3b5; }
 /* 3.0.18-beta.141: a person a card - face, name ★ class, HP, where; quick buttons on hover; the menu under it */
 .socw .shead { display: flex; align-items: center; margin: 2dp 0 4dp 0; font-size: 12dp; }
-.socw .shead .lbl { flex: 1; font-weight: bold; color: #e6cb8a; }
+.socw .shead .lbl { flex: 1; margin: 0; font-weight: bold; color: #e6cb8a; }
 .socw .cnt { color: #9aa3b5; margin-left: 8dp; }
 .socw .sexp { color: #9aa3b5; margin-left: 8dp; }
 .socw .sset { margin-left: 8dp; padding: 2dp 8dp; border-radius: 6dp; background-color: #ffffff14; }
@@ -798,8 +802,9 @@ select selectbox option:checked { color: #e6cb8a; }
 .vsw .hint.bad { color: #ff9a8f; }
 .lw .ware .n { display: block; width: 30dp; text-align: center; font-size: 12.5dp; font-weight: bold; }
 .lw .sums { display: block; margin: 6dp 0; }
-.lw .srow { display: flex; justify-content: space-between; font-size: 12.5dp; margin-bottom: 2dp; }
-.lw .srow .lbl { color: #9aa3b5; }
+/* 3.0.27-beta.83 (F199): .lbl's own room (over a field) made the label stand 8dp under its value */
+.lw .srow { display: flex; justify-content: space-between; font-size: 12.5dp; margin-bottom: 5dp; }
+.lw .srow .lbl { margin: 0; font-size: 12.5dp; color: #9aa3b5; }
 .lw .srow .val { font-weight: bold; }
 .lw .srow .val.bad { color: #ff7d6e; }
 .vstw { width: 720dp; }
@@ -955,6 +960,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .tw .count { margin-left: 10dp; font-size: 11.5dp; color: #9aa3b5; }
 .tw .msg { display: block; margin: 2dp 0 12dp 0; font-size: 13dp; line-height: 19dp; }
 .tw .msg p { display: block; margin-bottom: 6dp; }
+.tw .foot { margin-top: 10dp; }
+.tw .foot .btns { margin-top: 0; }
 .lw .foot { display: flex; justify-content: space-between; align-items: center; }
 .lw .tick { display: block; font-size: 12dp; color: #9aa3b5; }
 .lw .tick .box { display: inline-block; width: 13dp; height: 13dp; margin-right: 6dp; border-radius: 3dp;
@@ -1611,7 +1618,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .stl .tab.hot { background-color: #ffffff14; }
 .stl .tab.on { background-color: #ffffff24; border-color: #c9a55bb3; color: #f3c653; font-weight: bold; }
 .stl .gap { display: block; flex: 1; }
-.stl .chip { display: block; height: 1.8333rem; line-height: 1.6667rem; padding: 0 0.75rem; border-radius: 0.5rem;
+.stl .chip { display: block; height: 1.8333rem; line-height: 1.6667rem; margin: 0; padding: 0 0.75rem;
+             border-radius: 0.5rem;
              border: 0.0833rem #00000000; font-size: 0.9583rem; font-weight: bold; color: #7e889a;
              box-sizing: border-box; }
 .stl .chip.on { border-color: #f3c65380; background-color: #f3c6532e; color: #f3c653; }

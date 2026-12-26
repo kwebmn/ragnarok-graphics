@@ -1,0 +1,206 @@
+// 3.0.27-beta.83 (F199, seen in another player's shop on 26.12: «Total» 8 dp under its «0 z»): every window's markup
+// laid out by the theme - the words of one row stand on one line, the words in a frame in its middle, nothing touches
+// the frame under it. Read from the sources themselves, so a new window is looked at too: its bindings taken out, each
+// {{word}} «Words», each data-for one row, each data-if shown
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <regex>
+#include <sstream>
+
+#include <RmlUi/Core/ElementText.h>
+
+#include "rml_host.hpp"
+#include "test.hpp"
+
+namespace {
+
+struct Markup {
+    std::string name, rml;
+};
+
+std::vector<Markup> markups() {
+    static const std::regex joined(R"(\)RML"\s*(?:\w+\s*)?R"RML\()"), bound(R"re(data-[a-z0-9-]+\s*=\s*"[^"]*")re");
+    std::vector<Markup> out;
+    for (const char* folder : {"src/win", "src/uikit"})
+        for (const auto& f : std::filesystem::directory_iterator(std::string(UAGFX_SOURCE_DIR) + "/" + folder)) {
+            if (f.path().extension() != ".cpp") continue;
+            std::ifstream in(f.path());
+            std::stringstream all;
+            all << in.rdbuf();
+            const std::string t = std::regex_replace(all.str(), joined, "");
+            for (size_t at = t.find("R\"RML("); at != std::string::npos; at = t.find("R\"RML(", at + 1)) {
+                const size_t end = t.find(")RML\"", at);
+                if (end == std::string::npos) break;
+                std::string r = t.substr(at + 6, end - at - 6);
+                if (r.find("<rml>") == std::string::npos) continue;
+                // a window put together of pieces: the ones after it, up to the document's end
+                for (size_t next = end; r.find("</rml>") == std::string::npos;) {
+                    next = t.find("R\"RML(", next);
+                    const size_t stop = next == std::string::npos ? next : t.find(")RML\"", next);
+                    if (stop == std::string::npos) break;
+                    r += t.substr(next + 6, stop - next - 6);
+                    next = stop;
+                }
+                if (r.find("</rml>") == std::string::npos) r += "</body></rml>";  // closed by an ordinary string there
+                r = std::regex_replace(r, bound, "");
+                for (size_t a = r.find("{{"); a != std::string::npos; a = r.find("{{", a)) {
+                    const size_t b = r.find("}}", a);
+                    if (b == std::string::npos) break;
+                    r.replace(a, b + 2 - a, "Words");
+                }
+                out.push_back(Markup{f.path().stem().string(), r});
+            }
+        }
+    return out;
+}
+
+// The one line of words in an element: its baseline (an ElementText stands on it) and its letters' size
+struct Line {
+    int lines = 0;
+    float base = 0, size = 0;
+    float middle() const { return base - 0.35f * size; }
+};
+
+bool lies(Rml::Element* e) { return e->GetComputedValues().position() != Rml::Style::Position::Absolute; }
+
+void read(Rml::Element* e, Line& l) {
+    if (!e->IsVisible(true)) return;
+    for (int i = 0; i < e->GetNumChildren(); ++i) {
+        Rml::Element* c = e->GetChild(i);
+        auto* t = rmlui_dynamic_cast<Rml::ElementText*>(c);
+        if (!t) {
+            if (lies(c)) read(c, l);
+        } else if (t->GetText().find_first_not_of(" \t\r\n") != Rml::String::npos) {
+            const float y = t->GetAbsoluteOffset(Rml::BoxArea::Content).y;
+            if (l.lines == 0) l.base = y, l.size = e->GetComputedValues().font_size();
+            if (l.lines == 0 || std::fabs(y - l.base) > 3) ++l.lines;
+        }
+    }
+}
+
+struct Box {
+    float x, y, w, h;
+};
+
+Box boxOf(Rml::Element* e) {
+    const auto at = e->GetAbsoluteOffset(Rml::BoxArea::Border);
+    const auto size = e->GetBox().GetSize(Rml::BoxArea::Border);
+    return Box{at.x, at.y, size.x, size.y};
+}
+
+bool framed(Rml::Element* e) {  // a ground of its own or a frame round it (a line above alone is none)
+    const auto& v = e->GetComputedValues();
+    return v.background_color().alpha > 8 || (v.border_top_width() > 0 && v.border_bottom_width() > 0 &&
+                                              v.border_top_color().alpha > 8);
+}
+
+void everyElement(const std::function<void(const std::string&, Rml::Element*)>& look) {
+    int windows = 0;
+    const size_t before = rmlhost::log().size();
+    for (const Markup& m : markups()) {
+        std::string error;
+        rmlhost::context(1280, 720);
+        Rml::ElementDocument* d = rmlhost::load(m.rml, nullptr, 0, 0, &error);
+        if (!d) std::printf("  %s: %s\n", m.name.c_str(), error.c_str());
+        CHECK(d != nullptr);
+        if (!d) continue;
+        ++windows;
+        const std::function<void(Rml::Element*)> walk = [&](Rml::Element* e) {
+            look(m.name, e);
+            for (int i = 0; i < e->GetNumChildren(); ++i) walk(e->GetChild(i));
+        };
+        walk(d);
+        rmlhost::close(d, true);
+    }
+    CHECK(windows > 50);
+    CHECK(rmlhost::log().substr(before).find("rror") == std::string::npos);
+}
+
+std::string told(const std::string& window, Rml::Element* e) { return window + " ." + e->GetClassNames(); }
+
+}  // namespace
+
+TEST(uikit_rows_words_stand_on_one_line) {
+    int rows = 0;
+    std::string bad;
+    everyElement([&](const std::string& window, Rml::Element* e) {
+        const auto& v = e->GetComputedValues();
+        if (v.display() != Rml::Style::Display::Flex || v.flex_wrap() != Rml::Style::FlexWrap::Nowrap ||
+            v.flex_direction() != Rml::Style::FlexDirection::Row)
+            return;
+        std::vector<Line> words;
+        for (int i = 0; i < e->GetNumChildren(); ++i) {
+            Rml::Element* c = e->GetChild(i);
+            Line l;
+            // a column beside another is no row of words
+            if (lies(c) && boxOf(c).h < 44 && c->GetComputedValues().overflow_y() != Rml::Style::Overflow::Auto)
+                read(c, l);
+            if (l.lines == 1) words.push_back(l);
+        }
+        if (words.size() < 2) return;
+        ++rows;
+        float down = 0, middles = 0;
+        for (const Line& l : words) {
+            down = std::max(down, std::fabs(l.base - words[0].base));
+            middles = std::max(middles, std::fabs(l.middle() - words[0].middle()));
+        }
+        if (down > 1.4f && middles > 1.4f) bad += told(window, e) + ": " + std::to_string(down) + " apart\n";
+    });
+    if (!bad.empty()) std::printf("  rows not on one line:\n%s", bad.c_str());
+    CHECK(bad.empty());
+    CHECK(rows > 80);
+}
+
+TEST(uikit_rows_words_stand_in_the_middle_of_their_frame) {
+    int frames = 0;
+    std::string bad;
+    everyElement([&](const std::string& window, Rml::Element* e) {
+        if (!framed(e) || !e->IsVisible(true) || e == e->GetOwnerDocument()) return;
+        for (int i = 0; i < e->GetNumChildren(); ++i)
+            if (framed(e->GetChild(i)) && boxOf(e->GetChild(i)).h > 16) return;
+        Line l;
+        read(e, l);
+        const Box b = boxOf(e);
+        const float off = l.middle() - (b.y + b.h / 2);
+        if (l.lines != 1 || b.h >= 60 || std::fabs(off) > b.h / 2) return;
+        ++frames;
+        if (std::fabs(off) > 2.5f) bad += told(window, e) + ": " + std::to_string(off) + "\n";
+    });
+    if (!bad.empty()) std::printf("  words off the middle of their frame:\n%s", bad.c_str());
+    CHECK(bad.empty());
+    CHECK(frames > 100);
+}
+
+TEST(uikit_rows_words_do_not_touch_the_frame_under_them) {
+    int gaps = 0;
+    std::string bad;
+    const std::function<Rml::Element*(Rml::Element*)> firstFrame = [&](Rml::Element* e) -> Rml::Element* {
+        if (!lies(e)) return nullptr;
+        if (framed(e)) return e;
+        for (int i = 0; i < e->GetNumChildren(); ++i)
+            if (Rml::Element* f = firstFrame(e->GetChild(i))) return f;
+        return nullptr;
+    };
+    everyElement([&](const std::string& window, Rml::Element* e) {
+        Rml::Element* above = nullptr;
+        for (int i = 0; i < e->GetNumChildren(); ++i) {
+            Rml::Element* c = e->GetChild(i);
+            if (!c->IsVisible(true) || !lies(c) || boxOf(c).h < 1) continue;
+            Rml::Element* frame = firstFrame(c);
+            Line l;
+            if (above && !framed(above) && boxOf(c).y >= boxOf(above).y + boxOf(above).h - 1) read(above, l);
+            if (l.lines == 1 && frame) {
+                ++gaps;
+                const float gap = boxOf(frame).y - (l.base + 0.25f * l.size);  // under the letters' tails
+                if (gap < 2) bad += told(window, above) + " and ." + frame->GetClassNames() + ": " +
+                                    std::to_string(gap) + "\n";
+            }
+            above = c;
+        }
+    });
+    if (!bad.empty()) std::printf("  words that touch the frame under them:\n%s", bad.c_str());
+    CHECK(bad.empty());
+    CHECK(gaps > 40);
+}
