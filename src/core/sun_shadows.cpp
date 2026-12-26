@@ -52,18 +52,38 @@ void axesOf(const float toSun[3], float right[3], float up[3]) {
         for (int k = 0; k < 3; ++k) up[k] /= tall;
 }
 
-Box boxAt(const float focus[3], const float toSun[3], float half, float depth, int texels) {
+Box boxAt(const float focus[3], const float toSun[3], float half, float depth, int texels, int step) {
     Box b;
     const float length = std::sqrt(dot3(toSun, toSun));
     for (int k = 0; k < 3; ++k) b.toSun[k] = length > 1e-6f ? toSun[k] / length : (k == 1 ? -1.0f : 0.0f);
     axesOf(b.toSun, b.right, b.up);
     b.half = half;
     b.depth = depth;
-    const float texel = 2.0f * half / float(std::max(texels, 1));
-    const float along = dot3(focus, b.right), tall = dot3(focus, b.up);
-    const float moveRight = std::round(along / texel) * texel - along, moveUp = std::round(tall / texel) * texel - tall;
-    for (int k = 0; k < 3; ++k) b.middle[k] = focus[k] + b.right[k] * moveRight + b.up[k] * moveUp;
+    // of the steps alone, not of the focus: the same to the last bit wherever in a step it stands
+    const float one = 2.0f * half / float(std::max(texels, 1)) * float(std::max(step, 1));
+    const float right = std::round(dot3(focus, b.right) / one) * one, up = std::round(dot3(focus, b.up) / one) * one;
+    const float deep = std::round(dot3(focus, b.toSun) / one) * one;
+    for (int k = 0; k < 3; ++k) b.middle[k] = b.right[k] * right + b.up[k] * up + b.toSun[k] * deep;
     return b;
+}
+
+bool sameBox(const Box& a, const Box& b) {
+    const auto same = [](const float (&x)[3], const float (&y)[3]) { return std::equal(x, x + 3, y); };
+    return same(a.middle, b.middle) && same(a.toSun, b.toSun) && a.half == b.half && a.depth == b.depth;
+}
+
+void asideOf(const Box& b, const float focus[3], float out[2]) {
+    float place[3];
+    placeIn(b, focus, place);
+    out[0] = place[0] - 0.5f, out[1] = place[1] - 0.5f;
+}
+
+float insideOf(const float place[3], const float aside[2]) {
+    if (place[2] <= 0.0f || place[2] >= 1.0f) return 0.0f;
+    float edge = 1.0f;
+    for (int k = 0; k < 2; ++k) edge = std::min({edge, place[k] - aside[k], 1.0f - place[k] + aside[k]});
+    const float x = std::clamp((edge - 0.5f * float(kBoxStep) / float(kTexels)) / kEase, 0.0f, 1.0f);
+    return x * x * (3.0f - 2.0f * x);
 }
 
 void placeIn(const Box& b, const float w[3], float out[3]) {

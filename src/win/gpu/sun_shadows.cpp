@@ -194,6 +194,92 @@ bool Renderer::Impl::sunShadowsReady(const OwnGround& g) {
     return ensureSunCasters(g);
 }
 
+// The casters into the map of depths, from `box` (its places in c).
+bool Renderer::Impl::drawSunMap(const OwnGround& g, const sun_shadows::Box& box, Constants& c) {
+    StageSetup st;
+    st.addressU = st.addressV = d3d7::TADDRESS_WRAP;
+    st.magFilter = d3d7::TFG_LINEAR;
+    st.minFilter = d3d7::TFN_LINEAR;
+    st.mipFilter = d3d7::TFP_LINEAR;
+    const int side = sun_shadows::kTexels;
+    sunMapOf = 0;
+    ++sunMapDrawn;
+    flushDraws();
+    transition(sunMap, sunMapState, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+    const D3D12_CPU_DESCRIPTOR_HANDLE dsv = dsvHandle(kDsvSun);
+    list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+    list->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
+    const D3D12_VIEWPORT vp{0.0f, 0.0f, float(side), float(side), 0.0f, 1.0f};
+    const D3D12_RECT all{0, 0, side, side};
+    const D3D12_VERTEX_BUFFER_VIEW vb{sunVertices->GetGPUVirtualAddress(), UINT(sunVertexBytes), kSunStride};
+    const D3D12_INDEX_BUFFER_VIEW ib{sunIndices->GetGPUVirtualAddress(), UINT(sunIndexBytes), DXGI_FORMAT_R32_UINT};
+    const auto lit = textures.find(ownState.atlas);  // a picture for a run without one (read by none)
+    size_t draws = 0, holed = 0, missing = 0;
+    boundPipeline = nullptr;
+    for (const SunRun& run : sunRuns) {
+        if (run.filler && ownState.fillerLeftOut) continue;  // 3.0.27-beta.24: as the picture has it
+        UINT srv = kNoSrv;
+        bool holes = false;
+        if (run.texture >= 0 && size_t(run.texture) < ownState.modelIds.size()) {
+            const auto tex = textures.find(ownState.modelIds[size_t(run.texture)]);
+            if (tex != textures.end() && tex->second.resource) {
+                transition(tex->second.resource, tex->second.state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+                srv = tex->second.srv;
+                holes = true;
+            } else {
+                ++missing;  // its picture not there now: whole, and the map drawn anew the next time
+            }
+        }
+        if (srv == kNoSrv) {
+            if (lit == textures.end() || !lit->second.resource) {
+                ++missing;
+                continue;
+            }
+            transition(lit->second.resource, lit->second.state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            srv = lit->second.srv;
+        }
+        if (!makeRoom(st, st, 0, 2)) return false;
+        const float footprint = holes ? 1.0f : 0.0f;
+        // 3.0.27-beta.74: the state once - and again where makeRoom began another list (begin() leaves no pipeline)
+        const bool anew = boundPipeline != sunCasterPso;
+        if (anew) {
+            list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
+            list->SetGraphicsRootSignature(root);
+            list->SetPipelineState(sunCasterPso);
+            list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            list->IASetVertexBuffers(0, 1, &vb);
+            list->IASetIndexBuffer(&ib);
+            list->RSSetViewports(1, &vp);
+            list->RSSetScissorRects(1, &all);
+            list->SetGraphicsRootDescriptorTable(kRootSamplers, samplerTable(st, st, 0));
+            boundPipeline = sunCasterPso;
+        }
+        if (anew || c.footprint != footprint) {
+            c.footprint = footprint;
+            list->SetGraphicsRoot32BitConstants(kRootConstants, kConstantCount, &c, 0);
+        }
+        list->SetGraphicsRootDescriptorTable(kRootTextures, textureTable(srv, srv));
+        list->DrawIndexedInstanced(run.count, 1, run.first, 0, 0);
+        ++draws;
+        holed += holes ? 1 : 0;
+    }
+    transition(sunMap, sunMapState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    boundPipeline = nullptr;  // the next draws bind everything again
+    boundTextures = boundSamplers = ~0ull;
+    pass = kPassNone;
+    if (!missing) sunMapOf = sunCastersOf, sunMapFiller = ownState.fillerLeftOut, sunMapBox = box;
+    if (sunShadowsLogged != g.map) {
+        sunShadowsLogged = g.map;
+        LOG_INFO("sun shadows: on %s - a map of %dx%d over %.0f units round the eye (%.2f a texel), %zu draws of the "
+                 "casters (%zu with their pictures' holes), the way to the sun %.2f %.2f %.2f, the shade %.2f; the "
+                 "ground's painted shadows out of its light, %s ([view3d] shadows, a trial)",
+                 g.map.c_str(), side, side, double(2.0f * box.half), double(2.0f * box.half / float(side)), draws,
+                 holed, double(box.toSun[0]), double(box.toSun[1]), double(box.toSun[2]), double(g.shade),
+                 sunTopsUp ? "painted on again where its slopes and the far side of the box have them" : "whole");
+    }
+    return true;
+}
+
 // The map of depths from the sun's side, then the shadows over the picture (sun_shadow_ps, multiplied in).
 bool Renderer::Impl::applySunShadows() {
     sunShadowsDone = true;
@@ -247,6 +333,7 @@ bool Renderer::Impl::applySunShadows() {
             return true;
         }
         nameResource(sunMap, "sun shadows' map");
+        sunMapOf = 0;
         sunMapState = D3D12_RESOURCE_STATE_DEPTH_WRITE;
         D3D12_SHADER_RESOURCE_VIEW_DESC sv{};
         sv.Format = DXGI_FORMAT_R32_FLOAT;
@@ -268,8 +355,10 @@ bool Renderer::Impl::applySunShadows() {
         ahead[k] = viewToWorld[6 + k] * sign[k];
     }
     sun_shadows::focusOf(eye, ahead, sun_shadows::kHalf, focus);
-    const sun_shadows::Box box =
-        sun_shadows::boxAt(focus, g->toLight, sun_shadows::kHalf, sun_shadows::kDepth, side);
+    const sun_shadows::Box box = sun_shadows::boxAt(focus, g->toLight, sun_shadows::kHalf, sun_shadows::kDepth, side,
+                                                    sun_shadows::kBoxStep);
+    float aside[2];
+    sun_shadows::asideOf(box, focus, aside);
     Constants c{};
     for (int k = 0; k < 3; ++k) {
         c.sourceRect[k] = box.right[k];
@@ -279,62 +368,10 @@ bool Renderer::Impl::applySunShadows() {
     }
     c.sourceRect[3] = box.half;
     c.sourceClamp[3] = box.depth;
-    // the map of depths
-    StageSetup st;
-    st.addressU = st.addressV = d3d7::TADDRESS_WRAP;
-    st.magFilter = d3d7::TFG_LINEAR;
-    st.minFilter = d3d7::TFN_LINEAR;
-    st.mipFilter = d3d7::TFP_LINEAR;
-    flushDraws();
-    transition(sunMap, sunMapState, D3D12_RESOURCE_STATE_DEPTH_WRITE);
-    const D3D12_CPU_DESCRIPTOR_HANDLE dsv = dsvHandle(kDsvSun);
-    list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
-    list->ClearDepthStencilView(dsv, D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
-    const D3D12_VIEWPORT vp{0.0f, 0.0f, float(side), float(side), 0.0f, 1.0f};
-    const D3D12_RECT all{0, 0, side, side};
-    const D3D12_VERTEX_BUFFER_VIEW vb{sunVertices->GetGPUVirtualAddress(), UINT(sunVertexBytes), kSunStride};
-    const D3D12_INDEX_BUFFER_VIEW ib{sunIndices->GetGPUVirtualAddress(), UINT(sunIndexBytes), DXGI_FORMAT_R32_UINT};
-    const auto lit = textures.find(ownState.atlas);  // a picture for a run without one (read by none)
-    size_t draws = 0, holed = 0;
-    for (const SunRun& run : sunRuns) {
-        if (run.filler && ownState.fillerLeftOut) continue;  // 3.0.27-beta.24: as the picture has it
-        UINT srv = kNoSrv;
-        bool holes = false;
-        if (run.texture >= 0 && size_t(run.texture) < ownState.modelIds.size()) {
-            const auto tex = textures.find(ownState.modelIds[size_t(run.texture)]);
-            if (tex != textures.end() && tex->second.resource) {
-                transition(tex->second.resource, tex->second.state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-                srv = tex->second.srv;
-                holes = true;
-            }
-        }
-        if (srv == kNoSrv) {
-            if (lit == textures.end() || !lit->second.resource) continue;
-            transition(lit->second.resource, lit->second.state, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-            srv = lit->second.srv;
-        }
-        if (!makeRoom(st, st, 0, 2)) return false;
-        // the state again after makeRoom: it may have begun another part of the ring
-        list->OMSetRenderTargets(0, nullptr, FALSE, &dsv);
-        list->SetGraphicsRootSignature(root);
-        list->SetPipelineState(sunCasterPso);
-        list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        list->IASetVertexBuffers(0, 1, &vb);
-        list->IASetIndexBuffer(&ib);
-        list->RSSetViewports(1, &vp);
-        list->RSSetScissorRects(1, &all);
-        c.footprint = holes ? 1.0f : 0.0f;
-        list->SetGraphicsRoot32BitConstants(kRootConstants, kConstantCount, &c, 0);
-        list->SetGraphicsRootDescriptorTable(kRootTextures, textureTable(srv, srv));
-        list->SetGraphicsRootDescriptorTable(kRootSamplers, samplerTable(st, st, 0));
-        list->DrawIndexedInstanced(run.count, 1, run.first, 0, 0);
-        ++draws;
-        holed += holes ? 1 : 0;
-    }
-    transition(sunMap, sunMapState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-    boundPipeline = nullptr;  // the next draws bind everything again
-    boundTextures = boundSamplers = ~0ull;
-    pass = kPassNone;
+    // the map of depths: as it was drawn while the casters and the box are (3.0.27-beta.74, F179)
+    const bool holds = sunMapOf && sunMapOf == sunCastersOf && sunMapFiller == ownState.fillerLeftOut &&
+                       sun_shadows::sameBox(sunMapBox, box);
+    if (!holds && !drawSunMap(*g, box, c)) return false;
     // the shadows over the picture
     if (!copySceneDepth()) return false;
     const int w = sceneWidth, h = sceneHeight;
@@ -356,16 +393,8 @@ bool Renderer::Impl::applySunShadows() {
     for (int k = 0; k < 3; ++k) c.hole[k] = sign[k];
     c.hole[3] = farBend.from;  // 3.0.27-beta.60 (F147): the land as it lies, before its bend
     c.hole[4] = farBend.k;
+    c.hole[5] = aside[0], c.hole[6] = aside[1];  // 3.0.27-beta.74: their ends by the eye's own place, not the box's
     c.hole[7] = sunTopsUp ? 1.0f / g->zoom : 0.0f;  // the map's own tops told (t0); 0: each facet by its own way
-    if (sunShadowsLogged != g->map) {
-        sunShadowsLogged = g->map;
-        LOG_INFO("sun shadows: on %s - a map of %dx%d over %.0f units round the eye (%.2f a texel), %zu draws of the "
-                 "casters (%zu with their pictures' holes), the way to the sun %.2f %.2f %.2f, the shade %.2f; the "
-                 "ground's painted shadows out of its light, %s ([view3d] shadows, a trial)",
-                 g->map.c_str(), side, side, double(2.0f * box.half), double(2.0f * box.half / float(side)), draws,
-                 holed, double(box.toSun[0]), double(box.toSun[1]), double(box.toSun[2]), double(g->shade),
-                 sunTopsUp ? "painted on again where its slopes and the far side of the box have them" : "whole");
-    }
     return worldPass(over, w, h, c, sunTopsUp ? sunTopsSrv : sunMapSrv, true, sunMapSrv);
 }
 

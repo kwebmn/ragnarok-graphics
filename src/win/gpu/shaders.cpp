@@ -5629,7 +5629,9 @@ float4 sun_shadow_ps(PresentOut i) : SV_Target {
     if (raw >= 0.99999) discard;  // nothing drawn there
     float3 here = sunFileAt(wp);
     float3 place = sunPlace(here);
-    float2 fromEdge = min(place.xy, 1.0 - place.xy);
+    // 3.0.27-beta.74 (core insideOf): their ends by the eye's own place (holeUy, holeUz: off the box's middle), half a
+    // step of the box - 16 texels - within its own
+    float2 about = place.xy - float2(holeUy, holeUz), fromEdge = min(about, 1.0 - about) - 16.0 / uiPixels.w;
     float inside = smoothstep(0.0, 0.06, min(fromEdge.x, fromEdge.y));
     if (place.z <= 0.0 || place.z >= 1.0) inside = 0.0;
     if (inside <= 0.0 && holeF <= 0.0) discard;

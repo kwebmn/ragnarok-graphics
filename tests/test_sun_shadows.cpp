@@ -85,6 +85,94 @@ TEST(sun_shadows_the_box_moves_by_whole_texels) {
     CHECK(std::fabs(dot3(d, off.right)) <= texel && std::fabs(dot3(d, off.up)) <= texel);
 }
 
+// 3.0.27-beta.74 (F179; prontera with the maps round it, TestHD 26.12): 342 draws of the casters a picture, 1.5 ms of
+// the renderer's thread, for houses and trees that never move
+TEST(sun_shadows_the_box_stays_while_the_eye_is_about_there) {
+    const float toSun[3] = {0.5f, -0.7071f, 0.5f};
+    const int side = sun_shadows::kTexels, step = sun_shadows::kBoxStep;
+    const float texel = 2.0f * sun_shadows::kHalf / float(side), far = texel * float(step);
+    CHECK(step >= 8 && far <= 20.0f);
+    const auto at = [&](float x, float y, float z) {
+        const float focus[3] = {x, y, z};
+        return sun_shadows::boxAt(focus, toSun, sun_shadows::kHalf, sun_shadows::kDepth, side, step);
+    };
+    // a walk of 200 units by a tenth of one: the box is another a few times, and the same bit for bit in between
+    int moved = 0;
+    sun_shadows::Box was = at(100.0f, -20.0f, 300.0f);
+    CHECK(sun_shadows::sameBox(was, was));
+    for (int k = 1; k <= 2000; ++k) {
+        const float focus[3] = {100.0f + 0.1f * float(k), -20.0f - 0.01f * float(k), 300.0f};
+        const sun_shadows::Box b = at(focus[0], focus[1], focus[2]);
+        moved += sun_shadows::sameBox(was, b) ? 0 : 1;
+        was = b;
+        // on the texels as ever, a whole number of steps along each of the light's axes
+        for (const float* axis : {b.right, b.up, b.toSun}) {
+            const float steps = dot3(b.middle, axis) / far;
+            CHECK(std::fabs(steps - std::round(steps)) < 1e-2f);
+        }
+        // the focus within half a step of the middle, told as its place in the map
+        float aside[2];
+        sun_shadows::asideOf(b, focus, aside);
+        CHECK(std::fabs(aside[0]) <= 0.5001f * float(step) / float(side));
+        CHECK(std::fabs(aside[1]) <= 0.5001f * float(step) / float(side));
+        float place[3];
+        sun_shadows::placeIn(b, focus, place);
+        CHECK(std::fabs(place[0] - 0.5f - aside[0]) < 1e-5f && std::fabs(place[1] - 0.5f - aside[1]) < 1e-5f);
+        CHECK(std::fabs(place[2] - 0.5f) < 0.005f);  // as deep under as over it
+    }
+    CHECK(moved >= 15 && moved <= 60);
+    // back where it was: the same box again, not one worked out from another focus to the last bit
+    CHECK(sun_shadows::sameBox(at(100.0f, -20.0f, 300.0f), at(100.03f, -20.01f, 299.98f)));
+    // another height, another sun: another box
+    CHECK(!sun_shadows::sameBox(at(100.0f, -20.0f, 300.0f), at(100.0f, -60.0f, 300.0f)));
+    const float focus[3] = {100.0f, -20.0f, 300.0f}, noon[3] = {0.0f, -1.0f, 0.0f};
+    CHECK(!sun_shadows::sameBox(at(100.0f, -20.0f, 300.0f),
+                                sun_shadows::boxAt(focus, noon, sun_shadows::kHalf, sun_shadows::kDepth, side, step)));
+    const float none[3] = {0.0f, 0.0f, 0.0f};  // the same middle: by the sun, the size and the depth alone
+    const sun_shadows::Box here = at(0.0f, 0.0f, 0.0f);
+    CHECK(sun_shadows::sameBox(here, at(0.1f, 0.1f, 0.1f)));
+    CHECK(!sun_shadows::sameBox(here, sun_shadows::boxAt(none, noon, here.half, here.depth, side, step)));
+    CHECK(!sun_shadows::sameBox(here, sun_shadows::boxAt(none, toSun, 300.0f, here.depth, side, step)));
+    CHECK(!sun_shadows::sameBox(here, sun_shadows::boxAt(none, toSun, here.half, 1000.0f, side, step)));
+}
+
+TEST(sun_shadows_their_end_goes_on_with_the_eye) {
+    // where they are eased out round the eye: by its own place, not by the box's steps, and never past what is drawn
+    const float toSun[3] = {0.5f, -0.7071f, 0.5f};
+    const int side = sun_shadows::kTexels;
+    const float spot[3] = {550.0f, -20.0f, 300.0f};
+    float before = -1.0f, most = 0.0f, least = 1.0f;
+    for (int k = 0; k <= 800; ++k) {
+        const float focus[3] = {60.0f + 0.2f * float(k), -20.0f, 300.0f};
+        const sun_shadows::Box b = sun_shadows::boxAt(focus, toSun, sun_shadows::kHalf, sun_shadows::kDepth, side,
+                                                      sun_shadows::kBoxStep);
+        float place[3], aside[2];
+        sun_shadows::placeIn(b, spot, place);
+        sun_shadows::asideOf(b, focus, aside);
+        const float inside = sun_shadows::insideOf(place, aside);
+        if (before >= 0.0f) CHECK(std::fabs(inside - before) < 0.012f);  // 0.2 units of 38 to ease over
+        before = inside, most = std::max(most, inside), least = std::min(least, inside);
+        if (inside > 0.0f)
+            CHECK(place[0] > 0.0f && place[0] < 1.0f && place[1] > 0.0f && place[1] < 1.0f);
+    }
+    CHECK(least == 0.0f && most > 0.99f);
+    const float middle[3] = {0.5f, 0.5f, 0.5f}, none[2] = {0.0f, 0.0f};
+    CHECK(sun_shadows::insideOf(middle, none) == 1.0f);
+    const float quarter[3] = {0.5f, 1.0f - 0.0078125f - 0.25f * sun_shadows::kEase, 0.5f};  // eased as the shader's
+    CHECK(std::fabs(sun_shadows::insideOf(quarter, none) - 0.15625f) < 1e-3f);
+    // the focus at the farthest from the middle: nothing at the map's very edge, on either side
+    const float off = 0.5f * float(sun_shadows::kBoxStep) / float(side);
+    for (int axis = 0; axis < 2; ++axis)
+        for (const float way : {-1.0f, 1.0f}) {
+            float edge[3] = {0.5f, 0.5f, 0.5f}, aside[2] = {0.0f, 0.0f};
+            edge[axis] = 0.5f + 0.5f * way, aside[axis] = off * way;
+            CHECK(sun_shadows::insideOf(edge, aside) == 0.0f);
+        }
+    // deeper than the box and over it: no shadow told
+    const float under[3] = {0.5f, 0.5f, 1.0f}, over[3] = {0.5f, 0.5f, 0.0f};
+    CHECK(sun_shadows::insideOf(under, none) == 0.0f && sun_shadows::insideOf(over, none) == 0.0f);
+}
+
 TEST(sun_shadows_the_box_ahead_of_the_eye) {
     const float eye[3] = {10.0f, -30.0f, 20.0f}, forward[3] = {0.6f, 0.3f, 0.7416f};
     float focus[3];

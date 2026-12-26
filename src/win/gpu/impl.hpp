@@ -723,6 +723,13 @@ struct Renderer::Impl {
     bool ensureSunCasters(const OwnGround& g);
     bool sunShadowsDue() const { return sunlessDrawn && !sunShadowsDone; }
     bool applySunShadows();  // once a picture, after the own ground, before the blended draws; false: lost
+    // 3.0.27-beta.74 (F179): what sunMap holds - the casters of which own ground (its serial; 0: none, or not all of
+    // them), the makers' filler left out or not, from which box - drawn anew when one of them is another
+    uint32_t sunMapOf = 0;
+    bool sunMapFiller = false;
+    sun_shadows::Box sunMapBox;
+    uint32_t sunMapDrawn = 0;  // the pictures of the minute it was drawn anew in (the own ground's line)
+    bool drawSunMap(const OwnGround& g, const sun_shadows::Box& box, Constants& c);
     // 3.0.20-beta.48: the sky laid where nothing is drawn before the world's blended draws (they stay over it), the
     // haze over what is drawn at the world's end as before
     ID3DBlob* sky3dHazePs = nullptr;
