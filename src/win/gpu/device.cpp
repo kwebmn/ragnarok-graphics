@@ -169,8 +169,7 @@ bool Renderer::Impl::begin() {
     waitSlot(s);
     if (!s.garbage.empty()) {
         const LoadNote gone(mapLoad, loadparts::Note::LetGo, s.garbage.size());
-        for (IUnknown* g : s.garbage) g->Release();
-        s.garbage.clear();
+        letGo.give(s.garbage);
     }
     s.used = 0;
     ringSrv = 0;  // this list's part of the descriptor ring is free: the slot's previous list has finished
@@ -203,6 +202,11 @@ bool Renderer::Impl::begin() {
     ++listSerial;
     profileMark("(a list's first work)");
     return true;
+}
+
+void Renderer::Impl::letGoTold(size_t count, double ms) {  // on that thread
+    LOG_INFO("the card's memory: %zu things no one uses any more let go in %.0f ms, by a thread of their own", count,
+             ms);
 }
 
 void Renderer::Impl::submit() {
@@ -2000,6 +2004,7 @@ bool Renderer::Impl::ensureSwapChain(HWND hwnd, UINT w, UINT h, bool wantTearing
 
 void Renderer::Impl::destroy() {
     if (device && fence) waitIdle();
+    letGo.finish();  // 3.0.27-beta.73
     stopVariants();  // 3.0.5-beta.3: its thread makes pipelines on the device
     delete ai;  // its last results go into the texture pack
     ai = nullptr;
