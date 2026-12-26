@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.82 — what's new · 2026-12-26
+
+- Windows stand by their own size: the command list (Alt+Y), the chat macros (Alt+M), a new chat room (Alt+C), opening a shop and another player's shop are in the middle of the screen. They used to stand to the right of it.
+- The cards of your own shop and of the pet are on the screen whole. Their right side could go past its edge, and the cross with it.
+- A window in the middle pulled by its bottom right corner grows after the pointer, its left top corner in place. The settings used to grow both ways, and since the last beta the talk with an NPC too.
+- The eye by the password in the login window works with the mouse buttons swapped in Windows: the letters are shown for as long as you hold it, they used to go out at once.
+
 # uaRO Graphics 3.0.27-beta.81 — what's new · 2026-12-26
 
 - Windows open at their place at once. At every change of map the «Please wait» card stood too high for one frame and then jumped down. The requests for a number or a text, the choice of a thing, the tip of the day, the server select, the new character's window and «Settings» did the same.
