@@ -23,6 +23,7 @@
 #include "core/minimap_proto.hpp"
 #include "core/read_tally.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/paths.hpp"
 #include "win/safe_read.hpp"
 
@@ -165,15 +166,20 @@ void freeBuilding(uint32_t mode, const char* why) {
              readMap(mode).c_str(), why, shown);
 }
 
+// 3.0.27-beta.75 (F180; the renderer's log of 26.12: in the first loading picture of three maps of seven the weather,
+// the 3D weather and the first star of the new map made, 78-136 ms of its thread): none while the game's map start
+// runs - it holds the old map's still, or what its memory was left with, and no picture of it has a world
+bool gameCameraObject(uint32_t& cview) {
+    const uint32_t mode = mapStarting() ? 0 : gameMode();
+    return mode && read(mode + camera::kModeView, &cview, 4);
+}
+
 }  // namespace
 
 bool readGameCamera(float view[12]) {
     const Asked asked(__builtin_return_address(0));
     uint32_t cview = 0;
-    const uint32_t mode = gameMode();
-    if (!mode || !read(mode + camera::kModeView, &cview, 4) || !read(cview + camera::kViewMatrix, view, 12 * 4))
-        return false;
-    return camera::plausibleView(view);
+    return gameCameraObject(cview) && read(cview + camera::kViewMatrix, view, 12 * 4) && camera::plausibleView(view);
 }
 
 bool readCameraTargetDepth(float& z) {
@@ -181,8 +187,7 @@ bool readCameraTargetDepth(float& z) {
     uint32_t cview = 0;
     float view[12];
     float at[3];
-    const uint32_t mode = gameMode();
-    if (!mode || !read(mode + camera::kModeView, &cview, 4) || !read(cview + camera::kViewMatrix, view, sizeof view) ||
+    if (!gameCameraObject(cview) || !read(cview + camera::kViewMatrix, view, sizeof view) ||
         !read(cview + camera::kViewAt, at, sizeof at) || !camera::plausibleView(view))
         return false;
     z = camera::viewZ(view, at);
@@ -202,8 +207,7 @@ bool readCameraDistance(float& distance) {
 bool readCameraAndTarget(float view[12], float at[3]) {
     const Asked asked(__builtin_return_address(0));
     uint32_t cview = 0;
-    const uint32_t mode = gameMode();
-    return mode && read(mode + camera::kModeView, &cview, 4) && read(cview + camera::kViewMatrix, view, 12 * 4) &&
+    return gameCameraObject(cview) && read(cview + camera::kViewMatrix, view, 12 * 4) &&
            read(cview + camera::kViewAt, at, 12) && camera::plausibleView(view);
 }
 

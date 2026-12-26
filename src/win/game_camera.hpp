@@ -14,7 +14,8 @@ namespace uagfx::win {
 
 // Part 3 (DLSS): the view matrix of the frame being drawn, read from uaRO.exe's memory (core/game_camera.hpp). False
 // when the exe is not the build those addresses belong to, when the game shows no world (the login, the character
-// list) or when the matrix is no camera's; reading never crashes the game.
+// list), while its map start runs (3.0.27-beta.75: the old map's then, win/map_start) or when the matrix is no
+// camera's; reading never crashes the game.
 bool readGameCamera(float view[12]);
 // 1.4.2: the view-space depth of the point the camera looks at - the character; false outside the game.
 bool readCameraTargetDepth(float& z);
