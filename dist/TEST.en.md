@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.27-beta.85 — what's new · 2026-12-27
+
+- Whisper windows and chat rooms keep the whole talk: the mouse wheel or the bar on the right reads it back, as far as the game itself remembers it (240 rows). New lines do not move what you are reading: a mark in the corner counts them and leads to the end. Only the last eight rows of a whisper and fourteen of a room used to be seen, and each broke off in the middle of the window.
+- Those windows can be read: the other's words are light, your own green, who came into a room and who left in colours of their own. The game picks its colours for white windows, and on our dark ones they were almost black.
+- Blue words of NPCs and the coloured words of item descriptions follow the same rule: lighter till they are easy to read, the colour itself kept.
+- The friends' window (Alt+H) has its «Settings» again: whether a stranger's or a friend's whisper opens a window, and the sound. The button was lost in 3.0.18.
+- Of several whisper windows the one you click comes to the front; pulled by its corner, it opens in that size from then on.
+- Small things: the bar «Windows» changes its words together with the language of the interface; the cursor in the middle of a word stands between two letters, not over one of them.
+
 # uaRO Graphics 3.0.27-beta.84 — what's new · 2026-12-26
 
 - What you type stays in sight: in a whisper window, a chat room, an answer to an NPC, the guild's notice, the login window and the on-screen keyboard you see the end of a long line and the cursor, and the letters keep their size. The line used to run out past the field or shrink.
