@@ -132,6 +132,10 @@ public:
     uint32_t drawRoom(DrawCmd cmd, uint32_t vertexCount, uint32_t indexCount);
     uint8_t* vertexData() { return vertices_.data(); }
     uint16_t* indexData() { return indices_.data(); }
+    // 3.0.27-beta.74: every draw's first picture `texture` from now on (a record kept and drawn again)
+    void retexture(uint32_t texture) {
+        for (DrawCmd& d : draws_) d.texture[0] = texture;
+    }
     // own (2.5.23): for slots[i] the frame in its own colours (the cell's size), or none (empty)
     void upload(uint32_t texture, uint32_t level, const Rect& rect, const uint32_t* argb,
                 const std::vector<SpriteCell>& slots = {}, PixelFormat fullFrom = PixelFormat::Unknown,
