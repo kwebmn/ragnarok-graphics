@@ -3353,6 +3353,7 @@ void Renderer::execute(const FrameRecord& record) {
     // out from the record's first upload: draw() did it after a list began anew alone (makeRoom's ring of descriptors
     // full), the ground's draws before it drawn whole; each record's own (a frame cut by a full record: anew)
     m.bandMade = false;
+    m.groundOf = nullptr;  // 3.0.27-beta.74
     m.dropBand(record);
     if (m.pick.looking() && m.ai) {  // 2.3: the AI textures under the cursor, the one on top first (2.3.1: all of them)
         std::vector<uint32_t> opaque, blended;

@@ -366,6 +366,7 @@ void Renderer::Impl::takeOwnGround(const OwnGround& g) {
     o.shading.setFile(g.cornersGame, g.cornersLand);
     o.topsTold = false;
     o.notesSeenAt = 0;  // 3.0.24-beta.77: all of its cells noted till its corners are seen
+    for (OwnState::NotesOf& of : o.notesOf) of.done.forget();  // 3.0.27-beta.74: the new corners know none of them
     o.wallCheck.reset(g.width, g.height, g.zoom);  // 3.0.7-beta.3
     o.wallApartDraw.clear();
     o.wallsTold = false;
@@ -688,6 +689,45 @@ void ownCellOf(const own_ground::Tl2* v, uint32_t count, const DrawCmd& d, const
 
 }  // namespace
 
+// 3.0.27-beta.74 (F179: 1.3 ms of the renderer's thread a picture in the game's ground faces, the character standing
+// still): this record's as a number (core/bytes_mark, on the frame's threads) with the place they are seen from - the
+// last record's number again: the same faces at the same places, and what was found in them holds. 0: the camera moved
+// since the last record (not looked at then: nothing of the last one's fits)
+uint64_t Renderer::Impl::groundMarkOf(const FrameRecord& rec) {
+    if (groundOf == &rec) return groundMark;
+    groundOf = &rec;
+    const OwnGround* g = mapWorld.ownGround();
+    const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
+    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const float seen[] = {p.f0, p.f1, p.cx, p.cy, float(axes.x), float(axes.y), float(axes.z)};
+    const uint64_t from = bytesMark(seen, sizeof seen, bytesMark(viewToWorld, sizeof viewToWorld, g ? g->serial : 0));
+    const bool stands = from == groundFrom;
+    groundFrom = from;
+    groundMark = 0;
+    if (!stands) return 0;
+    const std::vector<uint8_t>& vb = rec.vertexBytes();
+    constexpr size_t kPiece = 65536;
+    uint64_t mark = from;
+    groundPieces.clear();
+    for (const DrawCmd& d : rec.draws()) {
+        if (d.fvf != d3d7::FVF_TL2) continue;
+        const DrawSetup& s = rec.states()[d.state];
+        const size_t bytes = size_t(d.vertexCount) * sizeof(own_ground::Tl2);
+        if (s.ui || !s.zWrite || d.vertexOffset + bytes > vb.size()) continue;
+        const uint32_t shape[3] = {uint32_t(d.vertexOffset), d.vertexCount, d.indexCount};
+        mark = bytesMark(shape, sizeof shape, mark);
+        for (size_t at = 0; at < bytes; at += kPiece)
+            groundPieces.push_back(GroundPiece{d.vertexOffset + at, std::min(kPiece, bytes - at), 0});
+    }
+    parallelChunks(groundPieces.size(), [&](size_t k) {
+        GroundPiece& piece = groundPieces[k];
+        piece.mark = bytesMark(vb.data() + piece.at, piece.bytes);
+    });
+    for (const GroundPiece& piece : groundPieces) mark = bytesMark(&piece.mark, sizeof piece.mark, mark);
+    groundMark = mark ? mark : 1;
+    return groundMark;
+}
+
 // 3.0.20-beta.38: the frame's ground draws noted so far - their cells worked out in parts on the frame's threads, then
 // in their order into the shading (the corners' colours, the fog) and the walls' check, as one by one before.
 // outer: the part whose span it is in (its time taken out of it)
@@ -707,6 +747,15 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     const size_t n = o.notes.size(), chunks = std::min<size_t>(n, 64);
     if (o.noteParts.size() < chunks) o.noteParts.resize(chunks);
+    // 3.0.27-beta.74: the same faces noted four times over, each quarter of them once: their fog alone, as it was (the
+    // picture's first notes and those after the own ground was drawn apart)
+    OwnState::NotesOf& of = o.notesOf[std::min(o.notesFlushes++, 1u)];
+    if (of.done.after(4, groundMarkOf(rec), n)) {
+        for (const own_ground::FogSums& sums : of.fog) o.shading.fogOf(sums);
+        o.notes.clear();
+        ++o.notesKept;
+        return;
+    }
     if (!o.notesTurnMoved) {  // 3.0.24-beta.77: the picture's first notes - the next quarter's turn, or all of them
         o.notesTurnMoved = true;
         ++o.notesTurn;
@@ -739,9 +788,11 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
             }
         }
     });
+    of.fog.clear();
     for (size_t k = 0; k < chunks; ++k) {
         const OwnNotePart& part = o.noteParts[k];
         o.shading.fogOf(part.fog);
+        of.fog.push_back(part.fog);
         for (const OwnNotePart::Wall& w : part.walls) noteOwnWall(rec, w);
         for (const OwnNotePart::Corner& c : part.corners)
             c.filler ? o.shading.noteFiller(c.x, c.z, c.diffuse, c.first)
@@ -760,10 +811,17 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
 void Renderer::Impl::findBand(const FrameRecord& rec) {
     if (bandMade) return;
     bandMade = true;
-    bandFaces.clear();
+    const uint64_t lastOf = bandOf;
+    bandOf = 0;
     const OwnGround* g = mapWorld.ownGround();
-    if (!g || g->bandCells.empty() || !viewToWorldValid || !nearRingDrawn()) return;  // .27-beta.16: its view's
+    if (!g || g->bandCells.empty() || !viewToWorldValid || !nearRingDrawn()) {  // .27-beta.16: its view's
+        bandFaces.clear();
+        return;
+    }
     CpuTime t(cpuPartTicks[kCpuOwnGroundNotes]);
+    bandOf = groundMarkOf(rec);  // 3.0.27-beta.74: the last ones found in the same faces hold
+    if (bandOf && bandOf == lastOf) return;
+    bandFaces.clear();
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const std::vector<DrawCmd>& draws = rec.draws();
@@ -1683,14 +1741,17 @@ bool Renderer::Impl::drawOwnGround() {
                  "%u, the ground's colours %u, their mean %u, the hills' light %u, the fog %u, the state %u, the "
                  "models' colours %u, the rest %u; now the corners' mean #%08X, the fog %u-%u, stage ops %u/%u; the "
                  "slowest made in %.2f ms (%u chunks given their colours anew in it, %u at most in a picture); from "
-                 "the card in %u of the pictures, %.1f draws a picture (%.1f of them the far models')",
+                 "the card in %u of the pictures, %.1f draws a picture (%.1f of them the far models'); the real "
+                 "shadows' map drawn anew in %u, the own water's triangles made anew in %u, the game's ground noted "
+                 "as before in %u",
                  g->map.c_str(), o.minuteFrames, 100.0 * double(o.minuteReused) / double(o.minuteFrames), o.anew[0],
                  o.anew[1], o.anew[2], o.anew[3], o.anew[4], o.anew[5], o.anew[6], o.anew[7], o.shading.meanColour(),
                  o.shading.specularAt(100.0f) >> 24, o.shading.specularAt(1000.0f) >> 24, o.like.stage[0].colorOp,
                  o.like.stage[1].colorOp, o.minuteSlowest, o.minuteSlowestRecoloured, o.minuteMostRecoloured,
                  groundCardFrames, groundCardFrames ? double(groundCardDraws) / double(groundCardFrames) : 0.0,
-                 groundCardFrames ? double(modelsCardDraws) / double(groundCardFrames) : 0.0);
-        groundCardFrames = groundCardDraws = modelsCardDraws = 0;
+                 groundCardFrames ? double(modelsCardDraws) / double(groundCardFrames) : 0.0, sunMapDrawn,
+                 o.waterAnew, o.notesKept);
+        groundCardFrames = groundCardDraws = modelsCardDraws = sunMapDrawn = o.waterAnew = o.notesKept = 0;
         o.minuteFrames = o.minuteReused = 0;
         o.minuteSlowest = 0;
         o.minuteSlowestRecoloured = o.minuteMostRecoloured = 0;
