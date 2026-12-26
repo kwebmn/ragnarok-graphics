@@ -36,7 +36,8 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/server_card.cpp src/win/server_probe.cpp src/win/setting_edit.cpp src/win/several_windows.cpp
         src/win/shop_window.cpp src/win/site_*.cpp src/win/skill_window.cpp src/win/social_card.cpp
         src/win/start_screen.cpp src/win/stat_window.cpp src/win/storage_window.cpp src/win/system_probe.cpp
-        src/win/text_window.cpp src/win/tip_window.cpp src/win/trade_window.cpp src/win/uaui_showcase.cpp
+        src/win/talk_rows.cpp src/win/text_window.cpp src/win/tip_window.cpp src/win/trade_window.cpp
+        src/win/uaui_showcase.cpp
         src/win/user_files.cpp src/win/vend_setup.cpp src/win/vend_shop.cpp src/win/whisper_setup.cpp
         src/win/whisper_window.cpp
         src/core/accounts.cpp src/core/answer_card.cpp src/core/ask_card.cpp src/core/card_names.cpp
@@ -44,8 +45,9 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/core/chatroom_card.cpp src/core/client_patch.cpp src/core/command_card.cpp src/core/computer.cpp
         src/core/config.cpp src/core/console_box.cpp src/core/console_pins.cpp src/core/console_tiles.cpp
         src/core/death_recap.cpp src/core/emote_card.cpp src/core/equip_sets.cpp src/core/equip_window.cpp
-        src/core/first_game.cpp src/core/gear_compare.cpp src/core/graphics_test.cpp src/core/guild_card.cpp
-        src/core/guild_tabs.cpp src/core/homun_ai.cpp src/core/homun_card.cpp src/core/hud_layout_panel.cpp
+        src/core/first_game.cpp src/core/game_colours.cpp src/core/gear_compare.cpp src/core/graphics_test.cpp
+        src/core/guild_card.cpp src/core/guild_tabs.cpp src/core/homun_ai.cpp src/core/homun_card.cpp
+        src/core/hud_layout_panel.cpp
         src/core/info_card.cpp src/core/ini_upgrade.cpp src/core/install_ping.cpp src/core/item_elements.cpp
         src/core/item_elements_data.cpp src/core/item_pick.cpp src/core/item_window.cpp src/core/launcher.cpp
         src/core/layout_migration.cpp src/core/log_files.cpp src/core/login_*.cpp src/core/macro_card.cpp
@@ -62,9 +64,10 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/core/skill_window.cpp src/core/social_card.cpp src/core/start_failures.cpp src/core/start_screen.cpp
         src/core/stash_book.cpp src/core/stat_math.cpp src/core/stat_window.cpp src/core/studio_link.cpp
         src/core/studio_state.cpp src/core/studio_status.cpp src/core/switch_card.cpp src/core/text_field.cpp
-        src/core/tip_card.cpp src/core/tip_texts.cpp src/core/trade_window.cpp src/core/update_check.cpp
+        src/core/talk.cpp src/core/tip_card.cpp src/core/tip_texts.cpp src/core/trade_window.cpp
+        src/core/update_check.cpp
         src/core/usage.cpp src/core/vend_setup.cpp src/core/vend_shop.cpp src/core/version.cpp
-        src/core/weight_fit.cpp src/core/whisper_card.cpp src/core/window_plan.cpp)
+        src/core/weight_fit.cpp src/core/window_plan.cpp)
     set_source_files_properties(${UAGFX_SMALL_SOURCES} PROPERTIES COMPILE_OPTIONS "-Os")
 endif()
 

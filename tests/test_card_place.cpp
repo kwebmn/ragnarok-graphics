@@ -68,3 +68,23 @@ TEST(card_place_of_the_settings) {
     CHECK_EQ(b.x, 0);
     CHECK_EQ(b.y, 0);
 }
+
+// The whispers' cards (3.0.27-beta.85: by their real size): each next one lower and to the right of the one before,
+// the ninth where the first is, all of them inside the picture whole
+TEST(card_place_of_several_in_a_cascade) {
+    const cardplace::At a = cardplace::cascade(0, 420, 244, 1920, 1080, 1.0f);
+    const cardplace::At b = cardplace::cascade(1, 420, 244, 1920, 1080, 1.0f);
+    CHECK(a.x == 24 && a.y == 410);
+    CHECK(b.x == a.x + 28 && b.y == a.y + 28);
+    const cardplace::At again = cardplace::cascade(8, 420, 244, 1920, 1080, 1.0f);
+    CHECK(again.x == a.x && again.y == a.y);
+    const cardplace::At large = cardplace::cascade(1, 840, 488, 3840, 2160, 2.0f);
+    CHECK(large.x == 2 * b.x && large.y == 2 * b.y);
+    for (int i = 0; i < 12; ++i)
+        for (const int h : {244, 420, 700}) {
+            const cardplace::At at = cardplace::cascade(i, 420, h, 1280, 720, 1.0f);
+            CHECK(at.x >= 0 && at.y >= 0 && at.x + 420 <= 1280 && at.y + h <= 720);
+        }
+    CHECK_EQ(cardplace::cascade(3, 420, 900, 400, 720, 1.0f).y, 0);  // larger than the picture: from its corner
+    CHECK_EQ(cardplace::cascade(3, 420, 900, 400, 720, 1.0f).x, 0);
+}

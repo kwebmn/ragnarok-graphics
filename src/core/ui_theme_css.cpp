@@ -684,12 +684,25 @@ ua-field { white-space: pre; image-color: #c9a55b6b; }
 .lw .chip.on { background-color: #c9a55b40; border-color: #e6cb8a; color: #e6cb8a; font-weight: bold; }
 .lw .chips .tick { margin-right: 16dp; }
 .lw .btns { display: flex; justify-content: flex-end; margin-top: 10dp; }
+/* 3.0.27-beta.85 (F204): the talk of a whisper's window and of a chat room (uikit/talk_log) - read back by the wheel
+   and its bar, a word longer than the window broken; the pill over its end while one reads above («3 new», pressed -
+   the end); whole rows in sight */
+ua-log { display: block; overflow-y: auto; }
+.lw .talk { display: block; position: relative; }
+.lw .talk .line { display: block; font-size: 12.5dp; line-height: 17dp; word-break: break-word; }
+.lw .newer { display: block; position: absolute; right: 16dp; bottom: 8dp; height: 18dp; line-height: 18dp;
+             padding: 0 10dp; border-radius: 10dp; border: 1dp #c9a55b; background-color: #232936; color: #e6cb8a;
+             font-size: 11dp; font-weight: bold; white-space: nowrap; }
+.lw .newer:hover { background-color: #343c4e; color: #ffffff; }
+.whw { width: 386dp; }
+.whw .lines { height: 136dp; padding: 4dp 4dp 4dp 8dp; border-radius: 8dp; background-color: #00000040;
+              border: 1dp #ffffff0f; }
+.whw .say { display: flex; align-items: center; margin-top: 8dp; }
 .roomw { width: 620dp; }
 .roomw .count { margin-left: 10dp; font-size: 11.5dp; color: #9aa3b5; }
 .roomw .cols { display: flex; }
 .roomw .left { display: block; flex: 1; margin-right: 12dp; }
-.roomw .lines { display: block; height: 240dp; overflow: hidden; margin-bottom: 6dp; }
-.roomw .line { display: block; font-size: 12.5dp; line-height: 17dp; }
+.roomw .lines { height: 238dp; margin-bottom: 6dp; }
 .roomw .right { display: block; width: 180dp; }
 .lw .row.on { background-color: #c9a55b33; }
 .roomw .acts { display: flex; flex-wrap: wrap; margin-top: 6dp; }
