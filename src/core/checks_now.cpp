@@ -8,6 +8,34 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.71 (F176): the read-ahead world waited for the map's first picture, the horizon's strip after it
+        {"whole_at_once_27b71", "3.0.27-beta.71", "view3d.next_map_ahead",
+         {"The next map's surroundings stand there from the first pictures",
+          "Околиці наступної карти стоять на місці з перших картинок",
+          "Окрестности следующей карты стоят на месте с первых картинок"},
+         {"The 3D view, «Neighbouring maps up close» on. @warp prontera 156 100, turn the camera to the north and walk "
+          "south out of the gate to prt_fild08: the town, the trees and the painted mountains on the horizon are there "
+          "as the map appears (they came up to a second later).",
+          "3D-режим, «Сусідні карти поруч» увімкнено. @warp prontera 156 100, поверніть камеру на північ і вийдіть "
+          "пішки через південні ворота на prt_fild08: місто, дерева й намальовані гори на обрії стоять на місці, "
+          "щойно карта з'явилася (раніше вони приходили до секунди пізніше).",
+          "3D-режим, «Соседние карты рядом» включены. @warp prontera 156 100, поверните камеру на север и выйдите "
+          "пешком через южные ворота на prt_fild08: город, деревья и нарисованные горы на горизонте стоят на месте, "
+          "как только карта появилась (раньше они приходили до секунды позже)."}},
+        // 3.0.27-beta.71 (F177): the read-ahead town was taken with the field's wishes, without garlands or icicles
+        {"town_once_27b71", "3.0.27-beta.71", "effects.holiday",
+         {"A town in garlands comes once as you walk in through its gate",
+          "Місто в гірляндах з'являється один раз, коли ви входите крізь ворота",
+          "Город в гирляндах появляется один раз, когда вы входите через ворота"},
+         {"The 3D view, December 15 to January 15 (or «Always»). @warp prt_fild08 170 365 and walk north through the "
+          "gate into Prontera: the garlands and the land past the walls are there at once and stay (all of it was "
+          "gathered anew some two seconds later).",
+          "3D-режим, з 15 грудня до 15 січня (або «Завжди»). @warp prt_fild08 170 365 і пройдіть на північ крізь "
+          "ворота до Пронтери: гірлянди й земля за мурами на місці одразу і лишаються (раніше приблизно за дві "
+          "секунди все це збиралося заново).",
+          "3D-режим, с 15 декабря по 15 января (или «Всегда»). @warp prt_fild08 170 365 и пройдите на север через "
+          "ворота в Пронтеру: гирлянды и земля за стенами на месте сразу и остаются (раньше примерно через две "
+          "секунды всё это собиралось заново)."}},
         // 3.0.27-beta.70 (F173): the field's painted copy of the town was hidden before the town itself was drawn
         {"gate_stays_27b70", "3.0.27-beta.70", "view3d.near_maps",
          {"The town's gate stays behind you as you walk out",
