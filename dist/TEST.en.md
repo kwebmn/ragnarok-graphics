@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.73 — what's new · 2026-12-26
+
+- Changing maps: the picture stands still for less time. The old map is let go by a thread of its own while the new one comes (on the test computer that took the renderer up to 0.5 seconds in the middle of a change), an old check of the driver's own is gone from there (up to 0.12 seconds at a town's gate, and a short hitch once later on), and the game's pictures are made in shared pieces of the card's memory instead of one by one.
+- Alt+O: a setting that waits for the game's next start («Surround sound», «Gamepad (uaRO Pad)», the choice of the pictures) now shows what you have chosen, says that it waits, and can be put back in the same game. Before, it showed its old value, and putting it back was not saved.
+- The console and the control over MCP show such settings the same way; every one of them that you change is now named in the log.
+- The log tells how many times over the interface covers the picture, and, with the profile on, which of the renderer's parts take the processor's time: weak computers and towns in the 3D view are next.
+
 # uaRO Graphics 3.0.27-beta.72 — what's new · 2026-12-26
 
 - Weak graphics cards: the super-light mode draws the map's ground and houses at half the picture's size with Direct3D 12 too, which most computers use (it promised that, but did it with Direct3D 11 alone). The characters, the monsters and the windows stay as sharp as before.
