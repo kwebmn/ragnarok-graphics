@@ -55,6 +55,8 @@
 #include "core/weather3d.hpp"
 #include "core/wind.hpp"
 #include "core/living.hpp"
+#include "core/first_use.hpp"
+#include "core/heap_rooms.hpp"
 #include "core/load_parts.hpp"
 #include "core/log_once.hpp"
 #include "core/retry_timer.hpp"
@@ -187,6 +189,7 @@ constexpr UINT kRootScene = 3;  // 0.19: t2-t4, the picture and its depth before
 
 struct Texture {
     ID3D12Resource* resource = nullptr;
+    heaprooms::Room room;  // 3.0.27-beta.73: its place in the game's heaps; none: memory of its own
     int width = 0;
     int height = 0;
     int levels = 1;
@@ -266,7 +269,8 @@ struct Slot {
     UINT64 size = 0;
     UINT64 used = 0;
     UINT64 fence = 0;                        // signalled when this slot's last submission finished
-    std::vector<IUnknown*> garbage;          // released once that fence has passed
+    std::vector<IUnknown*> garbage;          // let go once that fence has passed
+    std::vector<heaprooms::Room> rooms;      // 3.0.27-beta.73: the places of those of the game's textures
     bool timed = false;                      // its list's start and end times are in the timer's buffer
     bool upscaleTimed = false;               // and those of an upscale in it
     bool aiTimed = false;                    // and those of the AI textures' work in it
@@ -2130,6 +2134,18 @@ struct Renderer::Impl {
     bool ownAnyWanted() const { return ownAnySet() && viewKnown(); }
     bool ownSet(const OwnGround& g) const;  // this one, read whole, for its walls or for its ring alone
     uint32_t ownTexture(int width, int height, int levels, ID3D12Resource* made = nullptr);
+    // 3.0.27-beta.73 (F176; texture_rooms.cpp, core/heap_rooms): the game's textures in shared heaps of the card's
+    // memory. A place is the next texture's once the card is done with the one before (Slot::rooms, begin()); what is
+    // made over another's texels waits in madeOver for its barrier, and zeros if need be, before the next record
+    heaprooms::Rooms rooms;
+    std::vector<ID3D12Heap*> roomHeaps;  // by the rooms' numbers
+    bool noRooms = false;                // the system had no such heap: till the next map each texture by itself
+    std::vector<firstuse::Made> madeOver;
+    bool openRoomHeap();
+    ID3D12Resource* roomTexture(int width, int height, int levels, heaprooms::Room& room);  // null: none there
+    void settleMade(const FrameRecord& record);
+    void clearTexels(Texture& t);
+    void closeRooms();  // the empty heaps back to the system
     // 3.0.27-beta.70 (F173): a texture of the map's world in a heap of the card's memory after the one before it
     // (core/heap_row); null: none there - its memory its own, as the game's textures have it
     ID3D12Resource* worldTexture(const OwnGround& g, const OwnGround::Picture& p);
