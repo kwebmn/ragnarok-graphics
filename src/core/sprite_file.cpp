@@ -406,6 +406,38 @@ Image fitted(const Image& in, int w, int h, int most) {
     return o;
 }
 
+Image filled(const Image& in, int w, int h) {
+    Image o;
+    o.w = std::max(0, w);
+    o.h = std::max(0, h);
+    o.argb.assign(size_t(o.w) * size_t(o.h), 0);
+    if (in.w <= 0 || in.h <= 0 || in.argb.size() < size_t(in.w) * size_t(in.h)) return o;
+    const float s = std::min(float(o.w) / float(in.w), float(o.h) / float(in.h));
+    const float ox = (float(o.w) - float(in.w) * s) / 2, oy = (float(o.h) - float(in.h) * s) / 2;
+    const float whole = s * s;  // how much of a pixel of the box one of the picture's covers
+    for (int y = 0; y < o.h; ++y) {
+        const float y0 = std::max(0.0f, (float(y) - oy) / s), y1 = std::min(float(in.h), (float(y) + 1 - oy) / s);
+        for (int x = 0; x < o.w; ++x) {
+            const float x0 = std::max(0.0f, (float(x) - ox) / s), x1 = std::min(float(in.w), (float(x) + 1 - ox) / s);
+            float a = 0, r = 0, g = 0, b = 0;  // premultiplied, by how much of each is covered
+            for (int py = int(y0); float(py) < y1; ++py)
+                for (int px = int(x0); float(px) < x1; ++px) {
+                    const uint32_t c = in.argb[size_t(py) * size_t(in.w) + size_t(px)];
+                    const float part = (std::min(y1, float(py) + 1) - std::max(y0, float(py))) *
+                                       (std::min(x1, float(px) + 1) - std::max(x0, float(px))) * whole;
+                    const float ca = float(c >> 24) / 255 * part;
+                    a += ca;
+                    r += float((c >> 16) & 0xFF) * ca;
+                    g += float((c >> 8) & 0xFF) * ca;
+                    b += float(c & 0xFF) * ca;
+                }
+            const auto byte = [](float v) { return uint32_t(std::clamp(std::lround(v), 0L, 255L)); };
+            o.argb[size_t(y) * size_t(o.w) + size_t(x)] = byte(a * 255) << 24 | byte(r) << 16 | byte(g) << 8 | byte(b);
+        }
+    }
+    return o;
+}
+
 Image cutToShown(const Image& in, int least) {
     Image out;
     if (in.w <= 0 || in.h <= 0 || in.argb.size() < size_t(in.w) * size_t(in.h)) return out;

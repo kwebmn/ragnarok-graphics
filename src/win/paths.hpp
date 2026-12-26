@@ -18,6 +18,9 @@ std::string ourFile(const std::string& gameDir, layout::File f);
 std::string ourFile(layout::File f);  // in this game's folder
 bool makeFolders(const std::string& path);  // 2.8: with every level above it; true when it is there
 bool fileExists(const std::string& path);
+// 3.0.27-beta.77: a folder of our own no longer used - its files of the pattern ("*.png") deleted, then the folder
+// itself when nothing else is in it
+void dropFolder(const std::string& folder, const char* pattern);
 // 2.3: a file's size and last write time (Unix seconds) - uaRO Studio's catalog knows the game's archives by them
 bool fileStamp(const std::string& path, uint64_t& size, int64_t& time);
 bool readTextFile(const std::string& path, std::string& out);

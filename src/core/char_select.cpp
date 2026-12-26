@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <initializer_list>
 
 #include "core/ui_style.hpp"
 
@@ -226,6 +229,38 @@ panel::Box shownPart(const Layout& L, int i) {
 CardParts cardParts(const panel::Box& card, float s) {
     const Inner in = inner(card, s);
     return CardParts{in.face, in.hpBar, in.spBar};
+}
+
+std::string shownKey(const Layout& L, const std::vector<Slot>& slots, const Show& sh, const Texts& t) {
+    std::string key;
+    key.reserve(2048);
+    const auto numbers = [&key](std::initializer_list<int> all) {
+        for (const int v : all) key += std::to_string(v) + ',';
+    };
+    const auto number = [&key](float v) {
+        char text[24];
+        std::snprintf(text, sizeof text, "%g,", double(v));
+        key += text;
+    };
+    const auto box = [&number](const panel::Box& b) { number(b.x), number(b.y), number(b.w), number(b.h); };
+    const auto words = [&key](std::initializer_list<const std::string*> all) {
+        for (const std::string* w : all) key += *w + '\n';
+    };
+    numbers({L.x, L.y, L.w, L.h, L.wide, L.carousel, sh.selected, sh.hover, sh.hoverButton, sh.page, sh.pages});
+    number(L.s);
+    for (const float scale : L.scales) number(scale);
+    for (const panel::Box& b : L.slots) box(b);
+    for (const panel::Box& b : L.buttons) box(b);
+    for (const panel::Box* b : {&L.title, &L.page, &L.pageLeft, &L.pageRight, &L.summary}) box(*b);
+    words({&t.title, &t.enter, &t.make, &t.remove, &t.back, &t.empty, &t.makeHint});
+    for (const std::string& stat : t.stats) words({&stat});
+    for (const Slot& s : slots) {
+        words({&s.name, &s.job, &s.ago, &s.map, &s.summary});
+        numbers({s.used, s.none, s.level, s.jobLevel, s.hp, s.maxHp, s.sp, s.maxSp, s.face ? s.face->width : 0});
+        for (const int stat : s.stats) numbers({stat});
+        key += std::to_string(uintptr_t(s.face)) + '\n';
+    }
+    return key;
 }
 
 }  // namespace uagfx::charselect

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 
+#include "core/sprite_file.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::win::heropicture {
@@ -21,9 +22,11 @@ struct Looks {
 };
 Looks own();  // the player's character now (the game's session)
 int shownJob(int job, uint32_t options);  // FUN_0063b080's: the riding one's
-// The standing frame facing `direction` (0 down, 1 down-left ... 7 down-right: the game's) at the whole step that
-// covers w x h (sharp pixels; the caller shows it fitted into the box), premultiplied. `from` what it was made of,
-// or why not (for the log)
+// The standing frame facing `direction` (0 down, 1 down-left ... 7 down-right: the game's) put together, cut to what
+// shows. `from` what it was made of, or why not (for the log); `times` how many times the game's own size it is (4 -
+// of the AI pack's frames, 1 - the game's own pixels)
+bool figure(const Looks& l, int direction, spritefile::Image& out, std::string* from = nullptr, int* times = nullptr);
+// The same at the whole step that covers w x h (sharp pixels; the caller shows it fitted into the box), premultiplied
 bool make(const Looks& l, int direction, int w, int h, panel::Picture& out, std::string* from = nullptr);
 
 }  // namespace uagfx::win::heropicture

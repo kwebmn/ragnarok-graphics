@@ -179,7 +179,7 @@ constexpr const char* kStatsState = "uaro-graphics\\stats-state.txt";
 // 3.0.11-beta.296: «Планування»'s plans by character (core/stat_window plansText)
 constexpr const char* kStatPlans = "uaro-graphics\\stat-plans.txt";
 constexpr const char* kCharDiary = "uaro-graphics\\characters.txt";  // 3.0.11-beta.273: core/char_diary
-constexpr const char* kPortraits = "uaro-graphics\\portraits";  // 3.0.11-beta.273: win/portrait
+constexpr const char* kPortraits = "uaro-graphics\\portraits";  // 3.0.11-beta.273's: 3.0.27-beta.77 deletes it
 constexpr const char* kMvpTimers = "uaro-graphics\\mvp.txt";  // 3.0.11-beta.280: core/mvp_timers
 constexpr const char* kStash = "uaro-graphics\\stash.txt";  // 3.0.11-beta.286: core/stash_book
 // 3.0.25-beta.22 (RO Classic+ 4 and 3): core/collection_book - the kills for all time, the account's collection book
