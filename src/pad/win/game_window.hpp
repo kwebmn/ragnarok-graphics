@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "pad/core/config/config.hpp"
+#include "pad/core/logic/blockers.hpp"
 
 // What the pad does to the game's window and the Windows cursor around it.
 namespace uapad::gamewindow {
@@ -22,58 +23,17 @@ bool cursorOverGame(HWND game, POINT screen);
 // client pixels (Windows' size of them), whose clicks are not the game's; all: none of them is (the panel dragged);
 // nullptr: no panel. On the game's thread, as the gate. 3.0.9-beta.4: the answer card's too, each its own;
 // 3.0.11-beta.1: the new minimap's (prototype). 3.0.11-beta.24: `game` - the window the rectangle is in
-// 3.0.11-beta.7: «Довідник»; 3.0.11-beta.31: the new minimap's big map
-// 3.0.11-beta.35: the buffs' column; 3.0.11-beta.36: the character block; 3.0.11-beta.38: the target's card;
-// 3.0.11-beta.39: the party's panel; 3.0.11-beta.63: the buffs' further columns; 3.0.11-beta.70: the tracker
-enum class Blocker { Panel, Card, Minimap, Reference, BigMap, Buffs, Character, Target, Party, Hotbar, Chat, Items,
-                     Stats, BuffsLines, Tracker, HudEdit, PadTiles, PadAssign, Skills, Equip, Npc, Shop,
-                     Storage, Trade, Menu,  // 3.0.11-beta.115, 3.0.11-beta.116, 3.0.11-beta.140
-                     ItemCard, SkillCard,  // 3.0.11-beta.149
-                     Ask,  // 3.0.11-beta.150
-                     Message, Login,  // 3.0.11-beta.151
-                     CharSelect,  // 3.0.11-beta.152
-                     CharMake,  // 3.0.11-beta.153
-                     Cart,  // 3.0.11-beta.154
-                     Vending,  // 3.0.11-beta.156
-                     Pick,  // 3.0.11-beta.157
-                     PartySetup,  // 3.0.11-beta.158
-                     Pet,  // 3.0.11-beta.159
-                     Homun,  // 3.0.11-beta.160
-                     Merc,  // 3.0.11-beta.161
-                     Options,  // 3.0.11-beta.162
-                     Social,  // 3.0.11-beta.163
-                     Servers,  // 3.0.11-beta.164
-                     Guild,  // 3.0.11-beta.165
-                     MyShop,  // 3.0.11-beta.166
-                     WhisperSetup,  // 3.0.11-beta.168
-                     Macros,  // 3.0.11-beta.169
-                     LoginBar,  // 3.0.11-beta.174
-                     ShelfToast,  // 3.0.11-beta.175
-                     Tip,  // 3.0.11-beta.204
-                     Emotes,  // 3.0.11-beta.205
-                     Commands,  // 3.0.11-beta.206
-                     ChatRoom,  // 3.0.11-beta.207
-                     Room,  // 3.0.11-beta.208
-                     Popup,  // 3.0.11-beta.211
-                     Whispers,  // 3.0.11-beta.212
-                     MercBlock,  // 3.0.11-beta.216
-                     Hunt,  // 3.0.11-beta.278
-                     Mvp,  // 3.0.11-beta.280
-                     VendSetup,  // 3.0.16-beta.33
-                     Recap,  // 3.0.18-beta.120: «Що мене вбило» on its own (win/recap_window)
-                     SlotCard,  // 3.0.18-beta.139: a slot's card in its own window (win/info_card)
-                     Collection,  // 3.0.25-beta.22: «Колекція» (win/collection_window)
-                     PartyFrames,  // 3.0.27-beta.13: the party members' own frames (win/party_frames)
-                     Hotbar2, Hotbar3, HotbarOwn,  // 3.0.27-beta.15 (idea 12): the more skill bars (win/hotbar)
-                     Uaui };  // 3.0.18-beta.10: uaUI's windows (win/uaui)
-// 3.0.11-beta.33: their number (win/world_mouse names each)
-constexpr int kBlockerCount = int(Blocker::Uaui) + 1;
+// 3.0.27-beta.86: the parts' names in pad/core/logic/blockers.hpp
+using uapad::Blocker;
+using uapad::kBlockerCount;
 void setBlocked(Blocker who, HWND game, const RECT* rect, bool all);
 // 3.0.11-beta.77: a part's rectangle as it set it (the client's pixels) - false while it has none
 bool blockerRect(Blocker who, RECT& out);
 // 3.0.11-beta.24: the part the game's own cursor is over (x, y of the game's width x height picture), -1 for none:
 // the world under it is not the cursor's then (win/world_mouse). On the game's thread.
 int blockedUnder(int x, int y, int width, int height);
+// 3.0.27-beta.86 (F211): something lies over the interface's panels there, asked the same way - the press is its own
+bool overPanels(int x, int y, int width, int height);
 // 3.0.11-beta.108: the driver's windows over each other - the parts looked at first by blockedUnder and the press
 // gate, the window stack's top first (win/window_stack, each frame)
 void setOrder(const std::vector<Blocker>& topFirst);

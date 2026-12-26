@@ -169,6 +169,15 @@ int blockedUnder(int x, int y, int width, int height) {
     return blockedAtGame(now, kBlockers, client.right, client.bottom, x, y, width, height, g_order);
 }
 
+bool overPanels(int x, int y, int width, int height) {
+    RECT client{};
+    if (!g_partsWindow || !GetClientRect(g_partsWindow, &client) || width <= 0 || height <= 0) return false;
+    Blocked now[kBlockers];
+    partsNow(now, SIZE{client.right, client.bottom});
+    return uapad::overPanels(now, kBlockers, int(int64_t(x) * client.right / width),
+                             int(int64_t(y) * client.bottom / height));
+}
+
 void setOrder(const std::vector<Blocker>& topFirst) {
     g_order.clear();
     for (const Blocker b : topFirst) g_order.push_back(static_cast<int>(b));
