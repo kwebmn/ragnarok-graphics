@@ -7,6 +7,10 @@
 
 #include "core/window_panel.hpp"
 
+namespace uagfx::settings {
+enum class Lang : uint8_t;
+}
+
 namespace uagfx::statwin {
 
 // 3.0.11-beta.42 (stage 8 of the new interface, its windows; the owner: «делай окна»): «Характеристики» (Alt+A)
@@ -85,6 +89,7 @@ struct Texts {
     std::string mobs, mobsHit, mobsDodge, mobsHits, mobsNone;
     std::string planBuffs, planBuffNow;  // .297: «Бафи в плані», «зараз»
 };
+Texts textsIn(settings::Lang lang);  // 3.0.27-beta.84: core/stat_texts.cpp - the window's words in a language
 
 // 3.0.11-beta.268 (stage 4, the owner: «только показать»): a plan of the stats - each stat's base planned, at a base
 // level planned; nothing of it goes to the server
