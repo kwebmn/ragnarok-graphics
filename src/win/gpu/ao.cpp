@@ -418,6 +418,11 @@ bool Renderer::Impl::uploadTrample() {
 // before the characters
 bool Renderer::Impl::applyGrass3d() {
     grass3dDone = true;
+    useOwnCells();  // 3.0.20-beta.41: over the own ground the whole map's cells (none of the game's ground noted)
+    // 3.0.27-beta.79 (F188: Aldebaran after Alberta - tufts in the air for good): a new map's first picture, none of
+    // its ground known yet (setMap let the last map's go) - no grass on it. Rooted by the last map's heights it stood
+    // in the air, and a tuft whose true ground a wall hid from the eye was held there from then on
+    if (!ground_cells::known(groundCells)) return true;
     EffectTime timing(*this, kTimeGrass);
     if (!ensureScene("3D grass")) return true;
     // 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает», DLSS Quality): under DLSS the blades' coverage into its
@@ -452,22 +457,18 @@ bool Renderer::Impl::applyGrass3d() {
     }
     c.twin[0] = float(grid.side);
     c.twin[1] = grid.step;
-    // 3.0.20-beta.27 (the owner: «и трава не такая как вид сверху»): grass_ps's flowers - their share of the roots,
-    // the map's palette; 3.0.20-beta.29 (R-DWKJEN: the field thin) every half unit's root as beta.26's, not grass_ps's
-    // 0.65 of them
+    // 3.0.20-beta.27 (the owner: «и трава не такая как вид сверху»): grass_ps's flowers - their share of the roots
+    // (the map's palette for the tufts below); 3.0.20-beta.29 (R-DWKJEN: the field thin) every half unit's root as
+    // beta.26's, not grass_ps's 0.65 of them
     c.twin[2] = float(std::clamp(effects.grassAmount, 0, 100)) / 100.0f;
     c.twin[3] = float(grid.rings);  // 3.0.20-beta.25
-    if (effects.flowers && mapPlace.flowers >= 0) {
-        c.uiPixels[2] = 0.12f;
-        c.sourceRect[1] = float(mapPlace.flowers);
-    }
+    if (effects.flowers && mapPlace.flowers >= 0) c.uiPixels[2] = 0.12f;
     c.sharpen = waterTime();
     if (windShared()) {
         c.sourceRect[2] = windNow.x * windNow.strength;
         c.sourceRect[3] = windNow.z * windNow.strength;
     }
     UINT cells = kNoSrv;
-    useOwnCells();  // 3.0.20-beta.41: over the own ground the whole map's cells (none of the game's ground noted)
     if (ensureGroundCells()) {
         const ground_cells::Grid& g = groundCells;
         c.sourceClamp[0] = g.originX;
@@ -515,7 +516,7 @@ bool Renderer::Impl::applyGrass3d() {
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): the winter's straw - sourceRect.x the snow
     // lying, t0 the map's cells (none on a painted road), hole 6-7 how many across and down (0: not known)
     UINT roots0 = sceneColorSrv;
-    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing
+    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing (the roots' pass's alone)
     if (const float winter = winterMeadow(); winter > 0.0f) {
         c.sourceRect[0] = winter;
         if (troddenMade() && uploadTrodden()) {
@@ -546,6 +547,9 @@ bool Renderer::Impl::applyGrass3d() {
         grass3dLastRings = grid.rings;
         grass3dLastStep = grid.step;
     }
+    // 3.0.27-beta.79 (F190): the tufts' flowers in the map's colours (flowerColour) - the yellowing above stood in
+    // their place since 3.0.25-beta.7: a meadow's flowers in Payon and in Amatsu, Payon's in every bright autumn
+    c.sourceRect[1] = float(std::max(mapPlace.flowers, 0));
     // 3.0.24-beta.111: the clumps' cards (meadow_vs, meadow_ps) - the cards' picture t1, sampled by s1 with its mips
     StageSetup cardSampler;
     cardSampler.addressU = cardSampler.addressV = d3d7::TADDRESS_CLAMP;

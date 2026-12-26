@@ -25,6 +25,17 @@ struct Grid {
 };
 constexpr float kNoCorner = 1e30f;
 bool cornersKnown(const Grid& g, int x, int z);
+// 3.0.27-beta.79 (F188: after a change of map tufts hung in the air for good): what a root over a cell is to do. The
+// ground there; ground where no grass grows (dropWhere's: paving, a hall's floor, a trodden path) - none stands, one
+// that stood withers; none of its ground noted (the game draws its far ground one frame in eight, a cell off the
+// grid) - not known: as it was. Both of the last two have the lowest over the highest, told apart by the lowest: over
+// kBareFrom bare (meadow_roots_ps has the same number)
+constexpr float kNotNoted = 1e30f, kBareFrom = 1.5e30f, kBare = 2e30f;
+enum class Stands { Ground, Bare, NotNoted };
+Stands standsOn(const Grid& g, int x, int z);
+// Any cells at all: a new map has none until its ground is noted or read (the last map's go with it), and the 3D
+// view's grass waits for them - its roots would stand on what the picture happens to show there
+bool known(const Grid& g);
 // For the card, row by row 4 floats a cell: the lowest and the highest y (the span's - the readers of .rg as before),
 // then the corners over the lowest as two halves each (x0 z0 | x1 z0, x0 z1 | x1 z1: low 16 bits the first) - or both
 // all ones (a NaN) when the corners are not known

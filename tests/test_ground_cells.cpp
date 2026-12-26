@@ -1,7 +1,12 @@
 #include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
 #include <utility>
 #include <vector>
 
+#include "core/grass_beds.hpp"
 #include "core/ground_cells.hpp"
 #include "core/terrain.hpp"
 #include "test.hpp"
@@ -294,4 +299,95 @@ TEST(ground_cells_packed_for_the_card) {
     float c[4];
     ground_cells::unpackCorners(rgba[0], rgba[2], rgba[3], c);
     for (int k = 0; k < 4; ++k) CHECK(std::fabs(c[k] - y[k]) < 0.01f);
+}
+
+// 3.0.27-beta.79 (F188: Aldebaran after Alberta - tufts in the air for good): a cell of ground where no grass grows
+// (paving, a hall, a trodden path) is not one whose ground was not noted this frame: on the first a root stands
+// nothing, on the second it is held as it was. Both were the same mark, and a tuft that once stood on the paving stayed
+TEST(ground_cells_bare_ground_is_not_ground_not_noted) {
+    std::vector<seams::Triangle> tris;
+    cell(tris, 0, 0, 10.0f, -2.0f);
+    cell(tris, 1, 0, 10.0f, -3.0f);
+    cell(tris, 3, 0, 10.0f, -4.0f);  // the third cell of the row: none of its ground noted
+    for (int x = 0; x < 4; ++x) cell(tris, x, 1, 10.0f, -5.0f);
+    ground_cells::Grid g = ground_cells::build(tris);
+    const auto at = [&](int c) { return int(std::floor((float(c) * 10.0f + 3.0f + 5.0f - g.originX) / g.side)); };
+    const float middle = float(at(1)) * g.side + g.originX + 5.0f;
+    const auto paved = [&](float x, float z) { return std::fabs(x - middle) < 1.0f && z < g.originZ + g.side; };
+    CHECK_EQ(ground_cells::dropWhere(g, paved), size_t(1));
+    CHECK(ground_cells::standsOn(g, at(0), 0) == ground_cells::Stands::Ground);
+    CHECK(ground_cells::standsOn(g, at(1), 0) == ground_cells::Stands::Bare);
+    CHECK(ground_cells::standsOn(g, at(2), 0) == ground_cells::Stands::NotNoted);
+    CHECK(ground_cells::standsOn(g, at(3), 0) == ground_cells::Stands::Ground);
+    CHECK(ground_cells::standsOn(g, -1, 0) == ground_cells::Stands::NotNoted);  // off the grid
+    CHECK(ground_cells::standsOn(g, -1, 1) == ground_cells::Stands::NotNoted);  // not the last cell of the row before
+    CHECK(ground_cells::standsOn(g, g.width, 0) == ground_cells::Stands::NotNoted);  // nor the first of the next
+    CHECK(ground_cells::standsOn(g, 0, g.height) == ground_cells::Stands::NotNoted);
+    CHECK(ground_cells::standsOn(ground_cells::Grid{}, 0, 0) == ground_cells::Stands::NotNoted);
+    // on the card (packed): the same three told apart by the first two numbers alone
+    const std::vector<float> rgba = ground_cells::packed(g);
+    const auto low = [&](int c) { return rgba[size_t(at(c)) * 4]; };
+    const auto high = [&](int c) { return rgba[size_t(at(c)) * 4 + 1]; };
+    CHECK(low(0) <= high(0));
+    CHECK(low(1) > high(1) && low(1) > ground_cells::kBareFrom);
+    CHECK(low(2) > high(2) && low(2) < ground_cells::kBareFrom);
+}
+
+// the shaders' twin: meadow_roots_ps answers «none» for a bare cell before it answers «not seen» for one not noted,
+// by the core's own number
+TEST(ground_cells_the_meadows_shader_tells_bare_ground_too) {
+    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
+    std::stringstream b;
+    b << f.rdbuf();
+    const std::string s = b.str();
+    const size_t roots = s.find("float4 meadow_roots_ps(");
+    CHECK(roots != std::string::npos);
+    char bare[64];
+    std::snprintf(bare, sizeof bare, "if (span.x > %.1fe30) return none;", double(ground_cells::kBareFrom / 1e30f));
+    const size_t none = s.find(bare, roots), unseen = s.find("if (span.x > span.y) return unseen;", roots);
+    CHECK(none != std::string::npos);
+    CHECK(unseen != std::string::npos);
+    CHECK(none < unseen);
+}
+
+// a flower bed on a bare cell stands on its own top again, as on one of no ground (grass_beds::addTo widens the span)
+TEST(ground_cells_a_flower_bed_on_the_paving_is_ground) {
+    std::vector<seams::Triangle> tris;
+    cell(tris, 0, 0, 10.0f, -2.0f);
+    cell(tris, 1, 0, 10.0f, -2.0f);
+    ground_cells::Grid g = ground_cells::build(tris);
+    CHECK_EQ(ground_cells::dropWhere(g, [](float, float) { return true; }), size_t(2));
+    grass_beds::Box bed;
+    bed.lo[0] = g.originX + 2.0f, bed.hi[0] = g.originX + 8.0f;
+    bed.lo[1] = -6.0f, bed.hi[1] = -5.0f;
+    bed.lo[2] = g.originZ + 2.0f, bed.hi[2] = g.originZ + 8.0f;
+    grass_beds::addTo(g, {bed});
+    CHECK(ground_cells::standsOn(g, 0, 0) == ground_cells::Stands::Ground);
+    CHECK(g.span[0] == -6.0f && g.span[1] == -5.0f);
+    CHECK(ground_cells::standsOn(g, 1, 0) == ground_cells::Stands::Bare);
+}
+
+// 3.0.27-beta.79 (F188): a new map's first picture has no cells of its own yet - the grass waits for them
+TEST(ground_cells_known_once_there_are_any) {
+    CHECK(!ground_cells::known(ground_cells::Grid{}));
+    std::vector<seams::Triangle> tris;
+    CHECK(!ground_cells::known(ground_cells::build(tris)));
+    cell(tris, 0, 0, 10.0f, -2.0f);
+    ground_cells::Grid g = ground_cells::build(tris);
+    CHECK(ground_cells::known(g));
+    ground_cells::Grid cut = g;
+    cut.span.pop_back();
+    CHECK(!ground_cells::known(cut));  // fewer heights than cells: not to be read
+    CHECK(ground_cells::standsOn(g, 0, 0) == ground_cells::Stands::Ground);
+    CHECK(ground_cells::standsOn(cut, 0, 0) == ground_cells::Stands::NotNoted);
+    cut = g;
+    cut.side = 0.0f;
+    CHECK(!ground_cells::known(cut));
+    CHECK_EQ(ground_cells::dropWhere(cut, [](float, float) { return true; }), size_t(0));  // no places to ask about
+    cut = g;
+    cut.width = 0;
+    CHECK(!ground_cells::known(cut));
+    cut = g;
+    cut.height = 0;
+    CHECK(!ground_cells::known(cut));
 }

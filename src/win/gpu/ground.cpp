@@ -284,6 +284,17 @@ void Renderer::Impl::dropHalls() {
              groundCells.height);
 }
 
+// 3.0.27-beta.79 (F188): a new map - its ground is not the last one's: the notes of the picture being made and the
+// grass's cells made of the pictures before it go (they were the new map's ground until its first picture was noted)
+void Renderer::Impl::forgetGround() {
+    groundTris.clear();
+    groundGroups.clear();
+    groundTextures.clear();
+    groundCells = {};
+    groundCellsFrom = 0;
+    groundCellsFresh = groundCellsUp = groundCellsTried = false;
+}
+
 void Renderer::Impl::useOwnCells() {
     if (!(ownState.decided && ownState.frame && camera::wideView())) return;  // the game's ground is noted
     const OwnGround* g = mapWorld.ownGround();
@@ -333,8 +344,7 @@ bool Renderer::Impl::ensureGroundCells() {
         return true;
     }
     const ground_cells::Grid& g = groundCells;
-    if (g.side <= 0.0f || g.width <= 0 || g.height <= 0 || g.span.size() < size_t(g.width) * size_t(g.height) * 2)
-        return false;
+    if (!ground_cells::known(g)) return false;
     if (!groundCellsData) {
         groundCellsData = createTexture2D(device, ground_cells::kMostSide, ground_cells::kMostSide, 1,
                                           DXGI_FORMAT_R32G32B32A32_FLOAT, D3D12_RESOURCE_FLAG_NONE,

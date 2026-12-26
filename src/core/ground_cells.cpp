@@ -70,6 +70,18 @@ bool cornersKnown(const Grid& g, int x, int z) {
     return c[0] < kNoCorner && c[1] < kNoCorner && c[2] < kNoCorner && c[3] < kNoCorner;
 }
 
+bool known(const Grid& g) {
+    return g.side > 0.0f && g.width > 0 && g.height > 0 &&
+           g.span.size() >= size_t(g.width) * size_t(g.height) * 2;
+}
+
+Stands standsOn(const Grid& g, int x, int z) {
+    if (!known(g) || x < 0 || z < 0 || x >= g.width || z >= g.height) return Stands::NotNoted;
+    const float* s = &g.span[(size_t(z) * size_t(g.width) + size_t(x)) * 2];
+    if (s[0] <= s[1]) return Stands::Ground;
+    return s[0] > kBareFrom ? Stands::Bare : Stands::NotNoted;
+}
+
 std::vector<float> packed(const Grid& g) {
     const size_t cells = size_t(g.width) * size_t(g.height);
     std::vector<float> out(cells * 4, 0.0f);
@@ -142,8 +154,8 @@ Grid build(const std::vector<seams::Triangle>& ground) {
     g.height = z1 - z0 + 1;
     g.span.assign(size_t(g.width) * size_t(g.height) * 2, 0.0f);
     for (size_t i = 0; i < g.span.size(); i += 2) {
-        g.span[i] = 1e30f;
-        g.span[i + 1] = -1e30f;
+        g.span[i] = kNotNoted;
+        g.span[i + 1] = -kNotNoted;
     }
     g.corners.assign(size_t(g.width) * size_t(g.height) * 4, kNoCorner);
     for (const seams::Triangle& t : ground) {
@@ -181,8 +193,8 @@ Grid ofMeshes(const std::vector<const terrain::Mesh*>& meshes, int width, int he
     g.originZ = -0.5f * float(h) * zoom;
     g.span.assign(size_t(w) * size_t(h) * 2, 0.0f);
     for (size_t i = 0; i < g.span.size(); i += 2) {
-        g.span[i] = 1e30f;
-        g.span[i + 1] = -1e30f;
+        g.span[i] = kNotNoted;
+        g.span[i + 1] = -kNotNoted;
     }
     g.corners.assign(size_t(w) * size_t(h) * 4, kNoCorner);
     const float up = signY < 0 ? -1.0f : 1.0f;
@@ -321,16 +333,15 @@ std::vector<uint8_t> grassyCells(const gnd::Ground& g, const PictureOf& pictureO
 }
 
 size_t dropWhere(Grid& g, const std::function<bool(float x, float z)>& off) {
-    if (g.side <= 0.0f || g.width <= 0 || g.height <= 0 || g.span.size() < size_t(g.width) * size_t(g.height) * 2)
-        return 0;
+    if (!known(g)) return 0;
     size_t dropped = 0;
     for (int z = 0; z < g.height; ++z)
         for (int x = 0; x < g.width; ++x) {
             float* s = &g.span[(size_t(z) * size_t(g.width) + size_t(x)) * 2];
             if (s[0] > s[1]) continue;  // no ground there already
             if (!off(g.originX + (float(x) + 0.5f) * g.side, g.originZ + (float(z) + 0.5f) * g.side)) continue;
-            s[0] = 1e30f;
-            s[1] = -1e30f;
+            s[0] = kBare;  // 3.0.27-beta.79: told apart from a cell not noted (standsOn)
+            s[1] = -kBare;
             ++dropped;
         }
     return dropped;

@@ -172,6 +172,7 @@ public:
         takeSeason(true);  // 2.5.4: as Direct3D 12's; 2.6.22: the chosen season's; 3.0.22-beta.24: at once
         logCrowns();       // 3.0.25-beta.7
         waterLevelKnown_ = false;
+        forgetGround();  // 3.0.27-beta.79 (F188)
         groundLifeLogged_ = grassLogged_ = false;
         critterWorld_.setPlace(place_);  // 2.5.4: a new map - everything goes
         crittersTime_ = 0.0f;
@@ -1061,6 +1062,13 @@ private:
     bool grass_ = false, castle_ = false, hallsLogged_ = false;
     bool grassHere() const { return grass_ && (!castle_ || mapWorld_.hallsKnown()); }
     void dropHalls();
+    void forgetGround() {  // 3.0.27-beta.79 (F188): with the map, as Direct3D 12's
+        groundTris_.clear();
+        groundGroups_.clear();
+        groundTextures_.clear();
+        groundCells_ = {};
+        groundCellsUp_ = false;
+    }
     float shine_ = 0.0f;  // 2.5.17: how much the map's floor reflects under a roof (floorShine)
     weather::Kind weather_ = weather::Kind::None;
     weather::Kind weatherChosen_ = weather::Kind::None;  // 3.0.25-beta.5: as chosen, before the season's change
