@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/chatroom_card.hpp"
 #include "core/settings/strings.hpp"
@@ -89,6 +90,7 @@ struct State {
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0, oldX = 0;
+    cardplace::Top top;  // 3.0.27-beta.82: the live window's top, kept while it is open
     rc::Card card;
     rc::Show show;
     rc::Layout layout;
@@ -333,7 +335,13 @@ static void liveFrame(State& s) {
         s.closedOn = c.closed, s.caretOn = c.caret, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::ChatRoom), ".field, .chip, .tick, .btn, .x");
+    if (!s.shown) s.top.shut();
+    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+        const int opened = cardplace::box(w, h, s.targetW, s.targetH).y;
+        const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.top.of(opened));
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::ChatRoom), ".field, .chip, .tick, .btn, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

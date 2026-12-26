@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/popup_card.hpp"
 #include "core/ui_style.hpp"
@@ -68,6 +69,7 @@ struct State {
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
+    int atX = 0, atY = 0;  // 3.0.27-beta.82: the game's corner for the menu, the target's pixels
     uint32_t window = 0;
     std::vector<pc::Item> items;
     int hover = -1;
@@ -182,6 +184,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         if (!it.separator) widest = std::max(widest, float(wordsWidth(utf8Wide(it.text), 13 * s.scale, true)));
     const int atX = int(std::lround(float(int32_t(read32(window + kRect))) * s.k));
     const int atY = int(std::lround(float(int32_t(read32(window + kRect + 4))) * s.k));
+    s.atX = atX, s.atY = atY;
     s.layout = pc::layout(s.items, atX, atY, targetWidth, targetHeight, s.scale, widest);
     if (!s.shown) LOG_INFO("popups: the game's popup menu (%zu items) - the new card shows it", s.items.size());
     s.hover = -1;
@@ -224,7 +227,11 @@ static void liveFrame(State& s) {
     if (!same) s.views = std::move(views), s.live.doc.dirty("items");
     const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Windows);
     if (ground != s.ground) s.ground = ground, s.live.doc.dirty("ground");
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Popup), ".row");
+    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+        const cardplace::At at = cardplace::inside(s.atX, s.atY, w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Popup), ".row");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/card_names.hpp"
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/item_window.hpp"
@@ -605,7 +606,11 @@ static void liveFrame(State& s) {
         s.focusNo = s.show.focus, s.caretOn = s.show.caret, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::VendSetup), ".ware, .field, .pm, .btn, .x");
+    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+        const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.layout.y);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::VendSetup), ".ware, .field, .pm, .btn, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
