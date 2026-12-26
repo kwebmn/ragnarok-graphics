@@ -12,6 +12,7 @@
 #include "core/settings/strings.hpp"
 #include "core/stat_math.hpp"
 #include "core/ui_style.hpp"
+#include "core/weapon_look.hpp"
 
 namespace uagfx::statwin {
 namespace {
@@ -121,12 +122,56 @@ std::vector<Row> battleRows(const Data& d, const Texts& t) {
             Row{t.weight, weight}};
 }
 
+Hands handsOf(const Held& right, const Held& left) {
+    constexpr uint32_t kBoth = 0x02 | 0x20;
+    const auto kindOf = [](const Held& h) {
+        const int kind = weaponlook::kindOf(h.item);
+        if ((h.worn & kBoth) == kBoth && (kind == 2 || kind == 4 || kind == 6)) return kind + 1;
+        return kind == 0x17 ? 10 : kind;  // the later staves: the server has one kind of them
+    };
+    const int l = left.item && (left.worn & kBoth) != kBoth ? std::max(0, kindOf(left)) : 0;  // a shield: none
+    return right.item ? Hands{kindOf(right), l} : Hands{l, 0};
+}
+
+namespace {
+
+// The attack's motion with that weapon - with both of them when it is the worn one (an assassin's)
+int motionOf(const Data& d, int weapon, int agi, int dex, int rate) {
+    return statmath::amotionRated(d.job, weapon, agi, dex, rate, weapon == d.weapon ? d.other : 0);
+}
+int wholeAspd(int motion) { return statmath::aspd10(motion) / 10; }
+int buffsRate(const Data& d, int weapon, const Plan* p);  // the delay left by the buffs, per mille; p null: on now
+
+// 3.0.27-beta.84 (F203): things' ASPD, a mount and passive skills - the client is told none of them, so they are
+// measured: how far the delay's rate stands from the buffs' own one. A whole ASPD is ten motions, so a few per cent of
+// rates give the same one: the roundest of them (things give 5, 10, 20 %, a mount 10 % a level), else the middle
+int othersRate(const Data& d, int weapon) {
+    const int delay = statmath::delayOf(d.job, weapon, weapon == d.weapon ? d.other : 0);
+    const int motion = delay - delay * (4 * total(d, 1) + total(d, 4)) / 1000;  // before the rate
+    if (d.aspd <= 0 || motion <= 0) return 0;
+    const bool most = d.aspd >= statmath::kMaxAspd;  // the server's most says only «at least so much»
+    const int slowest = 2000 - d.aspd * 10, mine = buffsRate(d, weapon, nullptr);
+    const int from = most ? -mine : ((slowest - 9) * 1000 + motion - 1) / motion - mine;
+    const int to = ((slowest + 1) * 1000 - 1) / motion - mine;
+    if (from <= 0 && to >= 0) return 0;
+    if (most) return to;
+    const int middle = (from + to) / 2;
+    for (const int step : {100, 50, 10})
+        if (const int round = int(std::lround(double(middle) / step)) * step; round >= from && round <= to)
+            return round;
+    return middle;
+}
+
+}  // namespace
+
 int weaponOf(const Data& d) {
-    if (d.job < 0 || d.aspd <= 0) return -1;
+    if (d.job < 0) return -1;
+    if (d.weapon >= 0 && statmath::delayOf(d.job, d.weapon, d.other)) return d.weapon;
+    if (d.aspd <= 0) return -1;
     for (int w = 0; w < statmath::kWeapons; ++w) {
         // .298: the speed buffs on now counted (a Concentration Potion's ASPD matched no weapon)
-        const int a = statmath::amotionRated(d.job, w, total(d, 1), total(d, 4), aspdRate(d, w, false, nullptr));
-        if (a > 0 && statmath::aspd10(a) / 10 == d.aspd) return w;
+        const int a = statmath::amotionRated(d.job, w, total(d, 1), total(d, 4), buffsRate(d, w, nullptr));
+        if (a > 0 && wholeAspd(a) == d.aspd) return w;
     }
     return -1;
 }
@@ -220,17 +265,23 @@ bool planBuff(const Data& d, const Plan& p, int buff) {
     return p.buffs[buff] < 0 ? d.buffNow[buff] : p.buffs[buff] != 0;
 }
 
-int aspdRate(const Data& d, int weapon, bool planned, const Plan* p) {
+namespace {
+int buffsRate(const Data& d, int weapon, const Plan* p) {
     int skill = 0, potion = 0;
     for (int i = 0; i < kPlanBuffs; ++i) {
         const PlanBuffSpec& b = kPlanBuffSpecs[i];
-        if (!b.aspd || !counted(d, planned ? p : nullptr, i)) continue;
+        if (!b.aspd || !counted(d, p, i)) continue;
         if (b.weapons && (weapon < 0 || !(b.weapons >> weapon & 1))) continue;
         int v = b.aspd;
         if (i == kBuffAdrenaline && d.learned[i] <= 0) v = 200;  // cast by a party's blacksmith
         (b.potion ? potion : skill) = std::max(b.potion ? potion : skill, v);
     }
     return 1000 - skill - potion;
+}
+}  // namespace
+
+int aspdRate(const Data& d, int weapon, bool planned, const Plan* p) {
+    return buffsRate(d, weapon, planned ? p : nullptr) + othersRate(d, weapon);
 }
 
 void planTotals(const Data& d, const Plan& p, int out[kStats]) {
@@ -273,8 +324,8 @@ std::vector<PlanRow> planRows(const Data& d, const Plan& p, const Texts& t) {
     row("HIT", d.hit, d.hit + sm::hit(plv, b[4]) - sm::hit(lv, a[4]) + fp.hit - fn.hit);
     row("FLEE", d.flee, d.flee + sm::flee(plv, b[1]) - sm::flee(lv, a[1]) + fp.flee - fn.flee);
     if (w >= 0) {  // ASPD to a tenth by the formula, the server's whole one now; .298 the speed buffs counted
-        const int then = sm::aspd10(sm::amotionRated(d.job, w, b[1], b[4], aspdRate(d, w, true, &p)));
-        const int now = sm::aspd10(sm::amotionRated(d.job, w, a[1], a[4], aspdRate(d, w, false, nullptr)));
+        const int then = sm::aspd10(motionOf(d, w, b[1], b[4], aspdRate(d, w, true, &p)));
+        const int now = sm::aspd10(motionOf(d, w, a[1], a[4], aspdRate(d, w, false, nullptr)));
         out.push_back(PlanRow{"ASPD", std::to_string(d.aspd), decimal(then / 10.0, t.decimal), then != now});
     }
     const int critNow = sm::crit10(a[5]) + fn.crit10, critThen = sm::crit10(b[5]) + fp.crit10;
@@ -400,11 +451,12 @@ std::vector<std::string> planGoals(const Data& d, const Plan& p, int aspdGoal, c
     if (w < 0) {
         out.push_back(t.goalAspdNone);
     } else {
+        const int rate = aspdRate(d, w, true, &p);
         int base = p.base[1], agi = 0;
         for (; base < 300; ++base) {
             const std::array<int, kStats> v = totalAt(1, base);
             agi = v[1];
-            if (sm::aspd10(sm::amotionRated(d.job, w, agi, v[4], aspdRate(d, w, true, &p))) >= aspdGoal * 10) break;
+            if (sm::aspd10(motionOf(d, w, agi, v[4], rate)) >= aspdGoal * 10) break;
         }
         if (base > most)
             out.push_back(fill(t.goalAspdNever, {std::to_string(aspdGoal), std::to_string(agi)}));
@@ -532,18 +584,27 @@ Explained explained(const Data& d, int item, const Texts& t) {
                 add(t.howAspdUnknown);
                 break;
             }
-            const sm::Class c = sm::classOf(d.job);
-            const int base = c.delays[weapon], cut = base * (4 * s[1] + s[4]) / 1000;
-            const int mo = sm::amotion(d.job, weapon, s[1], s[4]);
+            const int other = weapon == d.weapon ? d.other : 0, base = sm::delayOf(d.job, weapon, other);
+            const int cut = base * (4 * s[1] + s[4]) / 1000, rate = aspdRate(d, weapon, false, nullptr);
+            const int mo = motionOf(d, weapon, s[1], s[4], rate);
             const char* cls = charblock::jobName(d.job);
-            add(fill(t.howAspdWeapon, {*cls ? cls : "#" + n(d.job), kWeaponNames[weapon], n(base)}));
+            const std::string who = *cls ? cls : "#" + n(d.job);
+            const std::string with = kWeaponNames[weapon] + (other ? std::string(" + ") + kWeaponNames[other] : "");
+            if (rate == 1000)
+                add(fill(t.howAspdWeapon, {who, with, n(base)}));
+            else  // 3.0.27-beta.84: what buffs, things and skills leave of the delay
+                add(fill(t.howAspdRated, {who, with, n(base), (rate < 1000 ? "\xE2\x88\x92" : "+") +
+                                                                  tenth(std::abs(rate - 1000) / 10.0, t.decimal)}));
+            const std::string rated =
+                rate == 1000 ? "" : " \xC3\x97 " + tenth(rate / 10.0, t.decimal) + " % = " + n(mo);
             add("\xE2\x88\x92 " + n(base) + " \xC3\x97 (4 \xC3\x97 AGI " + n(s[1]) + " + DEX " + n(s[4]) +
-                ") / 1000 = " + n(cut) + " \xE2\x86\x92 " + n(mo) + " \xC2\xB7 ASPD = 200 \xE2\x88\x92 " + n(mo) +
-                "/10 = " + pct10(sm::aspd10(mo), t.decimal));
+                ") / 1000 = " + n(cut) + " \xE2\x86\x92 " + n(base - cut) + rated +
+                " \xC2\xB7 ASPD = 200 \xE2\x88\x92 " + n(mo) + "/10 = " + pct10(sm::aspd10(mo), t.decimal));
             add(fill(t.howHits, {decimal(sm::hitsPerSecond(mo), t.decimal)}));
+            if (d.aspd >= sm::kMaxAspd) break;  // the server's most
             const int want = d.aspd + 1;
             int agi = s[1];
-            while (agi < 300 && sm::aspd10(sm::amotion(d.job, weapon, agi, s[4])) / 10 < want) ++agi;
+            while (agi < 300 && wholeAspd(motionOf(d, weapon, agi, s[4], rate)) < want) ++agi;
             const int baseAgi = d.base[1] + (agi - s[1]);
             add(fill(baseAgi > sm::kMaxStat ? t.howAspdNever : t.howAspdGoal, {n(want), n(agi)}));
             break;

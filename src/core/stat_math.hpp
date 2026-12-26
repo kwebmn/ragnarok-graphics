@@ -49,7 +49,9 @@ int amotion(int job, int weapon, int agi, int dex);
 int aspd10(int amotion);
 // 3.0.11-beta.298: the delay with the buffs' per mille (1000 none), as the server's status_calc: the formula's, then
 // the rate, then the server's least (max_aspd 190)
-int amotionRated(int job, int weapon, int agi, int dex, int rate);
+// 3.0.27-beta.84 (F203): `other` - the weapon in the left hand beside it (0 none): seven tenths of both delays
+int amotionRated(int job, int weapon, int agi, int dex, int rate, int other = 0);
+int delayOf(int job, int weapon, int other = 0);  // job_db1's (status_base_amotion_pc); 0: not the class's
 double hitsPerSecond(int amotion);  // 50 / (200 - ASPD)
 int maxHp(int job, int baseLevel, int vit);
 int maxSp(int job, int baseLevel, int intel);

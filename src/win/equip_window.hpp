@@ -10,6 +10,9 @@
 namespace uagfx::gpu {
 class Renderer;
 }
+namespace uagfx::statwin {
+struct Hands;
+}
 
 namespace uagfx::win::equipwin {
 
@@ -53,5 +56,8 @@ int setLook(int set);
 void setClick(int set, bool keep);
 void setsFrame(unsigned codePage);
 bool wearThing(int bagIndex, int slot);
+// 3.0.27-beta.84 (F203): the weapon kinds in the hands now, the window open or not (win/stat_window: the ASPD's, the
+// hits', the plan's)
+uagfx::statwin::Hands handsNow();
 
 }  // namespace uagfx::win::equipwin

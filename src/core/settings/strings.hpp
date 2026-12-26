@@ -1308,6 +1308,7 @@ enum class Text : uint16_t {
     EdgeWalkToExit,  // 3.0.27-beta.17: the land short of the edge (the edges touching) - over the exit alone
     View3dNextMapAhead, View3dNextMapAheadHint, WhyNextMapAhead,  // 3.0.27-beta.69
     WhyNextStart,  // 3.0.27-beta.73
+    StatsHowAspdRated,  // 3.0.27-beta.84
     Count
 };
 

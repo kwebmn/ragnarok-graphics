@@ -19,6 +19,7 @@
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/buff_overlay.hpp"
+#include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
@@ -197,7 +198,7 @@ void keepState(const State& s) {
 // stats alone - told the log once a change (20 at most): with nothing worn and no buffs they must be the same; a
 // difference elsewhere is the things' and the buffs' (or a formula of ours to look at)
 constexpr uint32_t kJobAt = 0x771F8C;
-void serverCheck(const charstatus::Status& st) {
+void serverCheck(const charstatus::Status& st, int weapon, int other) {
     namespace sm = uagfx::statmath;
     static std::string told;
     static int times = 0;
@@ -214,13 +215,14 @@ void serverCheck(const charstatus::Status& st) {
     std::snprintf(line, sizeof line,
                   "job %d lv %d/%d: ATK %d (ours %d melee, %d ranged, the weapon's the rest), MATK %d~%d (%d~%d), "
                   "HIT %d (%d), FLEE %d (%d), "
-                  "CRIT %d (%d.%d), MDEF+%d (%d), HP %d (%d), SP %d (%d), weight %d (%d), ASPD %d (weapons %s)",
+                  "CRIT %d (%d.%d), MDEF+%d (%d), HP %d (%d), SP %d (%d), weight %d (%d), ASPD %d (weapons %s; worn "
+                  "%d+%d)",
                   job, lv, st.jobLevel, st.atk, sm::atk(t, 0), sm::atk(t, 11), st.matkMin, st.matkMax,
                   sm::matkMin(t[sm::Int]), sm::matkMax(t[sm::Int]), st.hit, sm::hit(lv, t[sm::Dex]), st.flee,
                   sm::flee(lv, t[sm::Agi]), st.crit, sm::crit10(t[sm::Luk]) / 10, sm::crit10(t[sm::Luk]) % 10, st.mdef2,
                   sm::softMdef(t[sm::Int], t[sm::Vit]), st.hpMost, sm::maxHp(job, lv, t[sm::Vit]), st.spMost,
                   sm::maxSp(job, lv, t[sm::Int]), st.weightMost, sm::weightMost(job, st.statBase[sm::Str]), st.aspd,
-                  aspdWeapons.empty() ? "none" : aspdWeapons.c_str());
+                  aspdWeapons.empty() ? "none" : aspdWeapons.c_str(), weapon, other);
     if (line == told) return;
     told = line;
     ++times;
@@ -259,8 +261,11 @@ void readData(State& s) {
     d.weightMost = st.weightMost;
     readMapMobs(d);  // 3.0.11-beta.296
     readLearned(d);  // 3.0.11-beta.297, .298: the buffs the plan can count
+    const sw::Hands hands = equipwin::handsNow();  // 3.0.27-beta.84: the worn weapon, not one its ASPD fits
+    d.weapon = hands.weapon;
+    d.other = hands.other;
     for (int i = 0; i < sw::kPlanBuffs; ++i) d.buffNow[i] = buffoverlay::timers().on(sw::kPlanBuffSpecs[i].icon);
-    serverCheck(st);  // 3.0.11-beta.264
+    serverCheck(st, d.weapon, d.other);  // 3.0.11-beta.264
 }
 
 sw::Texts texts() {
@@ -297,6 +302,7 @@ sw::Texts texts() {
     t.howLevel = say(settings::Text::StatsHowLevel);
     t.howAspdWeapon = say(settings::Text::StatsHowAspdWeapon);
     t.howAspdUnknown = say(settings::Text::StatsHowAspdUnknown);
+    t.howAspdRated = say(settings::Text::StatsHowAspdRated);  // 3.0.27-beta.84
     t.howHits = say(settings::Text::StatsHowHits);
     t.howAspdGoal = say(settings::Text::StatsHowAspdGoal);
     t.howAspdNever = say(settings::Text::StatsHowAspdNever);
@@ -505,7 +511,7 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     for (int i = 0; i < sw::kStats; ++i)
         key += std::to_string(d.base[i]) + '+' + std::to_string(d.bonus[i]) + '/' + std::to_string(d.need[i]) + ',';
     const int battle[] = {d.atk, d.atk2, d.matkMin, d.matkMax, d.hit, d.crit, d.def, d.def2, d.mdef, d.mdef2, d.flee,
-                          d.flee2, d.aspd};
+                          d.flee2, d.aspd, d.weapon, d.other};
     for (int v : battle) key += std::to_string(v) + ',';
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");
         drawn != s.key) {  // 3.0.18-beta.29: uaUI's or the picture  // its grounds

@@ -11909,6 +11909,10 @@ constexpr Entry kTexts[] = {
     // 3.0.27-beta.73 (F178): a row changed that the game reads at its start alone
     {Text::WhyNextStart, "Changed - the game takes it at its next start", "Змінено — діє з наступного запуску гри",
      "Изменено — действует со следующего запуска игры"},
+    // 3.0.27-beta.84 (F203): «Характеристики», ASPD with buffs, things and skills in it: what they leave of the delay
+    {Text::StatsHowAspdRated, "{1} with {2}: delay {3}; buffs, things and skills {4} %",
+     "{1} із {2}: затримка {3}; бафи, речі й уміння {4} %",
+     "{1} с {2}: задержка {3}; бафы, вещи и умения {4} %"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
