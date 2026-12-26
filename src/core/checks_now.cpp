@@ -8,6 +8,39 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.81 (F195): the talk by its own width - it stood by the longest line's
+        {"npc_middle_27b81", "3.0.27-beta.81", "interface.npc_talk",
+         {"The NPC's window stays in the middle",
+          "Вікно розмови з NPC стоїть посередині",
+          "Окно разговора с NPC стоит посередине"},
+         {"Talk to a Kafra: choose something in her menu and go through the answers. The window with her words should "
+          "stay in the middle of the screen and not step sideways from one answer to the next, and the list of "
+          "choices should open beside it, at its place at once. A problem - when the window still moves sideways or "
+          "the list jumps.",
+          "Поговоріть із Кафрою: виберіть щось у її меню й пройдіть відповіді. Вікно з її словами має стояти "
+          "посередині екрана й не зсуватися вбік від відповіді до відповіді, а список вибору — відкриватися поруч, "
+          "одразу на своєму місці. Проблема — коли вікно й далі зсувається вбік або список перестрибує.",
+          "Поговорите с Кафрой: выберите что-нибудь в её меню и пройдите ответы. Окно с её словами должно стоять "
+          "посередине экрана и не сдвигаться вбок от ответа к ответу, а список выбора — открываться рядом, сразу на "
+          "своём месте. Проблема — когда окно всё ещё сдвигается вбок или список перескакивает."}},
+        // 3.0.27-beta.81 (F195): a window placed by its own size - laid out before its place is worked out
+        {"place_at_once_27b81", "3.0.27-beta.81", "interface.messages",
+         {"Windows open at their place at once",
+          "Вікна відкриваються одразу на своєму місці",
+          "Окна открываются сразу на своём месте"},
+         {"Go through a portal: the «Please wait» card should stand at its place from the first moment, without a "
+          "jump. The same goes for the requests for a number or a text, the choice of a thing, the tip of the day and "
+          "this window. Then drag this window to the left edge of the screen, close it and open it again with Alt+O: "
+          "it should be where you left it. A problem - when a window jumps as it opens or comes back at another "
+          "place.",
+          "Пройдіть крізь портал: картка «Please wait» має одразу стояти на своєму місці й не перестрибувати. Те саме "
+          "стосується запитів числа чи тексту, вибору речі, поради дня й цього вікна. Потім перетягніть це вікно до "
+          "лівого краю екрана, закрийте його й знову відкрийте через Alt+O: воно має бути там, де ви його лишили. "
+          "Проблема — коли вікно під час відкриття перестрибує або з'являється в іншому місці.",
+          "Пройдите через портал: карточка «Please wait» должна сразу стоять на своём месте и не перескакивать. То же "
+          "касается запросов числа или текста, выбора вещи, совета дня и этого окна. Затем перетащите это окно к "
+          "левому краю экрана, закройте его и снова откройте по Alt+O: оно должно быть там, где вы его оставили. "
+          "Проблема — когда окно при открытии перескакивает или появляется в другом месте."}},
         // 3.0.27-beta.80 (F194): a flower's head of its own size, a layer over the cards' blades
         {"flowers_27b80", "3.0.27-beta.80", "effects.flowers",
          {"Flowers can be seen in the 3D view's grass again",
