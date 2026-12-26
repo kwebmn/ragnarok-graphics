@@ -7,3 +7,5 @@ ElementScroll, ElementUtilities::GetDensityIndependentPixelRatio).
 DataViewCommon::Initialize): a slider gets its min and max first, then its value.
 3.0.27-beta.57 ElementDocument::ReloadStyleSheet(false) keeps the style sheets read since the caller cleared them (many
 documents of one theme: uikit/restyle).
+3.0.27-beta.81 DataModelHandle::Update - the changed variables' values into the elements at once.
+3.0.27-beta.84 ElementText: no line ends between a number and its «%», its «z» or its next thousands (NumberGoesOn).

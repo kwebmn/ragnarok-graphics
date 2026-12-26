@@ -21,6 +21,7 @@ namespace Rml {
 static bool BuildToken(String& token, const char*& token_begin, const char* string_end, bool first_token, bool collapse_white_space,
 	bool break_at_endline, Style::TextTransform text_transformation, bool decode_escape_characters);
 static bool LastToken(const char* token_begin, const char* string_end, bool collapse_white_space, bool break_at_endline);
+static bool NumberGoesOn(const String& token, const char* next, const char* string_end);  // uaRO Graphics 3.0.27-beta.84
 
 static int RoundDownToIntegerClamped(float value)
 {
@@ -636,6 +637,10 @@ static bool BuildToken(String& token, const char*& token_begin, const char* stri
 			return true;
 		}
 
+		// uaRO Graphics 3.0.27-beta.84: no line ends between a number and its «%», its «z» or its next thousands
+		if (character == ' ' && NumberGoesOn(token, token_begin + 1, string_end))
+			force_non_whitespace = true;
+
 		// If we've transitioned from white-space characters to non-white-space characters, or vice-versa, then check
 		// if should terminate the token; if we're not collapsing white-space, then yes (as sections of white-space are
 		// non-breaking), otherwise only if we've transitioned from characters to white-space.
@@ -696,6 +701,33 @@ static bool BuildToken(String& token, const char*& token_begin, const char* stri
 	}
 
 	return false;
+}
+
+// uaRO Graphics 3.0.27-beta.84: what stands after the space (`next`) belongs to the number the token ends with - «%», the
+// zeny's «z» alone, or three digits more of a number written by its thousands (1 750 000; 999 999 999 999 at most, so
+// that a list of numbers still finds a place to break)
+static bool NumberGoesOn(const String& token, const char* next, const char* string_end)
+{
+	const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+	if (token.empty() || !digit(token.back()) || next == string_end)
+		return false;
+	if (*next == '%')
+		return true;
+	const auto word = [&](const char* p) { return p != string_end && (digit(*p) || (*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z') || (*p & 0x80)); };
+	if (*next == 'z')
+		return !word(next + 1);
+	for (int i = 0; i < 3; ++i)
+		if (next + i == string_end || !digit(next[i]))
+			return false;
+	if (word(next + 3))
+		return false;
+	size_t digits = 0;
+	while (digits < token.size() && digit(token[token.size() - 1 - digits]))
+		++digits;
+	size_t number = digits;  // with the thousands kept already and the spaces between them
+	while (number < token.size() && (digit(token[token.size() - 1 - number]) || token[token.size() - 1 - number] == ' '))
+		++number;
+	return digits <= 3 && number <= sizeof(" 999 999 999") - 1;
 }
 
 static bool LastToken(const char* token_begin, const char* string_end, bool collapse_white_space, bool break_at_endline)
