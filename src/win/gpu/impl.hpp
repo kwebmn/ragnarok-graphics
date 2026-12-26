@@ -42,6 +42,7 @@
 #include "core/model_probe.hpp"
 #include "core/next_map.hpp"
 #include "core/upload_later.hpp"
+#include "win/gpu/let_go.hpp"
 #include "win/gpu/looks_worker.hpp"
 #include "win/gpu/sharp_art_stats.hpp"
 #include "win/gpu/threads.hpp"
@@ -324,6 +325,8 @@ struct Renderer::Impl {
     void discard(IUnknown* r) {
         if (r) slots[open ? slot : (slot + kSlots - 1) % kSlots].garbage.push_back(r);
     }
+    LetGo<IUnknown> letGo{&letGoTold};  // 3.0.27-beta.73: the garbage of a slot, once its fence has passed
+    static void letGoTold(size_t count, double ms);
     bool dred = false;  // 2.4.3: D3D12's device-removed data is on (page faults): dredReport() after a loss
     void dredReport();
     // 2.5: the game's draws gathered into fewer draw calls, as Direct3D 11 has done since 0.90 (core/draw_batch.hpp):
