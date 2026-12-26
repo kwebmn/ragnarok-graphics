@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.73 (F176): the game's pictures in shared pieces of the card's memory
+        {"own_pictures_27b73", "3.0.27-beta.73", "",
+         {"After many map changes every picture is still its own",
+          "Після багатьох змін карти кожна картинка на своєму місці",
+          "После многих смен карты каждая картинка на своём месте"},
+         {"Walk out of Prontera's south gate and back in a few times, then teleport over four or five towns. The maps "
+          "change a little sooner. Look at the characters, the monsters, the houses, the items in the bag and the "
+          "skills' icons: nothing black, striped or in another thing's picture (the game's pictures lie side by side "
+          "in the card's memory now, in the places of the map before).",
+          "Вийдіть крізь південні ворота Пронтери й поверніться кілька разів, потім телепортуйтеся чотирма-п'ятьма "
+          "містами. Карти змінюються трохи швидше. Погляньте на персонажів, монстрів, будинки, речі в сумці й іконки "
+          "вмінь: нічого чорного, смугастого чи з чужою картинкою (картинки гри тепер лежать у пам'яті відеокарти "
+          "поруч, на місцях попередньої карти).",
+          "Выйдите через южные ворота Пронтеры и вернитесь несколько раз, потом телепортируйтесь по четырём-пяти "
+          "городам. Карты меняются чуть быстрее. Посмотрите на персонажей, монстров, дома, вещи в сумке и иконки "
+          "умений: ничего чёрного, полосатого или с чужой картинкой (картинки игры теперь лежат в памяти видеокарты "
+          "рядом, на местах прежней карты)."}},
+        // 3.0.27-beta.73 (F178): put back in the same game it was not written, and the card showed the old value
+        {"next_start_27b73", "3.0.27-beta.73", "sound.engine",
+         {"A setting for the next start can be put back in the same game",
+          "Налаштування «з наступного запуску» можна повернути в тій самій грі",
+          "Настройку «со следующего запуска» можно вернуть в той же игре"},
+         {"Alt+O, the first page, «Sound» - «Surround sound»: switch it over. The card shows the new choice, and under "
+          "its name it says «Changed - the game takes it at its next start». Switch it back: the words are gone, and "
+          "after the next start all is as it was. «Gamepad (uaRO Pad)» works the same.",
+          "Alt+O, перша сторінка, «Звук» - «Об'ємний звук»: перемкніть. Картка показує новий вибір, а під назвою "
+          "написано «Змінено — діє з наступного запуску гри». Перемкніть назад: напис зник, і після наступного "
+          "запуску все як було. Так само працює «Геймпад (uaRO Pad)».",
+          "Alt+O, первая страница, «Звук» - «Объёмный звук»: переключите. Карточка показывает новый выбор, а под "
+          "названием написано «Изменено — действует со следующего запуска игры». Переключите обратно: надпись исчезла, "
+          "и после следующего запуска всё как было. Так же работает «Геймпад (uaRO Pad)»."}},
         // 3.0.27-beta.72 (F175; R-KRM9B4, R-K52RGH): the half-size world was Direct3D 11's alone
         {"small_world_27b72", "3.0.27-beta.72", "quality.super_light",
          {"The super-light mode: the ground and the houses softer, the characters sharp",
