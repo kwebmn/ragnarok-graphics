@@ -8,6 +8,50 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.82 (F197): the windows placed by their own size, not by the old edition's worked-out one
+        {"windows_middle_27b82", "3.0.27-beta.82", "",
+         {"Windows stand in the middle",
+          "Вікна стоять посередині",
+          "Окна стоят посередине"},
+         {"Open the command list (Alt+Y), the chat macros (Alt+M), a new chat room (Alt+C) and this window (Alt+O): "
+          "each should stand in the middle of the screen, they used to stand to the right of it. In the command list "
+          "go through the tabs: its top stays where it is. A problem - when a window still stands aside or steps up "
+          "and down.",
+          "Відкрийте список команд (Alt+Y), макроси чату (Alt+M), нову чат-кімнату (Alt+C) і це вікно (Alt+O): кожне "
+          "має стояти посередині екрана, раніше вони стояли правіше. У списку команд перейдіть по вкладках: верх "
+          "вікна лишається на місці. Проблема — коли вікно й далі стоїть збоку або підстрибує.",
+          "Откройте список команд (Alt+Y), макросы чата (Alt+M), новую чат-комнату (Alt+C) и это окно (Alt+O): каждое "
+          "должно стоять посередине экрана, раньше они стояли правее. В списке команд пройдите по вкладкам: верх окна "
+          "остаётся на месте. Проблема — когда окно всё ещё стоит сбоку или подпрыгивает."}},
+        // 3.0.27-beta.82 (F197): 514 wide where 420 was thought - its right side past the screen's edge
+        {"own_shop_27b82", "3.0.27-beta.82", "interface.my_shop",
+         {"The card of your own shop is on the screen whole",
+          "Картка своєї лавки вся на екрані",
+          "Карточка своей лавки вся на экране"},
+         {"If you sell from a shop of your own: the card with your goods could go past the right edge of the screen, "
+          "and the cross in its corner with it. Open a shop: the whole card should be on the screen, with the prices "
+          "and the cross. A problem - when a part of it is still past the edge.",
+          "Якщо ви продаєте зі своєї лавки: картка з вашими товарами могла виходити за правий край екрана, а з нею й "
+          "хрестик у її кутку. Відкрийте лавку: на екрані має бути вся картка, з цінами й хрестиком. Проблема — коли "
+          "її частина й далі за краєм.",
+          "Если вы продаёте из своей лавки: карточка с вашими товарами могла выходить за правый край экрана, а с ней "
+          "и крестик в её углу. Откройте лавку: на экране должна быть вся карточка, с ценами и крестиком. Проблема — "
+          "когда её часть всё ещё за краем."}},
+        // 3.0.27-beta.82 (F198): a window in the middle by its own size, sized by its corner
+        {"window_corner_27b82", "3.0.27-beta.82", "",
+         {"A window pulled by its corner grows after the pointer",
+          "Вікно, яке тягнуть за кут, росте за курсором",
+          "Окно, которое тянут за угол, растёт за курсором"},
+         {"Pull this window by its bottom right corner: the corner should follow the pointer and the left top corner "
+          "should stay where it is, the window used to grow both ways. The same goes for the talk with an NPC, the "
+          "command list and the chat macros. A problem - when the corner lags behind the pointer or the window jumps "
+          "as you let it go.",
+          "Потягніть це вікно за нижній правий кут: кут має йти за курсором, а лівий верхній — лишатися на місці, "
+          "раніше вікно росло в обидва боки. Те саме стосується розмови з NPC, списку команд і макросів чату. "
+          "Проблема — коли кут відстає від курсора або вікно перестрибує, коли ви його відпускаєте.",
+          "Потяните это окно за нижний правый угол: угол должен идти за курсором, а левый верхний — оставаться на "
+          "месте, раньше окно росло в обе стороны. То же касается разговора с NPC, списка команд и макросов чата. "
+          "Проблема — когда угол отстаёт от курсора или окно перескакивает, когда вы его отпускаете."}},
         // 3.0.27-beta.81 (F195): the talk by its own width - it stood by the longest line's
         {"npc_middle_27b81", "3.0.27-beta.81", "interface.npc_talk",
          {"The NPC's window stays in the middle",
