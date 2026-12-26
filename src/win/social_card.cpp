@@ -557,7 +557,8 @@ static void liveFrame(State& s) {
     const Rml::String exp = share < 0 ? "" : say(share ? Text::SocialExpEven : Text::SocialExpEach);
     const Rml::String header = party ? (s.partyName.empty() ? say(Text::SocialNoParty) : s.partyName)
                                      : t.tabs[0];
-    const Rml::String settingsWord = party && !s.partyName.empty() ? say(Text::SocialSettings) : "";
+    const Rml::String settingsWord =
+        sc::settingsHere(s.show.tab, !s.partyName.empty()) ? say(Text::SocialSettings) : "";
     const Rml::String empty = party ? say(Text::SocialNoPartyHint) : say(Text::SocialNoFriendsHint);
     Rml::String hint = say(Text::SocialMouseHint);
     if (uapad::runtime::navLook().shown) {
