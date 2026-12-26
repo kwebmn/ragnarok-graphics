@@ -521,6 +521,23 @@ std::string httpResponse(int status, const std::string& contentType, const std::
 
 const std::vector<Tool>& tools() { return table(); }
 
+Shot shotAt(bool shown, bool minimised, uint64_t sinceShownMs) {
+    if (shown) return Shot::Taken;
+    if (minimised) return Shot::Minimised;
+    return sinceShownMs <= kShotPauseMs ? Shot::Taken : Shot::Behind;
+}
+
+std::string shotRefused(Shot shot) {
+    switch (shot) {
+        case Shot::Taken: break;
+        case Shot::Minimised: return "the game's window is minimised - no picture to take (the other tools work)";
+        case Shot::Behind:
+            return "the game's window is behind another one and draws nothing there - no picture to take till it is in "
+                   "front (the other tools work)";
+    }
+    return "";
+}
+
 std::string framesFile(int n) {
     char name[32];
     std::snprintf(name, sizeof name, "logs\\frames-%02d.png", n);

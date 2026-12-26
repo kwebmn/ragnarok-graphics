@@ -374,3 +374,24 @@ TEST(mcp_type_words_never_send) {
     CHECK(!mcp::checkArgs("type", args(R"({"text":12})")).empty());
     CHECK(!mcp::checkArgs("type", args("{\"text\":\"" + std::string(121, 'a') + "\"}")).empty());
 }
+
+// 3.0.27-beta.80 (F193; the check of .79, 26.12: «frames» answered «minimised» over a window that was behind another
+// one and drew its 60 a second): what a screenshot comes to at the game's frames
+TEST(mcp_a_screenshot_of_a_window_behind) {
+    using mcp::Shot;
+    using mcp::shotAt;
+    CHECK(shotAt(true, false, 0) == Shot::Taken);
+    CHECK(shotAt(true, true, 0) == Shot::Taken);  // minimised as it is made: made all the same
+    // minimised: said at once, however fresh its last picture
+    CHECK(shotAt(false, true, 0) == Shot::Minimised);
+    CHECK(shotAt(false, true, 60000) == Shot::Minimised);
+    // behind another window, a timer's frame between two presents: the next of them makes the picture
+    CHECK(shotAt(false, false, 16) == Shot::Taken);
+    CHECK(shotAt(false, false, mcp::kShotPauseMs) == Shot::Taken);
+    // behind and drawing nothing: said at once, and not that it is minimised
+    CHECK(shotAt(false, false, mcp::kShotPauseMs + 1) == Shot::Behind);
+    CHECK(mcp::shotRefused(Shot::Taken).empty());
+    CHECK(mcp::shotRefused(Shot::Minimised).find("minimised") != std::string::npos);
+    CHECK(mcp::shotRefused(Shot::Behind).find("behind") != std::string::npos);
+    CHECK(mcp::shotRefused(Shot::Behind).find("minimised") == std::string::npos);
+}

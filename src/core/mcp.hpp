@@ -49,6 +49,19 @@ std::string framesFile(int n);
 // a screenshot's or the frames' `crop` [x, y, w, h], shares of the picture (checked by checkArgs) - false: none
 bool cropOf(const json::Value& args, float& x, float& y, float& w, float& h);
 
+// 3.0.27-beta.80 (F193): what a screenshot asked for comes to at one of the game's frames. Behind another window the
+// frames are its presents, which make pictures as ever, and a timer's between them, which makes none: the timer's
+// answered every other one with «minimised».
+enum class Shot : uint8_t {
+    Taken,      // a present makes it - this one or the next
+    Minimised,  // no picture is made
+    Behind,     // another window in front, and the game draws nothing there (a full screen's)
+};
+constexpr uint64_t kShotPauseMs = 1000;  // no present for so long: none is to be waited for
+// `shown`: the frame is a present with a picture; `sinceShownMs` since the last of them
+Shot shotAt(bool shown, bool minimised, uint64_t sinceShownMs);
+std::string shotRefused(Shot shot);  // what the asking side is told; "" taken
+
 // 3.0.22-beta.35: a key with its modifiers as `key` takes it - "alt+e", "ctrl+shift+v", "enter", "f12", "up"
 struct KeyCombo {
     bool ctrl = false, shift = false, alt = false;

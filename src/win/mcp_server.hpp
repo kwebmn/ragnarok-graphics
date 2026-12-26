@@ -19,10 +19,11 @@ namespace uagfx::win::mcpwin {
 using RunFn = std::function<mcp::CallResult(const std::string& tool, const json::Value& args)>;
 
 // 3.0.22-beta.35: the game's window as the frame saw it - the keys and the clicks go there (from the server's thread),
-// a screenshot is refused at once while it is minimised (`shown` false: no picture made)
+// a screenshot is refused at once while no picture is made (core mcp::shotAt)
 struct Seen {
     HWND window = nullptr;
-    bool shown = true;
+    bool shown = true;       // the frame is a present with a picture
+    bool minimised = false;  // 3.0.27-beta.80 (F193): not shown for that, not for another window in front of it
     int gameWidth = 0, gameHeight = 0;  // the game's own picture
     unsigned codePage = 1251;           // 3.0.24-beta.53: the game's - `type`'s words as its characters
 };

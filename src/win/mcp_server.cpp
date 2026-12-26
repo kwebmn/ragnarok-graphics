@@ -373,18 +373,22 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
     // the call waiting
     std::string tool, args;
     uint64_t seq = 0;
+    static ULONGLONG shownAt = 0;  // the last present with a picture (this thread's alone)
+    const ULONGLONG now = GetTickCount64();
+    if (seen.shown) shownAt = now;
+    const mcp::Shot shot = mcp::shotAt(seen.shown, seen.minimised, now - shownAt);
     {
         Locked l;
         Job& j = g_job;
         g_seen = seen;
         const bool shotTool = j.tool == "screenshot" || j.tool == "frames";  // 3.0.24-beta.104: frames too
         const bool shotWaits = shotTool && (j.state == State::Waiting || j.state == State::ShotAsked);
-        if (shotWaits && !seen.shown) {  // 3.0.22-beta.35: minimised - no picture made, said at once
-            j.result = failure("the game's window is minimised - no picture to take (the other tools work)");
+        if (shotWaits && shot != mcp::Shot::Taken) {  // 3.0.22-beta.35: no picture made - said at once
+            j.result = failure(mcp::shotRefused(shot));
             j.state = State::Done;
             SetEvent(g_done);
         } else if (j.state == State::Waiting && shotTool) {
-            j.state = State::ShotAsked;  // shotWanted puts it into this frame's present
+            j.state = State::ShotAsked;  // shotWanted puts it into this frame's present, or the next one
         } else if (j.state == State::Waiting) {
             tool = j.tool;
             args = j.args;
