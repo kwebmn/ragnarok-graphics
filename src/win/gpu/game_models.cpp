@@ -21,10 +21,7 @@ void Renderer::Impl::addGameModel(const gamemodels::Node& n) {
         gameCards.clear();  // 3.0.20-beta.11
         gameFacesUp = 0;
         gameModels.clear();
-        gameModelFaces = gameModelCorners = gameModelCornersOurs = gameModelsTold = 0;
-        ownCorners.clear();
-        ownCornersMade = false;
-        gameModelsUnchecked.clear();
+        gameModelFaces = gameModelsTold = 0;
         gapsClosedNodes = gapsClosedFaces = 0;
         gameModelsMap = n.map;
         unknownLines = 0;  // 3.0.25-beta.29
@@ -37,18 +34,13 @@ void Renderer::Impl::addGameModel(const gamemodels::Node& n) {
         closed = n;
         if (model_gaps::close(closed)) kept = &closed;
     }
-    const auto [it, fresh] = gameModels.insert_or_assign(n.id, *kept);
-    if (!fresh) return;  // the same node again: the first one kept its count
+    if (!gameModels.insert_or_assign(n.id, *kept).second) return;  // the same node again: the first kept its count
     gameCards.add(*kept);  // 3.0.20-beta.11: in the card's form too
     gameModelFaces += n.faces.size();
     if (kept->addedFaces) {
         ++gapsClosedNodes;
         gapsClosedFaces += kept->addedFaces;
     }
-    if (makeOwnCorners())
-        checkGameModel(it->second);
-    else
-        gameModelsUnchecked.push_back(n.id);
 }
 
 // 3.0.25-beta.29 (R-3GTWBA, malangdo .155: the ship's deck things - moss, barrels, the banner's pole - hung in the air:
@@ -77,33 +69,6 @@ void Renderer::Impl::tellUnknownModels(const gamemodels::Frame& frame, const std
                  unknownNow.size(), ids.c_str(), gameCards.nodes(), gameModelsMap);
     }
     unknownSink(unknownContext, unknownNow.data(), unknownNow.size());
-}
-
-// our own models' corners (placed from the map's files, in the game's world by the map's axes) - once they are up
-bool Renderer::Impl::makeOwnCorners() {
-    if (ownCornersMade) return true;
-    const OwnGround* g = mapWorld.ownGround();
-    if (!g || g->models.vertices.empty() || !mapWorld.axes().known()) return false;
-    const map::Axes a = mapWorld.axes();
-    for (const terrain::Vertex& v : g->models.vertices) {
-        const float w[3] = {float(a.x) * v.pos[0], float(a.y) * v.pos[1], float(a.z) * v.pos[2]};
-        ownCorners.add(w);
-    }
-    ownCornersMade = true;
-    for (const uint32_t id : gameModelsUnchecked)
-        if (const auto it = gameModels.find(id); it != gameModels.end()) checkGameModel(it->second);
-    gameModelsUnchecked.clear();
-    return true;
-}
-
-void Renderer::Impl::checkGameModel(const gamemodels::Node& n) {
-    if (n.moving) return;  // 3.0.20-beta.16: its own space, not the world's places of our models
-    // (3.0.20-beta.56: the game's own corners - not those added to close its gaps)
-    const size_t own = n.vertices.size() - size_t(n.addedVertices) * 3;
-    for (size_t i = 0; i + 2 < own; i += 3) {
-        ++gameModelCorners;
-        if (ownCorners.within(&n.vertices[i], 0.5f)) ++gameModelCornersOurs;
-    }
 }
 
 // 3.0.20-beta.4: the frame's game models, hashed (FNV-1a) - the own ground's record is made again when they change
@@ -725,18 +690,14 @@ void Renderer::Impl::tellGameModels() {
     }
     if (gameModels.size() == gameModelsTold) return;
     gameModelsTold = gameModels.size();
-    makeOwnCorners();
     std::unordered_map<uint32_t, bool> textures;
-    size_t moving = 0;  // 3.0.20-beta.16: their corners are their own space - not checked against our models
+    size_t moving = 0;  // 3.0.20-beta.16
     for (const auto& [id, n] : gameModels) {
         for (const uint32_t t : n.textures) textures[t] = true;
         if (n.moving) ++moving;
     }
     LOG_INFO("game models: %s - %zu nodes captured as the game draws them (%zu of them moving), %zu faces, %zu "
-             "textures; the still ones' corners on our own models (placed from the map's files) %zu of %zu (%.1f %%)%s",
-             mapName.c_str(), gameModels.size(), moving, gameModelFaces, textures.size(), gameModelCornersOurs,
-             gameModelCorners, gameModelCorners ? gameModelCornersOurs * 100.0 / double(gameModelCorners) : 0.0,
-             ownCornersMade ? "" : " - our own models not up yet");
+             "textures", mapName.c_str(), gameModels.size(), moving, gameModelFaces, textures.size());
     if (gapsClosedNodes != gapsClosedTold) {  // 3.0.20-beta.56
         gapsClosedTold = gapsClosedNodes;
         LOG_INFO("game models: %s - the gaps of %zu nodes closed (models made for the view from above: a part's open "

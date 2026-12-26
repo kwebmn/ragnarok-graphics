@@ -153,33 +153,6 @@ bool turnedInView(const float a[3], const float b[3], const float c[3], float f0
     return -f0f1 * (a[0] * bc[0] + a[1] * bc[1] + a[2] * bc[2]) > 0.0f;
 }
 
-uint64_t Corners::key(int x, int y, int z) const {
-    return (uint64_t(uint32_t(x) & 0x1FFFFF) << 42) | (uint64_t(uint32_t(y) & 0x1FFFFF) << 21) |
-           uint64_t(uint32_t(z) & 0x1FFFFF);
-}
-
-void Corners::add(const float p[3]) {
-    const int x = int(std::floor(p[0] / cell_)), y = int(std::floor(p[1] / cell_)), z = int(std::floor(p[2] / cell_));
-    cells_[key(x, y, z)].push_back({p[0], p[1], p[2]});
-    ++size_;
-}
-
-bool Corners::within(const float p[3], float reach) const {
-    const int x = int(std::floor(p[0] / cell_)), y = int(std::floor(p[1] / cell_)), z = int(std::floor(p[2] / cell_));
-    const float most = reach * reach;
-    for (int dx = -1; dx <= 1; ++dx)
-        for (int dy = -1; dy <= 1; ++dy)
-            for (int dz = -1; dz <= 1; ++dz) {
-                const auto it = cells_.find(key(x + dx, y + dy, z + dz));
-                if (it == cells_.end()) continue;
-                for (const auto& c : it->second) {
-                    const float ax = c[0] - p[0], ay = c[1] - p[1], az = c[2] - p[2];
-                    if (ax * ax + ay * ay + az * az <= most) return true;
-                }
-            }
-    return false;
-}
-
 void writeUnknown(bridge::WireWriter& w, const std::vector<uint32_t>& ids) {  // 3.0.25-beta.29
     w.u32(uint32_t(ids.size()));
     w.bytes(ids.data(), ids.size() * sizeof(uint32_t));
