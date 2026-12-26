@@ -8,6 +8,50 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.79 (F189): the loading picture under the last map's interface
+        {"loading_alone_27b79", "3.0.27-beta.79", "interface.loading_bar",
+         {"The loading picture comes without the last map's windows",
+          "Екран завантаження без вікон попередньої карти",
+          "Экран загрузки без окон прошлой карты"},
+         {"Walk through a portal or two, or let a Kafra carry you. The loading picture should come alone, with its "
+          "bar at the bottom: no minimap, chat or «Please wait» of the last map over it, and no black flash with «0%» "
+          "or a hint after it. A problem - when anything of the interface but the bar is seen on the loading picture.",
+          "Пройдіть крізь портал-другий або перенесіться за допомогою Кафри. Екран завантаження має з'являтися сам, "
+          "лише зі своєю смужкою внизу: без мінікарти, чату й «Please wait» попередньої карти, а після нього не має "
+          "блимати чорний кадр із «0%» чи підказкою. Проблема — коли на екрані завантаження видно щось з інтерфейсу, "
+          "крім смужки.",
+          "Пройдите через портал-другой или перенеситесь с помощью Кафры. Экран загрузки должен появляться один, "
+          "только со своей полоской внизу: без миникарты, чата и «Please wait» прошлой карты, а после него не должен "
+          "мелькать чёрный кадр с «0%» или подсказкой. Проблема — когда на экране загрузки видно что-то из "
+          "интерфейса, кроме полоски."}},
+        // 3.0.27-beta.79 (F188): the last map's heights under the new map's grass
+        {"grass_new_map_27b79", "3.0.27-beta.79", "view3d.grass",
+         {"In the 3D view no grass hangs in the air after a change of map",
+          "У 3D-режимі трава не висить у повітрі після зміни карти",
+          "В 3D-режиме трава не висит в воздухе после смены карты"},
+         {"In the 3D view go from one town to another, for example from Alberta to Aldebaran, and look round. Grass "
+          "should stand only on its own ground. Until now a part of it kept the last map's heights: tufts hung in the "
+          "air, strips lay over the paving and stayed there. A problem - when you see such grass.",
+          "У 3D-режимі перейдіть з одного міста в інше, наприклад з Альберти до Альдебарана, й роззирніться. Трава "
+          "має стояти лише на своїй землі. Досі частина її лишалася на висотах попередньої карти: кущики висіли в "
+          "повітрі, смуги лежали поверх бруківки й не зникали. Проблема — коли бачите таку траву.",
+          "В 3D-режиме перейдите из одного города в другой, например из Альберты в Альдебаран, и осмотритесь. Трава "
+          "должна стоять только на своей земле. До сих пор часть её оставалась на высотах прошлой карты: кустики "
+          "висели в воздухе, полосы лежали поверх мостовой и не исчезали. Проблема — когда видите такую траву."}},
+        // 3.0.27-beta.79 (F190): the autumn's yellowing stood in the flowers' palette's place since 3.0.25-beta.7
+        {"flowers_27b79", "3.0.27-beta.79", "effects.flowers",
+         {"In the 3D view the flowers have their region's colours again",
+          "У 3D-режимі квіти знову кольорів свого краю",
+          "В 3D-режиме цветы снова в цветах своего края"},
+         {"In the 3D view look for flowers in the grass; they grow in patches, not everywhere, and not in winter. "
+          "Round Payon they should be red and orange, in Amatsu pink, on Prontera's meadows yellow, white and violet. "
+          "For a while they were a meadow's on every map.",
+          "У 3D-режимі пошукайте квіти в траві: вони ростуть острівцями, не всюди, а взимку їх немає. Біля Пайона "
+          "вони мають бути червоними й помаранчевими, в Амацу — рожевими, на луках Пронтери — жовтими, білими й "
+          "фіолетовими. Певний час вони були луговими на всіх картах.",
+          "В 3D-режиме поищите цветы в траве: они растут островками, не везде, а зимой их нет. У Пайона они должны "
+          "быть красными и оранжевыми, в Аматсу — розовыми, на лугах Пронтеры — жёлтыми, белыми и фиолетовыми. "
+          "Некоторое время они были луговыми на всех картах."}},
         // 3.0.27-beta.78 (F183, F184): the shadows' parts and the loading picture made ready ahead
         {"map_change_27b78", "3.0.27-beta.78", "view3d.shadows",
          {"A new map comes without a jerk, its shadows at once",
