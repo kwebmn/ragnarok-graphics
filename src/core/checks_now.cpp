@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.75 (F180): the game draws its loading picture ten times a second, not for each per cent
+        {"loading_bar_27b75", "3.0.27-beta.75", "",
+         {"A map loads: its bar goes on in short steps",
+          "Завантаження карти: смужка йде короткими кроками",
+          "Загрузка карты: полоска идёт короткими ступеньками"},
+         {"Go through a portal, then teleport to another town. The loading picture comes at once, its bar goes on in "
+          "short steps (ten a second; the game drew it anew for each per cent before, and most of those pictures no "
+          "one saw), then the map is there. Look whether the bar ever stands still for long, or the loading picture "
+          "stays or blinks when the map is ready.",
+          "Пройдіть крізь портал, потім телепортуйтеся до іншого міста. Екран завантаження з'являється одразу, смужка "
+          "йде короткими кроками (десять на секунду; раніше гра малювала його заново на кожен відсоток, і більшості "
+          "тих кадрів ніхто не бачив), а тоді з'являється карта. Подивіться, чи не стоїть смужка надовго на місці й чи "
+          "не лишається або не блимає екран завантаження, коли карта вже готова.",
+          "Пройдите через портал, потом телепортируйтесь в другой город. Экран загрузки появляется сразу, полоска "
+          "идёт короткими ступеньками (десять в секунду; раньше игра рисовала его заново на каждый процент, и "
+          "большинства этих кадров никто не видел), потом появляется карта. Посмотрите, не стоит ли полоска подолгу "
+          "на месте и не остаётся ли и не мигает ли экран загрузки, когда карта уже готова."}},
         // 3.0.27-beta.74 (F179): the sun shadows' map, the own water, the ground's colours: not made anew each picture
         {"town_3d_27b74", "3.0.27-beta.74", "view3d.shadows",
          {"A town in the 3D view: the houses' shadows lie still, the water moves",
