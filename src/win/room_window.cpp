@@ -7,10 +7,10 @@
 #include <string>
 #include <vector>
 
-#include "core/window_stack.hpp"
 #include "core/room_card.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
+#include "core/window_stack.hpp"
 #include "pad/win/game_window.hpp"
 #include "win/char_block.hpp"
 #include "win/chat_window.hpp"
@@ -19,16 +19,17 @@
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
+#include "win/talk_rows.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_input.hpp"
+#include "win/window_shadow.hpp"
 #include "win/window_stack.hpp"
 #include "win/words.hpp"
+// after win/uaui.hpp (its RmlUi)
+#include "uikit/talk_log.hpp"
 
 namespace uagfx::win::roomwin {
 namespace {
@@ -41,27 +42,31 @@ using uapad::gamewindow::Blocker;
 // keys and SetFocus; the game mode (its messages: 0x34 kick, 0x33 the owner; its room's settings at + 0x394);
 // MakeWindow; the manager's «add a friend»
 constexpr uint32_t kWindowMgr = 0x727ED8, kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomSend = 0x460DD0;
-constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kTitle = 0x64, kOpen = 0x80, kCount = 0x84, kLimit = 0x88;
+constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kWidth = 0x1C, kTitle = 0x64, kOpen = 0x80, kCount = 0x84;
+constexpr uint32_t kLimit = 0x88;
 constexpr uint32_t kEdit = 0x94, kLinesBox = 0x98, kMembersBox = 0x9C, kWords = 0x58, kColours = 0x94;
 constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kRoomSetup = 0x394;
 constexpr uint32_t kMakeWindow = 0x4D42D0, kAddFriend = 0x4CEC50;
 constexpr int kButtonMsg = 6, kLeave = 0x87, kKick = 0x34, kGiveOwner = 0x33, kSetupWindow = 0x1E, kSetupMsg = 0x22;
 constexpr uint32_t kOwnerColour = 0x808000;
-constexpr int kAway = -4000, kMostLines = 200, kMostMembers = 32;
+constexpr uint32_t kCard = 0x10141C, kText = 0xEEF2F8;
+constexpr int kAway = -4000, kMostMembers = 32;
 using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using FriendFn = void(__attribute__((thiscall)) *)(uint32_t manager, const char* name);
 
 // 3.0.18-beta.87 (live windows, group 2): the chat room a live window - its lines and members in flex columns,
-// the game's line typed
+// the game's line typed. 3.0.27-beta.85 (F204, F205): the whole talk, read back by the wheel (uikit/talk_log), in
+// colours made for our ground - before, its last fourteen rows in those of the game's white window
 const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="lw roomw" data-style-background-color="ground">
 <div class="head"><span class="title">{{title}}</span><span class="count">{{count}} · {{state}}</span></div>
 <span class="x ctl" data-event-click="rm_act(8, 0)"><span class="cxa"></span><span class="cxb"></span></span>
-<div class="cols"><div class="left"><div class="lines"><div class="line" data-for="l : lines"
-  data-style-color="l.colour">{{l.text}}</div></div>
+<div class="cols"><div class="left"><div class="talk"><ua-log id="talk" class="lines"><div class="line"
+  data-for="l : talk" data-style-color="l.colour">{{l.text}}</div></ua-log>
+<div class="newer ctl" data-if="talk_newer != ''" data-event-click="talk_end()">{{talk_newer}}</div></div>
 <ua-field class="field ctl" data-class-typing="focus" data-attr-caret="caret_at" data-attr-anchor="caret_from"
   data-event-click="rm_act(2, 0)">{{input}}<span class="caret" data-if="focus"
   data-class-off="!caret"></span></ua-field></div>
@@ -78,9 +83,6 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
   class="btn ctl" data-event-click="rm_act(4, 0)">{{leave}}</div></div></div></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
-struct RoomLineView {
-    Rml::String text, colour;
-};
 struct RoomMemberView {
     Rml::String name;
     bool owner = false, self = false;  // 3.0.18-beta.147: one's own row (no whisper to oneself)
@@ -88,7 +90,9 @@ struct RoomMemberView {
 
 struct State {
     uilive::Window live;  // 3.0.18-beta.81
-    std::vector<RoomLineView> lineViews;
+    uikit::TalkView talk;
+    talk::Reader reader;
+    bool another = false;  // the room is another one since the last frame of the card
     std::vector<RoomMemberView> memberViews;
     Rml::String title, countText, stateText, input, membersWord, kick, owner, friendAdd, setup, leave;
     Rml::String whisperWord;  // 3.0.18-beta.147
@@ -97,9 +101,6 @@ struct State {
     gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
     gamefield::Caret caret;
     int chosen = -1;
-    uisheet::Sheet sheet;  // 3.0.18-beta.32: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
     WindowShadow shadow;
     bool on = false, shown = false, moved = false;
     unsigned codePage = 0;
@@ -108,13 +109,6 @@ struct State {
     uint32_t window = 0;
     std::vector<uint32_t> names;  // the members' words in the game's memory (its own strings), as the card lists them
     rc::Card card;
-    rc::Show show;
-    rc::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
 };
 
@@ -155,7 +149,7 @@ void hold(State& s, uint32_t window, bool on) {
     }
 }
 
-// A list box's words (and colours) - the game's strings' addresses kept for the members' actions
+// The members' list box: its words (and colours) - the game's strings' addresses kept for the members' actions
 void readBox(uint32_t box, size_t most, std::vector<uint32_t>& words, std::vector<uint32_t>& colours) {
     words.clear();
     colours.clear();
@@ -179,11 +173,7 @@ void readCard(State& s, uint32_t window) {
     c.open = read32(window + kOpen) != 0;
     c.count = int(read32(window + kCount));
     c.limit = int(read32(window + kLimit));
-    std::vector<uint32_t> words, colours;
-    readBox(read32(window + kLinesBox), kMostLines, words, colours);
-    c.lines.clear();
-    for (size_t i = 0; i < words.size(); ++i)
-        c.lines.push_back(rc::Line{text(s, words[i]), i < colours.size() && colours[i] ? rc::rgbOf(colours[i]) : 0});
+    std::vector<uint32_t> colours;
     readBox(read32(window + kMembersBox), kMostMembers, s.names, colours);
     c.members.clear();
     const std::string me = utf8Of(widened(readOwnName(), s.codePage));
@@ -213,18 +203,11 @@ rc::Texts texts() {
     return t;
 }
 
-void render(State& s) {
-    ++s.sheetGen;
-}
-
 void block(const State& s, HWND game) {
     RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
+    int x = 0, y = 0, w = 0, h = 0;
+    if (!s.live.box(x, y, w, h) || s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
+    const RECT r = clientBox(client, s.targetW, s.targetH, float(x), float(y), float(w), float(h));
     uapad::gamewindow::setBlocked(Blocker::Room, game, &r, false);
 }
 
@@ -287,7 +270,6 @@ void act(State& s, const rc::Hit& h) {
             break;
         case rc::Part::None: break;
     }
-    s.key.clear();
 }
 
 }  // namespace
@@ -303,6 +285,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     if (window != s.window) {
         s.window = window;
         s.card.chosen = -1;
+        s.another = true;
     }
     if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
@@ -314,44 +297,19 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     readCard(s, window);
-    s.layout = rc::layout(s.card, targetWidth, targetHeight, s.scale);
-    s.show = rc::Show{};
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::Room, cx, cy))
-        s.show.hover = rc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                   float(cy) * float(k) - float(s.layout.y));
-    const rc::Card& c = s.card;
-    std::string key = c.title + ';' + std::to_string(c.open) + ',' + std::to_string(c.count) + '/' +
-                      std::to_string(c.limit) + ';' + c.input + (c.focus ? "F" : "") + ';' +
-                      std::to_string(c.mine) + ',' + std::to_string(c.chosen) + ';' +
-                      std::to_string(int(s.show.hover.part)) + ',' + std::to_string(s.show.hover.index) + ';' +
-                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                      std::to_string(uistyle::generation()) + ';' + std::to_string(c.lines.size());
-    if (!c.lines.empty()) key += c.lines.back().text;
-    for (const rc::Member& m : c.members) key += ';' + m.name + (m.owner ? "*" : "");
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.32
-        s.key = drawn;
-        render(s);
-    }
     s.shown = true;
-    block(s, game);
 }
 
 // 3.0.18-beta.81: the live window's model and place
 static void liveFrame(State& s) {
     s.live.make("room", kLive, [&](Rml::DataModelConstructor& m) {
-        if (auto v = m.RegisterStruct<RoomLineView>()) {
-            v.RegisterMember("text", &RoomLineView::text);
-            v.RegisterMember("colour", &RoomLineView::colour);
-        }
         if (auto v = m.RegisterStruct<RoomMemberView>()) {
             v.RegisterMember("name", &RoomMemberView::name);
             v.RegisterMember("self", &RoomMemberView::self);
             v.RegisterMember("owner", &RoomMemberView::owner);
         }
-        m.RegisterArray<std::vector<RoomLineView>>();
         m.RegisterArray<std::vector<RoomMemberView>>();
-        m.Bind("lines", &s.lineViews);
+        s.talk.bind(m);
         m.Bind("members", &s.memberViews);
         m.Bind("title", &s.title);
         m.Bind("count", &s.countText);
@@ -366,7 +324,6 @@ static void liveFrame(State& s) {
             if (a.empty() || ev.GetParameter<int>("button", 0) != 1) return;  // 3.0.18-beta.147: a right click chooses
             State& st = state();
             st.card.chosen = a[0].Get<int>();
-            st.key.clear();
         });
         m.BindEventCallback("rm_whisper", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             State& st = state();  // 3.0.18-beta.147: twice on a member, or its whisper chip - the chat's whisper
@@ -376,7 +333,6 @@ static void liveFrame(State& s) {
             if (name == readOwnNameUtf8(st)) return;
             if (chatwin::whisperTo(name)) LOG_INFO("chat rooms: a whisper to a member");
             st.card.chosen = -1;
-            st.key.clear();
         });
         m.Bind("setup", &s.setup);
         m.Bind("leave", &s.leave);
@@ -396,25 +352,24 @@ static void liveFrame(State& s) {
     if (!s.live.made()) return;
     const rc::Texts t = texts();
     const rc::Card& c = s.card;
-    std::vector<RoomLineView> lines;
-    const size_t from = c.lines.size() > 14 ? c.lines.size() - 14 : 0;
-    for (size_t i = from; i < c.lines.size(); ++i) {
-        char col[16];
-        std::snprintf(col, sizeof col, "#%06x", unsigned(uaui::themed(c.lines[i].rgb ? c.lines[i].rgb : 0xEEF2F8, uitheme::Group::Chat)));
-        lines.push_back(RoomLineView{c.lines[i].text, col});
-    }
+    constexpr auto kGroup = uitheme::Group::Chat;
     std::vector<RoomMemberView> members;
     const std::string own = readOwnNameUtf8(s);
-    for (const rc::Member& mb : c.members) members.push_back(RoomMemberView{mb.name, mb.owner, mb.name == own});
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Chat);
+    std::vector<std::string> speakers = {own};
+    for (const rc::Member& mb : c.members) {
+        members.push_back(RoomMemberView{mb.name, mb.owner, mb.name == own});
+        speakers.push_back(mb.name);
+    }
+    if (s.another) s.another = false, s.reader = talk::Reader{}, uikit::talkToEnd(*s.live.doc.doc());
+    if (s.shown && s.window) {
+        const std::vector<talk::Line>& said = readTalk(s.reader, read32(s.window + kLinesBox),
+                                                       int(read32(s.window + kWidth)), s.codePage, speakers);
+        if (s.talk.frame(*s.live.doc.doc(), said, uaui::themed(kCard, kGroup), uaui::themed(kText, kGroup), talkNewer))
+            s.live.doc.dirty("talk"), s.live.doc.dirty("talk_newer");
+    }
+    const Rml::String ground = uisheet::Sheet::ground(kCard, uistyle::window(), kGroup);
     const Rml::String count = std::to_string(c.count) + " / " + std::to_string(c.limit);
     const Rml::String state = c.open ? t.open : t.locked;
-    const bool sameLines = lines.size() == s.lineViews.size() &&
-                           std::equal(lines.begin(), lines.end(), s.lineViews.begin(),
-                                      [](const RoomLineView& a, const RoomLineView& b) {
-                                          return a.text == b.text && a.colour == b.colour;
-                                      });
-    if (!sameLines) s.lineViews = std::move(lines), s.live.doc.dirty("lines");
     const bool sameMembers = members.size() == s.memberViews.size() &&
                              std::equal(members.begin(), members.end(), s.memberViews.begin(),
                                         [](const RoomMemberView& a, const RoomMemberView& b) {
@@ -433,25 +388,19 @@ static void liveFrame(State& s) {
     }
     if (s.caret.renew(c.focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
     const auto place = [&s](int w, int h, int& x, int& y) {
-        // 3.0.24-beta.67: not over the character's block - beside it, by the live window's own size
-        int bx = 0, by = 0, bw = 0, bh = 0;
-        if (charpanel::panelBox(bx, by, bw, bh))
-            rc::besideBlock(s.layout, w, h, bx, by, bw, bh, s.targetW, s.targetH, s.scale);
-        x = s.layout.x, y = s.layout.y;
+        int bx = 0, by = 0, bw = 0, bh = 0;  // 3.0.24-beta.67: not over the character's block
+        if (!charpanel::panelBox(bx, by, bw, bh)) bw = bh = 0;
+        const cardplace::At at = rc::place(w, h, bx, by, bw, bh, s.targetW, s.targetH, s.scale);
+        x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Room), ".row, .chip, .btn, .field, .x");
+    s.live.frame(s.shown, place, int(winstack::Win::Room), ".row, .chip, .btn, .newer, .field, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-    if (s.sheetShown) {  // 3.0.18-beta.60: the pad walks its boxes (A clicks one)
-        std::vector<panel::Box> targets;
-        for (const auto& part : std::initializer_list<std::vector<panel::Box>>{s.layout.memberRows, {s.layout.input, s.layout.setup, s.layout.leave, s.layout.kick, s.layout.owner, s.layout.friendAdd, s.layout.close}})
-            targets.insert(targets.end(), part.begin(), part.end());
-        s.sheet.nav(int(winstack::Win::Room), std::move(targets));
-    }
+    liveFrame(s);
+    if (s.shown) block(s, game);
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
@@ -462,12 +411,9 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     State& s = state();
-    if (s.live.shown) {  // 3.0.18-beta.81: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
+    if (!s.live.shown || !s.live.mouse(game, m, wp, lp)) return false;  // 3.0.18-beta.81: RmlUi's
+    result = 0;
+    return true;
 }
 
 bool shown() { return state().shown; }
@@ -479,13 +425,7 @@ void beforeGameDraw() {
 
 bool box(int& x, int& y, int& w, int& h) {
     const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
+    return s.shown && s.live.box(x, y, w, h);
 }
 
 }  // namespace uagfx::win::roomwin

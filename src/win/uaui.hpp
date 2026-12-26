@@ -138,6 +138,7 @@ public:
     // 3.0.18-beta.70 (the big six, C): a property of its body set only when its value changes
     void prop(const std::string& name, const std::string& value);
     void raise(int z);  // 3.0.18-beta.43: its z-index (a window's: 10 + its place in the stack)
+    void front();        // 3.0.27-beta.85: over the documents of its own z-index - one part's several cards share it
     void mark(bool on);  // 3.0.18-beta.44: its body's class «marked» (the theme's gold edge)
     bool box(int& x, int& y, int& w, int& h) const;  // false while not shown
     // 3.0.27-beta.81 (F195): laid out now with what its part has given it this frame, when that changed - box() has its

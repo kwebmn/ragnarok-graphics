@@ -33,6 +33,12 @@ private:
 constexpr At inside(int x, int y, int w, int h, int targetW, int targetH) {
     return At{std::clamp(x, 0, std::max(0, targetW - w)), std::clamp(y, 0, std::max(0, targetH - h))};
 }
+// 3.0.27-beta.85: the `n`th (from 0) of several of a kind, the whispers' cards at the scale `s`: at the picture's left,
+// each lower and to the right of the one before, the ninth where the first is
+constexpr At cascade(int n, int w, int h, int targetW, int targetH, float s) {
+    const int step = int(28 * s) * (n % 8);
+    return inside(int(24 * s) + step, int(float(targetH) * 0.38f) + step, w, h, targetW, targetH);
+}
 // The settings: a third of what the window leaves free over it - the whole of it seen first, however large
 constexpr At settings(int w, int h, int targetW, int targetH) {
     return At{std::max(0, (targetW - w) / 2), std::max(0, (targetH - h) / 3)};

@@ -14,6 +14,7 @@
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/talk_log.hpp"
 #include "uikit/typed_field.hpp"
 
 namespace rmlhost {
@@ -197,6 +198,7 @@ Rml::Context* context(int w, int h) {
         Rml::Initialise();
         uagfx::uikit::registerFills();
         uagfx::uikit::registerTypedField();
+        uagfx::uikit::registerTalkLog();
         g_context = Rml::CreateContext("host", Rml::Vector2i(w, h));
     }
     g_context->SetDimensions(Rml::Vector2i(w, h));

@@ -40,6 +40,7 @@
 #include "uikit/fills.hpp"
 #include "uikit/laid_out.hpp"
 #include "uikit/restyle.hpp"
+#include "uikit/talk_log.hpp"
 #include "uikit/typed_field.hpp"
 #include "uikit/ui_check.hpp"
 #include "win/paths.hpp"
@@ -1178,6 +1179,7 @@ bool start(State& s) {
     Rml::Factory::RegisterElementInstancer("ua-ring", &g_ringInstancer);  // 3.0.18-beta.17
     ::uagfx::uikit::registerFills();  // 3.0.27-beta.57: <ua-fills>, many plain boxes in one element
     ::uagfx::uikit::registerTypedField();  // 3.0.27-beta.84: <ua-field>, what one types and its caret seen
+    ::uagfx::uikit::registerTalkLog();     // 3.0.27-beta.85: <ua-log>, a talk that stands at its end
     static ShadowInstancer shadow;  // 3.0.18-beta.61
     g_shadow = &shadow;
     Rml::Factory::RegisterDecoratorInstancer("ua-shadow", g_shadow);
@@ -1608,6 +1610,10 @@ void Doc::raise(int z) {
     if (!doc_ || z == z_) return;
     z_ = z;
     doc_->SetProperty("z-index", std::to_string(z));
+}
+
+void Doc::front() {
+    if (doc_) doc_->PullToFront();
 }
 
 uint32_t themed(uint32_t rgb, uitheme::Group g) { return uitheme::colour(state().themes[size_t(g)], rgb); }

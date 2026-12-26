@@ -115,6 +115,7 @@ const char* sizeKey(Win w) {
         case Win::Options: return "options";
         case Win::Social: return "social";
         case Win::Room: return "chat_room";
+        case Win::Whispers: return "whisper";  // 3.0.27-beta.85: live windows too, one size for all of them
         case Win::ChatRoom: return "chat_room_make";
         case Win::Macros: return "macros";
         case Win::WhisperSetup: return "whisper_setup";
