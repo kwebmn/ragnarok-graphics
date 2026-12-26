@@ -6,6 +6,7 @@
 #include "core/client_libs.hpp"
 #include "core/item_window.hpp"
 #include "core/pack_source.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::guildcard {
 namespace {
@@ -83,13 +84,8 @@ std::string kindOf(const gs::Row& r, const Texts& t) {
 
 }  // namespace
 
-std::string fmt(std::string pattern, const std::vector<std::string>& values) {
-    for (size_t i = 0; i < values.size(); ++i) {
-        const std::string key = "{" + std::to_string(i + 1) + "}";
-        for (size_t at = pattern.find(key); at != std::string::npos; at = pattern.find(key, at + values[i].size()))
-            pattern.replace(at, key.size(), values[i]);
-    }
-    return pattern;
+std::string fmt(const std::string& pattern, const std::vector<std::string>& values) {
+    return settings::fmt(pattern, values);
 }
 
 bool allowed(int tab, uint32_t rights) {

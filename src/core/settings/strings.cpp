@@ -680,7 +680,7 @@ constexpr Entry kTexts[] = {
      "показує й видаляє зроблене.",
      "Поставьте галочку выше — и нейросеть начнёт улучшать текстуры, пока вы играете. Страница «Готовые текстуры» "
      "показывает и удаляет сделанное."},
-    {Text::AiCacheSummary, "The texture pack uaro-textures.zip: {1} pictures, {2} (the file: {3}).",
+    {Text::AiCacheSummary, "The texture pack uaro-textures.zip: {1} {1|picture|pictures}, {2} (the file: {3}).",
      "Пакет текстур uaro-textures.zip: картинок — {1}, {2} (файл: {3}).",
      "Пакет текстур uaro-textures.zip: картинок — {1}, {2} (файл: {3})."},
     {Text::AiCacheNone, "There is no texture pack (uaro-textures.zip) yet: the Texture pack page makes it.",
@@ -1303,8 +1303,9 @@ constexpr Entry kTexts[] = {
      "Пакет текстур - uaro-textures.zip в папке игры - содержит картинки ИИ для текстур игры, созданные один раз на "
      "этой видеокарте. Передай его другим игрокам: их игра сразу показывает картинки, а видеокарта ничего не "
      "создаёт. Создание занимает от десятков минут до нескольких часов; его можно остановить и продолжить позже."},
-    {Text::PackHas, "uaro-textures.zip: {1} pictures, {2}.", "uaro-textures.zip: {1} картинок, {2}.",
-     "uaro-textures.zip: {1} картинок, {2}."},
+    {Text::PackHas, "uaro-textures.zip: {1} {1|picture|pictures}, {2}.",
+     "uaro-textures.zip: {1} {1|картинка|картинки|картинок}, {2}.",
+     "uaro-textures.zip: {1} {1|картинка|картинки|картинок}, {2}."},
     {Text::PackNone, "There is no texture pack in the game's folder yet.", "У теці гри ще немає пакета текстур.",
      "В папке игры ещё нет пакета текстур."},
     {Text::PackWhat, "What goes into the pack:", "Що входить у пакет:", "Что входит в пакет:"},
@@ -1346,8 +1347,9 @@ constexpr Entry kTexts[] = {
     {Text::PackStop, "Stop", "Зупинити", "Остановить"},
     {Text::PackAnew, "Make anew", "Створити заново", "Создать заново"},
     {Text::PackCopy, "Copy the result", "Скопіювати результат", "Скопировать результат"},
-    {Text::PackAskAnew, "Throw away the {1} pictures of the pack and make it anew?",
-     "Викинути {1} картинок пакета й створити його заново?", "Выбросить {1} картинок пакета и создать его заново?"},
+    {Text::PackAskAnew, "Throw away the {1} {1|picture|pictures} of the pack and make it anew?",
+     "Викинути {1} {1|картинку|картинки|картинок} пакета й створити його заново?",
+     "Выбросить {1} {1|картинку|картинки|картинок} пакета и создать его заново?"},
     {Text::PackNoHost, "uaro-graphics\\uaro-render64.exe is missing: install uaRO Graphics again.",
      "Немає uaro-graphics\\uaro-render64.exe: встанови uaRO Graphics ще раз.",
      "Нет uaro-graphics\\uaro-render64.exe: установи uaRO Graphics ещё раз."},
@@ -1361,11 +1363,13 @@ constexpr Entry kTexts[] = {
      "Картинки: {1} из {2}, {3} в секунду; осталось около {4}."},
     {Text::PackBuildingNoEta, "Pictures: {1} of {2}.", "Картинки: {1} з {2}.", "Картинки: {1} из {2}."},
     {Text::PackFile, "Now: {1}", "Зараз: {1}", "Сейчас: {1}"},
-    {Text::PackDone, "Done: the pack holds {1} pictures, {2}.", "Готово: у пакеті {1} картинок, {2}.",
-     "Готово: в пакете {1} картинок, {2}."},
-    {Text::PackStopped, "Stopped: {1} pictures made this time. Make the pack goes on from here.",
-     "Зупинено: цього разу створено {1} картинок. «Створити пакет» продовжить з цього місця.",
-     "Остановлено: в этот раз создано {1} картинок. «Создать пакет» продолжит с этого места."},
+    {Text::PackDone, "Done: the pack holds {1} {1|picture|pictures}, {2}.",
+     "Готово: у пакеті {1} {1|картинка|картинки|картинок}, {2}.",
+     "Готово: в пакете {1} {1|картинка|картинки|картинок}, {2}."},
+    {Text::PackStopped, "Stopped: {1} {1|picture|pictures} made this time. Make the pack goes on from here.",
+     "Зупинено: цього разу створено {1} {1|картинку|картинки|картинок}. «Створити пакет» продовжить з цього місця.",
+     "Остановлено: в этот раз {1|создана|созданы|создано} {1} {1|картинка|картинки|картинок}. «Создать пакет» "
+     "продолжит с этого места."},
     {Text::PackFailed, "Failed: {1}", "Помилка: {1}", "Ошибка: {1}"},
     {Text::PackGone, "The builder closed before it finished. Make the pack goes on from where it stopped.",
      "Збирач закрився, не закінчивши. «Створити пакет» продовжить з того місця, де він зупинився.",
@@ -2465,12 +2469,12 @@ constexpr Entry kTexts[] = {
      "У теці гри ще немає пакета текстур.",
      "В папке игры ещё нет пакета текстур."},
     {Text::AiUnknownSprites,
-     "{1} pictures of the pack have no group of these yet (made before 2.5.28): the next build of the pack writes "
-     "their groups without making them again.",
-     "{1} картинок пакета ще не мають групи з цих (зроблені до 2.5.28): наступне збирання пакета запише їхні групи, "
-     "не роблячи їх наново.",
-     "{1} картинок пакета ещё не имеют группы из этих (сделаны до 2.5.28): следующая сборка пакета запишет их группы, "
-     "не делая их заново."},
+     "{1} {1|picture|pictures} of the pack {1|has|have} no group of these yet (made before 2.5.28): the next build of "
+     "the pack writes their groups without making them again.",
+     "{1} {1|картинка|картинки|картинок} пакета ще не {1|має|мають|мають} групи з цих (зроблені до 2.5.28): наступне "
+     "збирання пакета запише їхні групи, не роблячи їх наново.",
+     "{1} {1|картинка|картинки|картинок} пакета ещё не {1|имеет|имеют|имеют} группы из этих (сделаны до 2.5.28): "
+     "следующая сборка пакета запишет их группы, не делая их заново."},
     {Text::AiRedo, "Make again ({1})",
      "Створити наново ({1})",
      "Пересоздать ({1})"},
@@ -3060,7 +3064,7 @@ constexpr Entry kTexts[] = {
      "Напишіть назву карти, як у її файлах, напр. cmd_fild02.",
      "Напишите название карты, как в её файлах, напр. cmd_fild02."},
     {Text::PackDropped,
-     "{1} pictures taken out of the pack; {2} in it.", "Прибрано з пакета картинок: {1}; у ньому: {2}.",
+     "{1} {1|picture|pictures} taken out of the pack; {2} in it.", "Прибрано з пакета картинок: {1}; у ньому: {2}.",
      "Убрано из пакета картинок: {1}; в нём: {2}."},
     {Text::PackWriting, "The pack is being written, or its last build was cut short ({1}): a build finishes it.",
      "Пакет зараз записується або його останнє збирання обірвалося ({1}): збирання його допише.",
@@ -3122,7 +3126,8 @@ constexpr Entry kTexts[] = {
     {Text::StudioFlagFringe, "pink fringe", "рожева облямівка", "розовая кайма"},
     {Text::StudioFlagAlpha, "alpha spoiled", "прозорість зіпсовано", "прозрачность испорчена"},
     {Text::StudioFlagSeams, "seams", "шви", "швы"},
-    {Text::StudioRowsCount, "{1} of {2} pictures", "{1} з {2} картинок", "{1} из {2} картинок"},
+    {Text::StudioRowsCount, "{1} of {2} {2|picture|pictures}", "{1} з {2} {2|картинки|картинок|картинок}",
+     "{1} из {2} {2|картинки|картинок|картинок}"},
     {Text::StudioCatalogEmpty,
      "The catalog is being made: the game's archives are read once (a few minutes), then kept.",
      "Каталог складається: архіви гри читаються один раз (кілька хвилин), далі він зберігається.",
@@ -3202,7 +3207,8 @@ constexpr Entry kTexts[] = {
     {Text::StudioMakeGo, "Make", "Створити", "Создать"},
     {Text::StudioCancel, "Cancel", "Скасувати", "Отмена"},
     {Text::StudioNone, "none", "немає", "нет"},
-    {Text::StudioMakeMany, "Make again: {1} textures", "Створити наново: текстур {1}", "Пересоздать: текстур {1}"},
+    {Text::StudioMakeMany, "Make again: {1} {1|texture|textures}", "Створити наново: текстур {1}",
+     "Пересоздать: текстур {1}"},
     {Text::StudioJobMake, "Make again {1}", "Створення {1}", "Пересоздание {1}"},
     {Text::StudioJobKeep, "Keep {1}", "Залишити {1}", "Оставить {1}"},
     {Text::StudioJobTakeOut, "Take out {1}", "Прибрати {1}", "Убрать {1}"},
@@ -3783,7 +3789,7 @@ constexpr Entry kTexts[] = {
     {Text::PalettesFromFile, "Make from a GRF or ZIP...", "Зібрати з GRF або ZIP…", "Собрать из GRF или ZIP…"},
     {Text::PalettesFromFolder, "Make from a folder...", "Зібрати з теки…", "Собрать из папки…"},
     {Text::PalettesWorking, "Making Palettes.grf...", "Збирається Palettes.grf…", "Собирается Palettes.grf…"},
-    {Text::PalettesDone, "Made {1}: {2} palettes ({3} different), {4} MB in {5} s.",
+    {Text::PalettesDone, "Made {1}: {2} {2|palette|palettes} ({3} different), {4} MB in {5} s.",
      "Зібрано {1}: палітр {2} (різних {3}), {4} МБ за {5} с.",
      "Собрано {1}: палитр {2} (разных {3}), {4} МБ за {5} с."},
     {Text::PalettesLeft,
@@ -3890,7 +3896,8 @@ constexpr Entry kTexts[] = {
      "Сжать uaro-textures.zip? Он будет скопирован целиком без {1} старых картинок: на диске на время копирования "
      "нужно {2} свободного места. Сначала закройте игру."},
     {Text::PackCompacting,
-     "Compacting: {1} of {2} pictures…", "Стискання: {1} з {2} картинок…", "Сжатие: {1} из {2} картинок…"},
+     "Compacting: {1} of {2} {2|picture|pictures}…", "Стискання: {1} з {2} {2|картинки|картинок|картинок}…",
+     "Сжатие: {1} из {2} {2|картинки|картинок|картинок}…"},
     {Text::PackCompacted,
      "Compacted: the pack is {1} smaller.", "Стиснуто: пакет менший на {1}.", "Сжато: пакет меньше на {1}."},
     {Text::PackCompactFailed, "Not compacted: {1}", "Не стиснуто: {1}", "Не сжато: {1}"},
@@ -4186,7 +4193,8 @@ constexpr Entry kTexts[] = {
      "DLSS не встановлено",
      "DLSS не установлен"},
     {Text::MainHd, "HD textures", "HD-текстури", "HD-текстуры"},
-    {Text::MainPack, "Pack: {1} pictures, {2}", "Пакет: {1} картинок, {2}", "Пакет: {1} картинок, {2}"},
+    {Text::MainPack, "Pack: {1} {1|picture|pictures}, {2}", "Пакет: {1} {1|картинка|картинки|картинок}, {2}",
+     "Пакет: {1} {1|картинка|картинки|картинок}, {2}"},
     {Text::MainNoPack, "No texture pack yet: «Make the pack» makes it on this computer.",
      "Пакета текстур ще немає: «Зробити пакет» зробить його на цьому комп'ютері.",
      "Пакета текстур пока нет: «Сделать пакет» сделает его на этом компьютере."},
@@ -5699,15 +5707,17 @@ constexpr Entry kTexts[] = {
      "переходи між ними, а коли камера далеко — земля, вода й будинки і за дальнім краєм гри. Direct3D 12.",
      "Землю рисует сам uaRO Graphics из файла карты вместо игры: плавные холмы, текстуры в полном цвете, мягкие "
      "переходы между ними, а когда камера далеко — земля, вода и дома и за дальним краем игры. Direct3D 12."},
-    {Text::KeepFpsOffNote, "{1} is off for the rest of the game: {2} frames a second, under {3} (Keep the frame rate)",
+    {Text::KeepFpsOffNote,
+     "{1} is off for the rest of the game: {2} {2|frame|frames} a second, under {3} (Keep the frame rate)",
      "{1}: вимкнено до кінця гри — {2} кадр/с, менше ніж {3} («Тримати частоту кадрів»)",
      "{1}: выключено до конца игры — {2} кадр/с, меньше {3} («Держать частоту кадров»)"},
     {Text::KeepFpsThinNote,
-     "The grass thinned for the rest of the game: {1} frames a second, under {2} (Keep the frame rate)",
+     "The grass thinned for the rest of the game: {1} {1|frame|frames} a second, under {2} (Keep the frame rate)",
      "Траву проріджено до кінця гри — {1} кадр/с, менше ніж {2} («Тримати частоту кадрів»)",
      "Трава прорежена до конца игры — {1} кадр/с, меньше {2} («Держать частоту кадров»)"},
     {Text::KeepFpsMsaaNote,
-     "Smoothing (MSAA) {1} → {2} for the rest of the game: {3} frames a second, under {4} (Keep the frame rate)",
+     "Smoothing (MSAA) {1} → {2} for the rest of the game: {3} {3|frame|frames} a second, under {4} (Keep the frame "
+     "rate)",
      "Згладжування (MSAA) {1} → {2} до кінця гри — {3} кадр/с, менше ніж {4} («Тримати частоту кадрів»)",
      "Сглаживание (MSAA) {1} → {2} до конца игры — {3} кадр/с, меньше {4} («Держать частоту кадров»)"},
     // 3.0.11-beta.58 (the autopilot): any set of the ladder - {1} the set tried, {2} the one now
@@ -5720,9 +5730,9 @@ constexpr Entry kTexts[] = {
     {Text::CardSlowNote, "The card cannot keep up with the set «{1}»: «{2}» now",
      "Відеокарта не встигає з набором «{1}» — тепер «{2}»",
      "Видеокарта не успевает с набором «{1}» — теперь «{2}»"},
-    {Text::AutopilotNote, "Effects for this graphics card: «{1}» · aiming at {2} frames a second",
-     "Ефекти під цю відеокарту: «{1}» · ціль — {2} кадрів за секунду",
-     "Эффекты под эту видеокарту: «{1}» · цель — {2} кадров в секунду"},
+    {Text::AutopilotNote, "Effects for this graphics card: «{1}» · aiming at {2} {2|frame|frames} a second",
+     "Ефекти під цю відеокарту: «{1}» · ціль — {2} {2|кадр|кадри|кадрів} за секунду",
+     "Эффекты под эту видеокарту: «{1}» · цель — {2} {2|кадр|кадра|кадров} в секунду"},
     {Text::AutopilotChange, "Change", "Змінити", "Изменить"},
     {Text::FxOwnFarModels, "Houses and trees far off", "Будинки й дерева вдалині", "Дома и деревья вдали"},
     {Text::FxOwnFarModelsHint,
@@ -6498,7 +6508,8 @@ constexpr Entry kTexts[] = {
     {Text::MobCardHit, "You hit {1} %", "Ви влучаєте {1} %", "Вы попадаете {1} %"},
     {Text::MobCardIts, "It hits you {1} %", "Він влучає {1} %", "Он попадает {1} %"},
     {Text::MobCardBlow, "Its blow {1}–{2} · {3}/s", "Його удар {1}–{2} · {3}/с", "Его удар {1}–{2} · {3}/с"},
-    {Text::MobCardMine, "Your blow ~{1} · {2} blows", "Ваш удар ~{1} · ударів {2}", "Ваш удар ~{1} · ударов {2}"},
+    {Text::MobCardMine, "Your blow ~{1} · {2} {2|blow|blows}", "Ваш удар ~{1} · {2} {2|удар|удари|ударів}",
+     "Ваш удар ~{1} · {2} {2|удар|удара|ударов}"},
     {Text::InterfaceMvp, "Boss timers", "Таймери босів", "Таймеры боссов"},  // 3.0.11-beta.280
     {Text::InterfaceMvpHint,
      "When a boss dies in front of you, a panel counts down to its return by the server's rule: name, map, time left; "
@@ -6546,8 +6557,8 @@ constexpr Entry kTexts[] = {
     {Text::StashAlso, "Also: {1}", "Ще: {1}", "Ещё: {1}"},  // 3.0.11-beta.286
     {Text::StashStorage, "Storage", "Склад", "Склад"},
     {Text::StashCart, "cart", "візок", "тележка"},
-    {Text::ItemsMarket, "Market: from {1} z · {2} lots", "Ринок: від {1} z · лотів {2}",
-     "Рынок: от {1} z · лотов {2}"},  // 3.0.11-beta.287
+    {Text::ItemsMarket, "Market: from {1} z · {2} {2|lot|lots}", "Ринок: від {1} z · {2} {2|лот|лоти|лотів}",
+     "Рынок: от {1} z · {2} {2|лот|лота|лотов}"},  // 3.0.11-beta.287
     {Text::InterfaceLayoutPerChar, "Layout per character", "Розміщення для кожного персонажа",
      "Размещение для каждого персонажа"},  // 3.0.11-beta.288
     {Text::InterfaceLayoutPerCharHint,
@@ -8198,18 +8209,18 @@ constexpr Entry kTexts[] = {
     {Text::StatsGoals, "Goals",
      "Цілі",
      "Цели"},
-    {Text::StatsGoalAspd, "ASPD {1}: AGI {2} - {3} points more",
-     "ASPD {1}: AGI {2} — ще {3} очок",
-     "ASPD {1}: AGI {2} — ещё {3} очков"},
+    {Text::StatsGoalAspd, "ASPD {1}: AGI {2} - {3} {3|point|points} more",
+     "ASPD {1}: AGI {2} — ще {3} {3|очко|очки|очок}",
+     "ASPD {1}: AGI {2} — ещё {3} {3|очко|очка|очков}"},
     {Text::StatsGoalAspdNever, "ASPD {1}: AGI {2}, past 99 - only skills or things",
      "ASPD {1}: AGI {2}, більше за 99 — лише вміння чи речі",
      "ASPD {1}: AGI {2}, больше 99 — только умения или вещи"},
     {Text::StatsGoalAspdNone, "ASPD: the weapon not found (sped up by skills or things)",
      "ASPD: зброю не визначено (прискорено вміннями чи речами)",
      "ASPD: оружие не определено (ускорено умениями или вещами)"},
-    {Text::StatsGoalCast, "No cast: DEX {1} - {2} points more",
-     "Без касту: DEX {1} — ще {2} очок",
-     "Без каста: DEX {1} — ещё {2} очков"},
+    {Text::StatsGoalCast, "No cast: DEX {1} - {2} {2|point|points} more",
+     "Без касту: DEX {1} — ще {2} {2|очко|очки|очок}",
+     "Без каста: DEX {1} — ещё {2} {2|очко|очка|очков}"},
     {Text::StatsGoalCastDone, "No cast: already",
      "Без касту: уже",
      "Без каста: уже"},
@@ -8333,7 +8344,7 @@ constexpr Entry kTexts[] = {
     {Text::RefExp, "exp {1} / {2}", "досвід {1} / {2}", "опыт {1} / {2}"},
     {Text::RefWeight, "weight {1}", "вага {1}", "вес {1}"},
     {Text::RefPrice, "price {1} z", "ціна {1} z", "цена {1} z"},
-    {Text::RefSlots, "{1} slots", "слотів: {1}", "слотов: {1}"},
+    {Text::RefSlots, "{1} {1|slot|slots}", "{1} {1|слот|слоти|слотів}", "{1} {1|слот|слота|слотов}"},
     {Text::RefYouHere, "you are here", "ви тут", "вы здесь"},
     {Text::RefNowhere,
      "Not on the server's maps (a summon, an event, a quest)",
@@ -8521,9 +8532,9 @@ constexpr Entry kTexts[] = {
     {Text::RefSecTables, "Elements", "Стихії", "Стихии"},
     {Text::RefSecTablesHint, "damage by element", "шкода за стихіями", "урон по стихиям"},
     {Text::RefWorldHintN,
-     "a mosaic of {1} maps, as on the site; {2} dungeons apart",
-     "мозаїка з {1} карт, як на сайті; {2} підземель окремо",
-     "мозаика из {1} карт, как на сайте; {2} подземелий отдельно"},
+     "a mosaic of {1} {1|map|maps}, as on the site; {2} {2|dungeon|dungeons} apart",
+     "мозаїка з {1} {1|карти|карт|карт}, як на сайті; {2} {2|підземелля|підземелля|підземель} окремо",
+     "мозаика из {1} {1|карты|карт|карт}, как на сайте; {2} {2|подземелье|подземелья|подземелий} отдельно"},
     {Text::RefKeysList,
      "↑ ↓ pick · Enter open · Esc close",
      "↑ ↓ вибір · Enter відкрити · Esc закрити",
@@ -8682,7 +8693,7 @@ constexpr Entry kTexts[] = {
      "прячет, пока не закрепите что-то снова; клик по названию открывает карточку."},
     // 3.0.11-beta.71 (the owner: «хочется на карте прокладывать путь»): a way set on the minimap by clicks
     {Text::MinimapPlotTo, "Goal · {1}, {2}", "Ціль · {1}, {2}", "Цель · {1}, {2}"},
-    {Text::MinimapPlotCells, "{1} cells", "{1} кл.", "{1} кл."},
+    {Text::MinimapPlotCells, "{1} {1|cell|cells}", "{1} кл.", "{1} кл."},
     {Text::MinimapPlotHint, "Shift+click: one more point", "Shift+клік — ще точка", "Shift+клик — ещё точка"},
     // 3.0.11-beta.148 (R-4FBB8B; built 2.6.17, parked): getting onto a map ([connection])
     {Text::ConnectionHeading, "Getting onto a map", "Вхід на карту", "Вход на карту"},
@@ -8809,7 +8820,8 @@ constexpr Entry kTexts[] = {
     // 3.0.11-beta.224 (the skills concept, stage 2): the tree view
     {Text::SkillsViewList, "List", "Список", "Список"},
     {Text::SkillsViewTree, "Tree", "Дерево", "Дерево"},
-    {Text::SkillsPath, "To {1}: {2} more points", "До {1} — ще очок: {2}", "До {1} — ещё очков: {2}"},
+    {Text::SkillsPath, "To {1}: {2} more {2|point|points}", "До {1} — ще {2} {2|очко|очки|очок}",
+     "До {1} — ещё {2} {2|очко|очка|очков}"},
     // 3.0.11-beta.225 (the skills concept, stage 3): the plan
     {Text::SkillsPlan, "Plan", "План", "План"},
     {Text::SkillsPlanApply, "Apply", "Застосувати", "Применить"},
@@ -9087,7 +9099,7 @@ constexpr Entry kTexts[] = {
     {Text::SocialOnline, "{1} / {2} online",  // 3.0.18-beta.141
      "{1} / {2} у мережі",
      "{1} / {2} в сети"},
-    {Text::SocialNearCells, "near \xC2\xB7 {1} cells",
+    {Text::SocialNearCells, "near \xC2\xB7 {1} {1|cell|cells}",
      "поруч \xC2\xB7 {1} кл.",
      "рядом \xC2\xB7 {1} кл."},
     {Text::SocialNear, "near",
@@ -9292,9 +9304,9 @@ constexpr Entry kTexts[] = {
      "«{1}» заточено на +{2} — клікніть ще раз, щоб продати",
      "«{1}» заточено на +{2} — кликните ещё раз, чтобы продать"},
     // 3.0.24-beta.22 (the spec's «Скільки штук»: «у склад влізе 87»)
-    {Text::CountFitsBag, "{1} fit in the bag", "у сумку влізе {1}", "в сумку влезет {1}"},
-    {Text::CountFitsCart, "{1} fit in the cart", "у візок влізе {1}", "в тележку влезет {1}"},
-    {Text::CountFitsStorage, "{1} fit in the storage", "у склад влізе {1}", "на склад влезет {1}"},
+    {Text::CountFitsBag, "{1} {1|fits|fit} in the bag", "у сумку влізе {1}", "в сумку влезет {1}"},
+    {Text::CountFitsCart, "{1} {1|fits|fit} in the cart", "у візок влізе {1}", "в тележку влезет {1}"},
+    {Text::CountFitsStorage, "{1} {1|fits|fit} in the storage", "у склад влізе {1}", "на склад влезет {1}"},
     {Text::CardNpcPrice, "An NPC pays: {1} z", "NPC заплатить: {1} z", "NPC заплатит: {1} z"},  // 3.0.24-beta.22
     {Text::MyShopSoldOf, "{1} of {2} sold", "продано {1} з {2}", "продано {1} из {2}"},  // 3.0.24-beta.23
     {Text::MyShopBuyer, "Last buyer", "Останній покупець", "Последний покупатель"},
@@ -9316,8 +9328,8 @@ constexpr Entry kTexts[] = {
      "Дві тихі ноти щоразу, коли з вашої лавки щось продали, — через звук гри (її гучність).",
      "Две тихие ноты каждый раз, когда из вашей лавки что-то продали, — через звук игры (её громкость)."},
     {Text::SocialInvite, "Invite to the party", "Запросити в групу", "Пригласить в группу"},  // 3.0.24-beta.27
-    {Text::ItemsMarketAverage, "average {1} z · {2} deals", "середня {1} z · угод {2}",
-     "средняя {1} z · сделок {2}"},  // 3.0.24-beta.29: the site's deals of 180 days, from three
+    {Text::ItemsMarketAverage, "average {1} z · {2} {2|deal|deals}", "середня {1} z · {2} {2|угода|угоди|угод}",
+     "средняя {1} z · {2} {2|сделка|сделки|сделок}"},  // 3.0.24-beta.29: the site's deals of 180 days, from three
     {Text::LauncherRunningCount, "The game is running · windows: {1}", "Гра вже запущена · вікон: {1}",
      "Игра уже запущена · окон: {1}"},
     {Text::InterfaceArrowsWalk, "Walking with the arrows", "Ходьба стрілками", "Ходьба стрелками"},
@@ -10588,9 +10600,9 @@ constexpr Entry kTexts[] = {
      "рівень {1} · у грі {2} з {3}",
      "уровень {1} · в игре {2} из {3}"},
     {Text::GuildWInfoSub,
-     "Level {1} · {2} of {3} members · {4} in the game",
-     "Рівень {1} · {2} з {3} учасників · {4} у грі",
-     "Уровень {1} · {2} из {3} участников · {4} в игре"},
+     "Level {1} · {2} of {3} {3|member|members} · {4} in the game",
+     "Рівень {1} · {2} з {3} {3|учасника|учасників|учасників} · {4} у грі",
+     "Уровень {1} · {2} из {3} {3|участника|участников|участников} · {4} в игре"},
     {Text::GuildWExpLine,
      "Experience {1} of {2} · {3} % to level {4}",
      "Досвід {1} з {2} · {3} % до {4}-го рівня",
@@ -10635,7 +10647,8 @@ constexpr Entry kTexts[] = {
     {Text::GuildWColTax, "Tax", "Податок", "Налог"},
     {Text::GuildWColPeople, "People", "Людей", "Людей"},
     {Text::GuildWNoRights, "no rights", "без прав", "без прав"},
-    {Text::GuildWFolded, "{1} more positions without people", "Ще {1} посад без людей", "Ещё {1} должностей без людей"},
+    {Text::GuildWFolded, "{1} more {1|position|positions} without people",
+     "Ще {1} {1|посада|посади|посад} без людей", "Ещё {1} {1|должность|должности|должностей} без людей"},
     {Text::GuildWPeopleOn, "People in it: {1}", "На посаді: {1}", "На должности: {1}"},
     {Text::GuildWGroupCastle, "Castle", "Замок", "Замок"},
     {Text::GuildWGroupGrowth, "Guild growth", "Розвиток гільдії", "Развитие гильдии"},
@@ -10791,7 +10804,7 @@ constexpr Entry kTexts[] = {
     {Text::GuildWWait, "{1} more", "ще {1}", "ещё {1}"},
     {Text::GuildWUse, "Use", "Використати", "Использовать"},
     {Text::GuildWRaiseTo, "Raise to {1}", "Підняти до {1}", "Поднять до {1}"},
-    {Text::GuildWPlaces, "{1} places", "місць: {1}", "мест: {1}"},
+    {Text::GuildWPlaces, "{1} {1|place|places}", "{1} {1|місце|місця|місць}", "{1} {1|место|места|мест}"},
     {Text::GuildWNeed, "Needs: {1}", "Потрібно: {1}", "Нужно: {1}"},
     {Text::GuildWMemberFoot, "The guild master raises them", "Піднімає майстер гільдії", "Поднимает мастер гильдии"},
     {Text::GuildWSkillHints,
@@ -11591,7 +11604,7 @@ constexpr Entry kTexts[] = {
      "Выключено, пока не выберете: карточка показывает монстра, как раньше"},
     {Text::TargetWhom, "hits {1}", "б'є {1}", "бьёт {1}"},
     {Text::TargetWhomYou, "you", "вас", "вас"},
-    {Text::TargetCells, "{1} cells away", "за {1} кл.", "в {1} кл."},
+    {Text::TargetCells, "{1} {1|cell|cells} away", "за {1} кл.", "в {1} кл."},
     // 3.0.27-beta.12 (RO Classic+ idea 15)
     {Text::InterfaceSecDamageNumbers, "Damage numbers", "Цифри урону", "Цифры урона"},
     {Text::InterfaceShortNumbers, "Big numbers short: 12K", "Великі числа коротко: 12K",
@@ -11945,17 +11958,20 @@ namespace {
 // 3.0.22-beta.40: {N|one|few|many} (Ukrainian, Russian) or {N|one|other} (English) - the form for the number in arg N
 std::string numberForm(const std::string& arg, const std::vector<std::string>& forms) {
     if (forms.empty()) return std::string();
-    bool number = !arg.empty();
     int hundred = 0;  // its last two digits - all the rule looks at (any length, no overflow)
-    for (char c : arg) {
-        if (c < '0' || c > '9') {
-            number = false;
-            break;
+    std::string digits;
+    for (size_t i = 0; i < arg.size(); ++i) {
+        if (arg[i] == ' ') continue;  // 3.0.27-beta.83: «12 881», by thousands
+        if (arg.compare(i, 2, "\xC2\xA0") == 0) {
+            ++i;
+            continue;
         }
-        hundred = (hundred * 10 + (c - '0')) % 100;
+        if (arg[i] < '0' || arg[i] > '9') return forms.back();
+        digits += arg[i];
+        hundred = (hundred * 10 + (arg[i] - '0')) % 100;
     }
-    if (!number) return forms.back();
-    if (forms.size() == 2) return forms[arg.find_first_not_of('0') == arg.size() - 1 && arg.back() == '1' ? 0 : 1];
+    const bool one = digits.find_first_not_of('0') == digits.size() - 1 && hundred % 10 == 1;
+    if (forms.size() == 2) return forms[one ? 0 : 1];
     if (forms.size() != 3) return forms.back();
     const int ten = hundred % 10;
     if (ten == 1 && hundred != 11) return forms[0];

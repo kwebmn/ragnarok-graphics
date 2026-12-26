@@ -1,3 +1,5 @@
+#include <cctype>
+#include <cstdio>
 #include <set>
 
 #include "core/settings/strings.hpp"
@@ -96,7 +98,59 @@ TEST(strings_fmt_number_forms) {
     CHECK_EQ(fmt(en, {"1001"}), std::string("1001 players online"));
     CHECK_EQ(fmt(uk, {"12345678901234567891"}), std::string("12345678901234567891 гравець онлайн"));  // long
     CHECK_EQ(fmt("{1|a|b|c}", {"many"}), std::string("c"));  // not a number: the last form
+    CHECK_EQ(fmt(uk, {"12 881"}), std::string("12 881 гравець онлайн"));  // 3.0.27-beta.83: by thousands
+    CHECK_EQ(fmt(uk, {"12\xC2\xA0" "883"}), std::string("12\xC2\xA0" "883 гравці онлайн"));
+    CHECK_EQ(fmt(en, {"1 001"}), std::string("1 001 players online"));
+    CHECK_EQ(fmt("{1|a|b|c}", {""}), std::string("c"));
+    CHECK_EQ(fmt("{1|a|b|c}", {"3.1"}), std::string("c"));  // no whole number
     CHECK_EQ(fmt("{1} · {2}", {"x", "y"}), std::string("x · y"));  // as before
+}
+
+// 3.0.27-beta.83 (F200, seen in «Open a shop» on 26.12: «Market: from 100 z · 1 lots»): the word a number stands before
+// is written in its forms. In English by its plural; the other two languages by the English one's forms
+TEST(strings_counted_words_take_their_numbers_form) {
+    // {N} is not a count there: a class's or a player's name, a button's label, a stat, a number with a part (3.6 hits
+    // a second), an atlas of N×M tiles
+    const std::set<Text> names = {Text::SkillsEarlier,    Text::SkillsEarlierNotice, Text::RefSkillsEarlier,
+                                  Text::StatsHowHits,     Text::CharTipAspd,         Text::NotifyTradeText,
+                                  Text::NotifyFriendText, Text::NotifyBuffEndingText, Text::AskTrade,
+                                  Text::AskFriend,        Text::AskAlliance,         Text::ErrReadFile,
+                                  Text::ErrPartialFile,   Text::StatsCost,           Text::StatsHowAspdGoal,
+                                  Text::StatsHowAspdNever, Text::RefPadKeys,         Text::StudioInfoAtlas};
+    // the word after «{N} »: its letters, «» when another sign follows
+    const auto wordAfter = [](const std::string& s, char n) {
+        const std::string mark = std::string("{") + n + "} ";
+        const size_t at = s.find(mark);
+        std::string word;
+        for (size_t i = at == std::string::npos ? s.size() : at + mark.size(); i < s.size(); ++i) {
+            const unsigned char c = static_cast<unsigned char>(s[i]);
+            if (!std::isalpha(c) && c < 0x80 && c != '.' && c != '/' && c != '\'') break;
+            word += s[i];
+        }
+        return word;
+    };
+    std::string bad;
+    for (int t = 0; t < int(Text::Count); ++t) {
+        if (names.count(Text(t))) continue;
+        const std::string en = tr(Lang::En, Text(t));
+        for (char n = '1'; n <= '9'; ++n) {
+            std::string word = wordAfter(en, n);
+            if (word == "more") word = wordAfter(std::string(en).replace(en.find("} more ") + 1, 5, ""), n);
+            const bool forms = en.find(std::string("{") + n + "|") != std::string::npos;
+            const auto unit = [](const std::string& w) {  // «кл.», «кадр/с», «MB/s»: one form for any number
+                return w.empty() || w.back() == '.' || w.find('/') != std::string::npos;
+            };
+            if (!forms && !unit(word) && word.size() > 3 && word.back() == 's') bad += en + "\n";
+            for (Lang l : {Lang::Uk, Lang::Ru}) {
+                const std::string other = tr(l, Text(t));
+                const std::string w = wordAfter(other, n);
+                if (forms && other.find(std::string("{") + n + "|") == std::string::npos && !unit(w) && w.size() > 6)
+                    bad += other + "\n";
+            }
+        }
+    }
+    if (!bad.empty()) std::printf("  a counted word without its forms:\n%s", bad.c_str());
+    CHECK(bad.empty());
 }
 
 // 3.0.24-beta.41 (the laptop's effects run: «Тіні від факелів» on in «Класика» showed nothing - the torches' shadows

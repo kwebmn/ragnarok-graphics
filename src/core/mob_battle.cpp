@@ -5,20 +5,12 @@
 #include <cstdio>
 #include <iterator>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::mobbattle {
 namespace {
 
 #include "core/mob_battle.inc"
-
-std::string fill(std::string s, const std::string& a, const std::string& b = "", const std::string& c = "") {
-    const std::string args[3] = {a, b, c};
-    for (int i = 0; i < 3; ++i) {
-        const std::string key = "{" + std::to_string(i + 1) + "}";
-        for (size_t at = s.find(key); at != std::string::npos; at = s.find(key, at + args[i].size()))
-            s.replace(at, key.size(), args[i]);
-    }
-    return s;
-}
 
 }  // namespace
 
@@ -68,9 +60,10 @@ Fight fight(const Mob& m, const Own& own, int hp) {
 std::vector<std::string> lines(const Fight& f, const Texts& t) {
     char perSecond[24];
     std::snprintf(perSecond, sizeof perSecond, "%.0f", f.itsPerSecond);
-    return {fill(t.hit, std::to_string(f.hitChance)), fill(t.its, std::to_string(f.itsHitChance)),
-            fill(t.blow, std::to_string(f.itsLeast), std::to_string(f.itsMost), perSecond),
-            fill(t.mine, std::to_string(f.mine), f.hitsToKill ? std::to_string(f.hitsToKill) : "?")};
+    using settings::fmt;
+    return {fmt(t.hit, {std::to_string(f.hitChance)}), fmt(t.its, {std::to_string(f.itsHitChance)}),
+            fmt(t.blow, {std::to_string(f.itsLeast), std::to_string(f.itsMost), perSecond}),
+            fmt(t.mine, {std::to_string(f.mine), f.hitsToKill ? std::to_string(f.hitsToKill) : "?"})};
 }
 
 }  // namespace uagfx::mobbattle

@@ -13,6 +13,7 @@
 
 #include "core/ui_theme.hpp"
 #include "rml_host.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 #include "uikit/guild_live.hpp"
 #include "uikit/hits.hpp"
@@ -50,7 +51,7 @@ gc::Texts texts() {
     t.use = "Використати";
     t.raiseTo = "Підняти до {1}";
     t.need = "Потрібно: {1}";
-    t.places = "{1} місць";
+    t.places = settings::tr(settings::Lang::Uk, settings::Text::GuildWPlaces);
     t.whereWar = "Лише на картах війни гільдій: guild_vs1–5 будь-коли, замки — під час облоги.";
     t.whereAura = "Будь-де, коли майстер іде поруч.";
     t.coolShared = "5 хв, спільна для всіх чотирьох активних.";
@@ -79,7 +80,7 @@ gc::Texts texts() {
     t.leaveDo = "Вийти";
     t.cancel = "Скасувати";
     t.positionNumber = "Посада {1}";
-    t.folded = "Ще {1} посад без людей";
+    t.folded = settings::tr(settings::Lang::Uk, settings::Text::GuildWFolded);
     t.peopleOn = "На посаді {1}";
     t.expel = "Вигнати з гільдії…";
     t.counter = "{1} з {2}";

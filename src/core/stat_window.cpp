@@ -9,6 +9,7 @@
 #include "core/char_block.hpp"
 #include "core/mob_battle.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 #include "core/stat_math.hpp"
 #include "core/ui_style.hpp"
 
@@ -30,13 +31,8 @@ constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A, kGree
 // The table's columns: their right edges from the table's left (the stat's name left aligned at 0)
 
 
-std::string fill(std::string form, const std::vector<std::string>& values) {
-    for (size_t i = 0; i < values.size(); ++i) {
-        const std::string key = "{" + std::to_string(i + 1) + "}";
-        for (size_t at = form.find(key); at != std::string::npos; at = form.find(key, at + values[i].size()))
-            form.replace(at, key.size(), values[i]);
-    }
-    return form;
+std::string fill(const std::string& form, const std::vector<std::string>& values) {
+    return settings::fmt(form, values);
 }
 
 std::string decimal(double v, char sep) {

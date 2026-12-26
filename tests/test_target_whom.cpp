@@ -9,6 +9,7 @@
 #include "core/live_config.hpp"
 #include "core/settings/schema.hpp"
 #include "core/target_card.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -55,6 +56,12 @@ TEST(target_level_line_with_distance_and_whom) {
     CHECK_EQ(targetcard::levelText(d, t), std::string("Lv 81 \xC2\xB7 за 7 кл. \xC2\xB7 б'є вас"));
     d.cells = -1;
     CHECK_EQ(targetcard::levelText(d, t), std::string("Lv 81 \xC2\xB7 б'є вас"));
+    t.cells = settings::tr(settings::Lang::En, settings::Text::TargetCells);  // 3.0.27-beta.83: «1 cells away»
+    d.cells = 1, d.whom.clear();
+    CHECK_EQ(targetcard::levelText(d, t), std::string("Lv 81 \xC2\xB7 1 cell away"));
+    d.cells = 7;
+    CHECK_EQ(targetcard::levelText(d, t), std::string("Lv 81 \xC2\xB7 7 cells away"));
+    d.cells = -1, d.whom = "you";
     t.whom.clear();  // not said
     CHECK_EQ(targetcard::levelText(d, t), std::string("Lv 81"));
 }

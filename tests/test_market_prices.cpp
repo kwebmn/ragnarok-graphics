@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/reference_live.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -24,17 +25,23 @@ TEST(reference_live_reads_the_deals_average) {
 }
 
 TEST(market_line_words) {
-    const std::string lots = "Ринок: від {1} z · лотів {2}", average = "середня {1} z · угод {2}";
+    using settings::Lang;
+    using settings::Text;
+    const std::string lots = settings::tr(Lang::Uk, Text::ItemsMarket);
+    const std::string average = settings::tr(Lang::Uk, Text::ItemsMarketAverage);
     reflive::Market m;
     m.item = 2522, m.cheapest = 95000, m.lots = 2, m.pieces = 3;
-    CHECK_EQ(reflive::marketLine(m, lots, average), std::string("Ринок: від 95 000 z · лотів 2"));
+    CHECK_EQ(reflive::marketLine(m, lots, average), std::string("Ринок: від 95 000 z · 2 лоти"));
     m.average = 100000, m.deals = 10;
     CHECK_EQ(reflive::marketLine(m, lots, average),
-             std::string("Ринок: від 95 000 z · лотів 2 \xC2\xB7 середня 100 000 z · угод 10"));
+             std::string("Ринок: від 95 000 z · 2 лоти \xC2\xB7 середня 100 000 z · 10 угод"));
     m.deals = 2;  // fewer than three deals: no average
-    CHECK_EQ(reflive::marketLine(m, lots, average), std::string("Ринок: від 95 000 z · лотів 2"));
+    CHECK_EQ(reflive::marketLine(m, lots, average), std::string("Ринок: від 95 000 z · 2 лоти"));
     reflive::Market only;
     only.item = 984, only.average = 19824, only.deals = 3;  // no lot now: the average alone
-    CHECK_EQ(reflive::marketLine(only, lots, average), std::string("середня 19 824 z · угод 3"));
+    CHECK_EQ(reflive::marketLine(only, lots, average), std::string("середня 19 824 z · 3 угоди"));
     CHECK_EQ(reflive::marketLine(reflive::Market{}, lots, average), std::string());
+    m.lots = 1;  // 3.0.27-beta.83 (F200): «Market: from 95 000 z · 1 lots» until then
+    CHECK_EQ(reflive::marketLine(m, settings::tr(Lang::En, Text::ItemsMarket), ""),
+             std::string("Market: from 95 000 z · 1 lot"));
 }
