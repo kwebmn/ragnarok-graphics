@@ -1602,11 +1602,13 @@ struct Renderer::Impl {
         vesselsDone = false;                     // 3.0.24-beta.131
         sleighDone = false;                      // 3.0.25-beta.46
         bandMade = false;                        // 3.0.24-beta.86
+        groundOf = nullptr;                      // 3.0.27-beta.74
         farBend = own_ground::Bend{};             // 3.0.24-beta.78
         gameFog.beginFrame();
         gameFogVertices = 0;
         ownState.shading.beginFrame();
         ownState.notesTurnMoved = false;  // 3.0.24-beta.77
+        ownState.notesFlushes = 0;        // 3.0.27-beta.74
         // 3.0.4-beta.14; 3.0.4-beta.33: the game's model triangles noted in turn (3.0.4-beta.34: kept over the clear)
         ownState.modelsTurn.next();
         // off for 10 s (the switch) - its textures and the map's own ground let go; for less (Pause, to compare) kept
@@ -1934,6 +1936,13 @@ struct Renderer::Impl {
         // 3.0.24-beta.77 (R-EE2R7D: the game's ground noted 1.24 ms a picture): its cells' colours a quarter a picture
         // in turn (their fog all of them) - all of them while many corners are new (a map's first pictures, new land)
         uint32_t notesTurn = 0, notesSeenAt = 0;
+        // 3.0.27-beta.74 (F179): the same faces noted a quarter a picture till all of them are - the picture's first
+        // notes, the later ones; the fog they gave, and how many times in the log's minute it was all that was needed
+        struct NotesOf {
+            Settled done;
+            std::vector<own_ground::FogSums> fog;
+        } notesOf[2];
+        uint32_t notesFlushes = 0, notesKept = 0;
         bool notesTurnMoved = false, notesAllNow = true;
         std::vector<OwnNotePart> noteParts;
         std::string wallApartDraw;  // 3.0.18-beta.5: the first wall apart's draw, for the log
@@ -2206,6 +2215,16 @@ struct Renderer::Impl {
     std::string bandMirrorLogged;  // the map whose mirror's left out faces are in the log
     bool bandMade = false;
     std::vector<uint32_t> bandFaces;
+    uint64_t bandOf = 0;  // 3.0.27-beta.74 (F179): the ground they were found in (groundMarkOf); 0: not known
+    // the game's ground faces of a record as a number, found once a record (groundOf); 0: the camera moved
+    uint64_t groundMarkOf(const FrameRecord& rec);
+    const FrameRecord* groundOf = nullptr;
+    uint64_t groundMark = 0, groundFrom = 0;  // the last record's, and what its faces were seen from
+    struct GroundPiece {
+        size_t at = 0, bytes = 0;
+        uint64_t mark = 0;
+    };
+    std::vector<GroundPiece> groundPieces;
     std::vector<std::vector<uint32_t>> bandParts;
     std::string bandLogged;
     // 3.0.25-beta.30 (hugel's rim with the ring alone: the game's black edge stays): faces by the band not caught - a
