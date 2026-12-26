@@ -29,6 +29,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/map_entry_hook.hpp"
 #include "win/msg_box.hpp"
@@ -1059,7 +1060,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
         blockBar(s, game);
         return;
     }
-    if (s.eyeHeld && GetAsyncKeyState(VK_LBUTTON) >= 0) {  // 3.0.11-beta.177: let go - dots again
+    if (s.eyeHeld && !handHolds()) {  // 3.0.11-beta.177: let go - dots again
         s.eyeHeld = false;
         s.key.clear();
     }

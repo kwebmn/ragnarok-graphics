@@ -19,6 +19,7 @@
 #include "win/code_page.hpp"
 #include "win/companion_skills.hpp"
 #include "win/game_camera.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -297,8 +298,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         if (s.pressRow >= 0) {  // 3.0.16-beta.31: a press on a row moved far - a drag; its button up - its end
             const float tx = float(cx) * float(k), ty = float(cy) * float(k);
             if (!s.dragging && companion::dragged(s.pressX, s.pressY, tx, ty, s.scale)) s.dragging = true;
-            const int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
-            if (GetAsyncKeyState(button) >= 0) endPress(s, tx, ty);
+            if (!buttonHeld()) endPress(s, tx, ty);
             if (s.dragging) s.show.hoverSkill = s.pressRow;
         }
     }
