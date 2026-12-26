@@ -88,6 +88,7 @@ void Context::mcpFrame(bool shown) {
     mcpwin::Seen seen;
     seen.window = window;
     seen.shown = shown;
+    seen.minimised = window && IsIconic(window);  // 3.0.27-beta.80 (F193)
     seen.gameWidth = int(shadow.width());
     seen.gameHeight = int(shadow.height());
     seen.codePage = gameCodePage(config);  // 3.0.24-beta.53
