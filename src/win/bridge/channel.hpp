@@ -46,6 +46,14 @@ public:
     uint32_t maxChunk() const { return out_.maxChunk(); }
     // A small message only if it fits now: false, and nothing sent, when the ring is full (log lines never wait).
     bool trySend(Msg type, const std::vector<uint8_t>& payload);
+    // 3.0.27-beta.72 (F176: the game's thread a quarter of a map's load in here): what this end has sent so far, and
+    // how it waited for room - the messages that found the ring full, the times it woke meanwhile, how long in all
+    struct Sent {
+        uint64_t bytes = 0;
+        uint32_t full = 0, woken = 0;
+        LONGLONG waitedTicks = 0;
+    };
+    const Sent& sent() const { return sent_; }  // one thread's reading of another's counts: for the log
     // 3.0.27-beta.50 (core/bridge_outbox.hpp): a message's writing and sending one step for the other threads - their
     // sends wait from hold() to release(); the same thread may send meanwhile. heldUp(): how often one waited so
     void hold();
@@ -84,6 +92,7 @@ public:
 private:
     bool attach(bool host, const std::string& name, std::string& error);
     bool wait(HANDLE event, DWORD ms);  // false: timeout or the peer is gone
+    bool awaitRoom(ULONGLONG start, DWORD ms);  // the ring full: a look later; false: the peer is gone or `ms` passed
 
     bool host_ = false;
     HANDLE mapping_ = nullptr;
@@ -103,6 +112,7 @@ private:
     void* waitingContext_ = nullptr;
     bool inWhileWaiting_ = false;
     uint32_t heldUp_ = 0;  // changed inside sendLock_
+    Sent sent_;            // likewise
 };
 
 }  // namespace uagfx::win::bridge

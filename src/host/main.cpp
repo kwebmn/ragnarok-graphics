@@ -26,6 +26,7 @@
 #include "host/pack_builder.hpp"
 #include "host/studio_engine.hpp"
 #include "core/late_start.hpp"
+#include "core/load_parts.hpp"
 #include "core/render_place.hpp"
 #include "host/faults.hpp"
 #include "host/gpu_priority.hpp"
@@ -51,6 +52,15 @@ namespace {
 win::bridge::Channel* g_placeChannel = nullptr;
 void placeStep(uint32_t step) {
     if (g_placeChannel) g_placeChannel->placeStep(step);
+}
+
+loadparts::Part partOf(Msg type) {  // 3.0.27-beta.72 (F176): of a map's load
+    switch (type) {
+    case Msg::CreateTexture: return loadparts::Part::Textures;
+    case Msg::Execute: return loadparts::Part::Records;
+    case Msg::Present: return loadparts::Part::Shown;
+    default: return loadparts::Part::Rest;
+    }
 }
 
 struct Args {
@@ -397,13 +407,16 @@ int Host::run(const Args& a) {
         // 3.0.27-beta.70 (F173): a map loading - the new world goes up onto the card while nothing comes
         const bool more = renderer_.idleWork();
         const DWORD wait = more ? pause : late_.thread && !late_.done ? 100 : INFINITE;
-        if (!channel_.receive(type, data, size, wait)) {
+        const bool come = channel_.receive(type, data, size, wait);
+        renderer_.loadStep(loadparts::Part::Waiting);  // 3.0.27-beta.72 (F176): a map's load by what it went to
+        if (!come) {
             if (wait == INFINITE || channel_.peerGone()) break;  // the game has gone
             host::hangwatch::busy(0);
             if (more)  // (a frame may be half drawn: DLSS not begun in it)
                 pause = DWORD(renderer_.idle());
             else
                 checkLateDlss();
+            renderer_.loadStep(more ? loadparts::Part::World : loadparts::Part::Rest);
             host::hangwatch::idle();
             continue;
         }
@@ -419,6 +432,7 @@ int Host::run(const Args& a) {
         host::hangwatch::busy(uint32_t(type), width, height, levels);
         channel_.placeTaken(uint32_t(type), GetTickCount());
         dispatch(type, data, size);
+        renderer_.loadStep(partOf(type));
         if (type == Msg::Present) checkLateDlss();
         server_.sendLost();
         channel_.placeDone();

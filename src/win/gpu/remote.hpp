@@ -30,9 +30,7 @@ public:
     bool start(const BridgeOptions& o, std::string& error);
     std::string adapterName() const { return adapter_; }
     bool upscales() const { return upscales_; }  // DLSS is ready in the renderer
-    // 3.0.2-beta.12: the game's thread here so far, ms - its frames' draws written and sent, its waits for the
-    // renderer's presents
-    void bridgeTimes(double& sendMs, double& waitMs) const;
+    BridgeTimes bridgeTimes() const;  // 3.0.2-beta.12: the game's thread here so far
     // 3.0.19-beta.42: the renderer drew its own ground in place of the game's lately (bridge::Channel)
     bool ownGroundLately() const { return channel_.ownGroundLately(); }
     bool gameModelsLately() const { return channel_.gameModelsLately(); }  // 3.0.20-beta.4

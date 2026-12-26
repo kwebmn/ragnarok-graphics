@@ -216,7 +216,7 @@ private:
     // frame's world as watchMapLoad saw it (the game's camera on a map's name)
     seamless::Hold seamless_;
     bool frameWorld_ = false;
-    double loadSent_ = 0.0, loadWaited_ = 0.0;
+    gpu::BridgeTimes loadBridge_;
     uint32_t loadInflated_[3] = {};
     bool loadInflatedKnown_ = false;
     unsigned loadPicks_ = 0, loadChecked_ = 0;

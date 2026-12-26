@@ -355,6 +355,7 @@ bool Renderer::Impl::prepareOwnGround() {
 }
 
 void Renderer::Impl::takeOwnGround(const OwnGround& g) {
+    const LoadNote noted(mapLoad, loadparts::Note::Taken);
     dropOwnGround();
     OwnState& o = ownState;
     o.serial = g.serial;

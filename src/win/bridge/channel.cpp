@@ -137,6 +137,22 @@ void Channel::hold() {
     ++heldUp_;
 }
 
+bool Channel::awaitRoom(ULONGLONG start, DWORD ms) {
+    if (peerGone() || (ms != INFINITE && GetTickCount64() - start >= ms)) return false;
+    LARGE_INTEGER from, to;
+    QueryPerformanceCounter(&from);
+    if (whileWaiting_ && !inWhileWaiting_) {
+        inWhileWaiting_ = true;
+        whileWaiting_(waitingContext_);
+        inWhileWaiting_ = false;
+    }
+    wait(spaceOut_, whileWaiting_ ? 5 : 50);  // a missed signal costs at most this long
+    QueryPerformanceCounter(&to);
+    sent_.waitedTicks += to.QuadPart - from.QuadPart;
+    ++sent_.woken;
+    return true;
+}
+
 bool Channel::send(Msg type, const void* data, size_t size, DWORD ms) {
     if (!view_ || size > 0xFFFFFFFFu) return false;
     const uint8_t* bytes = static_cast<const uint8_t*>(data);
@@ -147,20 +163,15 @@ bool Channel::send(Msg type, const void* data, size_t size, DWORD ms) {
     EnterCriticalSection(&sendLock_);
     do {
         const uint32_t chunk = std::min(total - offset, out_.maxChunk());
+        bool full = false;
         while (ok && !out_.tryWrite(uint32_t(type), total, offset, bytes + offset, chunk)) {
-            if (peerGone() || (ms != INFINITE && GetTickCount64() - start >= ms)) {
-                ok = false;
-                break;
-            }
-            if (whileWaiting_ && !inWhileWaiting_) {
-                inWhileWaiting_ = true;
-                whileWaiting_(waitingContext_);
-                inWhileWaiting_ = false;
-            }
-            wait(spaceOut_, whileWaiting_ ? 5 : 50);  // a missed signal costs at most this long
+            if (!full) ++sent_.full;
+            full = true;
+            ok = awaitRoom(start, ms);
         }
         if (!ok) break;
         SetEvent(dataOut_);
+        sent_.bytes += chunk;
         offset += chunk;
     } while (offset < total);
     LeaveCriticalSection(&sendLock_);
@@ -173,22 +184,17 @@ bool Channel::sendIn(Msg type, uint32_t size, void (*fill)(uint8_t*, void*), voi
     bool ok = true;
     EnterCriticalSection(&sendLock_);
     uint8_t* room = nullptr;
-    while (!(room = out_.reserve(uint32_t(type), size, 0, size))) {  // as send() waits
-        if (peerGone() || (ms != INFINITE && GetTickCount64() - start >= ms)) {
-            ok = false;
-            break;
-        }
-        if (whileWaiting_ && !inWhileWaiting_) {
-            inWhileWaiting_ = true;
-            whileWaiting_(waitingContext_);
-            inWhileWaiting_ = false;
-        }
-        wait(spaceOut_, whileWaiting_ ? 5 : 50);
+    bool full = false;
+    while (ok && !(room = out_.reserve(uint32_t(type), size, 0, size))) {
+        if (!full) ++sent_.full;
+        full = true;
+        ok = awaitRoom(start, ms);
     }
     if (ok) {
         fill(room, context);
         out_.commit();
         SetEvent(dataOut_);
+        sent_.bytes += size;
     }
     LeaveCriticalSection(&sendLock_);
     return ok;

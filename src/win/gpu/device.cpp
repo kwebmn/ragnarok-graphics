@@ -166,8 +166,11 @@ bool Renderer::Impl::begin() {
     if (lost) return false;
     Slot& s = slots[slot];
     waitSlot(s);
-    for (IUnknown* g : s.garbage) g->Release();
-    s.garbage.clear();
+    if (!s.garbage.empty()) {
+        const LoadNote gone(mapLoad, loadparts::Note::LetGo, s.garbage.size());
+        for (IUnknown* g : s.garbage) g->Release();
+        s.garbage.clear();
+    }
     s.used = 0;
     ringSrv = 0;  // this list's part of the descriptor ring is free: the slot's previous list has finished
     HRESULT hr = s.allocator->Reset();
@@ -820,6 +823,7 @@ void Renderer::Impl::flushDraws() {
 void Renderer::Impl::waitSlot(Slot& s) {
     if (s.fence && fence->GetCompletedValue() < s.fence) {
         CpuTime waited(fenceTicks);  // 2.1.1
+        const LoadNote noted(mapLoad, loadparts::Note::Card);
         fence->SetEventOnCompletion(s.fence, fenceEvent);
         WaitForSingleObject(fenceEvent, INFINITE);
     }
@@ -1012,21 +1016,21 @@ void Renderer::Impl::placeSamples(bool center) {
 // ---- Impl: frame record commands ---------------------------------------------------------------------------
 
 void Renderer::Impl::clear(const ClearCmd& c) {
+    const bool picture = (c.flags & 1) && c.rect.left <= 0 && c.rect.top <= 0 && c.rect.right >= gameWidth &&
+                         c.rect.bottom >= gameHeight;
+    if (!picture && !liftSmallWorld()) return;  // 3.0.27-beta.72: a part of the picture - the ground's in it first
     flushDraws();  // 2.5: before the clear
     profileMark("clears");  // 3.0.5-beta.2
     if (c.flags & 2) sceneDepthFresh = false;  // 0.39.2: the depth cleared - its copy out of date
     // 0.18: the picture cleared - the light of a world no longer there is not added to the next one.
-    const bool picture = (c.flags & 1) && c.rect.left <= 0 && c.rect.top <= 0 && c.rect.right >= gameWidth &&
-                         c.rect.bottom >= gameHeight;
-    if (!picture && !liftSmallWorld()) return;  // 3.0.27-beta.72: a part of the picture - the ground's in it first
     if (picture) {
         dropGlow();
         newPicture();  // 0.19-0.23: its water, shadows, torches, colours, depth of field anew
+        noteSmallWorld(c);
     }
     if (upscale) {  // part 3: the world and its depth; a colour clear empties the interface layer too
         startFrame();
         const Rect w = scaleRect(c.rect, worldScale);
-        noteSmallWorld(c);
         D3D12_RECT wr{std::max<LONG>(w.left, 0), std::max<LONG>(w.top, 0), std::min<LONG>(w.right, renderWidth),
                       std::min<LONG>(w.bottom, renderHeight)};
         const Rect t = scaleRect(c.rect, scale);
@@ -1087,11 +1091,11 @@ void Renderer::Impl::applyViewport() {
         worldScissor = D3D12_RECT{wl, wt, std::max<LONG>(wl, std::min(w.right, renderWidth)),
                                   std::max<LONG>(wt, std::min(w.bottom, renderHeight))};
     }
+    if (smallOpen) placeSmallViewport();  // 3.0.27-beta.72
     pass = kPassNone;  // the next draw binds its pass with these
 }
 
 namespace {
-    if (smallOpen) placeSmallViewport();  // 3.0.27-beta.72
 
 // Copies width x height ARGB values into a placed footprint (rows aligned to 256 bytes) in the upload buffer.
 D3D12_TEXTURE_COPY_LOCATION stage(Renderer::Impl& m, const uint32_t* argb, UINT w, UINT h) {
@@ -2036,14 +2040,14 @@ void Renderer::Impl::destroy() {
     releaseCom(dayColor);  // 2.7.47
     releaseCom(depthCopyPipeline);
     releaseCom(depthCopyMsPipeline);
-    releaseCom(waterVs);
-    releaseCom(waterPs);
-    releaseCom(waterGlowPs);
-    releaseCom(depthCopyPs);
     releaseCom(smallWorld);  // 3.0.27-beta.72
     releaseCom(smallDepth);
     releaseCom(smallLiftPipeline);
     releaseCom(smallLiftPs);
+    releaseCom(waterVs);
+    releaseCom(waterPs);
+    releaseCom(waterGlowPs);
+    releaseCom(depthCopyPs);
     releaseCom(depthCopyMsPs);
     for (ID3D12Resource*& r : aoTarget) releaseCom(r);  // 0.20
     releaseCom(aoPipeline);
@@ -2355,10 +2359,7 @@ bool Renderer::ownGroundLately() const { return remote_ && remote_->ownGroundLat
 
 bool Renderer::ownGroundShown() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->ownShownLast; }
 
-void Renderer::bridgeTimes(double& sendMs, double& waitMs) const {
-    sendMs = waitMs = 0.0;
-    if (remote_) remote_->bridgeTimes(sendMs, waitMs);
-}
+BridgeTimes Renderer::bridgeTimes() const { return remote_ ? remote_->bridgeTimes() : BridgeTimes{}; }
 
 int Renderer::samples() const {
     return remix_ || d3d11_ ? 1 : remote_ ? remote_->samples() : int(impl_->samples);
@@ -2558,6 +2559,22 @@ void Renderer::askGroundLightCheck() {  // 3.0.22-beta.10: Direct3D 11 only
     if (d3d11_) d3d11_->askGroundLightCheck();
 }
 
+namespace {
+
+double msOf(LONGLONG ticks) {
+    LARGE_INTEGER f;
+    QueryPerformanceFrequency(&f);
+    return double(ticks) * 1000.0 / double(f.QuadPart);
+}
+
+double nowMs() {
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    return msOf(now.QuadPart);
+}
+
+}  // namespace
+
 void Renderer::setMap(const std::string& map) {
     if (remix_) return;
     if (d3d11_) return d3d11_->setMap(map);  // 0.79: the region's look
@@ -2568,6 +2585,7 @@ void Renderer::setMap(const std::string& map) {
     if (!map.empty()) impl_->nextMap.clear();  // likewise: the way off the map before
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
+    impl_->mapLoad.begin(map, nowMs());  // 3.0.27-beta.72 (F176)
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
     LOG_INFO("trees: %s - the crowns %s", map.c_str(), trees::word(impl_->treeSeasonShown()));  // 3.0.25-beta.7
     impl_->mapOutdoors = outdoors(map);  // 0.33: the open sky's effects
@@ -2600,6 +2618,21 @@ void Renderer::expectMap(const std::string& map) {
     if (remix_ || d3d11_) return;  // no ring there
     if (remote_) return remote_->expectMap(map);
     impl_->nextMap = map;  // expectNextMap, at the next picture
+}
+
+Renderer::Impl::LoadNote::~LoadNote() {
+    if (!load) return;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    load->note(kind, msOf(now.QuadPart - from.QuadPart), count);
+}
+
+void Renderer::loadStep(loadparts::Part part) {
+    if (remix_ || d3d11_ || remote_ || !impl_ || !impl_->mapLoad.going()) return;
+    if (part == loadparts::Part::Shown && impl_->mapPictures)
+        LOG_INFO("%s", impl_->mapLoad.end(nowMs()).c_str());
+    else
+        impl_->mapLoad.step(part, nowMs());
 }
 
 bool Renderer::idleWork() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->idleWork(); }
@@ -3314,6 +3347,7 @@ void Renderer::execute(const FrameRecord& record) {
     renderplace::step(renderplace::kLooks);
     {  // 3.0.20-beta.20: the whole textures' work kept from earlier uploads - a picture's share, more while many wait
         Impl::CpuTime t(m.texturesTicks);
+        const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Looks);
         m.workLater(m.laterLooks.size() > 128 || m.laterLooks.bytes() > (32u << 20) ? 4.0 : 1.5);
     }
     uint32_t stepNow = renderplace::kLooks;
@@ -3326,6 +3360,7 @@ void Renderer::execute(const FrameRecord& record) {
             case Cmd::Viewport: m.setViewport(record.viewports()[c.index]); break;
             case Cmd::Upload: {
                 Impl::CpuTime t(m.texturesTicks);  // 3.0.19-beta.26
+                const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Texels);
                 m.upload(record, record.uploads()[c.index]);
                 break;
             }
