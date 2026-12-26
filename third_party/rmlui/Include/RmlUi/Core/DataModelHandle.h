@@ -18,6 +18,9 @@ public:
 	bool IsVariableDirty(const String& variable_name);
 	void DirtyVariable(const String& variable_name);
 	void DirtyAllVariables();
+	// uaRO Graphics 3.0.27-beta.81: the changed variables' values into the elements now, as Context::Update does with
+	// every model - for a document laid out before the context's update (src/uikit/laid_out)
+	void Update();
 
 	explicit operator bool() { return model; }
 

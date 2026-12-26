@@ -25,11 +25,29 @@ bool Window::make(const char* name, const char* rml, const std::function<void(Rm
     return true;
 }
 
-void Window::frame(bool on, int x, int y, int kind, const char* targets) {
+bool Window::up(bool on, int kind) {
     shown = on && doc.made() && (anywhere ? uaui::readyAnywhere() : uaui::ready());
-    if (!doc.made()) return;
+    if (!doc.made()) return false;
     // 3.0.18-beta.152 (the owner: every window sized by its corner): its own size (win/window_stack)
     if (kind >= 0 && kind < winstack::kWins) doc.zoom(windowstack::sizeOf(winstack::Win(kind)));
+    doc.show(shown);  // 3.0.27-beta.81: before its place is worked out - RmlUi knows a window's size only once it is up
+    return shown;
+}
+
+void Window::frame(bool on, int x, int y, int kind, const char* targets) {
+    if (up(on, kind)) put(x, y, kind, targets);
+}
+
+void Window::frame(bool on, const Placing& place, int kind, const char* targets) {
+    if (!up(on, kind)) return;
+    doc.layNow();
+    int x = 0, y = 0, w = 0, h = 0;
+    doc.box(x, y, w, h);
+    place(w, h, x, y);
+    put(x, y, kind, targets);
+}
+
+void Window::put(int x, int y, int kind, const char* targets) {
     if (!ownDrag) {  // 3.0.18-beta.92: its own shift by the drag, inside the screen
         int bx = 0, by = 0, bw = 0, bh = 0, tw = 0, th = 0;
         uaui::targetSize(tw, th);
@@ -37,8 +55,7 @@ void Window::frame(bool on, int x, int y, int kind, const char* targets) {
         drag.apply(x, y, bw, bh, tw, th, uaui::targetScale(), 48 * uaui::dp());
     }
     doc.place(x, y);
-    doc.show(shown);
-    if (shown && targets) nav.set(kind, doc.boxesOf(targets), x, y);
+    if (targets) nav.set(kind, doc.boxesOf(targets), x, y);
 }
 
 void Window::draw(WindowShadow& shadow, FrameRecord& record, gpu::Renderer& renderer, float scale, float k) {

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/item_window.hpp"
@@ -616,9 +617,11 @@ static void liveFrame(State& s) {
         s.hint = t.hint, s.selected = s.show.selected, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    int x = s.layout.x, y = s.layout.y, bx = 0, by = 0, bw = 0, bh = 0;
-    if (s.live.box(bx, by, bw, bh)) x = (s.targetW - bw) / 2, y = std::max(0, s.targetH / 3 - bh / 2);
-    s.live.frame(s.shown, x, y, int(winstack::Win::Pick), ".row, .btn");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Pick), ".row, .btn");
 }
 
 // 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): the search's keys while it types - letters in any

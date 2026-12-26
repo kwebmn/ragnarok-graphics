@@ -38,6 +38,7 @@
 #include "uikit/applying.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/laid_out.hpp"
 #include "uikit/restyle.hpp"
 #include "uikit/ui_check.hpp"
 #include "win/paths.hpp"
@@ -1725,7 +1726,7 @@ bool Doc::load(const std::string& rml) {
     doc_->SetClass("fx", s.effects);  // 3.0.18-beta.61
     if (marked_ > 0) doc_->SetClass("marked", true);
     if (was) {
-        if (shown_) doc_->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+        if (shown_) uikit::showLaid(*doc_, model_);
         was->Close();
         model_.DirtyAllVariables();
     }
@@ -1759,13 +1760,20 @@ void Doc::show(bool on) {
     shown_ = on;
     if (on) {
         doc_->SetClass("away", true);
-        doc_->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
+        stale_ = false;
+        uikit::showLaid(*doc_, model_);  // 3.0.27-beta.81 (F195): with this frame's words, not the last ones it had
         fadePending = true;
     } else {
         doc_->Hide();
         doc_->SetClass("away", true);
         fadePending = false;
     }
+}
+
+void Doc::layNow() {  // 3.0.27-beta.81 (F195)
+    if (!doc_ || !shown_ || !stale_) return;
+    stale_ = false;
+    uikit::layAgain(*doc_, model_);
 }
 
 void Doc::place(int x, int y) {
@@ -1848,6 +1856,7 @@ Rml::Element* Doc::hoverIn() const {
 void Doc::zoom(float z) {
     if (!doc_ || std::fabs(z - zoom_) < 0.001f) return;
     zoom_ = z;
+    stale_ = true;
     doc_->SetDpScale(z);
 }
 

@@ -106,6 +106,7 @@ struct State {
     // 3.0.24-beta.51 (the audit 28.11, N5): «Текст — як у сервера» no longer shown - a note for the makers
     Rml::String name, place, buttonWord, keys, lastTime, ground = "#10141cf0";
     npctalk::Steady steady;    // 3.0.24-beta.51 (N3): the talk's top kept between its steps
+    panel::Box at;             // 3.0.27-beta.81: where the talk stands this frame - the choice's list beside it
     int cutin = 255;           // 3.0.24-beta.51 (N4): the NPC's picture's type (255 none)
     int selectedNo = -1;
     uisheet::Sheet sheet;  // 3.0.18-beta.31: the window drawn by uaUI
@@ -190,6 +191,9 @@ nt::Texts texts() {
 float measure(const std::string& utf8Text, float px, bool bold) {
     return float(wordsWidth(utf8Wide(utf8Text), px, bold));
 }
+
+// The talk's lower edge: 200 dp over the screen's
+int footOf(const State& s) { return s.targetH - int(std::lround(200 * s.scale)); }
 
 void render(State& s) {
     ++s.sheetGen;
@@ -386,15 +390,7 @@ static void frameInner(HWND game, bool on, bool remember, unsigned codePage, dou
     s.show.sony = pad.sony;
     s.show.waitA = pad.shown ? nt::waiting(s.changedAt, now) : 0;
     const nt::Texts tx = texts();
-    const int bottom = targetHeight - int(std::lround(200 * scale));
-    s.layout = nt::layout(targetWidth / 2, bottom, scale, s.talk, s.show, tx, measure);
-    {  // 3.0.24-beta.51 (the audit 28.11, N3): its top kept between the steps - by the live window's own height
-        int lx = 0, ly = 0, lw = 0, lh = 0;
-        const int h = s.live.made() && s.live.box(lx, ly, lw, lh) && lh > 0 ? lh : s.layout.h;
-        s.layout.y = nt::topOf(s.steady, bottom, h);
-    }
-    s.drag.apply(s.layout.x, s.layout.y, s.layout.w, s.layout.h, targetWidth, targetHeight, k,
-                 48 * scale);  // 3.0.12-beta.2: moved by its title or its words
+    s.layout = nt::layout(targetWidth / 2, footOf(s), scale, s.talk, s.show, tx, measure);
     s.show.hoverOption = -1;
     s.show.hoverButton = s.show.hoverClose = false;
     int cx = 0, cy = 0;
@@ -502,7 +498,15 @@ static void liveFrame(State& s) {
         s.live.doc.dirtyAll();
         s.menuDirty = true;
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Npc), ".btn, .x");
+    // 3.0.27-beta.81 (F195: one frame at the old edition's place, then a jump; 594 dp wide, it stood by a width of 460
+    // to 860 by the longest line - off the middle, a step to the side with every page): by its own size
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        x = (s.targetW - w) / 2;
+        y = nt::topOf(s.steady, footOf(s), h);  // 3.0.24-beta.51 (the audit 28.11, N3): kept between the steps
+        s.drag.apply(x, y, w, h, s.targetW, s.targetH, s.k, 48 * s.scale);  // 3.0.12-beta.2: by its title or its words
+        s.at = panel::Box{float(x), float(y), float(w), float(h)};
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Npc), ".btn, .x");
     // 3.0.24-beta.27: the choice's own list beside the talk (its ground's press drags the talk, the list follows)
     s.menu.ownDrag = true;
     s.menu.make("npc menu", kMenuLive, [&](Rml::DataModelConstructor& m) {
@@ -526,13 +530,12 @@ static void liveFrame(State& s) {
     });
     if (!s.menu.made()) return;
     if (s.menuDirty) s.menuDirty = false, s.menu.doc.dirtyAll();
-    int lx = s.layout.x, ly = s.layout.y, lw = s.layout.w, lh = s.layout.h, mx = 0, my = 0, mw = 0, mh = 0;
-    s.live.box(lx, ly, lw, lh);
-    const bool sized = s.menu.box(mx, my, mw, mh);
-    const panel::Box at = npcmenu::place(panel::Box{float(lx), float(ly), float(lw), float(lh)},
-                                         float(sized ? mw : 0), float(sized ? mh : 0), s.targetW, s.targetH,
-                                         npcmenu::sideOf(s.cutin));  // 3.0.24-beta.51 (N4): off the picture's side
-    s.menu.frame(s.shown && !s.optionViews.empty(), int(at.x), int(at.y), int(winstack::Win::Npc), nullptr);
+    const auto beside = [&s](int w, int h, int& x, int& y) {
+        const panel::Box at = npcmenu::place(s.at, float(w), float(h), s.targetW, s.targetH,
+                                             npcmenu::sideOf(s.cutin));  // 3.0.24-beta.51 (N4): off the picture's side
+        x = int(at.x), y = int(at.y);
+    };
+    s.menu.frame(s.live.shown && !s.optionViews.empty(), beside, int(winstack::Win::Npc), nullptr);
 }
 
 void frame(HWND game, bool on, bool remember, unsigned codePage, double k, int targetWidth, int targetHeight) {

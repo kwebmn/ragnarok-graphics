@@ -10,6 +10,7 @@
 #include <tuple>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/char_make.hpp"
 #include "core/settings/strings.hpp"
@@ -424,9 +425,11 @@ static void liveFrame(State& s) {
         s.ground = uisheet::Sheet::ground(0x10141C, std::max(0.94f, uistyle::window()), uitheme::Group::Windows);
         s.live.doc.dirtyAll();
     }
-    int x = s.layout.x, y = s.layout.y, bx = 0, by = 0, bw = 0, bh = 0;
-    if (s.live.box(bx, by, bw, bh)) x = (s.targetW - bw) / 2, y = (s.targetH - bh) / 2;
-    s.live.frame(s.shown, x, y, int(winstack::Win::CharMake), ".ar, .field, .pt, .btn, .hc");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        const cardplace::At at = cardplace::middle(w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::CharMake), ".ar, .field, .pt, .btn, .hc");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

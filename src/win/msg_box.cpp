@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/net_reconnect.hpp"
 #include "core/window_stack.hpp"
 #include "core/ask_card.hpp"
@@ -480,9 +481,11 @@ static void liveFrame(State& s) {
         s.title = s.card.title, s.message = s.card.message, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    int x = s.layout.x, y = s.layout.y, bx = 0, by = 0, bw = 0, bh = 0;
-    if (s.live.box(bx, by, bw, bh)) x = (s.targetW - bw) / 2, y = std::max(0, s.targetH / 3 - bh / 2);
-    s.live.frame(s.shown, x, y, int(winstack::Win::Message), ".btn");
+    const auto place = [&s](int w, int h, int& x, int& y) {
+        const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Message), ".btn");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
