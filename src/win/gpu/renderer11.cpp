@@ -3938,7 +3938,9 @@ bool Renderer11::uploadTrample() {
 void Renderer11::applyGrass3d() {
     EffectSpan span(*this, kTimeGrass11);
     grass3dDone_ = true;
-    if (!grass3dWanted() || !target_.texture || !depthViews() || !copyScene()) return;
+    if (!grass3dWanted() || !target_.texture || !depthViews()) return;
+    // 3.0.27-beta.79 (F188, Direct3D 12's applyGrass3d): a new map's first picture, none of its ground known yet
+    if (!ground_cells::known(groundCells_) || !copyScene()) return;
     const grass3d::Grid grid = grass3d::gridFor(effects_.grassThin);
     const camera::Projection proj = camera::projectionFor(gameWidth_, gameHeight_);
     Constants c{};
@@ -3965,19 +3967,14 @@ void Renderer11::applyGrass3d() {
     // 3.0.20-beta.27: grass_ps's flowers (as Direct3D 12's applyGrass3d); 3.0.20-beta.29 every half unit's root
     c.twin[2] = float(std::clamp(effects_.grassAmount, 0, 100)) / 100.0f;
     c.twin[3] = float(grid.rings);  // 3.0.20-beta.25
-    if (effects_.flowers && place_.flowers >= 0) {
-        c.uiPixels[2] = 0.12f;
-        c.sourceRect[1] = float(place_.flowers);
-    }
+    if (effects_.flowers && place_.flowers >= 0) c.uiPixels[2] = 0.12f;
     c.sharpen = waterTime();
     if (windShared()) {
         c.sourceRect[2] = windNow_.x * windNow_.strength;
         c.sourceRect[3] = windNow_.z * windNow_.strength;
     }
     const ground_cells::Grid& g = groundCells_;  // the map's own ground (as applyGrass's)
-    const bool spans = g.side > 0.0f && g.width > 0 && g.height > 0 &&
-                       g.span.size() >= size_t(g.width) * size_t(g.height) * 2;
-    if (spans && !groundCellsData_) {  // applyGrass makes it - not drawn in the 3D view
+    if (!groundCellsData_) {  // applyGrass makes it - not drawn in the 3D view
         D3D11_TEXTURE2D_DESC d{};
         d.Width = d.Height = UINT(ground_cells::kMostSide);
         d.MipLevels = d.ArraySize = 1;
@@ -3989,14 +3986,13 @@ void Renderer11::applyGrass3d() {
             FAILED(device_->CreateShaderResourceView(groundCellsData_, nullptr, &groundCellsSrv_)))
             drop(groundCellsData_);
     }
-    const bool cellsKnown = spans && groundCellsSrv_;
-    if (cellsKnown && !groundCellsUp_) {
+    if (groundCellsSrv_ && !groundCellsUp_) {
         const D3D11_BOX box{0, 0, 0, UINT(g.width), UINT(g.height), 1};
         const std::vector<float> cellsPacked = ground_cells::packed(g);
         ctx_->UpdateSubresource(groundCellsData_, 0, &box, cellsPacked.data(), UINT(g.width) * 4 * sizeof(float), 0);
         groundCellsUp_ = true;
     }
-    ID3D11ShaderResourceView* cells = cellsKnown && groundCellsUp_ ? groundCellsSrv_ : nullptr;
+    ID3D11ShaderResourceView* cells = groundCellsUp_ ? groundCellsSrv_ : nullptr;
     if (cells) {
         c.sourceClamp[0] = g.originX;
         c.sourceClamp[1] = g.originZ;
@@ -4055,7 +4051,7 @@ void Renderer11::applyGrass3d() {
     }
     // 3.0.25-beta.4 (Direct3D 12's applyGrass3d): the winter's straw - sourceRect.x, t0 the map's cells, hole 6-7
     ID3D11ShaderResourceView* roots0 = nullptr;
-    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing
+    c.sourceRect[1] = autumnMeadow();  // 3.0.25-beta.7: the bright autumn's yellowing (the roots' pass's alone)
     if (const float winter = winterMeadow(); winter > 0.0f) {
         c.sourceRect[0] = winter;
         if (troddenMade() && uploadTrodden()) {
@@ -4079,6 +4075,8 @@ void Renderer11::applyGrass3d() {
         grass3dLastRings_ = grid.rings;
         grass3dLastStep_ = grid.step;
     }
+    // 3.0.27-beta.79 (F190, Direct3D 12's applyGrass3d): the tufts' flowers in the map's colours, not the yellowing
+    c.sourceRect[1] = float(std::max(place_.flowers, 0));
     targetBound_ = false;  // the next draw binds the target, the viewport and the game's shaders again
     ID3D11ShaderResourceView* none[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
     ctx_->PSSetShaderResources(0, 6, none);
@@ -4242,8 +4240,7 @@ void Renderer11::applyGrass() {
     }
     // The map's ground only: the cells' grid (sourceClamp), their heights (t5) - uploaded once a frame
     const ground_cells::Grid& g = groundCells_;
-    const bool grid = g.side > 0.0f && g.width > 0 && g.height > 0 &&
-                      g.span.size() >= size_t(g.width) * size_t(g.height) * 2;
+    const bool grid = ground_cells::known(g);
     if (grid && !groundCellsData_) {
         D3D11_TEXTURE2D_DESC d{};
         d.Width = d.Height = UINT(ground_cells::kMostSide);

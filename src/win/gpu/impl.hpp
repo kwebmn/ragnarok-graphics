@@ -1891,6 +1891,7 @@ struct Renderer::Impl {
     UINT groundCellsSrv = kNoSrv;
     bool groundCellsUp = false, groundCellsTried = false, groundCellsFailed = false, groundCellsLogged = false;
     void dropHalls();  // 3.0.18-beta.252: the halls' floors (MapWorld::insideAt) out of the grass's ground, once known
+    void forgetGround();  // 3.0.27-beta.79: with the map
     bool grassCellsWanted() const {
         return effects.grass && effects.grassAmount > 0 && grassPs && grassHere() && viewToWorldValid;
     }

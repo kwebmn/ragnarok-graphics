@@ -2646,6 +2646,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->footTracker.clear();  // 0.80
     impl_->breathTracker.clear();  // 3.0.25-beta.13
     impl_->waterLevelKnown = false;  // 1.7
+    impl_->forgetGround();           // 3.0.27-beta.79 (F188)
     impl_->critterWorld.setPlace(impl_->mapPlace);
     impl_->crittersTime = 0.0f;
     if (!map.empty()) impl_->mapFadeStart = impl_->effectSeconds();  // 0.83: the world comes in from black
