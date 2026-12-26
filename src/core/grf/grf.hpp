@@ -51,6 +51,15 @@ public:
     size_t count() const { return entries_->size(); }
     std::vector<std::string> names() const;
     bool read(const std::string& name, std::vector<uint8_t>& out, std::string& error);
+    // 3.0.27-beta.70 (F167): read in its two halves - a file's bytes as they are stored (one thread at a time), and
+    // those inflated, by any number of threads at once
+    struct Stored {
+        std::string name;
+        Entry entry;
+        std::vector<uint8_t> bytes;
+    };
+    bool fetch(const std::string& name, Stored& out, std::string& error);
+    static bool unpack(const Stored& stored, std::vector<uint8_t>& out, std::string& error);
     // Compresses and adds the files (a name already there gets the new data), then a new table and header. New data
     // goes after the old table, which stays in place until the header points elsewhere: an archive cut short by a
     // crash still opens as it was. Fails rather than pass the format's 4 GB.

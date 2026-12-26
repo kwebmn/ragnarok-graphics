@@ -7,6 +7,7 @@
 #include "core/game_camera.hpp"
 #include "core/map_axes.hpp"
 #include "core/own_ground.hpp"
+#include "core/parallel.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::own_ground::card {
@@ -94,7 +95,7 @@ struct Draw {
     bool past = false;     // past the squeeze
     uint32_t count = 0;    // indices
 };
-using ParallelFor = std::function<void(size_t count, const std::function<void(size_t)>& body)>;
+using ParallelFor = parallel::For;
 
 class Lists {
 public:

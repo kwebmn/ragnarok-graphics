@@ -9,6 +9,7 @@
 #include "core/gnd.hpp"
 #include "core/near_ring.hpp"
 #include "core/terrain.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -1066,4 +1067,47 @@ TEST(terrain_a_wall_closed_at_one_end) {
         }
         CHECK(wallsOf(0.0f, 0.0f, right).empty());
     }
+}
+
+// 3.0.27-beta.70 (F167): its chunks made by several threads, in any order - the very same mesh
+TEST(terrain_the_very_same_by_several_threads) {
+    gnd::Ground g;
+    g.width = 29, g.height = 18, g.zoom = 10.0f;  // 4 x 3 chunks, the last ones cut
+    g.textures = {"grass.bmp", "sand.bmp", "rock.bmp"};
+    g.lightmaps.resize(2);
+    for (int t = 0; t < 3; ++t) {
+        gnd::Surface s{};
+        s.texture = int16_t(t), s.lightmap = uint16_t(t % 2), s.color = 0xFF808080u;
+        for (int k = 0; k < 4; ++k) s.u[k] = 0.25f * float(k & 1), s.v[k] = 0.25f * float(k >> 1);
+        g.surfaces.push_back(s);
+    }
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x) {
+            gnd::Cell c;
+            for (int k = 0; k < 4; ++k)
+                c.h[k] = std::sin(0.5f * float(x + (k & 1))) * 9.0f + (y + (k >> 1) > 11 ? -40.0f : 0.0f);
+            c.top = (x / 5 + y / 4) % 2, c.right = -1;
+            c.front = y == 11 ? 2 : -1;
+            g.cells.push_back(c);
+        }
+    g.cells[size_t(9 * 29 + 24)].top = -1;
+    std::vector<uint8_t> laid(g.cells.size(), 0), resting(g.cells.size(), 0), others(g.cells.size(), 0);
+    for (int x = 3; x < 12; ++x) laid[size_t(2 * 29 + x)] = 1, resting[size_t(14 * 29 + x)] = 1;
+    for (int y = 0; y < 18; ++y) others[size_t(y * 29 + 28)] = 1;
+    const terrain::Atlas atlas = terrain::lightmapAtlas(g);
+    const terrain::Colours colours = [](int x, int y, terrain::Face, int corner) {
+        return 0xFF000000u | uint32_t(x * 7 + y * 131 + corner);
+    };
+    const terrain::Mesh smooth = terrain::build(g, 3, atlas, &laid, &resting, nullptr, {}, &others);
+    const terrain::Mesh plain = terrain::build(g, 1, atlas, nullptr, nullptr, nullptr, colours);
+    CHECK(smooth.chunks.size() == 12 && plain.chunks.size() == 12);
+    int layers = 0;
+    for (const terrain::Batch& b : smooth.batches) layers |= 1 << b.layer;
+    CHECK_EQ(layers, 7);  // its strips too
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(4))}) {
+        CHECK(sameMesh(terrain::build(g, 3, atlas, &laid, &resting, nullptr, {}, &others, run), smooth));
+        CHECK(sameMesh(terrain::build(g, 1, atlas, nullptr, nullptr, nullptr, colours, nullptr, run), plain));
+    }
+    CHECK_EQ(rounds, 2);
 }

@@ -8,6 +8,7 @@
 #include "core/game_models.hpp"
 #include "core/model_census.hpp"
 #include "core/own_ground.hpp"
+#include "core/parallel.hpp"
 
 // 3.0.20-beta.8 (the owner's «давай по очереди», step 1 - R-XTEFYA: the renderer's CPU +2 ms a frame building the
 // game's still models anew whenever the view moved): a node's faces placed for a picture as the game's draw would
@@ -67,7 +68,7 @@ void faceForLearning(const Node& n, const Face& f, const float* toWorld, const f
 // moving one's matrix) in turns of `aJob` nodes by the parallel for given - the renderer's threads (parallelChunks:
 // its helpers join from 16 jobs on, so a node a job); its draws made after in the nodes' order, a draw a node's
 // texture (the world's path takes a tree a draw)
-using ParallelFor = std::function<void(size_t count, const std::function<void(size_t)>& body)>;
+using ParallelFor = parallel::For;
 class Leaves {
 public:
     void clear() { used_ = 0; }

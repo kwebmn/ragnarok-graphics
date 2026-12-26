@@ -406,7 +406,8 @@ std::vector<int32_t> Work::over(const std::vector<Ask>& asks) const {
     return out;
 }
 
-Past::Past(const gnd::Ground& g, const std::vector<int16_t>& whose, int maps, const std::vector<uint8_t>& deep)
+Past::Past(const gnd::Ground& g, const std::vector<int16_t>& whose, int maps, const std::vector<uint8_t>& deep,
+           const parallel::For& run)
     : width_(g.width), height_(g.height), whose_(whose), boxes_(size_t(maps)) {
     std::vector<std::array<int, 4>> spans(boxes_.size(), {width_, height_, -1, -1});
     for (int y = 0; y < height_; ++y)
@@ -422,8 +423,10 @@ Past::Past(const gnd::Ground& g, const std::vector<int16_t>& whose, int maps, co
         Box& b = boxes_[size_t(map)];
         b.x0 = s[0] - kDeep, b.y0 = s[1] - kDeep;
         b.wide = s[2] + kDeep + 1 - b.x0, b.high = s[3] + kDeep + 1 - b.y0;
-        lay(g, map, deep);
     }
+    parallel::all(run, boxes_.size(), [&](size_t map) {
+        if (boxes_[map].wide) lay(g, int(map), deep);
+    });
 }
 
 void Past::lay(const gnd::Ground& g, int map, const std::vector<uint8_t>& deep) {

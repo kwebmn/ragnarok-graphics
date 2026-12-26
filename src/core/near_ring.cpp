@@ -5,6 +5,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <queue>
 #include <cstring>
 #include <string>
@@ -410,7 +411,7 @@ landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken) {
     };
 }
 
-void layPast(Merged& m, const std::vector<uint8_t>& ourTaken) {
+void layPast(Merged& m, const std::vector<uint8_t>& ourTaken, const parallel::For& run) {
     const size_t n = m.g.cells.size();
     const landrim::Shown shown = shownOf(m, ourTaken);
     std::vector<int16_t> whose(n, -1);  // ours 0, the neighbours in their order after it
@@ -425,7 +426,7 @@ void layPast(Merged& m, const std::vector<uint8_t>& ourTaken) {
         else if (shown(int(i % size_t(m.g.width)) - m.ox, int(i / size_t(m.g.width)) - m.oy, c))
             whose[i] = int16_t(owner + 1);
     }
-    m.past = std::make_shared<const aslaid::Past>(m.g, whose, maps, nobodys);
+    m.past = std::make_shared<const aslaid::Past>(m.g, whose, maps, nobodys, run);
 }
 
 landrim::Rim::Laid laidOf(const Merged& m) {
@@ -588,6 +589,19 @@ float ringEdgeAt(const Merged& m, int x, int y, const std::vector<float>& surfac
     if (!cells) return none;
     ground /= float(cells);
     return ground > water ? water : ground;
+}
+
+Merged shapeOf(const Merged& m) {
+    Merged s;
+    s.g.width = m.g.width, s.g.height = m.g.height, s.g.zoom = m.g.zoom;
+    s.g.cells = m.g.cells;
+    s.ox = m.ox, s.oy = m.oy;
+    s.ourWidth = m.ourWidth, s.ourHeight = m.ourHeight;
+    s.theirs = m.theirs, s.healed = m.healed, s.rects = m.rects;
+    s.bare = m.bare, s.left = m.left, s.pit = m.pit;
+    s.filled = m.filled, s.gapWater = m.gapWater, s.lake = m.lake;
+    s.owner = m.owner, s.hung = m.hung;
+    return s;
 }
 
 bool Merged::has(int x, int y) const {
@@ -1933,7 +1947,7 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     return f;
 }
 
-size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, const parallel::For& run) {
     const auto mean = [](const gnd::Cell& c) { return (c.h[0] + c.h[1] + c.h[2] + c.h[3]) * 0.25f; };
     const auto inside = [](const gnd::Ground& g, int x, int y) {
         return x >= 0 && y >= 0 && x < g.width && y < g.height &&
@@ -1948,10 +1962,10 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
         for (size_t i = 0; i < g->cells.size(); ++i)
             before[k][i] = g->cells[i].top >= 0 ? mean(g->cells[i]) : std::nanf("");
     }
-    size_t made = 0;
-    for (size_t k = 0; k < maps.size(); ++k) {
+    std::vector<size_t> made(maps.size(), 0);  // each map's
+    parallel::all(run, maps.size(), [&](size_t k) {
         Border& m = maps[k];
-        if (!m.g || m.walk.size() < size_t(m.g->width) * size_t(m.g->height)) continue;
+        if (!m.g || m.walk.size() < size_t(m.g->width) * size_t(m.g->height)) return;
         const int w = m.g->width, h = m.g->height;
         const auto acrossAt = [&](int x, int y) {
             const int gx = m.x0 + x, gy = m.y0 + y;
@@ -1972,9 +1986,9 @@ size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps) {
             return std::nanf("");
         };
         // 3.0.27-beta.48: no lower than over its waves' crests (ringwater::wetCells' rule, the game's)
-        made += softenBorder(*m.g, m.walk, m.water, m.waterLevel - m.waves, acrossAt, &m.moved);
-    }
-    return made;
+        made[k] = softenBorder(*m.g, m.walk, m.water, m.waterLevel - m.waves, acrossAt, &m.moved);
+    });
+    return std::accumulate(made.begin(), made.end(), size_t(0));
 }
 
 namespace {

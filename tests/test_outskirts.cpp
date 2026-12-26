@@ -18,6 +18,7 @@
 #include "core/near_ring.hpp"
 #include "core/land_rim.hpp"
 #include "core/outskirts.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -5791,4 +5792,154 @@ TEST(outskirts_a_dungeon_s_black_quarter_is_the_filler) {
     odd.surfaces[2].texture = -1, odd.surfaces[3].texture = 9;
     CHECK_EQ(outskirts::nameFiller(odd), size_t(1));
     CHECK(odd.surfaces[2].texture == -1 && odd.surfaces[3].texture == 9);
+}
+
+// 3.0.27-beta.70 (F167): a map with all there may be past its edges - the sea by its west side, a neighbour east of it,
+// next maps south of it in their chunks' own pictures, an open sea far north
+namespace {
+struct Coast {
+    gnd::Ground g = halvesGround(30), sand = halvesGround(60);
+    nearring::Merged ring;
+    landpictures::Field beside;
+    landlight::Field light;
+    terrain::Atlas atlas;
+    groundcolours::Corners corners;
+    std::vector<float> normals;
+    std::vector<std::pair<int, int>> tiles;  // the chunks that got a picture, in the order it was numbered in
+    outskirts::BedStats bed;
+    std::vector<uint8_t> end;
+    const std::vector<uint8_t> taken;  // none of its cells the makers' filler
+
+    Coast() {
+        for (int y = 0; y < 60; ++y)
+            for (int x = 0; x < 60; ++x)
+                for (int k = 0; k < 4; ++k)
+                    g.cells[size_t(y) * 60 + size_t(x)].h[k] =
+                        std::min(30.0f, 40.0f - 2.0f * float(x + (k & 1)) - float((y + (k >> 1)) % 7));
+        sand.textures = {"dune.bmp", "snow.bmp"};
+        nearring::Piece p;
+        p.g = &sand, p.dx = 120.0f, p.dz = 30.0f;  // our x 60 - 119, y 15 - 74
+        ring = nearring::merge(g, {p});
+        beside = landpictures::fieldOf(ring, {}, std::vector<uint8_t>(ring.g.textures.size(), 1), 10.0f, 5u);
+        atlas = terrain::lightmapAtlas(g);
+        corners = groundcolours::cornersOf(g, terrain::Sun{}, {}, 10.0f);
+        light = landlight::fieldOf(ring, {}, {}, 10.0f, outskirts::kRing);
+        for (int k = 0; k < 61 * 61; ++k) normals.insert(normals.end(), {0.6f, -0.8f, 0.0f});
+    }
+    outskirts::Options shape() {
+        outskirts::Options o;
+        o.water = true, o.waterLevel = 10.0f, o.seed = 7u;
+        o.covered = [this](int x, int y) { return ring.covers(x + ring.ox, y + ring.oy); };
+        o.ringHeight = [this](int x, int y) { return nearring::ringHeightAt(ring, x + ring.ox, y + ring.oy, {}); };
+        o.ringEdge = [this](int x, int y) { return nearring::ringEdgeAt(ring, x + ring.ox, y + ring.oy, {}); };
+        o.farGround = [](int x, int y, outskirts::FarPoint& out) {
+            if (y < 130 || x < -100) return false;
+            out.height = -30.0f - 0.1f * float(y), out.light = 0.8f;
+            out.share = std::min(1.0f, float(y - 130) / 8.0f);
+            for (float& c : out.albedo) c = 0.5f;
+            return true;
+        };
+        o.seaHoles = true;
+        o.holeSea = [](int, int y) { return std::clamp(float(-100 - y) / 30.0f, 0.0f, 1.0f); };
+        return o;
+    }
+    // its pictures and its lights, told after the plan is made (outskirts::planOf)
+    void dress(outskirts::Options& o, const parallel::For& run) {
+        o.landTextures = 10, o.farTexture = 50;
+        o.landPictures = &beside, o.light = &corners, o.landLight = &light, o.normals = &normals;
+        o.shown = nearring::shownOf(ring, taken), o.laid = nearring::laidOf(ring);
+        o.ringColour = [this](int x, int y, float, outskirts::RingCorner& out) {
+            out.tint = 0xFF406080u, out.colour = 0xFF804020u;
+            return ring.covers(x + ring.ox, y + ring.oy);
+        };
+        bed = {}, end.clear(), tiles.clear();
+        o.bedStats = &bed, o.end = &end;
+        o.run = run;
+        o.farTile = [this, run](int ox, int oy, float dmin) {
+            outskirts::FarTile t{1000, fartiles::texelsOfCell(dmin) * outskirts::kChunkCells};
+            if (run) t.its = std::make_shared<std::pair<int, int>>(ox, oy);
+            else t.texture += int(tiles.size()), tiles.push_back({ox, oy});
+            return t;
+        };
+        if (!run) return;
+        o.farTileKept = [this](const outskirts::FarTile& t) {
+            tiles.push_back(*static_cast<const std::pair<int, int>*>(t.its.get()));
+            return 1000 + int(tiles.size()) - 1;
+        };
+    }
+};
+}  // namespace
+
+// its heights and its chunks worked out by several threads, in any order: the very same land, its chunks' own pictures
+// numbered in the chunks' order
+TEST(outskirts_the_very_same_by_several_threads) {
+    Coast coast;
+    outskirts::Options o = coast.shape();
+    coast.dress(o, nullptr);
+    std::vector<float> sea;
+    const terrain::Mesh one = outskirts::build(coast.g, coast.atlas, terrain::Sun{}, o, &sea);
+    const std::vector<float> heights = outskirts::heightsOf(coast.g, o, -40, -50, 130, 90);
+    const std::vector<std::pair<int, int>> tiles = coast.tiles;
+    const outskirts::BedStats bed = coast.bed;
+    const std::vector<uint8_t> end = coast.end;
+    CHECK(!sea.empty() && tiles.size() > 20 && bed.under > 100 && !end.empty() && heights.size() == 171 * 141);
+    // the last of its chunks there: their number no whole pieces of work (four of them each)
+    size_t chunks = 0;
+    std::pair<int, int> last;
+    const int start = -o.ring / outskirts::kChunkCells * outskirts::kChunkCells;
+    for (int oy = start; oy < 60 + o.ring; oy += outskirts::kChunkCells)
+        for (int ox = start; ox < 60 + o.ring; ox += outskirts::kChunkCells)
+            if (outskirts::quadStepOf(60, 60, o.ring, ox, oy)) ++chunks, last = {ox, oy};
+    CHECK(chunks % 4 && one.chunks.back().cellX == last.first && one.chunks.back().cellY == last.second);
+    int rounds = 0, byChunks = 0, byRows = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(4))}) {
+        const int from = rounds;
+        coast.dress(o, run);
+        std::vector<float> its;
+        CHECK(sameMesh(outskirts::build(coast.g, coast.atlas, terrain::Sun{}, o, &its), one));
+        CHECK(its == sea && coast.tiles == tiles && coast.end == end);
+        CHECK(coast.bed.under == bed.under && coast.bed.raised == bed.raised && coast.bed.light == bed.light);
+        byChunks += rounds - from;
+        CHECK(outskirts::heightsOf(coast.g, o, -40, -50, 130, 90) == heights);
+        byRows += rounds - from;
+    }
+    CHECK(byChunks > 0 && byRows > byChunks);  // the helpers asked for either
+}
+
+// one plan for its heights and its mesh, made before the land is told its pictures and its light
+TEST(outskirts_one_plan_for_its_heights_and_its_mesh) {
+    Coast coast;
+    outskirts::Options o = coast.shape();
+    coast.dress(o, nullptr);
+    std::vector<float> sea;
+    const terrain::Mesh one = outskirts::build(coast.g, coast.atlas, terrain::Sun{}, o, &sea);
+    const std::vector<float> heights = outskirts::heightsOf(coast.g, o, -40, -50, 130, 90);
+    outskirts::Options later = coast.shape();
+    std::map<std::pair<int, int>, int> asked;  // how often a corner's ring's edge is asked for
+    later.ringEdge = [&asked, edge = later.ringEdge](int x, int y) {
+        ++asked[{x, y}];
+        return edge(x, y);
+    };
+    const std::shared_ptr<outskirts::Plan> plan = outskirts::planOf(coast.g, later);
+    CHECK(outskirts::heightsOf(*plan, -40, -50, 130, 90) == heights);
+    coast.dress(later, nullptr);
+    std::vector<float> its;
+    CHECK(sameMesh(outskirts::build(coast.g, coast.atlas, terrain::Sun{}, later, &its, plan), one));
+    CHECK(its == sea);
+    CHECK(!asked.empty());
+    for (const auto& corner : asked) CHECK_EQ(corner.second, 1);  // by that plan: no second one made
+    // of another ground's or other options': a plan of its own
+    outskirts::Options lower = coast.shape();
+    lower.waterLevel = 14.0f;
+    coast.dress(lower, nullptr);
+    const terrain::Mesh by = outskirts::build(coast.g, coast.atlas, terrain::Sun{}, lower);
+    CHECK(!sameMesh(by, one));
+    coast.dress(lower, nullptr);
+    CHECK(sameMesh(outskirts::build(coast.g, coast.atlas, terrain::Sun{}, lower, nullptr, plan), by));
+    gnd::Ground flat = coast.g;
+    for (gnd::Cell& c : flat.cells) std::fill(c.h, c.h + 4, 0.0f);
+    coast.dress(later, nullptr);
+    const terrain::Mesh level = outskirts::build(flat, coast.atlas, terrain::Sun{}, later);
+    coast.dress(later, nullptr);
+    CHECK(sameMesh(outskirts::build(flat, coast.atlas, terrain::Sun{}, later, nullptr, plan), level));
 }

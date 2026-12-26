@@ -220,7 +220,7 @@ void Archive::foldNames() const {
     foldedSize_ = entries_->size();
 }
 
-bool Archive::read(const std::string& name, std::vector<uint8_t>& out, std::string& error) {
+bool Archive::fetch(const std::string& name, Stored& out, std::string& error) {
     const Entry* e = find(name);
     if (!file_ || !e) {
         error = "no " + name + " in the archive";
@@ -230,15 +230,28 @@ bool Archive::read(const std::string& name, std::vector<uint8_t>& out, std::stri
         error = name + " is a folder or encrypted";
         return false;
     }
-    std::vector<uint8_t> z(e->aligned);
-    out.resize(e->size);
-    mz_ulong n = e->size;
-    if (!readAt(file_, kHeader + e->offset, z.data(), z.size()) ||
-        mz_uncompress(out.data(), &n, z.data(), mz_ulong(e->compressed)) != MZ_OK || n != e->size) {
-        error = name + ": damaged data";
-        return false;
-    }
-    return true;
+    out.name = name;
+    out.entry = *e;
+    out.bytes.resize(e->aligned);
+    if (readAt(file_, kHeader + e->offset, out.bytes.data(), out.bytes.size())) return true;
+    error = name + ": damaged data";
+    return false;
+}
+
+bool Archive::unpack(const Stored& stored, std::vector<uint8_t>& out, std::string& error) {
+    out.resize(stored.entry.size);
+    mz_ulong n = stored.entry.size;
+    if (stored.entry.compressed <= stored.bytes.size() &&
+        mz_uncompress(out.data(), &n, stored.bytes.data(), mz_ulong(stored.entry.compressed)) == MZ_OK &&
+        n == stored.entry.size)
+        return true;
+    error = stored.name + ": damaged data";
+    return false;
+}
+
+bool Archive::read(const std::string& name, std::vector<uint8_t>& out, std::string& error) {
+    Stored stored;
+    return fetch(name, stored, error) && unpack(stored, out, error);
 }
 
 bool Archive::append(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& files, std::string& error) {
