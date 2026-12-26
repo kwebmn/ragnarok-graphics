@@ -17,6 +17,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_press.hpp"
 #include "win/held_button.hpp"
 #include "win/hotbar.hpp"
 #include "win/log.hpp"
@@ -27,7 +28,6 @@
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/window_input.hpp"
-#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::hudedit {
@@ -52,9 +52,6 @@ const Blocker kSolid[kParts] = {Blocker::Character, Blocker::Minimap, Blocker::B
                                 Blocker::Hotbar,    Blocker::Target,  Blocker::Party, Blocker::Chat,
                                 Blocker::Hunt,      Blocker::Mvp,     Blocker::Hotbar2, Blocker::Hotbar3,
                                 Blocker::HotbarOwn};  // 3.0.27-beta.15 (idea 12)
-// The windows over the parts: a press there is theirs
-const Blocker kWindows[] = {Blocker::Panel, Blocker::Card, Blocker::Reference, Blocker::BigMap, Blocker::Items,
-                            Blocker::Stats};
 constexpr float kGripGame = 14;  // the grip's side, off the part's bottom right corner
 
 struct State {
@@ -232,6 +229,11 @@ bool toTarget(const State& s, HWND game, LPARAM lp, int& x, int& y) {
     x = int(int64_t(GET_X_LPARAM(lp)) * s.targetW / client.right);
     y = int(int64_t(GET_Y_LPARAM(lp)) * s.targetH / client.bottom);
     return true;
+}
+
+// 3.0.27-beta.86 (F211): something of ours lies over the parts at the target's (x, y)
+bool overPanels(const State& s, int x, int y) {
+    return uapad::gamewindow::overPanels(x, y, s.targetW, s.targetH);
 }
 
 void block(State& s, HWND game, bool all) {  // the world takes no clicks while the parts are framed or dragged
@@ -516,7 +518,7 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     // block's grip over «Навички»): not where a window lies over it
     s.gripPart = -1;
     s.gripHover = false;
-    if (!s.locked && !s.on && s.drag < 0 && s.sizing < 0 && !s.held && pointer && !windowstack::covers(cx, cy)) {
+    if (!s.locked && !s.on && s.drag < 0 && s.sizing < 0 && !s.held && pointer && !overPanels(s, cx, cy)) {
         for (const Part p : kOnTop) {
             const int i = int(p);
             if (!shownNow(s, i)) continue;
@@ -704,6 +706,9 @@ Gate gate(HWND game, UINT m, WPARAM wp, LPARAM lp) {
     if ((m != WM_LBUTTONDOWN && m != WM_LBUTTONDBLCLK) || s.locked || s.k <= 0 || s.drag >= 0) return Gate::Pass;
     int x = 0, y = 0;
     if (!toTarget(s, game, lp, x, y)) return Gate::Pass;
+    // 3.0.27-beta.86 (F211): what lies over the parts has the press - a window of ours (its head, its corner or its
+    // scroll bar pulled over the chat pulled the chat: six windows were known here, of forty) or one of the game's own
+    if (overPanels(s, x, y) || gamepress::pressOver(m)) return Gate::Pass;
     if (s.gripPart >= 0 && inside(gripOf(s, s.gripPart), x, y)) {  // the grip: the part's size
         const int i = s.gripPart;
         if (m == WM_LBUTTONDBLCLK) {  // twice: its own place and size
@@ -721,12 +726,6 @@ Gate gate(HWND game, UINT m, WPARAM wp, LPARAM lp) {
         s.picH = picture.h;
         s.reachFrom = std::hypot(float(x - s.topX), float(y - s.topY));
         return Gate::Take;
-    }
-    for (const Blocker w : kWindows) {  // a window over the parts: its own
-        RECT r{};
-        if (uapad::gamewindow::blockerRect(w, r) && GET_X_LPARAM(lp) >= r.left && GET_X_LPARAM(lp) < r.right &&
-            GET_Y_LPARAM(lp) >= r.top && GET_Y_LPARAM(lp) < r.bottom)
-            return Gate::Pass;
     }
     if (hotbarwin::ownsPress(game, lp)) return Gate::Pass;  // 3.0.11-beta.147: a cell's icon - lifted by the hotbar
     if (chatwin::ownsPress(game, lp)) return Gate::Pass;    // 3.0.11-beta.241: the chat's corner - its size
