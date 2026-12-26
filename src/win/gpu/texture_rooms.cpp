@@ -1,5 +1,6 @@
 // 3.0.27-beta.73 (F176; core/heap_rooms, core/first_use): the game's textures in shared pieces of the card's memory -
-// each with memory of its own took the system 0.5 ms of the renderer's thread, and there are hundreds of them a map
+// each with memory of its own took the system 0.5 ms of the renderer's thread, and there are hundreds of them a map.
+// 3.0.27-beta.74: their AI pictures and their reliefs likewise
 #include <windows.h>
 
 #include <d3d12.h>
@@ -15,45 +16,101 @@
 
 namespace uagfx::gpu {
 
-bool Renderer::Impl::openRoomHeap() {
+namespace {
+const char* const kRowNames[] = {"the game's textures", "their AI pictures", "their reliefs"};
+constexpr int kEmptySeconds = 10;  // a map left empties its heaps; the next one's AI pictures come in 1-5 s after it
+uint64_t heapBytes(const heaprooms::Rooms& of) { return uint64_t(of.size()) * heaprooms::kBlock; }
+}  // namespace
+
+// 3.0.27-beta.74: a heap is so many of the row's commonest pictures, nothing of it over. In 16 MB, as the game's own
+// have, there are two of the AI's of 1024x1024 (5.4 MB) and a third of it empty: of 330 pictures of the game's sizes
+// made four times as large - 1.5 GB - 0.6 more
+void Renderer::Impl::sizeRooms() {
+    const auto of = [this](int count, int side, DXGI_FORMAT format, D3D12_RESOURCE_FLAGS flags) {
+        int levels = 1;
+        while (side >> levels) ++levels;
+        const D3D12_RESOURCE_DESC d = texture2D(side, side, levels, format, flags, 1);
+        return heaprooms::Rooms(heaprooms::blocksOf(device->GetResourceAllocationInfo(0, 1, &d).SizeInBytes, count));
+    };
+    roomRows[kRowAi].rooms = of(6, 1024, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE);
+    roomRows[kRowReliefs].rooms = of(12, materialSide, DXGI_FORMAT_R8G8B8A8_UNORM,
+                                     D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET);
+}
+
+bool Renderer::Impl::openRoomHeap(uint8_t row) {
+    static_assert(sizeof kRowNames / sizeof *kRowNames == kRows, "a name for each row");
+    RoomRow& of = roomRows[row];
     D3D12_HEAP_DESC d{};
-    d.SizeInBytes = uint64_t(heaprooms::kBlocks) * heaprooms::kBlock;
+    d.SizeInBytes = heapBytes(of.rooms);
     d.Properties.Type = D3D12_HEAP_TYPE_DEFAULT;
     d.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
-    d.Flags = D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES;
+    d.Flags = row == kRowReliefs ? D3D12_HEAP_FLAG_ALLOW_ONLY_RT_DS_TEXTURES
+                                 : D3D12_HEAP_FLAG_ALLOW_ONLY_NON_RT_DS_TEXTURES;
     ID3D12Heap* made = nullptr;
     const HRESULT hr = device->CreateHeap(&d, __uuidof(ID3D12Heap), reinterpret_cast<void**>(&made));
     if (FAILED(hr) || !made) {
-        LOG_INFO("the game's textures: no piece of %.0f MB of the card's memory for them (0x%08lX) - each with memory "
-                 "of its own till the next map", double(d.SizeInBytes) / 1048576.0, static_cast<unsigned long>(hr));
-        noRooms = true;
+        LOG_INFO("the card's memory: no piece of %.0f MB for %s (0x%08lX) - each with memory of its own till the next "
+                 "map", double(d.SizeInBytes) / 1048576.0, kRowNames[row], static_cast<unsigned long>(hr));
+        of.none = true;
         return false;
     }
-    const size_t number = size_t(rooms.open());
-    if (number >= roomHeaps.size()) roomHeaps.resize(number + 1);
-    roomHeaps[number] = made;
+    const size_t number = size_t(of.rooms.open());
+    if (number >= of.heaps.size()) of.heaps.resize(number + 1);
+    of.heaps[number] = made;
     return true;
 }
 
-ID3D12Resource* Renderer::Impl::roomTexture(int width, int height, int levels, heaprooms::Room& room) {
-    if (noRooms) return nullptr;
-    const D3D12_RESOURCE_DESC d =
-        texture2D(width, height, levels, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE, 1);
+ID3D12Resource* Renderer::Impl::placedTexture(uint8_t row, const D3D12_RESOURCE_DESC& d, D3D12_RESOURCE_STATES state,
+                                              Place& place) {
+    RoomRow& of = roomRows[row];
+    if (of.none) return nullptr;
     const D3D12_RESOURCE_ALLOCATION_INFO need = device->GetResourceAllocationInfo(0, 1, &d);
     if (need.SizeInBytes >= heaprooms::kAlone || need.Alignment > heaprooms::kBlock) return nullptr;  // (~0: none such)
-    heaprooms::Room at = rooms.take(need.SizeInBytes);
-    if (!at && openRoomHeap()) at = rooms.take(need.SizeInBytes);
+    heaprooms::Room at = of.rooms.take(need.SizeInBytes);
+    if (!at && openRoomHeap(row)) at = of.rooms.take(need.SizeInBytes);
     if (!at) return nullptr;
     ID3D12Resource* r = nullptr;
-    const HRESULT hr = device->CreatePlacedResource(roomHeaps[size_t(at.heap)], at.at(), &d,
-                                                    D3D12_RESOURCE_STATE_COPY_DEST, nullptr, __uuidof(ID3D12Resource),
-                                                    reinterpret_cast<void**>(&r));
+    const HRESULT hr = device->CreatePlacedResource(of.heaps[size_t(at.heap)], at.at(), &d, state, nullptr,
+                                                    __uuidof(ID3D12Resource), reinterpret_cast<void**>(&r));
     if (FAILED(hr) || !r) {
-        rooms.give(at);
+        of.rooms.give(at);
         return nullptr;
     }
-    room = at;
+    static_cast<heaprooms::Room&>(place) = at;
+    place.row = row;
     return r;
+}
+
+ID3D12Resource* Renderer::Impl::pictureTexture(uint8_t row, const D3D12_RESOURCE_DESC& d,
+                                               D3D12_RESOURCE_STATES state, Place& place) {
+    ID3D12Resource* r = placedTexture(row, d, state, place);
+    if (!r) {
+        D3D12_HEAP_PROPERTIES heap{};
+        heap.Type = D3D12_HEAP_TYPE_DEFAULT;
+        const HRESULT hr = device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &d, state, nullptr,
+                                                           __uuidof(ID3D12Resource), reinterpret_cast<void**>(&r));
+        return SUCCEEDED(hr) ? r : nullptr;
+    }
+    flushDraws();  // the draws gathered so far go before it
+    if (place.used) {
+        D3D12_RESOURCE_BARRIER b{};
+        b.Type = D3D12_RESOURCE_BARRIER_TYPE_ALIASING;  // the memory its own from here on in the list
+        b.Aliasing.pResourceAfter = r;
+        list->ResourceBarrier(1, &b);
+    }
+    if (d.Flags & D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET) list->DiscardResource(r, nullptr);  // so its life begins
+    return r;
+}
+
+std::string Renderer::Impl::roomWords() const {
+    std::string all = "in shared pieces of the card's memory";
+    for (int row = 0; row < kRows; ++row) {
+        const heaprooms::Rooms& r = roomRows[row].rooms;
+        all += std::string(row ? ", " : " ") + kRowNames[row] + " " + std::to_string(r.heaps()) + " (" +
+               std::to_string(uint64_t(r.blocks()) * heaprooms::kBlock >> 20) + " of " +
+               std::to_string(uint64_t(r.heaps()) * heapBytes(r) >> 20) + " MB)";
+    }
+    return all;
 }
 
 void Renderer::Impl::settleMade(const FrameRecord& record) {
@@ -98,9 +155,20 @@ void Renderer::Impl::clearTexels(Texture& t) {
 }
 
 void Renderer::Impl::closeRooms() {
+    const ULONGLONG now = GetTickCount64();
+    if (now - roomsSeen < 1000) return;
+    roomsSeen = now;
     std::vector<IUnknown*> heaps;
-    for (int h : rooms.close(1)) heaps.push_back(std::exchange(roomHeaps[size_t(h)], nullptr));  // one for the next map
-    if (!heaps.empty()) letGo.give(heaps);  // after the textures that were in them, as those go
+    uint64_t bytes = 0;
+    for (RoomRow& of : roomRows)  // one of the game's own kept in any case
+        for (int h : of.rooms.close(&of == &roomRows[kRowGame] ? 1 : 0, kEmptySeconds)) {
+            heaps.push_back(std::exchange(of.heaps[size_t(h)], nullptr));
+            bytes += heapBytes(of.rooms);
+        }
+    if (heaps.empty()) return;
+    LOG_INFO("the card's memory: %zu shared piece(s), %.0f MB, empty for %d s - back to the system", heaps.size(),
+             double(bytes) / 1048576.0, kEmptySeconds);
+    letGo.give(heaps);  // after the textures that were in them, as those go
 }
 
 }  // namespace uagfx::gpu

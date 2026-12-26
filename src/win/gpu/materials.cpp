@@ -32,7 +32,8 @@ ID3D12PipelineState* Renderer::Impl::materialPipeline() {
 
 void Renderer::Impl::dropMaterial(Texture& t) {
     if (!t.mat) return;
-    discard(t.mat);  // 2.4.3
+    discard(t.mat, t.matRoom);  // 2.4.3
+    t.matRoom = Place{};
     freeSrv.push_back(t.matSrv);
     t.mat = nullptr;
     t.matSrv = 0;
@@ -55,17 +56,19 @@ bool Renderer::Impl::ensureMaterial(uint32_t id, Texture& t, bool fromAi) {
     const int mw = std::max(1, sw >> shift), mh = std::max(1, sh >> shift);
     int levels = 1;
     while ((mw >> levels) >= 4 && (mh >> levels) >= 4) ++levels;  // 1.8.1: also past the source's own levels
-    ID3D12Resource* mat = createTexture2D(device, mw, mh, levels, DXGI_FORMAT_R8G8B8A8_UNORM,
-                                          D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET,
-                                          D3D12_RESOURCE_STATE_RENDER_TARGET, nullptr);
+    Place place;  // 3.0.27-beta.74 (F176): in the shared heaps
+    ID3D12Resource* mat = pictureTexture(kRowReliefs, texture2D(mw, mh, levels, DXGI_FORMAT_R8G8B8A8_UNORM,
+                                                                D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, 1),
+                                         D3D12_RESOURCE_STATE_RENDER_TARGET, place);
     const UINT srvIndex = mat ? allocSrv() : kNoSrv;
     if (!mat || srvIndex == kNoSrv) {
-        releaseCom(mat);
+        discard(mat, place);  // the open list has it already
         return false;
     }
     nameResource(mat, ("material of texture " + std::to_string(id)).c_str());  // 2.4.3
     device->CreateShaderResourceView(mat, nullptr, cpuSrvHandle(srvIndex));
     t.mat = mat;
+    t.matRoom = place;
     t.matSrv = srvIndex;
     t.matState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     const UINT sourceSrv = fromAi ? t.aiSrv : t.srv;

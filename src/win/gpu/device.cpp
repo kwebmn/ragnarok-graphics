@@ -171,8 +171,9 @@ bool Renderer::Impl::begin() {
         const LoadNote gone(mapLoad, loadparts::Note::LetGo, s.garbage.size());
         letGo.give(s.garbage);
     }
-    for (const heaprooms::Room& r : s.rooms) rooms.give(r);  // 3.0.27-beta.73: the card is done with their textures
+    for (const Place& p : s.rooms) roomRows[p.row].rooms.give(p);  // .27-beta.73: the card is done with their textures
     s.rooms.clear();
+    closeRooms();
     s.used = 0;
     ringSrv = 0;  // this list's part of the descriptor ring is free: the slot's previous list has finished
     HRESULT hr = s.allocator->Reset();
@@ -206,9 +207,10 @@ bool Renderer::Impl::begin() {
     return true;
 }
 
-void Renderer::Impl::letGoTold(size_t count, double ms) {  // on that thread
-    LOG_INFO("the card's memory: %zu things no one uses any more let go in %.0f ms, by a thread of their own", count,
-             ms);
+void Renderer::Impl::letGoTold(const Gone& of) {  // on that thread
+    LOG_INFO("the card's memory: %zu things no one uses any more let go in %.0f ms, by a thread of their own - %zu of "
+             "them %.2f ms and more (memory of their own), %.1f the longest", of.count, of.ms, of.slow, kSlowMs,
+             of.longest);
 }
 
 void Renderer::Impl::submit() {
@@ -2267,7 +2269,8 @@ void Renderer::Impl::destroy() {
         releaseCom(s.allocator);
     }
     // 3.0.27-beta.70: no texture in them any more
-    for (std::vector<ID3D12Heap*>* heaps : {&ownHeaps, &dyingHeaps, &roomHeaps}) {
+    for (std::vector<ID3D12Heap*>* heaps : {&ownHeaps, &dyingHeaps, &roomRows[kRowGame].heaps,
+                                            &roomRows[kRowAi].heaps, &roomRows[kRowReliefs].heaps}) {
         for (ID3D12Heap* h : *heaps)
             if (h) h->Release();
         heaps->clear();
@@ -2598,7 +2601,7 @@ void Renderer::setMap(const std::string& map) {
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
     impl_->mapLoad.begin(map, nowMs());  // 3.0.27-beta.72 (F176)
-    impl_->noRooms = false;              // 3.0.27-beta.73
+    for (Impl::RoomRow& row : impl_->roomRows) row.none = false;  // 3.0.27-beta.73
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
     LOG_INFO("trees: %s - the crowns %s", map.c_str(), trees::word(impl_->treeSeasonShown()));  // 3.0.25-beta.7
     impl_->mapOutdoors = outdoors(map);  // 0.33: the open sky's effects
@@ -2643,11 +2646,7 @@ Renderer::Impl::LoadNote::~LoadNote() {
 void Renderer::loadStep(loadparts::Part part) {
     if (remix_ || d3d11_ || remote_ || !impl_ || !impl_->mapLoad.going()) return;
     if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, nowMs());
-    impl_->closeRooms();
-    const heaprooms::Rooms& r = impl_->rooms;
-    LOG_INFO("%s; the game's textures in %d pieces of the card's memory, %d of %d MB",
-             impl_->mapLoad.end(nowMs()).c_str(), r.heaps(), int(r.blocks() * heaprooms::kBlock >> 20),
-             int(r.heaps() * heaprooms::kBlocks * heaprooms::kBlock >> 20));
+    LOG_INFO("%s; %s", impl_->mapLoad.end(nowMs()).c_str(), impl_->roomWords().c_str());
 }
 
 bool Renderer::idleWork() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->idleWork(); }
@@ -2985,6 +2984,7 @@ bool Renderer::create(std::string& error) {
         return false;
     }
     m.list->Close();
+    m.sizeRooms();  // 3.0.27-beta.74
     D3D12_FEATURE_DATA_D3D12_OPTIONS2 options2{};
     if (SUCCEEDED(m.device->CheckFeatureSupport(D3D12_FEATURE_D3D12_OPTIONS2, &options2, sizeof options2)) &&
         options2.ProgrammableSamplePositionsTier >= D3D12_PROGRAMMABLE_SAMPLE_POSITIONS_TIER_1 &&
@@ -3260,7 +3260,9 @@ uint32_t Renderer::createTexture(int width, int height, int levels) {
                   static_cast<unsigned>(m.textures.size()));
         return 0;
     }
-    t.resource = m.roomTexture(width, height, t.levels, t.room);  // 3.0.27-beta.73
+    t.resource = m.placedTexture(  // 3.0.27-beta.73
+        Impl::kRowGame, texture2D(width, height, t.levels, DXGI_FORMAT_B8G8R8A8_UNORM, D3D12_RESOURCE_FLAG_NONE, 1),
+        D3D12_RESOURCE_STATE_COPY_DEST, t.room);
     if (!t.resource)
         t.resource = createTexture2D(m.device, width, height, t.levels, DXGI_FORMAT_B8G8R8A8_UNORM,
                                      D3D12_RESOURCE_FLAG_NONE, D3D12_RESOURCE_STATE_COPY_DEST, nullptr);
@@ -3306,7 +3308,8 @@ void Renderer::Impl::retireDying() {
         auto it = textures.find(id);
         if (it == textures.end()) continue;
         s.garbage.push_back(it->second.resource);
-        if (it->second.room) s.rooms.push_back(it->second.room);  // 3.0.27-beta.73
+        for (const Place& p : {it->second.room, it->second.aiRoom, it->second.matRoom})  // 3.0.27-beta.73, .74
+            if (p) s.rooms.push_back(p);
         freeSrv.push_back(it->second.srv);
         if (it->second.ai) {
             s.garbage.push_back(it->second.ai);

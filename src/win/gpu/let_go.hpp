@@ -1,10 +1,19 @@
 #pragma once
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <vector>
 
 namespace uagfx::gpu {
+
+// 3.0.27-beta.74: so many things let go at a time and how long it took; how many of them took kSlowMs and more, and the
+// longest - a piece of memory given back to the system takes that, a texture in a shared one next to nothing
+struct Gone {
+    size_t count = 0, slow = 0;
+    double ms = 0.0, longest = 0.0;
+};
+constexpr double kSlowMs = 0.05;
 
 // 3.0.27-beta.73 (F176; .72 on TestHD 26.12): what the card is done with let go by a thread of its own, one after
 // another as given (a piece of memory after the textures in it). A map left is 560-1800 such things - the game's
@@ -13,7 +22,7 @@ namespace uagfx::gpu {
 template <class T>
 class LetGo {
 public:
-    using Told = void (*)(size_t count, double ms);  // from its own thread: so many at a time gone in so long
+    using Told = void (*)(const Gone& of);  // from its own thread
     static constexpr size_t kMany = 100;             // from so many on
 
     explicit LetGo(Told told = nullptr) : told_(told) { InitializeCriticalSection(&lock_); }
@@ -74,13 +83,21 @@ private:
                 WaitForSingleObject(wake_, INFINITE);
                 continue;
             }
+            Gone of;
+            of.count = now.size();
             LARGE_INTEGER from, to, second;
-            QueryPerformanceCounter(&from);
-            for (T* t : now) t->Release();
-            QueryPerformanceCounter(&to);
             QueryPerformanceFrequency(&second);
-            if (told_ && now.size() >= kMany)
-                told_(now.size(), double(to.QuadPart - from.QuadPart) * 1000.0 / double(second.QuadPart));
+            QueryPerformanceCounter(&from);
+            for (T* t : now) {
+                t->Release();
+                QueryPerformanceCounter(&to);
+                const double ms = double(to.QuadPart - from.QuadPart) * 1000.0 / double(second.QuadPart);
+                from = to;
+                of.ms += ms;
+                of.longest = std::max(of.longest, ms);
+                of.slow += ms >= kSlowMs ? 1 : 0;
+            }
+            if (told_ && of.count >= kMany) told_(of);
             now.clear();
         }
     }

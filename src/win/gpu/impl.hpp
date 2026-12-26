@@ -189,9 +189,14 @@ constexpr UINT kRootScene = 3;  // 0.19: t2-t4, the picture and its depth before
 
 // Root constants; must match cbuffer Params in shaders.cpp.
 
+// 3.0.27-beta.74 (F176): a texture's place in the card's shared heaps (core/heap_rooms) and in which row of them
+struct Place : heaprooms::Room {
+    uint8_t row = 0;  // Renderer::Impl::roomRows
+};
+
 struct Texture {
     ID3D12Resource* resource = nullptr;
-    heaprooms::Room room;  // 3.0.27-beta.73: its place in the game's heaps; none: memory of its own
+    Place room;  // 3.0.27-beta.73: its place in the game's heaps; none: memory of its own
     int width = 0;
     int height = 0;
     int levels = 1;
@@ -201,6 +206,7 @@ struct Texture {
     D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
     // AI textures (ai_textures.hpp): the network's version, drawn in the world instead while it is shown.
     ID3D12Resource* ai = nullptr;
+    Place aiRoom;  // 3.0.27-beta.74: its place, as `room`
     D3D12_RESOURCE_STATES aiState = D3D12_RESOURCE_STATE_COPY_DEST;
     UINT aiSrv = 0;
     // Where it stands in: the world's draws, the interface's (0.14.1: the sprite cache's copy for the cursor, the
@@ -221,6 +227,7 @@ struct Texture {
     std::vector<SpriteCell> spriteCells;
     // 1.8: its material (materials.cpp) - relief, height, gloss - made from the picture matFor (the game's or the AI's)
     ID3D12Resource* mat = nullptr;
+    Place matRoom;  // 3.0.27-beta.74: its place, as `room`
     D3D12_RESOURCE_STATES matState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     UINT matSrv = 0;
     const void* matFor = nullptr;
@@ -272,7 +279,7 @@ struct Slot {
     UINT64 used = 0;
     UINT64 fence = 0;                        // signalled when this slot's last submission finished
     std::vector<IUnknown*> garbage;          // let go once that fence has passed
-    std::vector<heaprooms::Room> rooms;      // 3.0.27-beta.73: the places of those of the game's textures
+    std::vector<Place> rooms;                // 3.0.27-beta.73: the places of those in the shared heaps
     bool timed = false;                      // its list's start and end times are in the timer's buffer
     bool upscaleTimed = false;               // and those of an upscale in it
     bool aiTimed = false;                    // and those of the AI textures' work in it
@@ -331,8 +338,12 @@ struct Renderer::Impl {
     void discard(IUnknown* r) {
         if (r) slots[open ? slot : (slot + kSlots - 1) % kSlots].garbage.push_back(r);
     }
+    void discard(IUnknown* r, const Place& place) {  // 3.0.27-beta.74: and its place another's then
+        discard(r);
+        if (r && place) slots[open ? slot : (slot + kSlots - 1) % kSlots].rooms.push_back(place);
+    }
     LetGo<IUnknown> letGo{&letGoTold};  // 3.0.27-beta.73: the garbage of a slot, once its fence has passed
-    static void letGoTold(size_t count, double ms);
+    static void letGoTold(const Gone& of);
     bool dred = false;  // 2.4.3: D3D12's device-removed data is on (page faults): dredReport() after a loss
     void dredReport();
     // 2.5: the game's draws gathered into fewer draw calls, as Direct3D 11 has done since 0.90 (core/draw_batch.hpp):
@@ -2159,15 +2170,30 @@ struct Renderer::Impl {
     // 3.0.27-beta.73 (F176; texture_rooms.cpp, core/heap_rooms): the game's textures in shared heaps of the card's
     // memory. A place is the next texture's once the card is done with the one before (Slot::rooms, begin()); what is
     // made over another's texels waits in madeOver for its barrier, and zeros if need be, before the next record
-    heaprooms::Rooms rooms;
-    std::vector<ID3D12Heap*> roomHeaps;  // by the rooms' numbers
-    bool noRooms = false;                // the system had no such heap: till the next map each texture by itself
+    // 3.0.27-beta.74: their AI pictures and their reliefs (materials.cpp) too - a map left was ~1000 pieces of memory
+    // of their own to let go. A row of heaps for each: what is drawn into may not lie with the rest (Direct3D 12's
+    // first heap tier), and the game's small ones among the AI's, 16 times as large, would keep their heaps from
+    // ever being empty
+    struct RoomRow {
+        heaprooms::Rooms rooms;
+        std::vector<ID3D12Heap*> heaps;  // by the rooms' numbers
+        bool none = false;               // the system had no such heap: till the next map each texture by itself
+    };
+    enum : uint8_t { kRowGame, kRowAi, kRowReliefs, kRows };
+    RoomRow roomRows[kRows];
+    ULONGLONG roomsSeen = 0;  // closeRooms(), GetTickCount64
     std::vector<firstuse::Made> madeOver;
-    bool openRoomHeap();
-    ID3D12Resource* roomTexture(int width, int height, int levels, heaprooms::Room& room);  // null: none there
+    void sizeRooms();  // once the device is there: how large the heaps of each row are
+    bool openRoomHeap(uint8_t row);
+    // null: none there (a texture by itself, as the system gives it)
+    ID3D12Resource* placedTexture(uint8_t row, const D3D12_RESOURCE_DESC& d, D3D12_RESOURCE_STATES state, Place& place);
+    // one that the open list writes whole before anything reads it: in the shared heaps, else with memory of its own
+    ID3D12Resource* pictureTexture(uint8_t row, const D3D12_RESOURCE_DESC& d, D3D12_RESOURCE_STATES state,
+                                   Place& place);
+    std::string roomWords() const;  // for the log: how much of them is taken
     void settleMade(const FrameRecord& record);
     void clearTexels(Texture& t);
-    void closeRooms();  // the empty heaps back to the system
+    void closeRooms();  // the heaps empty for a while back to the system; at every list, looks once a second
     // 3.0.27-beta.70 (F173): a texture of the map's world in a heap of the card's memory after the one before it
     // (core/heap_row); null: none there - its memory its own, as the game's textures have it
     ID3D12Resource* worldTexture(const OwnGround& g, const OwnGround::Picture& p);
