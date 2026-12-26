@@ -31,7 +31,7 @@ bool Reads::expect(const std::string& name) {
 
 bool Reads::take(std::string& name, uint32_t& serial) {
     if (!asked_ && next_ != Next::Wanted) return false;
-    ahead_ = !asked_;
+    ahead_ = foretold_ = !asked_;
     name = reading_ = ahead_ ? nextName_ : wanted_;
     serial = readingSerial_ = ahead_ ? 0 : serial_;
     asked_ = given_ = false;
@@ -66,7 +66,7 @@ Given Reads::done(uint32_t& serial) {
 
 bool Reads::inTime(const std::string& name, Look at) const {
     if (asked_ && wanted_ == name) return true;  // not begun yet
-    return busy_ && !ahead_ && reading_ == name && at > looked_;
+    return busy_ && !ahead_ && reading_ == name && (foretold_ || at > looked_);
 }
 
 }  // namespace uagfx::mapreads

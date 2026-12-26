@@ -127,11 +127,31 @@ TEST(map_reads_the_next_map_taken_over) {
     CHECK_EQ(r.serve("prt_fild08"), 0u);                     // not done yet
     CHECK_EQ(r.ask("prt_fild08"), 1u);
     CHECK(!r.leave() && !r.ahead());
-    CHECK(!r.inTime("prt_fild08", Look::Ground) && r.inTime("prt_fild08", Look::Snow));
+    CHECK(r.inTime("prt_fild08", Look::Snow));
     CHECK(!r.take(name, serial));                             // not read twice
     CHECK(r.done(serial) == Given::Asked);
     CHECK_EQ(serial, 1u);
     CHECK(!r.keeps() && !r.take(name, serial));
+}
+
+// 3.0.27-beta.71 (F177; a town in winter come to through its gate - read twice): the wishes the read ahead has looked
+// at were foretold for it - whoever takes it sees whether they are the ones told now (MapWorld::poll). The next one
+// read is no such one, nor another map's
+TEST(map_reads_a_wish_foretold) {
+    mapreads::Reads r;
+    std::string name;
+    uint32_t serial = 0;
+    r.expect("prontera"), r.take(name, serial);
+    r.look(Look::Eaves);
+    CHECK(!r.inTime("prontera", Look::Eaves));               // not asked for yet
+    r.ask("prontera");
+    CHECK(r.inTime("prontera", Look::Ground) && r.inTime("prontera", Look::Eaves));
+    CHECK(!r.inTime("izlude", Look::Eaves));
+    r.done(serial);
+    CHECK(!r.inTime("prontera", Look::Eaves));
+    r.ask("prontera"), r.take(name, serial);                 // read again, for this ask from its start
+    r.look(Look::Ground);
+    CHECK(!r.inTime("prontera", Look::Ground) && r.inTime("prontera", Look::Eaves));
 }
 
 // the wishes of the map expected are others now: "" and the name again - what was made of it with the old ones is of no
