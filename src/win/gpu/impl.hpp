@@ -60,6 +60,8 @@
 #include "core/load_parts.hpp"
 #include "core/log_once.hpp"
 #include "core/retry_timer.hpp"
+#include "core/made_of.hpp"
+#include "core/bytes_mark.hpp"
 #include "core/map_objects.hpp"
 #include "core/outdoors.hpp"
 #include "core/pipeline_key.hpp"
