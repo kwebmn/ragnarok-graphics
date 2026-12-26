@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/pet_card.hpp"
 #include "core/settings/strings.hpp"
@@ -282,7 +283,11 @@ static void liveFrame(State& s) {
         s.hungerShare = hunger, s.intimacyShare = intimacy, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Pet), ".btn, .x");
+    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+        const cardplace::At at = cardplace::inside(s.layout.x, s.layout.y, w, h, s.targetW, s.targetH);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Pet), ".btn, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

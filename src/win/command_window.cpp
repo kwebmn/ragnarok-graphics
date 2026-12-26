@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/command_card.hpp"
 #include "core/settings/strings.hpp"
@@ -316,7 +317,12 @@ static void liveFrame(State& s) {
         s.tabs = tabs, s.tab = int(s.show.tab), s.title = t.title, s.onWord = t.on, s.offWord = t.off, s.ground = ground;
         s.live.doc.dirtyAll();
     }
-    s.live.frame(s.shown, s.layout.x, s.layout.y, int(winstack::Win::Commands), ".row, .tab, .x");
+    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+        const int top = (s.targetH - s.layout.h) / 3;  // by the longest of its lists: the same for each tab
+        const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, top);
+        x = at.x, y = at.y;
+    };
+    s.live.frame(s.shown, place, int(winstack::Win::Commands), ".row, .tab, .x");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
