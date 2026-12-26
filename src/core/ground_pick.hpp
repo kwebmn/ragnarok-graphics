@@ -91,12 +91,24 @@ inline bool sameDistance(float a, float b) {
     return d <= 1e-3f * m;
 }
 
+// 3.0.27-beta.69: a checked pick's two answers (a hit and its distance along the ray, below 0 behind the eye). Both
+// distances are the game's own test of a cell (0x42A9A0), and the cell under the mouse is the nearest in front of the
+// eye: the better of two unlike answers is known. The game's misses cells its boxes of the map's pieces leave out: a
+// look along the map's axis - the camera straight north, the mouse in the middle - meets 0.7 of a box alone (0x4ED793).
+enum class Verdict { Same, OursBetter, Differ };
+inline Verdict compare(bool hit, float distance, bool theirs, float theirDistance) {
+    if (hit == theirs && (!hit || sameDistance(distance, theirDistance))) return Verdict::Same;
+    if (theirs && theirDistance < 0.0f) return Verdict::OursBetter;
+    return hit && (!theirs || distance < theirDistance) ? Verdict::OursBetter : Verdict::Differ;
+}
+
 // 0.89: whether the walk is used on the map now: once it has agreed with the game's own answer kAgree times running
 // on it, and then checked again every kEvery picks. 0.90.1: a disagreement checks the map anew (a ray grazing the
 // eye's own cell may go either way); the kOff-th and the game's own pick is used from then on, on every map. 0.90.2:
 // in a map's first kSettle picks the game's answer is none while it is still setting the map up. 3.0.2-beta.13: those
 // picks ask neither (none, as the game's own then), and kAgree 30 in place of 240 - the game's own takes 7.6 ms on a
 // 200x200 map, and a map's 240 checks made the second half of its loading (beta.12's measure: 1.8 s of 3.7).
+// 3.0.27-beta.69: an answer better than the game's (Verdict::OursBetter) agrees; only one worse than it disagrees.
 class Trust {
 public:
     static constexpr int kAgree = 30, kEvery = 120, kOff = 3, kSettle = 60;
@@ -116,11 +128,18 @@ public:
         ++onMap_;
         return true;
     }
+    // 3.0.27-beta.69: who finds this pick's cell - a map's first kSettle picks nobody, the walk given up or not
+    enum class Ask { Nobody, Walk, Both, Game };
+    Ask ask() {
+        if (settling()) return Ask::Nobody;
+        if (off_) return Ask::Game;
+        return check() ? Ask::Both : Ask::Walk;
+    }
     // Whether this pick is checked against the game's own.
     bool check() { return !trusted() || ++picks_ % kEvery == 0; }
-    // A checked pick: whether both answers were the same. True when it is the one that makes the walk trusted.
-    bool result(bool same) {
-        if (!same) {
+    // A checked pick: whether the walk's answer was right. True when it is the one that makes the walk trusted.
+    bool result(bool right) {
+        if (!right) {
             agreed_ = 0;
             off_ = off_ || ++disagreed_ >= kOff;
             return false;

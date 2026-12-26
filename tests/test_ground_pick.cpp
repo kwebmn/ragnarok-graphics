@@ -171,6 +171,53 @@ TEST(ground_pick_trusted_after_agreeing_on_each_map) {
     CHECK(!trust.trusted());
 }
 
+// 3.0.27-beta.69 (1090 of the players' logs: in 237 the walk was given up for the whole run after three answers unlike
+// the game's - in all 762 of those the game's own was the wrong one: none where its own test of the cell under the
+// mouse says yes, or a cell behind the eye). None is what it finds for a look along the map's axis - the camera
+// straight north, the mouse in the middle: its test of a piece's box (0x4ED660) takes 0.7 of the box across such a ray
+TEST(ground_pick_the_games_own_answer_may_be_the_wrong_one) {
+    using pick::Verdict;
+    CHECK(pick::compare(true, 507.0f, false, pick::kNone) == Verdict::OursBetter);   // ein_fild04 28,307
+    CHECK(pick::compare(false, 0.0f, true, -5.6f) == Verdict::OursBetter);           // prontera 263,201: behind the eye
+    CHECK(pick::compare(true, 40.0f, true, -5.6f) == Verdict::OursBetter);
+    CHECK(pick::compare(false, 0.0f, false, pick::kNone) == Verdict::Same);
+    CHECK(pick::compare(true, 250.0f, true, 250.1f) == Verdict::Same);  // the ray at the edge of two cells
+    CHECK(pick::compare(true, 250.0f, true, 260.0f) == Verdict::OursBetter);  // the nearer one is under the mouse
+    CHECK(pick::compare(true, 260.0f, true, 250.0f) == Verdict::Differ);
+    CHECK(pick::compare(false, 0.0f, true, 250.0f) == Verdict::Differ);  // one in front that the walk missed
+    CHECK(pick::compare(false, 0.0f, true, 0.0f) == Verdict::Differ);    // at the eye itself: the walk counts it too
+}
+
+TEST(ground_pick_settles_on_each_map_given_up_or_not) {
+    // 3.0.27-beta.69 (TestHD 26.12, mjolnir_08 loaded in 2.12 s, 87 % of it the game's own pick; all 28 such loads of
+    // the players' logs, 1.0-4.3 s, with the walk given up before): a map's first picks, its camera not built yet, ask
+    // the game's own no more than when the walk is trusted
+    pick::Trust trust;
+    trust.on(0x1000);
+    for (int i = 0; i < pick::Trust::kOff; ++i) trust.result(false);
+    CHECK(trust.off());
+    CHECK(trust.ask() == pick::Trust::Ask::Nobody);  // the map's first
+    for (int i = 1; i < pick::Trust::kSettle; ++i) trust.ask();
+    CHECK(trust.ask() == pick::Trust::Ask::Game);
+    trust.on(0x2000);
+    CHECK(trust.ask() == pick::Trust::Ask::Nobody);
+
+    pick::Trust fresh;  // trusted: nobody, then both till they agree, then the walk but for one in kEvery
+    fresh.on(0x1000);
+    for (int i = 0; i < pick::Trust::kSettle; ++i) CHECK(fresh.ask() == pick::Trust::Ask::Nobody);
+    for (int i = 0; i < pick::Trust::kAgree; ++i) {
+        CHECK(fresh.ask() == pick::Trust::Ask::Both);
+        fresh.result(true);
+    }
+    int both = 0, walk = 0;
+    for (int i = 0; i < 2 * pick::Trust::kEvery; ++i) {
+        const pick::Trust::Ask a = fresh.ask();
+        both += a == pick::Trust::Ask::Both;
+        walk += a == pick::Trust::Ask::Walk;
+    }
+    CHECK(both == 2 && walk == 2 * pick::Trust::kEvery - 2);
+}
+
 TEST(ground_pick_each_map_start_anew) {
     // 3.0.2-beta.15: a map's key takes the game's map starts too - the same map entered again with its ground in the
     // same memory still settles first (its first picks, before the camera is built, cost the game's own 0.9 s)
