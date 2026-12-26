@@ -3,6 +3,7 @@
 #include "core/parts_turn.hpp"
 #include "test.hpp"
 
+using uagfx::partsturn::Asked;
 using uagfx::partsturn::Parts;
 using uagfx::partsturn::Turn;
 using uagfx::partsturn::Where;
@@ -61,4 +62,30 @@ TEST(parts_turn_another_build) {
         CHECK(t.of(Where{}) == Parts::All);
         t.laid(Where{});
     }
+}
+
+// 3.0.27-beta.80 (F191): a panel is asked for within the interface's frame, the corner it is sized by after its end
+TEST(parts_turn_what_a_frame_of_the_interface_has) {
+    Asked asked;
+    const unsigned panel = asked.now();
+    CHECK(asked.here(panel));
+    asked.end();
+    const unsigned corner = asked.now();
+    CHECK(!asked.here(panel));  // not asked for again: gone
+    CHECK(asked.here(corner));  // the next frame's
+}
+
+// The loading picture's frame comes between: its own bar alone, no corner left from the map before
+TEST(parts_turn_a_frame_of_its_own_begins_anew) {
+    Asked asked;
+    asked.end();
+    const unsigned corner = asked.now();
+    asked.anew();
+    const unsigned bar = asked.now();
+    CHECK(!asked.here(corner));
+    CHECK(asked.here(bar));
+    asked.end();
+    const unsigned next = asked.now();  // the present after it asks for its own again
+    CHECK(asked.here(next));
+    CHECK(!asked.here(bar));
 }

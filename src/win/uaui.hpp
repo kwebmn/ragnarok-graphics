@@ -37,6 +37,9 @@ namespace uagfx::win::uaui {
 // 3.0.24-beta.19: `look` - [interface] theme, theme_*, accent (core/config lookOf): a theme a group of windows
 void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight,
            const uitheme::Look& look);
+// 3.0.27-beta.80 (F191): after begin(), for a frame of its own between two presents (a map's loading picture): what was
+// asked for after the last end() - the corners one sizes a part or a window by - is not in it (core partsturn::Asked)
+void anew();
 void end();
 // 3.0.18-beta.27: the parts' documents (Hud) where the parts are drawn, the windows' (Doc::window) where the windows
 // are - over the panels, the chat and the hotbar
@@ -162,7 +165,7 @@ public:
     // the runtime's
     void lookAtFile();  // 3.0.18-beta.59: uaro-graphics\ui\<name>.rml changed - loaded over the built-in markup
     bool fadePending = false;
-    unsigned wantedAt = 0;  // 3.0.18-beta.40: the frame show(true) was last asked in
+    unsigned wantedAt = 0;  // 3.0.18-beta.40: the frame show(true) was last asked in (core partsturn::Asked)
     unsigned dirties = 0, dirtyAlls = 0;  // 3.0.18-beta.172: since the uaUI line's last count
 
 private:
