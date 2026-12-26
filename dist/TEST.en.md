@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.84 — what's new · 2026-12-26
+
+- What you type stays in sight: in a whisper window, a chat room, an answer to an NPC, the guild's notice, the login window and the on-screen keyboard you see the end of a long line and the cursor, and the letters keep their size. The line used to run out past the field or shrink.
+- The cursor in a field stands where the game has it (the arrows, Home and End move it), and what is chosen is marked. A click on a field chooses its whole text, and the first letter typed replaces it: the game always did so, but our windows did not show it.
+- «Status» (Alt+A) takes the weapon from your hands instead of guessing it by the attack speed: a two-handed axe is no longer taken for a one-handed sword. The plan now counts the speed that things, a mount and skills give.
+- Small things: the hint of the plan in «Status» is read whole; a number stays on one line with its «%» or «z»; the cross of the bag, the cart and the storage stands level with the title, «Invite» and «Add» in the party's window level with their fields.
+
 # uaRO Graphics 3.0.27-beta.83 — what's new · 2026-12-26
 
 - Words and numbers in the windows stand on one line: «Total», «Your zeny» and «Weight after buying» in the shops, the pet's fullness and closeness, the name at the top of the party's window, the free points in «Status». The words used to stand lower or higher than their numbers.
