@@ -13,6 +13,7 @@
 #include <functional>
 #include <vector>
 
+#include "core/parallel.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/real_horizon_texture.hpp"
 
@@ -20,7 +21,7 @@ namespace uagfx::realhz {
 
 // Runs body(0 .. count - 1), each once, on whatever threads it has (the codebase's own way: core takes it, Windows
 // gives its pool - MinGW here has no std::thread); null: one after another on the caller's
-using ParallelFor = std::function<void(size_t count, const std::function<void(size_t)>& body)>;
+using ParallelFor = parallel::For;
 void runAll(const ParallelFor& run, size_t count, const std::function<void(size_t)>& body);
 
 constexpr float kLandShare = 0.5f;  // the shadow's part of a land's texel in the sun

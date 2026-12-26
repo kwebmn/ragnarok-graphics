@@ -18,6 +18,7 @@
 
 #include "core/gnd.hpp"
 #include "core/outskirts.hpp"
+#include "core/parallel.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::aslaid {
@@ -128,6 +129,10 @@ struct Merged {
     std::vector<uint8_t> lent;
     int meanLight = -1;
 };
+
+// 3.0.27-beta.70 (F167): its cells' heights, its waters and whose each cell is - none of its pictures and lights. What
+// the land past it is laid by, on another thread, while the lights are eased
+Merged shapeOf(const Merged& m);
 
 // 3.0.24-beta.85 (R-B5URTU, payon: its bridge cut at the seam - pay_fild01's two spans of it, 190 south of ours over
 // its own copy of the river, left out as copies of ours): a neighbour's model at (x, z) (our places) of a file of ours
@@ -565,7 +570,7 @@ struct Border {
     float waves = 0.0f;         // 3.0.27-beta.48: its waves' height - the water reaches that much over its level
     std::vector<float> moved;   // out: each cell's change of height
 };
-size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps);
+size_t softenBorders(const gnd::Ground& ours, std::vector<Border>& maps, const parallel::For& run = {});
 constexpr float kSeaBed = 20.0f;   // a sea floor's cells under its water (seaFloor's)
 constexpr int kBackdropEdge = 12;  // cells from the edge a backdrop's land lies within
 constexpr int kBackdropPast = 6;   // cells past the edge the world is looked at
@@ -617,7 +622,7 @@ landrim::Shown shownOf(const Merged& m, const std::vector<uint8_t>& ourTaken);
 // 3.0.27-beta.64 (F157, core/as_laid): Merged::past - each map's ground (what is drawn of it: shownOf) on past its own
 // as its makers would have laid it: over the maps' after it (core/seam_rim), over what no map laid (`filled`,
 // core/gap_pictures) and past the ring's end (core/land_rim). After the last step that gives the cells their pictures
-void layPast(Merged& m, const std::vector<uint8_t>& ourTaken);
+void layPast(Merged& m, const std::vector<uint8_t>& ourTaken, const parallel::For& run = nullptr);
 // for a rim over our grid's cells (landrim::Rim's last): what the map its nearest cell is of has there; none told
 // without Merged::past. m is asked later: kept as long as it
 landrim::Rim::Laid laidOf(const Merged& m);

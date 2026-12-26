@@ -243,3 +243,53 @@ TEST(grf_open_like_shares_its_folded_names) {
     CHECK(early.find("Data\\Sprite\\BODY.act") != nullptr);
     std::remove(path.c_str());
 }
+
+// 3.0.27-beta.70 (F167): a file read in two halves - its bytes as they are stored, inflated by whoever has them
+TEST(grf_a_file_in_two_halves) {
+    const std::string path = tempPath();
+    std::string error;
+    {
+        Archive a;
+        CHECK(a.open(path, true, error));
+        CHECK(a.append({{"ai\\one", bytes(1000, 1)}, {"ai\\two", bytes(70000, 2)}}, error));
+        Archive::Stored one, two;
+        CHECK(a.fetch("ai\\one", one, error) && a.fetch("ai\\two", two, error));
+        CHECK(one.name == "ai\\one" && two.entry.size == 70000 && two.bytes.size() < 70000);
+        std::vector<uint8_t> out;
+        CHECK(Archive::unpack(two, out, error) && out == bytes(70000, 2));  // in any order, the archive not asked
+        CHECK(Archive::unpack(one, out, error) && out == bytes(1000, 1));
+        CHECK(!a.fetch("ai\\three", one, error) && error.find("ai\\three") != std::string::npos);
+        // damaged: told, with its name
+        for (const int how : {0, 1, 2}) {
+            Archive::Stored bad = two;
+            if (how == 0) bad.bytes[bad.bytes.size() / 2] ^= 0xFF;
+            if (how == 1) bad.bytes.resize(bad.entry.compressed - 1);  // cut short
+            if (how == 2) bad.entry.size += 1;
+            error.clear();
+            CHECK(!Archive::unpack(bad, out, error) && error.find("ai\\two") != std::string::npos);
+        }
+    }
+    std::remove(path.c_str());
+}
+
+TEST(grf_an_archive_cut_short_under_its_reader) {
+    const std::string path = tempPath();
+    std::string error;
+    std::vector<uint8_t> noise(70000);  // does not pack: more than a file's buffer holds
+    uint32_t x = 1;
+    for (uint8_t& b : noise) x = x * 1664525u + 1013904223u, b = uint8_t(x >> 24);
+    {
+        Archive a;
+        CHECK(a.open(path, true, error));
+        CHECK(a.append({{"ai\\noise", noise}}, error));
+        Archive::Stored stored;
+        std::vector<uint8_t> out;
+        CHECK(a.fetch("ai\\noise", stored, error) && stored.bytes.size() > 60000);
+        CHECK(::truncate(path.c_str(), 30000) == 0);  // by another program, open here
+        error.clear();
+        CHECK(!a.fetch("ai\\noise", stored, error) && error.find("ai\\noise") != std::string::npos);
+        error.clear();
+        CHECK(!a.read("ai\\noise", out, error) && error.find("ai\\noise") != std::string::npos);
+    }
+    std::remove(path.c_str());
+}

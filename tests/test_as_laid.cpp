@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/as_laid.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -653,4 +654,25 @@ TEST(as_laid_past_a_map_of_no_cells) {
     float off = 0.0f;
     CHECK(past.at(2, 50, 20, &off) == -1 && off < 0.0f);
     CHECK(past.at(0, 50, 20) >= 0);
+}
+
+// 3.0.27-beta.70 (F167): by several threads, a map each - the very same
+TEST(as_laid_past_by_several_threads) {
+    const Two t = twoMaps(30, 40);
+    const aslaid::Past one(t.g, t.whose, 2, t.deep);
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(2))}) {
+        const aslaid::Past past(t.g, t.whose, 2, t.deep, run);
+        size_t unlike = 0, laid = 0;
+        for (int map = 0; map < 2; ++map)
+            for (int y = -12; y < t.g.height + 12; ++y)
+                for (int x = -12; x < t.g.width + 12; ++x) {
+                    float off = -2.0f, was = -2.0f;
+                    const int32_t its = past.at(map, x, y, &off), first = one.at(map, x, y, &was);
+                    laid += first >= 0 ? 1 : 0;
+                    unlike += its != first || off != was ? 1 : 0;
+                }
+        CHECK(unlike == 0 && laid > 1000);
+    }
+    CHECK_EQ(rounds, 1);
 }

@@ -454,7 +454,7 @@ Atlas lightmapAtlas(const gnd::Ground& g) {
 
 Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::vector<uint8_t>* laid,
            const std::vector<uint8_t>* resting, const Sun* sun, const Colours& colours,
-           const std::vector<uint8_t>* others) {
+           const std::vector<uint8_t>* others, const parallel::For& run) {
     if (others && others->size() != g.cells.size()) others = nullptr;
     const Sun light = sun ? *sun : Sun{};
     const int n = std::clamp(subdivide, 1, 8);
@@ -472,9 +472,12 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
     const std::vector<int> pictures = picturesOf(g);  // 3.0.27-beta.59
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     const float step = 1.0f / float(n), e = 0.05f;
-    Mesh m;
-    for (int cy0 = 0; cy0 < g.height; cy0 += kChunk)
-        for (int cx0 = 0; cx0 < g.width; cx0 += kChunk) {
+    struct Made {
+        std::map<int, Builder::Part> layers[3];  // the ground's, its own bands, the strips
+        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    };
+    const auto makeChunk =
+        [&](int cx0, int cy0, Made& made) {
             Builder b{g, atlas, {}, {}, {}};
             const int cx1 = std::min(cx0 + kChunk, g.width), cy1 = std::min(cy0 + kChunk, g.height);
             for (int y = cy0; y < cy1; ++y)
@@ -575,41 +578,58 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
                         wall(c.front, a, b2, d, e2, lit4);
                     }
                 }
-            if (b.parts.empty()) continue;
+            if (b.parts.empty()) return;
             if (n > 1)  // 3.0.4-beta.12: the strips between the cells that look different
                 for (int y = cy0; y < cy1; ++y)
                     for (int x = cx0; x < cx1; ++x)
                         blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), laid, resting, pictures);
-            Chunk ch;
-            ch.cellX = cx0;
-            ch.cellY = cy0;
-            ch.firstVertex = uint32_t(m.vertices.size());
-            ch.firstBatch = uint32_t(m.batches.size());
-            for (int k = 0; k < 3; ++k) ch.lo[k] = 1e30f, ch.hi[k] = -1e30f;
-            const auto put = [&](const std::map<int, Builder::Part>& parts, uint8_t layer) {
-                for (const auto& t : parts) {
-                    Batch batch;
-                    batch.texture = t.first;
-                    batch.layer = layer;
-                    batch.firstVertex = uint32_t(m.vertices.size());
-                    batch.vertexCount = uint32_t(t.second.vertices.size());
-                    batch.firstIndex = uint32_t(m.indices.size());
-                    batch.indexCount = uint32_t(t.second.indices.size());
+            made.layers[0].swap(b.parts), made.layers[1].swap(b.bands), made.layers[2].swap(b.strips);
+            for (const auto& layer : made.layers)
+                for (const auto& t : layer)
                     for (const Vertex& v : t.second.vertices)
                         for (int k = 0; k < 3; ++k)
-                            ch.lo[k] = std::min(ch.lo[k], v.pos[k]), ch.hi[k] = std::max(ch.hi[k], v.pos[k]);
-                    m.vertices.insert(m.vertices.end(), t.second.vertices.begin(), t.second.vertices.end());
-                    m.indices.insert(m.indices.end(), t.second.indices.begin(), t.second.indices.end());
-                    m.batches.push_back(batch);
-                }
-            };
-            put(b.parts, kGround);
-            put(b.bands, kOwnBand);
-            put(b.strips, kNeighbour);
-            ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
-            ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
-            m.chunks.push_back(ch);
-        }
+                            made.lo[k] = std::min(made.lo[k], v.pos[k]), made.hi[k] = std::max(made.hi[k], v.pos[k]);
+        };
+    Mesh m;
+    const auto put = [&](int cx0, int cy0, const Made& made) {
+        if (made.layers[0].empty()) return;
+        Chunk ch;
+        ch.cellX = cx0;
+        ch.cellY = cy0;
+        ch.firstVertex = uint32_t(m.vertices.size());
+        ch.firstBatch = uint32_t(m.batches.size());
+        std::copy(made.lo, made.lo + 3, ch.lo), std::copy(made.hi, made.hi + 3, ch.hi);
+        static constexpr uint8_t kLayers[3] = {kGround, kOwnBand, kNeighbour};
+        for (int layer = 0; layer < 3; ++layer)
+            for (const auto& t : made.layers[layer]) {
+                Batch batch;
+                batch.texture = t.first;
+                batch.layer = kLayers[layer];
+                batch.firstVertex = uint32_t(m.vertices.size());
+                batch.vertexCount = uint32_t(t.second.vertices.size());
+                batch.firstIndex = uint32_t(m.indices.size());
+                batch.indexCount = uint32_t(t.second.indices.size());
+                m.vertices.insert(m.vertices.end(), t.second.vertices.begin(), t.second.vertices.end());
+                m.indices.insert(m.indices.end(), t.second.indices.begin(), t.second.indices.end());
+                m.batches.push_back(batch);
+            }
+        ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
+        ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
+        m.chunks.push_back(ch);
+    };
+    // 3.0.27-beta.70 (F167): each chunk by itself, into the mesh in their order
+    const int across = (g.width + kChunk - 1) / kChunk, along = (g.height + kChunk - 1) / kChunk;
+    constexpr size_t kRound = 128;
+    parallel::inOrder<Made>(
+        run, size_t(std::max(across, 0)) * size_t(std::max(along, 0)), kRound,
+        [&](size_t k) {
+            Made made;
+            makeChunk(int(k % size_t(across)) * kChunk, int(k / size_t(across)) * kChunk, made);
+            return made;
+        },
+        [&](size_t k, Made&& made) {
+            put(int(k % size_t(across)) * kChunk, int(k / size_t(across)) * kChunk, made);
+        });
     return m;
 }
 

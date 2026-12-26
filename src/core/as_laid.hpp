@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "core/gnd.hpp"
+#include "core/parallel.hpp"
 
 namespace uagfx::aslaid {
 
@@ -85,7 +86,9 @@ class Past {
 public:
     // whose: the map each of g's cells shows, -1 none; maps: how many; deep: the cells no map laid (empty: none).
     // Past g's grid and over its cells with no top the ground lies on as the edge does along itself, less and less
-    Past(const gnd::Ground& g, const std::vector<int16_t>& whose, int maps, const std::vector<uint8_t>& deep);
+    // run (3.0.27-beta.70): the helpers, a map each
+    Past(const gnd::Ground& g, const std::vector<int16_t>& whose, int maps, const std::vector<uint8_t>& deep,
+         const parallel::For& run = nullptr);
     // what `map` has at a cell of g's, off its grid too: a surface of g's; -1: its own ground or that of a map before
     // it, or none within reach. off: how far from its nearest cell, 0 on its own, -1 out of reach
     int32_t at(int map, int x, int y, float* off = nullptr) const;

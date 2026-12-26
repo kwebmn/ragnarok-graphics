@@ -167,7 +167,6 @@ float ridged(float x, float y, uint32_t seed) {  // 0-1, sharp ridges
 struct EdgePoint {
     float exact = 0.0f, smooth = 0.0f, wet = 0.0f;
     int texture = -1;
-    bool made = false;
     // 3.0.25-beta.33 (hugel's rim): the light of the window's cells under the water as the game draws them - their
     // lightmaps' brightness by their surfaces' colour, a filler's picture black (0-1); -1 none under it
     float bed = -1.0f;
@@ -254,6 +253,23 @@ bool landCell(const gnd::Ground& g, const Options& o, int x, int y) {
 
 bool lidded(const Options& o, size_t at) { return o.lids && at < o.lids->size() && (*o.lids)[at] != 0; }
 
+// 3.0.27-beta.70 (F167): a place's answer worked out when first asked for and kept, asked for by several threads at
+// once - each that finds none works out the very same
+template <typename T>
+T keptAt(const T& place) {
+    T its;
+    __atomic_load(&place, &its, __ATOMIC_RELAXED);
+    return its;
+}
+template <typename T>
+T keepAt(T& place, T its) {
+    __atomic_store(&place, &its, __ATOMIC_RELAXED);
+    return its;
+}
+
+}  // namespace
+
+// (of this file alone, but for whoever keeps one made: planOf)
 class Plan {
 public:
     Plan(const gnd::Ground& g, const Options& o) : g_(g), o_(o), w_(g.width), h_(g.height) {
@@ -340,7 +356,11 @@ public:
             for (int i = -r_; i <= w_ + r_; ++i) take(wayAt(i, j), i, j, -1, 0);
         }
         heights_.assign(size_t(side_) * size_t(rows_), kUnset);
+        if (o.holeSea) holes_.assign(heights_.size(), std::nanf(""));
+        cellPictures_.assign(heights_.size(), kNotAsked);
+        landPictures_.assign(heights_.size(), kNotAsked);
         edges_.assign(size_t(w_ + 1) * size_t(h_ + 1), EdgePoint{});
+        edgeMade_.assign(edges_.size(), kNotMade);
         // a corner of the ground: its cells' own heights there (their mean where they meet at a step)
         exact_.assign(size_t(w_ + 1) * size_t(h_ + 1), 0.0f);
         for (int j = 0; j <= h_; ++j)
@@ -388,6 +408,7 @@ public:
         for (const uint32_t c : rim) {
             EdgePoint& e = edges_[c];
             e = make(int(c % uint32_t(w_ + 1)), int(c / uint32_t(w_ + 1)));
+            edgeMade_[c] = kMade;
             wet += e.wet >= 0.5f ? 1 : 0;
         }
         wetShare_ = rim.empty() ? 0.0f : float(wet) / float(rim.size());
@@ -1224,14 +1245,18 @@ public:
         const int16_t* v = wayAt(i, j);
         return uint32_t(std::clamp(j + v[1], 0, h_)) * uint32_t(w_ + 1) + uint32_t(std::clamp(i + v[0], 0, w_));
     }
-    const EdgePoint& edge(int i, int j) const {
+    EdgePoint edge(int i, int j) const {
         const uint32_t c = corner(i, j);
-        EdgePoint& e = edges_[c];
-        if (!e.made) {
-            e = make(int(c % uint32_t(w_ + 1)), int(c / uint32_t(w_ + 1)));
-            if (!sea_) e.wet = 0.0f;
+        if (__atomic_load_n(&edgeMade_[c], __ATOMIC_ACQUIRE) == kMade) return edges_[c];
+        EdgePoint its = make(int(c % uint32_t(w_ + 1)), int(c / uint32_t(w_ + 1)));
+        if (!sea_) its.wet = 0.0f;
+        uint8_t none = kNotMade;  // 3.0.27-beta.70: of several at it at once one keeps it
+        if (__atomic_compare_exchange_n(&edgeMade_[c], &none, uint8_t(kMaking), false, __ATOMIC_ACQUIRE,
+                                        __ATOMIC_RELAXED)) {
+            edges_[c] = its;
+            __atomic_store_n(&edgeMade_[c], uint8_t(kMade), __ATOMIC_RELEASE);
         }
-        return e;
+        return its;
     }
     // 3.0.27-beta.45: the land's picture at a corner of it, its bed's (`under` the water) or the dry land's: the most
     // common one the ground's cells alike count for (votesOf) round the edge's corner nearest to it - its place shifted
@@ -1261,13 +1286,12 @@ public:
     // bed's by its middle's height over the water; kNoPicture none at all. Asked once a cell
     int16_t cellPicture(int x, int y) const {
         x = std::clamp(x, -r_, w_ + r_ - 1), y = std::clamp(y, -r_, h_ + r_ - 1);
-        if (cellPictures_.empty()) cellPictures_.assign(size_t(side_) * size_t(rows_), kNotAsked);
         int16_t& kept = cellPictures_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
-        if (kept != kNotAsked) return kept;
+        if (const int16_t its = keptAt(kept); its != kNotAsked) return its;
         FarPoint next;
         if ((o_.farTexture >= 0 || o_.farTile) && o_.farGround && o_.farGround(x, y, next) && next.share >= 0.5f &&
             next.albedo[0] >= 0.0f)
-            return kept = kNextMaps;
+            return keepAt(kept, kNextMaps);
         int ci = x, cj = y;
         float least = 1e30f;
         for (int k = 0; k < 4; ++k) {
@@ -1280,16 +1304,14 @@ public:
                                                 height(x + 1, y + 1)) > over;
         int t = o_.landPictures ? o_.landPictures->at(x, y, under) : -1;  // 3.0.27-beta.62 (F152): a neighbour's
         if (t < 0 || t >= kNextMaps) t = picture(ci, cj, under);
-        return kept = t >= 0 && t < kNextMaps ? int16_t(t) : kNoPicture;
+        return keepAt(kept, t >= 0 && t < kNextMaps ? int16_t(t) : kNoPicture);
     }
     // a cell's picture where the land lies on it - kNoPicture on the map's own ground, on a neighbour
     int16_t landPicture(int x, int y) const {
         x = std::clamp(x, -r_, w_ + r_ - 1), y = std::clamp(y, -r_, h_ + r_ - 1);
-        if (landPictures_.empty()) landPictures_.assign(size_t(side_) * size_t(rows_), kNotAsked);
         int16_t& kept = landPictures_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
-        if (kept == kNotAsked)
-            kept = covered(x, y) && !(o_.covered && o_.covered(x, y)) ? cellPicture(x, y) : kNoPicture;
-        return kept;
+        if (const int16_t its = keptAt(kept); its != kNotAsked) return its;
+        return keepAt(kept, covered(x, y) && !(o_.covered && o_.covered(x, y)) ? cellPicture(x, y) : kNoPicture);
     }
     // 3.0.27-beta.46: the pictures at a corner of the land where the widest quads meeting there are `wide` cells - by
     // the place alone, the same for every chunk drawing it. .62 (F152): the land's own over more cells the farther
@@ -1380,8 +1402,8 @@ public:
     float height(int i, int j) const {
         i = clampI(i), j = clampJ(j);
         float& kept = heights_[size_t(j + r_) * size_t(side_) + size_t(i + r_)];
-        if (kept == kUnset) kept = made(i, j, true);
-        return kept;
+        const float its = keptAt(kept);
+        return its == kUnset ? keepAt(kept, made(i, j, true)) : its;
     }
     // 3.0.27-beta.59 (F143; gef_fild12 looking south, ve_fild07 south east: slits of the sky along a far neighbour's
     // edge): how a quad of `wide` cells is drawn - whole; cell by cell, partly on a neighbour or beside one whose edge
@@ -1633,10 +1655,9 @@ public:
     }
     // Options::holeSea at a corner, asked once: every place aside asks for the four round it
     float holeSeaAt(int x, int y) const {
-        if (holes_.empty()) holes_.assign(size_t(side_) * size_t(rows_), std::nanf(""));
-        float& of = holes_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
-        if (std::isnan(of)) of = o_.holeSea(x, y);
-        return of;
+        float& kept = holes_[size_t(y + r_) * size_t(side_) + size_t(x + r_)];
+        const float its = keptAt(kept);
+        return std::isnan(its) ? keepAt(kept, o_.holeSea(x, y)) : its;
     }
     // the corners round a place between them, each with its part of it, none without one
     template <typename Each>
@@ -1722,6 +1743,11 @@ public:
         return it != spanOf_.end() ? it->second : o_.landPictures ? o_.landPictures->spanOf(texture) : 0.25f;
     }
     float meanHeight = 0.0f;  // of the edge's dry corners' smoothed heights: the land far off settles to it (no ring)
+    bool madeFor(const gnd::Ground& g, const Options& o) const { return &g_ == &g && &o_ == &o; }
+    // 3.0.27-beta.70 (F167): before several threads ask of it at once - what is worked out for all its places together
+    void atOnce() const {
+        if (framed()) sheetOn(0, 0);
+    }
 
 private:
     static constexpr int16_t kFar = 16000;
@@ -2129,7 +2155,6 @@ private:
     }
     EdgePoint make(int x, int y) const {
         EdgePoint p;
-        p.made = true;
         double exact = 0.0;
         int n = 0;
         for (int j = y - 1; j <= y; ++j)
@@ -2180,7 +2205,9 @@ private:
     mutable std::vector<float> heights_;
     mutable std::vector<float> holes_;  // 3.0.27-beta.63: holeSeaAt's
     std::vector<float> runBed_;  // 3.0.27-beta.59: runDown's - a next map's river's bed at a corner; NaN: as it is
+    enum : uint8_t { kNotMade, kMaking, kMade };
     mutable std::vector<EdgePoint> edges_;  // by the ground's corners, made when first asked for
+    mutable std::vector<uint8_t> edgeMade_;
     mutable std::vector<int16_t> cellPictures_, landPictures_;  // 3.0.27-beta.46: by the cells' first corners
     std::vector<float> exact_;              // the ground's corners' own heights
     std::vector<float> base_;               // 3.0.20-beta.43: the land's base, every corner as far as it goes
@@ -2223,6 +2250,8 @@ private:
     bool any_ = false, hung_ = false, sea_ = false;
     float wetShare_ = 0.0f;
 };
+
+namespace {
 
 // a chunk's quads in one picture - whole, or softly over those before it
 struct Part {
@@ -3214,14 +3243,23 @@ float heightAt(const gnd::Ground& g, const Options& o, float cx, float cy) {
     return plan.height(int(std::lround(cx)), int(std::lround(cy)));
 }
 
-std::vector<float> heightsOf(const gnd::Ground& g, const Options& o, int x0, int y0, int x1, int y1) {
+std::shared_ptr<Plan> planOf(const gnd::Ground& g, const Options& o) { return std::make_shared<Plan>(g, o); }
+
+std::vector<float> heightsOf(const Plan& plan, int x0, int y0, int x1, int y1, const parallel::For& run) {
     std::vector<float> out;
-    const Plan plan(g, o);
     if (!plan.any() || x1 < x0 || y1 < y0) return out;
-    out.reserve(size_t(x1 - x0 + 1) * size_t(y1 - y0 + 1));
-    for (int y = y0; y <= y1; ++y)
-        for (int x = x0; x <= x1; ++x) out.push_back(plan.height(x, y));
+    const size_t across = size_t(x1 - x0 + 1);
+    out.resize(across * size_t(y1 - y0 + 1));
+    plan.atOnce();
+    parallel::inRuns(run, size_t(y1 - y0 + 1), 8, [&](size_t from, size_t to) {
+        for (size_t row = from; row < to; ++row)
+            for (size_t k = 0; k < across; ++k) out[row * across + k] = plan.height(x0 + int(k), y0 + int(row));
+    });
     return out;
+}
+
+std::vector<float> heightsOf(const gnd::Ground& g, const Options& o, int x0, int y0, int x1, int y1) {
+    return heightsOf(Plan(g, o), x0, y0, x1, y1, o.run);
 }
 
 std::vector<float> seaFrame(const gnd::Ground& g, const Options& o) {
@@ -3243,13 +3281,14 @@ int quadStepOf(int width, int height, int ring, int ox, int oy) {
 }
 
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
-                    std::vector<float>* sea) {
+                    std::vector<float>* sea, const std::shared_ptr<Plan>& known) {
     terrain::Mesh m;
     if (sea) sea->clear();
     if (o.end) o.end->clear();
     if (o.runs) *o.runs = {};
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return m;
-    Plan plan(g, o);
+    const std::shared_ptr<Plan> its = known && known->madeFor(g, o) ? known : planOf(g, o);
+    Plan& plan = *its;
     if (!plan.any() || plan.hung()) return m;  // 3.0.20-beta.42: a map hung in the sky keeps the sky round it
     if (sea) *sea = seaOf(g, o, plan);
     if (o.seaStats) *o.seaStats = plan.seaStats();
@@ -3356,18 +3395,31 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
     };
     const int start = -((o.ring + kChunkCells - 1) / kChunkCells) * kChunkCells;
     constexpr int kSide = kChunkCells + 1;
-    std::vector<Corner> corners(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: a chunk's cells' corners
     struct Patched {
         uint32_t made = 0;
         landpatches::Shares shares;
     };
-    std::vector<Patched> patched(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.67: and the patches there
-    std::vector<Worn> worn;                                       // a quad's
-    std::vector<ShorePoint> points[2];  // 3.0.27-beta.58: by a side's first corner - along x, along y
-    for (std::vector<ShorePoint>& p : points) p.resize(corners.size());
-    uint32_t number = 0;  // the chunk's
-    for (int oy = start; oy < g.height + o.ring; oy += kChunkCells)
-        for (int ox = start; ox < g.width + o.ring; ox += kChunkCells) {
+    struct Desk {  // what the chunks are worked out on, one after another
+        std::vector<Corner> corners = std::vector<Corner>(size_t(kSide) * size_t(kSide));  // 3.0.27-beta.46: its cells'
+        std::vector<Patched> patched = std::vector<Patched>(corners.size());  // 3.0.27-beta.67: and the patches there
+        std::vector<Worn> worn;                                               // a quad's
+        // 3.0.27-beta.58: by a side's first corner - along x, along y
+        std::vector<ShorePoint> points[2] = {std::vector<ShorePoint>(corners.size()),
+                                             std::vector<ShorePoint>(corners.size())};
+        uint32_t number = 0;  // the chunk's
+    };
+    struct Made {
+        int ox = 0, oy = 0;
+        std::map<std::pair<uint8_t, int>, Part> parts;  // by the layer, the texture: the order they are drawn in
+        FarTile tile;
+        BedStats bed;
+    };
+    const auto makeChunk =
+        [&](int ox, int oy, Desk& desk, Made& made) {
+            std::vector<Corner>& corners = desk.corners;
+            std::vector<Patched>& patched = desk.patched;
+            std::vector<Worn>& worn = desk.worn;
+            std::vector<ShorePoint>(&points)[2] = desk.points;
             const float gapX = float(std::max({0, ox - g.width, -(ox + kChunkCells)}));
             const float gapY = float(std::max({0, oy - g.height, -(oy + kChunkCells)}));
             const float dmin = std::hypot(gapX, gapY);
@@ -3376,8 +3428,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 round[k / 3][k % 3] = quadStepOf(g.width, g.height, o.ring, ox + (k % 3 - 1) * kChunkCells,
                                                  oy + (k / 3 - 1) * kChunkCells);
             const int q = round[1][1];
-            if (!q) continue;
-            ++number;
+            if (!q) return;
+            const uint32_t number = ++desk.number;
             const int n = kChunkCells / q;
             // 3.0.24-beta.61/.62: a neighbour's land (the near ring) - each quad left out whose middle lies on it, a
             // skirt down beside it (a chunk's whole by its middle drew over a neighbour or left a hole beside it)
@@ -3435,11 +3487,9 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     const EdgePoint& e = plan.edge(cx, cy);
                     const bool raised = e.bed > shade && real.share < 1.0f;
                     if (raised) shade += (e.bed - shade) * (1.0f - std::clamp(real.share, 0.0f, 1.0f));
-                    if (o.bedStats) {
-                        ++o.bedStats->under;
-                        o.bedStats->raised += raised ? 1 : 0;
-                        o.bedStats->light += raised ? shade : 0.0f;
-                    }
+                    ++made.bed.under;
+                    made.bed.raised += raised ? 1 : 0;
+                    made.bed.light += raised ? shade : 0.0f;
                 }
                 shade *= 1.0f - plan.dark(cx, cy);  // 3.0.27-beta.48: by a chasm's way out its black
                 for (int k = 0; k < 3; ++k) c.theirs[k] = light[k] * (painted ? 1.0f : by) * shade;
@@ -3594,7 +3644,8 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 c.mix = all.mix(Mix::kMost, 0.0f);
                 return c;
             };
-            FarTile tile;  // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
+            // 3.0.24-beta.155: the chunk's own picture of the next maps, asked at its first quad on them
+            FarTile& tile = made.tile;
             bool tileAsked = false;
             // a picture's number among the renderer's textures; 3.0.24-beta.92: over the next maps the plain picture;
             // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of theirs, else the plain one
@@ -3605,7 +3656,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 return tile.texture >= 0 ? tile.texture : o.farTexture >= 0 ? o.farTexture
                                                                             : named(plan.picture(ox, oy, false));
             };
-            std::map<std::pair<uint8_t, int>, Part> parts;  // by the layer, the texture: the order they are drawn in
+            std::map<std::pair<uint8_t, int>, Part>& parts = made.parts;
             // 3.0.27-beta.67 (F161): the patches a picture lies in at a place, a cells' corner's kept
             const auto patchesAt = [&](float cx, float cy, float deep) {
                 const int i = int(std::lround(cx)), j = int(std::lround(cy));
@@ -3982,32 +4033,65 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                 }
                 quadOf(part, first, first + 1, first + 2, first + 3);
             }
-            if (parts.empty()) continue;
-            terrain::Chunk ch;
-            ch.cellX = ox;
-            ch.cellY = oy;
-            ch.firstVertex = uint32_t(m.vertices.size());
-            ch.firstBatch = uint32_t(m.batches.size());
-            for (int k = 0; k < 3; ++k) ch.lo[k] = 1e30f, ch.hi[k] = -1e30f;
-            for (const auto& t : parts) {
-                terrain::Batch batch;
-                batch.texture = t.first.second;
-                batch.layer = t.first.first;
-                batch.firstVertex = uint32_t(m.vertices.size());
-                batch.vertexCount = uint32_t(t.second.vertices.size());
-                batch.firstIndex = uint32_t(m.indices.size());
-                batch.indexCount = uint32_t(t.second.indices.size());
-                for (const terrain::Vertex& v : t.second.vertices)
-                    for (int k = 0; k < 3; ++k)
-                        ch.lo[k] = std::min(ch.lo[k], v.pos[k]), ch.hi[k] = std::max(ch.hi[k], v.pos[k]);
-                m.vertices.insert(m.vertices.end(), t.second.vertices.begin(), t.second.vertices.end());
-                m.indices.insert(m.indices.end(), t.second.indices.begin(), t.second.indices.end());
-                m.batches.push_back(batch);
-            }
-            ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
-            ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
-            m.chunks.push_back(ch);
+            for (auto& t : parts)  // of no use from here on
+                for (int k = 0; k < landpatches::kMost; ++k)
+                    std::vector<int32_t>().swap(t.second.grid[k]), std::vector<int32_t>().swap(t.second.patch[k]);
+        };
+    const auto put = [&](const Made& made) {
+        if (o.bedStats) {
+            o.bedStats->under += made.bed.under, o.bedStats->raised += made.bed.raised;
+            o.bedStats->light += made.bed.light;
         }
+        const int tile = made.tile.texture >= 0 && o.farTileKept ? o.farTileKept(made.tile) : -1;
+        if (made.parts.empty()) return;
+        terrain::Chunk ch;
+        ch.cellX = made.ox;
+        ch.cellY = made.oy;
+        ch.firstVertex = uint32_t(m.vertices.size());
+        ch.firstBatch = uint32_t(m.batches.size());
+        for (int k = 0; k < 3; ++k) ch.lo[k] = 1e30f, ch.hi[k] = -1e30f;
+        for (const auto& t : made.parts) {
+            terrain::Batch batch;
+            batch.texture = tile >= 0 && t.first.second == made.tile.texture ? tile : t.first.second;
+            batch.layer = t.first.first;
+            batch.firstVertex = uint32_t(m.vertices.size());
+            batch.vertexCount = uint32_t(t.second.vertices.size());
+            batch.firstIndex = uint32_t(m.indices.size());
+            batch.indexCount = uint32_t(t.second.indices.size());
+            for (const terrain::Vertex& v : t.second.vertices)
+                for (int k = 0; k < 3; ++k)
+                    ch.lo[k] = std::min(ch.lo[k], v.pos[k]), ch.hi[k] = std::max(ch.hi[k], v.pos[k]);
+            m.vertices.insert(m.vertices.end(), t.second.vertices.begin(), t.second.vertices.end());
+            m.indices.insert(m.indices.end(), t.second.indices.begin(), t.second.indices.end());
+            m.batches.push_back(batch);
+        }
+        ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
+        ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
+        m.chunks.push_back(ch);
+    };
+    // 3.0.27-beta.70 (F167): each chunk by itself, kSome of them one piece of work; into the mesh in their order
+    std::vector<std::pair<int, int>> chunks;
+    for (int oy = start; oy < g.height + o.ring; oy += kChunkCells)
+        for (int ox = start; ox < g.width + o.ring; ox += kChunkCells)
+            if (quadStepOf(g.width, g.height, o.ring, ox, oy)) chunks.emplace_back(ox, oy);
+    constexpr size_t kSome = 4, kRound = 128;
+    parallel::Lent<Desk> desks;
+    plan.atOnce();
+    parallel::inOrder<std::vector<Made>>(
+        o.run, (chunks.size() + kSome - 1) / kSome, kRound,
+        [&](size_t some) {
+            std::vector<Made> made(std::min(kSome, chunks.size() - some * kSome));
+            std::unique_ptr<Desk> desk = desks.take();
+            for (size_t k = 0; k < made.size(); ++k) {
+                std::tie(made[k].ox, made[k].oy) = chunks[some * kSome + k];
+                makeChunk(made[k].ox, made[k].oy, *desk, made[k]);
+            }
+            desks.giveBack(std::move(desk));
+            return made;
+        },
+        [&](size_t, std::vector<Made>&& made) {
+            for (const Made& one : made) put(one);
+        });
     return m;
 }
 

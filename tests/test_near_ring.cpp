@@ -14,6 +14,7 @@
 #include "core/near_ring.hpp"
 #include "core/outskirts.hpp"
 #include "core/terrain.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -4215,4 +4216,81 @@ TEST(near_ring_the_sea_goes_on_under_a_hung_neighbour) {
             CHECK(std::isfinite(bed) && bed > 5.0f);
             CHECK(std::isfinite(sea) && std::fabs(sea) < 1e-3f);
         }
+}
+
+// 3.0.27-beta.70 (F167): the neighbours' borders eased by several threads, a map each - each to the others' heights as
+// they were
+TEST(near_ring_borders_eased_by_several_threads) {
+    const auto eased = [](const parallel::For& run) {
+        const gnd::Ground ours = flat(12, 12, 0.0f, "grass.bmp", 200);
+        std::vector<gnd::Ground> maps;
+        for (const float at : {-40.0f, 40.0f, -20.0f}) maps.push_back(flat(12, 12, at, "grass.bmp", 200));
+        std::vector<nearring::Border> borders(3);
+        for (int k = 0; k < 3; ++k) {
+            nearring::Border& b = borders[size_t(k)];
+            b.g = &maps[size_t(k)], b.x0 = 12 * (k + 1), b.y0 = 0;  // each beside the one before it
+            b.walk.assign(144, 0);
+            for (int j = 0; j < 12; ++j) b.walk[size_t(j * 12 + 6)] = 1;
+        }
+        std::vector<float> all = {float(nearring::softenBorders(ours, borders, run))};
+        for (int k = 0; k < 3; ++k) {
+            for (const gnd::Cell& c : maps[size_t(k)].cells) all.insert(all.end(), c.h, c.h + 4);
+            all.insert(all.end(), borders[size_t(k)].moved.begin(), borders[size_t(k)].moved.end());
+        }
+        return all;
+    };
+    const std::vector<float> one = eased(nullptr);
+    CHECK(one[0] > 0.0f && one.size() == 1 + 3 * 144 * 5);
+    int rounds = 0;
+    CHECK(eased(backwards(&rounds)) == one && rounds == 1);
+    CHECK(eased(hostPool(3)) == one);
+}
+
+// 3.0.27-beta.70 (F167): a ring's shape answers all the land past it asks for as the ring does, its lights and its
+// pictures not kept
+TEST(near_ring_a_rings_shape) {
+    const gnd::Ground ours = flat(10, 10, 0.0f, "grass.bmp", 200);
+    gnd::Ground a = flat(10, 10, -40.0f, "sand.bmp", 100), b = flat(10, 10, 40.0f, "rock.bmp", 50);
+    for (size_t i = 0; i < 100; i += 9) a.cells[i].top = -1;
+    nearring::Merged m = nearring::merge(ours, {{&a, 20.0f, 6.0f, 0.0f}, {&b, -20.0f, -8.0f, 5.0f}});
+    CHECK(m.ox > 0 && m.oy > 0);
+    const size_t n = m.g.cells.size();
+    std::vector<float> surface(n * 4, std::nanf(""));
+    m.bare.assign(n, 0), m.left.assign(n, 0), m.pit.assign(n, 0), m.filled.assign(n, 0), m.lake.assign(n, 0);
+    m.healed.assign(n, 0), m.gapWater.assign(n * 4, std::nanf(""));
+    for (size_t i = 0; i < n; ++i) {  // something of each
+        m.bare[i] = i % 7 == 0, m.left[i] = i % 5 == 0, m.pit[i] = i % 11 == 0, m.filled[i] = i % 13 == 0;
+        m.healed[i] = i % 17 == 0;
+        for (size_t k = 0; k < 4; ++k) {
+            m.g.cells[i].h[k] += 0.5f * float((i * 7 + k) % 23);
+            if (i % 3) surface[i * 4 + k] = 3.0f * float((i * 5 + k) % 17) - 20.0f;
+        }
+    }
+    m.hung = {0, 1};
+    m.g.zoom = 9.0f;  // (a cell's size: kept too)
+    const nearring::Merged shape = nearring::shapeOf(m);
+    CHECK(shape.g.surfaces.empty() && shape.g.lightmaps.empty() && shape.g.textures.empty());
+    CHECK(shape.ox == m.ox && shape.oy == m.oy && shape.g.width == m.g.width && shape.g.height == m.g.height);
+    size_t unlike = 0, known = 0;
+    const auto same = [&](float p, float q) {
+        known += std::isfinite(p) ? 1 : 0;
+        unlike += p == q || (std::isnan(p) && std::isnan(q)) ? 0 : 1;
+    };
+    for (int y = -2; y < m.g.height + 2; ++y)
+        for (int x = -2; x < m.g.width + 2; ++x) {
+            unlike += m.covers(x, y) != shape.covers(x, y) || m.has(x, y) != shape.has(x, y) ? 1 : 0;
+            unlike += m.hangs(x, y) != shape.hangs(x, y) || m.leftAt(x, y) != shape.leftAt(x, y) ? 1 : 0;
+            same(nearring::ringHeightAt(m, x, y, surface), nearring::ringHeightAt(shape, x, y, surface));
+            same(nearring::ringBedAt(m, x, y, surface), nearring::ringBedAt(shape, x, y, surface));
+            same(nearring::ringEdgeAt(m, x, y, surface), nearring::ringEdgeAt(shape, x, y, surface));
+            same(nearring::ringWaterAt(m, x, y, surface), nearring::ringWaterAt(shape, x, y, surface));
+            const float wx = float(x - m.ox - 5) * 10.0f + 4.0f, wz = float(y - m.oy - 5) * 10.0f + 4.0f;
+            unlike += nearring::ownerAt(m, ours, wx, wz) != nearring::ownerAt(shape, ours, wx, wz) ? 1 : 0;
+            unlike += nearring::cellOf(m, ours, wx, wz) != nearring::cellOf(shape, ours, wx, wz) ? 1 : 0;
+            unlike += nearring::sitsOnOurs(m, ours, wx, 5.0f, wz) != nearring::sitsOnOurs(shape, ours, wx, 5.0f, wz);
+        }
+    CHECK(unlike == 0 && known > 500);
+    CHECK(shape.pit == m.pit && shape.filled == m.filled && shape.gapWater.size() == m.gapWater.size());
+    CHECK(shape.theirs == m.theirs && shape.healed == m.healed && shape.lake == m.lake);
+    CHECK(shape.ourWidth == m.ourWidth && shape.ourHeight == m.ourHeight && shape.g.zoom == m.g.zoom);
 }

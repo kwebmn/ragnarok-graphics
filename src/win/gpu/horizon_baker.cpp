@@ -13,6 +13,7 @@
 #include "core/region_look.hpp"
 #include "core/world_map.hpp"
 #include "win/game_files.hpp"
+#include "win/gpu/helpers.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 
@@ -35,71 +36,6 @@ std::string endText(const std::vector<uint8_t>& end) {
                   static_cast<unsigned long long>(fnv(std::string(end.begin(), end.end()))));
     return s;
 }
-
-// The bake's own helpers, below the normal priority (the renderer's - parallelChunks - are left to its frames): a
-// round runs body(0 .. count - 1), the caller taking its share too (MinGW here has no std::thread)
-class Helpers {
-public:
-    explicit Helpers(int n) {
-        go_ = CreateSemaphoreA(nullptr, 0, 64, nullptr);
-        done_ = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        if (!go_ || !done_) return;
-        for (int k = 0; k < n; ++k)
-            if (HANDLE t = CreateThread(nullptr, 0, &main, this, 0, nullptr)) {
-                SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);
-                threads_.push_back(t);
-            }
-    }
-    ~Helpers() {
-        quit_ = 1;
-        if (!threads_.empty()) ReleaseSemaphore(go_, LONG(threads_.size()), nullptr);
-        for (HANDLE t : threads_) {
-            WaitForSingleObject(t, INFINITE);
-            CloseHandle(t);
-        }
-        if (go_) CloseHandle(go_);
-        if (done_) CloseHandle(done_);
-    }
-    Helpers(const Helpers&) = delete;
-    Helpers& operator=(const Helpers&) = delete;
-    int count() const { return int(threads_.size()); }
-    void run(size_t count, const std::function<void(size_t)>& body) {
-        body_ = &body;
-        count_ = count;
-        next_ = 0;
-        const LONG helpers = count >= 2 ? LONG(threads_.size()) : 0;
-        if (helpers > 0) {
-            busy_ = helpers;
-            ResetEvent(done_);
-            ReleaseSemaphore(go_, helpers, nullptr);
-        }
-        jobs();
-        if (helpers > 0) WaitForSingleObject(done_, INFINITE);
-    }
-
-private:
-    static DWORD WINAPI main(void* self) {
-        Helpers& h = *static_cast<Helpers*>(self);
-        for (;;) {
-            WaitForSingleObject(h.go_, INFINITE);
-            if (h.quit_) return 0;
-            h.jobs();
-            if (InterlockedDecrement(&h.busy_) == 0) SetEvent(h.done_);
-        }
-    }
-    void jobs() {
-        for (;;) {
-            const LONG n = InterlockedIncrement(&next_) - 1;
-            if (n < 0 || size_t(n) >= count_) return;
-            (*body_)(size_t(n));
-        }
-    }
-    std::vector<HANDLE> threads_;
-    HANDLE go_ = nullptr, done_ = nullptr;
-    const std::function<void(size_t)>* body_ = nullptr;
-    size_t count_ = 0;
-    volatile LONG next_ = 0, busy_ = 0, quit_ = 0;
-};
 
 std::string folderOf(const std::string& gameDir) { return layout::join(gameDir, layout::kCache) + "\\horizon"; }
 
@@ -266,10 +202,7 @@ void HorizonBaker::loop() {
             // half the processor's threads (this one among them), eight at most: ~1 s on a desktop, room kept for
             // the game and the renderer
             helpers = std::make_unique<Helpers>(std::clamp(int(si.dwNumberOfProcessors) / 2 - 1, 0, 7));
-            if (helpers->count() > 0)
-                run = [h = helpers.get()](size_t count, const std::function<void(size_t)>& body) {
-                    h->run(count, body);
-                };
+            run = helpers->asked();
             LOG_INFO("horizon: its bake on %d thread(s) (%lu of the processor's)", helpers->count() + 1,
                      static_cast<unsigned long>(si.dwNumberOfProcessors));
         }

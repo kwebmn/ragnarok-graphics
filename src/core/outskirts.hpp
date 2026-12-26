@@ -5,11 +5,13 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "core/gnd.hpp"
 #include "core/land_rim.hpp"
+#include "core/parallel.hpp"
 #include "core/terrain.hpp"
 
 namespace uagfx::groundcolours {
@@ -70,6 +72,7 @@ constexpr float kEarth[3] = {0.45f, 0.42f, 0.34f};  // 3.0.24-beta.92: a next ma
 // (core/far_tiles, baked by the caller when first asked) - its texture in the atlas and its side; texture -1 none
 struct FarTile {
     int texture = -1, side = 0;
+    std::shared_ptr<void> its{};  // 3.0.27-beta.70: the caller's own, till it is kept (Options::farTileKept)
 };
 // 3.0.27-beta.47: a corner of the near ring's ground as the land past it takes it: its tint (before the light), its
 // very colour (ARGB both), its normal of the smooth hills' light (up along -y)
@@ -127,7 +130,11 @@ struct Options {
     // 3.0.24-beta.155 (R-PE6GJP): the chunk's own picture of the next maps' pictures, asked once a chunk (its first
     // corner on our grid, its least distance off the map's edge) - its quads over them drawn in it (their UVs
     // fartiles::uvOf, their colours grey: the picture carries theirs); none (-1): farTexture as before
+    // 3.0.27-beta.70: with helpers (run) by several threads at once, so no numbers in the chunks' order then: any over
+    // all the other pictures', and farTileKept, told of each as its chunk comes into the mesh, gives the one it has
+    // there. None: the number it came with
     std::function<FarTile(int ox, int oy, float dmin)> farTile;
+    std::function<int(const FarTile& tile)> farTileKept;
     // 3.0.27-beta.45 (cmd_fild08's north edge, TestHD 22.12: the hill between two neighbours in stripes - our edge's
     // cliffs, its sand's rim, the river's dark bed each laid straight out as a carpet): by the .gnd's texture 1 a
     // picture the land may be covered in (plainPicture) - the land takes the most common of those on the ground's cells
@@ -175,6 +182,9 @@ struct Options {
     struct SeaStats* seaStats = nullptr;  // 3.0.27-beta.58: when given, what holds the sea past the edges - for the log
     std::vector<uint8_t>* end = nullptr;  // 3.0.27-beta.58: when given, what the land shows where it ends (kEndWays)
     struct Runs* runs = nullptr;  // 3.0.27-beta.59: when given, how the next maps' waters run to the sea past them
+    // 3.0.27-beta.70 (F167): the helpers its heights and its chunks are worked out with, all that is asked for above
+    // then by several threads at once; none: by the caller alone. The very same land either way
+    parallel::For run;
 };
 // 3.0.27-beta.58 (F126): what the land past the edges shows where the sea's sheet ends, Options::ring cells off the
 // map, by the way one looks at it from the map's middle - the first along +x, a quarter of the round on along +y: 1
@@ -240,8 +250,10 @@ struct Runs {
 // sea: seaFrame's of the same map, made with it (one plan for both). 3.0.27-beta.58 (F33): its vertices lie on the
 // cells' corners but those of the water's line on the quads' sides (outskirts.cpp's kShoreAcross) - at its level,
 // between them
+// 3.0.27-beta.70: known - planOf's of the same ground and options; none: made here
+class Plan;
 terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, const Options& o,
-                    std::vector<float>* sea = nullptr);
+                    std::vector<float>* sea = nullptr, const std::shared_ptr<Plan>& known = nullptr);
 // 3.0.24-beta.83 (the desktop check 29.11, alberta: the map's water dark navy, the sea past it light cyan with a hard
 // edge between - the game's sea's bed lies near black under its half-clear water, the land's bed under ours was lit as
 // dry land): the light of the land `depth` units under the water - less the deeper, kBedLeast at the least; 1 over it
@@ -410,6 +422,12 @@ std::vector<uint8_t> splitFiller(gnd::Ground& g, const Options& o);
 float heightAt(const gnd::Ground& g, const Options& o, float cx, float cy);
 // 3.0.20-beta.43: the corners x0..x1 by y0..y1 at once, row by row (one plan for all of them)
 std::vector<float> heightsOf(const gnd::Ground& g, const Options& o, int x0, int y0, int x1, int y1);
+// 3.0.27-beta.70 (F167): what the land is worked out by, made once for its heights and its mesh - it was most of the
+// time of either. Of use as long as the ground and the options it was made with, asked for with those alone. It asks
+// for their shape only (the water, the ring's cells and heights, the next maps, the holes): the pictures, the lights,
+// the colours and the helpers may be told after it is made, before the mesh is built
+std::shared_ptr<Plan> planOf(const gnd::Ground& g, const Options& o);
+std::vector<float> heightsOf(const Plan& plan, int x0, int y0, int x1, int y1, const parallel::For& run = nullptr);
 // 3.0.20-beta.31 (6 and 7: the sea past a map's wet edges): the sea round the map at its water's level, as far as the
 // outskirts - four quads (two triangles each, x y z a corner, the world's places as the meshes') with the map's own
 // water inside them; where the outskirts' land stands over it, it hides it. None for a map without water or whose
