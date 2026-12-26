@@ -24,6 +24,9 @@ public:
     // counted apart (when there are any) - `who` the renderer, `seconds` the window's length; 3.0.5-beta.6: `tag` in
     // each of them, «profile [test 2/5 low]: ...» (the graphics test reads them back)
     std::vector<std::string> lines(const std::string& who, double seconds, const std::string& tag = "") const;
+    // 3.0.27-beta.71: the card's spans alone, for the log of every game - "the game's models 12.31, ... , the other 5
+    // 0.42": the `most` dearest by name, a frame's average each; "" without a frame
+    std::string card(size_t most) const;
     void clear();
 
 private:
@@ -34,6 +37,18 @@ private:
     std::map<std::string, Sum> spans_;
     std::map<std::string, double> apart_;
     std::vector<double> frameMs_;
+};
+
+// 3.0.27-beta.71 (a weak laptop at 24-31 frames a second, 32-46 ms of its card each, and no log told on what): one
+// frame in kEvery is cut into the same spans without [debug] profile - a prime number, as some passes run in every
+// other picture
+constexpr int kEvery = 31;
+class Looks {
+public:
+    bool next(bool profile);  // at a frame's end: is the next one looked at? (none while the profile cuts them all)
+
+private:
+    int since_ = 0;
 };
 
 // 3.0.5-beta.6: when a window ends - every 10 s, or at the graphics test's cuts (core/graphics_test): the window so far

@@ -192,6 +192,7 @@ bool Renderer::Impl::begin() {
     profileRead(s, slot);  // 3.0.5-beta.2
     readTexelProbe(slot);  // 3.0.22-beta.8 (R-QVKRKE)
     profileStart();
+    s.looked = looking && !profileOn && stampsMade();  // 3.0.27-beta.71
     collectVariants();  // 3.0.5-beta.3: the states' own draw shaders made meanwhile
     open = true;
     lastCrumb = nullptr;  // 1.9.4: each list its crumbs
@@ -205,7 +206,7 @@ void Renderer::Impl::submit() {
     flushDraws();  // 2.5
     profileMark(kListEnd);  // 3.0.5-beta.2: the list's last stamp
     open = false;
-    if (profileOn && slots[slot].marked > 1)
+    if (slots[slot].marked > 1)
         list->ResolveQueryData(profileHeap, D3D12_QUERY_TYPE_TIMESTAMP, slot * kMarks12, slots[slot].marked,
                                profileBuffer, UINT64(slot) * kMarks12 * sizeof(UINT64));
     if (timer) {
@@ -273,7 +274,7 @@ void Renderer::Impl::effectBegin(EffectTimer e) {
 // starts the pass (word 0) and once all the work before it is done (word 1).
 void Renderer::Impl::crumb(const char* what) {
     const bool breadcrumbs = list2 && crumbsMapped;
-    if ((!breadcrumbs && !profileOn) || !open || what == lastCrumb) return;
+    if ((!breadcrumbs && !marking()) || !open || what == lastCrumb) return;
     flushDraws();  // 2.5: the pass before this one ends with its draws
     lastCrumb = what;
     profileMark(what);  // 3.0.5-beta.2: [debug] profile's span
@@ -389,6 +390,11 @@ void Renderer::Impl::noteGpuFrame() {
         effectTicks[e] = 0;
     }
     if (!effects.empty()) LOG_INFO("GPU: effects a frame - %s", effects.c_str());
+    // 3.0.27-beta.71 (a weak laptop's 32-46 ms a frame, and no log told on what): what a frame is made of on the card
+    if (lookedWindow.frames() > 2)
+        LOG_INFO("GPU: the parts of a frame, by %d looked at - %s (ms)", lookedWindow.frames(),
+                 lookedWindow.card(12).c_str());
+    lookedWindow.clear();
     if (waterDrawTally && gpuFrames) {  // 3.0.24-beta.44
         const double frames = double(gpuFrames), picture = double(std::max(gameWidth * gameHeight, 1));
         LOG_INFO("water: %.0f draws a frame (%.0f of the own water), the game's cells' faces %.0f%% of the picture",
@@ -543,10 +549,8 @@ void Renderer::Impl::notePace(bool counts) {
     paceMarks = n;
 }
 
-void Renderer::Impl::profileStart() {
-    if (profileWanted == profileOn || profileFailed) return;
-    profileRelease();
-    if (!profileWanted) return;
+bool Renderer::Impl::stampsMade() {
+    if (profileData || profileFailed) return profileData != nullptr;
     LARGE_INTEGER freq;
     QueryPerformanceFrequency(&freq);
     qpcPerMs = double(freq.QuadPart) / 1000.0;
@@ -562,10 +566,20 @@ void Renderer::Impl::profileStart() {
         profileRelease();
         profileFailed = true;
         LOG_INFO("profile: Direct3D 12 made no time stamps for the frame's spans - not measured");
-        return;
+        return false;
     }
     profileData = static_cast<const UINT64*>(data);
-    for (Slot& s : slots) s.marked = 0;
+    return true;
+}
+
+void Renderer::Impl::profileStart() {
+    if (profileWanted == profileOn || profileFailed) return;
+    profileOn = false;
+    profileWindow.clear();
+    profileFlush.reset();
+    for (Slot& s : slots)
+        if (!s.looked) s.marked = 0;
+    if (!profileWanted || !stampsMade()) return;
     profileOn = true;
     profileSince = GetTickCount64();
     profileShown = 0;
@@ -575,7 +589,7 @@ void Renderer::Impl::profileStart() {
 // The draws gathered before it go to the list first, so that they fall into the span they belong to; crumb() marks
 // the next pass by its own name after one of these.
 void Renderer::Impl::profileMark(const char* name) {
-    if (!profileOn || !open) return;
+    if (!open || !marking()) return;
     Slot& s = slots[slot];
     const bool last = name == kListEnd;
     if ((s.marked && s.marks[s.marked - 1] == name) || s.marked + (last ? 1 : 2) > kMarks12) return;
@@ -591,16 +605,23 @@ void Renderer::Impl::profileMark(const char* name) {
 
 void Renderer::Impl::profileRead(Slot& s, UINT index) {
     const UINT n = s.marked;
+    const bool whole = s.lookedWhole;
+    frame_profile::Window* const into = s.looked ? &lookedWindow : profileOn ? &profileWindow : nullptr;
     s.marked = 0;
-    if (!profileOn || !profileData || n < 2 || !timerFrequency) return;
+    s.looked = s.lookedWhole = false;
+    if (!into || !profileData || n < 2 || !timerFrequency) return;
     const UINT64* t = profileData + UINT64(index) * kMarks12;
     const double perMs = double(timerFrequency) / 1000.0;
     for (UINT i = 0; i + 1 < n; ++i)
-        profileWindow.span(s.marks[i], t[i + 1] >= t[i] ? double(t[i + 1] - t[i]) / perMs : 0.0,
-                           double(s.markCpu[i + 1] - s.markCpu[i]) / qpcPerMs);
+        into->span(s.marks[i], t[i + 1] >= t[i] ? double(t[i + 1] - t[i]) / perMs : 0.0,
+                   double(s.markCpu[i + 1] - s.markCpu[i]) / qpcPerMs);
+    if (whole) into->frame(0.0);
 }
 
 void Renderer::Impl::profilePresent() {
+    Slot& sent = slots[(slot + kSlots - 1) % kSlots];  // 3.0.27-beta.71: the present's own list, the frame's last
+    sent.lookedWhole = sent.looked;
+    looking = looks.next(profileOn);
     if (!profileOn) return;
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);

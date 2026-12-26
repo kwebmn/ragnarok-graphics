@@ -55,6 +55,15 @@ void Renderer::Impl::prepareGeometry(const FrameRecord& rec) {
     }
 }
 
+namespace {
+// 3.0.27-beta.71: the game's world by its kinds - its ground, its models, the sorted list after them: the parts of a
+// frame in the log, and the last passes told of a card that hung
+const char* worldSpan(uint32_t fvf, const DrawSetup& s) {
+    if (s.blend || !s.zWrite) return "the game's water, sprites and effects";
+    return fvf == d3d7::FVF_TL2 ? "the game's ground" : "the game's models";
+}
+}  // namespace
+
 void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 3.0.27-beta.44: a draw of no corners of the interface's - its place in the photo mode's picture
     // (FrameRecord::dropInterface): all that waits for the interface's first draw goes at it, then nothing of its own
@@ -70,7 +79,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     const char* const span = seamPass  ? "ground seams' strips"
                              : ownPass ? "the own ground"
                              : s.ui    ? "the game's interface"
-                                       : "the game's world";
+                                       : worldSpan(d.fvf, s);
     crumb(span);
     // 1.9: the driver's own draws (no hooks, nothing noted); 3.0.4-beta.10 the own ground's
     const bool inner = seamPass || darknessPass || ownPass || silhouettePass || stampPass;

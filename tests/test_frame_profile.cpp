@@ -126,3 +126,39 @@ TEST(frame_profile_flush_keeps_a_window_asked_into_the_log_when_a_drop_follows_i
     CHECK(f.due(12000.0, log, tag) && log && tag == "test 5/5 own");
     CHECK(f.due(10000.0, log, tag) && log && tag.empty());  // every 10 s again
 }
+
+// 3.0.27-beta.71 (a laptop at 24-31 frames a second, 32-46 ms of its card each, and no log told on what): one line of
+// the card's spans for every log - the dearest by name, the others summed, a frame's average each
+TEST(frame_profile_tells_the_cards_parts_in_one_line) {
+    frame_profile::Window w;
+    CHECK_EQ(w.card(3), std::string());  // no frame looked at
+    for (int k = 0; k < 2; ++k) {
+        w.span("the game's ground", 2.0, 1.0);
+        w.span("the game's models", 4.0, 1.0);
+        w.span("clears", 0.25, 1.0);
+        w.span("the game's interface", 1.5, 1.0);
+        w.span("uploads", 0.5, 1.0);
+        w.span("the game's ground", 1.0, 1.0);  // the ground again: the same name, summed
+        w.span("the processor's alone", -1.0, 9.0);
+        w.frame(0.0);
+    }
+    CHECK_EQ(w.card(3), std::string("the game's models 4.00, the game's ground 3.00, the game's interface 1.50, the "
+                                    "other 2 0.75"));
+    CHECK_EQ(w.card(5), std::string("the game's models 4.00, the game's ground 3.00, the game's interface 1.50, "
+                                    "uploads 0.50, clears 0.25"));
+    CHECK_EQ(w.card(4), w.card(5));  // one left alone is told by its name, not as «the other 1»
+    w.clear();
+    CHECK_EQ(w.card(3), std::string());
+}
+
+TEST(frame_profile_looks_at_a_frame_now_and_then) {
+    frame_profile::Looks looks;
+    std::vector<int> at;
+    for (int k = 1; k <= 100; ++k)
+        if (looks.next(false)) at.push_back(k);
+    CHECK(at == (std::vector<int>{31, 62, 93}));  // a prime number: a pass of every other picture is met half the time
+    for (int k = 0; k < 40; ++k) CHECK(!looks.next(true));  // [debug] profile on: every frame is cut already
+    int first = 0;
+    while (first < 100 && !looks.next(false)) ++first;
+    CHECK_EQ(first, 30);  // counted anew after it
+}

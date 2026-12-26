@@ -271,6 +271,7 @@ struct Slot {
     UINT marked = 0;
     std::array<const char*, kMarks12> marks{};
     std::array<LONGLONG, kMarks12> markCpu{};
+    bool looked = false, lookedWhole = false;  // 3.0.27-beta.71: of a frame looked at (Impl::looks); its last list
 };
 
 struct Upload {
@@ -882,8 +883,15 @@ struct Renderer::Impl {
     LONGLONG profileShown = 0;  // the processor's clock at the last present
     LONGLONG profileSeen[5] = {};  // cpuTicks, fenceTicks, pacerTicks, swapTicks, reflexTicks then
     double qpcPerMs = 1.0;
+    // 3.0.27-beta.71 (frame_profile::Looks): one frame in 31 cut into the same spans in every game - the card's in one
+    // line of the log, with the others of its half minute
+    frame_profile::Looks looks;
+    frame_profile::Window lookedWindow;
+    bool looking = false;  // the frame being made is one of them
     void setProfile(bool on) { profileWanted = on; }
-    void profileStart();  // in begin(), between lists: made or let go as asked
+    bool marking() const { return profileOn || slots[slot].looked; }  // the list being made is cut into spans
+    bool stampsMade();    // the stamps' heap and buffer, at the first need
+    void profileStart();  // in begin(), between lists: on or off as asked
     void profileMark(const char* name);  // a span begins (the same name as the last: it goes on)
     void profileRead(Slot& s, UINT index);  // the slot's last list has finished
     void profilePresent();  // after a present

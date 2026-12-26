@@ -1,6 +1,7 @@
 #include "core/frame_profile.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <functional>
 #include <utility>
@@ -10,9 +11,16 @@ namespace {
 
 using Part = std::pair<std::string, double>;
 
-// "name 1.23, name 0.45" - the dearest first, names alike in their order of the alphabet
-std::string listed(std::vector<Part> parts) {
+// "name 1.23, name 0.45" - the dearest first, names alike in their order of the alphabet; those past the `most`
+// dearest as one, "the other 7 0.31" (a single one by its name)
+std::string listed(std::vector<Part> parts, size_t most = SIZE_MAX) {
     std::stable_sort(parts.begin(), parts.end(), [](const Part& a, const Part& b) { return a.second > b.second; });
+    if (parts.size() > most && parts.size() - most > 1) {
+        Part others{"the other " + std::to_string(parts.size() - most), 0.0};
+        for (size_t i = most; i < parts.size(); ++i) others.second += parts[i].second;
+        parts.resize(most);
+        parts.push_back(others);
+    }
     std::string out;
     for (const Part& p : parts) {
         char ms[32];
@@ -82,10 +90,25 @@ std::vector<std::string> Window::lines(const std::string& who, double seconds, c
     return out;
 }
 
+std::string Window::card(size_t most) const {
+    if (frameMs_.empty()) return "";
+    std::vector<Part> parts;
+    for (const auto& [name, s] : spans_)
+        if (s.timed) parts.emplace_back(name, s.gpu / double(frameMs_.size()));
+    return listed(parts, most);
+}
+
 void Window::clear() {
     spans_.clear();
     apart_.clear();
     frameMs_.clear();
+}
+
+bool Looks::next(bool profile) {
+    since_ = profile ? 0 : since_ + 1;
+    if (since_ < kEvery) return false;
+    since_ = 0;
+    return true;
 }
 
 void Flush::cut(const std::string& tag, bool byCuts) {
