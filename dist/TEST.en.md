@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.80 — what's new · 2026-12-26
+
+- 3D view: flowers can be seen in the grass again. Since the end of November (`3.0.24-beta.111`) they had been so small that from the usual camera none was seen on any map; so the region's colours the previous beta spoke of could not be seen either. Now they are small flowers with petals, in patches: yellow, white and violet by Prontera, red and orange by Payon, pink in Amatsu; none in winter. «Flowers in the grass» switches them.
+- Entering the world: the game's old white «Please wait» window no longer stands beside the new one while the screen darkens.
+- Loading picture: when the pointer rests on a panel, the little corner one sizes the panel by no longer stays on the picture.
+- For checks over MCP: a screenshot is taken of a game window that stands behind another one too. Until now the answer was often «the game's window is minimised».
+
 # uaRO Graphics 3.0.27-beta.79 — what's new · 2026-12-26
 
 - Changing maps: the loading picture comes alone now, with its bar from the first moment. The last map's minimap, chat and «Please wait» used to stay over it, and after it a black picture with «0%» and a hint flashed by.
