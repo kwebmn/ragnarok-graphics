@@ -45,6 +45,7 @@ const char* messageName(uint32_t message) {
         case Msg::Quit: return "Quit";
         case Msg::Map: return "Map";
         case Msg::NextMap: return "NextMap";
+        case Msg::SetFiner: return "SetFiner";
         case Msg::IconWanted: return "IconWanted";
         case Msg::SetEffects: return "SetEffects";
         case Msg::ObjectTexture: return "ObjectTexture";

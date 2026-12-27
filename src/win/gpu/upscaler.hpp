@@ -53,6 +53,8 @@ public:
         int backWidth = 0, backHeight = 0;
         bool on = false;  // generate around this frame: a world on screen with a known camera
     };
+    // 3.0.28-beta.3 (core/finer): the world at the output's own size instead of its mode's; true: its size changed
+    virtual bool setFine(bool) { return false; }
     // 0.62: the world drawn larger than the picture and only made smaller (supersampling with the interface at the
     // screen's pixels): no motion, no jitter, no evaluate - the renderer shrinks the world into the picture itself.
     virtual bool passthrough() const { return false; }

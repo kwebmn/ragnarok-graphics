@@ -16,6 +16,7 @@
 #include "core/ai/texture_cache.hpp"
 #include "core/ai/vram.hpp"
 #include "core/layout.hpp"
+#include "core/put_up.hpp"
 #include "core/shader_cache.hpp"
 #include "core/sprite_exe.hpp"
 #include "core/webp_image.hpp"
@@ -61,6 +62,8 @@ double msBetween(int64_t from, int64_t to) {
     }();
     return double(to - from) / perMs;
 }
+
+double clockMs() { return msBetween(0, clockNow()); }
 
 // The pictures' times by what they are (loadTimes_)
 enum LoadKind { kLoadFrames, kLoadIcons, kLoadWorld, kLoadUi };
@@ -231,6 +234,7 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     minSide_ = std::min(s.minSize, s.maxSize);
     maxSide_ = std::max(s.minSize, s.maxSize);
     ahead_ = s.ahead;
+    quick_ = s.quick;
     generate_ = s.generate;
     seenDir_ = gameDir + "\\uaro-graphics\\seen";  // 2.3
     const std::string dir = gameDir + "\\uaro-graphics\\ai\\";
@@ -326,7 +330,9 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     decodeLockMade_ = true;
     SYSTEM_INFO system{};
     GetSystemInfo(&system);
-    const int workers = std::clamp(int(system.dwNumberOfProcessors) / 2, 1, 8);
+    const int processors = int(system.dwNumberOfProcessors);
+    int workers = std::clamp(processors / 2, 1, 8);
+    if (s.quick) workers = std::max(workers, std::min(processors - 4, 12));  // 3.0.28-beta.3: a town's 260 at once
     for (int i = 0; ioWake_ && i < workers; ++i)
         if (HANDLE h = CreateThread(nullptr, 0, decodeMain, this, 0, nullptr)) {
             SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL);  // the game first
@@ -1193,6 +1199,7 @@ bool AiTextures::finish(Job& job) {
     item->second.argb.clear();
     item->second.argb.shrink_to_fit();
     ++(job.loaded ? donePack_ : doneNetwork_);
+    if (!item->second.ui) watch_.ready(item->second.plainMap == mapSerial_, clockMs());  // 3.0.28-beta.3
     return true;
 }
 
@@ -1678,6 +1685,7 @@ void AiTextures::requestPacked(uint32_t id, const std::string& name, int width, 
     r.shown = shown;
     r.rank = cell.cell || cell.icon ? 0 : rank;  // 0.66: the characters' frames and the icons first
     r.cell = std::move(cell);
+    ++packReads_;
     request(std::move(r));
 }
 
@@ -1742,6 +1750,10 @@ void AiTextures::noteWorldUse(uint32_t id, ai::Kind kind) {
         urgent_.insert(id);
         LeaveCriticalSection(&ioLock_);
     }
+    if (item.state == Item::Waiting && item.plainMap != mapSerial_) {  // 3.0.28-beta.3
+        item.plainMap = mapSerial_;
+        watch_.plain(clockMs());
+    }
     // The maps a texture of the kinds on is seen on, once a map each - into the pack's index (0.48).
     if (item.mapSerial != mapSerial_ && (item.state == Item::Waiting || item.state == Item::Done)) {
         item.mapSerial = mapSerial_;
@@ -1770,6 +1782,7 @@ void AiTextures::setMap(const std::string& map) {
     writeSeen();  // 2.3: the map left
     map_ = map;
     ++mapSerial_;
+    watch_.map();
 }
 
 void AiTextures::writePick(uint32_t id, int x, int y) {
@@ -1981,6 +1994,7 @@ void AiTextures::takeLoaded() {
             reloaded(r);
             continue;
         }
+        packReads_ = std::max(packReads_ - 1, 0);
         if (r.cell.icon) {  // an icon: straight back to the driver, or the network after all (0.42: generating)
             Job j = std::move(r.cell);
             if (r.ok && r.width == j.width * scale_ && r.height == j.height * scale_ && m_.iconSink) {
@@ -2035,7 +2049,10 @@ void AiTextures::takeLoaded() {
         j.height = item.height;
         j.loaded = true;
         j.pixels = std::move(r.argb);
-        loaded_.push_back(std::move(j));
+        if (quick_ && item.plainMap == mapSerial_)  // 3.0.28-beta.3: in view and plain - before those not seen yet
+            loaded_.push_front(std::move(j));
+        else
+            loaded_.push_back(std::move(j));
     }
 }
 
@@ -2077,6 +2094,60 @@ void AiTextures::finishReadbacks() {
     }
 }
 
+void AiTextures::putIn(Job& j) {
+    if (j.cell) {
+        finishCell(j);
+    } else if (j.icon) {
+        finishIcon(j);
+    } else if (!finish(j)) {
+        const auto it = items_.find(j.id);
+        if (it != items_.end() && it->second.state == Item::Waiting) queue_.push_back(j.id);
+    }
+}
+
+bool AiTextures::pause() {
+    if (!coming() || m_.lost || job_) return false;  // (a network's picture half made: with the frames)
+    EnterCriticalSection(&ioLock_);
+    const bool in = !ioOut_.empty();
+    LeaveCriticalSection(&ioLock_);
+    if (!in && loaded_.empty()) return false;
+    const bool begun = m_.open;  // the game's own textures in the list: into the room it has left
+    if (!m_.begin()) return false;
+    m_.flushDraws();
+    computeBound_ = false;
+    if (in) takeLoaded();
+    const int64_t from = clockNow();
+    ai::putin::Now now;
+    now.pause = true;
+    now.mostMs = putup::kIdleMs;
+    now.kept = begun ? putup::kKept : 0;
+    size_t put = 0;
+    while (ready_ && !m_.lost && nextLoaded()) {
+        const Slot& slot = m_.slots[m_.slot];
+        now.room = slot.size - std::min(slot.used, slot.size);
+        now.ms = msBetween(from, clockNow());
+        const double size = double(job_->width) * double(job_->height) * scale_ * scale_;
+        if (!ai::putin::more(now, size)) {
+            loaded_.push_front(std::move(*job_));
+            job_.reset();
+            break;
+        }
+        now.texels += size;
+        putIn(*job_);
+        dropJob();
+        ++put;
+    }
+    if (!begun) m_.submit();
+    return put > 0;
+}
+
+bool AiTextures::nextLoaded() {
+    if (job_ || loaded_.empty()) return false;
+    job_ = std::make_unique<Job>(std::move(loaded_.front()));
+    loaded_.pop_front();
+    return true;
+}
+
 void AiTextures::work(bool foreground) {
     if (!ready_ || m_.lost || !m_.open) return;
     background_ = !foreground && generate_;
@@ -2090,7 +2161,13 @@ void AiTextures::work(bool foreground) {
     double spent = 0;
     // Finished pictures: their mips and copies are not free either - up to 4M texels a frame (a 512x512 texture
     // enlarged 4 times, or many sprite frames).
-    double finishing = 4.0 * 1024 * 1024;
+    double finishing = ai::putin::kAlways;
+    // 3.0.28-beta.3 (core/ai/put_in): the pack's by the time there is
+    if (m_.mapPictures) watch_.picture(clockMs());
+    ai::putin::Now now;
+    now.mostMs = quick_ ? std::min(m_.putMost, 30.0) : 0.0;
+    now.kept = putup::kKept;
+    const int64_t from = clockNow();
     const auto texels = [this](const Job& j) {
         return double(j.width) * double(j.height) * (j.loaded ? scale_ * scale_ : kNetScale * kNetScale);
     };
@@ -2098,16 +2175,13 @@ void AiTextures::work(bool foreground) {
         if (!job_ && !nextJob()) break;
         Job& j = *job_;
         if (j.loaded) {
-            if (finishing <= 0) break;
+            const Slot& slot = m_.slots[m_.slot];
+            now.room = slot.size - std::min(slot.used, slot.size);
+            now.ms = msBetween(from, clockNow());
+            if (!ai::putin::more(now, texels(j))) break;
+            now.texels += texels(j);
             finishing -= texels(j);
-            if (j.cell) {
-                finishCell(j);
-            } else if (j.icon) {
-                finishIcon(j);
-            } else if (!finish(j)) {
-                const auto it = items_.find(j.id);
-                if (it != items_.end() && it->second.state == Item::Waiting) queue_.push_back(j.id);
-            }
+            putIn(j);
             dropJob();
             continue;
         }
@@ -2164,6 +2238,14 @@ void AiTextures::work(bool foreground) {
         dropJob();
     }
     scheduled_[m_.slot % 2] = spent;
+    if (watch_.due(clockMs())) {
+        watch_.told();
+        if (watch_.before() + watch_.after())
+            LOG_INFO("AI textures: %s's sharp pictures - %u in before it was seen, %u after; %u drawn plain at first, "
+                     "the last of them sharp %.0f ms after its first picture (%zu decoders, [ai] quick %s)",
+                     map_.c_str(), watch_.before(), watch_.after(), watch_.seenPlain(), watch_.lastMs(),
+                     decoders_.size(), quick_ ? "on" : "off");
+    }
     logNow(false);
 }
 

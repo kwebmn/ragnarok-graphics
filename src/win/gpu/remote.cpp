@@ -294,6 +294,12 @@ void Remote::setWorldScale(double share) {
     m.send(Msg::SetWorldScale);
 }
 
+void Remote::setFiner(bool on) {
+    if (on == finer_) return;
+    finer_ = on;
+    send(Msg::SetFiner, {uint8_t(on ? 1 : 0)});
+}
+
 void Remote::setLight(uint8_t flags) {
     if (flags == light_) return;
     light_ = flags;

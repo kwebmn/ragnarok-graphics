@@ -171,6 +171,11 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             if (rd.ok()) renderer_.setWorldScale(share);
             break;
         }
+        case Msg::SetFiner: {  // 3.0.28-beta.3
+            const bool on = rd.u8() != 0;
+            if (rd.ok()) renderer_.setFiner(on);
+            break;
+        }
         case Msg::SetLight: {  // 2.5.20
             const uint8_t flags = rd.u8();
             if (rd.ok()) renderer_.setLight(flags);

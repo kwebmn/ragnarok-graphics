@@ -2807,6 +2807,23 @@ void Renderer::setWorldScale(double share) {
     if (!remix_) impl_->worldShare = share;  // 3.0.27-beta.72: the ground and the houses alone (small_world.cpp)
 }
 
+void Renderer::setFiner(bool on) {
+    if (remote_) return remote_->setFiner(on);
+    if (remix_ || d3d11_ || !impl_) return;
+    Impl& m = *impl_;
+    if (!m.upscaler || !m.upscaler->setFine(on) || !m.upscale || m.lost) return;
+    m.waitIdle();
+    m.upscale = m.createUpscaleTargets(m.width, m.height);
+    m.applyViewport();
+    if (m.upscale) {
+        LOG_INFO("%s: the world at %dx%d, shown at %dx%d%s", m.upscaler->name(), m.renderWidth, m.renderHeight, m.width,
+                 m.height, on ? " - the card has room for a finer picture" : "");
+    } else {
+        LOG_ERROR("%s cannot work at %dx%d: the world is drawn as before", m.upscaler->name(), m.width, m.height);
+        m.releaseUpscaleTargets();
+    }
+}
+
 void Renderer::setPresentSurface(HANDLE surface) {
     Impl& m = *impl_;
     if (m.presentSurface == surface) return;

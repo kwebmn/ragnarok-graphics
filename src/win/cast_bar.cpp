@@ -13,6 +13,7 @@
 #include "core/ui_style.hpp"
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
+#include "win/fine_clock.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
@@ -35,7 +36,6 @@ namespace cb = uagfx::castbar;
 constexpr uint32_t kOwnAccount = 0x771F7C, kWorld = 0xC4, kPlayer = 0x3C, kGauge = 0x220, kCastEnd = 0x22C;
 constexpr uint32_t kCastStart = 0x230, kGaugeClass = 0x696C18, kRect = 0x14, kShown = 0x38, kSkillNames = 0x74B9AC;
 constexpr int kMostSkill = 0x3FD;
-using TimeFn = DWORD(WINAPI*)();
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the cast drawn by uaUI
@@ -69,12 +69,7 @@ std::string readString(uint32_t at) {
 
 // The game's clock of the cast's times (its own winmm, already loaded; GetTickCount's near enough without it)
 DWORD gameTime() {
-    static TimeFn fn = [] {
-        const HMODULE winmm = GetModuleHandleA("winmm.dll");
-        return winmm ? reinterpret_cast<TimeFn>(reinterpret_cast<void*>(GetProcAddress(winmm, "timeGetTime")))
-                     : nullptr;
-    }();
-    return fn ? fn() : GetTickCount();
+    return fineclockwin::now();  // 3.0.28-beta.3: as the game reads it
 }
 
 // The skill's name in the game's table ("MG_FIREBOLT"); "" none - the table checked once by its first name

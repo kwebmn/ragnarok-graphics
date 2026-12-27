@@ -399,7 +399,9 @@ std::vector<Group> build() {
                          D("notify.report_answer")}));
     // --- «Швидкість і екран»
     out.push_back(group(Area::Speed, Text::PageQuality,
-                        {B("quality.super_light"), B("quality.render_scale"), D("quality.world_scale"),
+                        {B("quality.super_light"), B("quality.render_scale"),
+                         B("quality.finer"),  // 3.0.28-beta.3
+                         D("quality.world_scale"),
                          // «Змінене в грі діє на текстури, завантажені після зміни»
                          B("quality.sharpen"), X("quality.full_colour").next()}));
     out.push_back(group(Area::Speed, Text::PageSmoothing,
@@ -411,13 +413,15 @@ std::vector<Group> build() {
                          D("quality.dlss_width", "quality.dlss").need("quality.dlss"),
                          D("quality.dlss_height", "quality.dlss").need("quality.dlss")}));
     out.push_back(group(Area::Speed, Text::PageFrames,
-                        {B("frames.vsync"), B("frames.fps_limit"), B("frames.fps_counter"),
+                        {B("frames.vsync"), B("frames.fps_limit"),
+                         B("frames.by_screen").need("frames.fps_limit"),  // 3.0.28-beta.3
+                         B("frames.fps_counter"),
                          B("frames.battery_saver"), B("frames.keep_effects"),  // 3.0.23-beta.2
                          D("frames.battery_fps", "frames.battery_saver").need("frames.battery_saver"),
                          D("frames.save_power"), D("frames.keep_fps"), D("frames.light_skills"),
                          D("frames.keep_world", "frames.keep_fps").need("frames.keep_fps"),  // 3.0.28-beta.1
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
-                         D("frames.allow_tearing")}));
+                         D("frames.allow_tearing"), D("frames.fine_clock")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
                         {B("display.high_resolution"), B("display.hdr"),
                          D("display.hdr_highlights", "display.hdr").need("display.hdr"),  // 3.0.26-beta.20
@@ -462,7 +466,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::Textures, Text::AiTabModels, aiModels()));
     out.push_back(group(Area::Textures, Text::CatAiWork,
                         {D("ai.scale"), D("ai.denoise"), D("ai.budget"), D("ai.min_size"), D("ai.max_size"),
-                         D("ai.compress"), D("ai.ahead")}));
+                         D("ai.compress"), D("ai.ahead"), D("ai.quick")}));
     // --- «Діагностика»
     out.push_back(group(Area::Diagnostics, Text::PageDiagnostics,
                         {diag("debug.log"), diag("debug.profile"), diag("debug.xray"), diag("debug.seams_view"),
@@ -796,6 +800,10 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
         (shown.dlss != "off" || shown.taa || shown.msaa > 1))
         parts.push_back(tr(l, Text::WhyWorldScale));
     if (r.key == "frames.keep_world" && shown.keepEffects) parts.push_back(tr(l, Text::WhyKeepWorld));
+    // 3.0.28-beta.3 (core/finer): at the picture's most already, or the frames kept by lowering
+    if (r.key == "quality.finer" && (shown.dlss == "dlaa" || (shown.dlss == "off" && shown.renderScale >= 200)))
+        parts.push_back(tr(l, Text::WhyFinerMost));
+    if (r.key == "quality.finer" && shown.superLight) parts.push_back(tr(l, Text::WhyFinerLight));
     if (r.key == "view3d.near_maps" && shown.superLight && !shown.nearMapsLight)
         parts.push_back(tr(l, Text::WhyNearMapsLight));  // 3.0.27-beta.95 (F175)
     if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69

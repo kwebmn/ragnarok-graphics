@@ -65,6 +65,7 @@
 #include "win/crisp/crisp.hpp"
 #include "win/dpi.hpp"
 #include "win/effect_hook.hpp"
+#include "win/fine_clock.hpp"
 #include "win/ftol_patch.hpp"
 #include "core/safe_mode.hpp"
 #include "win/hit_hook.hpp"
@@ -594,6 +595,7 @@ bool Context::open(std::string& error) {
     installWindowsDraw();              // 3.0.11-beta.53: the replaced windows hidden before the game draws them
     installLoadPictures();             // 3.0.27-beta.75: a map's loading picture ten times a second at most
     loadingahead::install();           // 3.0.27-beta.78: and it unpacked ahead, while the map before is played
+    fineclockwin::install();           // 3.0.28-beta.3: the game's clock by the millisecond
     installSkillSaves();               // 3.0.27-beta.76: from map to map only the changed skill levels written
     installWindowGuard();              // 3.0.11-beta.194 (R-ZS5B2D): Enter through a freed window's name
     buffcolumn::installBuffIcons();    // 3.0.11-beta.35: the game's status icons hidden for the buffs' column
@@ -1294,6 +1296,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     keepCameraFree(ui.cameraIndoor);  // 3.0.4-beta.5: building maps' camera as outdoors
     limitZoom(ui.cameraZoomLimit);     // 3.0.4-beta.17: no further out than the character is drawn
     tiltCamera(ui.cameraTilt);  // 3.0.13-beta.5: [camera] tilt
+    fineclockwin::set(config.fineClock);  // 3.0.28-beta.3
     smoothcamwin::set(ui.cameraSmooth);  // 3.0.27-beta.11 (RO Classic+ idea 19): the camera's glide
     quickTeleport(ui.quickTeleport);  // 3.0.13-beta.7: [interface] quick_teleport
     if (effects().crowdEffects) {  // 3.0.13-beta.20: whose skill effects stay whole
@@ -1410,7 +1413,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     if (!taaWanted) renderer->setTaa(false);
     const int renderScale = big                         ? 200
                             : dlss || uiNative || taa ? 100
-                                                      : std::min(config.renderScale, light_.renderScaleMax);
+                                                      : std::min(finer::scaleAt(config.renderScale, finer_.level),
+                                                                 light_.renderScaleMax);
+    renderer->setFiner(dlss && enhanced_ && finer_.level > 0);  // 3.0.28-beta.3 (core/finer)
     if (dlss && config.renderScale > 100 && !renderScaleNoted_) {
         renderScaleNoted_ = true;
         LOG_INFO("render_scale %d%% is not used with DLSS: it draws the world at its own size", config.renderScale);
@@ -2010,7 +2015,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // 0.85, [frames] save_power: in the background (another window in front) 15 frames a second, with no map shown
     // (the login, the character select) 60 (light::savePowerFps; 30 before 3.0.11-beta.188); minimised - the minimised
     // branch above (light::minimisedFps, 3.0.26-beta.21).
-    o.fpsLimit = light::fpsLimit(config.fpsLimit, light_);  // 2.5.20: the battery's
+    // 2.5.20: the battery's; 3.0.28-beta.3: the monitor's while the card has room (core/screen_rate)
+    o.fpsLimit = light::fpsLimit(screenrate::limit(config.fpsLimit, screenHz_, config.vsync, screenRate_), light_);
     o.pacerSleeps = light_.pacerSleeps;
     const int idle = light::savePowerFps(foreground, !map_.empty());
     if (config.savePower && idle && (o.fpsLimit <= 0 || o.fpsLimit > idle)) o.fpsLimit = idle;
@@ -2387,6 +2393,8 @@ void Context::keepFrameRate(const Config& config, HWND window) {
     }
     GpuTiming gpu;  // 2.2.2: the card's own work - a game slow for the processor's part keeps its effects
     const double gpuMs = renderer && renderer->gpuTiming(gpu) ? gpu.gpuMs : -1.0;
+    if (windowOnMap && !test_.running()) useIdleCard(config, fps, gpuMs, now);  // 3.0.28-beta.3
+    if (finer_.level > 0) return;  // the idle time is spent on the picture: it goes back before anything is lowered
     if (windowOnMap) {
         judgeCard(config, fps, gpuMs);
         noteFirstGame(config, fps);  // 3.0.11-beta.61
@@ -2513,6 +2521,45 @@ void Context::lowerWorld(const Config& config, double fps, int aim, double gpuMs
     sayOnScreen(wideOf(settings::fmt(settings::tr(language(), settings::Text::KeepFpsWorldNote),
                                      {std::to_string(drawn()), std::to_string(int(fps + 0.5)),
                                       std::to_string(aim)})));
+}
+
+// 3.0.28-beta.3 (the look at the top view 27.12: strong cards idle for most of each frame): more frames first ([frames]
+// by_screen), then a finer picture ([quality] finer) - each only with room for it, each back when it was too much
+void Context::useIdleCard(const Config& config, double fps, double gpuMs, uint64_t now) {
+    SYSTEM_POWER_STATUS power{};
+    const bool battery = GetSystemPowerStatus(&power) && power.ACLineStatus == 0;
+    const bool lowered = !keepOff_.empty() || keepMsaa_.to > 0 || keepWorld_.to > 0;  // for the frames already
+    const bool dlss = renderer && renderer->upscales() && config.dlss != "off" && !light_.noUpscaler;
+    finer::Window f;
+    f.on = config.finer && !battery && !lowered && !config.superLight && config.frameGeneration < 2 &&
+           (dlss || (config.highResolution && !config.uiNative && !config.taa && !(renderer && renderer->remix())));
+    f.most = finer::steps(dlss, config.dlss == "dlaa", config.renderScale);
+    f.grows = finer::growth(dlss, config.renderScale);
+    f.seen = fps;
+    f.gpuMs = gpuMs;
+    f.nowMs = now;
+    screenrate::Window w;
+    w.on = config.framesByScreen && !lowered;
+    w.fpsLimit = config.fpsLimit;
+    w.hz = screenHz_;
+    w.fps = fps;
+    w.gpuMs = gpuMs;
+    w.battery = battery;
+    w.nowMs = now;
+    // the finer picture was there first and leaves no room for the monitor's frames: they go before it
+    const int rate = screenrate::judge(screenRate_, w);
+    const int held = screenrate::limit(config.fpsLimit, screenHz_, false, screenRate_);
+    if (rate)
+        LOG_INFO("frames by the monitor: %s - %d a second (it shows %d, the card %.1f ms a frame, %.0f fps seen)",
+                 rate > 0 ? "room for them" : "back", held, screenHz_, gpuMs, fps);
+    f.fps = held > 0 ? held : std::max(60, screenHz_);
+    if (rate) return;  // the next window tells of the new rate
+    if (const int step = finer::judge(finer_, f))
+        LOG_INFO("finer picture: %s - %s (the card %.1f ms a frame of %.1f, %.0f fps)", step > 0 ? "on" : "back",
+                 dlss       ? (finer_.level ? "DLSS draws the world at its full size" : "DLSS as set")
+                 : finer_.level ? "drawn at 200 %"
+                                : "drawn as set",
+                 gpuMs, 1000.0 / f.fps, fps);
 }
 
 void Context::judgeCard(const Config& config, double fps, double gpuMs) {

@@ -8,7 +8,9 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/finer.hpp"
 #include "core/frame_stats.hpp"
+#include "core/screen_rate.hpp"
 #include "core/card_speed.hpp"
 #include "core/check_probe.hpp"
 #include "core/check_tour.hpp"
@@ -339,6 +341,7 @@ private:
     // 0.76: [frames] keep_fps - the frames counted since keepSince_, slow windows in a row, the effects turned off for
     // this game; the effects' costs written for the settings app every half minute
     void keepFrameRate(const Config& config, HWND window);
+    void useIdleCard(const Config& config, double fps, double gpuMs, uint64_t now);  // 3.0.28-beta.3
     void watchNewMapTyping();  // 3.0.18-beta.186
     // 3.0.20-beta.80 (the owner: «засветление стен»): the factors uaRO.exe draws its ground with this moment
     // (0x7710E4, E8, EC - FUN_004E5E20) into camera::setGroundFactors, for the own ground's walls; 1 when not read
@@ -364,6 +367,8 @@ private:
     uint64_t view3dSince_ = 0;
     bool view3dProfiled_ = false;
     bool view3dProfiling();
+    screenrate::State screenRate_;  // 3.0.28-beta.3: [frames] by_screen
+    finer::State finer_;            // likewise [quality] finer
     int screenHz_ = 0;     // 3.0.19-beta.25: the game window's screen's refresh (keepFrameRate's windows), 0 unknown
     int keepAim(const Config& config) const;  // core effect_costs::keepTarget with it
     std::set<std::string> keepOff_;

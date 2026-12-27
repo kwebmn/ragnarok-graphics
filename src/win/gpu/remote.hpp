@@ -41,6 +41,7 @@ public:
     }
     void setUiSharp(bool sharp);
     void setWorldScale(double share);  // 2.5.16: sent when it changes
+    void setFiner(bool on);            // 3.0.28-beta.3: likewise
     void setLight(uint8_t flags);      // 2.5.20: sent when they change
     void setProfile(bool on);          // 3.0.5-beta.2: [debug] profile, sent when it changes
     void profileCut(const std::string& tag, bool byCuts);  // 3.0.5-beta.6: the graphics test's window ends
@@ -100,6 +101,7 @@ private:
     std::string adapter_;
     uint32_t nextTexture_ = 0;
     double worldScale_ = 1.0;  // 2.5.16: the last sent
+    bool finer_ = false;       // 3.0.28-beta.3: likewise
     uint8_t light_ = 0;        // 2.5.20: the last sent
     bool profile_ = false;     // 3.0.5-beta.2: the last sent
     uint32_t presentsSent_ = 0;

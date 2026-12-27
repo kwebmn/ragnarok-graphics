@@ -305,8 +305,18 @@ bool Dlss::attach(ID3D12Device* device, std::string& error) {
     return true;
 }
 
+bool Dlss::setFine(bool on) {
+    if (!mode_ || on == fine_) return false;
+    if (on) setMode_ = mode_;
+    if (setMode_ == uint32_t(sl::DLSSMode::eDLAA)) return false;
+    fine_ = on;
+    mode_ = on ? uint32_t(sl::DLSSMode::eDLAA) : setMode_;
+    optionsW_ = optionsH_ = 0;  // the options set again for the mode
+    return true;
+}
+
 bool Dlss::renderSize(int outW, int outH, int& renderW, int& renderH) {
-    if (own_) return ownSize(outW, outH, renderW, renderH);
+    if (own_ && !fine_) return ownSize(outW, outH, renderW, renderH);
     sl::DLSSOptions o;
     o.mode = sl::DLSSMode(mode_);
     o.outputWidth = uint32_t(outW);
