@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.27-beta.89 — what's new · 2026-12-27
+
+- Hints for newcomers: when a Novice below level 10 enters the game, it asks once whether you have played before. A newcomer keeps a card «What next» under the minimap, one step at a time: enter the castle, beat a monster, put on your gear, spend the points, raise «Basic Skill», reach job level 10 and choose who to play.
+- «Show the way» draws footprints on the ground and a line on the minimap, the other buttons open the right window; the steps count themselves. After the first job the card tells where to gain levels and then goes away.
+- The first job is chosen in one window: six figures with your own hair, what each can do and the town of its guild.
+- No need for hints - «Hide» on the card, or Alt+O → «Interface» → «Main» → «What next» for newcomers.
+
 # uaRO Graphics 3.0.27-beta.88 — what's new · 2026-12-27
 
 - The controller's A now really presses what the gold frame stands on in «Settings», the shops, the friends and the other windows walked by the D-pad: the last beta cured that for the mouse alone, and A still pressed what lay under the resting mouse pointer.
