@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.99 — what's new · 2026-12-27
+
+- Super-light mode, 3D view: the land past the map's edge is seen farther and bends gently to the horizon; no wedge of the sea's bed lies in the sea by the seaside towns.
+
 # uaRO Graphics 3.0.27-beta.98 — what's new · 2026-12-27
 
 - Super-light mode, 3D view: by the seaside towns there is sea past the map's edge again, not land.
