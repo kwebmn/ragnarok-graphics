@@ -8,6 +8,73 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.86 (F208): a new level's button beside the block's small views, in place of the game's «UP»
+        // windows 0x15 and 0x31
+        {"level_marks_27b86", "3.0.27-beta.86", "interface.level_marks",
+         {"A new level is marked beside the character block",
+          "Новий рівень позначено біля блока персонажа",
+          "Новый уровень отмечен у блока персонажа"},
+         {"Fold the character block (Alt+V) and gain a level: a small golden button with the free points should come "
+          "up beside it, and there should be no blue «UP» picture of the game in the bottom corner. A click on the "
+          "button opens «Status» or «Skills», and it goes away; Alt+A and Alt+S take it away as well. A problem - "
+          "when the button stays or opens nothing.",
+          "Згорніть блок персонажа (Alt+V) і отримайте рівень: поруч має з'явитися невелика золота кнопка з вільними "
+          "очками, а синьої картинки гри «UP» у нижньому кутку бути не повинно. Клік по кнопці відкриває "
+          "«Характеристики» або «Навички», і вона зникає; Alt+A та Alt+S теж її прибирають. Проблема — коли кнопка "
+          "лишається або нічого не відкриває.",
+          "Сверните блок персонажа (Alt+V) и получите уровень: рядом должна появиться небольшая золотая кнопка со "
+          "свободными очками, а синей картинки игры «UP» в нижнем углу быть не должно. Щелчок по кнопке открывает "
+          "«Характеристики» или «Навыки», и она исчезает; Alt+A и Alt+S тоже её убирают. Проблема — когда кнопка "
+          "остаётся или ничего не открывает."}},
+        // 3.0.27-beta.86 (F211): the panels one arranges took a press from any window over them but six
+        {"windows_over_panels_27b86", "3.0.27-beta.86", "",
+         {"The window moves, not the panel under it",
+          "Рухається вікно, а не панель під ним",
+          "Двигается окно, а не панель под ним"},
+         {"Put a window over the chat, the minimap or the skill bar and drag it by its title; pull a whisper window "
+          "that lies over the chat by its corner. The window should move or change its size, and the panel under it "
+          "stay where it is. The panels themselves are still dragged as before. A problem - when a panel goes along "
+          "with the window.",
+          "Поставте вікно над чатом, мінікартою чи панеллю навичок і перетягніть його за заголовок; вікно шепоту над "
+          "чатом потягніть за кут. Має рухатися чи змінювати розмір вікно, а панель під ним — лишатися на місці. Самі "
+          "панелі перетягуються, як і раніше. Проблема — коли панель їде разом із вікном.",
+          "Поставьте окно над чатом, миникартой или панелью навыков и перетащите его за заголовок; окно шёпота над "
+          "чатом потяните за угол. Двигаться или менять размер должно окно, а панель под ним — оставаться на месте. "
+          "Сами панели перетаскиваются, как раньше. Проблема — когда панель едет вместе с окном."}},
+        // 3.0.27-beta.86 (F209): the walk by one, not by the two columns of an older list; the list and a long page
+        // follow it
+        {"npc_walk_27b86", "3.0.27-beta.86", "interface.npc_talk",
+         {"An NPC's answers one press at a time",
+          "Відповіді NPC — по одній за натискання",
+          "Ответы NPC — по одному за нажатие"},
+         {"Talk to an NPC with a long list of answers - for example, the guide in Prontera (154, 187) - by the arrows "
+          "or a controller's D-pad: each press should move by one answer, and the list should scroll after it. PgUp "
+          "and PgDn jump by eight, and a page longer than the window is turned by the same keys. A problem - when an "
+          "answer is skipped or the chosen one is out of sight.",
+          "Поговоріть з NPC, у якого довгий список відповідей, — наприклад, з гідом у Пронтері (154, 187) — стрілками "
+          "або хрестовиною геймпада: кожне натискання має зсувати вибір на одну відповідь, а список — прокручуватися "
+          "за ним. PgUp і PgDn перестрибують через вісім, і ними ж гортається сторінка, довша за вікно. Проблема — "
+          "коли відповідь пропущено або вибраної не видно.",
+          "Поговорите с NPC, у которого длинный список ответов, — например, с гидом в Пронтере (154, 187) — стрелками "
+          "или крестовиной геймпада: каждое нажатие должно сдвигать выбор на один ответ, а список — прокручиваться за "
+          "ним. PgUp и PgDn перепрыгивают через восемь, и ими же листается страница длиннее окна. Проблема — когда "
+          "ответ пропущен или выбранного не видно."}},
+        // 3.0.27-beta.86 (F209, F212): the windows' walk - the rows out of sight, the ring kept by the thing itself,
+        // the shops' rows framed again
+        {"windows_walk_27b86", "3.0.27-beta.86", "pad.enabled",
+         {"The windows by a gamepad or the arrows",
+          "Вікна геймпадом або стрілками",
+          "Окна геймпадом или стрелками"},
+         {"Go through a window by the arrows or a controller's D-pad: a merchant's shop, the friends, «Settings» "
+          "(Alt+O). The chosen row should have a gold frame, and the list should scroll after it; in «Settings» the "
+          "frame stays in its place after a switch is pressed. A problem - when the frame is lost or stands outside "
+          "the list.",
+          "Пройдіться вікном стрілками або хрестовиною геймпада: лавка торговця, друзі, «Налаштування» (Alt+O). "
+          "Вибраний рядок має бути в золотій рамці, а список — прокручуватися за ним; у «Налаштуваннях» рамка "
+          "лишається на місці після натискання перемикача. Проблема — коли рамка зникає або стоїть поза списком.",
+          "Пройдитесь по окну стрелками или крестовиной геймпада: лавка торговца, друзья, «Настройки» (Alt+O). "
+          "Выбранная строка должна быть в золотой рамке, а список — прокручиваться за ней; в «Настройках» рамка "
+          "остаётся на месте после нажатия переключателя. Проблема — когда рамка исчезает или стоит вне списка."}},
         // 3.0.27-beta.85 (F204, F205): the whole talk of a whisper's window, read back by the wheel, in colours made
         // for our ground - before, its last eight rows in those of the game's white window
         {"whisper_talk_27b85", "3.0.27-beta.85", "interface.whispers",
