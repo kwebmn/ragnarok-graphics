@@ -174,6 +174,10 @@ inline float mostDepthOf(bool wide, float sight) { return wide ? sight + kPastSi
 // side past its edge, from its farthest place), no further than its outskirts (outskirts::kRing cells past its edge)
 // nor kMostDepth; 0 for no size
 float loneReach(int width, int height, float zoom);
+// 3.0.27-beta.99 (izlude in super-light, the neighbours off: a wedge of the sea's bed in its sea): how far past its
+// middle a near ring of no neighbours reaches - with half its longer side the world's end lay by the sight, the bend's
+// horizon 6 units past where it begins, and the sea's tiles (outskirts::kSeaTile) sank under their bed by it
+float aloneReach(int width, int height, float zoom);
 
 // A vertex of the own ground at its place in the map's file (the axes make it the world's) as the game would put it on
 // the screen - its colours and texture coordinates left; false behind the near plane

@@ -3001,9 +3001,9 @@ void MapWorld::loop() {
                             nearring::appendMesh(ringMesh, own->outskirts, {});
                             own->outskirts = std::move(ringMesh);
                             own->nearRing = true;
-                            // 3.0.27-beta.96: with none of them as far as our own ground goes
+                            // 3.0.27-beta.99: with none of them as far all the same (the bend, own_ground::aloneReach)
                             if (nearMaps.empty())
-                                own->nearReach = float(std::max(full.width, full.height)) * full.zoom * 0.5f;
+                                own->nearReach = own_ground::aloneReach(full.width, full.height, full.zoom);
                             for (const NearMap& nm : nearMaps) {
                                 float ox = 0, oz = 0;
                                 nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, ox, oz);
