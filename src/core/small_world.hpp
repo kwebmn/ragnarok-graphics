@@ -9,10 +9,25 @@ namespace uagfx::smallworld {
 // before the first character. The characters, the monsters, the effects and the interface go over them at the
 // picture's own pixels (small_lift_ps, win/gpu/small_world.cpp).
 
-// The share of the picture's size the world is drawn at: with Direct3D 11 by [quality] world_scale and the light modes,
-// with Direct3D 12 by the super-light mode alone (the slider and the battery saver's 75 % are the other's, as their
-// hints say)
-double shareOf(int worldScale, const light::Overrides& o, bool direct3D11);
+// 3.0.28-beta.1 (the look at the top view 27.12; an Intel UHD 605 at 1920x1080 held 30 frames a second with every
+// effect off already, its card 31 ms a frame): keep_fps's last step, when there is no effect left to turn off - the
+// world drawn at 75 %, then at 50 % for the rest of the game ([frames] keep_world). Holds while the slider stays where
+// it was lowered from; a step that made the card's frame on the same map no shorter is taken back, for good this game
+struct Cap {
+    int from = 0;           // [quality] world_scale it was lowered from; 0: no cap
+    int to = 0;             // the per cents drawn under it
+    double beforeMs = -1;   // the card's frame before the step, below 0: not known (or another map since)
+    bool refused = false;   // no use on this card
+};
+enum class Step { None, Lower, Back };
+int drawnScale(int worldScale, const Cap& cap);  // the per cents: the slider's, or the cap's
+// The card still slow with no effect left. `drawn` the per cents drawn now, all the modes counted; `can`: nothing else
+// sizes the world (wanted); `gpuMs` below 0: not measured
+Step lower(int worldScale, int drawn, bool can, double gpuMs, Cap& cap);
+
+// The share of the picture's size the world is drawn at: the slider's (or the cap's) and the light modes', the least.
+// 3.0.28-beta.1: with Direct3D 12 as well - it was the super-light mode's alone there
+double shareOf(int worldScale, const light::Overrides& o);
 
 // Is it drawn smaller: not under DLSS or TAA (their world has a size of its own), nor with several samples a pixel, and
 // for a whole pixel less at least

@@ -1172,6 +1172,10 @@ private:
     ID3D11PixelShader* splashPs_ = nullptr;
     // 2.5.4: the living ground, the grass
     ID3D11PixelShader* groundLifePs_ = nullptr;
+    ID3D11PixelShader* snowLightPs_[3] = {};  // 3.0.28-beta.1 (core/snow_light): as Direct3D 12's snowLight
+    Target snowLight_[3];
+    bool snowLightFailed_ = false;
+    bool ensureSnowLight();
     ID3D11PixelShader* grassPs_ = nullptr;
     ID3D11PixelShader* grassMaskPs_ = nullptr;  // 3.0.5-beta.12: where a blade's root can stand (grass_mask_ps)
     Target grassMask_;

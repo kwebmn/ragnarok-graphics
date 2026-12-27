@@ -1807,8 +1807,9 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("hudedit", nowMs());
     // 2.5.16: [quality] world_scale - Direct3D 11 draws the world smaller and makes it larger before the interface;
     // Pause draws it whole (the game's own picture to compare with). 3.0.27-beta.72: Direct3D 12 the map's ground and
-    // houses in super-light (core/small_world)
-    renderer->setWorldScale(enhanced_ ? smallworld::shareOf(config.worldScale, light_, renderer->d3d11()) : 1.0);
+    // houses (core/small_world); 3.0.28-beta.1: by the slider and keep_fps's last step too
+    renderer->setWorldScale(
+        enhanced_ ? smallworld::shareOf(smallworld::drawnScale(config.worldScale, keepWorld_), light_) : 1.0);
     renderer->setLight(enhanced_ ? light_.flags : uint8_t(0));  // 2.5.20: Pause shows the game's own picture
     // 3.0.5-beta.2: [debug] profile - the frame's spans too (frame_profile); 3.0.5-beta.6: on while the test runs
     renderer->setProfile(config.profile || test_.running());
@@ -2351,6 +2352,7 @@ void Context::keepFrameRate(const Config& config, HWND window) {
         keepMsaa_ = {};    // 3.0.24-beta.38: and MSAA as set
         keepSlow_ = 0;
     }
+    if (config.keepFps <= 0 || config.keepEffects || !config.keepWorld) keepWorld_ = {};  // 3.0.28-beta.1
     // 3.0.5-beta.6: nor one of «Тест графіки» - its sets change every 15 s, and it turns nothing off
     if (!enhanced_ || !window || (GetForegroundWindow() != window && !drivenOverMcp()) || IsIconic(window) ||
         test_.running()) {
@@ -2430,7 +2432,10 @@ void Context::keepFrameRate(const Config& config, HWND window) {
     // cannot make that up (R-UQKHFX)
     const double overMs = gpuMs >= 0.0 ? gpuMs - 0.85 * 1000.0 / double(aim) : -1.0;
     const std::string key = effect_costs::pickToDrop(fx, measured ? costs : effect_costs::Costs{}, passed, overMs);
-    if (key.empty()) return;
+    if (key.empty()) {  // 3.0.28-beta.1: no effect left - the world smaller (core/small_world)
+        lowerWorld(config, fps, aim, gpuMs);
+        return;
+    }
     const double othersMs = key == "grass" && measured ? effect_costs::othersCost(fx, costs, passed) : 0.0;
     keepOff_.insert(key);
     effectsMade_ = false;  // 3.0.4-beta.35: the thinned grass is in the effects made
@@ -2484,6 +2489,32 @@ card_speed::Judge& Context::judge() const {
 // 3.0.4-beta.35 (the user: «у людей отключается трава на слабых видеокартах»): a window on a map for the card's judge
 // (core/card_speed.hpp) - the automatic set alone has a card's level to move; its verdict written for the next games
 // and the settings app (uaro-graphics\card-level.txt). 3.0.11-beta.58 (the autopilot): every card, the whole ladder
+// 3.0.28-beta.1: keep_fps with no effect left to turn off - the world at 75 %, then 50 % ([frames] keep_world)
+void Context::lowerWorld(const Config& config, double fps, int aim, double gpuMs) {
+    if (!config.keepWorld || !renderer || renderer->remix()) return;
+    const bool can = renderer->d3d11() || (!scaledUpscale_ && scaledSamples_ <= 1);
+    if (keepWorldMap_ != map_) keepWorld_.beforeMs = -1;  // another map's frame says nothing of the step
+    const auto drawn = [&] {
+        return int(smallworld::shareOf(smallworld::drawnScale(config.worldScale, keepWorld_), light_) * 100.0 + 0.5);
+    };
+    const int was = drawn();
+    const smallworld::Step step = smallworld::lower(config.worldScale, was, can, gpuMs, keepWorld_);
+    if (step == smallworld::Step::None) return;
+    keepWorldMap_ = map_;
+    char card[48] = "";
+    if (gpuMs >= 0) std::snprintf(card, sizeof card, ", the card %.1f ms a frame", gpuMs);
+    if (step == smallworld::Step::Back) {
+        LOG_INFO("keep_fps: %.0f fps, under %d%s - the smaller world made nothing faster: %d %% -> %d %% again", fps,
+                 aim, card, was, drawn());
+        return;
+    }
+    LOG_INFO("keep_fps: %.0f fps, under %d%s - no effect left, the world %d %% -> %d %% for this game", fps, aim, card,
+             was, drawn());
+    sayOnScreen(wideOf(settings::fmt(settings::tr(language(), settings::Text::KeepFpsWorldNote),
+                                     {std::to_string(drawn()), std::to_string(int(fps + 0.5)),
+                                      std::to_string(aim)})));
+}
+
 void Context::judgeCard(const Config& config, double fps, double gpuMs) {
     // 3.0.23-beta.2: [frames] keep_effects - «Авто» keeps its set (judged no more while it is on)
     if (config.effects.preset != EffectPreset::Auto || config.keepEffects) return;

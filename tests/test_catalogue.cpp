@@ -364,9 +364,15 @@ TEST(catalogue_a_row_says_why_a_change_does_not_show) {
               .find("супер-легкому") != std::string::npos);
     CHECK_EQ(why("view3d.near_maps_light", parseConfig("[quality]\nsuper_light = 1\n"), found), std::string());
     CHECK(why("view3d.near_maps_light", on, found).find("Супер-легкий режим") != std::string::npos);
-    // «Роздільність світу» is Direct3D 11's
-    CHECK_EQ(why("quality.world_scale", on, top), std::string("Працює лише на Direct3D 11"));
-    CHECK_EQ(why("quality.world_scale", on, top, Lang::Ru), std::string("Работает только на Direct3D 11"));
+    // 3.0.28-beta.1: «Роздільність світу» on both, but where the world has a size of its own
+    const Config plain = parseConfig("[quality]\nmsaa = 0\ndlss = off\n");
+    CHECK_EQ(why("quality.world_scale", plain, top), std::string());
+    CHECK_EQ(why("quality.world_scale", parseConfig("[quality]\nmsaa = 4\ndlss = off\n"), top),
+             std::string("Не діє з DLSS, TAA або MSAA: спершу вимкніть їх"));
+    CHECK_EQ(why("quality.world_scale", parseConfig("[quality]\nmsaa = 0\ndlss = quality\n"), top, Lang::Ru),
+             std::string("Не действует с DLSS, TAA или MSAA: сначала выключите их"));
+    CHECK(why("frames.keep_world", parseConfig("[frames]\nkeep_fps = 60\nkeep_effects = 1\n"), top)
+              .find("Не вимикати ефекти") != std::string::npos);
     catalogue::Now eleven = top;
     eleven.direct3d12 = false;
     CHECK_EQ(why("quality.world_scale", on, eleven), std::string());

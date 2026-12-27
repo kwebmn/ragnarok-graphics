@@ -1334,6 +1334,7 @@ enum class Text : uint16_t {
     QuestsFind, QuestsFindNone,  // 3.0.27-beta.93
     View3dNearMapsLight, View3dNearMapsLightHint, WhyNearMapsLight, DlssWait, DlssWaitHint,  // 3.0.27-beta.95
     View3dEdgeLand, View3dEdgeLandHint,  // 3.0.27-beta.96
+    FramesKeepWorld, FramesKeepWorldHint, WhyWorldScale, WhyKeepWorld, KeepFpsWorldNote,  // 3.0.28-beta.1
     Count
 };
 

@@ -4574,17 +4574,6 @@ float winterCover(float2 xz, float amount, float shift) {
     float edge = 1.0 - saturate(amount * 1.45);
     return smoothstep(edge - 0.1, edge + 0.1, drift + shift);
 }
-// 3.0.25-beta.15: the mean brightness of six of the picture's pixels on a ring of `reach` round `wp` (`turn` its
-// first one's angle) - ground_life_ps's snow's light against what is round it
-float ringLuma(int2 wp, int2 m, float reach, float turn) {
-    float sum = 0.0;
-    [unroll] for (int k = 0; k < 6; ++k) {
-        float ang = float(k) * 1.047198 + turn;
-        int2 at = clamp(wp + int2(float2(cos(ang), sin(ang)) * reach), int2(0, 0), m);
-        sum += dot(sceneColor.Load(int3(at, 0)).rgb, float3(0.299, 0.587, 0.114));
-    }
-    return sum / 6.0;
-}
 // 3.0.25-beta.39: the wind's ripples' phase at `xz` - one a ridge, the ridges across the wind's way `wd` (crests along
 // its side) 12 units (some two cells and a half) apart, winding along their length as the approved mock-up's, the
 // next ones alike
@@ -4747,6 +4736,51 @@ float2 standOf(float y, float byCells, bool inside, float drawn) {
 
 // an octave of the snow's ragged edge on a slope: waves 1 / `often` units long, down the slope too; none where a pixel
 // spans half of one
+// 3.0.28-beta.1 (core/snow_light): the picture's light for the winter's snow in two small pictures, so that each pixel
+// of the snow reads it once. The first, a quarter of the size: x the brighter of each pair across the place (a stone's
+// joints, a tile's grain swept over as the snow lies over them), y the plain mean
+float4 snow_light_down_ps(PresentOut i) : SV_Target {
+    const float3 lw = float3(0.299, 0.587, 0.114);
+    float2 c = i.pos.xy * 4.0, t = 1.0 / uiPixels.xy;
+    float reach = 4.0 * max(scale, 1.0), soft = 0.0, mean = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k) {
+        float2 across = float2(cos(float(k) * 0.785398), sin(float(k) * 0.785398)) * reach;
+        soft += max(dot(sceneColor.SampleLevel(samp0, (c + across) * t, 0).rgb, lw),
+                    dot(sceneColor.SampleLevel(samp0, (c - across) * t, 0).rgb, lw));
+        float2 corner = float2((k & 1) != 0 ? 1.0 : -1.0, (k & 2) != 0 ? 1.0 : -1.0);
+        mean += dot(sceneColor.SampleLevel(samp0, (c + corner) * t, 0).rgb, lw);
+    }
+    return float4(soft * 0.25, mean * 0.25, 0.0, 1.0);
+}
+// The second, an eighth of that: the mean over a disc a fifth of the picture's height round the place (was three rings)
+float4 snow_light_wide_ps(PresentOut i) : SV_Target {
+    float2 c = i.pos.xy * 8.0, t = 1.0 / uiPixels.zw;
+    float reach = 0.05 * uiPixels.y, sum = 0.0;
+    [unroll] for (int k = 0; k < 16; ++k) {
+        float ang = float(k) * 2.399963;
+        float2 at = c + float2(cos(ang), sin(ang)) * (sqrt((float(k) + 0.5) / 16.0) * reach);
+        sum += tex0.SampleLevel(samp0, at * t, 0).y;
+    }
+    return float4(sum / 16.0, 0.0, 0.0, 1.0);
+}
+// Both in one, a quarter of the size: x the light at the place spread evenly, y the light round it
+float4 snow_light_ps(PresentOut i) : SV_Target {
+    float2 t = 1.0 / uiPixels.zw;
+    float reach = max(scale, 1.0), at = 0.0, round4 = 0.0;
+    [unroll] for (int k = 0; k < 9; ++k) {
+        int2 o = int2(k % 3, k / 3) - 1;
+        float weigh = (o.x == 0 ? 0.5 : 0.25) * (o.y == 0 ? 0.5 : 0.25);
+        at += tex0.SampleLevel(samp0, (i.pos.xy + float2(o) * reach) * t, 0).x * weigh;
+    }
+    float2 most;
+    tex1.GetDimensions(most.x, most.y);
+    [unroll] for (int j = 0; j < 4; ++j) {
+        float2 o2 = float2((j & 1) != 0 ? 0.5 : -0.5, (j & 2) != 0 ? 0.5 : -0.5);
+        round4 += tex1.SampleLevel(samp0, (i.pos.xy / 8.0 + o2) / most, 0).x;
+    }
+    return float4(at, round4 * 0.25, 0.0, 1.0);
+}
+
 float snowRag(float3 w, float often, float pixel) {
     return (valueNoise(w.xz * often + often * 13.0 + w.y * often * 0.6) - 0.5) * saturate(1.6 - pixel * often * 2.0);
 }
@@ -4872,7 +4906,30 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
         // a soft darker line under the snow
         float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, stand.x) * saturate(sourceClamp.w) : 0.0;
-        float snowUp = max(upSnow, smoothstep(0.3, 0.6, abs(nw.y)) * roof);
+        // 3.0.28-beta.1 (Alberta over the MCP 27.12, core snowlight roofHoldOf, frostOf): the snow over a roof's ridge
+        // ends ragged, by the slope a few pixels round the point too - it was cut by the ridge's straight line; a green
+        // leaf hanging down (a palm's tips stood bright green among the white ones) is frosted
+        float snowUp = upSnow;
+        [branch] if (roof > 0.0 && sourceRect.x > 0.0) {
+            int wide = apart + int(5.0 * max(scale, 1.0));
+            float3 lw3 = bedViewAt(max(wp - int2(wide, 0), int2(0, 0)));
+            float3 rw3 = bedViewAt(min(wp + int2(wide, 0), last));
+            float3 uw3 = bedViewAt(max(wp - int2(0, wide), int2(0, 0)));
+            float3 dw3 = bedViewAt(min(wp + int2(0, wide), last));
+            float step3 = 0.03 * max(v.z, 1.0);  // another thing behind or before it: this point's own slope
+            bool whole3 = abs(lw3.z - v.z) < step3 && abs(rw3.z - v.z) < step3 && abs(uw3.z - v.z) < step3 &&
+                          abs(dw3.z - v.z) < step3;
+            float roundUp = abs(nw.y);
+            if (whole3) {
+                float3 n3 = normalize(cross(dw3 - uw3, rw3 - lw3));
+                roundUp = abs(n3.x * r1 + n3.y * r4 + n3.z * r7);
+            }
+            float pixel3 = v.z / (f0 * max(scale, 1.0));
+            float rag3 = snowRag(w, 0.37, pixel3) * 0.6 + snowRag(w, 1.1, pixel3) * 0.4;
+            float hold = smoothstep(0.3, 0.6, 0.5 * (abs(nw.y) + roundUp) + 0.3 * rag3);
+            float frost = 0.8 * smoothstep(0.04, 0.30, abs(nw.y)) * green;
+            snowUp = max(snowUp, max(hold, frost) * roof);
+        }
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
                      (max(v.z, 1.0) * float(apart));
         float eave = smoothstep(0.015, 0.05, jump) * roof;
@@ -4899,15 +4956,12 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             const float3 lw = float3(0.299, 0.587, 0.114);
             int2 m = int2(last);
             float sc = max(scale, 1.0);
-            float soft = 0.0;
-            [unroll] for (int k4 = 0; k4 < 4; ++k4) {
-                int2 across = int2(float2(cos(float(k4) * 0.785398), sin(float(k4) * 0.785398)) * (4.0 * sc));
-                soft += max(dot(sceneColor.Load(int3(clamp(wp + across, int2(0, 0), m), 0)).rgb, lw),
-                            dot(sceneColor.Load(int3(clamp(wp - across, int2(0, 0), m), 0)).rgb, lw));
-            }
-            soft *= 0.25;
-            float around = (ringLuma(wp, m, 28.0 * sc, 0.0) + ringLuma(wp, m, 64.0 * sc, 0.349066) +
-                            ringLuma(wp, m, 0.2 * uiPixels.y, 0.698132)) / 3.0;
+            // 3.0.28-beta.1: from the small picture made of it (snow_light_ps) - twenty-six reads a pixel before, a
+            // roof's rows of tiles showing through them as a woven cloth
+            float2 quarter;
+            mirrorTex.GetDimensions(quarter.x, quarter.y);
+            float2 light = mirrorTex.SampleLevel(samp0, i.pos.xy * 0.25 / quarter, 0).xy;
+            float soft = light.x, around = light.y;
             float lit = smoothstep(0.35, 1.05, soft / max(around, 0.04)) * (0.4 + 0.6 * smoothstep(0.1, 0.4, soft));
             float cover = snowUp * winterCover(w.xz, sourceRect.x, 0.12 * (lit - 0.5));  // less in deep shade
             // 3.0.25-beta.35 (the owner 11.12 on the drifts page: «где-то много, где-то мало», the posts, the trees,

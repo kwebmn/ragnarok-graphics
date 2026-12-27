@@ -178,7 +178,8 @@ constexpr UINT kRtvGrassRootsNow = kRtvGrassRoots + 1;  // 3.0.24-beta.110: the 
 constexpr UINT kRtvGrassNearest = kRtvGrassRootsNow + 1;  // 3.0.24-beta.124: the nearest blade a pixel shows
 constexpr UINT kRtvWaterSky = kRtvGrassNearest + 1;  // 3.0.24-beta.129: the sky the water reflects
 constexpr UINT kRtvSmall = kRtvWaterSky + 1;  // 3.0.27-beta.72: the ground and the houses drawn smaller
-constexpr UINT kRtvCount = kRtvSmall + 1;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvSnowLight = kRtvSmall + 1;  // 3.0.28-beta.1: the picture's light for the snow, three small ones
+constexpr UINT kRtvCount = kRtvSnowLight + 3;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvSmall = 2;   // 3.0.27-beta.72: the smaller world's
@@ -2749,6 +2750,20 @@ struct Renderer::Impl {
     bool uploadTrample();  // false: no step holds (or no memory for it)
     // 1.7: the living world's ground (ao.cpp applyGroundLife): sand drifting, snow glittering, damp walls glistening
     ID3DBlob* groundLifePs = nullptr;
+    // 3.0.28-beta.1 (core/snow_light): the picture's light for the winter's snow - a quarter of the size, an eighth of
+    // that, both in one; false: they could not be made (told once), no snow is drawn then
+    ID3DBlob* snowLightDownPs = nullptr;
+    ID3DBlob* snowLightWidePs = nullptr;
+    ID3DBlob* snowLightPs = nullptr;
+    ID3D12PipelineState* snowLightPipelines[3] = {};
+    ID3D12Resource* snowLight[3] = {};
+    D3D12_RESOURCE_STATES snowLightState[3] = {};
+    UINT snowLightSrv[3] = {kNoSrv, kNoSrv, kNoSrv};
+    int snowLightWidth = 0, snowLightHeight = 0;  // the picture's size they are for
+    bool snowLightFailed = false;
+    bool ensureSnowLight(int w, int h);
+    bool makeSnowLight(int w, int h);  // false: a new list could not begin
+    void releaseSnowLight();
     ID3D12PipelineState* groundLifePipelines[4] = {};
     bool groundLifeDone = false, groundLifeLogged = false;
     trodden::WaysClock waysClock;  // 3.0.25-beta.15: the roads, the roofs and the paths eased in from their cells

@@ -8,6 +8,32 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.1 (the look at the top view 27.12): the snow's light, the leaves' tips, the roofs' edges
+        {"snow_light_28b1", "3.0.28-beta.1", "effects.season_snow",
+         {"Winter: even snow on roofs and leaves", "Зима: рівний сніг на дахах і листі",
+          "Зима: ровный снег на крышах и листве"},
+         {"With «Winter» on, in Prontera and by Alberta's palms: the snow in a roof's shade is even, without a cloth's "
+          "weave, it ends on a roof in a ragged edge, and the palms' leaf tips are frosted. A problem - a grid, "
+          "straight cuts, bright green tips, or the snow flickering as you walk.",
+          "З увімкненою «Зимою» у Пронтері й біля пальм Альберти: сніг у тіні даху рівний, без візерунка тканини, на "
+          "даху він закінчується нерівним краєм, а кінчики пальмового листя вкриті інеєм. Проблема — сітка, рівні "
+          "зрізи, яскраво-зелені кінчики або мерехтіння снігу, коли йдете.",
+          "С включённой «Зимой» в Пронтере и у пальм Альберты: снег в тени крыши ровный, без узора ткани, на крыше он "
+          "заканчивается неровным краем, а кончики пальмовых листьев в инее. Проблема — сетка, ровные срезы, "
+          "ярко-зелёные кончики или мерцание снега, когда вы идёте."}},
+        // 3.0.28-beta.1 (core/small_world): the slider on Direct3D 12, keep_fps's last step
+        {"small_world_28b1", "3.0.28-beta.1", "quality.world_scale",
+         {"A weak card: «World resolution» with Direct3D 12 too", "Слабка карта: «Роздільність світу» і з Direct3D 12",
+          "Слабая карта: «Разрешение мира» и с Direct3D 12"},
+         {"On a weak computer without DLSS and MSAA set «World resolution» to 75 %: the ground and the houses are a "
+          "little softer, the characters, the monsters and the text sharp as before, the frames smoother. A problem - "
+          "a line round houses or trees, holes, or characters standing in the ground.",
+          "На слабкому комп'ютері без DLSS і MSAA поставте «Роздільність світу» 75 %: земля й будинки трохи м'якші, "
+          "персонажі, монстри й текст чіткі, як і були, кадри плавніші. Проблема — лінія довкола будинків чи дерев, "
+          "дірки або персонажі, що стоять у землі.",
+          "На слабом компьютере без DLSS и MSAA поставьте «Разрешение мира» 75 %: земля и дома чуть мягче, персонажи, "
+          "монстры и текст чёткие, как и были, кадры плавнее. Проблема — линия вокруг домов или деревьев, дыры или "
+          "персонажи, стоящие в земле."}},
         // 3.0.27-beta.99 (F223)
         {"edge_land_27b96", "3.0.27-beta.99", "view3d.edge_land",
          {"No black past the map's edge in the super-light mode",

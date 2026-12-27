@@ -169,6 +169,8 @@ const ShaderRow kEffects[] = {
     {"ground_vs", "vs_5_0", &Impl::groundVs},  // 3.0.20-beta.23: the own ground from the card
     {"leaf_vs", "vs_5_0", &Impl::leafVs},  // 3.0.20-beta.33: the game's models' leaves from the card
     {"small_lift_ps", "ps_5_0", &Impl::smallLiftPs},
+    {"snow_light_down_ps", "ps_5_0", &Impl::snowLightDownPs},  // 3.0.28-beta.1: the picture's light for the snow
+    {"snow_light_wide_ps", "ps_5_0", &Impl::snowLightWidePs}, {"snow_light_ps", "ps_5_0", &Impl::snowLightPs},
 };
 
 ShaderWant wantOf(const ShaderRow& r) { return {r.entry, r.profile, shaderSource(), r.lean}; }
