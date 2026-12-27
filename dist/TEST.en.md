@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.4 — what's new · 2026-12-28
+
+- Direct3D 12: a new map's textures are sent to the graphics card while the map loads, not as each comes into view. In beta.3 this setting gave almost nothing: the game handed the textures over too late.
+- «A finer picture while the card is idle» works without DLSS too: in beta.3 it asked for too much free room and did not switch on.
+
 # uaRO Graphics 3.0.28-beta.3 — what's new · 2026-12-28
 
 - Even walk: the ground goes by in even steps, the game no longer waits for Windows' coarse clock. Off: Alt+O → «Speed and screen» → «Even steps of the walk».
