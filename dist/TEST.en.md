@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.87 — what's new · 2026-12-27
+
+- The controller's A and a mouse click press the row in the gold frame again: the frame lay over the row and took the press for itself, so nothing happened - in «Settings», the shops, the friends and other windows.
+- In «Settings» the D-pad and the arrows go over every row before the buttons at the bottom of the window: in the last beta they jumped past the switches.
+- «Equipment»: the list of things for one slot has a frame round all its rows, and its title - now just the slot's name - no longer lies over the first thing.
+
 # uaRO Graphics 3.0.27-beta.86 — what's new · 2026-12-27
 
 - After a new level a small golden button with the free points comes up beside the compact or folded character block: it opens «Status» or «Skills» and goes away once that window has been open. The game's own blue «UP» pictures in the bottom corners of the screen, one of them over the chat, are not shown any more; to have them back: Alt+O → «Interface» → «Panels on the screen» → «New level marks».
