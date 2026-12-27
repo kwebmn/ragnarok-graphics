@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.28-beta.3 — what's new · 2026-12-28
+
+- Even walk: the ground goes by in even steps, the game no longer waits for Windows' coarse clock. Off: Alt+O → «Speed and screen» → «Even steps of the walk».
+- New, off by default: «As many frames as the monitor shows» - up to 120-240 frames on a fast monitor while the graphics card has room, not on the battery.
+- New, off by default: «A finer picture while the card is idle» - a strong card draws the picture at twice its size, with DLSS the world at its full size.
+- Direct3D 12: the texture pack's pictures go onto the card already while the map loads. Off: Alt+O → «Textures» → «Sharp textures while the map loads».
+
 # uaRO Graphics 3.0.28-beta.2 — what's new · 2026-12-27
 
 - Winter: the snow's patterns are read from a ready small picture instead of being worked out anew for every pixel.
