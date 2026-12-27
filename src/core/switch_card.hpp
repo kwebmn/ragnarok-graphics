@@ -15,7 +15,7 @@ struct Texts {
     std::vector<std::string> labels;
 };
 struct Show {
-    int hover = -1, focus = -1;
+    int hover = -1;
     bool hoverClose = false;
 };
 struct Layout {

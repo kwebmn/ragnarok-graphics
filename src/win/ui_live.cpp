@@ -13,12 +13,11 @@ bool Window::make(const char* name, const char* rml, const std::function<void(Rm
     doc.window = true;
     doc.anywhere = anywhere;
     if (!doc.make(name, rml, bind)) return false;
-    nav.shown = [this] { return shown; };
     nav.ring = [this](const panel::Box* b) {
         // .152; .222: laid out at its size (its dp scale, no transform) - the boxes are its own pixels.
-        // 3.0.21-beta.9 (R-MSAM96's log: a live window open cost 8 ms a frame): asked every frame (NavSet::set ->
-        // showRing) - the element's properties set only when the ring shows, hides or moves (uikit/ring); hidden
-        // anew each frame, it had RmlUi lay the whole window out again each frame
+        // 3.0.21-beta.9 (R-MSAM96's log: a live window open cost 8 ms a frame): asked every frame (NavSet::at) - the
+        // element's properties set only when the ring shows, hides or moves (uikit/ring); hidden anew each frame, it
+        // had RmlUi lay the whole window out again each frame
         const float d = 3 * uaui::dp() * (doc.zoomed() > 0 ? doc.zoomed() : 1);
         ring_.place(doc.byId("ring"), b, d);
     };
@@ -27,6 +26,7 @@ bool Window::make(const char* name, const char* rml, const std::function<void(Rm
 
 bool Window::up(bool on, int kind) {
     shown = on && doc.made() && (anywhere ? uaui::readyAnywhere() : uaui::ready());
+    if (!shown) nav.gone();
     if (!doc.made()) return false;
     // 3.0.18-beta.152 (the owner: every window sized by its corner): its own size (win/window_stack)
     if (kind >= 0 && kind < winstack::kWins) doc.zoom(windowstack::sizeOf(winstack::Win(kind)));
@@ -57,7 +57,19 @@ void Window::put(int x, int y, int kind, const char* targets) {
         drag.apply(x, y, bw, bh, tw, th, uaui::targetScale(), 48 * uaui::dp());
     }
     doc.place(x, y);
-    if (targets) nav.set(kind, doc.boxesOf(targets), x, y);
+    if (targets) nav.at(kind, doc.doc(), targets, x, y);
+}
+
+void Window::follow(const char* rows, int chosen, const std::string& list, bool ringed) {
+    panel::Box at;
+    bool stands = false;
+    if (shown) {
+        follower_.frame(*doc.doc(), rows, chosen, list);
+        stands = ringed && uikit::placeOf(*doc.doc(), rows, chosen, at);
+    } else {
+        follower_.gone();
+    }
+    if (ringed && doc.made()) nav.ring(stands ? &at : nullptr);
 }
 
 void Window::draw(WindowShadow& shadow, FrameRecord& record, gpu::Renderer& renderer, float scale, float k) {

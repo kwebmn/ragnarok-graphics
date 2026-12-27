@@ -12,6 +12,7 @@
 #include "core/ui_icons.hpp"
 #include "core/window_panel.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/in_sight.hpp"
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
 
@@ -158,16 +159,17 @@ private:
 // 3.0.18-beta.31: the words a part builds for GDI (win/picture_draw's: wide, DT_ alignment, broken lines, the halo)
 void sayGdi(Content& c, const std::vector<Words>& in);
 
-// 3.0.18-beta.60, .73: a window's clickable boxes the pad walks (a sheet's, or a live uaUI window's): `set` each frame
-// with its place; `shown` whether it is up, `ring` draws the gold ring on one (null: none)
+// 3.0.18-beta.60, .73: a live window's controls the pad walks (uikit/in_sight): `at` each frame it is shown - its
+// document, their selector, its place; `gone` when it is not; `ring` draws the gold ring on one (null: none)
 class NavSet {
 public:
-    void set(int kind, std::vector<panel::Box> targets, int x, int y);
-    void showRing();
-    std::function<bool()> shown;
+    void at(int kind, Rml::ElementDocument* root, const char* selector, int x, int y);
+    void gone();
     std::function<void(const panel::Box*)> ring;
-    std::vector<panel::Box> targets_;
-    int focus_ = -1, x_ = 0, y_ = 0;
+    uikit::Walk walk_;
+    Rml::ElementDocument* root_ = nullptr;
+    const char* selector_ = "";
+    int x_ = 0, y_ = 0;
 };
 
 class Sheet;
@@ -196,17 +198,12 @@ public:
         doc_.raise(10 + uaui::windowRank());
         doc_.mark(uaui::windowMarked());  // 3.0.18-beta.44: the stack's gold edge
     }
-    // 3.0.18-beta.60 (the possibilities' stage 4): the window's clickable boxes (its own pixels) for the pad's walk -
-    // `kind` its winstack::Win; called each frame after frame()
-    void nav(int kind, std::vector<panel::Box> targets);
     bool anywhere = false;  // 3.0.18-beta.33: set before the first frame - shown outside the world too (the login's)
     bool world = false;     // 3.0.18-beta.38: set before the first frame - with the world's overlays, under the parts
     bool top = false;       // 3.0.18-beta.69: set before the first frame - over everything (Layer::Top)
 
     // the runtime's
     int x_ = 0, y_ = 0;
-    Box pf_;  // the pad's ring (w 0: none)
-    NavSet navSet_;
     uaui::Doc& doc() { return doc_; }
 
 private:
@@ -219,8 +216,8 @@ private:
     std::map<std::string, std::string> sources_;
 };
 
-// 3.0.18-beta.60: the pad on a window that has no commands of its own - the D-pad walks the boxes its sheet gave
-// (a gold ring on the one chosen), A clicks it as the mouse would; false: no sheet walks that window
+// 3.0.18-beta.60: the pad on a window that has no commands of its own - the D-pad walks its controls (a gold ring on
+// the one chosen, brought into the sight of its list), A clicks it as the mouse would; false: no such window
 enum class NavCommand { Up, Down, Left, Right, Press };
 bool padNav(int kind, NavCommand c);
 bool hasNav(int kind);

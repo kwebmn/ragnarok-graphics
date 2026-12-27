@@ -492,9 +492,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.scroll = std::clamp(s.show.scroll, 0, vs::mostScroll(s.layout, s.rows.size()));
     if (s.padNow && !s.rows.empty()) {
         s.show.focus = std::clamp(s.show.focus, 0, int(s.rows.size()) - 1);
-        if (s.show.focus < s.show.scroll) s.show.scroll = s.show.focus;
-        if (s.show.focus >= s.show.scroll + int(s.layout.lines.size()))
-            s.show.scroll = s.show.focus - int(s.layout.lines.size()) + 1;
     } else if (!s.padNow) {
         s.show.focus = -1;
     }
@@ -642,7 +639,8 @@ static void liveFrame(State& s) {
         const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.top.of(opened));
         x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Vending), ".pm, .btn, .x");
+    s.live.frame(s.shown, place, int(winstack::Win::Vending), nullptr);
+    s.live.follow(".ware", s.show.focus, std::to_string(s.chosenShop), true);  // 3.0.27-beta.86: the pad's row seen
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

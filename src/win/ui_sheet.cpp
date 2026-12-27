@@ -10,7 +10,6 @@
 #include "win/game_edit.hpp"
 #include "win/log.hpp"
 #include "win/window_stack.hpp"
-#include "core/pad_nav.hpp"
 
 namespace uagfx::win::uisheet {
 namespace {
@@ -83,9 +82,6 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 <div class="a" data-for="i : top">
  <img class="a" data-if="i.src != ''" data-attr-src="i.src" data-style-left="i.x + 'px'" data-style-top="i.y + 'px'"
   data-style-width="i.w + 'px'" data-style-height="i.h + 'px'" data-style-opacity="i.op"/></div>
-<div class="padfocus" data-if="pf.w > 0" data-style-left="pf.x + 'px'" data-style-top="pf.y + 'px'"
-  data-style-width="pf.w + 'px'" data-style-height="pf.h + 'px'" data-style-border-radius="pf.r + 'px'"
-  data-style-border-width="pf.e + 'px'"></div>
 </body></rml>)RML";
 
 }  // namespace
@@ -292,7 +288,6 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
                 m.Bind("clipped_words", &c_.clippedWords);
                 m.Bind("typed", &c_.typed);
                 gameedit::bind(m, caret_);
-                m.Bind("pf", &pf_);  // 3.0.18-beta.60: the pad's ring
             }))
             return false;
     }
@@ -370,80 +365,57 @@ std::map<int, NavSet*>& navs() {
     static std::map<int, NavSet*> m;
     return m;
 }
+
+NavSet* navOf(int kind) {
+    const auto it = navs().find(kind);
+    return it != navs().end() && it->second->root_ ? it->second : nullptr;
+}
 }  // namespace
 
-void NavSet::set(int kind, std::vector<panel::Box> targets, int x, int y) {
+void NavSet::at(int kind, Rml::ElementDocument* root, const char* selector, int x, int y) {
     navs()[kind] = this;
-    x_ = x, y_ = y;
-    if (targets.size() != targets_.size()) focus_ = -1;  // another set: the ring comes back on the next press
-    targets_.clear();
-    for (const panel::Box& b : targets)
-        if (b.w > 0 && b.h > 0) targets_.push_back(b);
-    if (focus_ >= int(targets_.size())) focus_ = -1;
-    showRing();
+    root_ = root, selector_ = selector, x_ = x, y_ = y;
+    if (root) walk_.look(*root, selector);
+    if (ring) ring(walk_.box());
 }
 
-void NavSet::showRing() {
-    if (!ring) return;
-    if (focus_ >= 0 && focus_ < int(targets_.size())) ring(&targets_[size_t(focus_)]);
-    else ring(nullptr);
+void NavSet::gone() {
+    if (root_ && ring) ring(nullptr);
+    root_ = nullptr;
+    walk_.gone();
 }
 
-void Sheet::nav(int kind, std::vector<panel::Box> targets) {
-    if (!navSet_.shown) {
-        navSet_.shown = [this] { return doc_.shown(); };
-        navSet_.ring = [this](const panel::Box* b) {
-            Box f;
-            if (b) {
-                const float d = 3 * uaui::dp();
-                f = Box{b->x - d, b->y - d, b->w + 2 * d, b->h + 2 * d, 6 * uaui::dp(), 2 * uaui::dp(), 1, "padfocus"};
-            }
-            if (f.x != pf_.x || f.y != pf_.y || f.w != pf_.w || f.h != pf_.h) {
-                pf_ = f;
-                doc_.dirty("pf");
-            }
-        };
-    }
-    navSet_.set(kind, std::move(targets), x_, y_);
-}
-
-bool hasNav(int kind) {
-    const auto it = navs().find(kind);
-    return it != navs().end() && it->second->shown && it->second->shown() && !it->second->targets_.empty();
-}
+bool hasNav(int kind) { return navOf(kind) != nullptr; }
 
 int navFocus(int kind) {
-    if (!hasNav(kind)) return -2;
-    return navs()[kind]->focus_;
+    const NavSet* s = navOf(kind);
+    return s ? s->walk_.focus() : -2;
 }
 
 bool padNav(int kind, NavCommand c) {
-    if (!hasNav(kind)) return false;
-    NavSet& s = *navs()[kind];
+    NavSet* s = navOf(kind);
+    if (!s) return false;
     if (c == NavCommand::Press) {
-        if (s.focus_ < 0) {
-            s.focus_ = padnav::first(s.targets_);
-            s.showRing();
-            return true;
-        }
-        const panel::Box& b = s.targets_[size_t(s.focus_)];
+        const bool stood = s->walk_.press(*s->root_, s->selector_);
+        const panel::Box* b = s->walk_.box();
+        if (s->ring) s->ring(b);
+        if (!stood || !b) return true;
         const double k = uaui::targetScale() > 0 ? uaui::targetScale() : 1;
-        const int gx = int((s.x_ + b.x + b.w / 2) / k), gy = int((s.y_ + b.y + b.h / 2) / k);
+        const int gx = int((s->x_ + b->x + b->w / 2) / k), gy = int((s->y_ + b->y + b->h / 2) / k);
         const LPARAM lp = MAKELPARAM(gx, gy);
         LRESULT r = 0;
         HWND game = uaui::gameWindow();
+        LOG_INFO("pad: A on box %d of window %d at %d, %d", s->walk_.focus(), kind, gx, gy);
         windowstack::mouse(game, WM_MOUSEMOVE, 0, lp, r);
         windowstack::mouse(game, WM_LBUTTONDOWN, MK_LBUTTON, lp, r);
         windowstack::mouse(game, WM_LBUTTONUP, 0, lp, r);
-        LOG_INFO("pad: A on box %d of window %d at %d, %d", s.focus_, kind, gx, gy);
         return true;
     }
-    const padnav::Dir d = c == NavCommand::Up     ? padnav::Dir::Up
-                          : c == NavCommand::Down ? padnav::Dir::Down
-                          : c == NavCommand::Left ? padnav::Dir::Left
-                                                  : padnav::Dir::Right;
-    s.focus_ = padnav::next(s.targets_, s.focus_, d);
-    s.showRing();
+    s->walk_.step(*s->root_, s->selector_, c == NavCommand::Up     ? padnav::Dir::Up
+                                           : c == NavCommand::Down ? padnav::Dir::Down
+                                           : c == NavCommand::Left ? padnav::Dir::Left
+                                                                   : padnav::Dir::Right);
+    if (s->ring) s->ring(s->walk_.box());
     return true;
 }
 

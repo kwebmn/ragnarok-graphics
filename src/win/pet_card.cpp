@@ -222,8 +222,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const pt::Info& i = s.info;
     const std::string key = i.name + ';' + std::to_string(i.level) + ',' + std::to_string(i.hunger) + ',' +
                             std::to_string(i.intimacy) + (i.accessory ? "a" : "") + ';' +
-                            std::to_string(s.show.hover) + (s.show.hoverClose ? "x" : "") + ',' +
-                            std::to_string(s.show.focus) + ';' + std::to_string(s.layout.x) + ',' +
+                            std::to_string(s.show.hover) + (s.show.hoverClose ? "x" : "") + ';' +
+                            std::to_string(s.layout.x) + ',' +
                             std::to_string(s.layout.y) + '#' + std::to_string(uistyle::generation());
     if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.34
         s.key = drawn;
@@ -324,22 +324,6 @@ bool close() {
 void beforeGameDraw() {
     State& s = state();
     if (s.on && inGameWorld()) hold(s, gamePet(), true);
-}
-
-void padCommand(PadCommand c) {
-    State& s = state();
-    if (!s.shown) return;
-    int& f = s.show.focus;
-    if (f < 0) f = 0;
-    switch (c) {
-        case PadCommand::Left: f = f % 2 == 1 ? f - 1 : f; break;
-        case PadCommand::Right: f = f % 2 == 0 ? f + 1 : f; break;
-        case PadCommand::Up: f = f >= 2 ? f - 2 : f; break;
-        case PadCommand::Down: f = f < 2 ? f + 2 : f; break;
-        case PadCommand::Press: command(s, f); break;
-        case PadCommand::Close: closeIt(s); break;
-    }
-    s.key.clear();
 }
 
 bool box(int& x, int& y, int& w, int& h) {

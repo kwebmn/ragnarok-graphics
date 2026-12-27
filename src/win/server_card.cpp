@@ -296,7 +296,8 @@ static void liveFrame(State& s) {
         const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
         x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Servers), ".row, .btn");
+    s.live.frame(s.shown, place, int(winstack::Win::Servers), nullptr);
+    s.live.follow(".row", s.show.selected, "");
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

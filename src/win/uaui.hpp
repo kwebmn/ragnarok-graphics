@@ -149,15 +149,13 @@ public:
     // null: the cursor elsewhere
     Rml::Element* hoverIn() const;
     // 3.0.18-beta.152 (the owner: every window sized by its corner): the whole document scaled from its top left
-    // (RCSS transform) - box() and boxesOf() in the target's pixels as drawn; 1 as laid out
+    // (RCSS transform) - box() in the target's pixels as drawn; 1 as laid out
     void zoom(float z);
     float zoomed() const { return zoom_; }
     // 3.0.18-beta.73 (the big six, F: input through the library): a window's mouse message given to RmlUi when the
     // pointer is over this document - false otherwise (another's then). `onControl`: over an element of class «ctl»
     // (a button, a cell: its own events) - else over its ground (the part drags the window by it)
     bool pointer(HWND game, UINT m, WPARAM wp, LPARAM lp, bool& onControl);
-    // The boxes of its elements matching `selector` (CSS), in its own pixels - the pad's targets
-    std::vector<panel::Box> boxesOf(const char* selector) const;
     Rml::ElementDocument* doc() const { return doc_; }
     Rml::Element* byId(const char* id) const { return doc_ ? doc_->GetElementById(id) : nullptr; }
     std::function<void()> onClose;  // its × (the window template's), besides hiding it

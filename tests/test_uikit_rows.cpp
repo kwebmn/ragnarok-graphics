@@ -3,61 +3,15 @@
 // the frame under it. Read from the sources themselves, so a new window is looked at too: its bindings taken out, each
 // {{word}} «Words», each data-for one row, each data-if shown
 #include <cmath>
-#include <filesystem>
-#include <fstream>
 #include <functional>
-#include <regex>
-#include <sstream>
 
 #include <RmlUi/Core/ElementText.h>
 
+#include "client_markups.hpp"
 #include "rml_host.hpp"
 #include "test.hpp"
 
 namespace {
-
-struct Markup {
-    std::string name, rml;
-};
-
-// `typed`: the words one types - those right before a caret - this line instead of «Words»
-std::vector<Markup> markups(const std::string& typed = "Words") {
-    static const std::regex joined(R"(\)RML"\s*(?:\w+\s*)?R"RML\()"), bound(R"re(data-[a-z0-9-]+\s*=\s*"[^"]*")re"),
-        field(R"re(\{\{[^}]*\}\}(\s*</span>)?(\s*<span\s+class="(?:gw)?caret"))re");
-    std::vector<Markup> out;
-    for (const char* folder : {"src/win", "src/uikit"})
-        for (const auto& f : std::filesystem::directory_iterator(std::string(UAGFX_SOURCE_DIR) + "/" + folder)) {
-            if (f.path().extension() != ".cpp") continue;
-            std::ifstream in(f.path());
-            std::stringstream all;
-            all << in.rdbuf();
-            const std::string t = std::regex_replace(all.str(), joined, "");
-            for (size_t at = t.find("R\"RML("); at != std::string::npos; at = t.find("R\"RML(", at + 1)) {
-                const size_t end = t.find(")RML\"", at);
-                if (end == std::string::npos) break;
-                std::string r = t.substr(at + 6, end - at - 6);
-                if (r.find("<rml>") == std::string::npos) continue;
-                // a window put together of pieces: the ones after it, up to the document's end
-                for (size_t next = end; r.find("</rml>") == std::string::npos;) {
-                    next = t.find("R\"RML(", next);
-                    const size_t stop = next == std::string::npos ? next : t.find(")RML\"", next);
-                    if (stop == std::string::npos) break;
-                    r += t.substr(next + 6, stop - next - 6);
-                    next = stop;
-                }
-                if (r.find("</rml>") == std::string::npos) r += "</body></rml>";  // closed by an ordinary string there
-                r = std::regex_replace(r, field, typed + "$1$2");
-                r = std::regex_replace(r, bound, "");
-                for (size_t a = r.find("{{"); a != std::string::npos; a = r.find("{{", a)) {
-                    const size_t b = r.find("}}", a);
-                    if (b == std::string::npos) break;
-                    r.replace(a, b + 2 - a, "Words");
-                }
-                out.push_back(Markup{f.path().stem().string(), r});
-            }
-        }
-    return out;
-}
 
 // The one line of words in an element: its baseline (an ElementText stands on it) and its letters' size
 struct Line {
@@ -103,7 +57,7 @@ void everyElement(const std::function<void(const std::string&, Rml::Element*)>& 
                   const std::string& typed = "Words") {
     int windows = 0;
     const size_t before = rmlhost::log().size();
-    for (const Markup& m : markups(typed)) {
+    for (const clientmarkups::Markup& m : clientmarkups::all(typed)) {
         std::string error;
         rmlhost::context(1280, 720);
         Rml::ElementDocument* d = rmlhost::load(m.rml, nullptr, 0, 0, &error);

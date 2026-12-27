@@ -58,6 +58,7 @@ constexpr size_t kMostNodes = 100;
 
 struct State {
     int saidMenuRow = -2, saidMenuFocus = -2;  // 3.0.18-beta.173: the menu's row and focus RmlUi was told last
+    uikit::Opened menuOpened;  // 3.0.27-beta.86: a person's menu brought into the list's sight
     uilive::Window live;  // 3.0.18-beta.81
     ul::Model mv;  // 3.0.18-beta.141: the live window's model (uikit/social_live)
     std::vector<int> rowEntry;              // a shown row's entry (the friends online first)
@@ -503,8 +504,8 @@ static void liveFrame(State& s) {
     });
     if (!s.live.made()) return;
     if (!s.shown) {  // 3.0.18-beta.173 (R-AKUGNX: its data marked changed each frame, closed too): hidden alone
-        s.live.frame(false, s.layout.x, s.layout.y, int(winstack::Win::Social),
-                     ".tab, .row, .btn, .x, .qb, .mi, .sset");
+        s.live.frame(false, s.layout.x, s.layout.y, int(winstack::Win::Social), nullptr);
+        s.live.follow(".row", -1, "");
         return;
     }
     using settings::Text;
@@ -593,7 +594,10 @@ static void liveFrame(State& s) {
         s.drag.apply(s.layout.x, s.layout.y, w, h, s.targetW, s.targetH, s.k, 48 * s.scale);  // .270: by its empty part
         x = s.layout.x, y = s.layout.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Social), ".tab, .row, .btn, .x, .qb, .mi, .sset");
+    s.live.frame(s.shown, place, int(winstack::Win::Social), nullptr);
+    // 3.0.27-beta.86 (F209): the pad's person in the list's sight, and a person's menu opened under the last one seen
+    s.live.follow(".row", padRow, std::to_string(int(s.show.tab)));
+    if (s.live.shown) s.menuOpened.frame(*s.live.doc.doc(), ".pmenu", v.menuRow);
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
