@@ -17,6 +17,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
+#include "win/minimap_proto.hpp"
 #include "win/quest_progress_win.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_load.hpp"
@@ -170,7 +171,9 @@ void wayFrame(State& s) {
         s.lookedAt = 0;
         return;
     }
-    if (s.way.on() && s.now.map == s.goal.map &&
+    // 3.0.27-beta.93: five cells off through a wall may be fourteen on foot - there once the way itself is walked out
+    int px = 0, py = 0;
+    if (s.way.on() && s.now.map == s.goal.map && !minimapproto::plotted(px, py) &&
         std::max(std::abs(s.now.x - s.goal.x), std::abs(s.now.y - s.goal.y)) <= 5) {
         LOG_INFO("quests: there - %s %d, %d", s.goal.map.c_str(), s.goal.x, s.goal.y);
         s.way.end();
