@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.92 (the owner 27.12, R-ANHT38): «Квесты»
+        {"quests_27b92", "3.0.27-beta.92", "interface.quests",
+         {"The «Quests» window",
+          "Вікно «Квести»",
+          "Окно «Квесты»"},
+         {"Press Ctrl+U (or the button on the character block). Signed in to the site, you should see your quests in "
+          "three lists and, for the chosen one, what to do now and whom to go to; «On the map» draws the way there. "
+          "A problem - when the step is not the one you are at (a new one shows within about five minutes) or the way "
+          "leads elsewhere.",
+          "Натисніть Ctrl+U (або кнопку на блоці персонажа). Якщо ви ввійшли на сайт, видно ваші квести у трьох "
+          "списках, а для обраного — що робити зараз і до кого йти; «На карті» прокладає шлях. Проблема — коли крок "
+          "не той, на якому ви зараз (новий з'являється десь за п'ять хвилин), або шлях веде не туди.",
+          "Нажмите Ctrl+U (или кнопку на блоке персонажа). Если вы вошли на сайт, видны ваши квесты в трёх списках, "
+          "а для выбранного — что делать сейчас и к кому идти; «На карте» прокладывает путь. Проблема — когда шаг не "
+          "тот, на котором вы сейчас (новый появляется примерно за пять минут), или путь ведёт не туда."}},
         // 3.0.27-beta.91 (F221): what lies on the ground was placed for the desktop's size, the game being in a window
         {"ground_marks_27b91", "3.0.27-beta.91", "interface.minimap_way",
          {"Footprints of your way are seen on the ground",

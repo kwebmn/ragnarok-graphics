@@ -23,6 +23,7 @@ struct State {
     std::vector<questprogress::State> states;
     bool asking = false;
     ULONGLONG askedAt = 0;
+    int failed = 0;     // the last answer's HTTP status, 0 none or a good one
     int told = 0;
     int generation = 0;
 };
@@ -40,18 +41,27 @@ const std::vector<questprogress::State>* states() {
     return &s.states;
 }
 
+Known known() {
+    const State& s = state();
+    if (states()) return Known::Here;
+    if (sitekey::token().empty() || s.failed == 401) return Known::SignIn;  // 401: signed out on the site
+    return s.failed == 0 ? Known::Asking : s.failed == 404 ? Known::NotYours : Known::Failed;
+}
+
 int generation() { return state().generation; }
 
 void frame(bool open, unsigned codePage) {
     State& s = state();
-    if (!open || sitekey::token().empty() || s.asking) return;
+    if (!open || sitekey::token().empty()) return;
     const std::string own = readOwnName();
     const std::string name = own.empty() ? std::string() : utf8Of(widened(own, codePage));
     if (name.empty()) return;
     if (name != s.name) {  // another character: at once
         s.name = name;
         s.askedAt = 0;
+        s.failed = 0;
     }
+    if (s.asking) return;
     const ULONGLONG now = GetTickCount64();
     if (s.askedAt && now - s.askedAt < kAgainMs) return;
     s.asking = true;
@@ -63,12 +73,14 @@ void frame(bool open, unsigned codePage) {
         if (status == 200 && questprogress::parse(body, got)) {
             st.states = std::move(got);
             st.of = name;
+            st.failed = 0;
             ++st.generation;
             if (st.told++ < 10)
                 LOG_INFO("quests: %zu quests' steps of the character from the site (its variables on the server)",
                          st.states.size());
             return;
         }
+        if (name == st.name) st.failed = status == 200 || status <= 0 ? 1 : status;
         if (status == 404 && !st.of.empty()) {  // the site: not this account's character
             st.of.clear();
             ++st.generation;

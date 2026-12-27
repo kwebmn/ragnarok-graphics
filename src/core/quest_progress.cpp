@@ -26,6 +26,16 @@ bool parse(const std::string& text, std::vector<State>& out) {
             s.x = int(n["x"].asInt(-1));
             s.y = int(n["y"].asInt(-1));
         }
+        s.stuck = q["stuck"].asBool(false);  // 3.0.27-beta.92
+        s.repeat = q["repeat"].asBool(false);
+        s.after = q["after"].asString();
+        s.card = q["card"].asString();
+        if (s.card.empty()) s.card = s.slug;
+        static const char* const kLangs[3] = {"ua", "ru", "en"};  // refquests::Lang
+        for (int l = 0; l < 3; ++l) {
+            if (q["title"].type() == json::Value::Object) s.title[l] = q["title"][kLangs[l]].asString();
+            if (q["text"].type() == json::Value::Object) s.text[l] = q["text"][kLangs[l]].asString();
+        }
         states.push_back(std::move(s));
     }
     out = std::move(states);

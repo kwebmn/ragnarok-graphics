@@ -93,3 +93,16 @@ TEST(closed_windows_the_collection_in_the_row) {
     CHECK_EQ(closedwin::keyName(Own::Collection, closedwin::kDefaultKeys), std::string("Ctrl+L"));
     CHECK(std::string(closedwin::kFreeLetters).find('L') != std::string::npos);
 }
+
+// 3.0.27-beta.92 (the owner 27.12): «Квесты» after «Колекція» while [interface] quests is on, Ctrl+U its key
+TEST(closed_windows_the_quests_in_the_row) {
+    using closedwin::Own;
+    closedwin::Switches on;
+    on.collection = on.quests = true;
+    const std::vector<Own> r = closedwin::row(on);
+    CHECK(r.size() == 3 && r[0] == Own::Collection && r[1] == Own::Quests && r[2] == Own::Settings);
+    Own o{};
+    CHECK(closedwin::ownOfKey('U', closedwin::kDefaultKeys, o) && o == Own::Quests);
+    CHECK_EQ(closedwin::keyName(Own::Quests, closedwin::kDefaultKeys), std::string("Ctrl+U"));
+    CHECK(std::string(closedwin::kFreeLetters).find('U') != std::string::npos);
+}

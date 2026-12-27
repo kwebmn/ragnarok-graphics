@@ -38,8 +38,9 @@ enum class Win : uint8_t { Items, Stats, Skills, Equip, Shop, Npc, Reference, St
                            Whispers,  // 3.0.11-beta.212
                            VendSetup,  // 3.0.16-beta.33
                            SlotCard,  // 3.0.18-beta.139: a slot's card in its own window
-                           NextStep };  // 3.0.27-beta.89: «Что дальше»: the first question, the choice
-constexpr int kWins = 41;
+                           NextStep,  // 3.0.27-beta.89: «Что дальше»: the first question, the choice
+                           Quests };  // 3.0.27-beta.92: «Квесты»
+constexpr int kWins = 42;
 
 class Stack {
 public:

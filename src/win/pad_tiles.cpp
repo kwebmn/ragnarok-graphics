@@ -78,7 +78,8 @@ void render(State& s, bool sony) {
                                                Text::PartyTitle, Text::TileMap, Text::RefTitle, Text::TileOptions,
                                                Text::PagePad, Text::MercTile, Text::HudPartHunt, Text::InterfaceMvp,
                                                Text::TrackerTitle, Text::InterfaceDeathRecap, Text::TileBarProfile,
-                                               Text::CharOwnCollection, Text::HudPartNextStep};  // 3.0.25-beta.22
+                                               Text::CharOwnCollection, Text::HudPartNextStep,
+                                               Text::CharOwnQuests};  // 3.0.25-beta.22
     std::vector<std::string> names;
     for (const pt::Tile t : s.list)
         names.push_back(t == pt::Tile::Profile  // 3.0.18-beta.136: the profile now named
@@ -154,6 +155,7 @@ void run(State& s) {
         case pt::Tile::Tracker: what = "«Відстеження»"; ownTile(closedwin::Own::Tracker); break;
         case pt::Tile::Recap: what = "«Що мене вбило»"; ownTile(closedwin::Own::Recap); break;
         case pt::Tile::NextStep: what = "«Что дальше»"; ownTile(closedwin::Own::NextStep); break;  // .27-beta.89
+        case pt::Tile::Quests: what = "«Квесты»"; ownwin::press(closedwin::Own::Quests, "the pad's tile"); break;
         case pt::Tile::Collection: what = "«Колекція»"; ownTile(closedwin::Own::Collection); break;  // .25-beta.22
         case pt::Tile::Profile:  // 3.0.18-beta.136: the hotbar's next profile, 1-2-3 round
             what = "the hotbar's next profile";
@@ -207,6 +209,7 @@ static void frameInner(HWND game, double k, int targetWidth, int targetHeight) {
         if (o == closedwin::Own::Tracker) s.list.push_back(pt::Tile::Tracker);
         if (o == closedwin::Own::Recap) s.list.push_back(pt::Tile::Recap);
         if (o == closedwin::Own::Collection) s.list.push_back(pt::Tile::Collection);  // 3.0.25-beta.22
+        if (o == closedwin::Own::Quests) s.list.push_back(pt::Tile::Quests);          // 3.0.27-beta.92
     }
     if (nextstepwin::cardShown()) s.list.push_back(pt::Tile::NextStep);  // 3.0.27-beta.89
     if (merccardwin::hired()) s.list.push_back(pt::Tile::Merc);

@@ -298,6 +298,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceKeyRecap, Text::InterfaceKeyHint, ""},
         {"interface", "key_collection", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
          Text::InterfaceKeyCollection, Text::InterfaceKeyHint, ""},  // 3.0.25-beta.22
+        {"interface", "key_quests", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
+         Text::InterfaceKeyQuests, Text::InterfaceKeyHint, ""},  // 3.0.27-beta.92
         {"interface", "arrows_walk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.18-beta.207
          Text::InterfaceArrowsWalk, Text::InterfaceArrowsWalkHint, ""},
         {"interface", "walk_mode", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.18-beta.208
@@ -486,6 +488,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceKillCounts, Text::InterfaceKillCountsHint, ""},  // 3.0.25-beta.22
         {"interface", "collection", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceCollection, Text::InterfaceCollectionHint, ""},  // 3.0.25-beta.22
+        {"interface", "quests", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceQuests, Text::InterfaceQuestsHint, ""},  // 3.0.27-beta.92
         {"interface", "refine_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceRefineChance, Text::InterfaceRefineChanceHint, ""},  // 3.0.25-beta.23
         {"interface", "gear_bonuses", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
@@ -1908,6 +1912,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
         const closedwin::Own o = w == "hunt" ? closedwin::Own::Hunt : w == "mvp" ? closedwin::Own::Mvp
                                  : w == "tracker" ? closedwin::Own::Tracker : w == "party" ? closedwin::Own::Party
                                  : w == "collection" ? closedwin::Own::Collection  // 3.0.25-beta.22
+                                 : w == "quests" ? closedwin::Own::Quests
                                                      : closedwin::Own::Recap;
         const char ch = c.ownKeys[size_t(o)];
         return ch ? std::string(1, char(std::tolower(ch))) : std::string("off");
@@ -1998,6 +2003,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.seamless_maps") return c.seamlessMaps ? "1" : "0";  // 3.0.25-beta.21
     if (k == "interface.kill_counts") return c.killCounts ? "1" : "0";      // 3.0.25-beta.22
     if (k == "interface.collection") return c.collection ? "1" : "0";       // 3.0.25-beta.22
+    if (k == "interface.quests") return c.quests ? "1" : "0";               // 3.0.27-beta.92
     if (k == "interface.refine_chance") return c.refineChance ? "1" : "0";      // 3.0.25-beta.23
     if (k == "interface.gear_bonuses") return c.gearBonuses ? "1" : "0";        // 3.0.27-beta.13 (idea 18)
     if (k == "interface.taming_chance") return c.tamingChance ? "1" : "0";      // 3.0.25-beta.23

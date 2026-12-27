@@ -74,6 +74,7 @@ bool isPanel(Blocker b) {
         case Blocker::Collection:
         case Blocker::PartyFrames:
         case Blocker::NextStepAsk:
+        case Blocker::Quests:
         case Blocker::Uaui:
             break;
     }

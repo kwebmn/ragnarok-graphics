@@ -734,6 +734,43 @@ ua-log { display: block; overflow-y: auto; }
              padding: 0 10dp; border-radius: 10dp; border: 1dp #c9a55b; background-color: #232936; color: #e6cb8a;
              font-size: 11dp; font-weight: bold; white-space: nowrap; }
 .lw .newer:hover { background-color: #343c4e; color: #ffffff; }
+/* 3.0.27-beta.92: «Квесты» (win/quests_window) - by the mock-up the owner approved on 27.12 */
+.qw { width: 712dp; padding: 0; }
+.qw .qhead { display: flex; align-items: center; height: 46dp; padding: 0 44dp 0 16dp; border-bottom: 1dp #ffffff17; }
+.qw .title { display: block; margin-right: 14dp; }
+.qw .x { top: 11dp; }
+.qw .qtab { display: block; margin-right: 8dp; padding: 4dp 12dp; border-radius: 14dp; font-size: 12dp;
+            white-space: nowrap; color: #c0c8d4; border: 1dp #ffffff29; }
+.qw .qtab:hover { background-color: #ffffff14; }
+.qw .qtab.on { color: #e6cb8a; font-weight: bold; border-color: #c9a55b; background-color: #c9a55b33; }
+.qw .empty { display: block; box-sizing: border-box; height: 150dp; padding: 24dp 28dp; font-size: 13dp;
+             line-height: 19dp; color: #c0c8d4; }
+.qw .cols { display: flex; height: 296dp; }
+.qw .qlist { display: block; box-sizing: border-box; flex: none; width: 262dp; height: 296dp;
+             padding: 10dp 10dp 3dp 10dp; overflow-y: auto; border-right: 1dp #ffffff17; }
+.qw .quest { display: block; margin-bottom: 7dp; padding: 8dp 11dp; border-radius: 7dp; border: 1dp #ffffff17;
+             background-color: #ffffff08; }
+.qw .quest:hover { background-color: #ffffff17; }
+.qw .quest.on { border-color: #c9a55b; background-color: #c9a55b2e; }
+.qw .quest .name { display: block; font-size: 13dp; line-height: 17dp; color: #eceff5; }
+.qw .quest .step { display: block; font-size: 11.5dp; line-height: 15dp; color: #9aa3b5; }
+.qw .bar { display: block; height: 4dp; margin-top: 5dp; border-radius: 2dp; background-color: #ffffff1f; }
+.qw .bar .fill { display: block; height: 4dp; border-radius: 2dp; background-color: #5fd08a; }
+.qw .side { display: flex; flex-direction: column; box-sizing: border-box; flex: 1; height: 296dp;
+            padding: 13dp 17dp 13dp 17dp; }
+.qw .over { display: block; flex: none; font-size: 12dp; line-height: 16dp; font-weight: bold; color: #e6cb8a; }
+.qw .big { display: block; flex: none; margin: 3dp 0 6dp 0; font-size: 17dp; line-height: 22dp; font-weight: bold; }
+.qw .words { display: block; flex: 1; overflow-y: auto; }
+.qw .words .d { display: block; margin-bottom: 7dp; font-size: 13dp; line-height: 18dp; color: #c0c8d4; }
+.qw .words .note { display: block; font-size: 13dp; line-height: 18dp; color: #eceff5; }
+.qw .who { display: block; flex: none; margin-top: 8dp; padding: 8dp 12dp; border-radius: 7dp; border: 1dp #ffffff17;
+           background-color: #ffffff08; }
+.qw .who .name { display: block; font-size: 13dp; line-height: 17dp; color: #eceff5; }
+.qw .who .place { display: block; font-size: 12dp; line-height: 16dp; color: #9aa3b5; }
+.qw .qbtns { display: flex; flex: none; margin-top: 11dp; }
+.qw .qbtns .btn { margin: 0 9dp 0 0; }
+.qw .lag { display: block; padding: 7dp 16dp 9dp 16dp; font-size: 11.5dp; line-height: 15dp; color: #9aa3b5;
+           border-top: 1dp #ffffff17; }
 .whw { width: 386dp; }
 .whw .lines { height: 136dp; padding: 4dp 4dp 4dp 8dp; border-radius: 8dp; background-color: #00000040;
               border: 1dp #ffffff0f; }
