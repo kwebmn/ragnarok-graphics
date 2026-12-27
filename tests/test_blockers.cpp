@@ -81,7 +81,7 @@ TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
         CHECK(p.over(499, 499));  // its corner over the chat
         CHECK(!p.over(550, 550));  // the chat beside it
     }
-    CHECK_EQ(windows, 41);
+    CHECK_EQ(windows, 42);
 }
 
 TEST(blockers_a_press_on_a_window_over_a_panel_is_the_windows) {

@@ -107,6 +107,7 @@
 #include "win/pad_panels.hpp"
 #include "win/recap_window.hpp"
 #include "win/collection_window.hpp"
+#include "win/quests_window.hpp"
 #include "win/collection_watch.hpp"
 #include "win/skill_wheel.hpp"
 #include "win/mob_card.hpp"
@@ -1522,6 +1523,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         own.reference = ui.referenceWindow, own.hunt = ui.huntPanel, own.mvp = ui.mvpTimers;
         own.tracker = ui.tracker, own.party = ui.partyPanel, own.recap = ui.deathRecap;
         own.collection = ui.collection;  // 3.0.25-beta.22: «Колекція»
+        own.quests = ui.quests;          // 3.0.27-beta.92: «Квесты»
         collectionwatch::setOn(ui.killCounts, ui.collection, gameCodePage(config));  // the kills, the book
         chancewatch::setOn(ui.refineChance, ui.tamingChance, ui.pharmacyChance);  // 3.0.25-beta.23: the chances
         itemswin::setGearBonuses(ui.gearBonuses);  // 3.0.27-beta.13 (idea 18): the gear's bonuses in its tips
@@ -1774,7 +1776,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // 3.0.11-beta.7: [interface] reference - «Довідник» (Ctrl+F)
     referencewin::frame(window, ui.referenceWindow, pk, pw, ph);
     // 3.0.19-beta.4: the character's quests' steps from the site while «Довідник» is open (its quest cards say them)
-    questprogresswin::frame(referencewin::isOpen(), gameCodePage(config));
+    questprogresswin::frame(referencewin::isOpen() || questswin::isOpen(), gameCodePage(config));
+    questswin::frame(window, ui.quests, pk, pw, ph);  // 3.0.27-beta.92: «Квесты»
     g_parts.mark("referencewin", nowMs());
     padcarrywin::frame(window, pk, pw, ph);  // 3.0.11-beta.121: a thing the controller carries - its places now
     g_parts.mark("padcarrywin", nowMs());

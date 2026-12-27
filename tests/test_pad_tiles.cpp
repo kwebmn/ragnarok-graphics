@@ -76,8 +76,9 @@ TEST(pad_tiles_the_collection_tile) {
     CHECK(padtiles::iconOf(int(padtiles::Tile::Collection)) == uiicons::Icon::Card);
 }
 
-// 3.0.27-beta.89: the newcomer's card's tile, the last
+// 3.0.27-beta.89: the newcomer's card's tile; .92: «Квесты», the last
 TEST(pad_tiles_the_newcomers_card_tile) {
     CHECK(padtiles::iconOf(int(padtiles::Tile::NextStep)) == uiicons::Icon::Route);
-    CHECK(int(padtiles::Tile::NextStep) == int(padtiles::Tile::Count) - 1);
+    CHECK(padtiles::iconOf(int(padtiles::Tile::Quests)) == uiicons::Icon::Quest);
+    CHECK(int(padtiles::Tile::Quests) == int(padtiles::Tile::Count) - 1);
 }

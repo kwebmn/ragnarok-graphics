@@ -247,6 +247,7 @@ std::vector<Group> build() {
                          D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
                          D("interface.gear_bonuses"),  // 3.0.27-beta.13 (idea 18)
                          B("interface.reference"),
+                         B("interface.quests"),     // 3.0.27-beta.92
                          B("interface.next_step"),  // 3.0.27-beta.89: in the plain list - a newcomer's
                          D("interface.settings_full"),
                          B("interface.seamless_maps")}));  // 3.0.25-beta.21
@@ -359,6 +360,7 @@ std::vector<Group> build() {
                          B("interface.edge_walk"),  // 3.0.27-beta.16 (RO Classic+ idea 22)
                          D("interface.key_hunt"), D("interface.key_mvp"), D("interface.key_tracker"),
                          D("interface.key_party"), D("interface.key_recap"), D("interface.key_collection"),
+                         D("interface.key_quests"),
                          D("interface.detail_console")}));
     // 3.0.24-beta.55 (item 12): the walk mode's keys, under its switch
     out.push_back(group(Area::Controls, Text::KeysHeading,
@@ -749,6 +751,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     // 3.0.25-beta.22: the kills and «Колекція» - from when they are on, on this computer; where the window opens
     if (r.key == "interface.kill_counts") parts.push_back(tr(l, Text::WhyKillCounts));
     if (r.key == "interface.collection") parts.push_back(tr(l, Text::WhyCollection));
+    if (r.key == "interface.quests") parts.push_back(tr(l, Text::WhyQuests));                 // 3.0.27-beta.92
     if (r.key == "interface.refine_chance") parts.push_back(tr(l, Text::WhyRefineChance));      // 3.0.25-beta.23
     if (r.key == "interface.gear_bonuses") parts.push_back(tr(l, Text::WhyGearBonuses));        // 3.0.27-beta.13
     if (r.key == "interface.taming_chance") parts.push_back(tr(l, Text::WhyTamingChance));      // 3.0.25-beta.23

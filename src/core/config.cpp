@@ -312,7 +312,7 @@ Config classicLook(Config c) {
                     &c.mouseCell,        &c.keyHints,         &c.padHints,         &c.padTiles,
                     &c.panelShow,        &c.buffTimers,       &c.groundTimers,     &c.groundCounts,
                     &c.skillCells,       &c.view3dButtons,    &c.ammoSound,        &c.potionWarn,
-                    &c.levelMarks,       &c.nextStep,  // 3.0.27-beta.86, .89
+                    &c.levelMarks,       &c.nextStep,         &c.quests,  // 3.0.27-beta.86, .89
                     &c.partyAlarm,       &c.whoHits,          &c.bossBars,         &c.farBars,
                     &c.walkMark,         &c.delayRing,        &c.escCutin,         &c.follow,
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
@@ -805,6 +805,7 @@ Config parseConfig(const std::string& text) {
                                      : which == "party"   ? closedwin::Own::Party
                                      : which == "recap"   ? closedwin::Own::Recap
                                      : which == "collection" ? closedwin::Own::Collection  // 3.0.25-beta.22
+                                     : which == "quests"  ? closedwin::Own::Quests
                                                           : closedwin::Own::Count;
             if (o != closedwin::Own::Count) {
                 if (val == "off") c.ownKeys[size_t(o)] = 0;
@@ -1012,6 +1013,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.killCounts);
         } else if (key == "interface.collection") {  // 3.0.25-beta.22: «Колекція»
             setBool(val, c.collection);
+        } else if (key == "interface.quests") {  // 3.0.27-beta.92: «Квесты»
+            setBool(val, c.quests);
         } else if (key == "interface.refine_chance") {  // 3.0.25-beta.23: the blacksmith's chance in the tips
             setBool(val, c.refineChance);
         } else if (key == "interface.gear_bonuses") {  // 3.0.27-beta.13 (idea 18): the bonuses against the worn

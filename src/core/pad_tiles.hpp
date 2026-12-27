@@ -22,6 +22,7 @@ constexpr int kMostTiles = 10;
 enum class Tile : uint8_t { Items, Stats, Skills, Equip, Party, Map, Reference, Options, Pad, Merc, Hunt, Mvp, Tracker,
                             Recap, Profile, Collection,
                             NextStep,  // 3.0.27-beta.89: the newcomer's card
+                            Quests,    // 3.0.27-beta.92: «Квесты»
                             Count };  // .136 Profile: the hotbar's profile; 3.0.25-beta.22
                                                                   // Collection: «Колекція»
 

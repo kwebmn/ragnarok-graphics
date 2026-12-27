@@ -1326,6 +1326,11 @@ enum class Text : uint16_t {
     NextJobMerchant, NextLineMerchant, NextTownMerchant, NextBecomeMerchant, NextTalkMerchant,
     NextJobThief, NextLineThief, NextTownThief, NextBecomeThief, NextTalkThief,
     NextJobAcolyte, NextLineAcolyte, NextTownAcolyte, NextBecomeAcolyte, NextTalkAcolyte,
+    // 3.0.27-beta.92: «Квесты»
+    InterfaceQuests, InterfaceQuestsHint, InterfaceKeyQuests, CharOwnQuests, WhyQuests, QuestsNow, QuestsNew,
+    QuestsDone, QuestsStep, QuestsBegin, QuestsAgain, QuestsAfter, QuestsStuck, QuestsDoneText, QuestsWay,
+    QuestsWayOff, QuestsMore, QuestsNoneNow, QuestsNoneNew, QuestsNoneDone, QuestsSignIn, QuestsNotYours,
+    QuestsAsking, QuestsFailed, QuestsLag,
     Count
 };
 

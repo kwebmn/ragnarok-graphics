@@ -33,6 +33,7 @@
 #include "win/uaui.hpp"
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/way_lead.hpp"
 #include "win/window_input.hpp"
 #include "win/window_shadow.hpp"
 #include "win/words.hpp"
@@ -96,8 +97,7 @@ struct State {
     const void* fieldIndex = nullptr;
     ns::Card card;
     // the way
-    bool leading = false;
-    ns::Goal ledTo;
+    WayLead way{"next step"};
     // the card's document
     uaui::Doc doc;
     Rml::String head, of, title, body, button, hide, ground = "#0f131bf2";
@@ -193,56 +193,13 @@ void findField(State& s) {
              s.field.empty() ? "no field near" : s.field.c_str());
 }
 
-// The way there: the card's own from its button's press on, from one goal of a step to the next; taken away by the
-// player (its cross in the tracker, another way set) it is theirs again
-void stopWay(State& s) {
-    if (!s.leading) return;
-    s.leading = false;
-    std::string to;
-    bool walk = true;
-    int x = 0, y = 0;
-    if (s.ledTo.x >= 0 && minimapproto::plotted(x, y) && x == s.ledTo.x && y == s.ledTo.y) minimapproto::clearPlot();
-    if (s.ledTo.x < 0 && minimapproto::following(to, walk) && to == s.ledTo.map) minimapproto::unfollow();
-    s.ledTo = ns::Goal{};
-}
-
+// The way there: the card's own from its button's press on, from one goal of a step to the next (win/way_lead)
 void wayFrame(State& s) {
-    if (!s.leading) return;
-    const ns::Goal& g = s.card.goal;
-    std::string to;
-    bool walk = true;
-    int x = 0, y = 0;
-    const bool near_ = g.x >= 0 && std::max(std::abs(s.now.x - g.x), std::abs(s.now.y - g.y)) <= 5;
-    const bool shown = g.x >= 0 ? near_ || minimapproto::plotted(x, y)
-                                : minimapproto::following(to, walk) && to == g.map;
-    const ns::WayTurn turn = ns::wayTurn(g, s.ledTo, s.now.map, readGameMap(), shown);
-    if (turn == ns::WayTurn::Wait) {  // F219: another map - looked at in the next frame, its card's way then
-        s.lookedAt = 0;
-        return;
-    }
-    if (s.card.act != ns::Act::Way || g.map.empty()) return stopWay(s);
-    if (turn == ns::WayTurn::Make) {
-        if (!minimapproto::hasMap(s.now.map)) return;  // the minimap has not the new map yet
-        if (g.x >= 0) {
-            if (minimapproto::following(to, walk)) minimapproto::unfollow();
-            if (!minimapproto::plotTo(g.x, g.y)) return;
-        } else {
-            minimapproto::clearPlot();
-            const auto ix = reference::index();
-            charstatus::Status c;
-            const int zeny = readOwnStatus(c) ? c.zeny : 0;
-            const bool foot = !ix || ns::onFoot(*ix, s.now.map, s.now.x, s.now.y, g.map, zeny);
-            minimapproto::follow(g.map, foot);
-        }
-        s.ledTo = g;
-        LOG_INFO("next step: the way to %s %d, %d", g.map.c_str(), g.x, g.y);
-        return;
-    }
-    if (turn == ns::WayTurn::Lost) s.leading = false, s.ledTo = ns::Goal{};  // the player took it away
+    if (!s.way.frame(s.now, s.card.act == ns::Act::Way ? s.card.goal : ns::Goal{})) s.lookedAt = 0;
 }
 
 void hideForGood(State& s, const char* why) {
-    stopWay(s);
+    s.way.stop();
     s.goodbyeUntil = GetTickCount64() + kGoodbyeMs;
     LOG_INFO("next step: hidden (%s) - [interface] next_step = 0", why);
     if (s.config) settingedit::set(s.iniPath, *s.config, "interface.next_step", "0");
@@ -252,8 +209,7 @@ void go(State& s) {
     LOG_INFO("next step: step %d's button", int(s.card.step) + 1);
     switch (s.card.act) {
         case ns::Act::Way:
-            s.leading = true;
-            s.ledTo = ns::Goal{};
+            s.way.start();
             wayFrame(s);
             break;
         case ns::Act::Bag: charpanel::pressGame(kItemsCommand); break;
@@ -270,7 +226,7 @@ void hidePressed(State& s) {
     if (s.card.step == ns::Step::Level && k) {  // «Понятно»: this character's last card
         k->finished = true;
         keep(s);
-        stopWay(s);
+        s.way.stop();
         LOG_INFO("next step: finished");
         return;
     }
@@ -289,8 +245,7 @@ void answer(State& s, bool yes) {
             k->chosen = std::clamp(s.at, 0, ns::kGuildCount - 1);
             keep(s);
             s.lookedAt = 0;
-            s.leading = true;  // the way to its guild at once
-            s.ledTo = ns::Goal{};
+            s.way.start();  // the way to its guild at once
             LOG_INFO("next step: the profession %d chosen", ns::kGuilds[size_t(k->chosen)].job);
         }
     }
@@ -489,7 +444,7 @@ void windowFrame(State& s, HWND game, bool world) {
 }
 
 void gone(State& s) {  // out of the world, or another character
-    stopWay(s);
+    s.way.stop();
     s.who.clear();
     s.known = s.metElmeen = s.putOff = s.offered = false;
     s.ask = Ask::None;
@@ -597,7 +552,7 @@ void frame(HWND game, bool on, const Config& config, const std::string& iniPath,
     windowFrame(s, game, world);
 }
 
-bool leading() { return state().leading; }
+bool leading() { return state().way.on(); }
 bool cardShown() { return state().cardShown; }
 
 std::vector<padpanels::Button> padButtons() {

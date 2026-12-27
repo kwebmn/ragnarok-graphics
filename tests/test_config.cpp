@@ -2540,3 +2540,20 @@ TEST(config_interface_next_step) {
     CHECK(!u.next.nextStep && u.waiting.empty());
     CHECK(u.applied.size() == 1 && u.applied[0] == "next_step 1 -> 0");
 }
+
+// 3.0.27-beta.92: [interface] quests - «Квесты»; on, at once; key_quests its letter
+TEST(config_interface_quests) {
+    CHECK(noUi("").quests);
+    CHECK(!noUi("quests = 0\n").quests);
+    const settings::IniSetting* s = settings::findSetting("interface.quests");
+    CHECK(s != nullptr);
+    if (s) CHECK_EQ(settings::tokenOf(*s, noUi("quests = 0\n")), std::string("0"));
+    CHECK(appliesNow("interface.quests"));
+    const LiveUpdate u = liveUpdate(noUi(""), noUi("quests = 0\n"));
+    CHECK(!u.next.quests && u.waiting.empty());
+    CHECK(u.applied.size() == 1 && u.applied[0] == "quests 1 -> 0");
+    const settings::IniSetting* key = settings::findSetting("interface.key_quests");
+    CHECK(key != nullptr);
+    if (key) CHECK_EQ(settings::tokenOf(*key, noUi("")), std::string("u"));
+    if (key) CHECK_EQ(settings::tokenOf(*key, noUi("key_quests = n\n")), std::string("n"));
+}

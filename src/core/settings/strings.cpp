@@ -12133,6 +12133,79 @@ constexpr Entry kTexts[] = {
      "Talk to the church in Prontera",
      "Поговоріть із церквою Пронтери",
      "Поговорите с церковью Пронтеры"},
+    // 3.0.27-beta.92: «Квесты» (core/quest_log, win/quests_window)
+    {Text::InterfaceQuests, "«Quests» window", "Вікно «Квести»", "Окно «Квесты»"},
+    {Text::InterfaceQuestsHint,
+     "Where the character is in the quests the site follows: in progress, not started, done - what to do now and "
+     "whom to go to. Opens by its button on the character block or its key. Needs the sign-in to the site on the "
+     "game's login screen.",
+     "Де персонаж у квестах, за якими стежить сайт: у процесі, не розпочато, зроблено — що робити зараз і до "
+     "кого йти. Відкривається кнопкою на блоці персонажа або клавішею. Потрібен вхід на сайт на екрані входу в "
+     "гру.",
+     "Где персонаж в квестах, за которыми следит сайт: в процессе, не начато, сделано — что делать сейчас и к "
+     "кому идти. Открывается кнопкой на блоке персонажа или клавишей. Нужен вход на сайт на экране входа в игру."},
+    {Text::InterfaceKeyQuests, "Key: Quests", "Клавіша: Квести", "Клавиша: Квесты"},
+    {Text::CharOwnQuests, "Quests", "Квести", "Квесты"},
+    {Text::WhyQuests,
+     "Opens by its button on the character block or its key (Ctrl+U at first); empty until you sign in to the "
+     "site on the game's login screen",
+     "Відкривається кнопкою на блоці персонажа або клавішею (спершу Ctrl+U); порожнє, доки ви не ввійдете на "
+     "сайт на екрані входу в гру",
+     "Открывается кнопкой на блоке персонажа или клавишей (сначала Ctrl+U); пустое, пока вы не войдёте на сайт "
+     "на экране входа в игру"},
+    {Text::QuestsNow, "In progress {1}", "У процесі {1}", "В процессе {1}"},
+    {Text::QuestsNew, "Not started {1}", "Не розпочато {1}", "Не начато {1}"},
+    {Text::QuestsDone, "Done {1}", "Зроблено {1}", "Сделано {1}"},
+    {Text::QuestsStep, "step {1} of {2}", "крок {1} з {2}", "шаг {1} из {2}"},
+    {Text::QuestsBegin,
+     "It begins with a talk to the first NPC; footprints on the ground lead there.",
+     "Починається розмовою з першим NPC, до нього проведуть сліди на землі.",
+     "Начинается разговором с первым NPC, до него проведут следы на земле."},
+    {Text::QuestsAgain, "It can be done again.", "Його можна проходити знову.", "Его можно проходить снова."},
+    {Text::QuestsAfter, "First finish «{1}».", "Спершу завершіть «{1}».", "Сначала завершите «{1}»."},
+    {Text::QuestsStuck,
+     "This quest cannot be taken further right now, please contact the administration.",
+     "Далі квест зараз не проходиться, зверніться до адміністрації.",
+     "Дальше квест сейчас не проходится, обратитесь к администрации."},
+    {Text::QuestsDoneText, "The quest is finished.", "Квест пройдено.", "Квест пройден."},
+    {Text::QuestsWay, "On the map", "На карті", "На карте"},
+    {Text::QuestsWayOff, "Remove the way", "Прибрати шлях", "Убрать путь"},
+    {Text::QuestsMore, "Details", "Докладніше", "Подробнее"},
+    {Text::QuestsNoneNow,
+     "No quest is in progress. Choose one under «Not started».",
+     "Розпочатих квестів немає. Оберіть будь-який у вкладці «Не розпочато».",
+     "Начатых квестов нет. Выберите любой во вкладке «Не начато»."},
+    {Text::QuestsNoneNew,
+     "Every followed quest is begun or finished.",
+     "Усі відстежувані квести розпочато або пройдено.",
+     "Все отслеживаемые квесты начаты или пройдены."},
+    {Text::QuestsNoneDone,
+     "No quest is finished yet.",
+     "Пройдених квестів поки немає.",
+     "Пройденных квестов пока нет."},
+    {Text::QuestsSignIn,
+     "The server keeps the steps of the quests, and the site shows them. Sign in to your site account on the "
+     "game's login screen, and the window fills in.",
+     "Кроки квестів зберігає сервер, а показує їх сайт. Увійдіть в акаунт сайту на екрані входу в гру — і вікно "
+     "заповниться.",
+     "Шаги квестов хранит сервер, а показывает их сайт. Войдите в аккаунт сайта на экране входа в игру — и окно "
+     "заполнится."},
+    {Text::QuestsNotYours,
+     "This character does not belong to the site account you are signed in to. Link its game account on the "
+     "site, in «Game accounts».",
+     "Цей персонаж не належить до акаунта сайту, у який ви ввійшли. Прив'яжіть його ігровий акаунт на сайті, у "
+     "розділі «Ігрові акаунти».",
+     "Этот персонаж не относится к аккаунту сайта, в который вы вошли. Привяжите его игровой аккаунт на сайте, в "
+     "разделе «Игровые аккаунты»."},
+    {Text::QuestsAsking, "Asking the site…", "Запитуємо сайт…", "Запрашиваем сайт…"},
+    {Text::QuestsFailed,
+     "The site has not answered. It will be asked again in a minute.",
+     "Сайт не відповів. За хвилину спитаємо ще раз.",
+     "Сайт не ответил. Через минуту спросим ещё раз."},
+    {Text::QuestsLag,
+     "A new step shows within about five minutes: the server does not write it down at once.",
+     "Новий крок з'являється десь за п'ять хвилин: сервер записує його не одразу.",
+     "Новый шаг появляется примерно за пять минут: сервер записывает его не сразу."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

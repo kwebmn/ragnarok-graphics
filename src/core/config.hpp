@@ -1324,6 +1324,9 @@ struct Config {
     // the cards and pets the account ever held (uaro-graphics\collection.txt) and the kills (core/collection_book)
     bool killCounts = false;
     bool collection = false;
+    // 3.0.27-beta.92 (the owner 27.12, R-ANHT38): [interface] quests - «Квесты» (Ctrl+U): where the character is in the
+    // quests the site follows (core/quest_log)
+    bool quests = true;
     // 3.0.25-beta.23 (RO Classic+ 7 - the owner 10.12 «1, 3,4,5,6,7,8,9», «нужно сделать так чтобы эту функцию
     // можно было включать и выключать»): the chances as the server counts them (core/chances) - [interface]
     // refine_chance: the blacksmith's in the things' tips and the equipment's slots; taming_chance: taming on the

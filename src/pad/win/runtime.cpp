@@ -1413,7 +1413,8 @@ constexpr const char* kTopNames[] = {"«Речі»",  "«Характерист�
                                      "the guild", "one's own shop", "the whisper's settings", "the chat's macros",
                                      "the tip of the day", "the emotions", "the command list", "the chat room",
                                      "the chat room's own", "a popup menu", "the whisper cards",
-                                  "the shop's opening", "a slot's card", "the newcomer's questions"};
+                                  "the shop's opening", "a slot's card", "the newcomer's questions",
+                                  "the quests"};
 static_assert(std::size(kTopNames) == size_t(uagfx::winstack::kWins), "a name for each window");
 
 void tick() {

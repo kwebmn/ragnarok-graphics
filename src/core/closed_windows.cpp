@@ -37,13 +37,15 @@ std::vector<Own> row(const Switches& on) {
     if (on.party) out.push_back(Own::Party);
     if (on.recap) out.push_back(Own::Recap);
     if (on.collection) out.push_back(Own::Collection);  // 3.0.25-beta.22
+    if (on.quests) out.push_back(Own::Quests);          // 3.0.27-beta.92
     if (on.view3d) out.push_back(Own::Behind), out.push_back(Own::Eyes);  // 3.0.21-beta.12
     out.push_back(Own::Settings);
     return out;
 }
 
 bool ownOfKey(unsigned vk, const Keys& keys, Own& out) {
-    for (const Own o : {Own::Hunt, Own::Mvp, Own::Tracker, Own::Party, Own::Recap, Own::Collection})
+    for (const Own o : {Own::Hunt, Own::Mvp, Own::Tracker, Own::Party, Own::Recap, Own::Collection,
+                        Own::Quests})
         if (keys[size_t(o)] && unsigned(keys[size_t(o)]) == vk) {
             out = o;
             return true;

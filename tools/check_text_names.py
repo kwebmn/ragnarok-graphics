@@ -19,6 +19,7 @@ ALLOW = {
     "Windows захистила ваш ПК", "Докладніше", "Усе одно запустити", "Зберегти", "Виконати", "Так", "Ні",
     # the site and its admin
     "Звіти графіки", "Оновлення клієнта", "Нові", "Чекають на відповідь", "Роздається",
+    "Ігрові акаунти", "Игровые аккаунты", "Game accounts",  # 3.0.27-beta.92: the cabinet's section
     # the game and the words of a text, not names
     "Miss", "проявлення", "проявления",
     # 3.0.27-beta.89: the first skill's name and the answers the training ground's NPCs offer (English on the server)
