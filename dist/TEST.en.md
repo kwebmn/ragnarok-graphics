@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.91 — what's new · 2026-12-27
+
+- The way on the ground is seen again when the game runs in a window: the footprints were placed for the size of the whole desktop and fell outside the picture. The same goes for our ring under a target, the cell under the mouse, the arc of monsters behind you and the flash on a hit.
+- The newcomer's card leads to the guild by the right door and through the inner doors of a building, up to the guildsman - before, the line could point through a wall.
+- The line with the goal under the minimap has no empty space under it.
+
 # uaRO Graphics 3.0.27-beta.90 — what's new · 2026-12-27
 
 - The newcomer's card «What next»: the way it leads is no longer lost when you pass to another map - before, the button had to be pressed again.
