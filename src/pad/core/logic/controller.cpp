@@ -894,8 +894,8 @@ bool Controller::dialogRepeat(uint16_t button, uint16_t held, uint16_t down, uin
     return true;
 }
 
-// A: the window's button (Next, Close, OK); B: Close, the menu's Cancel; the D-pad: the menu's choice; the number:
-// up / down by 1, RB / LB by 10, right / left by 100.
+// A: the window's button (Next, Close, OK); B: Close, the menu's Cancel; the D-pad: the menu's choice, a long page's
+// words; the number: up / down by 1, RB / LB by 10, right / left by 100.
 void Controller::answerDialog(NpcDialog d, uint16_t held, uint16_t down, uint32_t now, TickOutput& out) {
     const bool a = down & kPadA;
     const bool b = down & kPadB;
@@ -903,6 +903,10 @@ void Controller::answerDialog(NpcDialog d, uint16_t held, uint16_t down, uint32_
     else if (b) bHeldSinceMs_ = now;
     if (!(held & kPadA)) aHeldSinceMs_.reset();  // 3.0.11-beta.259: pressed here, not held from before the window
     else if (a) aHeldSinceMs_ = now;
+    if (d == NpcDialog::Next || d == NpcDialog::Close || d == NpcDialog::Waiting) {
+        if (dialogRepeat(kPadUp, held, down, now)) out.dialog.push_back(DialogCommand::TextUp);
+        if (dialogRepeat(kPadDown, held, down, now)) out.dialog.push_back(DialogCommand::TextDown);
+    }
     switch (d) {
         case NpcDialog::None:
             break;
@@ -932,9 +936,7 @@ void Controller::answerDialog(NpcDialog d, uint16_t held, uint16_t down, uint32_
         case NpcDialog::Menu:
             if (dialogRepeat(kPadUp, held, down, now)) out.dialog.push_back(DialogCommand::MenuUp);
             if (dialogRepeat(kPadDown, held, down, now)) out.dialog.push_back(DialogCommand::MenuDown);
-            // 3.0.11-beta.255 (the concept, stage 1): the row's other column, a page of options
-            if (dialogRepeat(kPadLeft, held, down, now)) out.dialog.push_back(DialogCommand::MenuLeft);
-            if (dialogRepeat(kPadRight, held, down, now)) out.dialog.push_back(DialogCommand::MenuRight);
+            // 3.0.11-beta.255 (the concept, stage 1): a page of options
             if (dialogRepeat(kPadLB, held, down, now)) out.dialog.push_back(DialogCommand::MenuPageUp);
             if (dialogRepeat(kPadRB, held, down, now)) out.dialog.push_back(DialogCommand::MenuPageDown);
             if (a) out.dialog.push_back(DialogCommand::MenuOk);

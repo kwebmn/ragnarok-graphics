@@ -62,8 +62,8 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <body class="lw npw" data-style-background-color="ground">
 <div class="head"><span class="title">{{name}}</span><span class="count">{{place}}</span></div>
 <span class="x ctl" data-event-click="np_close()"><span class="cxa"></span><span class="cxb"></span></span>
-<div class="talk"><div class="tline" data-for="l : lines"><span data-for="r : l.runs"
-  data-style-color="r.colour">{{r.text}}</span></div></div>
+<div id="talk" class="talk" data-style-max-height="talk_most"><div class="tline" data-for="l : lines"><span
+  data-for="r : l.runs" data-style-color="r.colour">{{r.text}}</span></div></div>
 <div class="btns" data-if="button != ''"><div class="btn main ctl" data-event-click="np_button()">{{button}}</div></div>
 <div class="foot"><span class="hint">{{keys}}</span></div>
 <div id="ring" class="ring"></div>
@@ -105,6 +105,11 @@ struct State {
     std::vector<NpcOptionView> optionViews;
     // 3.0.24-beta.51 (the audit 28.11, N5): «Текст — як у сервера» no longer shown - a note for the makers
     Rml::String name, place, buttonWord, keys, lastTime, ground = "#10141cf0";
+    // 3.0.27-beta.86 (F209): the page's words scroll past the room over the hotbar; a new page from its top, the
+    // answer chosen in sight
+    Rml::String talkMost = "9999dp";
+    int pageNo = 0;
+    uikit::Follower page, answers;
     npctalk::Steady steady;    // 3.0.24-beta.51 (N3): the talk's top kept between its steps
     panel::Box at;             // 3.0.27-beta.81: where the talk stands this frame - the choice's list beside it
     int cutin = 255;           // 3.0.24-beta.51 (N4): the NPC's picture's type (255 none)
@@ -285,6 +290,25 @@ bool press(State& s, uapad::DialogCommand c, const char* by) {
     return done;
 }
 
+// The menu's choice moved by the pad's buttons or PgUp / PgDn; false: no menu
+bool walkAnswers(State& s, nt::Move m) {
+    const uint32_t menu = window(kMenuWnd, kMenuClass);
+    const uint32_t list = menu ? read32(menu + kList) : 0;
+    const int to = nt::moved(list ? int(read32(list + kListChosen)) : 0, int(s.talk.options.size()), m);
+    if (!list || to < 0) return false;
+    write32(list + kListChosen, uint32_t(to));
+    return true;
+}
+
+// The page's words by `rows` of theirs (0: by what the window shows, `on` or back); false: all of them are in sight
+bool walkPage(State& s, int rows, bool on) {
+    Rml::Element* talk = s.live.shown ? s.live.doc.byId("talk") : nullptr;
+    if (!talk) return false;
+    const float row = 20 * uaui::dp() * s.live.doc.zoomed();  // .npw .tline
+    const float by = rows ? float(rows) * row : std::max(row, talk->GetClientHeight() - row);
+    return uikit::scrollBy(*talk, on ? by : -by);
+}
+
 void closeOrCancel(State& s, const char* by) {
     press(s, window(kMenuWnd, kMenuClass) ? uapad::DialogCommand::MenuCancel : uapad::DialogCommand::Close, by);
 }
@@ -295,10 +319,10 @@ void packet(const packets::Event& e) {
     State& s = state();
     if (const auto* m = std::get_if<packets::NpcSay>(&e)) {
         const uint32_t sayWin = window(kSayWnd, kSayClass);
-        if (!sayWin || m->npc != s.npc || read32(sayWin + kNewPage)) s.lines.clear();  // a new talk or page
+        if (!sayWin || m->npc != s.npc || read32(sayWin + kNewPage)) s.lines.clear(), ++s.pageNo;  // a new talk or page
         s.npc = m->npc;
         s.lines.push_back(m->text);
-        if (s.lines.size() > 40) s.lines.erase(s.lines.begin());
+        if (s.lines.size() > 200) s.lines.erase(s.lines.begin());  // 3.0.27-beta.86: 40 before - three pages have more
     } else if (const auto* m = std::get_if<packets::NpcMenu>(&e)) {
         s.npc = m->npc;
         s.options = tokens(m->text);
@@ -343,7 +367,7 @@ static void frameInner(HWND game, bool on, bool remember, unsigned codePage, dou
     for (const std::string& line : s.lines) t.lines.push_back(utf8Of(widened(line, codePage)));
     if (const uint32_t menu = menuWin) {
         const uint32_t begin = read32(menu + kRowsBegin), end = read32(menu + kRowsEnd);
-        for (uint32_t at = begin; begin && at < end && at < begin + 4 * 64; at += 4) {
+        for (uint32_t at = begin; begin && at < end && at < begin + 4 * 255; at += 4) {
             const int idx = int(read32(at));
             t.options.push_back(idx >= 0 && idx < int(s.options.size()) ? utf8Of(widened(s.options[size_t(idx)],
                                                                                          codePage))
@@ -449,6 +473,7 @@ static void liveFrame(State& s) {
         m.Bind("last_time", &s.lastTime);
         m.Bind("selected", &s.selectedNo);
         m.Bind("ground", &s.ground);
+        m.Bind("talk_most", &s.talkMost);
         m.BindEventCallback("np_choose", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (!a.empty()) choose(state(), a[0].Get<int>(), "a click");
         });
@@ -498,6 +523,9 @@ static void liveFrame(State& s) {
         s.live.doc.dirtyAll();
         s.menuDirty = true;
     }
+    const float dp = uaui::dp() * windowstack::sizeOf(winstack::Win::Npc);
+    const Rml::String most = std::to_string(nt::mostTalk(footOf(s), dp)) + "dp";
+    if (most != s.talkMost) s.talkMost = most, s.live.doc.dirty("talk_most");
     // 3.0.27-beta.81 (F195: one frame at the old edition's place, then a jump; 594 dp wide, it stood by a width of 460
     // to 860 by the longest line - off the middle, a step to the side with every page): by its own size
     const auto place = [&s](int w, int h, int& x, int& y) {
@@ -508,6 +536,8 @@ static void liveFrame(State& s) {
         s.at = panel::Box{float(x), float(y), float(w), float(h)};
     };
     s.live.frame(s.shown, place, int(winstack::Win::Npc), ".btn, .x");
+    if (s.live.shown) s.page.frame(*s.live.doc.doc(), ".tline", -1, std::to_string(s.pageNo));
+    else s.page.gone();
     // 3.0.24-beta.27: the choice's own list beside the talk (its ground's press drags the talk, the list follows)
     s.menu.ownDrag = true;
     s.menu.make("npc menu", kMenuLive, [&](Rml::DataModelConstructor& m) {
@@ -537,6 +567,8 @@ static void liveFrame(State& s) {
         x = int(at.x), y = int(at.y);
     };
     s.menu.frame(s.live.shown && !s.optionViews.empty(), beside, int(winstack::Win::Npc), nullptr);
+    if (s.menu.shown) s.answers.frame(*s.menu.doc.doc(), ".opt", s.selectedNo, s.menuShown);
+    else s.answers.gone();
 }
 
 void frame(HWND game, bool on, bool remember, unsigned codePage, double k, int targetWidth, int targetHeight) {
@@ -581,27 +613,12 @@ bool padCommand(uapad::DialogCommand c) {
             }
             if (c == DialogCommand::MenuOk) remember(s, chosenRow());
             return false;
-        case DialogCommand::MenuUp:
-        case DialogCommand::MenuDown:
-        case DialogCommand::MenuLeft:
-        case DialogCommand::MenuRight:
-        case DialogCommand::MenuPageUp:
-        case DialogCommand::MenuPageDown: {
-            const uint32_t menu = window(kMenuWnd, kMenuClass);
-            const uint32_t list = menu ? read32(menu + kList) : 0;
-            const int count = int(s.talk.options.size());
-            if (!list || count <= 0) return false;
-            const nt::Move m = c == DialogCommand::MenuUp       ? nt::Move::Up
-                               : c == DialogCommand::MenuDown   ? nt::Move::Down
-                               : c == DialogCommand::MenuLeft   ? nt::Move::Left
-                               : c == DialogCommand::MenuRight  ? nt::Move::Right
-                               : c == DialogCommand::MenuPageUp ? nt::Move::PageUp
-                                                                : nt::Move::PageDown;
-            const int to = nt::moved(int(read32(list + kListChosen)), count, m);
-            if (to >= 0) write32(list + kListChosen, uint32_t(to));
-            s.key.clear();
-            return true;
-        }
+        case DialogCommand::MenuUp: return walkAnswers(s, nt::Move::Up);
+        case DialogCommand::MenuDown: return walkAnswers(s, nt::Move::Down);
+        case DialogCommand::MenuPageUp: return walkAnswers(s, nt::Move::PageUp);
+        case DialogCommand::MenuPageDown: return walkAnswers(s, nt::Move::PageDown);
+        case DialogCommand::TextUp:
+        case DialogCommand::TextDown: walkPage(s, 3, c == DialogCommand::TextDown); return true;
         default: return false;
     }
 }
@@ -676,9 +693,14 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         case VK_ESCAPE: closeOrCancel(s, "Esc"); return true;
         case VK_UP:
         case VK_DOWN:
-            if (!menu) return false;
+            if (!menu) return walkPage(s, 3, wp == VK_DOWN);
             press(s, wp == VK_UP ? uapad::DialogCommand::MenuUp : uapad::DialogCommand::MenuDown, "an arrow");
             return true;
+        case VK_PRIOR:
+        case VK_NEXT:  // 3.0.27-beta.86: a long page's, a long menu's - else the chat's own scroll
+            if (!menu) return walkPage(s, 0, wp == VK_NEXT);
+            return int(s.talk.options.size()) > nt::kPage &&
+                   walkAnswers(s, wp == VK_NEXT ? nt::Move::PageDown : nt::Move::PageUp);
         default: return false;
     }
 }

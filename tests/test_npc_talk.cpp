@@ -78,18 +78,26 @@ TEST(npc_talk_its_name_without_the_colours) {
     CHECK(npctalk::named(t).name.empty() && npctalk::named(t).lines.size() == 1);  // no brackets: a line of words
 }
 
-// 3.0.11-beta.255 (the concept «Разговор с NPC с геймпада», stage 1): the menu's two columns by the D-pad, LB / RB by
-// eight, A's wait after a new page, the option chosen last time kept by its menu
-TEST(npc_talk_pad_menu_moves_wait_and_memory) {
+// 3.0.27-beta.86 (F209): the answers are one column since 3.0.24-beta.27, and the D-pad's «down» still went by the two
+// columns of 3.0.11-beta.255 - past every second answer; left and right were the way to the other one, now none
+TEST(npc_talk_pad_goes_from_answer_to_answer) {
     using npctalk::Move;
     using npctalk::moved;
-    CHECK(moved(0, 5, Move::Down) == 2 && moved(2, 5, Move::Down) == 4 && moved(4, 5, Move::Down) == 4);
-    CHECK(moved(3, 5, Move::Down) == 4);  // the last row has one: the odd column goes to it
-    CHECK(moved(3, 6, Move::Down) == 5 && moved(1, 6, Move::Up) == 1 && moved(3, 6, Move::Up) == 1);
-    CHECK(moved(0, 6, Move::Right) == 1 && moved(1, 6, Move::Right) == 1 && moved(1, 6, Move::Left) == 0);
-    CHECK(moved(4, 5, Move::Right) == 4);  // nothing to its right
-    CHECK(moved(3, 30, Move::PageDown) == 11 && moved(27, 30, Move::PageDown) == 29 && moved(5, 30, Move::PageUp) == 0);
-    CHECK(moved(0, 0, Move::Down) == -1);
+    for (int i = 0; i < 4; ++i) CHECK_EQ(moved(i, 5, Move::Down), i + 1);
+    CHECK_EQ(moved(4, 5, Move::Down), 4);
+    for (int i = 4; i > 0; --i) CHECK_EQ(moved(i, 5, Move::Up), i - 1);
+    CHECK_EQ(moved(0, 5, Move::Up), 0);
+    CHECK_EQ(moved(3, 30, Move::PageDown), 11);
+    CHECK_EQ(moved(27, 30, Move::PageDown), 29);
+    CHECK_EQ(moved(12, 30, Move::PageUp), 4);
+    CHECK_EQ(moved(5, 30, Move::PageUp), 0);
+    CHECK_EQ(moved(-1, 5, Move::Down), 1);  // none told as chosen: the first is
+    CHECK_EQ(moved(0, 0, Move::Down), -1);
+}
+
+// 3.0.11-beta.255 (the concept «Разговор с NPC с геймпада», stage 1): the menu's two columns by the D-pad, LB / RB by
+// eight, A's wait after a new page, the option chosen last time kept by its menu
+TEST(npc_talk_pad_wait_and_memory) {
     CHECK(npctalk::waiting(1000, 1000) == 1 && npctalk::waiting(1000, 1200) > 0.4f &&
           npctalk::waiting(1000, 1000 + npctalk::kGuardMs) == 0 && npctalk::waiting(0, 5) == 0);
     npctalk::Talk t;

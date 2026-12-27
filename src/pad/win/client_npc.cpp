@@ -120,8 +120,8 @@ bool answer(DialogCommand c) {
         case DialogCommand::MenuOk: return send(menu, kMsgCommand, kBtnOk);
         case DialogCommand::MenuCancel: return send(menu, kMsgCommand, kBtnCancel);
         case DialogCommand::NumberOk: return send(window(kNumberWnd, kNumberVtable), kMsgCommand, kBtnOk);
-        case DialogCommand::MenuLeft:
-        case DialogCommand::MenuRight: return menu != 0;  // 3.0.11-beta.255: the game's own list is one column
+        case DialogCommand::TextUp:
+        case DialogCommand::TextDown: return true;  // 3.0.27-beta.86: our own window's; the game's has its wheel
         case DialogCommand::MenuPageUp:
         case DialogCommand::MenuPageDown: {  // 3.0.11-beta.255: eight rows at once
             bool done = menu != 0;

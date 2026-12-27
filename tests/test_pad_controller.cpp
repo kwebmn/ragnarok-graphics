@@ -2184,17 +2184,38 @@ TEST(ctl_slot_press_names_its_slot) {
     CHECK_EQ(o.slotUsed, -1);
 }
 
-// 3.0.11-beta.255 (the NPC concept, stage 1): left and right in the menu's row, LB / RB a page
-TEST(ctl_npc_menu_columns_and_pages) {
+// 3.0.27-beta.86 (F209): the answers are one column - left and right are nothing there (3.0.11-beta.255 had two); on
+// a page the D-pad goes through its words, held - on and on; the window without a button (the NPC still talks) too
+TEST(ctl_npc_one_column_and_the_page) {
     Controller c(Config{});
     WorldState w = npcWorld();
     const ViewInfo menu = dialogView(NpcDialog::Menu);
-    TickOutput o = c.tick(pad(kPadRight), w, menu, 1000);
-    CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::MenuRight);
+    CHECK(c.tick(pad(kPadRight), w, menu, 1000).dialog.empty());
     c.tick(pad(), w, menu, 1050);
-    o = c.tick(pad(kPadLeft), w, menu, 1100);
-    CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::MenuLeft);
+    CHECK(c.tick(pad(kPadLeft), w, menu, 1100).dialog.empty());
+    uint32_t at = 2000;
+    for (const NpcDialog d : {NpcDialog::Next, NpcDialog::Close, NpcDialog::Waiting}) {
+        const ViewInfo page = dialogView(d);
+        c.tick(pad(), w, page, at);
+        TickOutput o = c.tick(pad(kPadDown), w, page, at + 50);
+        CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::TextDown);
+        CHECK(c.tick(pad(kPadDown), w, page, at + 100).dialog.empty());
+        o = c.tick(pad(kPadDown), w, page, at + 1000);
+        CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::TextDown);
+        c.tick(pad(), w, page, at + 1050);
+        o = c.tick(pad(kPadUp), w, page, at + 1100);
+        CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::TextUp);
+        at += 2000;
+    }
+}
+
+// 3.0.11-beta.255 (the NPC concept, stage 1): LB / RB a page
+TEST(ctl_npc_menu_pages) {
+    Controller c(Config{});
+    WorldState w = npcWorld();
+    const ViewInfo menu = dialogView(NpcDialog::Menu);
     c.tick(pad(), w, menu, 1150);
+    TickOutput o;
     o = c.tick(pad(kPadRB), w, menu, 1200);
     CHECK(o.dialog.size() == 1 && o.dialog[0] == DialogCommand::MenuPageDown);
     c.tick(pad(), w, menu, 1250);

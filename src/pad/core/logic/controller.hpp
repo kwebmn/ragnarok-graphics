@@ -26,9 +26,10 @@ namespace uapad {
 enum class NpcDialog : uint8_t { None, Next, Close, Waiting, Menu, Number };
 
 // What the pad asks of an NPC window, done through the client's own buttons.
-// 3.0.11-beta.255: MenuLeft / MenuRight (the talk window's two columns), MenuPageUp / MenuPageDown (LB / RB)
+// 3.0.11-beta.255: MenuPageUp / MenuPageDown (LB / RB). 3.0.27-beta.86 (F209): TextUp / TextDown (the D-pad with no
+// menu open: the page's words, when there are more than the window shows)
 enum class DialogCommand : uint8_t {
-    Next, Close, MenuUp, MenuDown, MenuOk, MenuCancel, NumberOk, MenuLeft, MenuRight, MenuPageUp, MenuPageDown
+    Next, Close, MenuUp, MenuDown, MenuOk, MenuCancel, NumberOk, TextUp, TextDown, MenuPageUp, MenuPageDown
 };
 
 struct ViewInfo {
