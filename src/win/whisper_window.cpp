@@ -253,7 +253,7 @@ void show(State& s, const One& o, bool top) {
     };
     constexpr int kWin = int(winstack::Win::Whispers);
     p.live.frame(true, place, kWin, top ? ".newer, .field, .btn, .x" : nullptr);
-    if (!top) p.live.nav.set(kWin, {}, 0, 0);  // no gold ring left on one that was the top one
+    if (!top) p.live.nav.gone();  // no gold ring left on one that was the top one
 }
 
 }  // namespace

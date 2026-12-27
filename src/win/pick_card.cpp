@@ -621,7 +621,10 @@ static void liveFrame(State& s) {
         const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
         x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Pick), ".row, .btn");
+    s.live.frame(s.shown, place, int(winstack::Win::Pick), nullptr);
+    int row = int(s.entryViews.size()) - 1;  // the chosen thing's among those the search keeps, -1 not one of them
+    while (row >= 0 && s.entryViews[size_t(row)].index != s.show.selected) --row;
+    s.live.follow(".row", row, s.search);
 }
 
 // 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): the search's keys while it types - letters in any
@@ -719,11 +722,6 @@ void padCommand(PadCommand c) {
             if (s.show.selected >= 0 && s.show.selected < n)
                 infocardwin::showItem(s.entries[size_t(s.show.selected)].info);
             break;
-    }
-    if (s.show.selected >= 0) {  // the chosen row in sight
-        if (s.show.selected < s.show.scroll) s.show.scroll = s.show.selected;
-        if (s.show.selected >= s.show.scroll + int(s.layout.rows.size()))
-            s.show.scroll = s.show.selected - int(s.layout.rows.size()) + 1;
     }
 }
 

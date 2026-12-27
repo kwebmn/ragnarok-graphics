@@ -32,7 +32,6 @@ struct Texts {
 struct Show {
     int hover = -1;  // a button
     bool hoverClose = false;
-    int focus = -1;  // the controller's button
 };
 struct Layout {
     float s = 1;

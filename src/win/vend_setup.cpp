@@ -77,7 +77,7 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <ua-field class="field ctl" data-class-typing="focus == 0" data-attr-caret="caret_at" data-attr-anchor="caret_from"
   data-event-click="vt_sign()">{{sign}}<span class="caret" data-if="focus == 0"
   data-class-off="!caret"></span></ua-field>
-<div class="cols"><div class="col"><div class="lbl">{{cart_word}}</div><div class="list">
+<div class="cols"><div class="col"><div class="lbl">{{cart_word}}</div><div class="list" id="cart">
 <div class="ware ctl" data-for="r, i : cart" data-event-click="vt_cart(i)"
   data-event-mousedown="vt_card(0, i)"><img data-if="r.icon != ''"
   data-attr-src="r.icon"/><div class="wname"><span class="name" data-style-color="r.colour">{{r.name}}</span><span
@@ -85,7 +85,7 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
   data-if="r.inside != ''">{{r.inside}}</span><span
   class="stock">{{r.count}}</span><span class="mkt" data-if="r.market != ''">{{r.market}}</span></div></div>
 <div class="hint" data-if="cart.size == 0">{{empty}}</div></div></div>
-<div class="col"><div class="lbl">{{sale_word}}</div><div class="list">
+<div class="col"><div class="lbl">{{sale_word}}</div><div class="list" id="sale">
 <div class="ware ctl" data-for="r, i : sale" data-event-mousedown="vt_card(1, i)"><img data-if="r.icon != ''"
   data-attr-src="r.icon"/><div class="wname"><span class="name" data-style-color="r.colour">{{r.name}}</span><span
   class="inside"
@@ -142,7 +142,7 @@ struct State {
     int texW = 0, texH = 0;
     bool upload = false;
     int told = 0;
-    bool pad = false;          // 3.0.16-beta.39: the controller's row shown (a mouse press hides it)
+    bool pad = false;          // 3.0.16-beta.39: the controller's row shown (the mouse hides it)
     int padColumn = 0, padAt = 0;  // 0 the cart's, 1 the sale's; the row in its list
 };
 
@@ -435,23 +435,13 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     read(s, window);
+    s.pad = s.pad && uapad::runtime::navLook().shown;  // 3.0.27-beta.86: hidden by nothing since the live window
     s.layout = vs::layout(targetWidth, targetHeight, s.scale, s.pad);
     s.show.cartScroll = std::clamp(s.show.cartScroll, 0, vs::mostScroll(s.layout, false, s.cart.size()));
     s.show.saleScroll = std::clamp(s.show.saleScroll, 0, vs::mostScroll(s.layout, true, s.sale.size()));
     s.show.hoverCart = s.show.hoverSale = s.show.hoverRemove = s.show.hoverButton = -1;
-    s.show.padCart = s.show.padSale = -1;
-    if (s.pad) {  // 3.0.16-beta.39: the controller's row kept in its list and in sight
-        const bool sale = s.padColumn == 1;
-        const int count = int(sale ? s.sale.size() : s.cart.size());
-        s.padAt = std::clamp(s.padAt, 0, std::max(0, count - 1));
-        const int rows = int(sale ? s.layout.saleRows.size() : s.layout.cartRows.size());
-        int& scroll = sale ? s.show.saleScroll : s.show.cartScroll;
-        if (rows > 0 && count > 0) {
-            if (s.padAt < scroll) scroll = s.padAt;
-            if (s.padAt >= scroll + rows) scroll = s.padAt - rows + 1;
-            (sale ? s.show.padSale : s.show.padCart) = s.padAt - scroll;
-        }
-    }
+    // 3.0.16-beta.39: the controller's row kept in its list
+    s.padAt = std::clamp(s.padAt, 0, std::max(0, int(s.padColumn == 1 ? s.sale.size() : s.cart.size()) - 1));
     int cx = 0, cy = 0;
     if (windowstack::cursorIn(winstack::Win::VendSetup, cx, cy)) {
         const vs::Hit h = vs::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
@@ -467,8 +457,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
                       ',' + std::to_string(s.show.hoverCart) + ',' + std::to_string(s.show.hoverSale) + ',' +
                       std::to_string(s.show.hoverRemove) + ',' + std::to_string(s.show.hoverButton) + ',' +
                       std::to_string(s.show.focus) + ',' +
-                      std::to_string(s.show.most) + ',' + std::to_string(s.show.padCart) + ',' +
-                      std::to_string(s.show.padSale) + ';' + std::to_string(s.layout.x) + ',' +
+                      std::to_string(s.show.most) + ';' + std::to_string(s.layout.x) + ',' +
                       std::to_string(s.layout.y) + '#' + std::to_string(uistyle::generation());
     for (const vs::Row& r : s.cart) key += ";c" + r.name + ',' + std::to_string(r.count) + (r.icon ? "i" : "");
     for (const vs::Row& r : s.sale)
@@ -600,7 +589,11 @@ static void liveFrame(State& s) {
         const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.layout.y);
         x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::VendSetup), ".ware, .field, .pm, .btn, .x");
+    s.live.frame(s.shown, place, int(winstack::Win::VendSetup), nullptr);
+    // 3.0.27-beta.86 (F212): the pad's row, unseen since the live window: the gold ring round it, its list after it
+    const int at = s.pad ? s.padAt : -1;
+    if (s.padColumn == 1) s.live.follow("#sale .ware", at, "sale", true);
+    else s.live.follow("#cart .ware", at, "cart", true);
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {

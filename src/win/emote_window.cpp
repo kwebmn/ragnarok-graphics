@@ -339,7 +339,6 @@ static void liveFrame(State& s) {
             });
             m.BindEventCallback("shut", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) { close(); });
         });
-        s.nav.shown = [] { return state().liveShown; };
         s.nav.ring = [](const panel::Box* b) {  // 3.0.21-beta.9: set only when it changes (uikit/ring)
             state().ring.place(state().live.byId("ring"), b, 3 * uaui::dp());
         };
@@ -368,7 +367,8 @@ static void liveFrame(State& s) {
     s.live.place(s.layout.x, s.layout.y);
     s.live.show(s.shown);
     s.liveShown = s.shown;
-    if (s.liveShown) s.nav.set(int(winstack::Win::Emotes), s.live.boxesOf(".cell, .x"), s.layout.x, s.layout.y);
+    if (s.liveShown) s.nav.at(int(winstack::Win::Emotes), s.live.doc(), ".cell, .x", s.layout.x, s.layout.y);
+    else s.nav.gone();
 }
 
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
@@ -384,12 +384,6 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.live.show(false);
     s.sheetShown = s.sheet.frame("emote", s.shown, true, s.layout.x, s.layout.y, s.sheetGen,
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
-    if (s.sheetShown) {  // 3.0.18-beta.60: the pad walks its boxes (A clicks one)
-        std::vector<panel::Box> targets;
-        for (const auto& part : std::initializer_list<std::vector<panel::Box>>{s.layout.cells})
-            targets.insert(targets.end(), part.begin(), part.end());
-        s.sheet.nav(int(winstack::Win::Emotes), std::move(targets));
-    }
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

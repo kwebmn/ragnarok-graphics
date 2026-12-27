@@ -6,6 +6,7 @@
 #include "win/card_drag.hpp"
 #include "win/uaui.hpp"
 // after win/uaui.hpp: it clears windowsx.h's macros of RmlUi's names before RmlUi's headers
+#include "uikit/in_sight.hpp"
 #include "uikit/ring.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/window_shadow.hpp"
@@ -29,6 +30,10 @@ public:
     // a window w x h
     using Placing = std::function<void(int w, int h, int& x, int& y)>;
     void frame(bool on, const Placing& place, int kind, const char* targets);
+    // 3.0.27-beta.86 (F209, F212): after frame() - a window whose own pad handler walks its rows: the one it stands on
+    // (`chosen` of the shown `rows`, -1 none) brought into its list's sight, `list` telling one list from another
+    // (uikit::Follower). `ringed`: the pad's gold ring round it - its markup tells it by nothing else
+    void follow(const char* rows, int chosen, const std::string& list, bool ringed = false);
     // From the part's draw: its place in the windows' stack, the stack's gold edge, the driver's shadow under it
     void draw(WindowShadow& shadow, FrameRecord& record, gpu::Renderer& renderer, float scale, float k);
     // A mouse message: 0 not over it, 1 taken, 2 taken - a press on its ground (the part starts its drag)
@@ -46,6 +51,7 @@ public:
     bool anywhere = false;  // 3.0.18-beta.78: set before make() - shown outside the world too (the login's boxes)
 
 private:
+    uikit::Follower follower_;
     bool up(bool on, int kind);  // shown or hidden, at its own size; false: not on the screen
     void put(int x, int y, int kind, const char* targets);
 };

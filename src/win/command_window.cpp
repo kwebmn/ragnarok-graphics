@@ -73,7 +73,6 @@ struct State {
     Rml::String title, onWord, offWord, ground = "#10141cf0";
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the window drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     WindowShadow shadow;
     bool on = false, shown = false, hid = false;
     unsigned codePage = 0;
@@ -329,12 +328,6 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
     liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-    if (s.sheetShown) {  // 3.0.18-beta.60: the pad walks its boxes (A clicks one)
-        std::vector<panel::Box> targets;
-        for (const auto& part : std::initializer_list<std::vector<panel::Box>>{s.layout.tabs, s.layout.rows, {s.layout.close}})
-            targets.insert(targets.end(), part.begin(), part.end());
-        s.sheet.nav(int(winstack::Win::Commands), std::move(targets));
-    }
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

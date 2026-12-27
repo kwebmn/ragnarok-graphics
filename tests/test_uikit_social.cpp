@@ -4,6 +4,7 @@
 
 #include "rml_host.hpp"
 #include "test.hpp"
+#include "uikit/in_sight.hpp"
 #include "uikit/social_live.hpp"
 
 using namespace uagfx;
@@ -60,6 +61,59 @@ TEST(uikit_social_people_cards_and_menu) {
 }
 
 // The friends' tab with none: what to do said, the name's field and «Додати» under the list
+// 3.0.27-beta.86 (F209): the menu of a person low in the list opened past the list's edge - brought into its sight in
+// the first picture it is laid out in, and left alone after that
+TEST(uikit_social_a_low_person_s_menu_in_sight) {
+    static ul::Model m;
+    m = ul::Model{};
+    m.tabs = {"Друзі", "Група"};
+    m.header = "Друзі";
+    for (int i = 0; i < 20; ++i) {
+        ul::RowV r;
+        r.name = "Friend " + std::to_string(i), r.letter = "F", r.idx = i, r.online = true, r.where = "prontera";
+        m.rows.push_back(r);
+    }
+    m.menu = {"Шепнути", "Запросити в групу", "Видалити з друзів", "Копіювати ім'я"};
+    m.menuRow = -1;
+    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { ul::bind(c, m); }, 200, 100);
+    CHECK(d != nullptr);
+    if (!d) return;
+    rmlhost::update();
+    Rml::Element* list = byClass(d, "list")[0];
+    uikit::Opened opened;
+    const auto picture = [&](int row) {  // as the card's frames: the model told, the document as the last one left it
+        m.menuRow = row;
+        opened.frame(*d, ".pmenu", m.menuRow);
+        rmlhost::update();
+    };
+    const auto foot = [&](Rml::Element* e) {  // its lower edge under the list's top
+        return e->GetAbsoluteOffset(Rml::BoxArea::Border).y + e->GetBox().GetSize(Rml::BoxArea::Border).y -
+               list->GetAbsoluteOffset(Rml::BoxArea::Border).y;
+    };
+    const Rml::ElementList rows = byClass(d, "row");
+    int low = 0;  // the last person whole in sight
+    while (low + 1 < int(rows.size()) && foot(rows[size_t(low) + 1]) <= list->GetClientHeight()) ++low;
+    CHECK(low > 2 && low < 19);
+    picture(-1);
+    picture(low);
+    CHECK(byClass(d, "pmenu").size() == 1 && foot(byClass(d, "pmenu")[0]) > list->GetClientHeight() + 1);
+    picture(low);
+    CHECK(byClass(d, "pmenu").size() == 1 && foot(byClass(d, "pmenu")[0]) <= list->GetClientHeight() + 1);
+    CHECK(list->GetScrollTop() > 0);
+    list->SetScrollTop(0);  // the wheel's
+    for (int i = 0; i < 3; ++i) picture(low);
+    CHECK_EQ(int(std::lround(list->GetScrollTop())), 0);
+    picture(low - 1);  // another's: theirs
+    picture(low - 1);
+    CHECK(byClass(d, "pmenu").size() == 1 && foot(byClass(d, "pmenu")[0]) <= list->GetClientHeight() + 1);
+    list->SetScrollTop(0);
+    picture(-1);
+    picture(-1);
+    CHECK_EQ(int(std::lround(list->GetScrollTop())), 0);
+    CHECK(rmlhost::log().find("rror") == std::string::npos);
+    rmlhost::close(d);
+}
+
 TEST(uikit_social_no_friends_says_how) {
     static ul::Model m;
     m.tab = 0;

@@ -439,14 +439,20 @@ void beforeGameDraw() {
     if (s.on && inGameWorld()) hold(s, gameShop(), true);
 }
 
+// 3.0.27-beta.86 (F212): its things, else its sales - by a row (the dead sheet's scroll was moved, unseen)
+static void scrollLists(State& s, bool down) {
+    if (!s.live.shown) return;
+    for (const char* list : {".list", ".sales"})
+        for (Rml::Element* box : uikit::shownOf(*s.live.doc.doc(), list))
+            if (uikit::scrollBy(*box, (down ? 38 : -38) * uaui::dp() * s.live.doc.zoomed())) return;
+}
+
 void padCommand(PadCommand c) {
     State& s = state();
     if (!s.shown) return;
     switch (c) {
-        case PadCommand::Up: s.show.scroll = std::max(0, s.show.scroll - 1); break;
-        case PadCommand::Down:
-            s.show.scroll = std::min(ms::mostScroll(s.layout, s.rows.size()), s.show.scroll + 1);
-            break;
+        case PadCommand::Up:
+        case PadCommand::Down: scrollLists(s, c == PadCommand::Down); break;
         case PadCommand::Close: closeShop(s); break;
     }
     s.key.clear();

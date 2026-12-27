@@ -77,10 +77,8 @@
 #include "win/options_card.hpp"
 #include "win/server_card.hpp"
 #include "win/social_card.hpp"
-#include "win/pet_card.hpp"
 #include "win/pick_card.hpp"
 #include "win/vend_shop.hpp"
-#include "win/whisper_setup.hpp"
 #include "win/tip_window.hpp"
 #include "win/info_card.hpp"
 #include "win/menu_window.hpp"
@@ -917,21 +915,6 @@ bool partySetupPad(const PadState& pad, DWORD now) {
     return true;
 }
 
-// 3.0.11-beta.159: the pet's card - the D-pad moves over its four buttons, A presses, B closes
-bool petPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::petcardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right},
-                                                    {kPadA, PadCommand::Press},   {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::petcardwin::padCommand(command);
-    return true;
-}
-
 // 3.0.11-beta.160: the homunculus' card - left and right between feed and its skills, A presses, B closes
 bool homunPad(const PadState& pad, DWORD now) {
     State& s = S();
@@ -997,8 +980,8 @@ bool tipPad(const PadState& pad, DWORD now) {
 }
 
 // 3.0.18-beta.60 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 4): a window with no commands of
-// its own (emotes, commands, the chat rooms, the popup list, macros) - the D-pad walks the boxes its uaUI sheet gave
-// (a gold ring), A clicks the one ringed, B closes the window
+// its own (emotes, commands, the chat rooms, the popup list, macros; 3.0.27-beta.86: the pet, the whisper settings) -
+// the D-pad walks its controls (a gold ring), A clicks the one ringed, B closes the window
 bool walkPad(int kind, const PadState& pad, DWORD now) {
     State& s = S();
     const uint16_t buttons = pad.connected ? pad.buttons : 0;
@@ -1089,20 +1072,6 @@ bool myShopPad(const PadState& pad, DWORD now) {
         {kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down}, {kPadY, PadCommand::Close}};
     for (const auto& [button, command] : keys)
         if (down & button) uagfx::win::myshopwin::padCommand(command);
-    return true;
-}
-
-// 3.0.11-beta.168: the whisper's settings - up and down a switch, A flips it, B closes
-bool whisperSetupPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::whispersetupwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::Press}, {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::whispersetupwin::padCommand(command);
     return true;
 }
 
@@ -1557,7 +1526,6 @@ void tick() {
                   : drive && *top == Win::Vending                  ? vendPad(winPad, now)        // .156
                   : drive && *top == Win::Pick                     ? pickPad(winPad, now)        // .157
                   : drive && *top == Win::PartySetup               ? partySetupPad(winPad, now)  // .158
-                  : drive && *top == Win::Pet                      ? petPad(winPad, now)         // .159
                   : drive && *top == Win::Homun                    ? homunPad(winPad, now)       // .160
                   : drive && *top == Win::Merc                     ? mercPad(winPad, now)        // .161
                   // .162; 3.0.18-beta.124: «Налаштування» (live) walked by its own controls
@@ -1566,7 +1534,6 @@ void tick() {
                   : drive && *top == Win::Servers                  ? serversPad(winPad, now)     // .164
                   : drive && *top == Win::Guild                    ? guildPad(winPad, now)       // .165
                   : drive && *top == Win::MyShop                   ? myShopPad(winPad, now)      // .166
-                  : drive && *top == Win::WhisperSetup             ? whisperSetupPad(winPad, now)  // .168
                   : drive && *top == Win::Tip                      ? tipPad(winPad, now)           // .204
                   : drive && *top == Win::VendSetup                ? vendSetupPad(winPad, now)     // 3.0.16-beta.39
                   : drive && uagfx::win::uisheet::hasNav(int(*top)) ? walkPad(int(*top), winPad, now)  // .18-beta.60

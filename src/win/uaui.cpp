@@ -1827,22 +1827,6 @@ bool Doc::pointer(HWND game, UINT m, WPARAM wp, LPARAM lp, bool& onControl) {
     return true;
 }
 
-std::vector<panel::Box> Doc::boxesOf(const char* selector) const {
-    std::vector<panel::Box> out;
-    // 3.0.18-beta.176: a hidden document is not laid out (RmlUi's Update and layout leave it until it shows) - none
-    if (!doc_ || !shown_) return out;
-    Rml::ElementList found;
-    doc_->QuerySelectorAll(found, selector);
-    const Rml::Vector2f origin = doc_->GetAbsoluteOffset(Rml::BoxArea::Border);
-    for (Rml::Element* e : found) {
-        if (!e->IsVisible()) continue;
-        const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border) - origin;
-        const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
-        out.push_back(panel::Box{at.x, at.y, size.x, size.y});  // .222: laid out at its size (no transform)
-    }
-    return out;
-}
-
 bool Doc::box(int& x, int& y, int& w, int& h) const {
     if (!doc_ || !shown_) return false;
     const Rml::Vector2f at = doc_->GetAbsoluteOffset(Rml::BoxArea::Border);
