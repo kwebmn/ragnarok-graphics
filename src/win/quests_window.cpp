@@ -211,7 +211,7 @@ bool make(State& s) {
         });
         m.BindEventCallback("qw_way", [](Rml::DataModelHandle, Rml::Event&, Args) { wayPressed(state()); });
         m.BindEventCallback("qw_more", [](Rml::DataModelHandle, Rml::Event&, Args) { morePressed(state()); });
-        m.BindEventCallback("qw_close", [](Rml::DataModelHandle, Rml::Event&, Args) { closeIt(state(), "its ✕"); });
+        m.BindEventCallback("qw_close", [](Rml::DataModelHandle, Rml::Event&, Args) { closeIt(state(), "its cross"); });
     });
 }
 
