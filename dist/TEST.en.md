@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.27-beta.86 — what's new · 2026-12-27
+
+- After a new level a small golden button with the free points comes up beside the compact or folded character block: it opens «Status» or «Skills» and goes away once that window has been open. The game's own blue «UP» pictures in the bottom corners of the screen, one of them over the chat, are not shown any more; to have them back: Alt+O → «Interface» → «Panels on the screen» → «New level marks».
+- A window that lies over the chat, the minimap or another panel is moved and resized itself: the panel under it used to go instead. So a whisper window over the chat can now be pulled by its corner too.
+- The answers of an NPC are chosen one by one with the arrows and a controller's D-pad: the choice used to jump over a line. A long list scrolls after the chosen answer, and a page longer than the window is turned by the same keys.
+- Windows by a controller and the arrows: the list scrolls after the chosen row, and in players' shops, the pet's window and the whisper settings that row has its golden frame again. In «Settings» the frame stays in its place after a switch is pressed and goes past the sliders to their «−» and «+».
+- «Equipment»: the list of what fits one slot shows all of it, not the first eight things alone. The wheel or a controller turns it, and the title tells the number of the chosen thing (5 / 12, for example).
+
 # uaRO Graphics 3.0.27-beta.85 — what's new · 2026-12-27
 
 - Whisper windows and chat rooms keep the whole talk: the mouse wheel or the bar on the right reads it back, as far as the game itself remembers it (240 rows). New lines do not move what you are reading: a mark in the corner counts them and leads to the end. Only the last eight rows of a whisper and fourteen of a room used to be seen, and each broke off in the middle of the window.
