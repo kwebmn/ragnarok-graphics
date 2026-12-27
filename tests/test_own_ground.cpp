@@ -927,6 +927,22 @@ TEST(own_ground_a_map_with_no_ring_reaches_out_as_a_ring) {
     CHECK(own_ground::bendFor(eye, 0.0f, sight, horizonShare * reach).k > 0.0f);
 }
 
+// 3.0.27-beta.99: the sea's tiles of a map drawn without its neighbours stay by the bent sea at every sight
+TEST(own_ground_the_bend_of_a_map_alone_is_gentle) {
+    const float eye[3] = {0.0f, -300.0f, 0.0f};
+    for (const int side : {60, 134, 200, 312, 400})
+        for (const float sight : {800.0f, 1200.0f, 1500.0f}) {
+            const float reach = own_ground::aloneReach(side, side / 2, 10.0f);
+            CHECK(reach >= float(side) * 5.0f);
+            const float most = reach + float(side) * 5.0f;  // Renderer::ownMostDepth
+            const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, sight, 0.9f * most);
+            CHECK(b.k > 0.0f);
+            const float half = float(outskirts::kSeaTile) * 10.0f * 0.5f;
+            CHECK(b.k * half * half < 5.0f);  // a tile's middle under the sea by its corners
+        }
+    CHECK(own_ground::aloneReach(0, 10, 10.0f) == 0.0f);
+}
+
 // 3.0.24-beta.78: a chunk's box (the file's places) grown down by the most its land drops with the bend - the box's
 // test of what is in view keeps a chunk the bend brings into the picture
 TEST(own_ground_a_box_grown_by_the_bend) {

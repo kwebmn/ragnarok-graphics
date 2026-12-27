@@ -405,6 +405,12 @@ float loneReach(int width, int height, float zoom) {
     return std::min({2.0f * side, side + float(outskirts::kRing) * zoom, kMostDepth});
 }
 
+float aloneReach(int width, int height, float zoom) {
+    if (width <= 0 || height <= 0 || !(zoom > 0.0f)) return 0.0f;
+    const float half = float(std::max(width, height)) * zoom * 0.5f;
+    return std::max(half, std::min(half + float(outskirts::kRing) * zoom, kMostDepth - half));
+}
+
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon) {
     Bend b;
     for (int k = 0; k < 3; ++k) b.eye[k] = eyeFile[k];
