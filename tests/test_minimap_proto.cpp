@@ -76,6 +76,13 @@ TEST(minimap_proto_ctrl_tab_goes_round_as_the_games) {
 }
 
 // 3.0.11-beta.31: the way in gold along its cells, the pin on its next move, the zoom, the big map
+TEST(minimap_proto_a_way_of_one_line_takes_one_line) {
+    const minimap::Layout two = minimap::layout(1280, 720, 1.0f, true, 2);
+    const minimap::Layout one = minimap::layout(1280, 720, 1.0f, true, 2, false, false, 1.0f, false, false, true);
+    CHECK(one.route.h < two.route.h - 12);
+    CHECK_EQ(two.list.y - one.list.y, two.route.h - one.route.h);
+}
+
 TEST(minimap_proto_way_zoom_and_big_map) {
     const minimap::Layout L = minimap::layout(1280, 720, 1.0f, true, 0);
     minimap::Scene sc;

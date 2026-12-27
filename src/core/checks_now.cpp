@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.91 (F221): what lies on the ground was placed for the desktop's size, the game being in a window
+        {"ground_marks_27b91", "3.0.27-beta.91", "interface.minimap_way",
+         {"Footprints of your way are seen on the ground",
+          "Сліди вашого шляху видно на землі",
+          "Следы вашего пути видны на земле"},
+         {"With the game in a window: press Shift and click a place on the minimap - blue footprints should lead to it "
+          "over the ground, from under the character. A problem - when only the line on the minimap is there, or the "
+          "footprints lie aside.",
+          "Коли гра у вікні: натисніть Shift і клацніть місце на мінікарті — до нього по землі, від самого персонажа, "
+          "мають вести блакитні сліди. Проблема — коли є тільки лінія на мінікарті або сліди лежать осторонь.",
+          "Когда игра в окне: нажмите Shift и щёлкните место на миникарте — к нему по земле, от самого персонажа, "
+          "должны вести голубые следы. Проблема — когда есть только линия на миникарте или следы лежат в стороне."}},
         // 3.0.27-beta.89 (F218, the owner 27.12): «Что дальше», the newcomer's card; .90: its way kept over the maps
         {"next_step_27b90", "3.0.27-beta.90", "interface.next_step",
          {"A new character is told what to do next",

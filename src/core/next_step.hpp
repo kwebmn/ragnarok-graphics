@@ -91,6 +91,10 @@ Card card(const Kept& kept, const Now& now, const std::string& field, bool metEl
 std::string field(const refindex::Index& ix, const std::string& from, int x, int y, int level);
 
 // The way to a far map on foot, or the shorter one by Kafra and the ferries when its price is known and at hand
+// 3.0.27-beta.91 (F222): where the way to a cell of another room or map goes now: the cell itself in the room the
+// character stands in, the next door's on its map; on another map the map alone
+// (x -1: followed), but beside it the right door where the way to the map alone takes another one
+Goal leg(const refindex::Index& ix, const Now& now, const Goal& goal, bool walk);
 bool onFoot(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, int zeny);
 
 }  // namespace uagfx::nextstep

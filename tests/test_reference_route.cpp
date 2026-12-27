@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/minimap_proto.hpp"
+#include "core/next_step.hpp"
 #include "core/reference_live.hpp"
 #include "core/reference_pages.hpp"
 #include "core/reference_route.hpp"
@@ -99,6 +100,31 @@ TEST(reference_route_walks_the_floors_by_the_stairs) {
     CHECK(refroute::find(*ix, "tower", 1, 3, "cave", true).steps.size() == 2);  // the stairs first
     CHECK(refroute::find(*ix, "town", -1, -1, "town", true).found);             // here: no steps
     CHECK(refroute::find(*ix, "town", -1, -1, "town", true).steps.empty());
+}
+
+TEST(reference_route_to_a_cell_in_another_room) {
+    const auto ix = index();
+    // the tower's upper floor (x 6-9) from the lower one: by the stairs; from itself: none
+    const refroute::Route up = refroute::findCell(*ix, "tower", 1, 3, "tower", 8, 3, true);
+    CHECK(up.found);
+    CHECK_EQ(maps(up), std::string("tower"));
+    CHECK(refroute::findCell(*ix, "tower", 8, 2, "tower", 8, 3, true).steps.empty());
+    CHECK_EQ(maps(refroute::findCell(*ix, "town", 1, 5, "tower", 8, 3, true)), std::string("field tower tower"));
+    CHECK_EQ(maps(refroute::findCell(*ix, "town", 1, 5, "tower", 2, 3, true)), std::string("field tower"));
+    CHECK(refroute::findCell(*ix, "cave", 1, 1, "cave", 8, 3, true).steps.empty());  // its cells not known
+    CHECK(!refroute::findCell(*index(false), "tower", 1, 3, "tower", 8, 3, true).found);  // no stairs
+
+    nextstep::Now n;
+    const nextstep::Goal top{"tower", 8, 3};
+    const auto leg = [&](const char* map, int x, int y) {
+        n.map = map, n.x = x, n.y = y;
+        const nextstep::Goal g = nextstep::leg(*ix, n, top, true);
+        return g.map + " " + std::to_string(g.x) + " " + std::to_string(g.y);
+    };
+    CHECK_EQ(leg("town", 1, 5), std::string("tower -1 -1"));  // two maps away: followed
+    CHECK_EQ(leg("field", 1, 5), std::string("tower -1 -1"));  // its one door: followed
+    CHECK_EQ(leg("tower", 1, 3), std::string("tower 1 8"));   // the lower floor: the stairs
+    CHECK_EQ(leg("tower", 8, 6), std::string("tower 8 3"));   // the same room: to it
 }
 
 TEST(reference_route_a_condition_only_when_there_is_no_other_way) {

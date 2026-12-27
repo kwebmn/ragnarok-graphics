@@ -80,8 +80,13 @@ public:
     int cardLevel() const { return judge().level(); }
     gpu::Renderer* renderer = nullptr;
     FrameRecord record;
-    int screenWidth = 0;
+    int screenWidth = 0;  // the display mode the client sees: the DESKTOP's in a window, where it never sets one
     int screenHeight = 0;
+    // 3.0.27-beta.91 (F221, 27.12: the way's footprints, the ring under the target, the cell under the mouse and the
+    // threat's arc nowhere to be seen in a window): the picture the game draws the world in - its render target's;
+    // all that is placed among the game's own vertices is counted for it
+    int gameWidth() const { return shadow.width() > 0 ? shadow.width() : screenWidth; }
+    int gameHeight() const { return shadow.height() > 0 ? shadow.height() : screenHeight; }
     PixelFormat screenFormat = PixelFormat::X8R8G8B8;
     HWND window = nullptr;
     bool windowApplied = false;  // [display] mode is applied at the first present, once the client's size is fixed

@@ -281,6 +281,20 @@ Card card(const Kept& kept, const Now& now, const std::string& field, bool metEl
     return c;
 }
 
+Goal leg(const refindex::Index& ix, const Now& now, const Goal& goal, bool walk) {
+    const refroute::Route r = refroute::findCell(ix, now.map, now.x, now.y, goal.map, goal.x, goal.y, walk);
+    if (!r.found) return now.map == goal.map ? goal : Goal{goal.map, -1, -1};
+    if (r.steps.empty()) return goal;
+    const refindex::Move& door = r.steps.front().move;
+    if (now.map != goal.map) {
+        const refroute::Route any = refroute::find(ix, now.map, now.x, now.y, goal.map, walk);
+        if (any.steps.size() != 1) return Goal{goal.map, -1, -1};
+        const refindex::Move& taken = any.steps.front().move;
+        if (taken.x == door.x && taken.y == door.y) return Goal{goal.map, -1, -1};
+    }
+    return Goal{now.map, door.x, door.y};
+}
+
 bool onFoot(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, int zeny) {
     const refroute::Route foot = refroute::find(ix, from, x, y, to, true);
     const refroute::Route paid = refroute::find(ix, from, x, y, to, false);
