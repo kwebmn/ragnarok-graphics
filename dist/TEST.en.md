@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.98 — what's new · 2026-12-27
+
+- Super-light mode, 3D view: by the seaside towns there is sea past the map's edge again, not land.
+
 # uaRO Graphics 3.0.27-beta.97 — what's new · 2026-12-27
 
 - Super-light mode, 3D view: the land past the map's edge joins it evenly, with no step or gaps; the sea by a coast is whole, with no beige bands.
