@@ -746,13 +746,26 @@ ua-log { display: block; overflow-y: auto; }
 .qw .empty { display: block; box-sizing: border-box; height: 150dp; padding: 24dp 28dp; font-size: 13dp;
              line-height: 19dp; color: #c0c8d4; }
 .qw .cols { display: flex; height: 296dp; }
-.qw .qlist { display: block; box-sizing: border-box; flex: none; width: 262dp; height: 296dp;
-             padding: 10dp 10dp 3dp 10dp; overflow-y: auto; border-right: 1dp #ffffff17; }
+.qw .qleft { display: flex; flex-direction: column; box-sizing: border-box; flex: none; width: 262dp; height: 296dp;
+             border-right: 1dp #ffffff17; }
+.qw .qfind { display: block; position: relative; flex: none; margin: 10dp 10dp 0 10dp; height: 30dp;
+             border-radius: 8dp; border: 1dp #ffffff1a; background-color: #00000066; }
+.qw .qfind input { display: block; width: 100%; height: 30dp; padding: 0 10dp; line-height: 30dp; font-size: 13dp;
+                   color: #eef2f8; box-sizing: border-box; }
+.qw .qfind .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp; font-size: 13dp; color: #9aa3b5; }
+.qw .none { display: block; flex: none; padding: 14dp 14dp 0 14dp; font-size: 13dp; line-height: 18dp; color: #9aa3b5; }
+.qw .qlist { display: block; box-sizing: border-box; flex: 1; padding: 10dp 10dp 3dp 10dp; overflow-y: auto; }
 .qw .quest { display: block; margin-bottom: 7dp; padding: 8dp 11dp; border-radius: 7dp; border: 1dp #ffffff17;
              background-color: #ffffff08; }
 .qw .quest:hover { background-color: #ffffff17; }
 .qw .quest.on { border-color: #c9a55b; background-color: #c9a55b2e; }
 .qw .quest .name { display: block; font-size: 13dp; line-height: 17dp; color: #eceff5; }
+.qw .quest.town { display: flex; justify-content: space-between; margin-bottom: 5dp; padding: 5dp 11dp;
+                  border-color: #00000000; background-color: #ffffff0f; }
+.qw .quest.town .name { font-weight: bold; color: #c0c8d4; }
+.qw .quest.town.open .name { color: #e6cb8a; }
+.qw .quest.town:hover { background-color: #ffffff1f; }
+.qw .quest .n { display: block; font-size: 12dp; line-height: 17dp; color: #9aa3b5; }
 .qw .quest .step { display: block; font-size: 11.5dp; line-height: 15dp; color: #9aa3b5; }
 .qw .bar { display: block; height: 4dp; margin-top: 5dp; border-radius: 2dp; background-color: #ffffff1f; }
 .qw .bar .fill { display: block; height: 4dp; border-radius: 2dp; background-color: #5fd08a; }

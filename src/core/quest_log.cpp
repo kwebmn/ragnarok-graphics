@@ -2,6 +2,9 @@
 
 #include <algorithm>
 
+#include "core/item_window.hpp"
+#include "core/quest_towns.hpp"
+
 namespace uagfx::questlog {
 namespace {
 
@@ -100,6 +103,50 @@ std::vector<int> of(const std::vector<Entry>& all, Tab tab) {
     std::vector<int> out;
     for (size_t i = 0; i < all.size(); ++i)
         if (all[i].tab == tab) out.push_back(int(i));
+    return out;
+}
+
+std::vector<Row> rows(const std::vector<Entry>& all, const View& view, Lang l) {
+    std::string want = itemwin::lowered(view.find);
+    while (!want.empty() && want.back() == ' ') want.pop_back();
+    want.erase(0, std::min(want.find_first_not_of(' '), want.size()));
+    const bool byTown = view.tab == Tab::New;
+    std::vector<Row> found;
+    for (const int i : of(all, view.tab)) {
+        const Entry& e = all[size_t(i)];
+        Row r;
+        r.entry = i, r.name = e.title;
+        if (byTown) r.town = townOf(e.map);
+        if (!want.empty()) {
+            const std::string town = e.map.empty() ? std::string() : townName(townOf(e.map), l);
+            if (itemwin::lowered(e.title + "\n" + e.slug + "\n" + e.npc + "\n" + town).find(want) ==
+                std::string::npos)
+                continue;
+        }
+        found.push_back(std::move(r));
+    }
+    if (!byTown) return found;
+    std::vector<Row> heads;
+    for (int t = 0; t < towns(); ++t) {
+        Row h;
+        h.town = t, h.name = townName(t, l);
+        h.count = int(std::count_if(found.begin(), found.end(), [t](const Row& r) { return r.town == t; }));
+        h.open = !want.empty() || std::find(view.open.begin(), view.open.end(), t) != view.open.end();
+        if (h.count > 0) heads.push_back(std::move(h));
+    }
+    const Lang order = l == Lang::Uk ? Lang::Ru : l;  // «І» stands before «А» in the letters' codes
+    const auto place = [&view](const Row& r) { return r.town == view.here ? 0 : r.town == towns() - 1 ? 2 : 1; };
+    std::stable_sort(heads.begin(), heads.end(), [&place, order](const Row& a, const Row& b) {
+        if (place(a) != place(b)) return place(a) < place(b);
+        return std::string(townName(a.town, order)) < townName(b.town, order);
+    });
+    std::vector<Row> out;
+    for (const Row& h : heads) {
+        out.push_back(h);
+        if (!h.open) continue;
+        for (const Row& r : found)
+            if (r.town == h.town) out.push_back(r);
+    }
     return out;
 }
 

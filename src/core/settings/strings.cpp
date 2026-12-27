@@ -12206,6 +12206,9 @@ constexpr Entry kTexts[] = {
      "A new step shows within about five minutes: the server does not write it down at once.",
      "Новий крок з'являється десь за п'ять хвилин: сервер записує його не одразу.",
      "Новый шаг появляется примерно за пять минут: сервер записывает его не сразу."},
+    {Text::QuestsFind, "Quest, town or NPC", "Квест, місто або NPC", "Квест, город или NPC"},
+    {Text::QuestsFindNone, "Nothing found on this tab", "На цій вкладці нічого не знайдено",
+     "На этой вкладке ничего не найдено"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
