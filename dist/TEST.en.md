@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.95 — what's new · 2026-12-27
+
+- Entering the game with NVIDIA DLSS is quicker: the first map no longer waits for DLSS to start. DLSS comes on by itself a few seconds after you enter; the picture may stop for a moment then. The old way back: Alt+O, search «First map waits for DLSS».
+- «Super-light mode»: the neighbouring maps are no longer drawn in the 3D view, which frees a good part of each frame on a weak computer. To bring them back: Alt+O, search «Neighbouring maps in super-light mode too».
+
 # uaRO Graphics 3.0.27-beta.94 — what's new · 2026-12-27
 
 - The search fields in «Quests», «Settings» and «Reference», and the name fields in the friends' and party window: a click on the hint's words inside a field now puts the cursor there. Until now only a click on the field's empty part did.
