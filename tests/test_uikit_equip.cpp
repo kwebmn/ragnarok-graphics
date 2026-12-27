@@ -134,6 +134,9 @@ TEST(uikit_equip_a_long_list_of_what_fits_goes_with_the_chosen) {
             }
             CHECK(seen);
             CHECK(L.firstPick >= 0 && L.firstPick <= 4);
+            // the things right before and right after it are seen too, till the ends
+            CHECK(focus == 0 || L.firstPick < focus);
+            CHECK(focus == 11 || L.firstPick + 8 > focus + 1);
         }
         Rml::ElementList on;
         doc->QuerySelectorAll(on, ".pick.focus .pn");
