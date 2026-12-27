@@ -416,6 +416,28 @@ gnd::Ground framedMap(int frame, float water, outskirts::Options& o, const Heigh
     return g;
 }
 
+// 3.0.27-beta.96 (F223): the ring of no neighbours - the lids over the frame alone, ours in its middle
+TEST(near_ring_of_no_neighbours_is_the_lids) {
+    outskirts::Options o;
+    gnd::Ground g = framedMap(4, 40.0f, o, [](int, int, int) { return -20.0f; });
+    gnd::Ground ours = g;
+    std::vector<uint8_t> healed, leftOut;
+    CHECK(nearring::healOurBand(g, ours, o, healed, leftOut) > 0);
+    nearring::Merged m = nearring::merge(ours, {}, &healed, &g, nullptr, nullptr);
+    CHECK(m.ox == 0 && m.oy == 0 && m.g.width == 60 && m.g.height == 60 && m.rects.empty());
+    CHECK_EQ(nearring::easeBetween(m, nearring::kBetween, {}, {}, nullptr), size_t(0));
+    nearring::layPast(m, healed);
+    size_t lids = 0, middle = 0;
+    for (int y = 0; y < 60; ++y)
+        for (int x = 0; x < 60; ++x) {
+            const bool edge = std::min({x, y, 59 - x, 59 - y}) < 4;
+            const bool drawn = m.healed[size_t(y * 60 + x)] != 0 && m.g.cells[size_t(y * 60 + x)].top >= 0;
+            lids += edge && drawn ? 1 : 0, middle += !edge && drawn ? 1 : 0;
+        }
+    CHECK_EQ(lids, size_t(60 * 60 - 52 * 52));
+    CHECK_EQ(middle, size_t(0));
+}
+
 // (F132; hu_fild06 in the 3D view: a dead straight yellow bar in the sea along its whole east edge, 3 over the water,
 // a light band along its south): the makers' frame over the sea, the bed drawn up to it - 50, 38, 25, 12, 0 over the
 // last cells: the frame and that ramp lie on the bed at its foot, the shore's end and the land as they were

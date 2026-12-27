@@ -8,8 +8,8 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.96 (F223)
-        {"edge_land_27b96", "3.0.27-beta.96", "view3d.edge_land",
+        // 3.0.27-beta.97 (F223)
+        {"edge_land_27b96", "3.0.27-beta.97", "view3d.edge_land",
          {"No black past the map's edge in the super-light mode",
           "Без чорноти за краєм карти в супер-легкому режимі",
           "Без черноты за краем карты в супер-лёгком режиме"},

@@ -47,6 +47,7 @@
 #include "core/room_blocks.hpp"
 #include "core/pack_source.hpp"
 #include "core/real_horizon.hpp"
+#include "core/view3d.hpp"
 #include "core/world_ocean.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/reference_index.hpp"
@@ -1056,11 +1057,15 @@ void MapWorld::loop() {
                     std::vector<char> ownPiece(w.models.size(), 0);
                     std::vector<std::pair<float, float>> ownPieces;
                     std::vector<uint8_t> ourGat;  // 3.0.24-beta.160: a field's .gat - its decks and its walk map
-                    if (sizeof(void*) == 8 && nearRing && !own->wallsOnly && outdoors(name)) {  // .62: 64-bit alone
+                    // 3.0.27-beta.96 (F223): «Своя земля» and the neighbours off - a ring of none of them: the lids
+                    // over the makers' black by our edge and the plain land past them (not in a map hung in the sky)
+                    const bool landAlone = own->nearOnly && !nearRing && !view3d::hungMap(name);
+                    // .62: 64-bit alone
+                    if (sizeof(void*) == 8 && (nearRing || landAlone) && !own->wallsOnly && outdoors(name)) {
                         std::vector<uint8_t> sb;
                         worldmap::Sheet sheet;
                         std::vector<realhz::Neighbour> round, past;  // of them the next maps past those
-                        if (win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
+                        if (nearRing && win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
                             worldmap::parse(std::string(sb.begin(), sb.end()), sheet)) {
                             round = realhz::neighbours(sheet, name, 1);
                             if (farMapsWanted) past = realhz::neighbours(sheet, name, 2);
@@ -1485,7 +1490,7 @@ void MapWorld::loop() {
                                              nm.map.c_str());
                             }
                         }
-                        if (!nearMaps.empty()) {
+                        if (!nearMaps.empty() || landAlone) {
                             // 3.0.24-beta.160 (the owner's «да, делай оба пункта одной бетой»: «под спрятанной копией
                             // ... мощёная яма глубиной около 8 клеток с тёмными стенками ... поднять этот пол до уровня
                             // травы вокруг»): a field's painted copy of the town beside it - the makers' sunken floor
@@ -2995,6 +3000,9 @@ void MapWorld::loop() {
                             nearring::appendMesh(ringMesh, own->outskirts, {});
                             own->outskirts = std::move(ringMesh);
                             own->nearRing = true;
+                            // 3.0.27-beta.96: with none of them as far as our own ground goes
+                            if (nearMaps.empty())
+                                own->nearReach = float(std::max(full.width, full.height)) * full.zoom * 0.5f;
                             for (const NearMap& nm : nearMaps) {
                                 float ox = 0, oz = 0;
                                 nearring::offsetOf(full, {&nm.g, nm.dx, nm.dz, nm.lift}, ox, oz);
@@ -3376,12 +3384,7 @@ void MapWorld::loop() {
                     // 3.0.23-beta.6: for its walls alone - the far models and the water not wanted (the game's own,
                     // as with «Своя земля» off); none of its walls built: nothing to draw
                     // 3.0.24-beta.62: for the near ring alone and none of it built (no neighbour read): nothing to draw
-                    // 3.0.27-beta.96 (F223): without the neighbours the land past the edges alone - the game's faces of
-                    // the makers' filler left out under it (Renderer::findBand), as with «Своя земля»
-                    if (own && own->nearOnly && !own->nearRing) {
-                        if (!wished.settings.landPast || own->outskirts.chunks.empty()) own.reset();
-                        else own->bandCells = own->fillerCells;
-                    }
+                    if (own && own->nearOnly && !own->nearRing) own.reset();
                     if (own && own->wallsOnly) {
                         own->models = terrain::Mesh();
                         std::vector<OwnGround::Picture>().swap(own->modelTextures);
