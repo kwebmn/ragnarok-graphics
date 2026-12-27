@@ -3088,6 +3088,16 @@ TEST(near_ring_in_the_game_view_by_its_switch) {
     CHECK(nearring::outskirtsInView(false, true, false, true));   // the game's view: with the ring drawn
     CHECK(!nearring::outskirtsInView(false, true, false, false));
     CHECK(!nearring::outskirtsInView(false, false, true, false));  // never the pits' walls there
+    // 3.0.27-beta.96 (F223): «Своя земля» off - read for the ring while the neighbours are wanted, in the ring's
+    // views; without them for the land alone, in the 3D view, where the card draws it
+    CHECK(nearring::aloneInView(true, true, true, false, true));
+    CHECK(nearring::aloneInView(true, false, true, false, false));  // (the ring's wait for the card its own)
+    CHECK(nearring::aloneInView(true, false, false, true, true));   // [view3d] near_maps_normal
+    CHECK(!nearring::aloneInView(true, false, false, false, true));
+    CHECK(nearring::aloneInView(false, true, true, false, true));
+    CHECK(!nearring::aloneInView(false, true, false, true, true));  // the game's own view keeps its black
+    CHECK(!nearring::aloneInView(false, true, true, false, false));
+    CHECK(!nearring::aloneInView(false, false, true, false, true));
 }
 
 // 3.0.27-beta.45 (alberta's docks, izlude's south, izlu2dun on TestHD 22.12: with the neighbours in the game's own view

@@ -38,6 +38,25 @@ TEST(map_wishes_what_of_the_ground_is_read) {
     CHECK(partOf(s, kFieldInTheGame) == Part::Whole);
 }
 
+// 3.0.27-beta.96 (F223; TestHD 27.12, prt_fild08 20,200 in the super-light mode of beta.95: the neighbours gone, the
+// makers' black stood along the map's edge with the horizon behind it): the plain land past the edges by itself
+TEST(map_wishes_the_land_alone_where_no_neighbours_are_drawn) {
+    Settings s;
+    s.landPast = true;
+    CHECK(partOf(s, kField) == Part::Ring && partOf(s, kHouse) == Part::None);
+    CHECK(partOf(s, kFieldInTheGame) == Part::None);
+    s.ownGround = true;  // the whole ground has the land with it
+    CHECK(partOf(s, kField) == Part::Whole);
+    Settings none, land, ring;
+    land.landPast = ring.landPast = ring.nearRing = true;
+    CHECK(groundAgain(none, land, kField) && !groundAgain(land, none, kField));
+    CHECK(groundAgain(land, ring, kField) && groundAgain(ring, land, kField));  // the neighbours on, off
+    CHECK(mapwishes::keepsAlone(land) && mapwishes::keepsAlone(ring) && !mapwishes::keepsAlone(none));
+    Settings before = whole(), now = whole();
+    now.landPast = true;
+    CHECK(!groundAgain(before, now, kField));  // nothing of it with the whole ground
+}
+
 TEST(map_wishes_the_neighbours_on_and_off_at_once) {
     Settings off = whole();
     off.nearRing = false;
@@ -103,7 +122,8 @@ TEST(map_wishes_the_same_but_for_the_shadows) {
     bool Settings::*const kAll[] = {
         &Settings::ownGround,       &Settings::roomWalls, &Settings::walls,          &Settings::flatWalls,
         &Settings::outskirtsRelief, &Settings::nearRing,  &Settings::easeSeams,      &Settings::realTowns,
-        &Settings::seamsByPortals,  &Settings::farMaps,   &Settings::worldSea,       &Settings::farTextures};
+        &Settings::seamsByPortals,  &Settings::farMaps,   &Settings::worldSea,       &Settings::farTextures,
+        &Settings::landPast};
     for (bool Settings::*const f : kAll) {
         Settings s = whole();
         s.*f = !(s.*f);

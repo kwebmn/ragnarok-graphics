@@ -6,13 +6,13 @@ bool Settings::same(const Settings& o) const {
     return ownGround == o.ownGround && roomWalls == o.roomWalls && walls == o.walls && flatWalls == o.flatWalls &&
            outskirtsRelief == o.outskirtsRelief && nearRing == o.nearRing && easeSeams == o.easeSeams &&
            realTowns == o.realTowns && seamsByPortals == o.seamsByPortals && farMaps == o.farMaps &&
-           worldSea == o.worldSea && farTextures == o.farTextures;
+           worldSea == o.worldSea && farTextures == o.farTextures && landPast == o.landPast;
 }
 
 Part partOf(const Settings& s, const Kind& map) {
     if (s.ownGround) return Part::Whole;
     if (!map.outdoors) return s.walls && s.roomWalls ? Part::Walls : Part::None;
-    return s.nearRing && map.neighbours ? Part::Ring : Part::None;
+    return keepsAlone(s) && map.neighbours ? Part::Ring : Part::None;
 }
 
 bool groundAgain(const Settings& was, const Settings& now, const Kind& map) {

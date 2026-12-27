@@ -268,7 +268,7 @@ void MapWorld::setSettings(const Settings& now) {
 void MapWorld::dropUnwanted() {
     const OwnGround* own = read_.own.get();
     const Settings& s = wishes_.settings;
-    if (!own || s.ownGround || (own->wallsOnly && s.walls) || (own->nearOnly && s.nearRing)) return;
+    if (!own || s.ownGround || (own->wallsOnly && s.walls) || (own->nearOnly && mapwishes::keepsAlone(s))) return;
     auto gone = std::make_unique<Read>();
     gone->own = std::move(read_.own);
     letGo(std::move(gone));
@@ -3376,7 +3376,12 @@ void MapWorld::loop() {
                     // 3.0.23-beta.6: for its walls alone - the far models and the water not wanted (the game's own,
                     // as with «Своя земля» off); none of its walls built: nothing to draw
                     // 3.0.24-beta.62: for the near ring alone and none of it built (no neighbour read): nothing to draw
-                    if (own && own->nearOnly && !own->nearRing) own.reset();
+                    // 3.0.27-beta.96 (F223): without the neighbours the land past the edges alone - the game's faces of
+                    // the makers' filler left out under it (Renderer::findBand), as with «Своя земля»
+                    if (own && own->nearOnly && !own->nearRing) {
+                        if (!wished.settings.landPast || own->outskirts.chunks.empty()) own.reset();
+                        else own->bandCells = own->fillerCells;
+                    }
                     if (own && own->wallsOnly) {
                         own->models = terrain::Mesh();
                         std::vector<OwnGround::Picture>().swap(own->modelTextures);

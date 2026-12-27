@@ -37,6 +37,12 @@ inline bool ringInView(bool wideView, bool normalToo) { return wideView || norma
 inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ringDrawn) {
     return wideView ? outdoors || pitWalls : ringDrawn;
 }
+// 3.0.27-beta.96 (F223): with «Своя земля» off, outdoors, the own ground read for what lies past the edges - `near`
+// the neighbours wanted ([view3d] near_maps), `land` the plain land without them ([view3d] edge_land), `onCard` the
+// card draws the ground
+inline bool aloneInView(bool near_, bool land, bool wideView, bool normalToo, bool onCard) {
+    return near_ ? ringInView(wideView, normalToo) : land && wideView && onCard;
+}
 // 3.0.27-beta.45 (alberta's docks, TestHD 22.12: in the game's own view the sea ended at the map's edge in a straight
 // line, the ring's bed bare past it): the sea past the map's wet edges (outskirts' frame), our own water whole and flat
 // with it - wherever the land past the edges is drawn on a map under the sky

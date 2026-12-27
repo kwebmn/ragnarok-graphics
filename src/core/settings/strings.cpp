@@ -12234,6 +12234,15 @@ constexpr Entry kTexts[] = {
      "DLSS от NVIDIA запускается вместе с игрой несколько секунд. Выключено: вы входите сразу, а DLSS включается через "
      "несколько секунд — картинка тогда может на миг замереть. Включено: первая карта грузится дольше, зато с DLSS с "
      "первого кадра."},
+    // 3.0.27-beta.96 (F223)
+    {Text::View3dEdgeLand, "Land past the map's edge", "Земля за краєм карти", "Земля за краем карты"},
+    {Text::View3dEdgeLandHint,
+     "Shows in the 3D view where neither the neighbouring maps nor the driver's own ground are drawn, as in the "
+     "super-light mode: plain land past the map's edge instead of the game's black.",
+     "Видно у 3D-режимі там, де не малюються ні сусідні карти, ні власна земля драйвера, як у супер-легкому режимі: "
+     "проста земля за краєм карти замість чорноти гри.",
+     "Видно в 3D-режиме там, где не рисуются ни соседние карты, ни своя земля драйвера, как в супер-лёгком режиме: "
+     "простая земля за краем карты вместо черноты игры."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

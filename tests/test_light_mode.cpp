@@ -66,6 +66,21 @@ TEST(light_super_light_without_the_neighbouring_maps) {
     CHECK(liveUpdate(parseConfig(""), file).next.nearMapsLight);
 }
 
+// 3.0.27-beta.96 (F223): the plain land past the map's edge stays in it, its own switch off - none
+TEST(light_super_light_keeps_the_land_past_the_edge) {
+    Config c;
+    c.superLight = true;
+    const auto land = [&c] {
+        return light::effectsOf(effect_groups::effective(c.effects, 3), light::overridesOf(c, false)).edgeLand;
+    };
+    CHECK(land());
+    CHECK(!effectsOff().edgeLand);
+    c.effects.edgeLand = false;
+    CHECK(!land());
+    CHECK(!parseConfig("[view3d]\nedge_land = 0\n").effects.edgeLand);
+    CHECK(appliesNow("view3d.edge_land"));
+}
+
 TEST(light_super_light_starts_no_ai_pictures) {  // 3.0.27-beta.72: with Direct3D 12 too
     Config c;
     c.ai.enabled = c.ai.generate = true;
