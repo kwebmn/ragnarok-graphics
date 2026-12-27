@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.93 — what's new · 2026-12-27
+
+- «Quests» (Ctrl+U): the quests under «Not started» stand by the towns they begin in. Your character's town is first and already unfolded; a click unfolds the others.
+- A search stands over a long list: type a part of a quest's name, a town or an NPC.
+- The way to an NPC from «Quests» no longer ends too early when the NPC is close by but behind a wall.
+
 # uaRO Graphics 3.0.27-beta.92 — what's new · 2026-12-27
 
 - New window «Quests» (Ctrl+U, a button on the character block, a tile on the controller): where your character is in the quests the site follows - in progress, not started, done. For the chosen quest it says what to do now and whom to go to, and «On the map» shows the way there and keeps it when you pass to another map.
