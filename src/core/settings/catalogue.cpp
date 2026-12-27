@@ -205,6 +205,8 @@ std::vector<Group> build() {
                          B("view3d.near_maps").need("effects.own_ground_card"),
                          // 3.0.27-beta.16 (RO Classic+ idea 21): the ring in the game's own view as well
                          D("view3d.near_maps_normal").need("view3d.near_maps"),
+                         // 3.0.27-beta.95 (F175): left out of the super-light mode unless asked for
+                         D("view3d.near_maps_light").need("view3d.near_maps").need("quality.super_light"),
                          D("view3d.next_map_ahead").need("view3d.near_maps"),  // 3.0.27-beta.69
                          D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
                          D("view3d.sea_ships"), D("view3d.lake_boats"),  // 3.0.24-beta.131
@@ -402,6 +404,7 @@ std::vector<Group> build() {
                         {B("quality.msaa"), B("quality.taa"), D("quality.alpha_to_coverage").need("quality.msaa"),
                          D("quality.anisotropy"), B("quality.dlss"),
                          D("quality.dlss_model", "quality.dlss").need("quality.dlss"),
+                         D("quality.dlss_wait", "quality.dlss").need("quality.dlss"),  // 3.0.27-beta.95
                          D("quality.dlss_scale", "quality.dlss").need("quality.dlss"),
                          D("quality.dlss_width", "quality.dlss").need("quality.dlss"),
                          D("quality.dlss_height", "quality.dlss").need("quality.dlss")}));
@@ -509,6 +512,7 @@ std::vector<Group> build() {
         "view3d.far_maps",   "view3d.world_sea",  // 3.0.24-beta.80
         "view3d.far_textures",  // 3.0.24-beta.155
         "view3d.near_maps_normal",  // 3.0.27-beta.16
+        "view3d.near_maps_light",   // 3.0.27-beta.95
         "view3d.next_map_ahead"};  // 3.0.27-beta.69
     for (Group& g : out)
         for (Row& r : g.rows) {
@@ -785,6 +789,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.edge_walk") parts.push_back(tr(l, Text::WhyEdgeWalk));  // 3.0.27-beta.16 (idea 22)
     if (r.key == "interface.next_step") parts.push_back(tr(l, Text::WhyNextStep));  // 3.0.27-beta.89
     if (r.key == "view3d.near_maps_normal") parts.push_back(tr(l, Text::WhyNearMapsNormal));  // (idea 21)
+    if (r.key == "view3d.near_maps" && shown.superLight && !shown.nearMapsLight)
+        parts.push_back(tr(l, Text::WhyNearMapsLight));  // 3.0.27-beta.95 (F175)
     if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25
     if (r.nextMap) parts.push_back(tr(l, Text::WhyNextMap));

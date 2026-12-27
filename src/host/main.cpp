@@ -73,6 +73,7 @@ struct Args {
     int logSlot = 1;  // 3.0.3-beta.1: its game's window (that game's log's slot): uaro-render64-<slot>.log
     std::string present = "auto";
     std::string dlss = "off";
+    bool dlssWait = false;  // 3.0.27-beta.95: the first map waits for DLSS's start
     int dlssScale = 75;  // 2.4.2: dlss = custom - its share of the screen, or its size (0: by the share)
     int dlssWidth = 0, dlssHeight = 0;
     std::string dlssModel = "auto";
@@ -122,6 +123,7 @@ Args parseArgs() {
             a.dlssWidth = x == std::string::npos ? 0 : std::max(0, std::atoi(v.substr(0, x).c_str()));
             a.dlssHeight = x == std::string::npos ? 0 : std::max(0, std::atoi(v.substr(x + 1).c_str()));
         } else if (k == "--dlss-model") a.dlssModel = v;
+        else if (k == "--dlss-wait") a.dlssWait = v == "1";  // 3.0.27-beta.95
         else if (k == "--dlss-jitter") a.jitterInverted = v == "inverted";
         else if (k == "--dlss-motion") a.motionInverted = v == "inverted";
         else if (k == "--fg") a.generation = std::atoi(v.c_str());
@@ -264,6 +266,7 @@ private:
     std::vector<uint8_t> unknownOut_;  // 3.0.25-beta.29
     LateDlss late_;
     bool lateHeldTold_ = false;  // 3.0.20-beta.76
+    bool mapWaits_ = false, mapFreeTold_ = false;  // 3.0.27-beta.95: [quality] dlss_wait
 };
 
 void Host::startProgress(void* self, const start::Progress& p) {
@@ -395,6 +398,7 @@ int Host::run(const Args& a) {
         late_.folder = folder;
         late_.logs = a.dir;
         late_.mode = a.dlss;
+        mapWaits_ = a.dlssWait;
         late_.started = GetTickCount64();
         late_.thread = CreateThread(nullptr, 0, startDlssLate, &late_, 0, nullptr);
         if (!late_.thread)
@@ -495,8 +499,9 @@ void Host::checkLateDlss(bool atOnce) {
     }
     renderer_.setUpscaler(&dlss_);
     channel_.send(Msg::UpscalerReady);  // the driver turns it on at its next present
-    LOG_INFO("%s ready (NVIDIA DLSS through Streamline, started alongside the game in %.1f s)", dlss_.name(),
-             double(GetTickCount64() - late_.started) / 1000.0);
+    LOG_INFO("%s ready (NVIDIA DLSS through Streamline, started alongside the game in %.1f s; the picture stood %u ms "
+             "for it)", dlss_.name(), double(GetTickCount64() - late_.started) / 1000.0,
+             unsigned(GetTickCount64() - now));
 }
 
 // 3.0.25-beta.20 (option 1 of 10.12, core/late_start holdsMap): a map that begins while DLSS's start runs in the
@@ -505,7 +510,15 @@ void Host::checkLateDlss(bool atOnce) {
 // once. The game meanwhile fills the bridge's ring and waits on it, as at a long load; the hang watch tells no stand
 void Host::holdMapForDlss() {
     const bool starting = late_.thread && !late_.done && late_.state.load(std::memory_order_acquire) == 0;
-    if (!latestart::holdsMap(starting, true, late_.mapHeld)) return;
+    if (!latestart::holdsMap(mapWaits_, starting, true, late_.mapHeld)) {
+        if (starting && !mapFreeTold_) {  // 3.0.27-beta.95 (F174)
+            mapFreeTold_ = true;
+            LOG_INFO("DLSS: a map begins while its start runs in the background (%.1f s so far) - the map comes "
+                     "without it, the picture goes over to it later ([quality] dlss_wait = 0)",
+                     double(GetTickCount64() - late_.started) / 1000.0);
+        }
+        return;
+    }
     late_.mapHeld = true;
     const uint64_t from = GetTickCount64();
     LOG_INFO("DLSS: a map begins while its start runs in the background (%.1f s so far) - the map waits for it, "

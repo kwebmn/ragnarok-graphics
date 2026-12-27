@@ -1,5 +1,10 @@
 // 3.0.20-beta.76: DLSS's start in the renderer's background keeps out of a map's first seconds (core/late_start.hpp).
+#include "core/config.hpp"
 #include "core/late_start.hpp"
+#include "core/live_config.hpp"
+#include "core/settings/catalogue.hpp"
+#include "core/settings/navigation.hpp"
+#include "core/settings/schema.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -28,13 +33,29 @@ TEST(late_start_keeps_out_of_a_maps_first_seconds) {
 // at 15 s without a beat), one map at most; the login screens' "" holds nothing
 TEST(late_start_a_map_during_the_start_waits_for_it) {
     using namespace latestart;
-    CHECK(holdsMap(true, true, false));    // the start runs, the first map begins: wait
-    CHECK(!holdsMap(false, true, false));  // done, or never ran
-    CHECK(!holdsMap(true, false, false));  // the login screens
-    CHECK(!holdsMap(true, true, true));    // one map waits at most: a start still running after it is not waited again
+    CHECK(holdsMap(true, true, true, false));    // the start runs, the first map begins: wait
+    CHECK(!holdsMap(true, false, true, false));  // done, or never ran
+    CHECK(!holdsMap(true, true, false, false));  // the login screens
+    CHECK(!holdsMap(true, true, true, true));  // one map waits at most: not a second
     CHECK(holdLeft(1000, 1000) == kHoldMostMs);
     CHECK(holdLeft(1000 + kHoldMostMs - 1, 1000) == 1);
     CHECK(holdLeft(1000 + kHoldMostMs, 1000) == 0);
     CHECK(holdLeft(1000 + kHoldMostMs + 500, 1000) == 0);
     CHECK(kHoldMostMs == 10000);
+}
+
+// 3.0.27-beta.95 (F174, the owner 27.12: «делай»): nothing waits unless asked for; its switch, at the next start
+TEST(late_start_a_map_comes_at_once) {
+    CHECK(!latestart::holdsMap(false, true, true, false));
+    const Config c = parseConfig(""), on = parseConfig("[quality]\ndlss_wait = 1\n");
+    CHECK(!c.dlssWait && on.dlssWait);
+    CHECK_EQ(liveUpdate(c, on).waiting.size(), size_t(1));
+    CHECK(!appliesNow("quality.dlss_wait"));
+    const settings::IniSetting* s = settings::findSetting("quality.dlss_wait");
+    CHECK(s && settings::tokenOf(*s, on) == "1" && settings::tokenOf(*s, c) == "0");
+    const settings::catalogue::Row* row = settings::catalogue::find("quality.dlss_wait");
+    CHECK(row && row->needs.size() == 1);
+    settings::Machine amd;
+    amd.vendor = 0x1002;
+    CHECK(!settings::fitsMachine("quality.dlss_wait", amd));
 }

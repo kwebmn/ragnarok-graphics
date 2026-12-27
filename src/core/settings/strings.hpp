@@ -1332,6 +1332,7 @@ enum class Text : uint16_t {
     QuestsWayOff, QuestsMore, QuestsNoneNow, QuestsNoneNew, QuestsNoneDone, QuestsSignIn, QuestsNotYours,
     QuestsAsking, QuestsFailed, QuestsLag,
     QuestsFind, QuestsFindNone,  // 3.0.27-beta.93
+    View3dNearMapsLight, View3dNearMapsLightHint, WhyNearMapsLight, DlssWait, DlssWaitHint,  // 3.0.27-beta.95
     Count
 };
 

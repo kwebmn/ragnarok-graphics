@@ -1551,6 +1551,9 @@ struct Config {
     int dlssWidth = 0;
     int dlssHeight = 0;
     std::string dlssModel = "auto";
+    // 3.0.27-beta.95 (F174, the owner 27.12): [quality] dlss_wait - the first map waits for DLSS's start (seconds in
+    // NVIDIA's driver); off: the map at once, DLSS a few seconds after it (core/late_start)
+    bool dlssWait = false;
     // 0.75: [quality] taa - the renderer's own temporal anti-aliasing (Direct3D 12, any card; DLSS goes first)
     bool taa = false;
     // Test switches (not on a page): dlss_jitter, dlss_motion = normal or inverted - the sign conventions DLSS
@@ -1588,6 +1591,9 @@ struct Config {
     // world at half size (3.0.27-beta.72: with Direct3D 12 too, the characters whole), with Direct3D 11 its textures as
     // their colour alone, 16-bit; in a running game and given back when it ends
     bool superLight = false;
+    // 3.0.27-beta.95 (F175, the owner 27.12): [view3d] near_maps_light - the neighbouring maps in the 3D view in the
+    // super-light mode too; off: they cost a weak computer 1.2 ms of its card and 2-7 of its processor a frame
+    bool nearMapsLight = false;
     // 0.62: [display] ui_native - with render_scale over 100 % on Direct3D 12 (no DLSS): the world drawn larger and
     // made smaller, the interface drawn at the screen's own pixels (not drawn larger and made smaller with it)
     bool uiNative = false;

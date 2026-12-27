@@ -12209,6 +12209,31 @@ constexpr Entry kTexts[] = {
     {Text::QuestsFind, "Quest, town or NPC", "Квест, місто або NPC", "Квест, город или NPC"},
     {Text::QuestsFindNone, "Nothing found on this tab", "На цій вкладці нічого не знайдено",
      "На этой вкладке ничего не найдено"},
+    // 3.0.27-beta.95 (F175, F174)
+    {Text::View3dNearMapsLight, "Neighbouring maps in super-light mode too", "Сусідні карти й у супер-легкому режимі",
+     "Соседние карты и в супер-лёгком режиме"},
+    {Text::View3dNearMapsLightHint,
+     "The super-light mode leaves the neighbouring maps out of the 3D view: on a weak computer they take a good part "
+     "of each frame. On: they are drawn in it too.",
+     "Супер-легкий режим не малює сусідніх карт у 3D-режимі: на слабкому комп'ютері вони забирають чималу частину "
+     "кожного кадру. Увімкнено — малює і їх.",
+     "Супер-лёгкий режим не рисует соседние карты в 3D-режиме: на слабом компьютере они забирают заметную часть "
+     "каждого кадра. Включено — рисует и их."},
+    {Text::WhyNearMapsLight,
+     "Not drawn in the super-light mode: «Neighbouring maps in super-light mode too» brings them",
+     "У супер-легкому режимі не малюються: їх повертає «Сусідні карти й у супер-легкому режимі»",
+     "В супер-лёгком режиме не рисуются: их возвращает «Соседние карты и в супер-лёгком режиме»"},
+    {Text::DlssWait, "First map waits for DLSS", "Перша карта чекає на DLSS", "Первая карта ждёт DLSS"},
+    {Text::DlssWaitHint,
+     "NVIDIA's DLSS takes some seconds to start with the game. Off: you enter at once and DLSS comes on a few seconds "
+     "later - the picture may stop for a moment then. On: the first map loads longer and has DLSS from its first "
+     "frame.",
+     "DLSS від NVIDIA запускається разом із грою кілька секунд. Вимкнено: ви входите одразу, а DLSS вмикається за "
+     "кілька секунд — картинка тоді може на мить завмерти. Увімкнено: перша карта вантажиться довше, зате з DLSS від "
+     "першого кадру.",
+     "DLSS от NVIDIA запускается вместе с игрой несколько секунд. Выключено: вы входите сразу, а DLSS включается через "
+     "несколько секунд — картинка тогда может на миг замереть. Включено: первая карта грузится дольше, зато с DLSS с "
+     "первого кадра."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

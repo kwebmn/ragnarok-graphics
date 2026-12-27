@@ -11,7 +11,7 @@ bool Overrides::operator==(const Overrides& o) const {
            aiHidden == o.aiHidden && worldScaleMax == o.worldScaleMax && renderScaleMax == o.renderScaleMax &&
            fpsMax == o.fpsMax && minimisedFps == o.minimisedFps && noSharpen == o.noSharpen &&
            noAnisotropy == o.noAnisotropy && noSupersampling == o.noSupersampling && pacerSleeps == o.pacerSleeps &&
-           noUpscaler == o.noUpscaler && flags == o.flags;
+           noUpscaler == o.noUpscaler && noNearMaps == o.noNearMaps && flags == o.flags;
 }
 
 Overrides overridesOf(const Config& c, bool onBattery, Role role) {
@@ -32,6 +32,7 @@ Overrides overridesOf(const Config& c, bool onBattery, Role role) {
         o.worldScaleMax = 50;
         o.renderScaleMax = 100;
         o.noSharpen = o.noAnisotropy = o.noSupersampling = true;
+        o.noNearMaps = !c.nearMapsLight;
         o.flags = kFlatWorld | kWorld16 | kPointMips | kPlainUpscale;
     }
     if (c.windowOthersLight && role != Role::Main) {  // the stricter of each where another mode is on too
@@ -54,7 +55,9 @@ AiSettings aiAtStart(const Config& c) {
 }
 
 EffectSettings effectsOf(const EffectSettings& effective, const Overrides& o) {
-    return o.effectsLevel >= 3 ? effective : effect_groups::atMost(effective, o.effectsLevel);
+    EffectSettings e = o.effectsLevel >= 3 ? effective : effect_groups::atMost(effective, o.effectsLevel);
+    if (o.noNearMaps) e.nearMaps = false;
+    return e;
 }
 
 int flatLevel(int width, int height, int levels, bool transparent) {

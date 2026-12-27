@@ -31,7 +31,12 @@ constexpr bool quiet(uint64_t now, uint64_t mapAt, uint64_t askedAt) {
 constexpr uint64_t kHoldMostMs = 10000;
 // whether a map's name holds the thread: `starting` DLSS's start runs, `aMap` a map's name (not the login screens'
 // ""), `heldBefore` a map has waited already (a start running past it is not waited for again)
-constexpr bool holdsMap(bool starting, bool aMap, bool heldBefore) { return starting && aMap && !heldBefore; }
+// 3.0.27-beta.95 (F174, the owner 27.12 «делай»): the deaths' cause was another - two threads in the bridge's one
+// buffer, cured in 3.0.27-beta.50 -, so the map comes at once, without DLSS, and the picture goes over to it past the
+// map's first kMapQuietMs; `wanted` ([quality] dlss_wait): the map waits as before
+constexpr bool holdsMap(bool wanted, bool starting, bool aMap, bool heldBefore) {
+    return wanted && starting && aMap && !heldBefore;
+}
 // how long the hold that began at `from` may still wait at `now` (0: no more)
 constexpr uint64_t holdLeft(uint64_t now, uint64_t from) {
     return now - from >= kHoldMostMs ? 0 : kHoldMostMs - (now - from);
