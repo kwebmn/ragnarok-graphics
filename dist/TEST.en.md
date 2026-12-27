@@ -1,3 +1,63 @@
+# uaRO Graphics 3.0.27 — what's new · 2026-12-27
+
+The picture no longer stops for good after entering a map; maps change faster; in the 3D view the world past the map's edge goes on to the horizon with no walls, gaps or black strips; a «Quests» window and tips for newcomers; the guild's window does everything itself; and many new switches for fights, names, bars and panels — they wait for you turned off.
+
+## The main things
+
+- **The picture no longer stops for good** a few seconds after entering a map: until now only closing the game helped. For the same reason houses, trees or bridges were sometimes missing until the next map.
+- **«Quests» (Ctrl+U):** where your character is in the quests the site follows — in progress, not started, done; what to do now, whom to go to and the way there on the ground and the minimap. The quests stand by towns, with a search. The steps come from the site: sign in to your site account on the game's login screen. The same lists are in your account on the site. Off: Alt+O → «Interface» → «Main».
+- **Tips for newcomers:** for a Novice below level 10 the card «What next» under the minimap leads one step at a time to a first job and shows the way; the job is chosen in one window. The game asks once whether you have played before. Not needed — «Hide» on the card.
+- **A short break of the internet no longer throws you out:** the game waits for the server up to 45 seconds; it used to give up after about 21. Alt+O → «Game and network» → «Connection».
+
+## Speed
+
+- **A change of map:** the old map goes and the new one is made ready behind the loading screen, so the picture stands still for less time. One loading screen comes up, with its bar at once.
+- **After an update** the game no longer builds its shaders anew (about a minute and longer before): they come ready made.
+- **NVIDIA DLSS:** the first map no longer waits for its start; it comes on by itself a few seconds later.
+- **The HP bars over monsters** hardly load the processor any more, and in a town in the 3D view a frame costs less while you stand still.
+- **«Super-light mode»** now draws the ground and the houses at half the picture's size with Direct3D 12 as well, and in the 3D view it does without the neighbouring maps: plain land or sea lies past the edge. To bring them back: Alt+O → «Neighbouring maps in super-light mode too».
+
+## The 3D view
+
+- **The neighbouring maps stand by their portals:** a road comes where it leads. Towns seen from the fields stand in their places, walls and bridges run whole, trees do not hang in the air.
+- **The land between the maps and past them** goes on with their pattern, colour and light, with no straight cliffs, gaps or black strips. The shores go down to the water naturally, the sea reaches the horizon in one colour, and the rivers flow into it.
+- **The world past the map's edge** comes up sooner: while you walk to a portal, the next map is already being read.
+- **Grass and flowers:** the grass no longer hangs in the air after a change of map, and the flowers are seen again, each land with its own.
+- **Winter, fog, night:** snow lies on the far lands too, softly along the ledges; the morning fog fades smoothly; the moonlight lies in natural patches.
+- **The black chasms** (Nifflheim, Od Canyon, Juno) are black to the bottom on the neighbouring maps too.
+- The neighbouring maps in the game's normal view as well (off): Alt+O → «3D view» → «Sky and horizon» → «In detail».
+
+## Windows
+
+- **Guild (Alt+G):** positions, expelling, leaving, alliances and the emblem — right in the window, without the game's old ones. Buttons as in the chat.
+- **Chat:** the «Guild» or «Party» tab switches the line there too; the game's short lines are no longer joined into one.
+- **Whispers and chat rooms** keep the whole talk, the wheel scrolls it; the words are easy to read.
+- **«Status» (Alt+A)** counts with the weapon in your hands.
+- **A new level:** a small golden button with the free points beside the compact character block, in place of the game's old pictures.
+- **Item descriptions** say what the server does: 1218 items corrected, 132 more got a description.
+- **Character selection:** the card shows the character whole, as it is now.
+- **Controller and arrows:** they walk the windows row by row, a list scrolls after the chosen one, A presses what the gold frame stands on.
+- Windows open at their place at once and grow after the pointer; a window over the chat or the minimap moves by itself; a long text in a field is seen to its end.
+- The interface size «Auto» follows the Windows scale.
+
+## New, off by default
+
+- **Fight** (Alt+O → «Interface» → «Fight» → «In detail»): casts over monsters, rules for Tab, the next target after a kill, «Heal the one with the least HP», marks for the party with the middle button, «Whom your target hits», «Boss frame», «Where the server sees you».
+- **On the screen** (Alt+O → «Interface»): «Names on the screen», «Bars over the heads», «Damage numbers», a clock under the minimap, pop-out frames of the party's members.
+- **Panels:** a second and a third skill bar, 13 own cells, gear set buttons — «Interface» → «Hotbar» → «In detail».
+- **Looks:** your own theme colours and the theme in a file, a grid and frames while arranging the interface, a layout of its own for the controller, an item's bonuses against the worn one's.
+- **Controls:** «Smooth camera»; a click past the map's edge leads on to the next map.
+- **«The game first at the graphics card»** — for those who record or stream: «Speed and screen» → «Renderer» → «In detail».
+
+## Fixes
+
+- Another character of the account no longer sees the homunculus, pet, buffs, party and hunt counters of the one before; with several game windows the skills on the F row no longer come from another window's character.
+- «Cancel» or Esc in the crafting list no longer closes the game with an error.
+- @mobsearch marks monsters on the minimap again, whatever language the server answers in.
+- The way on the ground and the ring under the target are seen when the game runs in a window too.
+- The «eye» by the password works with the mouse buttons swapped in Windows.
+- The server's nightly restart, the computer's sleep and a login into the account from elsewhere no longer send an automatic report; the disconnect window itself says the cause.
+
 # uaRO Graphics 3.0.27-beta.99 — what's new · 2026-12-27
 
 - Super-light mode, 3D view: the land past the map's edge is seen farther and bends gently to the horizon; no wedge of the sea's bed lies in the sea by the seaside towns.
