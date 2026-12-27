@@ -157,6 +157,8 @@ void parseAi(const std::string& k, const std::string& v, AiSettings& a, bool& en
         if (v == "auto" || v == "on" || v == "off") a.compress = v;
     } else if (k == "ahead") {
         setBool(v, a.ahead);
+    } else if (k == "quick") {  // 3.0.28-beta.3
+        setBool(v, a.quick);
     } else if (k == "dyes") {  // 2.5.23
         setBool(v, a.dyes);
     } else if (k == "generate") {
@@ -172,7 +174,8 @@ bool AiSettings::operator==(const AiSettings& o) const {
            effects == o.effects && icons == o.icons && uiPieces == o.uiPieces && model == o.model &&
            spriteModel == o.spriteModel &&
            denoise == o.denoise && scale == o.scale && budget == o.budget && minSize == o.minSize &&
-           maxSize == o.maxSize && ahead == o.ahead && generate == o.generate && compress == o.compress &&
+           maxSize == o.maxSize && ahead == o.ahead && quick == o.quick &&
+           generate == o.generate && compress == o.compress &&
            models == o.models && familyModels == o.familyModels && smallPictures == o.smallPictures &&
            smallSide == o.smallSide &&
            smallModel == o.smallModel;
@@ -466,7 +469,8 @@ std::string aiArgument(const AiSettings& a) {
            ";sprite_model=" + a.spriteModel + ";denoise=" + std::to_string(a.denoise) +
            ";scale=" + std::to_string(a.scale) + ";budget=" + std::to_string(a.budget) +
            ";min_size=" + std::to_string(a.minSize) + ";max_size=" + std::to_string(a.maxSize) +
-           ";ahead=" + b(a.ahead) + ";generate=" + b(a.generate) + ";compress=" + a.compress + groupModels(a);
+           ";ahead=" + b(a.ahead) + ";quick=" + b(a.quick) +
+           ";generate=" + b(a.generate) + ";compress=" + a.compress + groupModels(a);
 }
 
 AiSettings parseAiArgument(const std::string& word) {
@@ -1426,6 +1430,12 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.keepEffects);
         } else if (key == "frames.keep_world") {  // 3.0.28-beta.1
             setBool(val, c.keepWorld);
+        } else if (key == "frames.fine_clock") {  // 3.0.28-beta.3
+            setBool(val, c.fineClock);
+        } else if (key == "frames.by_screen") {
+            setBool(val, c.framesByScreen);
+        } else if (key == "quality.finer") {
+            setBool(val, c.finer);
         } else if (key == "frames.light_skills") {  // 3.0.18-beta.186
             setBool(val, c.lightSkills);
         } else if (key == "frames.allow_tearing") {

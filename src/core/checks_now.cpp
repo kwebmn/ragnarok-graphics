@@ -8,6 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.3 (core/fine_clock)
+        {"fine_clock_28b3", "3.0.28-beta.3", "frames.fine_clock",
+         {"The walk goes evenly", "Ходьба йде рівно", "Ходьба идёт ровно"},
+         {"Walk across a town: the ground goes by evenly, without small jerks. A problem - characters running faster "
+          "or slower than before, or jumping back.",
+          "Пройдіться містом: земля пливе рівно, без дрібних ривків. Проблема — персонажі біжать швидше чи повільніше, "
+          "ніж раніше, або відскакують назад.",
+          "Пройдитесь по городу: земля плывёт ровно, без мелких рывков. Проблема — персонажи бегут быстрее или "
+          "медленнее, чем раньше, или отскакивают назад."}},
+        // 3.0.28-beta.3 (core/screen_rate)
+        {"by_screen_28b3", "3.0.28-beta.3", "frames.by_screen",
+         {"More frames on a fast monitor", "Більше кадрів на швидкому моніторі", "Больше кадров на быстром мониторе"},
+         {"On a monitor of more than 60 Hz switch it on: some ten seconds later the frames go up to the monitor's and "
+          "the walk is smoother. A problem - the frames jump up and down, or the card gets loud.",
+          "На моніторі понад 60 Гц увімкніть: секунд за десять кадрів стане стільки, скільки показує монітор, і ходьба "
+          "буде плавнішою. Проблема — частота стрибає вгору-вниз або відеокарта шумить.",
+          "На мониторе больше 60 Гц включите: секунд через десять кадров станет столько, сколько показывает монитор, и "
+          "ходьба будет плавнее. Проблема — частота скачет вверх-вниз или видеокарта шумит."}},
+        // 3.0.28-beta.3 (core/ai/put_in)
+        {"ai_quick_28b3", "3.0.28-beta.3", "ai.quick",
+         {"Sharp textures at once in a town", "Чіткі текстури в місті одразу", "Чёткие текстуры в городе сразу"},
+         {"With Direct3D 12 and the texture pack enter Prontera: houses and ground are sharp from the first moment. "
+          "A problem - blurred ones among them for long, wrong pictures, or a longer loading.",
+          "З Direct3D 12 і пакетом текстур зайдіть у Пронтеру: будинки й земля чіткі з першої миті. Проблема — розмиті "
+          "довго лишаються, картинки не ті або карта вантажиться довше.",
+          "С Direct3D 12 и пакетом текстур войдите в Пронтеру: дома и земля чёткие с первого мгновения. Проблема — "
+          "размытые остаются надолго, картинки не те или карта грузится дольше."}},
+        // 3.0.28-beta.3 (core/finer)
+        {"finer_28b3", "3.0.28-beta.3", "quality.finer",
+         {"A finer picture on a strong card", "Чіткіша картинка на потужній карті",
+          "Более чёткая картинка на мощной карте"},
+         {"Switch it on and stand still for some ten seconds: the edges and the roofs' lines get finer, the text stays "
+          "sharp. A problem - a black blink, blurred text, or fewer frames.",
+          "Увімкніть і постійте секунд десять: краї й лінії дахів тоншають, текст лишається чітким. Проблема — чорний "
+          "спалах, розмитий текст або менше кадрів.",
+          "Включите и постойте секунд десять: края и линии крыш становятся тоньше, текст остаётся чётким. Проблема — "
+          "чёрная вспышка, размытый текст или меньше кадров."}},
         // 3.0.28-beta.1 (the look at the top view 27.12): the snow's light, the leaves' tips, the roofs' edges
         {"snow_light_28b1", "3.0.28-beta.1", "effects.season_snow",
          {"Winter: even snow on roofs and leaves", "Зима: рівний сніг на дахах і листі",

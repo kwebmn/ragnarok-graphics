@@ -59,7 +59,8 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         {"ai.sprite_model", fa.spriteModel != ra.spriteModel}, {"ai.denoise", fa.denoise != ra.denoise},
         {"ai.scale", fa.scale != ra.scale}, {"ai.budget", fa.budget != ra.budget},
         {"ai.min_size", fa.minSize != ra.minSize}, {"ai.max_size", fa.maxSize != ra.maxSize},
-        {"ai.ahead", fa.ahead != ra.ahead}, {"ai.generate", fa.generate != ra.generate},
+        {"ai.ahead", fa.ahead != ra.ahead}, {"ai.quick", fa.quick != ra.quick},
+        {"ai.generate", fa.generate != ra.generate},
         {"ai.compress", fa.compress != ra.compress},
         {"ai.models", fa.models != ra.models || fa.familyModels != ra.familyModels},  // 1.6; 2.5.28: families
         {"ai.small_pictures", fa.smallPictures != ra.smallPictures || fa.smallSide != ra.smallSide ||
@@ -1131,6 +1132,18 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("keep_world", running.keepWorld ? "1" : "0", file.keepWorld ? "1" : "0"));
         n.keepWorld = file.keepWorld;
     }
+    if (file.fineClock != running.fineClock) {  // 3.0.28-beta.3
+        u.applied.push_back(change("fine_clock", flag(running.fineClock), flag(file.fineClock)));
+        n.fineClock = file.fineClock;
+    }
+    if (file.framesByScreen != running.framesByScreen) {
+        u.applied.push_back(change("by_screen", flag(running.framesByScreen), flag(file.framesByScreen)));
+        n.framesByScreen = file.framesByScreen;
+    }
+    if (file.finer != running.finer) {
+        u.applied.push_back(change("finer", flag(running.finer), flag(file.finer)));
+        n.finer = file.finer;
+    }
     if (file.keepEffects != running.keepEffects) {  // 3.0.23-beta.2
         u.applied.push_back(change("keep_effects", running.keepEffects ? "1" : "0", file.keepEffects ? "1" : "0"));
         n.keepEffects = file.keepEffects;
@@ -1227,7 +1240,7 @@ bool appliesNow(const std::string& k) {
            k == "quality.msaa" || k == "quality.taa" ||
            k == "quality.alpha_to_coverage" || k == "quality.anisotropy" || k == "frames.vsync" ||
            k == "frames.fps_limit" || k == "frames.keep_fps" || k == "frames.keep_effects" || k == "frames.save_power" ||
-           k == "frames.keep_world" ||
+           k == "frames.keep_world" || k == "frames.fine_clock" || k == "frames.by_screen" || k == "quality.finer" ||
            k == "debug.log" ||
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9

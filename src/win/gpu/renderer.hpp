@@ -166,6 +166,9 @@ public:
     // 2.5.16: [quality] world_scale - Direct3D 11 draws the world at this share (0.5-1) of the picture and makes it
     // larger before the interface; nothing elsewhere
     void setWorldScale(double share);
+    // 3.0.28-beta.3 (core/finer): [quality] finer under DLSS - the world at the picture's own size (DLAA) while the
+    // card has room, else the player's mode; nothing without DLSS
+    void setFiner(bool on);
     // 2.5.20: the light modes' flags (core/light_mode.hpp light::Flag) - Direct3D 11's: the world's textures as their
     // colour alone, a 16-bit world, mip levels without blending; Direct3D 12 keeps its own picture
     void setLight(uint8_t flags);

@@ -15,6 +15,7 @@
 #include "core/ui_style.hpp"
 #include "win/cast_bar.hpp"
 #include "win/client_tables.hpp"
+#include "win/fine_clock.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
@@ -32,7 +33,6 @@ namespace cb = uagfx::castbar;
 // flag (+0x38); an actor's class (+0x20C); the character's own account
 constexpr uint32_t kGauge = 0x220, kCastEnd = 0x22C, kCastStart = 0x230, kGaugeClass = 0x696C18, kRect = 0x14;
 constexpr uint32_t kShown = 0x38, kActorClass = 0x20C, kOwnAccount = 0x771F7C;
-using TimeFn = DWORD(WINAPI*)();
 
 struct Label {
     cb::Data data;
@@ -67,12 +67,7 @@ State& state() {
 }
 
 DWORD gameTime() {  // the gauge's clock (the game's own winmm), as win/cast_bar's
-    static TimeFn fn = [] {
-        const HMODULE winmm = GetModuleHandleA("winmm.dll");
-        return winmm ? reinterpret_cast<TimeFn>(reinterpret_cast<void*>(GetProcAddress(winmm, "timeGetTime")))
-                     : nullptr;
-    }();
-    return fn ? fn() : GetTickCount();
+    return fineclockwin::now();  // 3.0.28-beta.3: as the game reads it
 }
 
 // The game's gauges hidden for the labels shown again - each only while it is still its actor's live one (one the game

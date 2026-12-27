@@ -36,11 +36,12 @@ public:
     // Before init.
     void setReflex(bool on) { reflexWanted_ = on; }
 
-    const char* name() const override { return own_ ? ownName_.c_str() : name_; }
+    const char* name() const override { return fine_ ? "DLAA" : own_ ? ownName_.c_str() : name_; }
     double shownPerFrame() override;  // 2.5.24
     int shownPerPresent() const override { return generationMode_ == 1 ? int(generationFrames_) + 1 : 1; }
     bool renderSize(int outW, int outH, int& renderW, int& renderH) override;
     bool evaluate(const Frame& f) override;
+    bool setFine(bool on) override;  // 3.0.28-beta.3: DLAA for as long
     bool generates() const override { return generationReady_; }
     bool generating() const override { return generationMode_ == 1; }
     bool latencyMarkers() const override { return reflexReady_; }  // 2.5.26
@@ -62,6 +63,8 @@ private:
 
     bool started_ = false;
     uint32_t mode_ = 0;  // sl::DLSSMode
+    bool fine_ = false;  // 3.0.28-beta.3 (setFine)
+    uint32_t setMode_ = 0;  // the mode it goes back to
     bool own_ = false;  // 2.4.2: mode custom (setOwn), mode_ the one that takes its size
     int ownPercent_ = 75, ownWidth_ = 0, ownHeight_ = 0;
     uint32_t preset_ = 0;  // 2.4.2: sl::DLSSPreset for every mode, 0 NVIDIA's for each

@@ -133,6 +133,9 @@ struct AiSettings {
     // tried without touching the pack.
     bool generate = false;
     bool ahead = true;  // a map's textures the pack's index knows are taken at once, not when they come into view
+    // 3.0.28-beta.3 (core/ai/put_in): Direct3D 12 - they go onto the card in the pauses of the map's load and by the
+    // time its pictures leave, not a few a picture
+    bool quick = true;
     // 0.57: Direct3D 11 keeps the pictures compressed in video memory (BC1/BC3): "on", "off", "auto" (a card under
     // 3 GB)
     std::string compress = "auto";
@@ -1580,6 +1583,12 @@ struct Config {
     // 3.0.28-beta.1 (core/small_world): [frames] keep_world - keep_fps with no effect left to turn off draws the world
     // at 75 %, then 50 % for the rest of the game
     bool keepWorld = true;
+    // 3.0.28-beta.3 (the look at the top view 27.12): [frames] fine_clock - the game's clock moved on every
+    // millisecond, the walk's steps even (core/fine_clock); [frames] by_screen - as many frames as the monitor shows
+    // while the card has room (core/screen_rate); [quality] finer - its idle time for a finer picture (core/finer)
+    bool fineClock = true;
+    bool framesByScreen = false;
+    bool finer = false;
     // 3.0.18-beta.186 (the owner: «делай 2 без остановки»): [frames] light_skills - the game's own light skill effects
     // (its /mineffect's) while the frames run short of keep_fps in a crowd of skills (core/light_skills)
     bool lightSkills = true;

@@ -12269,6 +12269,45 @@ constexpr Entry kTexts[] = {
      "(Keep the frame rate)",
      "Світ у {1} % розміру картинки до кінця гри — {2} кадр/с, менше ніж {3} («Тримати частоту кадрів»)",
      "Мир в {1} % размера картинки до конца игры — {2} кадр/с, меньше {3} («Держать частоту кадров»)"},
+    // 3.0.28-beta.3 (core/screen_rate, core/fine_clock, core/finer)
+    {Text::FramesByScreen, "As many frames as the monitor shows", "Стільки кадрів, скільки показує монітор",
+     "Столько кадров, сколько показывает монитор"},
+    {Text::FramesByScreenHint,
+     "On a monitor of more than 60 Hz the walk and the camera go smoother. Above the FPS limit only while the graphics "
+     "card has room, and not on the battery; the card works more.",
+     "На моніторі понад 60 Гц ходьба й камера плавніші. Понад обмеження FPS — лише поки відеокарта має запас і не від "
+     "батареї; відеокарта працює більше.",
+     "На мониторе больше 60 Гц ходьба и камера плавнее. Сверх ограничения FPS — только пока у видеокарты есть запас и "
+     "не от батареи; видеокарта работает больше."},
+    {Text::FramesFineClock, "Even steps of the walk", "Рівний крок ходьби", "Ровный шаг ходьбы"},
+    {Text::FramesFineClockHint,
+     "The game walks its characters by Windows' clock, which moves on several milliseconds at a time: the ground goes "
+     "now farther, now nearer from frame to frame. On: every millisecond counts.",
+     "Гра веде персонажів за годинником Windows, а він іде стрибками в кілька мілісекунд: земля від кадру до кадру "
+     "зсувається то більше, то менше. Увімкнено — враховується кожна мілісекунда.",
+     "Игра ведёт персонажей по часам Windows, а они идут скачками в несколько миллисекунд: земля от кадра к кадру "
+     "сдвигается то больше, то меньше. Включено — учитывается каждая миллисекунда."},
+    {Text::QualityFiner, "A finer picture while the card is idle", "Чіткіша картинка, коли відеокарта має запас",
+     "Более чёткая картинка, когда у видеокарты есть запас"},
+    {Text::QualityFinerHint,
+     "For strong cards: some ten seconds after a map is entered the picture is drawn at twice its size and made "
+     "smaller; with DLSS the world is drawn at its full size (DLAA). Back by itself when the frames fall short.",
+     "Для потужних карт: секунд за десять після входу на карту картинка малюється вдвічі більшою і зменшується; з "
+     "DLSS світ малюється в повному розмірі (DLAA). Якщо кадрів бракує, повертається само.",
+     "Для мощных карт: секунд через десять после входа на карту картинка рисуется вдвое больше и уменьшается; с DLSS "
+     "мир рисуется в полном размере (DLAA). Если кадров не хватает, возвращается само."},
+    {Text::WhyFinerMost, "The picture is at its finest already", "Картинка вже найчіткіша",
+     "Картинка уже самая чёткая"},
+    {Text::WhyFinerLight, "Not in the super-light mode", "Не в супер-легкому режимі", "Не в супер-лёгком режиме"},
+    {Text::AiQuick, "Sharp textures while the map loads", "Чіткі текстури ще під час завантаження карти",
+     "Чёткие текстуры ещё во время загрузки карты"},
+    {Text::AiQuickHint,
+     "With Direct3D 12: the texture pack's pictures go onto the graphics card in the pauses of the map's loading and "
+     "faster in its first moments. Off: a few with each frame.",
+     "З Direct3D 12: картинки з пакета текстур потрапляють на відеокарту в паузах завантаження карти і швидше в перші "
+     "миті. Вимкнено — по кілька за кадр.",
+     "С Direct3D 12: картинки из пакета текстур попадают на видеокарту в паузах загрузки карты и быстрее в первые "
+     "мгновения. Выключено — по несколько за кадр."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

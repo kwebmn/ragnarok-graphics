@@ -113,6 +113,7 @@ enum class Msg : uint32_t {
     GameModelsFrame,    // 3.0.20-beta.4: the frame's nodes drawn by the renderer, the colour factors (game_models Frame)
     MapWarps,           // 3.0.25-beta.3: str map, u32 count, count x (i32 x, y) - its warps' cells (writeMapWarps)
     NextMap,            // 3.0.27-beta.69: str: the map the player walks to, "" none (core/next_map)
+    SetFiner,           // 3.0.28-beta.3: u8 DLSS draws the world at the picture's own size (core/finer)
     // renderer -> driver
     Hello = 100,        // u8 ok, str adapter (ok) or what failed; u8 DLSS ready (when ok)
     Log,                // u8 level, str text
