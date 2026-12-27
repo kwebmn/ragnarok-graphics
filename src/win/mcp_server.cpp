@@ -170,7 +170,7 @@ mcp::CallResult logLines(const json::Value& args) {
 mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
     if (tool == "log") return logLines(args);  // 3.0.22-beta.41: here - the game's frames untouched
     if (tool == "key" || tool == "click" || tool == "hover" || tool == "drag" || tool == "wheel" ||
-        tool == "type") {  // frames go on
+        tool == "type" || tool == "pad") {  // frames go on
         Seen seen;
         {
             Locked l;
@@ -181,6 +181,13 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
             return mcpinput::click(g, args["x"].asNumber(), args["y"].asNumber(), int(args["width"].asInt()),
                                    args["button"].asString() == "right", args["double"].asBool(false),
                                    args["shift"].asBool(false));  // 3.0.26-beta.10
+        if (tool == "pad") {  // 3.0.27-beta.86
+            uint16_t buttons = 0;
+            std::string wrong;
+            mcp::padButtons(args["buttons"].asString(), buttons, wrong);  // checked already
+            return mcpinput::pad(g, buttons, int(args["times"].asInt(1)), int(args["hold"].asInt(80)),
+                                 args["buttons"].asString());
+        }
         if (tool == "type")  // 3.0.24-beta.53
             return mcpinput::type(g, args["text"].asString(), seen.codePage);
         if (tool == "wheel")  // 3.0.24-beta.48

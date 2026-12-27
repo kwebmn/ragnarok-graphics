@@ -34,6 +34,16 @@ struct PadState {
     bool keyActs = false;  // 3.0.18-beta.209: the keys' actions wait (Controller::keyAction / keyCycle)
 };
 
+// 3.0.27-beta.86: the player's own controller and another one (the MCP's `pad`, pad/win/remote) read as one
+inline PadState together(PadState own, const PadState& other) {
+    if (!other.connected) return own;
+    own.connected = true;
+    own.buttons = uint16_t(own.buttons | (other.buttons & ~(kPadLT | kPadRT)));
+    if (other.buttons & kPadLT) own.lt = 1;
+    if (other.buttons & kPadRT) own.rt = 1;
+    return own;
+}
+
 enum class Rumble { None, TargetSwitch, TargetCleared, PadOn, PadOff, Denied, CameraOn, CameraOff };
 
 }  // namespace uapad

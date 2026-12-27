@@ -38,7 +38,11 @@ mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches,
 // 3.0.24-beta.53 (item 15): UTF-8 words typed as the game's characters (`codePage`) - its window's WM_CHAR each, as
 // the keyboard's letters come after TranslateMessage; never an Enter (core/mcp checks it)
 mcp::CallResult type(const Game& g, const std::string& utf8, unsigned codePage);
-// Each frame on the game's thread: a hover whose time is up let go
+// 3.0.27-beta.86: a controller's `buttons` (uapad::PadButton) pressed and let go `times` in a row, each held `holdMs`;
+// the controller stays plugged in for kPadStaysMs after it
+constexpr unsigned kPadStaysMs = 15000;
+mcp::CallResult pad(const Game& g, uint16_t buttons, int times, int holdMs, const std::string& words);
+// Each frame on the game's thread: a hover whose time is up let go, the controller unplugged
 void tick();
 
 }  // namespace uagfx::win::mcpinput

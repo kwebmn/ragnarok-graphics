@@ -1,11 +1,14 @@
 #include "core/mcp.hpp"
 
-#include <cstdio>
-
-#include <regex>
+#include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <regex>
+#include <utility>
+
+#include "pad/core/logic/pad.hpp"
 
 namespace uagfx::mcp {
 namespace {
@@ -141,6 +144,16 @@ const std::vector<Tool>& table() {
          "inside: its window may stay behind other windows (not minimised); the player's keyboard untouched.",
          R"({"type":"object","properties":{"keys":{"type":"string","minLength":1,"maxLength":40}},)"
          R"("required":["keys"]})"},
+        // 3.0.27-beta.86 (F209): how the game and its windows answer a controller
+        {"pad",
+         "A game controller's button pressed and let go, as a player's own would (Xbox's names; lb+y - together): a, "
+         "b, x, y, lb, rb, lt, rt, back, start, up, down, left, right, l3, r3. `times` presses in a row (1-30), each "
+         "held `hold` milliseconds (50-3000, 80 unless said), 20 seconds in all at most. The controller counts as "
+         "plugged in for 15 seconds after it: the gold ring and the buttons' hints stay for a `screenshot`. An open "
+         "window takes it; the world and an NPC's talk only with the game in front. Needs [pad] enabled.",
+         R"({"type":"object","properties":{"buttons":{"type":"string","minLength":1,"maxLength":40},)"
+         R"("times":{"type":"integer","minimum":1,"maximum":30},)"
+         R"("hold":{"type":"integer","minimum":50,"maximum":3000}},"required":["buttons"]})"},
         // 3.0.22-beta.41: the driver's log - why something is as it is, without asking the player for a report
         // 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md): the full test's measures
         {"perf",
@@ -403,6 +416,31 @@ bool keyCombo(const std::string& text, KeyCombo& out, std::string& why) {
     return true;
 }
 
+bool padButtons(const std::string& text, uint16_t& out, std::string& why) {
+    constexpr std::pair<const char*, uint16_t> kButtons[] = {
+        {"a", uapad::kPadA},       {"b", uapad::kPadB},         {"x", uapad::kPadX},     {"y", uapad::kPadY},
+        {"lb", uapad::kPadLB},     {"rb", uapad::kPadRB},       {"lt", uapad::kPadLT},   {"rt", uapad::kPadRT},
+        {"back", uapad::kPadBack}, {"start", uapad::kPadStart}, {"up", uapad::kPadUp},   {"down", uapad::kPadDown},
+        {"left", uapad::kPadLeft}, {"right", uapad::kPadRight}, {"l3", uapad::kPadL3},   {"r3", uapad::kPadR3}};
+    const std::string t = lower(text);
+    uint16_t bits = 0;
+    for (size_t at = 0; at <= t.size();) {
+        const size_t plus = std::min(t.find('+', at), t.size());
+        const std::string word = trim(t.substr(at, plus - at));
+        uint16_t bit = 0;
+        for (const auto& [name, button] : kButtons)
+            if (word == name) bit = button;
+        if (!bit) {
+            why = "buttons: a, b, x, y, lb, rb, lt, rt, back, start, up, down, left, right, l3, r3 - lb+y together";
+            return false;
+        }
+        bits = uint16_t(bits | bit);
+        at = plus + 1;
+    }
+    out = bits;
+    return true;
+}
+
 std::string tailLines(const std::string& text, size_t n, const std::string& match, const std::string& since) {
     const std::string want = lower(match);
     std::vector<std::string> kept;
@@ -658,6 +696,14 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         std::string why;
         if (args["keys"].type() != json::Value::String) return "keys: a key's words (alt+e, enter, f12...)";
         if (!keyCombo(args["keys"].asString(), k, why)) return why;
+    } else if (tool == "pad") {  // 3.0.27-beta.86
+        uint16_t buttons = 0;
+        std::string why;
+        if (args["buttons"].type() != json::Value::String) return "buttons: a controller's buttons (a, down, lb+y)";
+        if (!padButtons(args["buttons"].asString(), buttons, why)) return why;
+        if (args.has("times") && !wholeIn(args["times"], 1, 30)) return "times: 1-30";
+        if (args.has("hold") && !wholeIn(args["hold"], 50, 3000)) return "hold: 50-3000 milliseconds";
+        if (args["times"].asInt(1) * args["hold"].asInt(80) > 20000) return "times x hold: 20 seconds in all at most";
     } else if (tool == "click" || tool == "hover") {
         if (!wholeIn(args["width"], 160, 7680)) return "width: the screenshot's width the place is in, 160-7680";
         if (tool == "hover" && args.has("seconds") && !wholeIn(args["seconds"], 1, 30)) return "seconds: 1-30";

@@ -2529,3 +2529,18 @@ TEST(talk_prefers_the_npc_under_the_crosshair) {
     o = d.tick(p, w, view(), 1000);
     CHECK(!o.packets.empty() && rd32(pkt(o, 0).data(), 2) == 110000101u);  // none aimed: the nearest
 }
+
+// 3.0.27-beta.86: the player's own controller and the MCP's `pad` read as one
+TEST(pad_the_mcps_buttons_beside_the_players_own) {
+    PadState own, other;
+    own.buttons = kPadX;
+    CHECK(!together(own, other).connected && together(own, other).buttons == kPadX);  // the MCP's not there
+    other.connected = true;
+    other.buttons = kPadDown | kPadLT;
+    const PadState alone = together(PadState{}, other);
+    CHECK(alone.connected && alone.buttons == kPadDown && alone.lt == 1 && alone.rt == 0);  // a trigger is no button
+    own.connected = true, own.lx = 0.5f, own.rt = 0.75f;
+    const PadState both = together(own, other);
+    CHECK(both.connected && both.buttons == (kPadX | kPadDown));
+    CHECK(both.lx == 0.5f && both.lt == 1 && both.rt == 0.75f);
+}
