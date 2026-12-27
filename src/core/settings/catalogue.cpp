@@ -213,8 +213,9 @@ std::vector<Group> build() {
                          D("view3d.sea_ships"), D("view3d.lake_boats"),  // 3.0.24-beta.131
                          D("view3d.world_bend"), D("view3d.haze"),  // 3.0.24-beta.78
                          D("view3d.ease_seams").need("view3d.near_maps"),  // 3.0.24-beta.79
-                         // 3.0.27-beta.8 (the owner 16.12 «а»): the old rule (edges touching) a switch to compare
-                         trial("view3d.seams_by_portals", "3.0.27-beta.8").need("view3d.near_maps"),
+                         // 3.0.27-beta.8 (the owner 16.12 «а»): the old rule (edges touching) a switch; a setting
+                         // since 3.0.27 (his answer 27.12)
+                         D("view3d.seams_by_portals").need("view3d.near_maps"),
                          D("view3d.real_towns").need("view3d.near_maps"),  // 3.0.24-beta.159
                          D("view3d.far_maps").need("view3d.near_maps"),    // 3.0.24-beta.80
                          D("view3d.far_textures").need("view3d.far_maps"),  // 3.0.24-beta.155

@@ -2365,15 +2365,15 @@ const std::vector<Check>& all() {
           "3D: соседние карты стыкуются по порталам"},
          {"3D view (Direct3D 12). Prontera by its west and south gates: the road goes on past the gate into the field, "
           "no second painted wall or gate past the edge. pay_fild01 by Payon's south bridge: one bridge, its halves "
-          "meet. To compare: the console (Ctrl+~) → «Trials» → «Map seams at the portals» off - the old way (the "
+          "meet. To compare: Alt+O → «3D view» → «Map seams at the portals» off - the old way (the "
           "edges touching); the map is drawn again within seconds.",
           "3D-режим (Direct3D 12). Пронтера біля західних і південних воріт: дорога йде від воріт далі в поле, за "
           "краєм немає другої намальованої стіни чи воріт. pay_fild01 біля південного мосту Payon: міст один, його "
-          "половини сходяться. Порівняти: консоль (Ctrl+~) → «Проби» → «Стики карт по порталах» вимкнути — старий "
+          "половини сходяться. Порівняти: Alt+O → «3D-режим» → «Стики карт по порталах» вимкнути — старий "
           "спосіб (краї впритул); карта перебудовується за кілька секунд.",
           "3D-режим (Direct3D 12). Пронтера у западных и южных ворот: дорога идёт от ворот дальше в поле, за краем нет "
           "второй нарисованной стены или ворот. pay_fild01 у южного моста Payon: мост один, его половины сходятся. "
-          "Сравнить: консоль (Ctrl+~) → «Пробы» → «Стыки карт по порталам» выключить — старый способ (края "
+          "Сравнить: Alt+O → «3D-режим» → «Стыки карт по порталам» выключить — старый способ (края "
           "вплотную); карта перестраивается за несколько секунд."}},
         // 3.0.27-beta.7 (the laptop 15.12: at 125 % the guild window covered the bar's F5-F9; the owner's «делай»
         // 16.12 to 17 members' rows)
