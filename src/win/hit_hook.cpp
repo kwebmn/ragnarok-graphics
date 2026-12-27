@@ -36,7 +36,7 @@ void noteHit(const char* name, float x, float y, float z, bool death) {
     const float* at = reinterpret_cast<const float*>(uintptr_t(player + 4));
     float view[12];
     if (!readGameCamera(view)) return;
-    const camera::Projection p = camera::projectionFor(c.screenWidth, c.screenHeight);
+    const camera::Projection p = camera::projectionFor(c.gameWidth(), c.gameHeight());
     float sx = 0, sy = 0;
     if (!hit_flash::toScreen(view, p, at[0] + x, at[1] + y, at[2] + z, sx, sy)) return;
     // 2.7.10: the place comes at the player's height - on a hill far from the monster's feet: given to the monster

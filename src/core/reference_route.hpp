@@ -47,6 +47,10 @@ struct Route {
 // From the player's map (x, y: the player's cell, -1 not known: from any part of it) to the map `to`; `walk`: the
 // free moves alone. Of several moves alike (one map to another, one price) the nearest to where the last one put you.
 Route find(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, bool walk);
+// 3.0.27-beta.91 (F222, test2 27.12 in the church: the way to the priest straight through a wall): to the part of `to`
+// that holds the cell tx, ty or the walkable cells by it - doors within a map too; its cells not known: as find
+Route findCell(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, int tx, int ty,
+               bool walk);
 // 3.0.11-beta.12: how far every map reached without a condition is from the player's map (x, y as find's) - «Де
 // знайти» and «Де купити» say it: the moves on foot; when paying makes it fewer, those and whether by Kafra
 struct Far {

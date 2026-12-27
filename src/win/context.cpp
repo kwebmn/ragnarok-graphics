@@ -341,7 +341,7 @@ void Context::noteUsage(bool foreground, long outWidth, long outHeight, const Gp
     if (!usageSetupAt_ || now - usageSetupAt_ >= 1000) {
         usageSetupAt_ = now;
         usage::Setup u;
-        u.game = std::to_string(screenWidth) + "x" + std::to_string(screenHeight);
+        u.game = std::to_string(gameWidth()) + "x" + std::to_string(gameHeight());
         u.output = std::to_string(outWidth) + "x" + std::to_string(outHeight);
         u.dlss = config.dlss;
         u.preset = effect_groups::presetToken(config.effects.preset);
@@ -1370,7 +1370,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         if (readGameCamera(view))
             LOG_INFO("camera: the game's view with the shot %s - %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.4f "
                      "%.4f %.4f; the game %dx%d", name + 1, view[0], view[1], view[2], view[3], view[4], view[5],
-                     view[6], view[7], view[8], view[9], view[10], view[11], screenWidth, screenHeight);
+                     view[6], view[7], view[8], view[9], view[10], view[11], gameWidth(), gameHeight());
         if (reportNow) {
             // 3.0.18-beta.248 (the owner: «теперь он не нужен такой сложный»): a report's check shots gone
             // (3.0.18-beta.189, for Berserk's wash - solved in .229); their files of an earlier report deleted

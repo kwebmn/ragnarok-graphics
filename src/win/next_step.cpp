@@ -499,6 +499,17 @@ void gone(State& s) {  // out of the world, or another character
     s.fieldLevel = 0;
 }
 
+// 3.0.27-beta.91 (F222): to the guild's room, not its map alone - doors within the map on the way
+void toGuild(State& s, const ns::Kept& k) {
+    const ns::Guild& g = ns::kGuilds[size_t(std::clamp(k.chosen, 0, ns::kGuildCount - 1))];
+    const auto ix = reference::index();
+    if (!ix || s.card.goal.map != g.map) return;  // the training ground's way out goes first
+    charstatus::Status c;
+    const int zeny = readOwnStatus(c) ? c.zeny : 0;
+    const bool foot = s.now.map == g.map || ns::onFoot(*ix, s.now.map, s.now.x, s.now.y, g.map, zeny);
+    s.card.goal = ns::leg(*ix, s.now, ns::Goal{g.map, g.x, g.y}, foot);
+}
+
 void lookFrame(State& s) {
     const ULONGLONG t = GetTickCount64();
     if (t - s.lookedAt < kLookMs) return;
@@ -540,6 +551,7 @@ void lookFrame(State& s) {
     findField(s);
     const ns::Step was = s.card.step;
     s.card = ns::card(*k, n, s.field, s.metElmeen);
+    if (s.card.step == ns::Step::Guild) toGuild(s, *k);
     if (s.card.step != was)
         LOG_INFO("next step: step %d at %s, level %d / %d", int(s.card.step) + 1, n.map.c_str(), n.baseLevel,
                  n.jobLevel);

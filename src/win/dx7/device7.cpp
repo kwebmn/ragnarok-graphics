@@ -224,9 +224,9 @@ HRESULT STDMETHODCALLTYPE Device7::BeginScene() {
         tint_ = afterimage::Tint{};
         // 3.0.19-beta.16 (R-M2CRPG: from the eyes a golden ghost over the view): the character's place on the screen
         // is the game's own camera's - not in the 3D view (behind, the character stands before the camera anyway)
-        if ((flags || tintOn) && c.enhanced() && c.screenWidth > 0 && !win::view3dwin::active() &&
+        if ((flags || tintOn) && c.enhanced() && c.gameWidth() > 0 && !win::view3dwin::active() &&
             win::readCameraAndTarget(view, at)) {
-            const camera::Projection p = camera::projectionFor(c.screenWidth, c.screenHeight);
+            const camera::Projection p = camera::projectionFor(c.gameWidth(), c.gameHeight());
             hero_ = modelfade::focusOf(p, view, at);
             if (flags) modelfade::holeOf(hero_, hole);
             if (hole[3] > 0.0f && !fadeTold_) {
@@ -759,7 +759,7 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
         }
         const magelook::Part part = magelook::styled(  // 3.0.16-beta.27: [effects] mage_soft
             magelook::partFor(int(tag.id), magelook::partOf(setup.blend, setup.srcBlend, setup.dstBlend, vertexCount,
-                                                            x1 - x0, float(c.screenWidth))),
+                                                            x1 - x0, float(c.gameWidth()))),
             c.effects().mageSoft);
         if (part != magelook::Part::None) {
             cmd.effectId = magelook::idOf(part, element);
@@ -956,9 +956,9 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
     // 2.7.14: the world drawn - the cards' sparkles over it; 2.7.25: and the orbs' heads
     if (setup.ui && (!c.sparkles.empty() || !c.orbHeads.heads().empty())) c.drawSparkles();
     if (setup.ui) {
-        win::groundway::draw(c.record, c.screenWidth, c.screenHeight);    // 3.0.11-beta.31: the way followed
-        win::groundmarks::draw(c.record, c.screenWidth, c.screenHeight);  // 3.0.11-beta.87: the target's ring
-        win::threatarcwin::draw(c.record, c.screenWidth, c.screenHeight);  // 3.0.19-beta.36: the threat's arc
+        win::groundway::draw(c.record, c.gameWidth(), c.gameHeight());    // 3.0.11-beta.31: the way followed
+        win::groundmarks::draw(c.record, c.gameWidth(), c.gameHeight());  // 3.0.11-beta.87: the target's ring
+        win::threatarcwin::draw(c.record, c.gameWidth(), c.gameHeight());  // 3.0.19-beta.36: the threat's arc
     }
     // 3.0.20-beta.78 (R-SCCWB2 «кудато пропал урон», R-HZD6EP «нету цифр урона ... в 3д режиме, в 2д есть»): a sprite
     // the game keeps over everything - a damage number, Miss, Critical, the target's cursor - is drawn at its near

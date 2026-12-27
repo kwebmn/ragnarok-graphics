@@ -14,6 +14,7 @@ namespace uagfx::minimap {
 namespace {
 
 // At scale 1, the target's pixels (3.0.11-beta.31: the concept's v19_town - 200 a side, the bars under it)
+constexpr float kRouteOneH = 28;  // 3.0.27-beta.91: a way of one line
 constexpr float kSide = 220, kMargin = 10, kGap = 6, kBarH = 30, kRouteH = 46, kLineH = 19, kListPad = 7;
 // 3.0.11-beta.127: the round trip's plate - 20 high, its words 58 wide, a graph of 60 bars a pixel each, 12 high
 constexpr float kNetH = 20, kNetText = 58, kNetGraphW = 60, kNetGraphH = 12, kNetPad = 8;
@@ -900,7 +901,7 @@ std::vector<uint32_t> schemePixels(const walkgrid::Grid& g, const std::vector<ui
 }
 
 Layout layout(int targetW, int targetH, float scale, bool route, int listLines, bool net, bool found, float grow,
-              bool netRate, bool clock) {
+              bool netRate, bool clock, bool routeOneLine) {
     Layout L;
     const float s = std::max(0.5f, scale);
     L.s = s;
@@ -943,7 +944,7 @@ Layout layout(int targetW, int targetH, float scale, bool route, int listLines, 
     }
     if (route) {
         y += gap;
-        L.route = panel::Box{0, y, side, std::round(kRouteH * s)};
+        L.route = panel::Box{0, y, side, std::round((routeOneLine ? kRouteOneH : kRouteH) * s)};
         L.stop = panel::Box{side - std::round(24 * s), y + std::round(4 * s), std::round(20 * s), std::round(18 * s)};
         y += L.route.h;
     }

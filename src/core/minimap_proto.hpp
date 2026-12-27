@@ -85,7 +85,8 @@ struct Layout {
 };
 // 3.0.21-beta.17, 3.0.22-beta.1: netRate - the round trip's plate as wide as the map, the exchange on its line
 Layout layout(int targetW, int targetH, float scale, bool route, int listLines, bool net = false, bool found = false,
-              float grow = 1.0f, bool netRate = false, bool clock = false);
+              float grow = 1.0f, bool netRate = false, bool clock = false,
+              bool routeOneLine = false);
 // 3.0.27-beta.11 (idea 14): the clock's words - «21:05», with a label «Сервер 21:05» (the minute of the day, 0-1439)
 std::string clockWords(int minuteOfDay, const std::string& label);
 panel::Box netGraphBox(const Layout& L);  // 3.0.11-beta.127: the plate's graph (w 0 none)

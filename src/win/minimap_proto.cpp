@@ -902,7 +902,8 @@ void render(State& s) {
     s.layout = minimap::layout(s.targetW, s.targetH, s.scale, !t.route.empty(), s.folded ? 0 : int(t.list.size()),
                                !t.net.empty(), !t.found.empty(), grow,  // .127: the round trip's plate; .213 search
                                !t.netIn.empty(),                        // 3.0.22-beta.1: the exchange on its line
-                               !t.clock.empty());                       // 3.0.27-beta.11 (idea 14): the clock
+                               !t.clock.empty(),                        // 3.0.27-beta.11 (idea 14): the clock
+                               t.route.size() == 1);                    // 3.0.27-beta.91: its goal alone
     hudedit::place(hudlayout::Part::Minimap, s.k, s.targetW, s.targetH, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     const uicost::Paint cost("minimap", s.layout.w, s.layout.h);  // 3.0.11-beta.55 (beta.57: its size known)

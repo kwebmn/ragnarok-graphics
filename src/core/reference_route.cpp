@@ -11,6 +11,7 @@ namespace uagfx::refroute {
 namespace {
 
 constexpr int kWarpReach = 5;   // a warp's area around its cell (most are 1-3 cells each way)
+constexpr int kGoalReach = 3;  // 3.0.27-beta.91: the walkable cells by an NPC that stands on none
 constexpr int kNpcReach = 15;   // talking to an NPC: the server's AREA_SIZE (14) + 1 cells away, walls or not
 constexpr int kLandReach = 3;   // a move putting you on a wall: the nearest walkable cell
 
@@ -75,8 +76,16 @@ std::shared_ptr<const Graph> prepare(const refindex::Index& ix) {
 }
 
 Route find(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, bool walk) {
+    return findCell(ix, from, x, y, to, -1, -1, walk);
+}
+
+Route findCell(const refindex::Index& ix, const std::string& from, int x, int y, const std::string& to, int tx, int ty,
+               bool walk) {
     Route r;
-    if (from == to) {
+    std::vector<uint8_t> goals;  // the parts of `to` that will do; none: any
+    const walkgrid::Grid* there = tx >= 0 && ty >= 0 ? gridOf(ix, to) : nullptr;
+    if (there && there->partCount > 0) goals = there->around(tx, ty, kGoalReach);
+    if (from == to && goals.empty()) {
         r.found = true;
         return r;
     }
@@ -104,7 +113,8 @@ Route find(const refindex::Index& ix, const std::string& from, int x, int y, con
         const auto [cost, node] = open.top();
         open.pop();
         if (cost != best[node]) continue;
-        if (g.nodes[node].map == to) {
+        if (g.nodes[node].map == to &&
+            (goals.empty() || std::find(goals.begin(), goals.end(), g.nodes[node].part) != goals.end())) {
             reached = node;
             break;
         }
