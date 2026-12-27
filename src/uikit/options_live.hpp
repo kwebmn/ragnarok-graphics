@@ -120,6 +120,9 @@ bool sliderMoved(const Rml::Event& e, const Model& m, int row, int& value);
 int cull(Rml::ElementDocument* doc, bool all = false);
 
 const char* rml();
+// 3.0.27-beta.86 (F209): what the pad's walk stands on in it - all but the sliders: its A is a click on the middle,
+// and there it set the value to the middle of its range; the «-» and «+» beside each do the work
+constexpr const char* kWalked = ".ctl:not([type=range])";
 // The window's variables. Its events are the caller's: sec_go(i), set_toggle(i), set_slider(i), set_step(i, by),
 // set_choice(i, j), set_reset(i), open_layout(), open_console(), opt_close(); 3.0.24-beta.2: set_mode(0 simple /
 // 1 full), card_toggle(i, j), card_more(i, j); 3.0.24-beta.3: check_ok(i, j), check_bad(i, j); 3.0.24-beta.5:

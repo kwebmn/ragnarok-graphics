@@ -710,7 +710,7 @@ static void placeLive(State& s, bool anew = false) {
         const cardplace::At at = cardplace::settings(w, h, s.targetW, s.targetH);
         x = at.x, y = at.y;
     };
-    s.live.frame(s.shown, place, int(winstack::Win::Options), ".ctl");
+    s.live.frame(s.shown, place, int(winstack::Win::Options), uikit::options::kWalked);
     // 3.0.21-beta.11: every entry is long now (no folding) - the rows far from the pane's view are not drawn;
     // `anew`: the rows were told again this frame - all shown until they are laid out
     if (s.shown) uikit::options::cull(s.live.doc.doc(), anew);
@@ -986,7 +986,7 @@ static void liveFrame(State& s) {
     if (!s.live.made()) return;
     backStep(s);  // 3.0.21-beta.10: a group on its way back goes on though the window is closed meanwhile
     if (!s.shown) {  // 3.0.18-beta.170 (R-CD8KCP: 0.14 ms a frame while closed): nothing built for a hidden card
-        s.live.frame(false, s.layout.x, s.layout.y, int(winstack::Win::Options), ".ctl");
+        s.live.frame(false, s.layout.x, s.layout.y, int(winstack::Win::Options), uikit::options::kWalked);
         return;
     }
     if (const int level = Context::get().cardLevel(); level != s.defaultsLevel) {

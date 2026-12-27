@@ -7,6 +7,7 @@
 
 #include "rml_host.hpp"
 #include "test.hpp"
+#include "uikit/in_sight.hpp"
 #include "uikit/options_live.hpp"
 #include "uikit/ring.hpp"
 
@@ -518,6 +519,59 @@ TEST(uikit_options_a_slider_is_moved_by_a_person_alone) {
         CHECK(moved.empty());
     }
     rmlhost::close(doc);
+}
+
+// 3.0.27-beta.86 (F209): the pad's A is a click on the middle of what its ring stands on - on a slider's it set the
+// value to the middle of its range. The walk goes past the sliders to the «−» and «+» beside them
+TEST(uikit_options_the_pad_goes_past_the_sliders) {
+    static ol::Model m;
+    m = ol::Model{};
+    m.title = "Налаштування";
+    ol::RowView r;
+    r.key = r.label = "quality.sharpen";
+    r.slider = true, r.min = 0, r.max = 100, r.value = 90, r.vtext = "90 %";
+    m.rows = {toggleRow("effects.grass", true), r};
+    ol::fit(m.rows);
+    m.shownRows = 2;
+    int moved = -1;
+    Rml::ElementDocument* doc = rmlhost::load(
+        ol::rml(),
+        [&](Rml::DataModelConstructor& c) {
+            ol::bind(c, m);
+            const auto none = [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {};
+            for (const char* e : {"sec_go", "set_toggle", "set_step", "set_choice", "open_layout", "open_console",
+                                  "opt_close"})
+                c.BindEventCallback(e, none);
+            c.BindEventCallback("set_slider", [&](Rml::DataModelHandle, Rml::Event& e, const Rml::VariantList&) {
+                ol::sliderMoved(e, m, 1, moved);
+            });
+        },
+        20, 20);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    const std::vector<Rml::Element*> all = uagfx::uikit::shownOf(*doc, ".ctl");
+    const std::vector<padnav::Target> walked = uagfx::uikit::targetsOf(*doc, ol::kWalked);
+    int sliders = 0;
+    for (Rml::Element* e : all) {
+        const bool slider = e->GetTagName() == "input" && e->GetAttribute<Rml::String>("type", "") == "range";
+        bool in = false;
+        for (const padnav::Target& t : walked) in = in || t.what == e;
+        CHECK_EQ(in, !slider);
+        if (!slider) continue;
+        ++sliders;
+        const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
+        rmlhost::context()->ProcessMouseMove(int(at.x + size.x / 2), int(at.y + size.y / 2), 0);
+        rmlhost::context()->ProcessMouseButtonDown(0, 0);
+        rmlhost::context()->ProcessMouseButtonUp(0, 0);
+        rmlhost::update();
+        CHECK(moved > 40 && moved < 60);  // what the ring's A did there
+    }
+    CHECK_EQ(sliders, 1);
+    CHECK_EQ(walked.size() + 1, all.size());
+    rmlhost::context()->ProcessMouseMove(0, 0, 0);
+    rmlhost::close(doc, true);
 }
 
 // 3.0.21-beta.9 (R-MSAM96's log, 3.0.21-beta.8: «options: open 107.1 s - 88 frames a second …, the driver's own work
