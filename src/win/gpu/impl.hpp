@@ -2239,7 +2239,6 @@ struct Renderer::Impl {
     // 3.0.24-beta.61 (the near ring): whether the own ground draws the neighbours' real ground past the map this
     // picture (core/near_ring, the third mesh); how far off the own pass draws then (the ring's end), else the sight's
     bool nearRingDrawn() const;
-    bool landAloneDrawn() const;  // 3.0.27-beta.96: without the neighbours the plain land past the edges by itself
     // 3.0.27-beta.16 (RO Classic+ idea 21): the view the ring is drawn in - the 3D view, or the game's own with
     // [view3d] near_maps_normal (core nearring::ringInView)
     bool ringView() const;

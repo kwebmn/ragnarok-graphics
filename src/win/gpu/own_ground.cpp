@@ -204,14 +204,8 @@ bool Renderer::Impl::ringView() const { return nearring::ringInView(camera::wide
 bool Renderer::Impl::nearRingDrawn() const {
     const OwnGround* g = mapWorld.ownGround();
     return g && g->nearRing && ownState.serial == g->serial && ownState.groundUp && !ownState.wallsOnly &&
-           ringView() && mapOutdoors && (!ownState.nearOnly || groundCardReadyFor(*g));  // .62: card alone
-}
-
-// 3.0.27-beta.96 (F223): «Своя земля» off and no neighbours - the plain land past the edges drawn by itself
-bool Renderer::Impl::landAloneDrawn() const {
-    const OwnGround* g = mapWorld.ownGround();
-    return g && g->nearOnly && !g->nearRing && ownState.serial == g->serial && ownState.groundUp && ownSet(*g) &&
-           camera::wideView() && mapOutdoors && groundCardReadyFor(*g);
+           ringView() && mapOutdoors &&
+           (!ownState.nearOnly || (ownSet(*g) && groundCardReadyFor(*g)));  // .62: card alone
 }
 
 // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»): the map's models left out as a field's painted copy of the town beside it
@@ -822,8 +816,7 @@ void Renderer::Impl::findBand(const FrameRecord& rec) {
     const uint64_t lastOf = bandOf;
     bandOf = 0;
     const OwnGround* g = mapWorld.ownGround();
-    if (!g || g->bandCells.empty() || !viewToWorldValid ||
-        !(nearRingDrawn() || landAloneDrawn())) {  // .27-beta.16: its view's
+    if (!g || g->bandCells.empty() || !viewToWorldValid || !nearRingDrawn()) {  // .27-beta.16: its view's
         bandFaces.clear();
         return;
     }
@@ -1879,7 +1872,8 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     const OwnGround* g = mapWorld.ownGround();
     // the map's own past the far plane by its switch (the near ring alone: always); 3.0.24-beta.62: the neighbours'
     // whenever the ring is drawn - they are its own
-    const bool oursWanted = effects.ownFarModels || (o.nearOnly && (!g || g->nearRing)), ringWanted = nearRingDrawn();
+    // (3.0.27-beta.96: none without neighbours - the super-light mode's)
+    const bool ringWanted = nearRingDrawn(), oursWanted = effects.ownFarModels || (o.nearOnly && effects.nearMaps);
     if (!g || (!oursWanted && !ringWanted) || !modelStateKnown() || g->models.chunks.empty() || !o.up) return;
     if (!o.modelLikeKnown) ++o.modelsAhead;
     o.learning.fit();
@@ -2215,7 +2209,7 @@ bool Renderer::Impl::drawOwnWater() {
     o.seaPast = false;  // 3.0.27-beta.51
     const OwnGround* g = mapWorld.ownGround();
     if (!g || g->serial != o.serial || g->water.chunks.empty()) return true;
-    if (g->nearOnly && !nearRingDrawn() && !landAloneDrawn()) return true;  // 3.0.24-beta.62: not shown - none
+    if (g->nearOnly && !nearRingDrawn()) return true;  // 3.0.24-beta.62: the ring alone not shown - none of it
     // its picture: the game's own water's this picture (the far water then the same as the near), else the map's own
     // copy of the one the game would show now (a picture every waterAnim ticks of 16 ms, FUN_004e3b80), else the last
     // of the game's; its state the game's water's, else its models' made the water's (texture by diffuse, blended)
