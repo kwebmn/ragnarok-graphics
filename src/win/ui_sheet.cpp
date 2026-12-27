@@ -7,6 +7,7 @@
 #include "core/pad_glyphs.hpp"
 #include "core/class_art.hpp"
 #include "win/code_page.hpp"
+#include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/log.hpp"
 #include "win/window_stack.hpp"
@@ -406,6 +407,7 @@ bool padNav(int kind, NavCommand c) {
         LRESULT r = 0;
         HWND game = uaui::gameWindow();
         LOG_INFO("pad: A on box %d of window %d at %d, %d", s->walk_.focus(), kind, gx, gy);
+        const PressPlace here(gx, gy);
         windowstack::mouse(game, WM_MOUSEMOVE, 0, lp, r);
         windowstack::mouse(game, WM_LBUTTONDOWN, MK_LBUTTON, lp, r);
         windowstack::mouse(game, WM_LBUTTONUP, 0, lp, r);

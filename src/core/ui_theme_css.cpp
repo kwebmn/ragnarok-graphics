@@ -601,8 +601,9 @@ select selectbox option:checked { color: #e6cb8a; }
 .x:hover .cxa, .x:hover .cxb, .xk:hover .cxa, .xk:hover .cxb, .hbtn:hover .cxa, .hbtn:hover .cxb,
 .gwx:hover .cxa, .gwx:hover .cxb, .hot .cxa, .hot .cxb { background-color: #ffffff; }
 .lw .hint { display: block; margin-top: 6dp; font-size: 11.5dp; color: #9aa3b5; }
-.lw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14;
-    pointer-events: none; }  /* 3.0.27-beta.87 (F214): it lies over its control - the press is that one's */
+.lw .ring { position: absolute; display: none; box-sizing: border-box; border: 2dp #e6cb8a;
+    border-radius: 8dp; background-color: #e6cb8a14; pointer-events: none; }
+/* 3.0.27-beta.87 (F214): it lies over its control - the press is that one's */
 .lw .row { display: block; padding: 5dp 10dp; border-radius: 6dp; }
 .lw .row:hover { background-color: #c9a55b33; }
 .lw .tabs { display: flex; margin-bottom: 8dp; }
@@ -2216,8 +2217,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rchip.fresh { color: #9be7a9; }
 .rfw .rchip.stale { color: #f0b46a; }
 .rfw .rkeys { display: block; flex: 1; text-align: right; white-space: nowrap; overflow: hidden; }
-.rfw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14;
-    pointer-events: none; }
+.rfw .ring { position: absolute; display: none; box-sizing: border-box; border: 2dp #e6cb8a;
+    border-radius: 8dp; background-color: #e6cb8a14; pointer-events: none; }
 /* 3.0.18-beta.241 (the concept's pad): the cross on a map the pad took - two gold bars edged dark */
 .rfw .rcross { position: absolute; display: none; width: 26dp; height: 26dp; }
 .rfw .rch { position: absolute; left: 0; top: 11dp; width: 24dp; height: 2dp; background-color: #e6cb8a;

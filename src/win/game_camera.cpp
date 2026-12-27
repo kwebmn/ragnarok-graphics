@@ -511,8 +511,17 @@ bool readHoverCursor(int& x, int& y) {
     return !uapad::runtime::look().shown && readGameCursor(x, y);
 }
 
+namespace {
+DWORD g_pressThread = 0;  // PressPlace's; 0 - none
+int g_pressX = 0, g_pressY = 0;
+}  // namespace
+
+PressPlace::PressPlace(int x, int y) { g_pressX = x, g_pressY = y, g_pressThread = GetCurrentThreadId(); }
+PressPlace::~PressPlace() { g_pressThread = 0; }
+
 bool readGameCursor(int& x, int& y) {
     const Asked asked(__builtin_return_address(0));
+    if (g_pressThread != 0 && g_pressThread == GetCurrentThreadId()) return x = g_pressX, y = g_pressY, true;
     int32_t at[2] = {0, 0};
     if (!knownBuild() || !read(camera::kMouse + camera::kMouseX, &at[0], 4) ||
         !read(camera::kMouse + camera::kMouseY, &at[1], 4))

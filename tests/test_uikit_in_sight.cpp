@@ -382,6 +382,18 @@ TEST(uikit_ring_lets_the_press_through) {
         CHECK(r.place(ring, &whole, 0));
         rmlhost::update();
         CHECK(ring && ring->IsVisible() && ring->GetBox().GetSize().x > 50);
+        // 3.0.27-beta.88 (F216): the same way out on every side - its border was added on the right and below alone
+        const panel::Box middle{size.x / 4, size.y / 4, size.x / 2, size.y / 2};
+        uikit::Ring round;
+        CHECK(round.place(ring, &middle, 3));
+        rmlhost::update();
+        const Rml::Vector2f ringAt = ring->GetAbsoluteOffset(Rml::BoxArea::Border) - at;
+        const Rml::Vector2f ringSize = ring->GetBox().GetSize(Rml::BoxArea::Border);
+        CHECK(std::fabs(middle.x - ringAt.x - 3) < 0.6f && std::fabs(middle.y - ringAt.y - 3) < 0.6f);
+        CHECK(std::fabs(ringAt.x + ringSize.x - middle.x - middle.w - 3) < 0.6f);
+        CHECK(std::fabs(ringAt.y + ringSize.y - middle.y - middle.h - 3) < 0.6f);
+        CHECK(r.place(ring, nullptr, 0) && uikit::Ring().place(ring, &whole, 0));
+        rmlhost::update();
         rmlhost::context()->ProcessMouseMove(int(at.x + size.x / 2), int(at.y + size.y / 2), 0);
         const Rml::Element* hover = rmlhost::context()->GetHoverElement();
         if (!hover || hover == ring) std::printf("%s: the ring takes the press\n", w.name.c_str());

@@ -8,9 +8,9 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.87 (F213, F214): the pad's gold ring took the press meant for the control under it, and the walk
-        // passed «Settings»' switches by for the window's foot
-        {"ring_press_27b87", "3.0.27-beta.87", "pad.enabled",
+        // 3.0.27-beta.87 and .88 (F213, F214): the pad's A pressed what lay under the resting mouse, not what its gold
+        // ring stands on, and the walk passed «Settings»' switches by for the window's foot
+        {"ring_press_27b88", "3.0.27-beta.88", "pad.enabled",
          {"A gamepad presses what the gold frame stands on",
           "Геймпад натискає те, на чому стоїть золота рамка",
           "Геймпад нажимает то, на чём стоит золотая рамка"},

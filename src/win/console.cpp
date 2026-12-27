@@ -784,13 +784,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
             } else if (s->control == Control::Choice) {
                 std::string choice = tok;
                 for (size_t k = 0; k < s->tokens.size() && k < s->choices.size(); ++k)
-                    if (tok == s->tokens[k]) choice = tr(lang_, s->choices[k]);
-                if (r.key == "effects.preset" && tok == "auto") {  // 2.2.2: "Auto: Medium" - the card's (was "{1}")
-                    static const Text kLevels[] = {Text::FxPresetWeak, Text::FxPresetWeak, Text::FxPresetMedium,
-                                                   Text::FxPresetStrong};
-                    const int level = std::clamp(Context::get().cardLevel(), 0, 3);
-                    choice = fmt(tr(lang_, Text::FxPresetAuto), {tr(lang_, kLevels[level])});
-                }
+                    if (tok == s->tokens[k]) choice = choiceWord(lang_, *s, k, Context::get().cardLevel());
                 text(x, y, wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
                 textRight(w - fontH, y, L"\x2039 " + wide(choice) + L" \x203A", RGB(240, 236, 226));
             }

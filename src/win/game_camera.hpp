@@ -77,6 +77,15 @@ bool hideGameMinimap();
 bool showGameMinimap();
 // 2.3, uaRO Studio's pick: the game's own cursor in its pixels; false in another build of the exe.
 bool readGameCursor(int& x, int& y);
+// 3.0.27-beta.88 (F214): a press of ours that is not the mouse's - the pad's A on a window's framed control: while it
+// lives the game's cursor is told to stand there (on the thread that made it). The parts ask the cursor, not the
+// message, where a press fell, and A clicked what lay under the resting mouse
+struct PressPlace {
+    PressPlace(int x, int y);
+    ~PressPlace();
+    PressPlace(const PressPlace&) = delete;
+    PressPlace& operator=(const PressPlace&) = delete;
+};
 // 3.0.18-beta.130 (the owner: «в окне статов наводка на статах не двигается с
 // джойстика только с мышки, посмотри остальные моменты»): the cursor the
 // parts' hover follows - none while the controller plays (the cursor hidden: its last place kept a row lit over the
