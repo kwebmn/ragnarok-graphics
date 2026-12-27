@@ -768,7 +768,7 @@ ua-log { display: block; overflow-y: auto; }
 .pkw .field .ph { color: #9aa3b5; }
 .npw { width: 560dp; }
 .npw .count { margin-left: 10dp; font-size: 11.5dp; color: #9aa3b5; }
-.npw .talk { display: block; margin: 4dp 0 10dp 0; }
+.npw .talk { display: block; margin: 4dp 0 10dp 0; overflow-y: auto; }  /* its height's limit: win/npc_talk */
 .npw .tline { display: block; font-size: 13.5dp; line-height: 20dp; }
 /* 3.0.18-beta.140: two answers a row - padding and border inside the width (48% + 2% + 18dp was over half: one a
    row, the right half empty) */

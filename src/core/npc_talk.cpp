@@ -249,15 +249,17 @@ int moved(int selected, int count, Move m) {
     const int at = std::clamp(selected, 0, count - 1);
     int to = at;
     switch (m) {
-        case Move::Up: to = at - 2; break;
-        case Move::Down: to = at + 2 < count ? at + 2 : (at % 2 == 1 && at + 1 < count ? at + 1 : at); break;
-        case Move::Left: to = at % 2 == 1 ? at - 1 : at; break;
-        case Move::Right: to = at % 2 == 0 && at + 1 < count ? at + 1 : at; break;
+        case Move::Up: to = at - 1; break;
+        case Move::Down: to = at + 1; break;
         case Move::PageUp: to = at - kPage; break;
         case Move::PageDown: to = at + kPage; break;
     }
-    if (m == Move::Up && to < 0) return at;
     return std::clamp(to, 0, count - 1);
+}
+
+int mostTalk(int foot, float dp) {
+    constexpr int kRest = 134, kOverIt = 10, kLeast = 100;  // the window without its words; from the picture's top
+    return std::max(kLeast, int(float(foot) / dp) - kRest - kOverIt);
 }
 
 float waiting(uint64_t changedMs, uint64_t nowMs) {

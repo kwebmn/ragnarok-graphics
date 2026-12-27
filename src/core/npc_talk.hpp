@@ -96,12 +96,15 @@ struct Words {
     bool bold = false;
     Align align = Align::Left;
 };
-// 3.0.11-beta.255 (the concept «Разговор с NPC с геймпада», stage 1; the owner: «8. вверхвниз ходить тоже надо»): the
-// menu's options in two columns row by row (1 2 / 3 4) - the controller's D-pad moves the choice as it looks: up and
-// down by a row, left and right in the row; LB / RB by kPage options
-enum class Move : uint8_t { Up, Down, Left, Right, PageUp, PageDown };
+// 3.0.11-beta.255 (the concept «Разговор с NPC с геймпада», stage 1): the controller's D-pad moves the menu's choice,
+// LB / RB by kPage. 3.0.27-beta.86 (F209): by one answer - they stand in one column since 3.0.24-beta.27
+enum class Move : uint8_t { Up, Down, PageUp, PageDown };
 constexpr int kPage = 8;
 int moved(int selected, int count, Move m);
+
+// 3.0.27-beta.86 (F209): how high the page's words may be, in dp, before they scroll - the window with its head, its
+// button and its line of keys then reaches from its foot (`foot` px under the picture's top) to a little under the top
+int mostTalk(int foot, float dp);
 
 // 3.0.11-beta.255: a new page or menu takes A only after kGuardMs (an attack's A pressed on as the window came) -
 // how much of the wait is left, 1 to 0
