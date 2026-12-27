@@ -21,6 +21,7 @@ ALLOW = {
     "Звіти графіки", "Оновлення клієнта", "Нові", "Чекають на відповідь", "Роздається",
     # the game and the words of a text, not names
     "Miss", "проявлення", "проявления",
+    "UP",  # 3.0.27-beta.86: the words on the game's own picture after a new level
     # 3.0.11-beta.28: what to type in «Довідник»'s search - the game's names
     "wing fly", "poring",
 }
