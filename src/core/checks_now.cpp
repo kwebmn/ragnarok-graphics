@@ -8,6 +8,22 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.89 (F218, the owner 27.12): «Что дальше», the newcomer's card
+        {"next_step_27b89", "3.0.27-beta.89", "interface.next_step",
+         {"A new character is told what to do next",
+          "Новому персонажу підказують, що робити далі",
+          "Новому персонажу подсказывают, что делать дальше"},
+         {"Enter the game with a new character (a Novice below level 10): the game should ask once whether you have "
+          "played before. For a newcomer a card stays under the minimap - one step at a time, up to a first job - and "
+          "«Show the way» should draw footprints to the right place. A problem - when a step does not count itself "
+          "or the way leads elsewhere.",
+          "Увійдіть у гру новим персонажем (Novice до 10 рівня): гра має один раз запитати, чи грали ви раніше. "
+          "Новачкові під мінікартою лишається картка — по одному кроку аж до першої професії, а «Показати шлях» має "
+          "малювати сліди до потрібного місця. Проблема — коли крок не зараховується сам або шлях веде не туди.",
+          "Войдите в игру новым персонажем (Novice до 10 уровня): игра должна один раз спросить, играли ли вы раньше. "
+          "Новичку под миникартой остаётся карточка — по одному шагу вплоть до первой профессии, а «Показать путь» "
+          "должен рисовать следы к нужному месту. Проблема — когда шаг не засчитывается сам или путь ведёт не "
+          "туда."}},
         // 3.0.27-beta.87 and .88 (F213, F214): the pad's A pressed what lay under the resting mouse, not what its gold
         // ring stands on, and the walk passed «Settings»' switches by for the window's foot
         {"ring_press_27b88", "3.0.27-beta.88", "pad.enabled",

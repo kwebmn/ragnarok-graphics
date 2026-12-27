@@ -9,6 +9,7 @@
 #include "win/paths.hpp"
 #include "win/recap_window.hpp"
 #include "win/collection_window.hpp"
+#include "win/next_step.hpp"
 #include "win/reference_window.hpp"
 #include "win/tracker.hpp"
 #include "win/view3d.hpp"
@@ -71,6 +72,7 @@ bool lit(closedwin::Own o) {
         case Own::Tracker: return !trackerwin::hiddenNow();
         case Own::Party: return !closed(closedwin::Window::Party);
         case Own::Recap: return recapwin::isOpen();
+        case Own::NextStep: return nextstepwin::cardShown();  // 3.0.27-beta.89
         case Own::Collection: return collectionwin::isOpen();  // 3.0.25-beta.22
         // 3.0.21-beta.12: the 3D view's looks - lit while theirs is the view
         case Own::Behind: return view3dwin::wanted() == view3d::Mode::Behind;

@@ -74,5 +74,10 @@ TEST(pad_tiles_any_count) {
 // 3.0.25-beta.22 (RO Classic+ 3 and 4): «Колекція»'s tile while [interface] collection is on - a card
 TEST(pad_tiles_the_collection_tile) {
     CHECK(padtiles::iconOf(int(padtiles::Tile::Collection)) == uiicons::Icon::Card);
-    CHECK(int(padtiles::Tile::Collection) == int(padtiles::Tile::Count) - 1);
+}
+
+// 3.0.27-beta.89: the newcomer's card's tile, the last
+TEST(pad_tiles_the_newcomers_card_tile) {
+    CHECK(padtiles::iconOf(int(padtiles::Tile::NextStep)) == uiicons::Icon::Route);
+    CHECK(int(padtiles::Tile::NextStep) == int(padtiles::Tile::Count) - 1);
 }

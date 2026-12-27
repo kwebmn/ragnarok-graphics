@@ -24,6 +24,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // The pins («Довідник»'s cards): another pin shows the panel again
 // 3.0.18-beta.120 (the concept «Ігровий інтерфейс»: the character block's icon): hidden by its own ✕ or not; the icon
 // turns it round (kept as its ✕ keeps it)
+bool box(int& x, int& y, int& w, int& h);  // 3.0.27-beta.89: where it stands; false: not shown
 bool hiddenNow();
 void toggleHidden(const char* why);
 // 3.0.18-beta.135 (win/pad_panels): fold, hide, each entry's name and ✕ for the controller

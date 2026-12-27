@@ -6,6 +6,7 @@
 #include "win/hunt_panel.hpp"
 #include "win/log.hpp"
 #include "win/mvp_panel.hpp"
+#include "win/next_step.hpp"
 #include "win/recap_window.hpp"
 #include "win/collection_window.hpp"
 #include "win/tracker.hpp"
@@ -33,6 +34,7 @@ std::vector<Button> buttonsOf(closedwin::Own o) {
         case closedwin::Own::Tracker: return trackerwin::padButtons();
         case closedwin::Own::Recap: return recapwin::padButtons();
         case closedwin::Own::Collection: return collectionwin::padButtons();  // 3.0.25-beta.22
+        case closedwin::Own::NextStep: return nextstepwin::padButtons();  // 3.0.27-beta.89
         default: return {};
     }
 }

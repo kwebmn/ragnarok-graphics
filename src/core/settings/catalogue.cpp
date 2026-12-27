@@ -246,7 +246,9 @@ std::vector<Group> build() {
                          D("interface.pad_bigger"), D("interface.pack_icons"), D("interface.low_hp_edge"),
                          D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
                          D("interface.gear_bonuses"),  // 3.0.27-beta.13 (idea 18)
-                         B("interface.reference"), D("interface.settings_full"),
+                         B("interface.reference"),
+                         B("interface.next_step"),  // 3.0.27-beta.89: in the plain list - a newcomer's
+                         D("interface.settings_full"),
                          B("interface.seamless_maps")}));  // 3.0.25-beta.21
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
                         {B("interface.character"), D("interface.view3d_buttons", "interface.character"),
@@ -256,7 +258,8 @@ std::vector<Group> build() {
                          D("interface.party_frames", "interface.party"),  // 3.0.27-beta.13 (idea 16)
                          B("interface.buffs"),
                          D("interface.buffs_overflow", "interface.buffs"), D("buffs.timers", "interface.buffs"),
-                         B("interface.tracker"), B("interface.cast"), B("interface.exp_bars"),
+                         B("interface.tracker"),
+                         B("interface.cast"), B("interface.exp_bars"),
                          D("interface.exp_gain"), D("interface.item_toast"), D("interface.hunt_panel"),
                          D("interface.mvp_timers"), D("interface.collection"), D("interface.broken_gear"),
                          D("interface.pet_hunger")}));
@@ -777,6 +780,7 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
         parts.push_back(tr(l, Text::WhyMoreBars));  // 3.0.27-beta.15 (idea 12)
     if (r.key == "interface.hotbar_sets") parts.push_back(tr(l, Text::WhyHotbarSets));
     if (r.key == "interface.edge_walk") parts.push_back(tr(l, Text::WhyEdgeWalk));  // 3.0.27-beta.16 (idea 22)
+    if (r.key == "interface.next_step") parts.push_back(tr(l, Text::WhyNextStep));  // 3.0.27-beta.89
     if (r.key == "view3d.near_maps_normal") parts.push_back(tr(l, Text::WhyNearMapsNormal));  // (idea 21)
     if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69
     if (r.key == "display.number_style") parts.push_back(tr(l, Text::WhyNumberStyle));          // 3.0.25-beta.25

@@ -91,7 +91,8 @@ const char* const kParts[] = {"the windows' panel", "the answer card", "the new 
                               "the mercenary's block", "the hunt's panel", "the MVP panel",
                               "the new shop's opening", "the death's recap", "a slot's card",
                               "the collection", "the party members' own frames", "the second skill bar",
-                              "the third skill bar", "the own cells' bar", "uaUI's window"};
+                              "the third skill bar", "the own cells' bar", "the newcomer's card",
+                              "the newcomer's questions", "uaUI's window"};
 static_assert(std::size(kParts) == size_t(uapad::gamewindow::kBlockerCount), "a name for each part");
 // 3.0.11-beta.167: 64 bits - the parts passed 32 at 3.0.11-beta.154 («Візок»: part 32), a 32-bit 1u << 32 wrapped;
 // 3.0.27-beta.15: a bit for each part however many (the more skill bars took them past 64)

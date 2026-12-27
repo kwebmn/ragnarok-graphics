@@ -11,7 +11,7 @@ namespace {
 
 const char* const kKeys[kParts] = {"character", "minimap", "buffs",   "tracker", "hotbar",
                                    "target",    "party",   "chat",    "hunt",    "mvp",  // .278, .280
-                                   "hotbar2",   "hotbar3", "hotbar_own"};  // 3.0.27-beta.15 (idea 12)
+                                   "hotbar2",   "hotbar3", "hotbar_own", "next_step"};  // 3.0.27-beta.15 (idea 12)
 
 float within(float size) { return std::clamp(size, kLeastSize, kMostSize); }
 
@@ -83,7 +83,8 @@ Box placeholderOf(Part p, float scale, int targetW, int targetH) {
         {300, 80, 1, 0, 0, 88},          // mvp: under the target's card
         {524, 60, 1, 2, 0, 64},          // 3.0.27-beta.15 (idea 12): the second bar over the hotbar
         {524, 60, 1, 2, 0, 128},         // the third over it
-        {680, 60, 1, 2, 0, 192}};        // the own cells over them
+        {680, 60, 1, 2, 0, 192},         // the own cells over them
+        {250, 150, 2, 0, 0, 240}};       // 3.0.27-beta.89: the newcomer's card, under the buffs
     if (int(p) >= kParts) return Box{};
     const Usual& u = kUsual[int(p)];
     const auto px = [scale](int v) { return int(std::lround(float(v) * scale)); };

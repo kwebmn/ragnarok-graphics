@@ -11,4 +11,7 @@ namespace uagfx::win::itemlists {
 enum class List { Bag, Cart, Storage };
 std::map<int, int> counts(List list, bool* known = nullptr);  // known: the game has the list (in the world)
 
+// 3.0.27-beta.89: the gear worn and the gear lying in the bag (what can be put on; the arrows are neither)
+void gear(int& worn, int& wearable);
+
 }  // namespace uagfx::win::itemlists

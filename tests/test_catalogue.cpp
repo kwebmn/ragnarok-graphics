@@ -689,3 +689,15 @@ TEST(catalogue_the_ground_and_the_neighbours_act_at_once) {
         }
     }
 }
+
+// 3.0.27-beta.89: the newcomer's card is brought back by the path it says when hidden, in the plain list («Просто»)
+TEST(catalogue_the_newcomers_card_stands_where_it_says) {
+    const catalogue::Row* r = catalogue::find("interface.next_step");
+    const catalogue::Group* g = nullptr;
+    for (const catalogue::Group& each : catalogue::groups())
+        for (const catalogue::Row& row : each.rows)
+            if (row.key == "interface.next_step") g = &each;
+    CHECK(r && g && r->level == catalogue::Level::Basic);
+    for (const Lang l : {Lang::En, Lang::Uk, Lang::Ru})
+        if (g) CHECK(std::string(tr(l, Text::NextBack)).find(tr(l, g->name)) != std::string::npos);
+}

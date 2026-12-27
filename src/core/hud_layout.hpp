@@ -14,7 +14,9 @@ namespace uagfx::hudlayout {
 // .278 Hunt, .280 Mvp
 // 3.0.27-beta.15 (RO Classic+ idea 12): Hotbar2, Hotbar3, HotbarOwn - the more bars (win/hotbar)
 enum class Part : uint8_t {
-    Character, Minimap, Buffs, Tracker, Hotbar, Target, Party, Chat, Hunt, Mvp, Hotbar2, Hotbar3, HotbarOwn, kCount
+    Character, Minimap, Buffs, Tracker, Hotbar, Target, Party, Chat, Hunt, Mvp, Hotbar2, Hotbar3, HotbarOwn,
+    NextStep,  // 3.0.27-beta.89: «Что дальше»
+    kCount
 };
 constexpr int kParts = int(Part::kCount);
 const char* keyOf(Part p);  // its word in the file: "character", "minimap", ...

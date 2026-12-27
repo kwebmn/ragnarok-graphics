@@ -17,6 +17,7 @@ bool isPanel(Blocker b) {
         case Blocker::HotbarOwn:
         case Blocker::Chat:
         case Blocker::Tracker:
+        case Blocker::NextStep:
         case Blocker::Hunt:
         case Blocker::Mvp:
             return true;
@@ -72,6 +73,7 @@ bool isPanel(Blocker b) {
         case Blocker::SlotCard:
         case Blocker::Collection:
         case Blocker::PartyFrames:
+        case Blocker::NextStepAsk:
         case Blocker::Uaui:
             break;
     }

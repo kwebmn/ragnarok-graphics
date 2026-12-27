@@ -1056,6 +1056,9 @@ struct Config {
     // [interface] level_marks - our small buttons beside the character block's small views instead (core/char_block
     // Mark); off - the game's pictures; on
     bool levelMarks = true;
+    // 3.0.27-beta.89 (the owner 27.12: «чтобы в начале человеку было понятно что ему делать»): [interface] next_step -
+    // «Что дальше», the newcomer's card from the first steps to a first profession (core/next_step); on
+    bool nextStep = true;
     // 3.0.16-beta.8 (the owner: «для магов и пристов показывать количество гемов, а для монков ... сферы»):
     // [interface] hotbar_supplies - what the bar's skills spend (gems, Holy Water, stones, bottles) and the spirit
     // spheres on pills after the ammo's (core/supplies, win/sphere_watch); off

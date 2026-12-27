@@ -54,6 +54,7 @@
 #include "win/whisper_window.hpp"
 #include "win/trade_window.hpp"
 #include "win/vend_shop.hpp"
+#include "win/next_step.hpp"
 #include "win/whisper_setup.hpp"
 
 namespace uagfx::win::windowstack {
@@ -72,7 +73,7 @@ constexpr const char* kNames[] = {"«Речі»",  "«Характеристик
                                   "the whisper's settings", "the chat's macros", "the tip of the day",
                                   "the emotions", "the command list", "the chat room",
                                   "the chat room's own", "a popup menu", "the whisper cards",
-                                  "the shop's opening", "a slot's card"};
+                                  "the shop's opening", "a slot's card", "the newcomer's questions"};
 static_assert(std::size(kNames) == size_t(winstack::kWins), "a name for each window");
 constexpr int kMostTold = 40;
 
@@ -201,6 +202,7 @@ bool shown(Win w) {
         case Win::Social: return socialcardwin::shown();  // 3.0.11-beta.163
         case Win::Servers: return servercardwin::shown();  // 3.0.11-beta.164
         case Win::Guild: return guildcardwin::shown();  // 3.0.11-beta.165
+        case Win::NextStep: return nextstepwin::shown();  // 3.0.27-beta.89
         case Win::MyShop: return myshopwin::shown();  // 3.0.11-beta.166
         case Win::WhisperSetup: return whispersetupwin::shown();  // 3.0.11-beta.168
         case Win::Macros: return macrocardwin::shown();  // 3.0.11-beta.169
@@ -246,6 +248,7 @@ Blocker blockerOf(Win w) {
         case Win::Social: return Blocker::Social;
         case Win::Servers: return Blocker::Servers;
         case Win::Guild: return Blocker::Guild;
+        case Win::NextStep: return Blocker::NextStepAsk;
         case Win::MyShop: return Blocker::MyShop;
         case Win::WhisperSetup: return Blocker::WhisperSetup;
         case Win::Macros: return Blocker::Macros;
@@ -293,6 +296,7 @@ void drawOne(Win w, FrameRecord& record, gpu::Renderer& renderer) {
         case Win::Social: socialcardwin::draw(record, renderer); break;
         case Win::Servers: servercardwin::draw(record, renderer); break;
         case Win::Guild: guildcardwin::draw(record, renderer); break;
+        case Win::NextStep: nextstepwin::draw(record, renderer); break;
         case Win::MyShop: myshopwin::draw(record, renderer); break;
         case Win::WhisperSetup: whispersetupwin::draw(record, renderer); break;
         case Win::Macros: macrocardwin::draw(record, renderer); break;
@@ -338,6 +342,7 @@ bool mouseOne(Win w, HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         case Win::Social: return socialcardwin::mouse(game, m, wp, lp, result);
         case Win::Servers: return servercardwin::mouse(game, m, wp, lp, result);
         case Win::Guild: return guildcardwin::mouse(game, m, wp, lp, result);
+        case Win::NextStep: return nextstepwin::mouse(game, m, wp, lp, result);
         case Win::MyShop: return myshopwin::mouse(game, m, wp, lp, result);
         case Win::WhisperSetup: return whispersetupwin::mouse(game, m, wp, lp, result);
         case Win::Macros: return macrocardwin::mouse(game, m, wp, lp, result);
@@ -386,7 +391,7 @@ bool movable(Win w) {  // .140: the menu centred; .149: a card beside the cursor
            w != Win::Merc && w != Win::Options && w != Win::Social && w != Win::Servers && w != Win::Guild &&
            w != Win::MyShop && w != Win::WhisperSetup && w != Win::Macros && w != Win::Tip &&
            w != Win::Emotes && w != Win::Commands && w != Win::ChatRoom && w != Win::Room && w != Win::Popup &&
-           w != Win::Whispers && w != Win::VendSetup && w != Win::SlotCard;
+           w != Win::Whispers && w != Win::VendSetup && w != Win::SlotCard && w != Win::NextStep;
 }
 
 bool boxOf(Win w, winstack::Box& b) {
@@ -419,6 +424,7 @@ bool boxOf(Win w, winstack::Box& b) {
         case Win::Social: return socialcardwin::box(b.x, b.y, b.w, b.h);
         case Win::Servers: return servercardwin::box(b.x, b.y, b.w, b.h);
         case Win::Guild: return guildcardwin::box(b.x, b.y, b.w, b.h);
+        case Win::NextStep: return nextstepwin::box(b.x, b.y, b.w, b.h);
         case Win::MyShop: return myshopwin::box(b.x, b.y, b.w, b.h);
         case Win::WhisperSetup: return whispersetupwin::box(b.x, b.y, b.w, b.h);
         case Win::Macros: return macrocardwin::box(b.x, b.y, b.w, b.h);
@@ -546,6 +552,7 @@ bool close(Win w) {
         case Win::Options: return optionscardwin::close();      // 3.0.11-beta.162
         case Win::Social: return socialcardwin::close();        // 3.0.11-beta.163
         case Win::Guild: return guildcardwin::close();          // 3.0.11-beta.165
+        case Win::NextStep: return nextstepwin::close();  // 3.0.27-beta.89
         case Win::WhisperSetup: return whispersetupwin::close();  // 3.0.11-beta.168
         case Win::Macros: return macrocardwin::close();         // 3.0.11-beta.169
         case Win::Tip: return tipwin::close();                  // 3.0.11-beta.204
