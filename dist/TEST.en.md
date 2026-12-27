@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.88 — what's new · 2026-12-27
+
+- The controller's A now really presses what the gold frame stands on in «Settings», the shops, the friends and the other windows walked by the D-pad: the last beta cured that for the mouse alone, and A still pressed what lay under the resting mouse pointer.
+- The gold frame stands evenly round its button: it was shifted to the right and down and covered the top of the next row.
+- «Settings» → «Changed»: the effects' quality says «Auto: Medium» (the set chosen for the graphics card) instead of «Auto: {1}».
+
 # uaRO Graphics 3.0.27-beta.87 — what's new · 2026-12-27
 
 - The controller's A and a mouse click press the row in the gold frame again: the frame lay over the row and took the press for itself, so nothing happened - in «Settings», the shops, the friends and other windows.
