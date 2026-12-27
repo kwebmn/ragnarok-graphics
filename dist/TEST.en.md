@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.2 — what's new · 2026-12-27
+
+- Winter: the snow's patterns are read from a ready small picture instead of being worked out anew for every pixel.
+- A correction to 3.0.28-beta.1: its new light on the snow made the snow even, but took no less of the graphics card's time.
+
 # uaRO Graphics 3.0.28-beta.1 — what's new · 2026-12-27
 
 - Winter: the snow in the shade of roofs and houses is even - the grid like a cloth's weave is gone.
