@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.96 — what's new · 2026-12-27
+
+- Super-light mode, 3D view: plain land lies past the map's edge instead of black. The neighbouring maps are still left out there. To turn it off: Alt+O, “Land past the map's edge”.
+
 # uaRO Graphics 3.0.27-beta.95 — what's new · 2026-12-27
 
 - Entering the game with NVIDIA DLSS is quicker: the first map no longer waits for DLSS to start. DLSS comes on by itself a few seconds after you enter; the picture may stop for a moment then. The old way back: Alt+O, search «First map waits for DLSS».
