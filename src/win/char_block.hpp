@@ -20,7 +20,10 @@ namespace uagfx::win::charpanel {
 // message 6, 0x7E the stats, 0x81 the equipment ...). The numbers from the game's session (core/char_status), the
 // portrait from its head's sprite and hair palette. On the game's thread. 3.0.11-beta.117 (R-5JGPFX: «не відображається
 // ім'я персонажа ... кирилицею»): the name in the game's code page (`codePage`), as the chat's and «Спорядження»'s
-void frame(HWND game, CharacterLook look, unsigned codePage, double k, int targetWidth, int targetHeight);
+// 3.0.27-beta.86 (F208): `levelMarks` - a new level's buttons beside the block in place of the game's «UP» windows
+// (0x15 and 0x31, hidden as its Basic Info), which open «Характеристики», «Навички» and go as the game takes them away
+void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, double k, int targetWidth,
+           int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // 3.0.11-beta.39: its block's box in the target while it shows (the party's panel stands under it); false: not shown

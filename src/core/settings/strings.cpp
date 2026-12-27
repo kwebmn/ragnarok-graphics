@@ -11916,6 +11916,18 @@ constexpr Entry kTexts[] = {
     {Text::StatsHowAspdRated, "{1} with {2}: delay {3}; buffs, things and skills {4} %",
      "{1} із {2}: затримка {3}; бафи, речі й уміння {4} %",
      "{1} с {2}: задержка {3}; бафы, вещи и умения {4} %"},
+    // 3.0.27-beta.86 (F208): a new level's buttons beside the small character block
+    {Text::InterfaceLevelMarks, "New level marks", "Позначки нового рівня", "Отметки нового уровня"},
+    {Text::InterfaceLevelMarksHint,
+     "After a new level a small button with the free points stands beside the compact or folded character block: it "
+     "opens «Status» or «Skills» and goes away once that window has been open. The full block shows the free points "
+     "anyway. Off - the game's own «UP» pictures in the screen's bottom corners.",
+     "Після нового рівня біля компактного чи згорнутого блока персонажа з'являється невелика кнопка з вільними "
+     "очками: вона відкриває «Характеристики» або «Навички» і зникає, щойно вікно відкрили. Повний блок показує "
+     "вільні очки й так. Вимкнено — картинки «UP» самої гри в нижніх кутах екрана.",
+     "После нового уровня у компактного или свёрнутого блока персонажа появляется небольшая кнопка со свободными "
+     "очками: она открывает «Характеристики» или «Навыки» и исчезает, как только окно открыли. Полный блок показывает "
+     "свободные очки и так. Выключено — картинки «UP» самой игры в нижних углах экрана."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

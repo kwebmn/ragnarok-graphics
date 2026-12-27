@@ -1052,6 +1052,10 @@ struct Config {
     // view3d_buttons - the 3D view's two icons in the character block's second row (core/closed_windows Own::Behind,
     // Own::Eyes); on
     bool view3dButtons = true;
+    // 3.0.27-beta.86 (F208: the game's own blue «UP» pictures in the screen's bottom corners after a new level):
+    // [interface] level_marks - our small buttons beside the character block's small views instead (core/char_block
+    // Mark); off - the game's pictures; on
+    bool levelMarks = true;
     // 3.0.16-beta.8 (the owner: «для магов и пристов показывать количество гемов, а для монков ... сферы»):
     // [interface] hotbar_supplies - what the bar's skills spend (gems, Holy Water, stones, bottles) and the spirit
     // spheres on pills after the ammo's (core/supplies, win/sphere_watch); off

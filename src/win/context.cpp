@@ -1513,7 +1513,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
         ownwin::setSwitches(own);
         ownwin::setKeys(config.ownKeys);  // 3.0.18-beta.125
     }
-    charpanel::frame(window, ui.character, gameCodePage(config), pk, pw, ph);
+    charpanel::frame(window, ui.character, ui.levelMarks, gameCodePage(config), pk, pw, ph);
     g_parts.mark("charpanel", nowMs());
     chardiarywin::frame(gameCodePage(config));  // 3.0.11-beta.273: the characters' diary
     g_parts.mark("chardiarywin", nowMs());

@@ -355,6 +355,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("view3d_buttons", flag(running.view3dButtons), flag(file.view3dButtons)));
         n.view3dButtons = file.view3dButtons;
     }
+    if (file.levelMarks != running.levelMarks) {  // 3.0.27-beta.86: a new level's buttons, at once
+        u.applied.push_back(change("level_marks", flag(running.levelMarks), flag(file.levelMarks)));
+        n.levelMarks = file.levelMarks;
+    }
     if (file.elementColours != running.elementColours) {  // 3.0.18-beta.144: the things' element colours
         u.applied.push_back(change("element_colours", flag(running.elementColours), flag(file.elementColours)));
         n.elementColours = file.elementColours;

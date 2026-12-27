@@ -509,6 +509,18 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
     if (d.statusPoints > 0) m.points.push_back({counted(t.points, d.statusPoints), "gold", "stats"});
     if (d.skillPoints > 0 && !t.skillPoints.empty())
         m.points.push_back({counted(t.skillPoints, d.skillPoints), "gold", "skills"});
+    const auto mark = [&](bool on, int points, const std::string& forms, const char* act, int button) {
+        if (!on || view == View::Full) return;
+        Mark k;
+        k.act = act;
+        if (points > 0) k.count = std::to_string(points), k.tip.push_back(counted(forms, points));
+        k.tip.push_back(t.buttons[button]);
+        if (!m.marks.empty()) k.left = m.marks.back().left + m.marks.back().width + 6;
+        k.width = points > 0 ? 34 + 8 * float(k.count.size()) : 32;  // the icon, a figure 8 wide
+        m.marks.push_back(k);
+    };
+    mark(d.newBase, d.statusPoints, t.points, "stats", 0);
+    mark(d.newJob, d.skillPoints, t.skillPoints, "skills", 3);
     if (d.ammo >= 0 && d.ammo < kAmmoLow && !t.ammo.empty())
         m.points.push_back({t.ammo + " " + std::to_string(d.ammo), d.ammo <= kAmmoVeryLow ? "bad" : "warn"});
     if (!d.broken.empty() && !t.broken.empty()) m.points.push_back({replaced(t.broken, d.broken), "bad"});
