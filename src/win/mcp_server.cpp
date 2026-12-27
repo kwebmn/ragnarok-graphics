@@ -14,6 +14,7 @@
 #include "core/mcp.hpp"
 #include "core/shot_spec.hpp"
 #include "core/version.hpp"
+#include "win/fine_clock.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
 
@@ -85,6 +86,8 @@ struct Job {
     // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): `frames` - so many frames in a row, a file each
     int count = 0;
     std::vector<std::string> files;
+    std::vector<double> times;     // 3.0.28-beta.4: when each was drawn (ms)
+    std::vector<uint32_t> clocks;  // and the game's own clock then
     // 3.0.24-beta.121 (the owner: «трава всеще мигает. заходи проверяй»): `crop` - that part at the picture's own size
     bool crop = false;
     float cropX = 0, cropY = 0, cropW = 1, cropH = 1;
@@ -236,6 +239,14 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         mcp::CallResult r;
         r.content.push_back(mcp::Content::textOf(std::to_string(j.files.size()) + " frames in a row, " +
                                                  std::to_string(j.width) + " wide: " + list));
+        std::string gaps = "ms from one to the next, by the game's clock in brackets:";
+        for (size_t i = 1; i < j.times.size(); ++i) {
+            char one[48];
+            std::snprintf(one, sizeof one, " %.1f (%u)", j.times[i] - j.times[i - 1],
+                          unsigned(j.clocks[i] - j.clocks[i - 1]));
+            gaps += one;
+        }
+        r.content.push_back(mcp::Content::textOf(gaps));
         return r;
     }
     const std::string png = fileBytes(j.shotFile);
@@ -437,7 +448,14 @@ std::string shotWanted(int pictureWidth) {
     const int want = std::clamp(g_job.width, 320, 1920);
     const int n = std::clamp(pictureWidth > 0 ? int(std::ceil(double(pictureWidth) / double(want))) : 1, 1, 8);
     g_job.shotFile = file;
-    if (frames) g_job.files.push_back(file);
+    if (frames) {
+        LARGE_INTEGER now, f;
+        QueryPerformanceCounter(&now);
+        QueryPerformanceFrequency(&f);
+        g_job.files.push_back(file);
+        g_job.times.push_back(double(now.QuadPart) * 1000.0 / double(f.QuadPart));
+        g_job.clocks.push_back(fineclockwin::now());
+    }
     if (!frames || int(g_job.files.size()) >= g_job.count) g_job.state = State::ShotSent;
     g_job.at = GetTickCount64();
     if (g_job.crop) return shotspec::withCrop(file, g_job.cropX, g_job.cropY, g_job.cropW, g_job.cropH);

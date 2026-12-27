@@ -1,5 +1,7 @@
 #include "core/ai/put_in.hpp"
 
+#include <algorithm>
+
 namespace uagfx::ai::putin {
 
 bool more(const Now& now, double next) {
@@ -10,9 +12,12 @@ bool more(const Now& now, double next) {
 
 void Watch::map() { *this = Watch(); }
 
-void Watch::ready(bool seen, double nowMs) {
+void Watch::ready(double plainAt, double nowMs) {
     ++(firstMs_ < 0 ? before_ : after_);
-    if (!seen) return;
+    if (plainAt < 0) return;
+    ++shown_;
+    plainMs_ += nowMs - plainAt;
+    plainMost_ = std::max(plainMost_, nowMs - plainAt);
     if (waiting_) --waiting_;
     lastMs_ = nowMs;
 }

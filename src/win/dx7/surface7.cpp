@@ -13,6 +13,7 @@
 #include "win/dx7/formats.hpp"
 #include "win/dx7/game_texels.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/sharp_frames.hpp"
 #include "win/sprite_hook.hpp"
 
@@ -91,6 +92,7 @@ Surface7* Surface7::create(const SurfacePlan& plan, DWORD caps, std::string& err
                 return nullptr;
             }
             byGpu()[s->gpuTexture_] = s;  // 3.0.20-beta.82
+            s->born_ = win::mapStarts();
             Surface7* last = s;
             for (int i = 1; i < s->levels_->levels(); ++i) {
                 const Image& img = s->levels_->level(i);
@@ -236,7 +238,24 @@ int Surface7::pitch() const {
 }
 
 void Surface7::changed(const Rect& r) {
-    if (role_ == SurfaceRole::Texture) top()->levels_->changed(level_, r);
+    if (role_ != SurfaceRole::Texture) return;
+    top()->levels_->changed(level_, r);
+    if (!level_) top()->written_ = true;
+}
+
+int Surface7::sendWritten(FrameRecord& record, size_t most) {
+    const unsigned map = win::mapStarts();
+    int sent = 0;
+    size_t bytes = 0;
+    for (const auto& [id, s] : byGpu()) {
+        if (s->born_ != map || !s->written_ || s->locked_ || !s->topDirty()) continue;
+        const size_t size = size_t(s->width_) * size_t(s->height_) * 4;
+        if (bytes && bytes + size > most) continue;
+        bytes += size;
+        s->sync(record);
+        ++sent;
+    }
+    return sent;
 }
 
 void Surface7::sync(FrameRecord& record) {

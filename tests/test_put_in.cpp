@@ -49,22 +49,24 @@ TEST(put_in_pause) {
 
 TEST(put_in_watch) {
     putin::Watch w;
-    w.ready(false, 10);
-    w.ready(false, 20);
+    w.ready(-1, 10);
+    w.ready(-1, 20);
     CHECK(!w.due(5000));  // the map not seen
     w.picture(100);
     w.plain(101);
     w.plain(102);
-    w.ready(true, 300);
-    w.ready(false, 310);
+    w.ready(101, 300);
+    w.ready(-1, 310);
     CHECK(!w.due(3000));  // one still plain
-    w.ready(true, 700);
+    w.ready(102, 700);
     CHECK(!w.due(2500));
     CHECK(w.due(2701));
     CHECK_EQ(w.before(), 2u);
     CHECK_EQ(w.after(), 3u);
     CHECK_EQ(w.seenPlain(), 2u);
     CHECK_EQ(int(w.lastMs()), 600);
+    CHECK_EQ(int(w.plainMs()), 398);
+    CHECK_EQ(int(w.plainMost()), 598);
     w.told();
     CHECK(!w.due(9000));
     w.map();

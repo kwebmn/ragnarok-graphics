@@ -155,6 +155,7 @@ private:
         std::vector<uint32_t> argb;  // until done
         int uploads = 0;
         uint32_t mapSerial = 0;  // the map whose tag it has been seen to
+        double plainAt = 0;       // 3.0.28-beta.4: when (ms)
         uint32_t plainMap = ~0u;  // 3.0.28-beta.3: the map it was drawn plain on, its picture on its way
         bool later = false;      // in later_: done ahead, before it is drawn
         bool loading = false;    // its picture is being read from the pack

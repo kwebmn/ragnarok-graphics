@@ -25,7 +25,8 @@ bool more(const Now& now, double next);  // `next`: the texels of the next one
 class Watch {
   public:
     void map();                    // a new one
-    void ready(bool seen, double nowMs);  // a picture in; `seen`: its texture was drawn plain before
+    // a picture in; plainAt: when its texture was first drawn plain on this map (below 0: not)
+    void ready(double plainAt, double nowMs);
     void plain(double nowMs);      // a texture drawn while its picture is on its way, once each
     void picture(double nowMs) { if (firstMs_ < 0) firstMs_ = nowMs; }  // the map seen
     bool due(double nowMs) const;  // all that were seen plain are in for two seconds, or ten have passed: told once
@@ -33,11 +34,15 @@ class Watch {
     uint32_t before() const { return before_; }  // in before the map was seen
     uint32_t after() const { return after_; }
     uint32_t seenPlain() const { return plain_; }
+    double plainMs() const { return shown_ ? plainMs_ / shown_ : 0.0; }  // stood plain on average
+    double plainMost() const { return plainMost_; }
     double lastMs() const { return lastMs_ < 0 || firstMs_ < 0 ? 0.0 : lastMs_ - firstMs_; }
 
   private:
     double firstMs_ = -1, lastMs_ = -1;
     uint32_t before_ = 0, after_ = 0, plain_ = 0, waiting_ = 0;
+    double plainMs_ = 0, plainMost_ = 0;
+    uint32_t shown_ = 0;
     bool told_ = false;
 };
 

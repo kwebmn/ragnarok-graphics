@@ -1199,7 +1199,7 @@ bool AiTextures::finish(Job& job) {
     item->second.argb.clear();
     item->second.argb.shrink_to_fit();
     ++(job.loaded ? donePack_ : doneNetwork_);
-    if (!item->second.ui) watch_.ready(item->second.plainMap == mapSerial_, clockMs());  // 3.0.28-beta.3
+    if (!item->second.ui) watch_.ready(item->second.plainMap == mapSerial_ ? item->second.plainAt : -1.0, clockMs());
     return true;
 }
 
@@ -1752,7 +1752,8 @@ void AiTextures::noteWorldUse(uint32_t id, ai::Kind kind) {
     }
     if (item.state == Item::Waiting && item.plainMap != mapSerial_) {  // 3.0.28-beta.3
         item.plainMap = mapSerial_;
-        watch_.plain(clockMs());
+        item.plainAt = clockMs();
+        watch_.plain(item.plainAt);
     }
     // The maps a texture of the kinds on is seen on, once a map each - into the pack's index (0.48).
     if (item.mapSerial != mapSerial_ && (item.state == Item::Waiting || item.state == Item::Done)) {
@@ -2242,8 +2243,10 @@ void AiTextures::work(bool foreground) {
         watch_.told();
         if (watch_.before() + watch_.after())
             LOG_INFO("AI textures: %s's sharp pictures - %u in before it was seen, %u after; %u drawn plain at first, "
-                     "the last of them sharp %.0f ms after its first picture (%zu decoders, [ai] quick %s)",
-                     map_.c_str(), watch_.before(), watch_.after(), watch_.seenPlain(), watch_.lastMs(),
+                     "for %.0f ms each (at most %.0f), the last sharp %.0f ms after its first picture (%zu decoders, "
+                     "[ai] quick %s)",
+                     map_.c_str(), watch_.before(), watch_.after(), watch_.seenPlain(), watch_.plainMs(),
+                     watch_.plainMost(), watch_.lastMs(),
                      decoders_.size(), quick_ ? "on" : "off");
     }
     logNow(false);

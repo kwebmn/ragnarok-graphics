@@ -40,8 +40,8 @@ int steps(bool dlss, bool dlaa, int renderScale) {
 int scaleAt(int renderScale, int level) { return level > 0 ? 200 : renderScale; }
 
 double growth(bool dlss, int renderScale) {
-    if (dlss) return 2.25;  // Quality's two thirds a side; the lower modes are for cards with no room
-    return 40000.0 / (double(renderScale) * double(renderScale));
+    if (dlss) return 1.6;  // from Quality: the smaller part of its work is the world's pixels
+    return 1.0 + kByPixels * (40000.0 / (double(renderScale) * double(renderScale)) - 1.0);
 }
 
 }  // namespace uagfx::finer

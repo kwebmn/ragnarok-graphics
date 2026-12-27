@@ -68,6 +68,9 @@ public:
     // Textures: the GPU texture of the chain, whether it has a colour key, and the uploads a draw needs first.
     uint32_t gpuTexture() const { return top()->gpuTexture_; }
     bool colorKeyed() const { return colorKey().enabled; }
+    // 3.0.28-beta.4: a new map's textures the game has written - into the record with its loading pictures and the
+    // map's first ones, up to `most` bytes, not each with the draw it is first seen in; how many went
+    static int sendWritten(FrameRecord& record, size_t most);
     void sync(FrameRecord& record);
     // 0.93: a sprite cache's: what the game wrote into the cell at texel (x, y) - sprite_exe::Source, 0 none.
     uint8_t spriteAt(float x, float y, bool* card = nullptr) const;  // 0.95: a card on the ground
@@ -115,6 +118,8 @@ private:
     ColorKey key_;                           // Offscreen; a texture keeps its key in TextureLevels
     std::unique_ptr<TextureLevels> levels_;  // Texture, top level only
     int level_ = 0;
+    bool written_ = false;                   // Texture, top level only: by the game, since it was made
+    unsigned born_ = 0;                      // likewise: the map start it was made in or after
     uint32_t gpuTexture_ = 0;                // Texture, top level only
     Surface7* root_ = nullptr;               // the top surface this one was created with
     Surface7* next_ = nullptr;               // owned: the back buffer of a primary, the next mip level
