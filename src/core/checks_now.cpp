@@ -9,7 +9,7 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.27-beta.93 (the owner 27.12): two hundred quests by towns, the search
-        {"quests_27b93", "3.0.27-beta.93", "interface.quests",
+        {"quests_27b93", "3.0.27-beta.94", "interface.quests",
          {"«Quests»: the not started ones by towns, a search",
           "«Квести»: нерозпочаті за містами, пошук",
           "«Квесты»: неначатые по городам, поиск"},

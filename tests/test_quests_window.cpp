@@ -190,7 +190,12 @@ TEST(quests_window_towns_and_the_search) {
             CHECK(rows[0]->IsClassSet("open") && !rows[2]->IsClassSet("open") && !rows[1]->IsClassSet("town"));
         }
         CHECK_EQ(int(uikit::shownOf(*d, ".n").size()), 30);
-        input->Focus();
+        // 3.0.27-beta.94: a press on the hint's own words is the field's (they lie over it)
+        const Rml::Vector2f at = hint->GetAbsoluteOffset(Rml::BoxArea::Border) + sizeOf(*hint) * 0.5f;
+        d->GetContext()->ProcessMouseMove(int(at.x), int(at.y), 0);
+        d->GetContext()->ProcessMouseButtonDown(0, 0);
+        d->GetContext()->ProcessMouseButtonUp(0, 0);
+        CHECK(d->GetContext()->GetFocusElement() == input);
         d->GetContext()->ProcessTextInput("кни");
         rmlhost::update();
         CHECK_EQ(s.query, Rml::String("кни"));
