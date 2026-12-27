@@ -369,8 +369,6 @@ private:
     bool view3dProfiling();
     screenrate::State screenRate_;  // 3.0.28-beta.3: [frames] by_screen
     finer::State finer_;            // likewise [quality] finer
-    uint64_t texelsTill_ = 0;  // 3.0.28-beta.4: a new map's textures sent ahead of their draws till then
-    int texelsLoading_ = 0, texelsAfter_ = 0;
     int screenHz_ = 0;     // 3.0.19-beta.25: the game window's screen's refresh (keepFrameRate's windows), 0 unknown
     int keepAim(const Config& config) const;  // core effect_costs::keepTarget with it
     std::set<std::string> keepOff_;

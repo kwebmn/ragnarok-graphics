@@ -12269,7 +12269,7 @@ constexpr Entry kTexts[] = {
      "(Keep the frame rate)",
      "Світ у {1} % розміру картинки до кінця гри — {2} кадр/с, менше ніж {3} («Тримати частоту кадрів»)",
      "Мир в {1} % размера картинки до конца игры — {2} кадр/с, меньше {3} («Держать частоту кадров»)"},
-    // 3.0.28-beta.3 (core/screen_rate, core/fine_clock, core/finer)
+    // 3.0.28-beta.3 (core/screen_rate, core/smooth_camera, core/finer)
     {Text::FramesByScreen, "As many frames as the monitor shows", "Стільки кадрів, скільки показує монітор",
      "Столько кадров, сколько показывает монитор"},
     {Text::FramesByScreenHint,
@@ -12279,14 +12279,14 @@ constexpr Entry kTexts[] = {
      "батареї; відеокарта працює більше.",
      "На мониторе больше 60 Гц ходьба и камера плавнее. Сверх ограничения FPS — только пока у видеокарты есть запас и "
      "не от батареи; видеокарта работает больше."},
-    {Text::FramesFineClock, "Even steps of the walk", "Рівний крок ходьби", "Ровный шаг ходьбы"},
-    {Text::FramesFineClockHint,
-     "The game walks its characters by Windows' clock, which moves on several milliseconds at a time: the ground goes "
-     "now farther, now nearer from frame to frame. On: every millisecond counts.",
-     "Гра веде персонажів за годинником Windows, а він іде стрибками в кілька мілісекунд: земля від кадру до кадру "
-     "зсувається то більше, то менше. Увімкнено — враховується кожна мілісекунда.",
-     "Игра ведёт персонажей по часам Windows, а они идут скачками в несколько миллисекунд: земля от кадра к кадру "
-     "сдвигается то больше, то меньше. Включено — учитывается каждая миллисекунда."},
+    {Text::CameraEven, "Even steps of the walk", "Рівний крок ходьби", "Ровный шаг ходьбы"},
+    {Text::CameraEvenHint,
+     "The game moves the camera after your character by whole steps of 16 ms: some frames show one, some two, and the "
+     "ground goes by in small jerks. On: the camera goes by the time that has passed.",
+     "Гра веде камеру за персонажем цілими кроками по 16 мс: в одному кадрі крок, в іншому два, і земля пливе дрібними "
+     "ривками. Увімкнено — камера йде за часом, що минув.",
+     "Игра ведёт камеру за персонажем целыми шагами по 16 мс: в одном кадре шаг, в другом два, и земля плывёт мелкими "
+     "рывками. Включено — камера идёт по прошедшему времени."},
     {Text::QualityFiner, "A finer picture while the card is idle", "Чіткіша картинка, коли відеокарта має запас",
      "Более чёткая картинка, когда у видеокарты есть запас"},
     {Text::QualityFinerHint,
@@ -12299,15 +12299,6 @@ constexpr Entry kTexts[] = {
     {Text::WhyFinerMost, "The picture is at its finest already", "Картинка вже найчіткіша",
      "Картинка уже самая чёткая"},
     {Text::WhyFinerLight, "Not in the super-light mode", "Не в супер-легкому режимі", "Не в супер-лёгком режиме"},
-    {Text::AiQuick, "Sharp textures while the map loads", "Чіткі текстури ще під час завантаження карти",
-     "Чёткие текстуры ещё во время загрузки карты"},
-    {Text::AiQuickHint,
-     "With Direct3D 12: the texture pack's pictures go onto the graphics card in the pauses of the map's loading and "
-     "faster in its first moments. Off: a few with each frame.",
-     "З Direct3D 12: картинки з пакета текстур потрапляють на відеокарту в паузах завантаження карти і швидше в перші "
-     "миті. Вимкнено — по кілька за кадр.",
-     "С Direct3D 12: картинки из пакета текстур попадают на видеокарту в паузах загрузки карты и быстрее в первые "
-     "мгновения. Выключено — по несколько за кадр."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

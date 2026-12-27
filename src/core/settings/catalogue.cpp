@@ -373,7 +373,8 @@ std::vector<Group> build() {
                          D("keys.friend")}));  // 3.0.27-beta.11 (RO Classic+ idea 10)
     out.push_back(group(Area::Controls, Text::CameraHeading,
                         {B("camera.indoor"), B("camera.zoom_limit"), B("camera.remember"), B("camera.tilt"),
-                         B("camera.smooth")}));  // 3.0.27-beta.11 (idea 19)
+                         B("camera.smooth"),  // 3.0.27-beta.11 (idea 19)
+                         D("camera.even")}));  // 3.0.28-beta.5
     out.push_back(group(Area::Controls, Text::PagePad,
                         {B("pad.enabled"), B("interface.pad_hints"), B("interface.pad_tiles"),
                          B("interface.pad_walk"), D("interface.walk_arrow", "interface.pad_walk"),
@@ -421,7 +422,7 @@ std::vector<Group> build() {
                          D("frames.save_power"), D("frames.keep_fps"), D("frames.light_skills"),
                          D("frames.keep_world", "frames.keep_fps").need("frames.keep_fps"),  // 3.0.28-beta.1
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
-                         D("frames.allow_tearing"), D("frames.fine_clock")}));
+                         D("frames.allow_tearing")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
                         {B("display.high_resolution"), B("display.hdr"),
                          D("display.hdr_highlights", "display.hdr").need("display.hdr"),  // 3.0.26-beta.20
@@ -466,7 +467,7 @@ std::vector<Group> build() {
     out.push_back(group(Area::Textures, Text::AiTabModels, aiModels()));
     out.push_back(group(Area::Textures, Text::CatAiWork,
                         {D("ai.scale"), D("ai.denoise"), D("ai.budget"), D("ai.min_size"), D("ai.max_size"),
-                         D("ai.compress"), D("ai.ahead"), D("ai.quick")}));
+                         D("ai.compress"), D("ai.ahead")}));
     // --- «Діагностика»
     out.push_back(group(Area::Diagnostics, Text::PageDiagnostics,
                         {diag("debug.log"), diag("debug.profile"), diag("debug.xray"), diag("debug.seams_view"),

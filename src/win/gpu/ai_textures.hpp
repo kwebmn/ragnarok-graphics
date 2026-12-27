@@ -16,7 +16,6 @@
 
 #include "core/ai/cell_grid.hpp"
 #include "core/ai/kinds.hpp"
-#include "core/ai/put_in.hpp"
 #include "core/ai/ready.hpp"
 #include "core/ai/rrdb.hpp"
 #include "core/ai/srvgg.hpp"
@@ -78,10 +77,6 @@ public:
     // With the frame's list open, before its present: a slice. 1.5.4: foreground false - the game behind other
     // windows draws 15 frames a second (save_power), so a generating network takes up to kBackgroundMs of each.
     void work(bool foreground = true);
-    // 3.0.28-beta.3 (core/ai/put_in), while a map loads: the pack's pictures go up between the game's messages.
-    // coming: some are read or ready to; pause: a few of them put up now (false: none could)
-    bool coming() const { return ready_ && quick_ && (packReads_ > 0 || !loaded_.empty()); }
-    bool pause();
     // 3.0.6-beta.3: the pack's pictures of the textures drawn lately still read or waiting to go up (not those read
     // ahead, not the network's) - «Тест графіки» measures a set once they are in
     size_t pending() const;
@@ -155,8 +150,6 @@ private:
         std::vector<uint32_t> argb;  // until done
         int uploads = 0;
         uint32_t mapSerial = 0;  // the map whose tag it has been seen to
-        double plainAt = 0;       // 3.0.28-beta.4: when (ms)
-        uint32_t plainMap = ~0u;  // 3.0.28-beta.3: the map it was drawn plain on, its picture on its way
         bool later = false;      // in later_: done ahead, before it is drawn
         bool loading = false;    // its picture is being read from the pack
         bool aheadRead = false;  // 0.66: that read asked for ahead - drawn meanwhile, it goes first
@@ -328,7 +321,6 @@ private:
     void noteSeen(Item& item);
     void writeSeen();
     bool nextJob();
-    bool nextLoaded();  // 3.0.28-beta.3: of the pack's alone
     void takeLoaded();
     void finishReadbacks();
     void request(IoRequest r);
@@ -393,10 +385,6 @@ private:
     int scale_ = 4;                             // the result: 4 or 2 times the game's texture
     int minSide_ = 64, maxSide_ = 512;          // the textures taken
     bool ahead_ = true;
-    bool quick_ = true;      // 3.0.28-beta.3: [ai] quick
-    int packReads_ = 0;      // asked of the pack and not in yet
-    ai::putin::Watch watch_;  // how the map's pictures came
-    void putIn(Job& job);    // a picture of the pack's onto the card
     int features_ = 64;                         // the most of any network: its feature buffers
     std::string weakName_ = "realesr-general-wdn-x4v3";  // general's weak-denoise twin
     double budget_ = 3e8;          // multiply-adds a frame, adjusted to targetMs_

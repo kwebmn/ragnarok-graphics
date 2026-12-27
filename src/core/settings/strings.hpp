@@ -1335,8 +1335,8 @@ enum class Text : uint16_t {
     View3dNearMapsLight, View3dNearMapsLightHint, WhyNearMapsLight, DlssWait, DlssWaitHint,  // 3.0.27-beta.95
     View3dEdgeLand, View3dEdgeLandHint,  // 3.0.27-beta.96
     FramesKeepWorld, FramesKeepWorldHint, WhyWorldScale, WhyKeepWorld, KeepFpsWorldNote,  // 3.0.28-beta.1
-    FramesByScreen, FramesByScreenHint, FramesFineClock, FramesFineClockHint,  // 3.0.28-beta.3
-    QualityFiner, QualityFinerHint, WhyFinerMost, WhyFinerLight, AiQuick, AiQuickHint,
+    FramesByScreen, FramesByScreenHint, CameraEven, CameraEvenHint,  // 3.0.28-beta.3
+    QualityFiner, QualityFinerHint, WhyFinerMost, WhyFinerLight,
     Count
 };
 

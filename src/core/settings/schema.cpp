@@ -699,6 +699,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::CameraTiltHint, ""},
         {"camera", "smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraSmooth,
          Text::CameraSmoothHint, ""},  // 3.0.27-beta.11 (RO Classic+ idea 19)
+        {"camera", "even", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraEven, Text::CameraEvenHint,
+         ""},  // 3.0.28-beta.5
         // 3.0.19-beta.10: the 3D view (Ctrl+Shift+V) - a section of its own, «3D-режим»
         {"view3d", "fov_first", Page::Game, Control::Slider, 50, 100, 5, {}, {}, Text::View3dFovFirst,
          Text::View3dFovFirstHint, "°"},
@@ -1691,7 +1693,6 @@ const std::vector<IniSetting>& iniSettings() {
         {"ai", "compress", Page::Ai, Control::Choice, 0, 0, 0, {"auto", "on", "off"},
          {Text::AiCompressAuto, Text::AiCompressOn, Text::AiCompressOff}, Text::AiCompress, Text::AiCompressHint, ""},
         {"ai", "ahead", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiAhead, Text::AiAheadHint, ""},
-        {"ai", "quick", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiQuick, Text::AiQuickHint, ""},
         {"ai", "generate", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiGenerate, Text::AiGenerateHint,
          ""},
         {"frames", "vsync", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesVsync,
@@ -1707,8 +1708,6 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FramesFpsLimitHint, ""},
         {"frames", "by_screen", Page::Frames, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FramesByScreen,
          Text::FramesByScreenHint, ""},  // 3.0.28-beta.3
-        {"frames", "fine_clock", Page::Frames, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FramesFineClock,
-         Text::FramesFineClockHint, ""},
         {"frames", "save_power", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesSavePower,
          Text::FramesSavePowerHint, ""},
         {"frames", "battery_saver", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesBattery,
@@ -2185,7 +2184,6 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "ai.min_size") return std::to_string(a.minSize);
     if (k == "ai.max_size") return std::to_string(a.maxSize);
     if (k == "ai.ahead") return a.ahead ? "1" : "0";
-    if (k == "ai.quick") return a.quick ? "1" : "0";  // 3.0.28-beta.3
     if (k == "ai.dyes") return a.dyes ? "1" : "0";  // 2.5.23
     if (k == "ai.compress") return a.compress;
     if (k == "ai.generate") return a.generate ? "1" : "0";
@@ -2222,7 +2220,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "frames.keep_effects") return c.keepEffects ? "1" : "0";  // 3.0.23-beta.2
     if (k == "frames.keep_world") return c.keepWorld ? "1" : "0";      // 3.0.28-beta.1
     if (k == "frames.by_screen") return c.framesByScreen ? "1" : "0";  // 3.0.28-beta.3
-    if (k == "frames.fine_clock") return c.fineClock ? "1" : "0";
+    if (k == "camera.even") return c.cameraEven ? "1" : "0";
     if (k == "quality.finer") return c.finer ? "1" : "0";
     if (k == "frames.light_skills") return c.lightSkills ? "1" : "0";  // 3.0.18-beta.186
     if (k == "debug.profile") return c.profile ? "1" : "0";

@@ -8,15 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.28-beta.3 (core/fine_clock)
-        {"fine_clock_28b3", "3.0.28-beta.3", "frames.fine_clock",
+        // 3.0.28-beta.5 (core/smooth_camera)
+        {"camera_even_28b5", "3.0.28-beta.5", "camera.even",
          {"The walk goes evenly", "Ходьба йде рівно", "Ходьба идёт ровно"},
-         {"Walk across a town: the ground goes by evenly, without small jerks. A problem - characters running faster "
-          "or slower than before, or jumping back.",
-          "Пройдіться містом: земля пливе рівно, без дрібних ривків. Проблема — персонажі біжать швидше чи повільніше, "
-          "ніж раніше, або відскакують назад.",
-          "Пройдитесь по городу: земля плывёт ровно, без мелких рывков. Проблема — персонажи бегут быстрее или "
-          "медленнее, чем раньше, или отскакивают назад."}},
+         {"Walk across a town: the ground goes by evenly, without small jerks. A problem - the camera "
+          "falling behind your character, or jumping.",
+          "Пройдіться містом: земля пливе рівно, без дрібних ривків. Проблема — камера відстає від персонажа "
+          "або стрибає.",
+          "Пройдитесь по городу: земля плывёт ровно, без мелких рывков. Проблема — камера отстаёт от персонажа "
+          "или прыгает."}},
         // 3.0.28-beta.3 (core/screen_rate)
         {"by_screen_28b3", "3.0.28-beta.3", "frames.by_screen",
          {"More frames on a fast monitor", "Більше кадрів на швидкому моніторі", "Больше кадров на быстром мониторе"},
@@ -26,15 +26,6 @@ const std::vector<Check>& all() {
           "буде плавнішою. Проблема — частота стрибає вгору-вниз або відеокарта шумить.",
           "На мониторе больше 60 Гц включите: секунд через десять кадров станет столько, сколько показывает монитор, и "
           "ходьба будет плавнее. Проблема — частота скачет вверх-вниз или видеокарта шумит."}},
-        // 3.0.28-beta.3 (core/ai/put_in)
-        {"ai_quick_28b4", "3.0.28-beta.4", "ai.quick",
-         {"Sharp textures sooner in a town", "Чіткі текстури в місті швидше", "Чёткие текстуры в городе быстрее"},
-         {"With Direct3D 12 and the texture pack enter Prontera: houses and ground sharpen sooner than before. "
-          "A problem - blurred ones among them for long, wrong pictures, or a longer loading.",
-          "З Direct3D 12 і пакетом текстур зайдіть у Пронтеру: будинки й земля чіткішають швидше, ніж раніше. "
-          "Проблема — розмиті довго лишаються, картинки не ті або карта вантажиться довше.",
-          "С Direct3D 12 и пакетом текстур войдите в Пронтеру: дома и земля становятся чёткими быстрее, чем раньше. "
-          "Проблема — размытые остаются надолго, картинки не те или карта грузится дольше."}},
         // 3.0.28-beta.3 (core/finer)
         {"finer_28b4", "3.0.28-beta.4", "quality.finer",
          {"A finer picture on a strong card", "Чіткіша картинка на потужній карті",

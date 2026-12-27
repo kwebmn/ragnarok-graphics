@@ -8,7 +8,6 @@
 
 #include "core/damage_numbers.hpp"
 #include "win/code_detour.hpp"
-#include "win/fine_clock.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::win::dmgnumwin {
@@ -33,6 +32,7 @@ constexpr uint32_t kFrameAt = 0x28, kStartMs = 0x78, kX = 0x04, kY = 0x08, kZ = 
 
 using ShowFn = void(__attribute__((thiscall)) *)(void* actor, int first, int value, uint32_t argb, int kind);
 using FrameFn = bool(__attribute__((thiscall)) *)(void* object);
+using TimeFn = DWORD(WINAPI*)();
 
 uintptr_t g_show = 0, g_frame = 0;
 std::atomic<bool> g_short{false};
@@ -48,7 +48,12 @@ T& field(void* object, uint32_t at) {
 
 // The game's clock of the numbers' starts (its own winmm, already loaded)
 DWORD gameTime() {
-    return fineclockwin::now();  // 3.0.28-beta.3: as the game reads it
+    static const TimeFn fn = [] {
+        const HMODULE winmm = GetModuleHandleA("winmm.dll");
+        return winmm ? reinterpret_cast<TimeFn>(reinterpret_cast<void*>(GetProcAddress(winmm, "timeGetTime")))
+                     : nullptr;
+    }();
+    return fn ? fn() : GetTickCount();
 }
 
 void __attribute__((thiscall)) showNumber(void* actor, int first, int value, uint32_t argb, int kind) {

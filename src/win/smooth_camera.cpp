@@ -12,7 +12,8 @@ namespace uagfx::win::smoothcamwin {
 namespace {
 
 volatile float g_share = smoothcam::kGameShare;  // the three fmuls of the game's ease read it once changed
-volatile bool g_on = false;
+volatile float g_follow = smoothcam::kGameShare;  // 3.0.28-beta.5: likewise the three of its place
+volatile bool g_on = false, g_even = false;
 bool g_installed = false, g_failed = false;
 LARGE_INTEGER g_last{};
 double g_ticksMs = 0.0;
@@ -26,6 +27,7 @@ void __attribute__((thiscall)) ease(void* view) {
     if (g_last.QuadPart != 0 && g_ticksMs > 0.0) dt = double(now.QuadPart - g_last.QuadPart) / g_ticksMs;
     g_last = now;
     g_share = g_on ? smoothcam::share(dt) : smoothcam::kGameShare;
+    g_follow = g_even ? smoothcam::followShare(dt) : smoothcam::kGameShare;
     using Ease = void(__attribute__((thiscall)) *)(void*);
     reinterpret_cast<Ease>(uintptr_t(smoothcam::kEaseFn))(view);
 }
@@ -54,6 +56,7 @@ bool install() {
     const auto tenth = smoothcam::fmulAt(smoothcam::kGameTenth);
     bool known = same(smoothcam::kEaseCall, call.data(), call.size());
     for (uint32_t at : smoothcam::kShareSites) known = known && same(at, tenth.data(), tenth.size());
+    for (uint32_t at : smoothcam::kFollowSites) known = known && same(at, tenth.data(), tenth.size());
     if (!known) {
         LOG_INFO("smooth camera: the game's camera ease is not where this build of uaRO.exe has it - the camera stays "
                  "the game's");
@@ -64,29 +67,39 @@ bool install() {
     g_ticksMs = double(f.QuadPart) / 1000.0;
     // the shares first (they read 0.1 until the call is ours: the game's own), then the call
     const auto ours = smoothcam::fmulAt(uint32_t(reinterpret_cast<uintptr_t>(&g_share)));
-    for (uint32_t at : smoothcam::kShareSites)
-        if (!put(at, ours.data(), ours.size())) {
-            LOG_INFO("smooth camera: the game's camera ease cannot be changed (error %lu) - the camera stays the "
-                     "game's", GetLastError());
-            return false;
-        }
+    const auto follow = smoothcam::fmulAt(uint32_t(reinterpret_cast<uintptr_t>(&g_follow)));
+    bool changed = true;
+    for (uint32_t at : smoothcam::kShareSites) changed = changed && put(at, ours.data(), ours.size());
+    for (uint32_t at : smoothcam::kFollowSites) changed = changed && put(at, follow.data(), follow.size());
+    if (!changed) {
+        LOG_INFO("smooth camera: the game's camera ease cannot be changed (error %lu) - the camera stays the game's",
+                 GetLastError());
+        return false;
+    }
     const auto to = smoothcam::callTo(smoothcam::kEaseCall, uint32_t(reinterpret_cast<uintptr_t>(&ease)));
     if (!put(smoothcam::kEaseCall, to.data(), to.size())) {
         LOG_INFO("smooth camera: the view's call of the ease cannot be changed (error %lu) - the camera stays the "
                  "game's", GetLastError());
         return false;
     }
-    LOG_INFO("smooth camera: the game's ease (uaRO.exe 0x%X) given its share by the time - the turn, the tilt and the "
-             "zoom", smoothcam::kEaseFn);
+    LOG_INFO("smooth camera: the game's ease (uaRO.exe 0x%X) given its share by the time - the turn, the tilt, the "
+             "zoom and its following", smoothcam::kEaseFn);
     return true;
 }
 
 }  // namespace
 
-void set(bool on) {
-    if (on && !g_installed && !g_failed) {
+void set(bool on, bool even) {
+    if ((on || even) && !g_installed && !g_failed) {
         g_installed = install();
         g_failed = !g_installed;
+    }
+    if (even != g_even) {
+        g_even = even;
+        LOG_INFO("smooth camera: [camera] even = %d - %s", even ? 1 : 0,
+                 !even         ? "it follows the character by the game's steps of 16 ms"
+                 : g_installed ? "it follows the character by the time"
+                               : "not here (see above): by the game's steps");
     }
     if (on == g_on) return;
     g_on = on;
