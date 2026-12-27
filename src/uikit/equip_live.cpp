@@ -45,7 +45,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="mountAsk"><div class="ask"><span class="aq">{{mountOff}}?</span><div class="ab"><span class="ay"
   data-hit="mountyes" data-class-hot="askHot == 0">{{askYes}}</span><span class="an" data-hit="mountno"
   data-class-hot="askHot == 1">{{askNo}}</span></div></div></div></div>
-<div class="picks" data-if="picking" data-hit="picklist"><div class="ptitle">{{pickTitle}}</div><div class="pnone"
+<div class="picks" data-if="picking" data-hit="picklist"><div class="ptitle"><span>{{pickTitle}}</span><span
+  class="pcnt">{{pickCount}}</span></div><div class="pnone"
   data-if="picks.size == 0">{{pickNone}}</div><div class="pick" data-for="p : picks" data-hit="pick"
   data-attr-data-index="p.index" data-class-hot="p.hot" data-class-focus="p.focus"><div class="pic"><img
   data-if="p.icon != ''" data-attr-src="p.icon" data-style-width="p.iconW + 'px'"
@@ -188,6 +189,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("drag", &m.drag);
     c.Bind("pickTitle", &m.pickTitle);
     c.Bind("pickNone", &m.pickNone);
+    c.Bind("pickCount", &m.pickCount);
     c.Bind("closeHot", &m.closeHot);
     c.Bind("picking", &m.picking);
     c.Bind("pad", &m.pad);
@@ -265,13 +267,15 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
     m.pickTitle = filled(t.pickTitle, {sh.pickSlot >= 0 && sh.pickSlot < ew::kSlots ? t.labels[sh.pickSlot] : ""});
     m.pickNone = t.pickNone;
     m.picks.clear();
-    for (size_t i = 0; sh.picking && i < d.picks.size() && int(i) < kMostPicks; ++i) {
-        const ew::Pick& p = d.picks[i];
+    const int fits = sh.picking ? int(d.picks.size()) : 0, first = ew::firstPick(fits, sh.pickFocus);
+    m.pickCount = fits > ew::kPicks ? std::to_string(sh.pickFocus + 1) + " / " + std::to_string(fits) : "";
+    for (int i = first; i < std::min(fits, first + ew::kPicks); ++i) {
+        const ew::Pick& p = d.picks[size_t(i)];
         PickV v;
-        v.index = int(i);
+        v.index = i;
         v.name = p.refine > 0 ? "+" + std::to_string(p.refine) + " " + p.name : p.name;
-        v.hot = int(i) == sh.hoverPick;
-        v.focus = int(i) == sh.pickFocus;
+        v.hot = i == sh.hoverPick;
+        v.focus = i == sh.pickFocus;
         if (p.icon && p.icon->width > 0) {
             v.icon = src(p.icon);
             v.iconW = float(p.icon->width);

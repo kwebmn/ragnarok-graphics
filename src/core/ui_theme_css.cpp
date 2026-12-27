@@ -399,8 +399,6 @@ select selectbox option:checked { color: #e6cb8a; }
 .sh .picks { background-color: #1b1d24f2; border-color: #c9a55b80; }
 .sh .pickhot { background-color: #ffffff12; }
 .sh .word { white-space: nowrap; overflow: hidden; }
-.sh .padfocus { position: absolute; border-color: #e6cb8a; background-color: #e6cb8a14; }  /* 3.0.18-beta.60 */
-.motion.sh .padfocus { transition: left top width height 0.1s cubic-out; }
 .sh .word.bold { font-weight: bold; }
 .sh .word.right { text-align: right; }
 .sh .word.centre { text-align: center; }
@@ -574,7 +572,6 @@ select selectbox option:checked { color: #e6cb8a; }
             font-size: 12rem; white-space: nowrap; }
 /* 3.0.18-beta.61: [interface] uaui_effects - gradients, soft shadows, glows (the body's class «fx»); off: none */
 .fx.sh .glass, .fx.ig .glass, .fx.hb .glass, .fx .ua-window { decorator: ua-shadow(16dp #00000059); }
-.fx.sh .padfocus { decorator: ua-shadow(8dp #e6cb8a59); }
 .fx.hb .cell.ready { decorator: ua-shadow(6dp #4da3ff59); }
 .fx.hb .cell.lit, .fx.hb .cell.combo { decorator: ua-shadow(6dp #e6cb8a4d); }
 .fx.cb .hp, .fx.cb .sp, .fx.tc .hpfill, .fx.xb .fill, .fx.ig .fill, .fx .ua-fill {
@@ -1305,9 +1302,10 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .eql .ammo .nm { font-size: 1.0417rem; }
 .eql .picks { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 1;
               padding: 0 0.5rem; border-radius: 0.8333rem; border: 0.0833rem #ffffff1f; background-color: #10141cf5; }
-.eql .ptitle { display: block; height: 2rem; line-height: 2rem; margin: 0.3333rem 0.3333rem 0.1667rem 0.3333rem;
-    font-size: 1.0417rem;
-               font-weight: bold; color: #eef2f8; }
+.eql .ptitle { display: flex; justify-content: space-between; height: 2rem; line-height: 2rem;
+               margin: 0.3333rem 0.3333rem 0.1667rem 0.3333rem; font-size: 1.0417rem; font-weight: bold;
+               color: #eef2f8; }
+.eql .pcnt { font-size: 0.9583rem; font-weight: normal; color: #9aa3b5; }
 .eql .pnone { display: block; margin: 0.5rem 0.3333rem; color: #7e889a; }
 .eql .pick { display: flex; align-items: center; box-sizing: border-box; height: 2.6667rem; margin-bottom: 0.1667rem;
              border-radius: 0.5rem; border: 0.125rem #00000000; }

@@ -45,7 +45,7 @@ struct Model {
     // 3.0.18-beta.100: the window's scale in pixels as 12 of its own (its sizes in rem: the text size and «Речі»'s
     // size settings as before the live layout)
     float base = 12;
-    Rml::String ground = "#00000000", title, hotkey, who, job, level, cards, drag, pickTitle, pickNone;
+    Rml::String ground = "#00000000", title, hotkey, who, job, level, cards, drag, pickTitle, pickNone, pickCount;
     // 3.0.18-beta.110: the character in the middle - its picture (set before fill: the sprites'; else the portrait)
     Rml::String hero;
     float heroW = 0, heroH = 0;
@@ -89,7 +89,6 @@ void bind(Rml::DataModelConstructor& c, Model& m);
 using Source = std::function<std::string(const panel::Picture*)>;
 // The controller's button as a picture `h` high: its source, its width in `w`
 using Glyph = std::function<std::string(int button, float h, float& w)>;
-constexpr int kMostPicks = 8;  // the middle's rows (core equipwin's: (312 - 32) / 34)
 void fill(Model& m, const equipwin::Data& d, const equipwin::Show& sh, const equipwin::Texts& t, float scale,
           const Source& src, const Glyph& glyph);
 bool refit(Rml::ElementDocument* doc, equipwin::Layout& L);

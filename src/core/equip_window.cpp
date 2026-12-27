@@ -106,8 +106,8 @@ Layout layout(int x, int y, float scale, const Data& d, const Show& sh, const Te
     L.icons[Ammo] = panel::Box{L.slots[Ammo].x + 4 * s, L.slots[Ammo].y + 2 * s, kIcon * s, kIcon * s};
     if (sh.picking) {
         L.pickList = L.centre;
-        const int most = int((L.pickList.h - 32 * s) / (kPickH * s));
-        for (size_t i = 0; i < d.picks.size() && int(i) < most; ++i)
+        L.firstPick = firstPick(int(d.picks.size()), sh.pickFocus);
+        for (int i = 0; i < std::min(int(d.picks.size()), kPicks); ++i)
             L.picks.push_back(panel::Box{L.pickList.x + 6 * s, L.pickList.y + 30 * s + float(i) * kPickH * s,
                                          L.pickList.w - 12 * s, (kPickH - 2) * s});
     }
@@ -134,11 +134,13 @@ Layout layout(int x, int y, float scale, const Data& d, const Show& sh, const Te
     return L;
 }
 
+int firstPick(int count, int focus) { return std::clamp(focus - kPicks / 2, 0, std::max(0, count - kPicks)); }
+
 Hit hitTest(const Layout& L, float x, float y) {
     if (!L.glass.contains(x, y)) return Hit{};
     if (L.close.contains(x, y)) return Hit{Part::Close, -1};
     for (size_t i = 0; i < L.picks.size(); ++i)
-        if (L.picks[i].contains(x, y)) return Hit{Part::Pick, int(i)};
+        if (L.picks[i].contains(x, y)) return Hit{Part::Pick, L.firstPick + int(i)};
     for (int i = 0; i < kSlots; ++i)
         if (L.slots[i].w > 0 && L.slots[i].contains(x, y)) return Hit{Part::Slot, i};
     if (y < L.title.y + L.title.h) return Hit{Part::Title, -1};

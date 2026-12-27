@@ -1162,6 +1162,12 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     }
     if (h.part == ew::Part::None || m == WM_MOUSEMOVE) return false;
     result = 0;
+    if (m == WM_MOUSEWHEEL && s.show.picking) {  // 3.0.27-beta.86 (F210): a long list by the wheel too
+        const int last = std::max(0, int(s.data.picks.size()) - 1);
+        s.show.pickFocus = std::clamp(s.show.pickFocus + (GET_WHEEL_DELTA_WPARAM(wp) > 0 ? -1 : 1), 0, last);
+        s.key.clear();
+        return true;
+    }
     if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) && s.live.shown()) {  // 3.0.18-beta.111: ◀ ▶ turn it
         // 3.0.18-beta.112 (the owner: «не крутится персонаж стрелками»): by their laid-out
         // boxes - the window is passive (pointer-events none), RmlUi's own point lookup never finds its elements
