@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.27-beta.94 — what's new · 2026-12-27
+
+- The search fields in «Quests», «Settings» and «Reference», and the name fields in the friends' and party window: a click on the hint's words inside a field now puts the cursor there. Until now only a click on the field's empty part did.
+- «Quests»: when the search finds nothing or a town is folded, the quest you were looking at stays on the right.
+
 # uaRO Graphics 3.0.27-beta.93 — what's new · 2026-12-27
 
 - «Quests» (Ctrl+U): the quests under «Not started» stand by the towns they begin in. Your character's town is first and already unfolded; a click unfolds the others.
