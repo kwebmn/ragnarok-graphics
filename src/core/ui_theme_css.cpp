@@ -601,7 +601,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .x:hover .cxa, .x:hover .cxb, .xk:hover .cxa, .xk:hover .cxb, .hbtn:hover .cxa, .hbtn:hover .cxb,
 .gwx:hover .cxa, .gwx:hover .cxb, .hot .cxa, .hot .cxb { background-color: #ffffff; }
 .lw .hint { display: block; margin-top: 6dp; font-size: 11.5dp; color: #9aa3b5; }
-.lw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14; }
+.lw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14;
+    pointer-events: none; }  /* 3.0.27-beta.87 (F214): it lies over its control - the press is that one's */
 .lw .row { display: block; padding: 5dp 10dp; border-radius: 6dp; }
 .lw .row:hover { background-color: #c9a55b33; }
 .lw .tabs { display: flex; margin-bottom: 8dp; }
@@ -1305,12 +1306,15 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .eql .slot.ammo { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.1667rem; height: 4rem; margin: 0;
     padding: 0 0.1667rem; }
 .eql .ammo .nm { font-size: 1.0417rem; }
-.eql .picks { display: block; position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 1;
+/* 3.0.27-beta.87 (F215): as high as its rows - eight of them reach into the ammo's strip */
+.eql .picks { display: block; position: absolute; left: 0; top: 0; right: 0; min-height: 21.5rem; z-index: 1;
               padding: 0 0.5rem; border-radius: 0.8333rem; border: 0.0833rem #ffffff1f; background-color: #10141cf5; }
 .eql .ptitle { display: flex; justify-content: space-between; height: 2rem; line-height: 2rem;
                margin: 0.3333rem 0.3333rem 0.1667rem 0.3333rem; font-size: 1.0417rem; font-weight: bold;
                color: #eef2f8; }
-.eql .pcnt { font-size: 0.9583rem; font-weight: normal; color: #9aa3b5; }
+.eql .ptw { display: block; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eql .pcnt { display: block; flex: none; margin-left: 0.3333rem; white-space: nowrap;
+    font-size: 0.9583rem; font-weight: normal; color: #9aa3b5; }
 .eql .pnone { display: block; margin: 0.5rem 0.3333rem; color: #7e889a; }
 .eql .pick { display: flex; align-items: center; box-sizing: border-box; height: 2.6667rem; margin-bottom: 0.1667rem;
              border-radius: 0.5rem; border: 0.125rem #00000000; }
@@ -2212,7 +2216,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rchip.fresh { color: #9be7a9; }
 .rfw .rchip.stale { color: #f0b46a; }
 .rfw .rkeys { display: block; flex: 1; text-align: right; white-space: nowrap; overflow: hidden; }
-.rfw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14; }
+.rfw .ring { position: absolute; display: none; border: 2dp #e6cb8a; border-radius: 8dp; background-color: #e6cb8a14;
+    pointer-events: none; }
 /* 3.0.18-beta.241 (the concept's pad): the cross on a map the pad took - two gold bars edged dark */
 .rfw .rcross { position: absolute; display: none; width: 26dp; height: 26dp; }
 .rfw .rch { position: absolute; left: 0; top: 11dp; width: 24dp; height: 2dp; background-color: #e6cb8a;

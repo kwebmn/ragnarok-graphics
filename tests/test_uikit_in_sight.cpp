@@ -1,12 +1,15 @@
 // 3.0.27-beta.86 (F209): what is chosen in a list by the pad or the keys is brought into the list's sight
 // (uikit/in_sight)
 #include <cmath>
+#include <cstdio>
 #include <string>
 #include <vector>
 
+#include "client_markups.hpp"
 #include "rml_host.hpp"
 #include "test.hpp"
 #include "uikit/in_sight.hpp"
+#include "uikit/ring.hpp"
 
 using namespace uagfx;
 
@@ -89,12 +92,13 @@ TEST(uikit_in_sight_the_shown_rows_and_their_list) {
     CHECK(both[10].seen && both[11].seen && !both[12].seen);
 }
 
-TEST(uikit_in_sight_a_list_with_all_its_rows_in_sight_is_no_list) {
+// 3.0.27-beta.87 (F213): it is a list still - the walk goes over its rows before it leaves it
+TEST(uikit_in_sight_a_short_list_s_rows_are_all_in_sight) {
     Lists l(3);
     if (!l.d) return;
     const std::vector<padnav::Target> t = uikit::targetsOf(*l.d, ".row");
     CHECK_EQ(int(t.size()), 3);
-    for (const padnav::Target& r : t) CHECK(r.list == 0 && r.seen);
+    for (const padnav::Target& r : t) CHECK(r.list == 1 && r.seen);
 }
 
 TEST(uikit_in_sight_brought_by_the_least_way) {
@@ -355,4 +359,35 @@ TEST(uikit_walk_the_rows_change_under_it) {
     CHECK(l.walk.box() == nullptr);
     CHECK(l.step(padnav::Dir::Down).empty());
     CHECK(!l.walk.press(*l.d, kWalked));
+}
+
+// 3.0.27-beta.87 (F214, seen live): the pad's gold ring lies over the control it stands on - and took the press meant
+// for it: the pad's A and a click on the chosen row did nothing, in every window with a ring
+TEST(uikit_ring_lets_the_press_through) {
+    int windows = 0;
+    for (const clientmarkups::Markup& w : clientmarkups::all()) {
+        if (w.rml.find("id=\"ring\"") == std::string::npos) continue;
+        ++windows;
+        rmlhost::context(1280, 720);
+        Rml::ElementDocument* d = rmlhost::load(w.rml.c_str(), [](Rml::DataModelConstructor&) {}, 40, 40);
+        CHECK(d != nullptr);
+        if (!d) continue;
+        rmlhost::update();
+        Rml::Element* ring = d->GetElementById("ring");
+        CHECK(ring != nullptr);
+        const Rml::Vector2f at = d->GetAbsoluteOffset(Rml::BoxArea::Border);
+        const Rml::Vector2f size = d->GetBox().GetSize(Rml::BoxArea::Border);
+        const panel::Box whole{0, 0, size.x, size.y};
+        uikit::Ring r;
+        CHECK(r.place(ring, &whole, 0));
+        rmlhost::update();
+        CHECK(ring && ring->IsVisible() && ring->GetBox().GetSize().x > 50);
+        rmlhost::context()->ProcessMouseMove(int(at.x + size.x / 2), int(at.y + size.y / 2), 0);
+        const Rml::Element* hover = rmlhost::context()->GetHoverElement();
+        if (!hover || hover == ring) std::printf("%s: the ring takes the press\n", w.name.c_str());
+        CHECK(hover && hover != ring);
+        rmlhost::context()->ProcessMouseMove(0, 0, 0);
+        rmlhost::close(d, true);
+    }
+    CHECK(windows >= 15);
 }

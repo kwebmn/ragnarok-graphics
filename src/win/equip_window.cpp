@@ -427,7 +427,6 @@ ew::Texts texts() {
     t.cards = say(settings::Text::EquipCards);
     t.drag = say(itemui::hintOf(itemui::Window::Equip));  // 3.0.24-beta.20: the item windows' keys' hint
     t.level = say(settings::Text::EquipLevel);
-    t.pickTitle = say(settings::Text::EquipPickTitle);
     t.pickNone = say(settings::Text::EquipPickNone);
     t.takenBy = say(settings::Text::EquipTakenBy);  // 3.0.24-beta.47
     t.off = say(settings::Text::EquipPadOff);

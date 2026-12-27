@@ -1,10 +1,12 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/settings/strings.hpp"
 #include "rml_host.hpp"
 #include "test.hpp"
 #include "uikit/equip_live.hpp"
 #include "uikit/hits.hpp"
+#include "uikit/in_sight.hpp"
 
 using namespace uagfx;
 namespace ew = uagfx::equipwin;
@@ -23,7 +25,6 @@ ew::Texts texts() {
     t.cards = "Кружечки — слоти карток";
     t.drag = "Перетягніть річ сюди";
     t.level = "Lv {1} / {2}";
-    t.pickTitle = "Що вдягнути: {1}";
     t.pickNone = "Нічого не підходить";
     return t;
 }
@@ -94,7 +95,7 @@ TEST(uikit_equip_refit_finds_every_slot_and_the_picks) {
     const ew::Hit h = ew::hitTest(L, p.x, p.y);
     CHECK(h.part == ew::Part::Pick);
     CHECK_EQ(h.index, 1);
-    CHECK_EQ(m.pickTitle, std::string("Що вдягнути: Щит"));
+    CHECK_EQ(m.pickTitle, std::string("Щит"));
     rmlhost::close(doc);
 }
 
@@ -351,4 +352,49 @@ TEST(uikit_equip_the_other_place_of_a_two_hander_says_taken) {
         }
     CHECK(weapon.find("Cross Bow") != std::string::npos && weapon.find("Зайнято") == std::string::npos);
     CHECK(shield.rfind("Зайнято: ", 0) == 0 && shield.find("Cross Bow") != std::string::npos);
+}
+
+// 3.0.27-beta.87 (F215, seen live): the list's title with its «9 / 12» went into two lines, the second over the first
+// thing, and the list's frame ended before its eighth row
+TEST(uikit_equip_the_list_s_title_in_one_line_its_frame_round_every_row) {
+    for (const settings::Lang lang : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru})
+        for (const settings::Text label :
+             {settings::Text::EquipHeadTop, settings::Text::EquipHeadMid, settings::Text::EquipHeadLow,
+              settings::Text::EquipAccessory, settings::Text::EquipWeapon}) {
+            ew::Texts t = texts();
+            t.labels[ew::Weapon] = settings::tr(lang, label);
+            ew::Data d;
+            ew::Show sh;
+            sh.picking = true;
+            sh.pickSlot = ew::Weapon;
+            sh.pickFocus = 11;
+            for (int i = 0; i < 12; ++i) d.picks.push_back(ew::Pick{3 + i, 1201, 0, 0x2, "Knife", nullptr});
+            static el::Model m;
+            el::fill(m, d, sh, t, 1, none, glyph);
+            Rml::ElementDocument* doc =
+                rmlhost::load(el::rml(), [&](Rml::DataModelConstructor& c) { el::bind(c, m); }, 100, 80);
+            CHECK(doc != nullptr);
+            if (!doc) return;
+            const auto edge = [&](const char* what, bool last) {
+                const std::vector<Rml::Element*> all = uikit::shownOf(*doc, what);  // not data-for's hidden row
+                CHECK(!all.empty());
+                if (all.empty()) return panel::Box{};
+                Rml::Element* e = last ? all.back() : all.front();
+                const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border);
+                const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
+                return panel::Box{at.x, at.y, size.x, size.y};
+            };
+            const panel::Box frame = edge(".picks", false), title = edge(".ptitle", false), row = edge(".pick", true);
+            const panel::Box word = edge(".ptw", false), count = edge(".pcnt", false);
+            CHECK(word.h > 5 && word.h < 30 && count.h > 5 && count.h < 30);  // one line each
+            CHECK(word.x + word.w <= count.x + 0.5f && count.x + count.w <= frame.x + frame.w);
+            CHECK(title.y + title.h <= edge(".pick", false).y + 0.5f);
+            const ew::Layout L = ew::layout(0, 0, 1, d, sh, t, [](const std::string& w, float px, bool) {
+                return float(w.size()) * px * 0.55f;
+            });
+            CHECK_EQ(L.picks.size(), size_t(ew::kPicks));  // the places before RmlUi has laid it out
+            CHECK(L.picks.back().y + L.picks.back().h <= L.pickList.y + L.pickList.h);
+            CHECK(row.y > title.y + 100 && row.y + row.h <= frame.y + frame.h);
+            rmlhost::close(doc, true);
+        }
 }

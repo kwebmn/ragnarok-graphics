@@ -45,7 +45,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="mountAsk"><div class="ask"><span class="aq">{{mountOff}}?</span><div class="ab"><span class="ay"
   data-hit="mountyes" data-class-hot="askHot == 0">{{askYes}}</span><span class="an" data-hit="mountno"
   data-class-hot="askHot == 1">{{askNo}}</span></div></div></div></div>
-<div class="picks" data-if="picking" data-hit="picklist"><div class="ptitle"><span>{{pickTitle}}</span><span
+<div class="picks" data-if="picking" data-hit="picklist"><div class="ptitle"><span class="ptw">{{pickTitle}}</span><span
   class="pcnt">{{pickCount}}</span></div><div class="pnone"
   data-if="picks.size == 0">{{pickNone}}</div><div class="pick" data-for="p : picks" data-hit="pick"
   data-attr-data-index="p.index" data-class-hot="p.hot" data-class-focus="p.focus"><div class="pic"><img
@@ -264,7 +264,7 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
     }
     m.stats.clear();
     for (const auto& s : d.stats) m.stats.push_back(StatV{s.first, s.second});
-    m.pickTitle = filled(t.pickTitle, {sh.pickSlot >= 0 && sh.pickSlot < ew::kSlots ? t.labels[sh.pickSlot] : ""});
+    m.pickTitle = sh.pickSlot >= 0 && sh.pickSlot < ew::kSlots ? t.labels[sh.pickSlot] : std::string();
     m.pickNone = t.pickNone;
     m.picks.clear();
     const int fits = sh.picking ? int(d.picks.size()) : 0, first = ew::firstPick(fits, sh.pickFocus);

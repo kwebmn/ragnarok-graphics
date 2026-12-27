@@ -11,6 +11,15 @@ Rml::Element* listOf(Rml::Element& e) {
     return parent ? parent->GetClosestScrollableContainer() : nullptr;
 }
 
+// The box it would scroll in, whether or not it has more than it shows
+Rml::Element* paneOf(Rml::Element& e) {
+    for (Rml::Element* p = e.GetParentNode(); p; p = p->GetParentNode()) {
+        const Rml::Style::Overflow way = p->GetComputedValues().overflow_y();
+        if (way == Rml::Style::Overflow::Auto || way == Rml::Style::Overflow::Scroll) return p;
+    }
+    return nullptr;
+}
+
 // The lists scroll up and down only (core/ui_theme_css)
 bool middleIn(Rml::Element& e, Rml::Element& list) {
     const float y = e.GetAbsoluteOffset(Rml::BoxArea::Border).y + e.GetBox().GetSize(Rml::BoxArea::Border).y / 2 -
@@ -39,11 +48,11 @@ std::vector<padnav::Target> targetsOf(Rml::Element& root, const char* selector) 
         const Rml::Vector2f at = e->GetAbsoluteOffset(Rml::BoxArea::Border) - origin;
         const Rml::Vector2f size = e->GetBox().GetSize(Rml::BoxArea::Border);
         padnav::Target t{panel::Box{at.x, at.y, size.x, size.y}, 0, true, e, e->IsClassSet("x")};
-        if (Rml::Element* list = listOf(*e)) {
+        if (Rml::Element* list = paneOf(*e)) {
             const auto known = std::find(lists.begin(), lists.end(), list);
             t.list = int(known - lists.begin()) + 1;
             if (known == lists.end()) lists.push_back(list);
-            t.seen = middleIn(*e, *list);
+            t.seen = list != listOf(*e) || middleIn(*e, *list);
         }
         out.push_back(t);
     }
