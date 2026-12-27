@@ -1065,10 +1065,10 @@ void MapWorld::loop() {
                         std::vector<uint8_t> sb;
                         worldmap::Sheet sheet;
                         std::vector<realhz::Neighbour> round, past;  // of them the next maps past those
-                        if (nearRing && win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
+                        if (win::gamefiles::readWhole(layout::join(dir, layout::kReferenceWorld), sb) &&
                             worldmap::parse(std::string(sb.begin(), sb.end()), sheet)) {
-                            round = realhz::neighbours(sheet, name, 1);
-                            if (farMapsWanted) past = realhz::neighbours(sheet, name, 2);
+                            if (nearRing) round = realhz::neighbours(sheet, name, 1);
+                            if (nearRing && farMapsWanted) past = realhz::neighbours(sheet, name, 2);
                             std::set<std::string> taken = {name};
                             for (const realhz::Neighbour& n : round) taken.insert(n.map);
                             past.erase(std::remove_if(past.begin(), past.end(),
@@ -1190,13 +1190,14 @@ void MapWorld::loop() {
                             }
                             return how;
                         };
-                        if (!nearMaps.empty()) {
-                            oursAt.map = name, oursAt.w = full.width * 2, oursAt.h = full.height * 2;
-                            tileOf(name, oursAt);
+                        if (!nearMaps.empty() || landAlone)  // (.27-beta.98: the open sea round it without them too)
                             for (const worldmap::Tile& t : sheet.world)  // 3.0.24-beta.80 (idea 2)
                                 if (t.map == name)
                                     ourTile.known = true, ourTile.l = float(t.l), ourTile.t = float(t.t),
                                     ourTile.w = float(t.w), ourTile.h = float(t.h);
+                        if (!nearMaps.empty()) {
+                            oursAt.map = name, oursAt.w = full.width * 2, oursAt.h = full.height * 2;
+                            tileOf(name, oursAt);
                             for (const NearMap& nm : nearMaps) {
                                 worldplace::Map at;
                                 at.map = nm.map, at.w = nm.g.width * 2, at.h = nm.g.height * 2;

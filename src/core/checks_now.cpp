@@ -8,17 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.27-beta.97 (F223)
-        {"edge_land_27b96", "3.0.27-beta.97", "view3d.edge_land",
+        // 3.0.27-beta.98 (F223)
+        {"edge_land_27b96", "3.0.27-beta.98", "view3d.edge_land",
          {"No black past the map's edge in the super-light mode",
           "Без чорноти за краєм карти в супер-легкому режимі",
           "Без черноты за краем карты в супер-лёгком режиме"},
-         {"In the super-light mode with the 3D view on, look past the map's edge: plain land goes on there. A "
-          "problem - a black strip, a hole or no land at all.",
-          "У супер-легкому режимі з увімкненим 3D-режимом гляньте за край карти: далі лежить проста земля. Проблема — "
-          "чорна смуга, дірка або землі немає зовсім.",
-          "В супер-лёгком режиме со включённым 3D-режимом посмотрите за край карты: дальше лежит простая земля. "
-          "Проблема — чёрная полоса, дыра или земли нет совсем."}},
+         {"In the super-light mode with the 3D view on, look past the map's edge: plain land or the sea goes on there. "
+          "A problem - a black strip, a hole or no land at all.",
+          "У супер-легкому режимі з увімкненим 3D-режимом гляньте за край карти: далі лежить проста земля "
+          "або море. Проблема — чорна смуга, дірка або землі немає зовсім.",
+          "В супер-лёгком режиме со включённым 3D-режимом посмотрите за край карты: дальше лежит простая "
+          "земля или море. Проблема — чёрная полоса, дыра или земли нет совсем."}},
         // 3.0.27-beta.95 (F174, the owner 27.12): the first map no longer waits for DLSS's start
         {"dlss_no_wait_27b95", "3.0.27-beta.95", "quality.dlss_wait",
          {"The first map comes without waiting for DLSS",
