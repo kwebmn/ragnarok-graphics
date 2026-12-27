@@ -33,6 +33,7 @@ struct BridgeOptions {
     std::string present = "auto";    // auto: the game's window, else a composition surface; window; composition
     bool dpiScale = true;            // composition: scaled for Windows scaling of a DPI-unaware game window
     std::string dlss = "off";        // off, dlaa, quality, balanced, performance, ultra, custom (2.4.2)
+    bool dlssWait = false;           // 3.0.27-beta.95: [quality] dlss_wait
     int dlssScale = 75;              // 2.4.2: custom - % of the screen, or width x height when written (0: by %)
     int dlssWidth = 0;
     int dlssHeight = 0;

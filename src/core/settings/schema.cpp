@@ -755,6 +755,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dNearMapsHint, "", &E::nearMaps},
         {"view3d", "near_maps_normal", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsNormal,
          Text::View3dNearMapsNormalHint, "", &E::nearMapsNormal},  // 3.0.27-beta.16 (RO Classic+ idea 21)
+        {"view3d", "near_maps_light", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsLight,
+         Text::View3dNearMapsLightHint, ""},  // 3.0.27-beta.95 (F175)
         // 3.0.27-beta.69: the next map's world read while the player walks to its portal (core/next_map)
         {"view3d", "next_map_ahead", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNextMapAhead,
          Text::View3dNextMapAheadHint, "", &E::nextMapAhead},
@@ -963,6 +965,8 @@ const std::vector<IniSetting>& iniSettings() {
         {"quality", "dlss_model", Page::Smoothing, Control::Choice, 0, 0, 0, {"auto", "k", "j", "l", "m"},
          {Text::DlssModelAuto, Text::DlssModelK, Text::DlssModelJ, Text::DlssModelL, Text::DlssModelM},
          Text::DlssModel, Text::DlssModelHint, ""},
+        {"quality", "dlss_wait", Page::Smoothing, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::DlssWait,
+         Text::DlssWaitHint, ""},  // 3.0.27-beta.95 (F174)
         {"quality", "taa", Page::Smoothing, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::SmoothTaa,
          Text::SmoothTaaHint, ""},
         {"quality", "msaa", Page::Smoothing, Control::Choice, 0, 0, 0, {"0", "2", "4", "8"},
@@ -2139,6 +2143,8 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "quality.dlss_width") return std::to_string(c.dlssWidth);
     if (k == "quality.dlss_height") return std::to_string(c.dlssHeight);
     if (k == "quality.dlss_model") return c.dlssModel;
+    if (k == "quality.dlss_wait") return c.dlssWait ? "1" : "0";             // 3.0.27-beta.95
+    if (k == "view3d.near_maps_light") return c.nearMapsLight ? "1" : "0";  // 3.0.27-beta.95
     if (k == "quality.msaa") return std::to_string(c.msaa);
     if (k == "quality.taa") return c.taa ? "1" : "0";
     if (k == "quality.alpha_to_coverage") return c.alphaToCoverage ? "1" : "0";

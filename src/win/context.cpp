@@ -501,6 +501,7 @@ bool Context::open(std::string& error) {
         o.logSlot = std::max(1, wlog::slot());  // 3.0.3-beta.1: uaro-render64-<slot>.log beside this game's
         o.dlss = config.dlss;
         o.dlssScale = config.dlssScale;  // 2.4.2
+        o.dlssWait = config.dlssWait;    // 3.0.27-beta.95
         o.dlssWidth = config.dlssWidth;
         o.dlssHeight = config.dlssHeight;
         o.dlssModel = config.dlssModel;
@@ -783,7 +784,7 @@ void Context::tellNextMap() {
     int x = 0, y = 0, width = 0, height = 0;
     if (map_.empty() || !readPlayerCell(x, y, width, height)) return;
     std::string next;
-    if (config.effects.nextMapAhead && config.effects.nearMaps) {
+    if (effects().nextMapAhead && effects().nearMaps) {
         if (doorsOf_ != map_) {
             const std::shared_ptr<const refindex::Index> index = reference::index();
             if (!index) return;  // not read yet

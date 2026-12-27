@@ -8,6 +8,29 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.95 (F174, the owner 27.12): the first map no longer waits for DLSS's start
+        {"dlss_no_wait_27b95", "3.0.27-beta.95", "quality.dlss_wait",
+         {"The first map comes without waiting for DLSS",
+          "Перша карта з'являється, не чекаючи на DLSS",
+          "Первая карта появляется, не дожидаясь DLSS"},
+         {"With NVIDIA DLSS on: start the game and enter quickly. The map should come at once, and DLSS a few seconds "
+          "later. A problem - when the picture stops for more than about a second then, blinks black or stays blurred.",
+          "З увімкненим NVIDIA DLSS: запустіть гру й швидко увійдіть. Карта має з'явитися одразу, а DLSS — за кілька "
+          "секунд. Проблема — коли картинка тоді завмирає більш ніж на секунду, блимає чорним або лишається розмитою.",
+          "Со включённым NVIDIA DLSS: запустите игру и быстро войдите. Карта должна появиться сразу, а DLSS — через "
+          "несколько секунд. Проблема — когда картинка тогда замирает больше чем на секунду, мигает чёрным или "
+          "остаётся размытой."}},
+        // 3.0.27-beta.95 (F175, the owner 27.12)
+        {"super_light_near_27b95", "3.0.27-beta.95", "view3d.near_maps_light",
+         {"The 3D view in the super-light mode is smoother",
+          "3D-режим у супер-легкому режимі плавніший",
+          "3D-режим в супер-лёгком режиме плавнее"},
+         {"On a weak computer in the super-light mode: turn the 3D view on and look past the map's edge - no "
+          "neighbouring maps there, the frames smoother. A problem - holes or torn pieces of land at the edge.",
+          "На слабкому комп'ютері в супер-легкому режимі: увімкніть 3D-режим і гляньте за край карти — сусідніх карт "
+          "там немає, кадри плавніші. Проблема — дірки або шматки землі на краю.",
+          "На слабом компьютере в супер-лёгком режиме: включите 3D-режим и посмотрите за край карты — соседних карт "
+          "там нет, кадры плавнее. Проблема — дыры или куски земли на краю."}},
         // 3.0.27-beta.93 (the owner 27.12): two hundred quests by towns, the search
         {"quests_27b93", "3.0.27-beta.94", "interface.quests",
          {"«Quests»: the not started ones by towns, a search",

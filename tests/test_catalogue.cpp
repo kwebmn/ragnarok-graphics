@@ -362,6 +362,11 @@ TEST(catalogue_a_row_says_why_a_change_does_not_show) {
     CHECK_EQ(why("view3d.fov_first", on, found), std::string("Працює лише у 3D-режимі"));
     found.view3d = true;
     CHECK_EQ(why("view3d.fov_first", on, found), std::string());
+    // 3.0.27-beta.95: the neighbouring maps left out of the super-light mode
+    CHECK(why("view3d.near_maps", parseConfig("[quality]\nsuper_light = 1\n[effects]\nown_ground_card = 1\n"), found)
+              .find("супер-легкому") != std::string::npos);
+    CHECK_EQ(why("view3d.near_maps_light", parseConfig("[quality]\nsuper_light = 1\n"), found), std::string());
+    CHECK(why("view3d.near_maps_light", on, found).find("Супер-легкий режим") != std::string::npos);
     // «Роздільність світу» is Direct3D 11's
     CHECK_EQ(why("quality.world_scale", on, top), std::string("Працює лише на Direct3D 11"));
     CHECK_EQ(why("quality.world_scale", on, top, Lang::Ru), std::string("Работает только на Direct3D 11"));

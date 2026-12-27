@@ -97,6 +97,7 @@ bool Remote::start(const BridgeOptions& o, std::string& error) {
                       o.present + " --dlss " + o.dlss +
                       " --dlss-scale " + std::to_string(o.dlssScale) + " --dlss-size " + std::to_string(o.dlssWidth) +
                       "x" + std::to_string(o.dlssHeight) + " --dlss-model " + o.dlssModel +  // 2.4.2
+                      " --dlss-wait " + (o.dlssWait ? "1" : "0") +  // 3.0.27-beta.95
                       " --dlss-jitter " + (o.dlssJitterInverted ? "inverted" : "normal") + " --dlss-motion " +
                       (o.dlssMotionInverted ? "inverted" : "normal") + " --fg " + std::to_string(o.frameGeneration) +
                       " --reflex " + (o.reflex ? "1" : "0") +  // 2.5.26

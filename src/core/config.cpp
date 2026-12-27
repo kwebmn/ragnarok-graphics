@@ -1302,6 +1302,10 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.fullColour);  // 2.5.18
         } else if (key == "quality.batch_ground") {
             setBool(val, c.batchGround);  // 3.0.19-beta.50
+        } else if (key == "view3d.near_maps_light") {
+            setBool(val, c.nearMapsLight);  // 3.0.27-beta.95
+        } else if (key == "quality.dlss_wait") {
+            setBool(val, c.dlssWait);  // 3.0.27-beta.95
         } else if (key == "quality.super_light") {
             setBool(val, c.superLight);  // 2.5.20
         } else if (key == "quality.sharpen") {

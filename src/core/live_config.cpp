@@ -36,6 +36,7 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     if (file.bridge != running.bridge) u.waiting.push_back("bridge");
     if (file.remix != running.remix) u.waiting.push_back("remix");
     if (file.dlss != running.dlss) u.waiting.push_back("dlss");
+    if (file.dlssWait != running.dlssWait) u.waiting.push_back("dlss_wait");  // 3.0.27-beta.95
     if (file.frameGeneration != running.frameGeneration) u.waiting.push_back("frame_generation");
     if (file.reflex != running.reflex) u.waiting.push_back("reflex");  // 2.5.26: chosen at the renderer's start
     if (file.dpiAware != running.dpiAware) u.waiting.push_back("dpi_aware");  // 3.0.22-beta.6: the window made so
@@ -109,6 +110,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
     if (file.superLight != running.superLight) {  // 2.5.20
         u.applied.push_back(change("super_light", running.superLight ? "1" : "0", file.superLight ? "1" : "0"));
         n.superLight = file.superLight;
+    }
+    if (file.nearMapsLight != running.nearMapsLight) {  // 3.0.27-beta.95
+        u.applied.push_back(change("near_maps_light", flag(running.nearMapsLight), flag(file.nearMapsLight)));
+        n.nearMapsLight = file.nearMapsLight;
     }
     if (file.batterySaver != running.batterySaver) {
         u.applied.push_back(change("battery_saver", flag(running.batterySaver), flag(file.batterySaver)));

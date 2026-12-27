@@ -1,6 +1,7 @@
 #include "core/config.hpp"
 #include "core/effect_groups.hpp"
 #include "core/light_mode.hpp"
+#include "core/live_config.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -40,6 +41,29 @@ TEST(light_super_light_strips_down_to_the_game) {
     e.preset = EffectPreset::Strong;
     const EffectSettings none = light::effectsOf(effect_groups::effective(e, 3), o);
     CHECK(!none.torch && !none.smoothLight && !none.glow && !none.nightWindows);  // the fixes too
+}
+
+// 3.0.27-beta.95 (F175, the owner 27.12: «делай»): the neighbouring maps left out of super-light's 3D view, their
+// switch brings them back in a running game; the other modes keep them
+TEST(light_super_light_without_the_neighbouring_maps) {
+    Config c;
+    const auto near_ = [&c](bool battery) {
+        return light::effectsOf(effect_groups::effective(c.effects, 3), light::overridesOf(c, battery)).nearMaps;
+    };
+    CHECK(near_(false));
+    c.batterySaver = true;
+    CHECK(near_(true));
+    c.superLight = true;
+    CHECK(!near_(false));
+    const light::Overrides without = light::overridesOf(c, false);
+    c.nearMapsLight = true;
+    CHECK(near_(false));
+    CHECK(without != light::overridesOf(c, false));
+    c.effects.nearMaps = false;
+    CHECK(!near_(false));
+    const Config file = parseConfig("[view3d]\nnear_maps_light = 1\n");
+    CHECK(file.nearMapsLight);
+    CHECK(liveUpdate(parseConfig(""), file).next.nearMapsLight);
 }
 
 TEST(light_super_light_starts_no_ai_pictures) {  // 3.0.27-beta.72: with Direct3D 12 too

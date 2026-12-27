@@ -32,6 +32,7 @@ struct Overrides {
     bool noSharpen = false, noAnisotropy = false, noSupersampling = false;  // the last: MSAA, TAA, ui_native's
     bool pacerSleeps = false;
     bool noUpscaler = false;  // 3.0.3-beta.3: no DLSS
+    bool noNearMaps = false;  // 3.0.27-beta.95: super-light without [view3d] near_maps_light
     uint8_t flags = 0;  // Flag
     bool operator==(const Overrides& o) const;
     bool operator!=(const Overrides& o) const { return !(*this == o); }
