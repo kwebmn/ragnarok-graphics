@@ -1,6 +1,7 @@
 // 3.0.27-beta.11 (RO Classic+ idea 19, «плавная камера»; the owner 16.12 «можно сделать все»): [camera] smooth -
 // the turn, the tilt and the zoom glide softer and the same at any frame rate: the game's own ease
 // (a tenth of the way a frame) given its share by the time since its last call. Off by default.
+#include <algorithm>
 #include <cmath>
 
 #include "core/config.hpp"
@@ -56,4 +57,28 @@ TEST(smooth_camera_switch_off_by_default_at_once) {
     const settings::IniSetting* row = settings::findSetting("camera.smooth");
     CHECK(row && row->page == settings::Page::Game && row->control == settings::Control::Check);
     CHECK(!classicLook(on).cameraSmooth);
+}
+
+TEST(smooth_camera_follows_evenly) {
+    // a character walking 0.15 a ms, frames of 20 ms, the game's steps of 16: the camera's way a frame once it keeps up
+    const auto uneven = [](bool even) {
+        double camera = 0, least = 1e9, most = 0;
+        int steps = 0;
+        for (int i = 1; i <= 200; ++i) {
+            const double now = i * 20.0, was = camera;
+            const int n = int(now / 16.0) - steps;
+            steps += n;
+            for (int k = 0; k < std::max(n, 1); ++k)  // the view's call for each step, the second at the same time
+                camera += (now * 0.15 - camera) * (even ? smoothcam::followShare(k ? 0.0 : 20.0) : 0.1f);
+            if (i > 100) least = std::min(least, camera - was), most = std::max(most, camera - was);
+        }
+        return most / least;
+    };
+    CHECK(uneven(false) > 1.6);
+    CHECK(uneven(true) < 1.01);
+    CHECK(std::fabs(smoothcam::followShare(16.0) - 0.1f) < 1e-5f);
+    CHECK(smoothcam::followShare(-1.0) == smoothcam::kGameShare);
+    CHECK(parseConfig("").cameraEven);
+    CHECK(!parseConfig("[camera]\neven = 0\n").cameraEven);
+    CHECK(appliesNow("camera.even"));
 }

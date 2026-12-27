@@ -65,7 +65,6 @@
 #include "win/crisp/crisp.hpp"
 #include "win/dpi.hpp"
 #include "win/effect_hook.hpp"
-#include "win/fine_clock.hpp"
 #include "win/ftol_patch.hpp"
 #include "core/safe_mode.hpp"
 #include "win/hit_hook.hpp"
@@ -595,7 +594,6 @@ bool Context::open(std::string& error) {
     installWindowsDraw();              // 3.0.11-beta.53: the replaced windows hidden before the game draws them
     installLoadPictures();             // 3.0.27-beta.75: a map's loading picture ten times a second at most
     loadingahead::install();           // 3.0.27-beta.78: and it unpacked ahead, while the map before is played
-    fineclockwin::install();           // 3.0.28-beta.3: the game's clock by the millisecond
     installSkillSaves();               // 3.0.27-beta.76: from map to map only the changed skill levels written
     installWindowGuard();              // 3.0.11-beta.194 (R-ZS5B2D): Enter through a freed window's name
     buffcolumn::installBuffIcons();    // 3.0.11-beta.35: the game's status icons hidden for the buffs' column
@@ -1296,8 +1294,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     keepCameraFree(ui.cameraIndoor);  // 3.0.4-beta.5: building maps' camera as outdoors
     limitZoom(ui.cameraZoomLimit);     // 3.0.4-beta.17: no further out than the character is drawn
     tiltCamera(ui.cameraTilt);  // 3.0.13-beta.5: [camera] tilt
-    fineclockwin::set(config.fineClock);  // 3.0.28-beta.3
-    smoothcamwin::set(ui.cameraSmooth);  // 3.0.27-beta.11 (RO Classic+ idea 19): the camera's glide
+    // 3.0.28-beta.5: and its following even
+    smoothcamwin::set(ui.cameraSmooth, config.cameraEven);  // 3.0.27-beta.11 (RO Classic+ idea 19): the camera's glide
     quickTeleport(ui.quickTeleport);  // 3.0.13-beta.7: [interface] quick_teleport
     if (effects().crowdEffects) {  // 3.0.13-beta.20: whose skill effects stay whole
         friends_ = partywin::hereIds();
@@ -2067,15 +2065,6 @@ void Context::present(const Rect& source, bool waitForVblank) {
     if (held) {
         shown = renderer->d3d11();
         o.hold = true;
-    }
-    if (loadingNow || !texelsTill_) texelsTill_ = GetTickCount64() + 5000;
-    if (config.aiNow.quick && shown && !held && GetTickCount64() < texelsTill_) {  // 3.0.28-beta.4
-        const int sent = dx7::sendWrittenTexels(loadingNow ? size_t(48) << 20 : size_t(8) << 20);
-        (loadingNow ? texelsLoading_ : texelsAfter_) += sent;
-    } else if (texelsLoading_ + texelsAfter_ > 0 && !loadingNow && GetTickCount64() >= texelsTill_) {
-        LOG_INFO("map %s: its textures sent before they were drawn - %d with the loading pictures, %d after",
-                 map_.c_str(), texelsLoading_, texelsAfter_);
-        texelsLoading_ = texelsAfter_ = 0;
     }
     const double rendererFrom = nowMs();  // 3.0.18-beta.161: the renderer's present apart from our own work
     g_parts.mark("before the renderer's present", rendererFrom);  // 3.0.18-beta.169

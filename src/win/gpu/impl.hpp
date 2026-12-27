@@ -1070,8 +1070,6 @@ struct Renderer::Impl {
     double putMost = 0.0;
     void takePutTime();
     bool idleWork() const;  // a new map's world waits to go up, the map not seen yet
-    bool worldWaits() const;  // 3.0.28-beta.3: the world itself; idleWork the pack's pictures too
-    int idleWorld();
     int idle();  // a little of it, the renderer's loop without a message: ms to wait for one before the next of it
     LONGLONG reflexTicks = 0;  // 2.5.26: Reflex's sleep after the present (Upscaler::afterPresent)
     // 3.0.19-beta.22 (R-8HBYXU «всеравно тормозит»: the drawing 11.8 ms a frame in the 3D view, no parts known): the

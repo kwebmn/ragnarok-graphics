@@ -146,14 +146,6 @@ bool sendTexelsOf(const void* surface) {
     return waited;
 }
 
-int sendWrittenTexels(size_t most) {
-    try {
-        return Surface7::sendWritten(win::Context::get().record, most);
-    } catch (...) {  // no memory for them now: with their draws
-        return 0;
-    }
-}
-
 void Device7::flushLive() {
     if (g_live && g_live->batch_.quads) g_live->flushBatch();
 }

@@ -10,6 +10,11 @@ float share(double dtMs, double tauMs) {
     return float(std::clamp(1.0 - std::exp(-dtMs / tauMs), 0.0, 1.0));
 }
 
+float followShare(double dtMs) {
+    static const double tau = -kStepMs / std::log(1.0 - double(kGameShare));
+    return share(dtMs, tau);
+}
+
 std::array<uint8_t, 6> fmulAt(uint32_t address) {
     return {0xD8, 0x0D, uint8_t(address), uint8_t(address >> 8), uint8_t(address >> 16), uint8_t(address >> 24)};
 }

@@ -14,7 +14,6 @@
 #include "core/guild_tabs.hpp"
 #include "core/merc_packet.hpp"
 #include "core/minimap_proto.hpp"
-#include "win/fine_clock.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/guild_card.hpp"
@@ -67,6 +66,7 @@ constexpr int kTcpMaxRt = 5;
 using IoctlFn = int(WSAAPI*)(SOCKET, DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD, LPWSAOVERLAPPED,
                              LPWSAOVERLAPPED_COMPLETION_ROUTINE);
 using LastErrorFn = int(WSAAPI*)();
+using TimeFn = DWORD(WINAPI*)();
 
 struct State {
     netwatch::Watch watch;
@@ -83,6 +83,7 @@ struct State {
     SOCKET acksOf = INVALID_SOCKET;
     UCHAR acksSet = 0;
     LastErrorFn lastError = nullptr;
+    TimeFn time = nullptr;
     // 3.0.27-beta.9 (#289, [connection] patient_link): TCP_MAXRT wanted; the socket it was looked at on, whether ours
     // is on it now, the socket's own as read before the first set (put back when turned off)
     bool patientLink = true;
@@ -252,14 +253,22 @@ void load(State& s) {
 }
 
 // 3.0.11-beta.128: the game's own clock (its winmm, loaded already; GetTickCount near enough without it)
-DWORD gameTime() { return fineclockwin::now(); }  // 3.0.28-beta.3: as the game reads it
+DWORD gameTime(State& s) {
+    if (!s.time) {
+        const HMODULE winmm = GetModuleHandleA("winmm.dll");
+        s.time = winmm ? reinterpret_cast<TimeFn>(reinterpret_cast<void*>(GetProcAddress(winmm, "timeGetTime")))
+                       : &GetTickCount;
+        if (!s.time) s.time = &GetTickCount;
+    }
+    return s.time();
+}
 
 // A server-ticked packet's lateness against the game's server clock (ms; < 0 its clock behind - set by it)
-int lateness(const uint8_t* data, size_t tickAt) {
+int lateness(State& s, const uint8_t* data, size_t tickAt) {
     uint32_t tick = 0;
     std::memcpy(&tick, data + tickAt, 4);
     const uint32_t offset = read32(kClockOffset);
-    return int(int32_t(gameTime() - offset - tick));
+    return int(int32_t(gameTime(s) - offset - tick));
 }
 
 // 3.0.27-beta.9 (#289, RO Classic+'s tcpmaxrt.c; [connection] patient_link): the server's silence waited up to
@@ -337,7 +346,7 @@ void packet(void* connection, uint16_t id, const uint8_t* data) {
         netsmoothwin::gone(unit);
     }
     if ((id == kMove || id == kOwnMove || id == kAct) && data) {  // 3.0.11-beta.128: held by a lost packet?
-        const int late = lateness(data, id == kMove ? 12 : id == kOwnMove ? 2 : 10);
+        const int late = lateness(s, data, id == kMove ? 12 : id == kOwnMove ? 2 : 10);
         const int way = netwatch::onTheWay(late, uint32_t(std::min<ULONGLONG>(s.readGap, 60000)));  // .131
         if (way > 0 && late < 60000 && !netwatch::inBacklog(now, s.longGapAt)) s.watch.late(way, now);  // .134
     }
@@ -439,7 +448,7 @@ netwatch::Level level() { return state().watch.level(GetTickCount64()); }
 
 int rttMs() { return state().watch.rttMs(); }
 
-uint32_t serverNow() { return gameTime() - read32(kClockOffset); }
+uint32_t serverNow() { return gameTime(state()) - read32(kClockOffset); }
 
 uint64_t lastLossMs() { return state().watch.lastLossMs(); }
 

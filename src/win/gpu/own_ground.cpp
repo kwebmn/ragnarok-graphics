@@ -19,7 +19,6 @@
 #include "core/trees.hpp"
 #include "core/view3d.hpp"
 #include "core/water.hpp"
-#include "win/gpu/ai_textures.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 
@@ -415,16 +414,6 @@ void Renderer::Impl::takePutTime() {
 // 3.0.27-beta.70 (F173): while a map loads the renderer mostly waits for the game's next message - the new world goes
 // up meanwhile. 3.0.27-beta.71 (F176): taken from its reader here too, the moment it is read
 bool Renderer::Impl::idleWork() const {
-    const bool loading = !mapPictures && !mapName.empty() && !lost;
-    return worldWaits() || (loading && ai && ai->coming());  // 3.0.28-beta.3: and the texture pack's pictures
-}
-
-int Renderer::Impl::idle() {
-    const int wait = idleWorld();
-    return ai && !mapPictures && !mapName.empty() && ai->pause() ? 0 : wait;
-}
-
-bool Renderer::Impl::worldWaits() const {
     const OwnGround* g = mapWorld.ownGround();
     putup::Pause p;
     p.loading = !mapPictures && !mapName.empty() && !lost;
@@ -435,10 +424,10 @@ bool Renderer::Impl::worldWaits() const {
     return putup::uses(p);
 }
 
-int Renderer::Impl::idleWorld() {
+int Renderer::Impl::idle() {
     // nothing could go up now: still read, the list full of the game's own, the looks' thread behind
     constexpr int kLater = 5;
-    if (!worldWaits()) return kLater;
+    if (!idleWork()) return kLater;
     mapWorld.poll();
     const OwnGround* g = mapWorld.ownGround();
     if (!g || !ownSet(*g)) return kLater;
