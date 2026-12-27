@@ -10,6 +10,7 @@
 #include "core/game_camera.hpp"
 #include "core/next_step.hpp"
 #include "core/quest_log.hpp"
+#include "core/quest_towns.hpp"
 #include "core/reference_index.hpp"
 #include "core/ui_style.hpp"
 #include "core/window_stack.hpp"
@@ -38,6 +39,7 @@ using settings::Text;
 using uapad::gamewindow::Blocker;
 
 constexpr ULONGLONG kLookMs = 250;    // how often the character is looked at while it is led
+constexpr size_t kFindFrom = 8;       // more quests than fit at once: the search over them
 constexpr ULONGLONG kIndexMs = 8000;  // the reference's texts not read by then: the quests by the names there are
 
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
@@ -46,10 +48,13 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-class-on="i == tab" data-event-click="qw_tab(i)">{{t}}</span></div>
 <div class="x ctl" data-event-click="qw_close()"><span class="cxa"></span><span class="cxb"></span></div>
 <div class="empty" data-if="empty != ''">{{empty}}</div>
-<div class="cols" data-if="empty == ''"><div class="qlist"><div class="quest ctl" data-for="q, i : quests"
-  data-class-on="i == at" data-event-click="qw_pick(i)"><div class="name">{{q.name}}</div><div class="step"
-  data-if="q.step != ''">{{q.step}}</div><div class="bar" data-if="q.step != ''"><div class="fill"
-  data-style-width="q.percent + '%'"></div></div></div></div>
+<div class="cols" data-if="empty == ''"><div class="qleft"><div class="qfind" data-if="finds"><input class="ctl"
+  type="text" data-value="query"/><span class="ph" data-if="query == ''">{{hint}}</span></div>
+<div class="none" data-if="none != ''">{{none}}</div>
+<div class="qlist"><div class="quest ctl" data-for="q, i : quests" data-class-town="q.town" data-class-open="q.open"
+  data-class-on="i == at" data-event-click="qw_pick(i)"><div class="name">{{q.name}}</div><div class="n"
+  data-if="q.town">{{q.count}}</div><div class="step" data-if="q.step != ''">{{q.step}}</div><div class="bar"
+  data-if="q.step != ''"><div class="fill" data-style-width="q.percent + '%'"></div></div></div></div></div>
 <div class="side"><div class="over">{{over}}</div><div class="big">{{heading}}</div>
 <div class="words"><div class="d" data-if="body != ''">{{body}}</div>
 <div class="note" data-if="note != ''">{{note}}</div>
@@ -62,8 +67,12 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 
 struct QuestView {
     Rml::String name, step;
-    int percent = 0;
-    bool operator==(const QuestView& o) const { return name == o.name && step == o.step && percent == o.percent; }
+    int percent = 0, count = 0;
+    bool town = false, open = false;  // 3.0.27-beta.93: a town's row
+    bool operator==(const QuestView& o) const {
+        return name == o.name && step == o.step && percent == o.percent && count == o.count && town == o.town &&
+               open == o.open;
+    }
 };
 
 struct State {
@@ -71,7 +80,11 @@ struct State {
     bool tabChosen = false;  // by the player since it was opened: else the first that has quests
     ULONGLONG openedAt = 0;
     std::vector<ql::Entry> all;
-    std::vector<int> list;  // the tab's, places in `all`
+    std::vector<ql::Row> list;  // the tab's rows (3.0.27-beta.93: «Не начато» by towns)
+    int sel = -1;               // the chosen quest, a place in `all`
+    std::vector<int> towns;     // the towns unfolded
+    int here = -1;              // the character's town as the window was opened
+    Rml::String found;          // the words `list` was made for
     int generation = -1;
     const void* index = nullptr;
     settings::Lang lang = settings::Lang::Uk;
@@ -87,6 +100,8 @@ struct State {
     uilive::Window live;
     WindowShadow shadow;
     int tab = 0, at = 0;
+    Rml::String query, hint, none;
+    bool finds = false;
     Rml::String title, empty, over, heading, body, note, npc, place, wayWords, more, lag, ground = "#0f131bf2";
     std::vector<Rml::String> tabs;
     std::vector<QuestView> quests;
@@ -99,26 +114,57 @@ State& state() {
 }
 
 const ql::Entry* chosen(const State& s) {
-    return s.at >= 0 && size_t(s.at) < s.list.size() ? &s.all[size_t(s.list[size_t(s.at)])] : nullptr;
+    return s.sel >= 0 && size_t(s.sel) < s.all.size() ? &s.all[size_t(s.sel)] : nullptr;
 }
 
 void listOf(State& s) {
-    s.list = ql::of(s.all, ql::Tab(s.tab));
-    s.at = 0;
+    const ql::View view{ql::Tab(s.tab), s.query, s.towns, s.here};
+    s.found = s.query;
+    s.list = ql::rows(s.all, view, s.lang);
+    // the one chosen before; else the first in sight, else (every town folded, nothing found) the tab's first
+    const std::vector<int> all = ql::of(s.all, ql::Tab(s.tab));
+    int before = -1, first = -1;
+    for (const int i : all)
+        if (s.all[size_t(i)].slug == s.slug[s.tab]) before = i;
+    bool seen = false;
+    for (const ql::Row& r : s.list) {
+        if (r.entry >= 0 && first < 0) first = r.entry;
+        seen = seen || (r.entry >= 0 && r.entry == before);
+    }
+    const bool searching = !s.query.empty();
+    s.sel = before >= 0 && (seen || !searching || first < 0) ? before
+            : first >= 0 ? first : all.empty() ? -1 : all.front();
+    s.at = -1;
     for (size_t i = 0; i < s.list.size(); ++i)
-        if (s.all[size_t(s.list[i])].slug == s.slug[s.tab]) s.at = int(i);
+        if (s.sel >= 0 && s.list[i].entry == s.sel) s.at = int(i);
+}
+
+void clearSearch(State& s) {
+    if (s.query.empty()) return;
+    s.query.clear();
+    s.live.doc.dirty("query");
 }
 
 void pickTab(State& s, int tab) {
     s.tab = std::clamp(tab, 0, ql::kTabs - 1);
     s.tabChosen = true;
+    clearSearch(s);
     listOf(s);
 }
 
 void pickQuest(State& s, int i) {
     if (i < 0 || size_t(i) >= s.list.size()) return;
-    s.at = i;
-    s.slug[s.tab] = s.all[size_t(s.list[size_t(i)])].slug;
+    const ql::Row row = s.list[size_t(i)];
+    if (row.entry < 0) {  // a town: folded or unfolded; found by the search it stays open
+        if (!s.query.empty()) return;
+        const auto it = std::find(s.towns.begin(), s.towns.end(), row.town);
+        if (it != s.towns.end()) s.towns.erase(it);
+        else s.towns.push_back(row.town);
+        listOf(s);
+        return;
+    }
+    s.at = i, s.sel = row.entry;
+    s.slug[s.tab] = s.all[size_t(row.entry)].slug;
 }
 
 bool leads(const State& s, const ql::Entry& e) { return s.way.on() && s.ledSlug == e.slug; }
@@ -186,6 +232,9 @@ bool make(State& s) {
             q.RegisterMember("name", &QuestView::name);
             q.RegisterMember("step", &QuestView::step);
             q.RegisterMember("percent", &QuestView::percent);
+            q.RegisterMember("count", &QuestView::count);
+            q.RegisterMember("town", &QuestView::town);
+            q.RegisterMember("open", &QuestView::open);
         }
         m.RegisterArray<std::vector<Rml::String>>();
         m.RegisterArray<std::vector<QuestView>>();
@@ -194,6 +243,10 @@ bool make(State& s) {
         m.Bind("tab", &s.tab);
         m.Bind("quests", &s.quests);
         m.Bind("at", &s.at);
+        m.Bind("query", &s.query);
+        m.Bind("hint", &s.hint);
+        m.Bind("none", &s.none);
+        m.Bind("finds", &s.finds);
         m.Bind("empty", &s.empty);
         m.Bind("over", &s.over);
         m.Bind("heading", &s.heading);
@@ -225,15 +278,25 @@ void read(State& s) {
     const settings::Lang l = language();
     if (!states || (!ix && GetTickCount64() - s.openedAt < kIndexMs)) {
         s.made = false;
-        s.all.clear(), s.list.clear();
+        s.all.clear(), s.list.clear(), s.sel = -1;
         return;
     }
-    if (s.made && s.generation == questprogresswin::generation() && s.index == ix.get() && s.lang == l) return;
+    if (s.made && s.generation == questprogresswin::generation() && s.index == ix.get() && s.lang == l) {
+        if (s.found != s.query) listOf(s);  // a letter typed
+        return;
+    }
+    const bool opened = !s.made;
     static const std::vector<refquests::Quest> kNone;
     s.all = ql::entries(*states, ix ? ix->quests : kNone, l);
     s.generation = questprogresswin::generation(), s.index = ix.get(), s.lang = l;
     s.made = true;
     if (!s.tabChosen) s.tab = int(ql::of(s.all, ql::Tab::Now).empty() ? ql::Tab::New : ql::Tab::Now);
+    if (opened) {  // the character's own town unfolded, the first one where nothing begins
+        s.here = ql::townOf(readGameMap());
+        s.towns.clear();
+        const std::vector<ql::Row> fresh = ql::rows(s.all, {ql::Tab::New, "", {}, s.here}, l);
+        if (!fresh.empty()) s.towns.push_back(fresh.front().town);
+    }
     listOf(s);
 }
 
@@ -268,9 +331,14 @@ void fill(State& s) {
     s.live.doc.dirty("tab");
     s.live.doc.dirty("at");
     std::vector<QuestView> quests;
-    for (const int i : s.list) {
-        const ql::Entry& e = s.all[size_t(i)];
+    for (const ql::Row& r : s.list) {
         QuestView q;
+        if (r.entry < 0) {
+            q.name = r.name, q.count = r.count, q.town = true, q.open = r.open;
+            quests.push_back(std::move(q));
+            continue;
+        }
+        const ql::Entry& e = s.all[size_t(r.entry)];
         q.name = e.title;
         if (e.tab == ql::Tab::Now)
             q.step = settings::fmt(say(Text::QuestsStep), {std::to_string(e.step), std::to_string(e.steps)});
@@ -278,6 +346,10 @@ void fill(State& s) {
         quests.push_back(std::move(q));
     }
     if (!(quests == s.quests)) s.quests = std::move(quests), s.live.doc.dirty("quests");
+    const bool finds = !s.query.empty() || ql::of(s.all, ql::Tab(s.tab)).size() > kFindFrom;
+    if (finds != s.finds) s.finds = finds, s.live.doc.dirty("finds");
+    put(s.hint, "hint", say(Text::QuestsFind));
+    put(s.none, "none", s.list.empty() && finds ? std::string(say(Text::QuestsFindNone)) : std::string());
     const ql::Entry* e = chosen(s);
     put(s.empty, "empty", e ? std::string() : say(whyEmpty(s)));
     if (!e) return;
@@ -304,6 +376,7 @@ void toggle(const char* why) {
     if (s.open) return closeIt(s, why);
     s.open = true;
     s.tabChosen = s.made = false;
+    clearSearch(s);
     s.openedAt = GetTickCount64();
     LOG_INFO("quests: «Квесты» opened (%s)", why);
 }

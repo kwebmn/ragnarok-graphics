@@ -38,4 +38,21 @@ std::vector<Entry> entries(const std::vector<questprogress::State>& states,
                            const std::vector<refquests::Quest>& quests, settings::Lang l);
 std::vector<int> of(const std::vector<Entry>& all, Tab tab);  // the places of a tab's in `all`
 
+// 3.0.27-beta.93 (the owner 27.12: «давай» - a search and groups by towns): the rows of a tab's list. «Не начато» goes
+// by the towns the quests begin in, the character's own first, then by name; a town folded shows its name and how many.
+// The words sought (any case; a quest's name, its slug, its NPC, its town) open the towns and leave what has them.
+struct Row {
+    int entry = -1;  // its place in `all`; -1: a town's
+    int town = -1, count = 0;
+    bool open = false;
+    std::string name;
+};
+struct View {
+    Tab tab = Tab::New;
+    std::string find;
+    std::vector<int> open;  // the towns unfolded
+    int here = -1;          // the character's town
+};
+std::vector<Row> rows(const std::vector<Entry>& all, const View& view, settings::Lang l);
+
 }  // namespace uagfx::questlog

@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/quest_log.hpp"
+#include "core/quest_towns.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -125,4 +126,71 @@ TEST(quest_log_the_old_answer) {
     const std::vector<questlog::Entry> e = questlog::entries(s, cards(), Lang::Ru);
     CHECK(e.size() == 1 && e[0].card == "wings" && e[0].heading == "Дальше" && e[0].way);
     CHECK(questlog::entries(s, {}, Lang::Ru)[0].title == "wings");  // no reference read yet
+}
+
+// 3.0.27-beta.93: «Не начато» by towns, the search
+TEST(quest_log_a_maps_town) {
+    using questlog::townName;
+    using questlog::townOf;
+    const auto town = [](const char* map) { return std::string(townName(townOf(map), Lang::En)); };
+    CHECK_EQ(town("prontera"), std::string("Prontera"));
+    CHECK_EQ(town("prt_in"), std::string("Prontera"));
+    CHECK_EQ(town("moc_ruins"), std::string("Morocc"));
+    CHECK_EQ(town("moc_para01"), std::string("Eden Group"));
+    CHECK_EQ(town("malaya"), std::string("Port Malaya"));
+    CHECK_EQ(town("mal_in02"), std::string("Malangdo"));
+    CHECK_EQ(town("man_in01"), std::string("New World"));
+    CHECK_EQ(town("mjolnir_09"), std::string("Other places"));
+    CHECK_EQ(town(""), std::string("Other places"));
+}
+
+namespace {
+std::vector<questlog::Entry> fresh() {
+    std::vector<questlog::Entry> out;
+    const char* const k[][4] = {{"wings", "Крылья", "Old dreamer", "prt_in"}, {"lycan", "Ликан", "Sherlock", "umbala"},
+                                {"thief", "Профессия Thief", "Guide", "moc_prydb1"},
+                                {"book", "Книга", "Boy", "prontera"},
+                                {"sword", "Меч", "Kelve", "mjolnir_09"}};
+    for (const auto& q : k) {
+        questlog::Entry e;
+        e.slug = q[0], e.title = q[1], e.npc = q[2], e.map = q[3];
+        out.push_back(e);
+    }
+    out[1].tab = Tab::Done;
+    questlog::Entry e = out[1];
+    e.tab = Tab::New, e.slug = "utan";
+    out.push_back(e);
+    return out;
+}
+std::string told(const std::vector<questlog::Row>& rows) {
+    std::string s;
+    for (const questlog::Row& r : rows)
+        s += r.entry < 0 ? "[" + r.name + (r.open ? " -" : " +") + std::to_string(r.count) + "]" : r.name + ";";
+    return s;
+}
+}  // namespace
+
+TEST(quest_log_the_new_ones_by_towns) {
+    questlog::View v;
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)),
+             std::string("[Моррок +1][Пронтера +2][Умбала +1][Другие места +1]"));
+    v.here = questlog::townOf("um_in"), v.open = {questlog::townOf("prontera")};
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)),
+             std::string("[Умбала +1][Моррок +1][Пронтера -2]Крылья;Книга;[Другие места +1]"));
+    v.tab = Tab::Done;  // the others as they were
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)), std::string("Ликан;"));
+}
+
+TEST(quest_log_the_search) {
+    questlog::View v;
+    v.find = " кРЫ ";
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)), std::string("[Пронтера -1]Крылья;"));
+    v.find = "sherl";  // the NPC
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)), std::string("[Умбала -1]Ликан;"));
+    v.find = "пронт";  // the town
+    CHECK_EQ(told(questlog::rows(fresh(), v, Lang::Ru)), std::string("[Пронтера -2]Крылья;Книга;"));
+    v.find = "zzz";
+    CHECK(questlog::rows(fresh(), v, Lang::Ru).empty());
+    v.find = "   ";
+    CHECK_EQ(questlog::rows(fresh(), v, Lang::Ru).size(), size_t(4));
 }

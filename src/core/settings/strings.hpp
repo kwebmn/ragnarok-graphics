@@ -1331,6 +1331,7 @@ enum class Text : uint16_t {
     QuestsDone, QuestsStep, QuestsBegin, QuestsAgain, QuestsAfter, QuestsStuck, QuestsDoneText, QuestsWay,
     QuestsWayOff, QuestsMore, QuestsNoneNow, QuestsNoneNew, QuestsNoneDone, QuestsSignIn, QuestsNotYours,
     QuestsAsking, QuestsFailed, QuestsLag,
+    QuestsFind, QuestsFindNone,  // 3.0.27-beta.93
     Count
 };
 

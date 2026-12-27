@@ -27,13 +27,16 @@ std::string markup() {
 
 struct Quest {
     Rml::String name, step;
-    int percent = 0;
+    int percent = 0, count = 0;
+    bool town = false, open = false;
 };
 
 struct Model {
     Rml::String title, empty, over, heading, body, note, npc, place, way, more, lag, ground = "#0f131bf2";
     std::vector<Rml::String> tabs;
     std::vector<Quest> quests;
+    Rml::String query, hint, none;
+    bool finds = false;
     int tab = 0, at = 0;
 };
 
@@ -43,6 +46,9 @@ Rml::ElementDocument* load(Model& s, std::string& error) {
             q.RegisterMember("name", &Quest::name);
             q.RegisterMember("step", &Quest::step);
             q.RegisterMember("percent", &Quest::percent);
+            q.RegisterMember("count", &Quest::count);
+            q.RegisterMember("town", &Quest::town);
+            q.RegisterMember("open", &Quest::open);
         }
         m.RegisterArray<std::vector<Rml::String>>();
         m.RegisterArray<std::vector<Quest>>();
@@ -51,6 +57,10 @@ Rml::ElementDocument* load(Model& s, std::string& error) {
         m.Bind("tab", &s.tab);
         m.Bind("quests", &s.quests);
         m.Bind("at", &s.at);
+        m.Bind("query", &s.query);
+        m.Bind("hint", &s.hint);
+        m.Bind("none", &s.none);
+        m.Bind("finds", &s.finds);
         m.Bind("empty", &s.empty);
         m.Bind("over", &s.over);
         m.Bind("heading", &s.heading);
@@ -136,4 +146,55 @@ TEST(quests_window_says_why_it_is_empty) {
             CHECK(uikit::shownOf(*d, ".btn").empty() && uikit::shownOf(*d, ".quest").empty());
             rmlhost::close(d);
         }
+}
+
+// 3.0.27-beta.93: «Не начато» by towns and the search over them
+TEST(quests_window_towns_and_the_search) {
+    for (const Lang l : {Lang::En, Lang::Uk, Lang::Ru}) {
+        rmlhost::context(1280, 720);
+        Model s;
+        s.title = settings::tr(l, Text::CharOwnQuests);
+        s.finds = true;
+        s.hint = settings::tr(l, Text::QuestsFind);
+        for (int i = 0; i < 30; ++i) {
+            Quest town;
+            town.name = "Безымянный остров", town.count = 12, town.town = true, town.open = i == 0;
+            s.quests.push_back(town);
+            Quest q;
+            q.name = "Книга заклинаний волшебника";
+            if (i == 0) s.quests.push_back(q);
+        }
+        s.at = 1;
+        s.heading = "Книга", s.more = "Подробнее";
+        std::string error;
+        Rml::ElementDocument* d = load(s, error);
+        CHECK_EQ(error, std::string());
+        if (!d) return;
+        rmlhost::update();
+        Rml::Element* input = d->QuerySelector(".qfind input");
+        Rml::Element* hint = d->QuerySelector(".qfind .ph");
+        Rml::Element* list = d->QuerySelector(".qlist");
+        Rml::Element* cols = d->QuerySelector(".cols");
+        CHECK(input && hint && list && cols);
+        if (!input || !hint || !list || !cols) return;
+        CHECK(inside(*d, *input));
+        CHECK(sizeOf(*hint).y <= 31 && sizeOf(*hint).x < sizeOf(*input).x);
+        CHECK(list->GetScrollHeight() > list->GetClientHeight() + 1);
+        const auto top = [](Rml::Element* e) { return e->GetAbsoluteOffset(Rml::BoxArea::Border).y; };
+        CHECK(top(list) >= top(input) + sizeOf(*input).y);
+        CHECK(top(list) + sizeOf(*list).y <= top(cols) + sizeOf(*cols).y + 0.5f);
+        const auto rows = uikit::shownOf(*d, ".quest");
+        CHECK_EQ(int(rows.size()), 31);
+        if (rows.size() == 31) {
+            CHECK(sizeOf(*rows[0]).y < 30);  // a town: one line, its count beside the name
+            CHECK(rows[0]->IsClassSet("open") && !rows[2]->IsClassSet("open") && !rows[1]->IsClassSet("town"));
+        }
+        CHECK_EQ(int(uikit::shownOf(*d, ".n").size()), 30);
+        input->Focus();
+        d->GetContext()->ProcessTextInput("кни");
+        rmlhost::update();
+        CHECK_EQ(s.query, Rml::String("кни"));
+        CHECK(uikit::shownOf(*d, ".ph").empty());
+        rmlhost::close(d);
+    }
 }

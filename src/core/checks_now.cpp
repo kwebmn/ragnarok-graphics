@@ -8,6 +8,20 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.93 (the owner 27.12): two hundred quests by towns, the search
+        {"quests_27b93", "3.0.27-beta.93", "interface.quests",
+         {"«Quests»: the not started ones by towns, a search",
+          "«Квести»: нерозпочаті за містами, пошук",
+          "«Квесты»: неначатые по городам, поиск"},
+         {"Press Ctrl+U and open «Not started»: the quests stand by towns, yours first; a click on a town unfolds it. "
+          "Type a part of a quest's name, a town or an NPC over the list. A problem - when a quest stands under the "
+          "wrong town, or the letters go to the game's chat.",
+          "Натисніть Ctrl+U і відкрийте «Не розпочато»: квести стоять за містами, ваше — перше; клацніть місто, щоб "
+          "розгорнути. Над списком введіть частину назви квесту, міста або імені NPC. Проблема — коли квест стоїть "
+          "не під своїм містом або літери йдуть у чат гри.",
+          "Нажмите Ctrl+U и откройте «Не начато»: квесты стоят по городам, ваш — первый; щёлкните город, чтобы "
+          "развернуть. Над списком введите часть названия квеста, города или имени NPC. Проблема — когда квест "
+          "стоит не под своим городом или буквы уходят в чат игры."}},
         // 3.0.27-beta.92 (the owner 27.12, R-ANHT38): «Квесты»
         {"quests_27b92", "3.0.27-beta.92", "interface.quests",
          {"The «Quests» window",
