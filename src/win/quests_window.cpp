@@ -82,6 +82,7 @@ struct State {
     std::vector<ql::Entry> all;
     std::vector<ql::Row> list;  // the tab's rows (3.0.27-beta.93: «Не начато» by towns)
     int sel = -1;               // the chosen quest, a place in `all`
+    std::string last;           // the slug of the one shown last
     std::vector<int> towns;     // the towns unfolded
     int here = -1;              // the character's town as the window was opened
     Rml::String found;          // the words `list` was made for
@@ -121,11 +122,13 @@ void listOf(State& s) {
     const ql::View view{ql::Tab(s.tab), s.query, s.towns, s.here};
     s.found = s.query;
     s.list = ql::rows(s.all, view, s.lang);
-    // the one chosen before; else the first in sight, else (every town folded, nothing found) the tab's first
+    // the one chosen before; else the first in sight; else (every town folded, nothing found) the one shown last
     const std::vector<int> all = ql::of(s.all, ql::Tab(s.tab));
-    int before = -1, first = -1;
-    for (const int i : all)
+    int before = -1, first = -1, last = -1;
+    for (const int i : all) {
         if (s.all[size_t(i)].slug == s.slug[s.tab]) before = i;
+        if (s.all[size_t(i)].slug == s.last) last = i;
+    }
     bool seen = false;
     for (const ql::Row& r : s.list) {
         if (r.entry >= 0 && first < 0) first = r.entry;
@@ -133,7 +136,8 @@ void listOf(State& s) {
     }
     const bool searching = !s.query.empty();
     s.sel = before >= 0 && (seen || !searching || first < 0) ? before
-            : first >= 0 ? first : all.empty() ? -1 : all.front();
+            : first >= 0 ? first : last >= 0 ? last : all.empty() ? -1 : all.front();
+    if (s.sel >= 0) s.last = s.all[size_t(s.sel)].slug;
     s.at = -1;
     for (size_t i = 0; i < s.list.size(); ++i)
         if (s.sel >= 0 && s.list[i].entry == s.sel) s.at = int(i);
@@ -164,7 +168,7 @@ void pickQuest(State& s, int i) {
         return;
     }
     s.at = i, s.sel = row.entry;
-    s.slug[s.tab] = s.all[size_t(row.entry)].slug;
+    s.slug[s.tab] = s.last = s.all[size_t(row.entry)].slug;
 }
 
 bool leads(const State& s, const ql::Entry& e) { return s.way.on() && s.ledSlug == e.slug; }

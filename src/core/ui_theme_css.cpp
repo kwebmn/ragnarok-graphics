@@ -752,7 +752,9 @@ ua-log { display: block; overflow-y: auto; }
              border-radius: 8dp; border: 1dp #ffffff1a; background-color: #00000066; }
 .qw .qfind input { display: block; width: 100%; height: 30dp; padding: 0 10dp; line-height: 30dp; font-size: 13dp;
                    color: #eef2f8; box-sizing: border-box; }
-.qw .qfind .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp; font-size: 13dp; color: #9aa3b5; }
+/* 3.0.27-beta.94: a hint over a field takes no press - it is the field's */
+.qw .qfind .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp;
+    pointer-events: none; font-size: 13dp; color: #9aa3b5; }
 .qw .none { display: block; flex: none; padding: 14dp 14dp 0 14dp; font-size: 13dp; line-height: 18dp; color: #9aa3b5; }
 .qw .qlist { display: block; box-sizing: border-box; flex: 1; padding: 10dp 10dp 3dp 10dp; overflow-y: auto; }
 .qw .quest { display: block; margin-bottom: 7dp; padding: 8dp 11dp; border-radius: 7dp; border: 1dp #ffffff17;
@@ -844,7 +846,8 @@ ua-log { display: block; overflow-y: auto; }
 .socw .addf { display: flex; align-items: center; margin-top: 4dp; }
 .socw .fld { display: block; position: relative; flex: 1; margin-right: 8dp; }
 .socw .fld input { display: block; }  /* 3.0.27-beta.84: a line's letters' tails under it raised it over its button */
-.socw .fld .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp; font-size: 12dp; color: #9aa3b5; }
+.socw .fld .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp;
+    pointer-events: none; font-size: 12dp; color: #9aa3b5; }
 .socw .addf .btn { margin: 0; }
 .socw .sfoot { display: block; margin-top: 8dp; font-size: 10.5dp; color: #9aa3b5; }
 .pkw { width: 400dp; }
@@ -945,7 +948,8 @@ ua-log { display: block; overflow-y: auto; }
     border: 1dp #ffffff1a; background-color: #00000066; }
 .sw .srch input { display: block; width: 100%; height: 30dp; padding: 0 10dp; line-height: 30dp; font-size: 13dp;
     color: #eef2f8; box-sizing: border-box; }
-.sw .srch .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp; font-size: 13dp; color: #9aa3b5; }
+.sw .srch .ph { position: absolute; left: 10dp; top: 0; line-height: 30dp;
+    pointer-events: none; font-size: 13dp; color: #9aa3b5; }
 .sw .sbody { display: flex; flex-direction: row; height: 440dp; margin-top: 8dp; border-top: 1dp #ffffff1a; }
 .sw .snav { display: block; width: 190dp; flex: none; padding: 6dp; overflow-y: auto; border-right: 1dp #ffffff1a; }
 .sw .sn { display: flex; flex-direction: row; justify-content: space-between; padding: 7dp 9dp; border-radius: 7dp;
@@ -2270,7 +2274,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
     border-radius: 9dp; border: 1dp #ffffff1a; background-color: #00000059; }
 .rfw .rsrch input { display: block; width: 100%; height: 32dp; padding: 0 64dp 0 12dp; line-height: 32dp;
     font-size: 13dp; color: #eceff5; box-sizing: border-box; }
-.rfw .rsrch .ph { position: absolute; left: 12dp; top: 0; line-height: 32dp; font-size: 13dp; color: #9aa3b5; }
+.rfw .rsrch .ph { position: absolute; left: 12dp; top: 0; line-height: 32dp;
+    pointer-events: none; font-size: 13dp; color: #9aa3b5; }
 .rfw .rsrch .kbd { position: absolute; right: 8dp; top: 7dp; height: 16dp; line-height: 16dp; padding: 0 5dp;
     font-size: 10.5dp; color: #9aa3b5; border: 1dp #ffffff29; border-radius: 4dp; }
 .rfw .rst, .rfw .rx { display: block; flex: none; width: 30dp; height: 30dp; line-height: 30dp; margin-left: 8dp;
