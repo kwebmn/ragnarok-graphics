@@ -98,6 +98,67 @@ TEST(uikit_equip_refit_finds_every_slot_and_the_picks) {
     rmlhost::close(doc);
 }
 
+// 3.0.27-beta.86 (F210): more things fit a slot than its list has rows - the rows shown go with the one the
+// controller stands on (it walked past the eighth unseen), a click takes the thing under it, the title counts them
+TEST(uikit_equip_a_long_list_of_what_fits_goes_with_the_chosen) {
+    ew::Data d;
+    ew::Show sh;
+    sh.picking = true;
+    sh.pickSlot = ew::Shield;
+    for (int i = 0; i < 12; ++i)
+        d.picks.push_back(ew::Pick{3 + i, 2101 + i, 0, 0x20, "Guard " + std::to_string(i), nullptr});
+    static el::Model m;
+    el::fill(m, d, sh, texts(), 1, none, glyph);
+    Rml::ElementDocument* doc =
+        rmlhost::load(el::rml(), [&](Rml::DataModelConstructor& c) { el::bind(c, m); }, 100, 80);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    const auto measure = [](const std::string& s, float px, bool) { return float(s.size()) * px * 0.55f; };
+    int first = 0;
+    for (const int focus : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 11, 0}) {
+        sh.pickFocus = focus;
+        el::fill(m, d, sh, texts(), 1, none, glyph);
+        rmlhost::update();
+        CHECK_EQ(m.pickCount, std::to_string(focus + 1) + " / 12");
+        ew::Layout L = ew::layout(0, 0, 1, d, sh, texts(), measure);
+        for (const bool drawn : {false, true}) {  // by the core's boxes, then by the window's own
+            if (drawn) CHECK(el::refit(doc, L));
+            CHECK_EQ(L.picks.size(), size_t(8));
+            bool seen = false;
+            for (size_t i = 0; i < L.picks.size(); ++i) {
+                const panel::Box p = mid(L.picks[i]);
+                const ew::Hit h = ew::hitTest(L, p.x, p.y);
+                CHECK(h.part == ew::Part::Pick);
+                CHECK_EQ(h.index, L.firstPick + int(i));
+                seen = seen || h.index == focus;
+            }
+            CHECK(seen);
+            CHECK(L.firstPick >= 0 && L.firstPick <= 4);
+        }
+        Rml::ElementList on;
+        doc->QuerySelectorAll(on, ".pick.focus .pn");
+        CHECK_EQ(on.size(), size_t(1));
+        if (on.size() == 1) CHECK_EQ(std::string(on[0]->GetInnerRML()), "Guard " + std::to_string(focus));
+        first = L.firstPick;
+    }
+    CHECK_EQ(first, 0);
+    sh.pickFocus = 9;  // under the pointer a thing shown lights up, the whole list counted
+    sh.hoverPick = 6;
+    el::fill(m, d, sh, texts(), 1, none, glyph);
+    rmlhost::update();
+    Rml::ElementList hot;
+    doc->QuerySelectorAll(hot, ".pick.hot .pn");
+    CHECK_EQ(hot.size(), size_t(1));
+    if (hot.size() == 1) CHECK_EQ(std::string(hot[0]->GetInnerRML()), std::string("Guard 6"));
+    d.picks.resize(8);  // all in sight: nothing to count
+    sh.pickFocus = 7;
+    el::fill(m, d, sh, texts(), 1, none, glyph);
+    CHECK_EQ(m.pickCount, std::string());
+    CHECK_EQ(m.picks.size(), size_t(8));
+    CHECK_EQ(ew::layout(0, 0, 1, d, sh, texts(), measure).firstPick, 0);
+    rmlhost::close(doc);
+}
+
 // 3.0.18-beta.113 (the owner: «чтобы имена не обрезались и не добавлялись точки»): a long name on two lines - its
 // slot taller, the one under it lower, nothing cut
 TEST(uikit_equip_long_names_wrap_and_grow_their_slot) {

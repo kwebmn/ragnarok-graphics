@@ -78,12 +78,18 @@ struct Show {
     uint32_t dropFits = 0;  // 3.0.11-beta.110: bit i - slot i takes the thing dragged (lit in gold)
 };
 
+// 3.0.27-beta.86 (F210): what fits a slot, `count` things - its list shows kPicks of them, the first of these with
+// `focus` chosen: that one in the middle, the list's ends apart
+constexpr int kPicks = 8;
+int firstPick(int count, int focus);
+
 struct Layout {
     float s = 1;
     int x = 0, y = 0, w = 0, h = 0;
     panel::Box glass, title, close, centre, portrait, footer, pickList;
     panel::Box slots[kSlots], icons[kSlots], dots[kSlots];
     std::vector<panel::Box> picks;
+    int firstPick = 0;  // the number of the thing in the first of them
     std::vector<panel::Box> padGlyphs, padWords;
 };
 Layout layout(int x, int y, float scale, const Data& d, const Show& sh, const Texts& t, const Measure& m);
