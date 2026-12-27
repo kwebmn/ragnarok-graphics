@@ -286,6 +286,9 @@ struct EffectSettings {
     // [view3d] ease_seams - the near ring's neighbours' borders by the seams (the makers' ledges, trenches and ridges
     // no one walks on) eased to the ground across (nearring::softenBorders)
     bool easeSeams = true;
+    // 3.0.27-beta.96 (F223): [view3d] edge_land - the 3D view outdoors with «Своя земля» and the neighbours not drawn
+    // (the super-light mode): the plain land past the map's edges over the makers' black there
+    bool edgeLand = true;
     // 3.0.24-beta.159 (R-SC9HX6 «два Геффена»: from gef_fild07 its painted copy of Geffen stood before the real town
     // the ring draws; the owner: «прятать копию и показывать настоящий Геффен»): [view3d] real_towns - a field's
     // copy of the town beside it in the ring left out (nearring::backdropOf), the game's own of it hidden by the

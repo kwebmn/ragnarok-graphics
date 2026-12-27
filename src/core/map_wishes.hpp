@@ -28,6 +28,9 @@ struct Settings {
     // 3.0.24-beta.80 (the owner: «посмотри на нарисованную карту мира», ideas 6 and 2): the next maps' real ground past
     // them, the world map painting's open sea past a coast; 3.0.24-beta.155: the next maps in their own pictures
     bool farMaps = true, worldSea = true, farTextures = true;
+    // 3.0.27-beta.96 (F223): [view3d] edge_land - outdoors with «Своя земля» and the neighbours off the plain land past
+    // the edges by itself, over the makers' black there (the super-light mode's 3D view)
+    bool landPast = false;
     // 3.0.27-beta.69: what the real shadows need of the ground and its models worked out with them (OwnGround's
     // sunMade) - no read is made again for it, the renderer works it out where it is not there
     bool sunShadows = false;
@@ -43,9 +46,13 @@ struct Kind {
 };
 
 // What of the map's own ground is read: the whole of it, or («Своя земля» off) under a roof its walls alone
-// (3.0.23-beta.6), outdoors the ring of the neighbours alone (3.0.24-beta.62)
+// (3.0.23-beta.6), outdoors the ring of the neighbours alone (3.0.24-beta.62), or the
+// land past its edges alone (3.0.27-beta.96)
 enum class Part : uint8_t { None, Whole, Walls, Ring };
 Part partOf(const Settings& s, const Kind& map);
+
+// One read for its ring or its land alone still wanted by the settings
+inline bool keepsAlone(const Settings& s) { return s.nearRing || s.landPast; }
 
 // A map's ground read for `was`: to be read again for `now`? (Not wanted any more - nothing is read, it is let go.)
 bool groundAgain(const Settings& was, const Settings& now, const Kind& map);

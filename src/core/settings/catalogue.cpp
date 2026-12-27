@@ -207,6 +207,7 @@ std::vector<Group> build() {
                          D("view3d.near_maps_normal").need("view3d.near_maps"),
                          // 3.0.27-beta.95 (F175): left out of the super-light mode unless asked for
                          D("view3d.near_maps_light").need("view3d.near_maps").need("quality.super_light"),
+                         D("view3d.edge_land").need("effects.own_ground_card"),  // 3.0.27-beta.96 (F223)
                          D("view3d.next_map_ahead").need("view3d.near_maps"),  // 3.0.27-beta.69
                          D("view3d.airships"),  // 3.0.24-beta.74 (a detail: the group's seven basic rows full)
                          D("view3d.sea_ships"), D("view3d.lake_boats"),  // 3.0.24-beta.131
@@ -513,6 +514,7 @@ std::vector<Group> build() {
         "view3d.far_textures",  // 3.0.24-beta.155
         "view3d.near_maps_normal",  // 3.0.27-beta.16
         "view3d.near_maps_light",   // 3.0.27-beta.95
+        "view3d.edge_land",         // 3.0.27-beta.96
         "view3d.next_map_ahead"};  // 3.0.27-beta.69
     for (Group& g : out)
         for (Row& r : g.rows) {

@@ -757,6 +757,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dNearMapsNormalHint, "", &E::nearMapsNormal},  // 3.0.27-beta.16 (RO Classic+ idea 21)
         {"view3d", "near_maps_light", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsLight,
          Text::View3dNearMapsLightHint, ""},  // 3.0.27-beta.95 (F175)
+        {"view3d", "edge_land", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dEdgeLand,
+         Text::View3dEdgeLandHint, "", &E::edgeLand},  // 3.0.27-beta.96 (F223)
         // 3.0.27-beta.69: the next map's world read while the player walks to its portal (core/next_map)
         {"view3d", "next_map_ahead", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNextMapAhead,
          Text::View3dNextMapAheadHint, "", &E::nextMapAhead},
