@@ -142,6 +142,12 @@ std::string text(const File& f) {
     return out.str();
 }
 
+WayTurn wayTurn(const Goal& goal, const Goal& led, const std::string& looked, const std::string& here, bool shown) {
+    if (here.empty() || here != looked) return WayTurn::Wait;
+    if (goal.map != led.map || goal.x != led.x || goal.y != led.y) return WayTurn::Make;
+    return shown ? WayTurn::Keep : WayTurn::Lost;
+}
+
 bool asks(const File& f, const Now& now) { return !f.asked && now.job == 0 && now.baseLevel < kNewcomer; }
 
 bool leads(const Kept* kept, const Now& now) {

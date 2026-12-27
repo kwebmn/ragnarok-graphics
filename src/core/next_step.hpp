@@ -68,6 +68,11 @@ struct Goal {
     std::string map;
     int x = -1, y = -1;
 };
+// 3.0.27-beta.90 (F219, test2 27.12: the way from the training ground gone at Izlude, the button to press again): what
+// becomes of the way the card leads - `goal` the card's, `led` the one made, `looked` the map the character was looked
+// at on, `here` the game's now, `shown` whether the minimap still has it. On another map than looked at: Wait
+enum class WayTurn : uint8_t { Wait, Make, Keep, Lost };
+WayTurn wayTurn(const Goal& goal, const Goal& led, const std::string& looked, const std::string& here, bool shown);
 enum class Act : uint8_t { None, Way, Bag, Stats, Skills, Choose, Close };
 struct Card {
     Step step = Step::None;

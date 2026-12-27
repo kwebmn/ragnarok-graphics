@@ -57,6 +57,10 @@ struct Point {
 std::vector<Point> along(const std::vector<std::pair<int, int>>& cells, const Heights& g, int cellSize, float lift,
                          float sign);
 
+// 3.0.27-beta.90 (F221, test2 27.12: the way told as drawn, nothing of it in the picture): DrawCmd::effectId of the
+// way's draw - found in the frame that goes to the renderer and in the renderer, told in the log with [debug] log on
+constexpr uint16_t kDrawId = 0xFD01;
+
 // The game's one-texture vertex (FVF_TL1, untextured here)
 using Vertex = own_ground::Tl1;
 // A strip `width` world units wide along the points, as triangles (6 vertices a step, the strip's sides joined at its

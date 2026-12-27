@@ -22,6 +22,18 @@ Card of(const Kept& k, const Now& n, const std::string& field = "", bool met = f
 
 }  // namespace
 
+TEST(next_step_the_way_outlives_a_change_of_map) {
+    const Goal castle{"new_zone02", -1, -1}, bridge{"new_zone01", 148, 112}, none{};
+    // the map is another already, the character looked at stands on the one before: neither lost nor led anew
+    CHECK(wayTurn(bridge, bridge, "new_zone01", "izlude", false) == WayTurn::Wait);
+    CHECK(wayTurn(castle, bridge, "new_zone01", "new_zone02", true) == WayTurn::Wait);
+    CHECK(wayTurn(bridge, bridge, "new_zone01", "", false) == WayTurn::Wait);  // between two maps
+    CHECK(wayTurn(bridge, none, "new_zone01", "new_zone01", false) == WayTurn::Make);
+    CHECK(wayTurn(castle, bridge, "new_zone02", "new_zone02", true) == WayTurn::Make);
+    CHECK(wayTurn(bridge, bridge, "new_zone01", "new_zone01", true) == WayTurn::Keep);
+    CHECK(wayTurn(bridge, bridge, "new_zone01", "new_zone01", false) == WayTurn::Lost);  // the player took it away
+}
+
 TEST(next_step_asks_a_novice_below_ten_once_a_computer) {
     File f;
     Now n = fresh();

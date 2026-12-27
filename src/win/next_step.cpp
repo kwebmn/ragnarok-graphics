@@ -161,10 +161,11 @@ int basicSkill() {
     return 0;
 }
 
-bool look(ns::Now& n) {
+bool look(ns::Now& n, bool& dead) {
     charstatus::Status c;
     int w = 0, h = 0;
     if (!readOwnStatus(c) || c.baseLevel <= 0) return false;
+    dead = c.hp <= 0;
     n.map = readGameMap();
     if (n.map.empty() || !readPlayerCell(n.x, n.y, w, h)) return false;
     n.job = heropicture::own().job;
@@ -208,14 +209,23 @@ void stopWay(State& s) {
 void wayFrame(State& s) {
     if (!s.leading) return;
     const ns::Goal& g = s.card.goal;
-    if (s.card.act != ns::Act::Way || g.map.empty()) return stopWay(s);
     std::string to;
     bool walk = true;
     int x = 0, y = 0;
-    if (g.map != s.ledTo.map || g.x != s.ledTo.x || g.y != s.ledTo.y) {
+    const bool near_ = g.x >= 0 && std::max(std::abs(s.now.x - g.x), std::abs(s.now.y - g.y)) <= 5;
+    const bool shown = g.x >= 0 ? near_ || minimapproto::plotted(x, y)
+                                : minimapproto::following(to, walk) && to == g.map;
+    const ns::WayTurn turn = ns::wayTurn(g, s.ledTo, s.now.map, readGameMap(), shown);
+    if (turn == ns::WayTurn::Wait) {  // F219: another map - looked at in the next frame, its card's way then
+        s.lookedAt = 0;
+        return;
+    }
+    if (s.card.act != ns::Act::Way || g.map.empty()) return stopWay(s);
+    if (turn == ns::WayTurn::Make) {
+        if (!minimapproto::hasMap(s.now.map)) return;  // the minimap has not the new map yet
         if (g.x >= 0) {
             if (minimapproto::following(to, walk)) minimapproto::unfollow();
-            if (!minimapproto::plotTo(g.x, g.y)) return;  // the minimap has not the new map yet
+            if (!minimapproto::plotTo(g.x, g.y)) return;
         } else {
             minimapproto::clearPlot();
             const auto ix = reference::index();
@@ -228,12 +238,7 @@ void wayFrame(State& s) {
         LOG_INFO("next step: the way to %s %d, %d", g.map.c_str(), g.x, g.y);
         return;
     }
-    if (g.x >= 0) {
-        const bool near_ = std::max(std::abs(s.now.x - g.x), std::abs(s.now.y - g.y)) <= 5;
-        if (!near_ && !minimapproto::plotted(x, y)) s.leading = false, s.ledTo = ns::Goal{};
-    } else if (!minimapproto::following(to, walk) || to != g.map) {
-        s.leading = false, s.ledTo = ns::Goal{};
-    }
+    if (turn == ns::WayTurn::Lost) s.leading = false, s.ledTo = ns::Goal{};  // the player took it away
 }
 
 void hideForGood(State& s, const char* why) {
@@ -499,7 +504,9 @@ void lookFrame(State& s) {
     if (t - s.lookedAt < kLookMs) return;
     s.lookedAt = t;
     ns::Now n;
-    if (!look(n)) return;
+    bool dead = false;
+    if (!look(n, dead)) return;
+    const bool busy = dead || npcwin::shown();
     const std::string who = ns::keyOf(readOwnName());
     if (who.empty()) return;
     if (who != s.who) {
@@ -510,7 +517,8 @@ void lookFrame(State& s) {
     ns::Kept* k = kept(s);
     if (ns::asks(s.file, n)) {
         s.now = n;
-        if (!s.putOff) s.ask = Ask::Played;
+        // 3.0.27-beta.90 (F220): not over the game's «dead» menu nor an NPC's talk - after them
+        if (!s.putOff) s.ask = busy ? Ask::None : Ask::Played;
         return;
     }
     if (!ns::leads(k, n)) {
@@ -535,7 +543,7 @@ void lookFrame(State& s) {
     if (s.card.step != was)
         LOG_INFO("next step: step %d at %s, level %d / %d", int(s.card.step) + 1, n.map.c_str(), n.baseLevel,
                  n.jobLevel);
-    if (s.card.step == ns::Step::Choose && !s.offered && s.ask == Ask::None && !npcwin::shown()) {
+    if (s.card.step == ns::Step::Choose && !s.offered && s.ask == Ask::None && !busy) {
         s.offered = true;
         s.ask = Ask::Profession;
     }

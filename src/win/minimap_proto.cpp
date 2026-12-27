@@ -39,6 +39,7 @@
 #include "win/log.hpp"
 #include "win/map_hd.hpp"
 #include "win/net_watch.hpp"
+#include "win/next_step.hpp"
 #include "win/party_panel.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -202,6 +203,7 @@ struct State {
     std::vector<minimap::Cell> plot;
     std::string plotMap;
     std::vector<walkpath::Cell> plotTail;  // from the first point through the rest
+    bool toldElsewhere = false;  // 3.0.27-beta.90: nextstepwin::leading() when it was last looked at
     std::vector<minimap::Line> plotLines;
     ULONGLONG plotThereAt = 0;
     // 3.0.11-beta.83 (the owner's 3): the party's members on this map - their faces at their cells
@@ -889,6 +891,8 @@ void render(State& s) {
     if (foundHere(s))  // 3.0.11-beta.213: «Poring · 12»
         t.found = s.found.result().what + " \xC2\xB7 " + std::to_string(s.found.result().points.size());
     t.route = !s.plotLines.empty() ? s.plotLines : s.routeLines;  // 3.0.11-beta.71: the way set on the map first
+    // 3.0.27-beta.90: the newcomer's card tells the way under it - its line and its cross alone, no «Shift+click»
+    if (s.toldElsewhere && t.route.size() > 1) t.route.resize(1);
     for (const Line& l : s.lines)
         t.list.push_back(minimap::Line{l.left, l.right, l.boss ? kBossText : 0u,
                                        l.timer ? minimap::kRouteRgb : 0u, l.boss});
@@ -1010,6 +1014,10 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
     State& s = state();
     const bool on = show.on;
     win::groundway::look(show.way);  // 3.0.11-beta.33: footprints, the strip or none
+    if (const bool leads = nextstepwin::leading(); leads != s.toldElsewhere) {
+        s.toldElsewhere = leads;
+        s.dirty = true;
+    }
     if (!on) {
         if (s.shown) unblock();
         s.shown = false;
@@ -1899,6 +1907,8 @@ bool schemeShown() {
     State& s = state();
     return withWanted(s, s.show, GetTickCount64()).scheme;
 }
+
+bool hasMap(const std::string& map) { return state().on && !map.empty() && state().map == map; }
 
 bool plotTo(int x, int y) {
     State& s = state();

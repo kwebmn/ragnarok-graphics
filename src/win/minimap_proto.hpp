@@ -56,6 +56,8 @@ bool bigOnTop();
 void lowerBig();
 // the mouse of the big map alone while it lies over the windows (before theirs)
 bool mouseBig(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
+// 3.0.27-beta.90 (F219): the minimap has come to this map (it follows the game's a frame or more behind)
+bool hasMap(const std::string& map);
 // 3.0.11-beta.31: and the wheel over the map zooms it; the big map's clicks first
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // 3.0.11-beta.4 (the owner: «на Ctrl+Tab ничего не происходит»): Ctrl+Tab while the prototype is on - its look goes
