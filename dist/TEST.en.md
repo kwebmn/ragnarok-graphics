@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.27-beta.97 — what's new · 2026-12-27
+
+- Super-light mode, 3D view: the land past the map's edge joins it evenly, with no step or gaps; the sea by a coast is whole, with no beige bands.
+
 # uaRO Graphics 3.0.27-beta.96 — what's new · 2026-12-27
 
 - Super-light mode, 3D view: plain land lies past the map's edge instead of black. The neighbouring maps are still left out there. To turn it off: Alt+O, “Land past the map's edge”.
