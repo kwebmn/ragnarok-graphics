@@ -110,6 +110,8 @@ Layout layout(int x, int y, float scale, const Data& d, const Show& sh, const Te
         for (int i = 0; i < std::min(int(d.picks.size()), kPicks); ++i)
             L.picks.push_back(panel::Box{L.pickList.x + 6 * s, L.pickList.y + 30 * s + float(i) * kPickH * s,
                                          L.pickList.w - 12 * s, (kPickH - 2) * s});
+        if (!L.picks.empty())  // 3.0.27-beta.87 (F215): the frame round every row
+            L.pickList.h = std::max(L.pickList.h, L.picks.back().y + L.picks.back().h + 4 * s - L.pickList.y);
     }
     L.footer = panel::Box{0, L.slots[Ammo].y + L.slots[Ammo].h + 6 * s, w, kFooterH * s};
     if (sh.pad) {  // the controller's buttons in the footer, from its right

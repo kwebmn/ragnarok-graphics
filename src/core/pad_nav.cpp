@@ -56,6 +56,16 @@ int next(const std::vector<panel::Box>& targets, int from, Dir d) {
     return best;
 }
 
+namespace {
+
+// Whole between the two, one of them over the other
+bool between(const panel::Box& a, const panel::Box& b, const panel::Box& c) {
+    const panel::Box &top = a.y < c.y ? a : c, &low = a.y < c.y ? c : a;
+    return b.y >= top.y + top.h - 1 && b.y + b.h <= low.y + 1;
+}
+
+}  // namespace
+
 int first(const std::vector<Target>& targets) {
     std::vector<panel::Box> boxes;
     std::vector<int> numbers;
@@ -70,17 +80,35 @@ int first(const std::vector<Target>& targets) {
 
 int next(const std::vector<Target>& targets, int from, Dir d) {
     if (from < 0 || from >= int(targets.size())) return first(targets);
-    const int list = targets[size_t(from)].list;
-    std::vector<panel::Box> boxes;
-    std::vector<int> numbers;
-    int here = 0;
-    for (int i = 0; i < int(targets.size()); ++i) {
-        const Target& t = targets[size_t(i)];
-        if (i == from) here = int(boxes.size());
-        else if (!t.seen && (list == 0 || t.list != list)) continue;
-        boxes.push_back(t.box), numbers.push_back(i);
+    const int own = targets[size_t(from)].list;
+    const bool level = d == Dir::Left || d == Dir::Right;
+    // among those of one list alone (0 - of all), at most as far as `till` (-1 no limit)
+    const auto among = [&](int list, int till) {
+        std::vector<panel::Box> boxes;
+        std::vector<int> numbers;
+        int here = 0;
+        for (int i = 0; i < int(targets.size()); ++i) {
+            const Target& t = targets[size_t(i)];
+            if (i == from) {
+                here = int(boxes.size());
+            } else {
+                if (!t.seen && (own == 0 || t.list != own)) continue;
+                if (list != 0 && t.list != list) continue;
+                if (till >= 0 && !between(targets[size_t(from)].box, t.box, targets[size_t(till)].box)) continue;
+            }
+            boxes.push_back(t.box), numbers.push_back(i);
+        }
+        return numbers[size_t(next(boxes, here, d))];
+    };
+    int at = own != 0 && !level ? among(own, -1) : from;
+    if (at == from) at = among(0, -1);
+    // up and down no line of a list is passed by: one that lies whole between is the next, however far aside
+    for (size_t i = 0; i < targets.size() && !level && at != from && targets[size_t(at)].list != 0; ++i) {
+        const int nearer = among(targets[size_t(at)].list, at);
+        if (nearer == from) break;
+        at = nearer;
     }
-    return numbers[size_t(next(boxes, here, d))];
+    return at;
 }
 
 int kept(const std::vector<Target>& was, int focus, const std::vector<Target>& now) {

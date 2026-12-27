@@ -603,7 +603,7 @@ enum class Text : uint16_t {
     SkillsPadRaise, SkillsPadAssign, SkillsPadClose,  // 3.0.11-beta.96
     InterfaceEquip, InterfaceEquipHint, EquipTitle, EquipHeadMid, EquipHeadLow, EquipArmor, EquipGarment,
     EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards, EquipDrag, EquipLevel,
-    EquipPickTitle, EquipPickNone, EquipTakenBy, EquipPadOff, EquipPadPut, EquipPadChange, EquipPadCard,  // .97
+    EquipPickNone, EquipTakenBy, EquipPadOff, EquipPadPut, EquipPadChange, EquipPadCard,  // .97
     EquipPadBack,
     InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys, NpcServer, NpcChoose,  // 3.0.11-beta.98
     InterfaceNpcRemember, InterfaceNpcRememberHint, NpcLastTime,  // 3.0.11-beta.255

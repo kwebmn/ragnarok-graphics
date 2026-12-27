@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.27-beta.87 (F213, F214): the pad's gold ring took the press meant for the control under it, and the walk
+        // passed «Settings»' switches by for the window's foot
+        {"ring_press_27b87", "3.0.27-beta.87", "pad.enabled",
+         {"A gamepad presses what the gold frame stands on",
+          "Геймпад натискає те, на чому стоїть золота рамка",
+          "Геймпад нажимает то, на чём стоит золотая рамка"},
+         {"Open «Settings» (Alt+O) with a controller in hand, go down with the D-pad and press A on a switch: it "
+          "should turn over, and the frame should visit every row before the buttons at the bottom of the window. The "
+          "mouse should press a framed row as well. A problem - when A does nothing or a row is passed by.",
+          "Відкрийте «Налаштування» (Alt+O) з геймпадом у руках, спускайтеся хрестовиною і натисніть A на перемикачі: "
+          "він має перемкнутися, а рамка — обійти всі рядки, перш ніж дійти до кнопок унизу вікна. Миша теж має "
+          "натискати рядок у рамці. Проблема — коли A нічого не робить або рядок пропущено.",
+          "Откройте «Настройки» (Alt+O) с геймпадом в руках, спускайтесь крестовиной и нажмите A на переключателе: он "
+          "должен переключиться, а рамка — обойти все строки, прежде чем дойти до кнопок внизу окна. Мышь тоже должна "
+          "нажимать строку в рамке. Проблема — когда A ничего не делает или строка пропущена."}},
         // 3.0.27-beta.86 (F208): a new level's button beside the block's small views, in place of the game's «UP»
         // windows 0x15 and 0x31
         {"level_marks_27b86", "3.0.27-beta.86", "interface.level_marks",

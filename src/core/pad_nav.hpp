@@ -15,9 +15,11 @@ int next(const std::vector<panel::Box>& targets, int from, Dir d);
 // The one to start at: the top left (the first by rows, then columns); -1 none
 int first(const std::vector<panel::Box>& targets);
 
-// 3.0.27-beta.86 (F209): a box in a list that scrolls - which list (0 none) and whether the box's middle is in the
-// list's sight. One out of sight is reached only from inside its own list, which then scrolls to it (uikit/in_sight);
-// from elsewhere it is not there - its place is another control's
+// 3.0.27-beta.86 (F209): a box in a list that scrolls - which list (0 none; one that fits whole is a list too) and
+// whether the box's middle is in the list's sight. One out of sight is reached only from inside its own list, which
+// then scrolls to it (uikit/in_sight); from elsewhere it is not there - its place is another control's.
+// 3.0.27-beta.87 (F213): up and down go over the list's own rows before they leave it, and pass no line of it by -
+// «Settings»' switches at the right edge were skipped for a button of the window's foot that stood more nearly under
 struct Target {
     panel::Box box;
     int list = 0;

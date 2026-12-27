@@ -170,3 +170,38 @@ TEST(pad_nav_does_not_begin_on_the_cross) {
     CHECK_EQ(padnav::first(t), 0);  // nothing else there is
     CHECK_EQ(padnav::first(std::vector<padnav::Target>{}), -1);
 }
+
+// 3.0.27-beta.87 (F213, seen live): «Settings» - the chips of a pane that scrolls, its switches at the pane's right
+// edge, the window's own buttons under the pane. The walk went from the chip past every switch to the button that
+// stands more nearly under it, and back the same way
+TEST(pad_nav_the_rows_of_its_own_list_first) {
+    std::vector<padnav::Target> t;
+    t.push_back({panel::Box{30, 48, 603, 25}});                     // 0 the search
+    for (int i = 0; i < 4; ++i)                                     // 1..4 the areas on the left
+        t.push_back({panel::Box{25, 86 + 24.0f * float(i), 155, 24}, 1});
+    t.push_back({panel::Box{381, 172, 36, 18}, 2});                 // 5 «New»
+    t.push_back({panel::Box{435, 206, 29, 18}, 2});                 // 6 «HD»
+    t.push_back({panel::Box{588, 206, 44, 18}, 2});                 // 7 «Original»
+    t.push_back({panel::Box{602, 265, 30, 17}, 2});                 // 8 a switch
+    t.push_back({panel::Box{602, 299, 30, 17}, 2});                 // 9
+    t.push_back({panel::Box{480, 333, 40, 17}, 2});                 // 10 a chip again
+    t.push_back({panel::Box{306, 453, 109, 19}});                   // 11 «Arrange the interface»
+    t.push_back({panel::Box{557, 453, 77, 19}});                    // 12 «All to defaults»
+    t.push_back({panel::Box{25, 330, 155, 24}, 1});                 // 13 the last area
+    CHECK_EQ(padnav::next(t, 5, Dir::Down), 6);
+    CHECK_EQ(padnav::next(t, 6, Dir::Down), 8);
+    CHECK_EQ(padnav::next(t, 8, Dir::Down), 9);
+    CHECK_EQ(padnav::next(t, 9, Dir::Down), 10);
+    CHECK_EQ(padnav::next(t, 10, Dir::Down), 12);  // the pane has no more: the window's own
+    CHECK_EQ(padnav::next(t, 11, Dir::Up), 10);
+    CHECK_EQ(padnav::next(t, 12, Dir::Up), 10);    // not «Original» straight above it, past three rows
+    CHECK_EQ(padnav::next(t, 10, Dir::Up), 9);
+    CHECK_EQ(padnav::next(t, 8, Dir::Up), 7);
+    CHECK_EQ(padnav::next(t, 5, Dir::Up), 0);
+    CHECK_EQ(padnav::next(t, 1, Dir::Down), 2);    // the areas: their own column
+    CHECK_EQ(padnav::next(t, 4, Dir::Down), 13);
+    CHECK_EQ(padnav::next(t, 13, Dir::Down), 11);
+    CHECK_EQ(padnav::next(t, 1, Dir::Up), 0);
+    CHECK_EQ(padnav::next(t, 5, Dir::Left), 4);    // to the side: into another list as before
+    CHECK_EQ(padnav::next(t, 10, Dir::Left), 13);  // level with it - not «HD» of its own list, higher up
+}
