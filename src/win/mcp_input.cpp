@@ -14,6 +14,7 @@ namespace uagfx::win::mcpinput {
 namespace {
 
 std::atomic<ULONGLONG> g_hoverUntil{0};  // 3.0.22-beta.40: a hover's end (0 none)
+std::atomic<ULONGLONG> g_padUntil{0};    // 3.0.27-beta.86: when `pad`'s controller is unplugged (0 none)
 
 mcp::CallResult said(const std::string& text, bool error = false) {
     mcp::CallResult r;
@@ -89,12 +90,14 @@ mcp::CallResult keyInside(const Game& g, const mcp::KeyCombo& k, const std::stri
     const UINT scan = MapVirtualKeyA(UINT(k.vk), MAPVK_VK_TO_VSC);
     const UINT down = k.alt ? WM_SYSKEYDOWN : WM_KEYDOWN, up = k.alt ? WM_SYSKEYUP : WM_KEYUP;
     uapad::remote::setMods(k.ctrl, k.shift, k.alt);  // the game's GetAsyncKeyState and its thread's key state
+    uapad::remote::setKey(k.vk);
     Sleep(10);
     bool posted =
         PostMessageA(g.window, down, WPARAM(k.vk), LPARAM(mcp::keyMessageBits(int(scan), k.extended, k.alt, false)));
     Sleep(80);  // the game takes it at its next frame, the modifiers held for it
     const LPARAM let = LPARAM(mcp::keyMessageBits(int(scan), k.extended, k.alt, true));
     posted = PostMessageA(g.window, up, WPARAM(k.vk), let) && posted;
+    uapad::remote::setKey(0);
     Sleep(60);
     uapad::remote::setMods(false, false, false);
     LOG_INFO("mcp: key %s inside the game%s", words.c_str(), posted ? "" : " - not posted");
@@ -307,6 +310,36 @@ mcp::CallResult hover(const Game& g, double x, double y, int width, int seconds)
 void tick() {
     const ULONGLONG until = g_hoverUntil;
     if (until && GetTickCount64() >= until && g_hoverUntil.exchange(0)) uapad::remote::setMouse(uapad::remote::Mouse{});
+    const ULONGLONG unplug = g_padUntil;
+    if (unplug && GetTickCount64() >= unplug && g_padUntil.exchange(0)) uapad::remote::setPad(uapad::PadState{});
+}
+
+mcp::CallResult pad(const Game& g, uint16_t buttons, int times, int holdMs, const std::string& words) {
+    const std::string inside = insideNot(g.window);
+    if (!inside.empty()) return said("nothing pressed: " + inside, true);
+    g_padUntil = 0;
+    uapad::remote::padRead();  // asked anew
+    uapad::PadState p;
+    p.connected = true;
+    uapad::remote::setPad(p);
+    Sleep(50);  // plugged in for a frame or two first
+    for (int i = 0; i < times; ++i) {
+        p.buttons = buttons;
+        uapad::remote::setPad(p);
+        Sleep(DWORD(holdMs));
+        p.buttons = 0;
+        uapad::remote::setPad(p);
+        Sleep(70);
+    }
+    const bool read = uapad::remote::padRead();
+    g_padUntil = GetTickCount64() + kPadStaysMs;
+    LOG_INFO("mcp: the controller's %s pressed %d time(s)%s", words.c_str(), times, read ? "" : " - not read");
+    if (!read) return said("nobody read the controller: [pad] enabled is off, or the game's frames stand still", true);
+    std::string answer = "pressed " + words + (times > 1 ? " " + std::to_string(times) + " times" : std::string());
+    answer += " on a controller that stays plugged in for " + std::to_string(kPadStaysMs / 1000) + " s";
+    if (GetForegroundWindow() != g.window)
+        answer += " (the game is behind other windows: an open window takes it, the world and an NPC's talk do not)";
+    return said(answer + " - look with `screenshot`");
 }
 
 std::string ready(HWND window) {

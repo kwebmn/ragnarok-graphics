@@ -69,6 +69,8 @@ struct KeyCombo {
     bool extended = false;  // the arrows, Insert, Delete, Home, End, Page Up and Down
 };
 bool keyCombo(const std::string& text, KeyCombo& out, std::string& why);
+// 3.0.27-beta.86: a controller's buttons as `pad` takes them, by Xbox's names - "a", "down", "lb+y" (uapad::PadButton)
+bool padButtons(const std::string& text, uint16_t& out, std::string& why);
 // 3.0.22-beta.35: a click's place in the game's window (its client pixels) from a place of a screenshot `width`
 // wide - the window's picture made smaller; false past the picture
 bool clickPlace(double x, double y, int width, int clientW, int clientH, int& outX, int& outY);

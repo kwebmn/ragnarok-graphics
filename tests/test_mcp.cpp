@@ -4,6 +4,7 @@
 
 #include "core/json.hpp"
 #include "core/mcp.hpp"
+#include "pad/core/logic/pad.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -231,6 +232,31 @@ TEST(mcp_keys_and_clicks) {
     CHECK(mcp::clickPlace(0, 0, 1020, 2040, 1147, cx, cy) && cx == 0 && cy == 0);
     CHECK(!mcp::clickPlace(10, 600, 1020, 2040, 1147, cx, cy));  // under the picture
     CHECK(!mcp::clickPlace(10, 10, 1020, 0, 0, cx, cy));         // no window
+}
+
+// 3.0.27-beta.86 (F209: how the windows answer a controller could not be tried over the MCP): a pad's buttons
+TEST(mcp_a_pads_buttons_by_their_names) {
+    uint16_t b = 0;
+    std::string why;
+    CHECK(mcp::padButtons("down", b, why) && b == uapad::kPadDown);
+    CHECK(mcp::padButtons("LB + y", b, why) && b == (uapad::kPadLB | uapad::kPadY));
+    CHECK(mcp::padButtons("start", b, why) && b == uapad::kPadStart);
+    CHECK(mcp::padButtons("lt+rt+l3+r3", b, why) &&
+          b == (uapad::kPadLT | uapad::kPadRT | uapad::kPadL3 | uapad::kPadR3));
+    for (const char* wrong : {"", " ", "c", "a+", "+a", "a++b", "ctrl+a"}) {
+        why.clear();
+        CHECK(!mcp::padButtons(wrong, b, why) && !why.empty());
+    }
+    const auto told = [](const char* text) { return mcp::checkArgs("pad", parsed(text)); };
+    CHECK_EQ(told(R"({"buttons":"down","times":11,"hold":60})"), std::string());
+    CHECK_EQ(told(R"({"buttons":"a"})"), std::string());
+    for (const char* wrong : {R"({})", R"({"buttons":7})", R"({"buttons":"z"})", R"({"buttons":"a","times":0})",
+                              R"({"buttons":"a","times":31})", R"({"buttons":"a","hold":10})",
+                              R"({"buttons":"a","hold":4000})", R"({"buttons":"a","times":7,"hold":3000})"})
+        CHECK(!told(wrong).empty());
+    bool listed = false;
+    for (const mcp::Tool& t : mcp::tools()) listed = listed || std::string(t.name) == "pad";
+    CHECK(listed);
 }
 
 // 3.0.22-beta.37 (the owner 20.11: «я хочу чтобы клиент мог работать в фоне, когда ты проверки делаешь»): a key told to

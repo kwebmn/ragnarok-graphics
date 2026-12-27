@@ -1425,8 +1425,10 @@ void tick() {
     followDriverLanguage(s.cfg);  // 3.0.11-beta.174: the login screen's or the settings app's language at once
     if (g_unseenUp.exchange(false)) s.session->onUnobserved(s.session->mapSocket(), Direction::ClientToServer);
     if (g_unseenDown.exchange(false)) s.session->onUnobserved(s.session->mapSocket(), Direction::ServerToClient);
-    const PadState pad = s.controllerAllowed ? s.pad.poll() : PadState{};  // 3.0.12-beta.1
-    logPad(pad);
+    const PadState own = s.controllerAllowed ? s.pad.poll() : PadState{};  // 3.0.12-beta.1
+    logPad(own);  // the settings app is told of the player's own alone
+    const PadState pad = s.controllerAllowed ? together(own, remote::pad()) : own;  // 3.0.27-beta.86: the MCP's too
+    if (s.controllerAllowed) remote::notePadRead();
     if (pad.connected) {  // 3.0.11-beta.86: an intentional pad input shows its buttons on the interface
         const uint16_t pressed = uint16_t((pad.buttons & ~s.modeButtons) | (pad.lt > 0.5f || pad.rt > 0.5f ? 1 : 0));
         if (uagfx::inputmode::intentional(pressed, pad.lx, pad.ly, pad.rx, pad.ry)) s.mode.pad(GetTickCount64());

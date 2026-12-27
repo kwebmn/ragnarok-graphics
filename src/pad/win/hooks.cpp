@@ -92,7 +92,7 @@ int WSAAPI h_closesocket(SOCKET s) {
 // with the game's window behind others
 SHORT WINAPI h_getasynckeystate(int vk) {
     const SHORT real = o_getasynckeystate ? o_getasynckeystate(vk) : SHORT(0);
-    return remote::modDown(vk) ? SHORT(real | SHORT(0x8000)) : real;
+    return remote::down(vk) ? SHORT(real | SHORT(0x8000)) : real;
 }
 
 BOOL WINAPI h_getcursorpos(LPPOINT p) {
@@ -104,11 +104,13 @@ BOOL WINAPI h_getcursorpos(LPPOINT p) {
 // 3.0.22-beta.37: the MCP's Ctrl, Shift, Alt in the game thread's own key state (GetKeyState, TranslateMessage) while
 // its key is taken - posted keys change it not - and out of it after, unless really held
 uint8_t g_modsApplied = 0;
+int g_keyApplied = 0;  // 3.0.27-beta.86: its key itself too
 
-void applyMods() {
-    const uint8_t want = uint8_t((remote::modDown(VK_CONTROL) ? 1 : 0) | (remote::modDown(VK_SHIFT) ? 2 : 0) |
-                                 (remote::modDown(VK_MENU) ? 4 : 0));
-    if (want == g_modsApplied) return;
+void applyKeys() {
+    const uint8_t want = uint8_t((remote::down(VK_CONTROL) ? 1 : 0) | (remote::down(VK_SHIFT) ? 2 : 0) |
+                                 (remote::down(VK_MENU) ? 4 : 0));
+    const int key = remote::key();
+    if (want == g_modsApplied && key == g_keyApplied) return;
     BYTE ks[256];
     if (!GetKeyboardState(ks)) return;
     const int vks[3][3] = {{VK_CONTROL, VK_LCONTROL, VK_RCONTROL}, {VK_SHIFT, VK_LSHIFT, VK_RSHIFT},
@@ -118,7 +120,12 @@ void applyMods() {
         const bool real = o_getasynckeystate && (o_getasynckeystate(vks[i][0]) & 0x8000) != 0;
         for (int vk : vks[i]) ks[vk] = BYTE(on || real ? ks[vk] | 0x80 : ks[vk] & 0x7F);
     }
-    if (SetKeyboardState(ks)) g_modsApplied = want;
+    for (int vk : {g_keyApplied, key}) {
+        if (vk <= 0 || vk > 255) continue;
+        const bool real = o_getasynckeystate && (o_getasynckeystate(vk) & 0x8000) != 0;
+        ks[vk] = BYTE(vk == key || real ? ks[vk] | 0x80 : ks[vk] & 0x7F);
+    }
+    if (SetKeyboardState(ks)) g_modsApplied = want, g_keyApplied = key;
 }
 
 BOOL WINAPI h_peekmessage(LPMSG msg, HWND hwnd, UINT first, UINT last, UINT remove) {
@@ -126,10 +133,11 @@ BOOL WINAPI h_peekmessage(LPMSG msg, HWND hwnd, UINT first, UINT last, UINT remo
     // 3.0.26-beta.11 (the MCP check 13.12: its Shift+click on a thing in «Речі» came there without Shift): before the
     // peek too - a message sent to the window is handled inside it, its GetKeyState asked there with no key message
     // come to put them in; nothing done while they are what is in already (no MCP: none wanted, none in)
-    applyMods();
+    applyKeys();
     const BOOL got = o_peekmessage(msg, hwnd, first, last, remove);
     if (!got) runtime::onQueueEmpty();
-    if ((got && msg && msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST) || g_modsApplied) applyMods();
+    if ((got && msg && msg->message >= WM_KEYFIRST && msg->message <= WM_KEYLAST) || g_modsApplied || g_keyApplied)
+        applyKeys();
     return got;
 }
 

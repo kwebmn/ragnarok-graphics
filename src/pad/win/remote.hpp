@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+#include "pad/core/logic/pad.hpp"
+
 namespace uapad::remote {
 
 // 3.0.22-beta.37 (the owner 20.11: «я хочу чтобы клиент мог работать в фоне, когда ты проверки делаешь, чтобы не
@@ -18,7 +20,17 @@ void setMouse(const Mouse& m);
 Mouse mouse();
 
 void setMods(bool ctrl, bool shift, bool alt);
-bool modDown(int vk);  // VK_CONTROL, VK_SHIFT, VK_MENU and their left and right ones
+// 3.0.27-beta.86: the key pressed with them, while it is held (0 none) - a window the arrows walk asks Windows whether
+// the one it was told of is still down (win/key_nav): it was not, and the press was lost
+void setKey(int vk);
+int key();
+bool down(int vk);  // the held key; VK_CONTROL, VK_SHIFT, VK_MENU and their left and right ones
+
+// 3.0.27-beta.86: a controller of the MCP's (its `pad`), beside the player's own; connected false - none
+void setPad(const PadState& p);
+PadState pad();
+void notePadRead();  // the pad's part has read it
+bool padRead();      // ... since this was asked last
 
 // The game's mouse device polled through the pad's wrapper (its GetDeviceState) - the MCP's mouse can work
 void notePolled();
