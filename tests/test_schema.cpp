@@ -201,3 +201,25 @@ TEST(schema_near_maps) {
     }
     CHECK(landmarks < all.size() && near == landmarks + 1);
 }
+
+// 3.0.27-beta.88 (F217, seen live in «Changed»): «Auto: {1}» - the place for the card's own set left as it stands in
+// the table
+TEST(schema_every_choice_s_words_are_whole) {
+    int choices = 0;
+    for (const Lang l : {Lang::En, Lang::Uk, Lang::Ru})
+        for (const IniSetting& s : iniSettings())
+            for (int level = 0; level < 4; ++level)
+                for (size_t i = 0; i < s.tokens.size() && s.control == Control::Choice; ++i, ++choices) {
+                    const std::string word = choiceWord(l, s, i, level);
+                    if (word.empty() || word.find('{') != std::string::npos)
+                        std::printf("%s: «%s»\n", sectionKey(s).c_str(), word.c_str());
+                    CHECK(!word.empty() && word.find('{') == std::string::npos);
+                }
+    CHECK(choices > 100);
+    const IniSetting* preset = findSetting("effects.preset");
+    CHECK(preset != nullptr);
+    if (!preset) return;
+    CHECK_EQ(choiceWord(Lang::En, *preset, 0, 2), std::string("Auto: Medium"));
+    CHECK_EQ(choiceWord(Lang::En, *preset, 0, 0), std::string("Auto: Low"));
+    CHECK_EQ(choiceWord(Lang::Ru, *preset, 0, 3), std::string("Авто: Высокие"));
+}

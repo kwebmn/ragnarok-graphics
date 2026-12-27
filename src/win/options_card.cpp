@@ -511,7 +511,7 @@ static std::vector<SetRowView> buildRows(const State& s) {
             } else {
                 std::vector<ChoiceView> list;
                 for (size_t j = 0; j < st->tokens.size(); ++j)
-                    list.push_back(ChoiceView{j < st->choices.size() ? say(st->choices[j]) : st->tokens[j],
+                    list.push_back(ChoiceView{settings::choiceWord(language(), *st, j, Context::get().cardLevel()),
                                               now == st->tokens[j]});
                 // 3.0.24-beta.19 (the themes): the theme as two pictures; the accent's chips with their colours
                 // and, at «свій колір», its palette under them

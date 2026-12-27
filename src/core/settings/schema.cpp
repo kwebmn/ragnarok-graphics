@@ -2255,4 +2255,10 @@ bool validToken(const IniSetting& s, const std::string& token) {
     return std::any_of(s.tokens.begin(), s.tokens.end(), [&](const char* t) { return token == t; });
 }
 
+std::string choiceWord(Lang l, const IniSetting& s, size_t at, int cardLevel) {
+    if (at >= s.choices.size()) return at < s.tokens.size() ? s.tokens[at] : "";
+    if (s.choices[at] != Text::FxPresetAuto) return tr(l, s.choices[at]);
+    return fmt(tr(l, Text::FxPresetAuto), {tr(l, effectsSetText(std::max(1, cardLevel)))});  // none is chosen by hand
+}
+
 }  // namespace uagfx::settings

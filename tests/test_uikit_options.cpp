@@ -615,7 +615,7 @@ TEST(uikit_ring_is_placed_only_when_it_changes) {
     CHECK(keeper.place(ring, &box, 3.0f));
     rmlhost::frame();
     CHECK(ring->IsVisible());
-    CHECK(std::fabs(ring->GetProperty("left")->Get<float>() - 37.0f) < 0.01f);
+    CHECK(std::fabs(ring->GetProperty("left")->Get<float>() - 36.0f) < 0.01f);  // from inside the window's border
     CHECK(std::fabs(ring->GetProperty("width")->Get<float>() - 126.0f) < 0.01f);
     set = measured = 0;
     for (int i = 0; i < 5; ++i) {

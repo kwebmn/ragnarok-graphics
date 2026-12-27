@@ -50,5 +50,8 @@ std::string sectionKey(const IniSetting& s);  // "quality.sharpen"
 std::string tokenOf(const IniSetting& s, const Config& c);
 // Whether a word is one this setting takes (a number in its range, one of its tokens).
 bool validToken(const IniSetting& s, const std::string& token);
+// 3.0.27-beta.88 (F217: «Auto: {1}» in Alt+O): a choice's word number `at` as it is shown - the card's own set in
+// «Auto: Medium» (`cardLevel` 0..3)
+std::string choiceWord(Lang l, const IniSetting& s, size_t at, int cardLevel);
 
 }  // namespace uagfx::settings
