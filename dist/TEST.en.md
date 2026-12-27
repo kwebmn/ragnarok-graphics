@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.5 — what's new · 2026-12-28
+
+- Even walk, now for real: the camera follows your character by the time that has passed, not by the game's steps of 16 ms - at 50-60 frames the ground went by in small jerks. Off: Alt+O → «Controls» → «Camera» → «Even steps of the walk».
+- Taken out: beta.3's setting of Windows' clock (it was not the cause) and «Sharp textures while the map loads» (measured: no gain, twice the work).
+
 # uaRO Graphics 3.0.28-beta.4 — what's new · 2026-12-28
 
 - Direct3D 12: a new map's textures are sent to the graphics card while the map loads, not as each comes into view. In beta.3 this setting gave almost nothing: the game handed the textures over too late.
