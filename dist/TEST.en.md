@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.92 — what's new · 2026-12-27
+
+- New window «Quests» (Ctrl+U, a button on the character block, a tile on the controller): where your character is in the quests the site follows - in progress, not started, done. For the chosen quest it says what to do now and whom to go to, and «On the map» shows the way there and keeps it when you pass to another map.
+- The steps come from the site: sign in to your site account on the game's login screen. The first 11 quests are there; a new step shows within about five minutes.
+- The window is switched in Alt+O → «Interface» → «Main» → «Quests» window; its key is under «Controls».
+
 # uaRO Graphics 3.0.27-beta.91 — what's new · 2026-12-27
 
 - The way on the ground is seen again when the game runs in a window: the footprints were placed for the size of the whole desktop and fell outside the picture. The same goes for our ring under a target, the cell under the mouse, the arc of monsters behind you and the flash on a hit.
