@@ -1577,6 +1577,9 @@ struct Config {
     // 3.0.23-beta.2 (the owner: «чтобы не выключали эффекты, пускай фпс просаживается но графика будет»): [frames]
     // keep_effects - nothing goes off for the frames: keep_fps, «Авто»'s own lowering, the light skills stand still
     bool keepEffects = false;
+    // 3.0.28-beta.1 (core/small_world): [frames] keep_world - keep_fps with no effect left to turn off draws the world
+    // at 75 %, then 50 % for the rest of the game
+    bool keepWorld = true;
     // 3.0.18-beta.186 (the owner: «делай 2 без остановки»): [frames] light_skills - the game's own light skill effects
     // (its /mineffect's) while the frames run short of keep_fps in a crowd of skills (core/light_skills)
     bool lightSkills = true;

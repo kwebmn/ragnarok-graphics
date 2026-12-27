@@ -16,6 +16,7 @@
 
 #include "core/grass3d.hpp"
 #include "core/holiday_tree.hpp"
+#include "core/snow_light.hpp"
 #include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/cast_look.hpp"
@@ -181,6 +182,8 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"water_sky_ps", ps, text}, true},  // 3.0.24-beta.129: the sky the water reflects
         {{"holiday_vs", vs, text}, true},  // 3.0.25-beta.6: the holiday's lights
         {{"holiday_ps", ps, text}, true},
+        {{"snow_light_down_ps", ps, text}, true},  // 3.0.28-beta.1: the picture's light for the snow
+        {{"snow_light_wide_ps", ps, text}, true}, {{"snow_light_ps", ps, text}, true},
     };
 }
 
@@ -317,6 +320,8 @@ Renderer11::~Renderer11() {
     dropTarget(floor_);
     drop(splashPs_);
     drop(groundLifePs_);  // 2.5.4
+    for (ID3D11PixelShader*& p : snowLightPs_) drop(p);  // 3.0.28-beta.1
+    for (Target& t : snowLight_) dropTarget(t);
     drop(grassPs_);
     drop(grassMaskPs_);  // 3.0.5-beta.12
     dropTarget(grassMask_);
@@ -766,6 +771,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, const std::string&
     if (wants[76].code.empty() || !psOf(wants[76], waterSkyPs_)) waterSkyPs_ = nullptr;  // 3.0.24-beta.129
     if (wants[77].code.empty() || !vsOf(wants[77], holidayVs_)) holidayVs_ = nullptr;  // 3.0.25-beta.6
     if (wants[78].code.empty() || !psOf(wants[78], holidayPs_)) holidayPs_ = nullptr;
+    for (int k = 0; k < 3; ++k)  // 3.0.28-beta.1
+        if (wants[79 + k].code.empty() || !psOf(wants[79 + k], snowLightPs_[k])) snowLightPs_[k] = nullptr;
     if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
         startVariants(cacheFile, ps, stateKeys, std::move(own), states);
     {  // 0.60.1: the shadows' quads (actor_shadows11.cpp): a place, the texture's coordinates, alpha and depth, feet
@@ -3715,6 +3722,26 @@ void Renderer11::noteWaterLevel(const FrameRecord& rec, const DrawCmd& d) {
 }
 
 // 2.5.4 (ground.cpp noteGround): a draw of the ground - its triangles in the world, for the grass's cells
+// 3.0.28-beta.1: as Direct3D 12's (ao.cpp) - the small pictures the snow's light is taken from
+bool Renderer11::ensureSnowLight() {
+    if (snowLightFailed_ || !snowLightPs_[0] || !snowLightPs_[1] || !snowLightPs_[2]) return false;
+    const snowlight::Size quarter = snowlight::quarterOf(target_.width, target_.height);
+    const snowlight::Size wide = snowlight::wideOf(target_.width, target_.height);
+    for (int i = 0; i < 3; ++i) {
+        const snowlight::Size s = i == 1 ? wide : quarter;
+        Target& t = snowLight_[i];
+        if (t.texture && t.width == s.width && t.height == s.height) continue;
+        dropTarget(t);
+        if (!makeTarget(t, s.width, s.height)) {
+            LOG_ERROR("snow: no video memory for its light's %dx%d picture (Direct3D 11) - no winter's snow is drawn",
+                      s.width, s.height);
+            snowLightFailed_ = true;  // not tried again
+            return false;
+        }
+    }
+    return true;
+}
+
 // 2.5.4: as Direct3D 12's applyGroundLife (ao.cpp) - ground_life_ps from the picture's copy and its depth, blended
 void Renderer11::applyGroundLife() {
     groundLifeDone_ = true;
@@ -3733,7 +3760,9 @@ void Renderer11::applyGroundLife() {
     c.twin[0] = effects_.sandDrift && place_.sand ? 1.0f : 0.0f;
     c.twin[2] = effects_.wetWalls && place_.cave ? 1.0f : 0.0f;
     if (seasonsShown()) {  // the season's snow and grass, each a box of its own
-        c.sourceRect[0] = effects_.seasonSnow ? yearShown().snow : 0.0f;  // 3.0.25-beta.5: the snowfall's on it
+        // 3.0.25-beta.5: the snowfall's on it; 3.0.28-beta.1: lit by its small pictures
+        c.sourceRect[0] =
+            effects_.seasonSnow && yearShown().snow > 0.0f && ensureSnowLight() ? yearShown().snow : 0.0f;
         c.sourceRect[2] = effects_.seasonGrass ? year_.dry : 0.0f;
         c.sourceRect[3] = effects_.seasonGrass ? year_.lush : 0.0f;
     }
@@ -3839,7 +3868,21 @@ void Renderer11::applyGroundLife() {
                  (ways & 4) && paths ? ", the paths trodden in it" : "",
                  (ways & 8) && paths ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged_ = true;
-    worldPass(groundLifePs_, c, 1, 1, depthSrv_, hold ? snowHoldSrv_ : nullptr, paths);
+    if (!copyScene()) return;
+    const bool lit = c.sourceRect[0] > 0.0f;
+    if (lit) {  // 3.0.28-beta.1
+        Constants l{};
+        l.scale = c.scale;
+        l.uiPixels[0] = float(target_.width);
+        l.uiPixels[1] = float(target_.height);
+        l.uiPixels[2] = float(snowLight_[0].width);
+        l.uiPixels[3] = float(snowLight_[0].height);
+        maskPass(snowLightPs_[0], snowLight_[0], l, nullptr, nullptr, scene_.srv);
+        maskPass(snowLightPs_[1], snowLight_[1], l, snowLight_[0].srv, nullptr);
+        maskPass(snowLightPs_[2], snowLight_[2], l, snowLight_[0].srv, nullptr, nullptr, snowLight_[1].srv);
+    }
+    worldPass(groundLifePs_, c, 2, 1, depthSrv_, hold ? snowHoldSrv_ : nullptr, paths, nullptr,
+              lit ? snowLight_[2].srv : nullptr);
 }
 
 // 3.0.25-beta.3: as Direct3D 12's uploadTrodden (ao.cpp) - the map's trodden paths onto the card once made

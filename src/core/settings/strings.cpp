@@ -121,15 +121,17 @@ constexpr Entry kTexts[] = {
     // 2.5.16
     {Text::QualityWorldScale, "World resolution", "Роздільність світу", "Разрешение мира"},
     {Text::QualityWorldScaleHint,
-     "Direct3D 11, for weaker cards: the world (the map, the characters, the effects) is drawn at this share of the "
-     "picture's size and made larger plainly (sharpening it cost a weak card more than the smaller world saved); the "
-     "interface and the text stay sharp. 100 % = as it is; 75 % = about half the pixels, softer.",
-     "Direct3D 11, для слабших карт: світ (мапа, персонажі, ефекти) малюється в такій частці розміру картинки й "
-     "просто збільшується (різкість коштувала слабкій карті більше, ніж заощаджував менший світ); інтерфейс і текст "
-     "лишаються чіткими. 100 % — як є; 75 % — приблизно вдвічі менше точок, м'якше.",
-     "Direct3D 11, для слабых карт: мир (карта, персонажи, эффекты) рисуется в такой доле размера картинки и просто "
-     "увеличивается (резкость стоила слабой карте больше, чем экономил меньший мир); интерфейс и текст остаются "
-     "чёткими. 100 % — как есть; 75 % — примерно вдвое меньше точек, мягче."},
+     "For weaker cards: the world is drawn at this share of the picture's size and made larger; the interface and the "
+     "text stay sharp. With Direct3D 12 it is the map's ground and houses, the characters and the effects stay sharp "
+     "too; with Direct3D 11 the whole world. Not under DLSS, TAA or MSAA. 100 % = as it is; 75 % = about half the "
+     "pixels, softer.",
+     "Для слабших карт: світ малюється в такій частці розміру картинки й збільшується; інтерфейс і текст лишаються "
+     "чіткими. З Direct3D 12 це земля й будинки карти, персонажі та ефекти теж лишаються чіткими; з Direct3D 11 — "
+     "увесь світ. Не діє разом із DLSS, TAA або MSAA. 100 % — як є; 75 % — приблизно вдвічі менше точок, м'якше.",
+     "Для слабых карт: мир рисуется в такой доле размера картинки и увеличивается; интерфейс и текст остаются "
+     "чёткими. С Direct3D 12 это земля и дома карты, персонажи и эффекты тоже остаются чёткими; с Direct3D 11 — "
+     "весь мир. Не действует вместе с DLSS, TAA или MSAA. 100 % — как есть; 75 % — примерно вдвое меньше точек, "
+     "мягче."},
     // 2.5.18
     {Text::QualityFullColour, "Full-colour textures", "Повноколірні текстури", "Полноцветные текстуры"},
     {Text::QualityFullColourHint,
@@ -3830,11 +3832,12 @@ constexpr Entry kTexts[] = {
     {Text::FramesBattery, "Save the laptop's battery", "Берегти батарею ноутбука", "Беречь батарею ноутбука"},
     {Text::FramesBatteryHint,
      "While a laptop runs on its battery: the frames limited (below), the effects at most the weak set's, the world "
-     "at 75 % (Direct3D 11), 5 frames when the game is minimised. On the mains again, everything as before.",
+     "at 75 % (not under DLSS, TAA or MSAA), 5 frames when the game is minimised. On the mains again, everything as "
+     "before.",
      "Поки ноутбук працює від батареї: кадри обмежено (нижче), ефекти не сильніші за слабкий набір, світ у 75 % "
-     "(Direct3D 11), 5 кадрів, коли гру згорнуто. Від мережі — усе як раніше.",
+     "(не з DLSS, TAA або MSAA), 5 кадрів, коли гру згорнуто. Від мережі — усе як раніше.",
      "Пока ноутбук работает от батареи: кадры ограничены (ниже), эффекты не сильнее слабого набора, мир в 75 % "
-     "(Direct3D 11), 5 кадров, когда игра свёрнута. От сети — всё как раньше."},
+     "(не с DLSS, TAA или MSAA), 5 кадров, когда игра свёрнута. От сети — всё как раньше."},
     {Text::FramesBatteryFps, "Frames on the battery", "Кадрів від батареї", "Кадров от батареи"},
     {Text::FramesBatteryFpsHint,
      "Frames a second at most while the laptop runs on its battery (the battery saver above). 30 is about half the "
@@ -12243,6 +12246,29 @@ constexpr Entry kTexts[] = {
      "проста земля за краєм карти замість чорноти гри.",
      "Видно в 3D-режиме там, где не рисуются ни соседние карты, ни своя земля драйвера, как в супер-лёгком режиме: "
      "простая земля за краем карты вместо черноты игры."},
+    {Text::FramesKeepWorld, "A smaller world when no effect is left", "Менший світ, коли ефектів не лишилося",
+     "Мир поменьше, когда эффектов не осталось"},
+    {Text::FramesKeepWorldHint,
+     "The last step of «Keep the frame rate»: every effect is off already and the graphics card is still too slow - "
+     "the world is drawn at 75 %, then at 50 % of the picture's size for the rest of the game, the text stays sharp. "
+     "A step that makes nothing faster is taken back. Not under DLSS, TAA or MSAA. The settings file is not changed.",
+     "Останній крок «Тримати частоту кадрів»: усі ефекти вже вимкнено, а відеокарта все одно не встигає — світ "
+     "малюється у 75 %, потім у 50 % розміру картинки до кінця гри, текст лишається чітким. Крок, від якого не стало "
+     "швидше, скасовується. Не діє з DLSS, TAA або MSAA. Файл налаштувань не змінюється.",
+     "Последний шаг «Держать частоту кадров»: все эффекты уже выключены, а видеокарта всё равно не успевает — мир "
+     "рисуется в 75 %, потом в 50 % размера картинки до конца игры, текст остаётся чётким. Шаг, от которого не стало "
+     "быстрее, отменяется. Не действует с DLSS, TAA или MSAA. Файл настроек не меняется."},
+    {Text::WhyWorldScale, "Not under DLSS, TAA or MSAA: turn them off first",
+     "Не діє з DLSS, TAA або MSAA: спершу вимкніть їх",
+     "Не действует с DLSS, TAA или MSAA: сначала выключите их"},
+    {Text::WhyKeepWorld, "Nothing is lowered while «Never turn effects off for the frames» is on",
+     "Нічого не знижується, поки ввімкнено «Не вимикати ефекти заради кадрів»",
+     "Ничего не снижается, пока включено «Не выключать эффекты ради кадров»"},
+    {Text::KeepFpsWorldNote,
+     "The world at {1} % of the picture's size for the rest of the game: {2} {2|frame|frames} a second, under {3} "
+     "(Keep the frame rate)",
+     "Світ у {1} % розміру картинки до кінця гри — {2} кадр/с, менше ніж {3} («Тримати частоту кадрів»)",
+     "Мир в {1} % размера картинки до конца игры — {2} кадр/с, меньше {3} («Держать частоту кадров»)"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -415,6 +415,7 @@ std::vector<Group> build() {
                          B("frames.battery_saver"), B("frames.keep_effects"),  // 3.0.23-beta.2
                          D("frames.battery_fps", "frames.battery_saver").need("frames.battery_saver"),
                          D("frames.save_power"), D("frames.keep_fps"), D("frames.light_skills"),
+                         D("frames.keep_world", "frames.keep_fps").need("frames.keep_fps"),  // 3.0.28-beta.1
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
                          D("frames.allow_tearing")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
@@ -527,9 +528,7 @@ std::vector<Group> build() {
             if (r.key.compare(0, 7, "view3d.") == 0 && r.key != "view3d.own_models" &&
                 r.key != "view3d.near_maps_normal")
                 r.needs.push_back(Need{NeedKind::View3d});
-            // 3.0.21-beta.10: «Роздільність світу» is Direct3D 11's (its hint's first words); the aura is made when
-            // the character appears - «після телепорту чи нової карти»
-            if (r.key == "quality.world_scale") r.needs.push_back(Need{NeedKind::Direct3D11});
+            // 3.0.21-beta.10: the aura is made when the character appears - «після телепорту чи нової карти»
             // 3.0.24-beta.41: drawn in the remaster mode alone (impl.hpp shadowCollecting, mirrorCollecting)
             if (r.key == "effects.torch_shadows" || r.key == "effects.world_reflections")
                 r.needs.push_back(Need{NeedKind::Remaster});
@@ -792,6 +791,11 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.edge_walk") parts.push_back(tr(l, Text::WhyEdgeWalk));  // 3.0.27-beta.16 (idea 22)
     if (r.key == "interface.next_step") parts.push_back(tr(l, Text::WhyNextStep));  // 3.0.27-beta.89
     if (r.key == "view3d.near_maps_normal") parts.push_back(tr(l, Text::WhyNearMapsNormal));  // (idea 21)
+    // 3.0.28-beta.1 (core/small_world): the world has a size of its own under DLSS, TAA and MSAA - Direct3D 12's all
+    if ((r.key == "quality.world_scale" || r.key == "frames.keep_world") && now.direct3d12 &&
+        (shown.dlss != "off" || shown.taa || shown.msaa > 1))
+        parts.push_back(tr(l, Text::WhyWorldScale));
+    if (r.key == "frames.keep_world" && shown.keepEffects) parts.push_back(tr(l, Text::WhyKeepWorld));
     if (r.key == "view3d.near_maps" && shown.superLight && !shown.nearMapsLight)
         parts.push_back(tr(l, Text::WhyNearMapsLight));  // 3.0.27-beta.95 (F175)
     if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69

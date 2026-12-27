@@ -13,6 +13,7 @@
 #include "core/check_probe.hpp"
 #include "core/check_tour.hpp"
 #include "core/effect_costs.hpp"
+#include "core/small_world.hpp"
 #include "core/light_mode.hpp"
 #include "core/load_pace.hpp"
 #include "core/map_load.hpp"
@@ -366,6 +367,9 @@ private:
     int screenHz_ = 0;     // 3.0.19-beta.25: the game window's screen's refresh (keepFrameRate's windows), 0 unknown
     int keepAim(const Config& config) const;  // core effect_costs::keepTarget with it
     std::set<std::string> keepOff_;
+    smallworld::Cap keepWorld_;  // 3.0.28-beta.1: the world's share for the rest of the game, no effect left
+    std::string keepWorldMap_;   // the map it was lowered on
+    void lowerWorld(const Config& config, double fps, int aim, double gpuMs);
     effect_costs::MsaaCap keepMsaa_;  // 3.0.24-beta.38: keep_fps's MSAA for the rest of the game (lowered first)
     // 3.0.4-beta.11 (R-EQDYNE «нету травы»): the switches the player turned on in this game, which keep_fps leaves,
     // and its choice said on the screen for 10 s (the frame counter's line)

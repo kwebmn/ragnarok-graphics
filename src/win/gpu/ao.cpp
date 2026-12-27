@@ -9,6 +9,7 @@
 
 #include "core/grass3d.hpp"
 #include "core/holiday_tree.hpp"
+#include "core/snow_light.hpp"
 #include "core/snowdrifts.hpp"
 #include "core/grass_card.hpp"
 #include "core/d3d7.hpp"
@@ -942,6 +943,74 @@ bool Renderer::Impl::ensureGrassMask(int w, int maskRows, int tilesWide, int til
     return true;
 }
 
+void Renderer::Impl::releaseSnowLight() {
+    for (ID3D12Resource*& r : snowLight) {
+        if (r) slots[slot].garbage.push_back(r);  // what the open list recorded may still read them
+        r = nullptr;
+    }
+    snowLightWidth = snowLightHeight = 0;
+}
+
+// 3.0.28-beta.1 (core/snow_light): the small pictures of the light round each place, and the passes that make them
+bool Renderer::Impl::ensureSnowLight(int w, int h) {
+    if (w == snowLightWidth && h == snowLightHeight) return !snowLightFailed;
+    releaseSnowLight();
+    snowLightWidth = w;
+    snowLightHeight = h;
+    snowLightFailed = true;
+    ID3DBlob* const code[3] = {snowLightDownPs, snowLightWidePs, snowLightPs};
+    const snowlight::Size quarter = snowlight::quarterOf(w, h), wide = snowlight::wideOf(w, h);
+    for (int i = 0; i < 3; ++i) {
+        if (!code[i]) return false;  // did not compile (logged at the start)
+        if (!snowLightPipelines[i]) {
+            D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+                fullScreenPipeline(root, presentVs, code[i], DXGI_FORMAT_B8G8R8A8_UNORM, 1);
+            if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                           reinterpret_cast<void**>(&snowLightPipelines[i])))) {
+                snowLightPipelines[i] = nullptr;
+                LOG_ERROR("snow: the pipeline of its light failed - no winter's snow is drawn");
+                return false;
+            }
+        }
+        const snowlight::Size s = i == 1 ? wide : quarter;
+        if (snowLightSrv[i] == kNoSrv) snowLightSrv[i] = allocSrv();
+        snowLight[i] = createTexture2D(device, s.width, s.height, 1, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                       D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                       nullptr);
+        snowLightState[i] = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        if (!snowLight[i] || snowLightSrv[i] == kNoSrv) {
+            LOG_ERROR("snow: no video memory for its light's %dx%d picture - no winter's snow is drawn", s.width,
+                      s.height);
+            return false;
+        }
+        device->CreateRenderTargetView(snowLight[i], nullptr, rtvHandle(kRtvSnowLight + UINT(i)));
+        device->CreateShaderResourceView(snowLight[i], nullptr, cpuSrvHandle(snowLightSrv[i]));
+    }
+    snowLightFailed = false;
+    LOG_INFO("snow: its light from a %dx%d and a %dx%d picture of the %dx%d one", quarter.width, quarter.height,
+             wide.width, wide.height, w, h);
+    return true;
+}
+
+bool Renderer::Impl::makeSnowLight(int w, int h) {
+    const snowlight::Size quarter = snowlight::quarterOf(w, h), wide = snowlight::wideOf(w, h);
+    Constants c{};
+    c.scale = float(upscale ? worldScale : scale);
+    c.uiPixels[0] = float(w);
+    c.uiPixels[1] = float(h);
+    c.uiPixels[2] = float(quarter.width);
+    c.uiPixels[3] = float(quarter.height);
+    for (int i = 0; i < 3; ++i) {
+        const snowlight::Size s = i == 1 ? wide : quarter;
+        const UINT from = i == 0 ? sceneColorSrv : snowLightSrv[0];
+        if (!effectPass(snowLightPipelines[i], snowLight[i], snowLightState[i], rtvHandle(kRtvSnowLight + UINT(i)),
+                        s.width, s.height, c, from, true, i == 2 ? snowLightSrv[1] : kNoSrv))
+            return false;
+        transition(snowLight[i], snowLightState[i], D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    }
+    return true;
+}
+
 // 1.7: the living world's ground (ground_life_ps) - sand drifting over the desert, snow glittering, the walls of a damp
 // cave glistening - blended over, before the characters.
 bool Renderer::Impl::applyGroundLife() {
@@ -967,7 +1036,9 @@ bool Renderer::Impl::applyGroundLife() {
     c.twin[0] = effects.sandDrift && mapPlace.sand ? 1.0f : 0.0f;
     c.twin[2] = effects.wetWalls && mapPlace.cave ? 1.0f : 0.0f;
     if (seasonsShown()) {  // 1.20; 2.4: the snow and the grass each a box of its own, autumn's leaves gone (.y 0)
-        c.sourceRect[0] = effects.seasonSnow ? yearShown().snow : 0.0f;  // 3.0.25-beta.5: the snowfall's on it
+        // 3.0.25-beta.5: the snowfall's on it; 3.0.28-beta.1: lit by its small pictures
+        c.sourceRect[0] = effects.seasonSnow && yearShown().snow > 0.0f && ensureSnowLight(w, h) ? yearShown().snow
+                                                                                                 : 0.0f;
         c.sourceRect[2] = effects.seasonGrass ? mapYear.dry : 0.0f;
         c.sourceRect[3] = effects.seasonGrass ? mapYear.lush : 0.0f;
     }
@@ -1089,7 +1160,10 @@ bool Renderer::Impl::applyGroundLife() {
                  (ways & 4) && paths != kNoSrv ? ", the paths trodden in it" : "",
                  (ways & 8) && paths != kNoSrv ? ", the roofs white" : "");  // 3.0.25-beta.6
     groundLifeLogged = true;
-    return worldPass(pso, w, h, c, hold ? snowHoldSrv : sceneColorSrv, true, paths);
+    const bool lit = c.sourceRect[0] > 0.0f;
+    if (lit && !makeSnowLight(w, h)) return false;
+    return worldPass(pso, w, h, c, hold ? snowHoldSrv : sceneColorSrv, true, paths, nullptr, 3,
+                     lit ? snowLightSrv[2] : kNoSrv);
 }
 
 // 3.0.25-beta.3: the map's trodden paths (trodden_worker) onto the card once made - RG32F a .gat cell, the tread and

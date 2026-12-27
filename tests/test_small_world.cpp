@@ -11,27 +11,53 @@ bool near(double a, double b, double by) { return std::fabs(a - b) <= by; }
 float depthOf(double w) { return float(1500.0 / 1490.0 * (1.0 - 10.0 / w)); }
 }  // namespace
 
-// 3.0.27-beta.72 (F175): the super-light mode's half on both renderers; the slider's share and the battery saver's 75 %
-// are Direct3D 11's, as their hints say
+// 3.0.28-beta.1: the slider, the battery saver's 75 % and the super-light mode's half - the least, on both renderers
 TEST(small_world_share_by_the_modes) {
     Config c;
     const light::Overrides none = light::overridesOf(c, false);
-    CHECK_EQ(smallworld::shareOf(100, none, true), 1.0);
-    CHECK_EQ(smallworld::shareOf(100, none, false), 1.0);
-    CHECK_EQ(smallworld::shareOf(75, none, false), 1.0);
-    CHECK_EQ(smallworld::shareOf(75, none, true), 0.75);
+    CHECK_EQ(smallworld::shareOf(100, none), 1.0);
+    CHECK_EQ(smallworld::shareOf(75, none), 0.75);
     c.batterySaver = true;
     const light::Overrides battery = light::overridesOf(c, true);
-    CHECK_EQ(smallworld::shareOf(100, battery, true), 0.75);
-    CHECK_EQ(smallworld::shareOf(100, battery, false), 1.0);
-    CHECK_EQ(smallworld::shareOf(60, battery, true), 0.6);
-    CHECK_EQ(smallworld::shareOf(60, battery, false), 1.0);
+    CHECK_EQ(smallworld::shareOf(100, battery), 0.75);
+    CHECK_EQ(smallworld::shareOf(60, battery), 0.6);
     c.superLight = true;
-    const light::Overrides both = light::overridesOf(c, true);
-    CHECK_EQ(smallworld::shareOf(100, both, true), 0.5);
-    CHECK_EQ(smallworld::shareOf(100, both, false), 0.5);
-    c.batterySaver = false;
-    CHECK_EQ(smallworld::shareOf(100, light::overridesOf(c, false), false), 0.5);
+    CHECK_EQ(smallworld::shareOf(100, light::overridesOf(c, true)), 0.5);
+}
+
+// 3.0.28-beta.1: keep_fps's last step - 75 %, then 50 %, then nothing left; the slider moved by hand is the player's
+TEST(small_world_lowered_when_no_effect_is_left) {
+    using smallworld::Step;
+    smallworld::Cap cap;
+    CHECK_EQ(smallworld::drawnScale(100, cap), 100);
+    CHECK(smallworld::lower(100, 100, true, 31.0, cap) == Step::Lower);
+    CHECK_EQ(smallworld::drawnScale(100, cap), 75);
+    CHECK(smallworld::lower(100, 75, true, 24.0, cap) == Step::Lower);
+    CHECK_EQ(smallworld::drawnScale(100, cap), 50);
+    CHECK(smallworld::lower(100, 50, true, 18.0, cap) == Step::None);
+    CHECK_EQ(smallworld::drawnScale(100, cap), 50);
+    CHECK_EQ(smallworld::drawnScale(90, cap), 90);
+    CHECK(smallworld::lower(90, 90, true, 30.0, cap) == Step::Lower);
+    CHECK_EQ(smallworld::drawnScale(90, cap), 75);
+    // under DLSS or MSAA the world has a size of its own; the super-light mode draws half already
+    smallworld::Cap none;
+    CHECK(smallworld::lower(100, 100, false, 31.0, none) == Step::None);
+    CHECK(smallworld::lower(100, 50, true, 31.0, none) == Step::None);
+    CHECK_EQ(smallworld::drawnScale(100, none), 100);
+}
+
+// A softer picture that made nothing faster is not kept - nor tried again this game; on another map it is not judged
+TEST(small_world_step_with_no_use_is_taken_back) {
+    using smallworld::Step;
+    smallworld::Cap cap;
+    CHECK(smallworld::lower(100, 100, true, 31.0, cap) == Step::Lower);
+    smallworld::Cap other = cap;
+    CHECK(smallworld::lower(100, 75, true, 30.5, cap) == Step::Back);
+    CHECK_EQ(smallworld::drawnScale(100, cap), 100);
+    CHECK(smallworld::lower(100, 100, true, 31.0, cap) == Step::None);
+    other.beforeMs = -1;  // another map since
+    CHECK(smallworld::lower(100, 75, true, 40.0, other) == Step::Lower);
+    CHECK_EQ(smallworld::drawnScale(100, other), 50);
 }
 
 TEST(small_world_wanted_where_nothing_else_sizes_it) {
