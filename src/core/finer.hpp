@@ -30,6 +30,9 @@ int steps(bool dlss, bool dlaa, int renderScale);
 int scaleAt(int renderScale, int level);     // the per cents drawn
 double growth(bool dlss, int renderScale);  // the step's pixels against the player's own
 
-constexpr double kRoom = 0.6;  // of a frame the next step may take
+// 3.0.28-beta.4, by TestHD 28.12 (2244x1262): 200 % took 11.7 ms where 100 % took 3.45 - 3.4 times for 4 times the
+// pixels; DLAA 4.0 where Quality took 3.1. Until now the pixels alone were reckoned, 0.6 of a frame: no room for it
+constexpr double kRoom = 0.72;  // of a frame the next step may take
+constexpr double kByPixels = 0.8;  // the share of the card's work that grows with them
 
 }  // namespace uagfx::finer

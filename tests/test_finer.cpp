@@ -26,8 +26,9 @@ TEST(finer_steps) {
     CHECK_EQ(scaleAt(100, 0), 100);
     CHECK_EQ(scaleAt(100, 1), 200);
     CHECK_EQ(scaleAt(150, 1), 200);
-    CHECK(growth(false, 100) == 4.0);
-    CHECK(growth(false, 150) > 1.7 && growth(false, 150) < 1.8);
+    CHECK(growth(false, 100) > 3.39 && growth(false, 100) < 3.41);
+    CHECK(growth(false, 150) > 1.6 && growth(false, 150) < 1.65);
+    CHECK(3.45 * growth(false, 100) < kRoom * 1000 / 60);  // the measured card has room
 }
 
 TEST(finer_rises_by_room) {

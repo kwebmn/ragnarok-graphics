@@ -24,5 +24,8 @@ bool opacityOf(const void* surface, uint8_t* bits);
 // The game's one model in Prontera with pictures of its own alone (교역소) lost all four. So: a surface's waiting
 // texels recorded now, as a draw of it would; true when its top level waited
 bool sendTexelsOf(const void* surface);
+// 3.0.28-beta.4 ([ai] quick; TestHD 28.12: a town's 290 textures went up over 1.8 s, each with its first draw or its
+// model's capture - its sharp picture asked for then alone): Surface7::sendWritten into this frame's record
+int sendWrittenTexels(size_t most);
 
 }  // namespace uagfx::dx7

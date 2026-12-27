@@ -27,16 +27,16 @@ const std::vector<Check>& all() {
           "На мониторе больше 60 Гц включите: секунд через десять кадров станет столько, сколько показывает монитор, и "
           "ходьба будет плавнее. Проблема — частота скачет вверх-вниз или видеокарта шумит."}},
         // 3.0.28-beta.3 (core/ai/put_in)
-        {"ai_quick_28b3", "3.0.28-beta.3", "ai.quick",
-         {"Sharp textures at once in a town", "Чіткі текстури в місті одразу", "Чёткие текстуры в городе сразу"},
-         {"With Direct3D 12 and the texture pack enter Prontera: houses and ground are sharp from the first moment. "
+        {"ai_quick_28b4", "3.0.28-beta.4", "ai.quick",
+         {"Sharp textures sooner in a town", "Чіткі текстури в місті швидше", "Чёткие текстуры в городе быстрее"},
+         {"With Direct3D 12 and the texture pack enter Prontera: houses and ground sharpen sooner than before. "
           "A problem - blurred ones among them for long, wrong pictures, or a longer loading.",
-          "З Direct3D 12 і пакетом текстур зайдіть у Пронтеру: будинки й земля чіткі з першої миті. Проблема — розмиті "
-          "довго лишаються, картинки не ті або карта вантажиться довше.",
-          "С Direct3D 12 и пакетом текстур войдите в Пронтеру: дома и земля чёткие с первого мгновения. Проблема — "
-          "размытые остаются надолго, картинки не те или карта грузится дольше."}},
+          "З Direct3D 12 і пакетом текстур зайдіть у Пронтеру: будинки й земля чіткішають швидше, ніж раніше. "
+          "Проблема — розмиті довго лишаються, картинки не ті або карта вантажиться довше.",
+          "С Direct3D 12 и пакетом текстур войдите в Пронтеру: дома и земля становятся чёткими быстрее, чем раньше. "
+          "Проблема — размытые остаются надолго, картинки не те или карта грузится дольше."}},
         // 3.0.28-beta.3 (core/finer)
-        {"finer_28b3", "3.0.28-beta.3", "quality.finer",
+        {"finer_28b4", "3.0.28-beta.4", "quality.finer",
          {"A finer picture on a strong card", "Чіткіша картинка на потужній карті",
           "Более чёткая картинка на мощной карте"},
          {"Switch it on and stand still for some ten seconds: the edges and the roofs' lines get finer, the text stays "

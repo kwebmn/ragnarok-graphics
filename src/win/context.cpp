@@ -2068,6 +2068,15 @@ void Context::present(const Rect& source, bool waitForVblank) {
         shown = renderer->d3d11();
         o.hold = true;
     }
+    if (loadingNow || !texelsTill_) texelsTill_ = GetTickCount64() + 5000;
+    if (config.aiNow.quick && shown && !held && GetTickCount64() < texelsTill_) {  // 3.0.28-beta.4
+        const int sent = dx7::sendWrittenTexels(loadingNow ? size_t(48) << 20 : size_t(8) << 20);
+        (loadingNow ? texelsLoading_ : texelsAfter_) += sent;
+    } else if (texelsLoading_ + texelsAfter_ > 0 && !loadingNow && GetTickCount64() >= texelsTill_) {
+        LOG_INFO("map %s: its textures sent before they were drawn - %d with the loading pictures, %d after",
+                 map_.c_str(), texelsLoading_, texelsAfter_);
+        texelsLoading_ = texelsAfter_ = 0;
+    }
     const double rendererFrom = nowMs();  // 3.0.18-beta.161: the renderer's present apart from our own work
     g_parts.mark("before the renderer's present", rendererFrom);  // 3.0.18-beta.169
     if (shown) renderer->present(window, out.cx, out.cy, source, o);
