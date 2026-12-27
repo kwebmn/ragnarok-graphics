@@ -359,6 +359,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("level_marks", flag(running.levelMarks), flag(file.levelMarks)));
         n.levelMarks = file.levelMarks;
     }
+    if (file.nextStep != running.nextStep) {  // 3.0.27-beta.89: the newcomer's card, at once
+        u.applied.push_back(change("next_step", flag(running.nextStep), flag(file.nextStep)));
+        n.nextStep = file.nextStep;
+    }
     if (file.elementColours != running.elementColours) {  // 3.0.18-beta.144: the things' element colours
         u.applied.push_back(change("element_colours", flag(running.elementColours), flag(file.elementColours)));
         n.elementColours = file.elementColours;

@@ -21,6 +21,9 @@ ALLOW = {
     "Звіти графіки", "Оновлення клієнта", "Нові", "Чекають на відповідь", "Роздається",
     # the game and the words of a text, not names
     "Miss", "проявлення", "проявления",
+    # 3.0.27-beta.89: the first skill's name and the answers the training ground's NPCs offer (English on the server)
+    "Basic Skill", "Yes", "Apply for training.", "Enter the world of UaRO.",
+    "No lecture, I just want Practical Course.", "Let me start Ragnarok Online Please.",
     "UP",  # 3.0.27-beta.86: the words on the game's own picture after a new level
     # 3.0.11-beta.28: what to type in «Довідник»'s search - the game's names
     "wing fly", "poring",

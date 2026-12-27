@@ -2527,3 +2527,16 @@ TEST(config_reads_the_hdr_highlights) {
     CHECK_EQ(parseConfig("[display]\nhdr_highlights = 150\n").hdrHighlights, 100);  // not 0..100: as it was
     CHECK_EQ(parseConfig("[display]\nhdr_highlights = abc\n").hdrHighlights, 100);
 }
+
+// 3.0.27-beta.89: [interface] next_step - «Что дальше», the newcomer's card; on, at once
+TEST(config_interface_next_step) {
+    CHECK(noUi("").nextStep);
+    CHECK(!noUi("next_step = 0\n").nextStep);
+    const settings::IniSetting* s = settings::findSetting("interface.next_step");
+    CHECK(s != nullptr && s->control == settings::Control::Check);
+    if (s) CHECK_EQ(settings::tokenOf(*s, noUi("next_step = 0\n")), std::string("0"));
+    CHECK(appliesNow("interface.next_step"));
+    const LiveUpdate u = liveUpdate(noUi(""), noUi("next_step = 0\n"));
+    CHECK(!u.next.nextStep && u.waiting.empty());
+    CHECK(u.applied.size() == 1 && u.applied[0] == "next_step 1 -> 0");
+}

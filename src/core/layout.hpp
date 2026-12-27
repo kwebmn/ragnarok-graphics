@@ -161,6 +161,7 @@ constexpr const char* kItemsStarred = "uaro-graphics\\items-starred.txt";
 constexpr const char* kStorageState = "uaro-graphics\\storage-state.txt";
 constexpr const char* kCartState = "uaro-graphics\\cart-state.txt";  // 3.0.11-beta.154: «Візок»'s place and tab
 constexpr const char* kTradeState = "uaro-graphics\\trade-state.txt";  // 3.0.11-beta.116: «Обмін»'s place
+constexpr const char* kNextStep = "uaro-graphics\\next-step.txt";  // 3.0.27-beta.89: «Что дальше» (core/next_step)
 constexpr const char* kTrackerState = "uaro-graphics\\tracker-state.txt";  // 3.0.11-beta.70: the tracker's pins
 // 3.0.11-beta.75: «Розміщення інтерфейсу» - the parts the player moved or sized (core/hud_layout)
 constexpr const char* kHudLayout = "uaro-graphics\\hud-layout.txt";

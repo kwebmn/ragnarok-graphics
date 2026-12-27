@@ -582,6 +582,42 @@ select selectbox option:checked { color: #e6cb8a; }
 .fx.cb .hp, .fx.cb .sp, .fx.tc .hpfill, .fx.xb .fill, .fx.ig .fill, .fx .ua-fill {
     decorator: linear-gradient(180deg, #ffffff38 0%, #ffffff00 55%, #00000026 100%); }
 .fx.sh .btn, .fx.ig .tab { decorator: linear-gradient(180deg, #ffffff14 0%, #ffffff00 100%); }
+/* 3.0.27-beta.89: «Что дальше», the newcomer's card and its window */
+.nsc { position: absolute; width: 226dp; padding: 10dp 12dp; border-radius: 10dp; border: 1dp #ffffff1c;
+       font-family: Plex; color: #e9edf2; }
+.nsc .h { display: block; font-size: 11.5dp; font-weight: bold; color: #e6cb8a; }
+.nsc .of { float: right; font-weight: normal; color: #9aa3b5; }
+.nsc .t { display: block; margin-top: 5dp; font-size: 14dp; line-height: 17dp; font-weight: bold; }
+.nsc .d { display: block; margin-top: 4dp; font-size: 12dp; line-height: 16dp; color: #c0c8d4; }
+.nsc .p { display: flex; margin-top: 9dp; }
+.nsc .p div { display: block; flex: 1; height: 3dp; margin-right: 3dp; border-radius: 1.5dp; }
+.nsc .p .left { background-color: #ffffff24; }
+.nsc .p .done { background-color: #3fb950; }
+.nsc .p .now { background-color: #e6cb8a; }
+.nsc .r { display: flex; margin-top: 9dp; align-items: center; }
+.nsc .btn { display: block; padding: 4dp 10dp; border-radius: 7dp; font-size: 12dp; cursor: pointer; }
+.nsc .btn.main { background-color: #f3c65338; border: 1dp #f3c653cc; font-weight: bold; margin-right: 6dp; }
+.nsc .btn.main:hover { background-color: #f3c65357; }
+.nsc .btn.plain { color: #9aa3b5; border: 1dp #00000000; }
+.nsc .btn.plain:hover { color: #ffffff; background-color: #ffffff1f; }
+.nsw { width: 360dp; }
+.nsw.choice { width: 640dp; }
+.nsw .head.gold { font-size: 12.5dp; height: 20dp; font-weight: bold; color: #e6cb8a; }
+.nsw .big { display: block; font-size: 17dp; font-weight: bold; }
+.nsw .msg { display: block; margin: 5dp 0 12dp 0; font-size: 12.5dp; line-height: 17dp; color: #c0c8d4; }
+.nsw .btns { display: flex; }
+.nsw .btns .btn { margin: 0 8dp 0 0; }
+.nsw .jobs { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.nsw .job { display: flex; box-sizing: border-box; width: 32.4%; min-height: 112dp; margin-bottom: 8dp; padding: 7dp;
+            border-radius: 8dp; border: 1dp #ffffff1f; background-color: #ffffff0a; cursor: pointer; }
+.nsw .job:hover { background-color: #ffffff17; }
+.nsw .job.on { border-color: #e6cb8a; background-color: #c9a55b2e; }
+.nsw .job img { display: block; width: 60dp; height: 96dp; }
+.nsw .job .words { display: block; flex: 1; margin-left: 7dp; }
+.nsw .job .name { display: block; font-size: 13.5dp; font-weight: bold; }
+.nsw .job .line { display: block; margin-top: 2dp; font-size: 11.5dp; line-height: 15dp; color: #c0c8d4; }
+.nsw .job .town { display: block; margin-top: 4dp; font-size: 11.5dp; color: #e6cb8a; }
+.nsw .note { display: block; margin: 2dp 0 10dp 0; font-size: 11.5dp; color: #9aa3b5; }
 /* 3.0.18-beta.73: live windows (input through RmlUi; layout by flexbox) - .lw the frame, then each window's own */
 .lw { position: absolute; font-family: Plex; color: #eceff5; padding: 14dp 16dp 12dp 16dp; border-radius: 12dp;
       border: 1dp #ffffff17; }

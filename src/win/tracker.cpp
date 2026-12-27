@@ -20,6 +20,7 @@
 #include "win/game_camera.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
+#include "win/next_step.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -127,7 +128,8 @@ void build(State& s) {
         s.routeOf.emplace_back();
     }
     int gx = 0, gy = 0;  // 3.0.11-beta.71: the way set on the map by clicks
-    if (minimapproto::plotted(gx, gy)) {
+    const bool leads = nextstepwin::leading();  // 3.0.27-beta.89: that way is told by the newcomer's card
+    if (!leads && minimapproto::plotted(gx, gy)) {
         const std::string here = readGameMap();
         tk::Entry way{tk::Kind::Route, ix && !here.empty() ? refindex::mapTitle(*ix, here) : here,
                       say(settings::Text::TrackerRoute), {}};
@@ -138,7 +140,7 @@ void build(State& s) {
     }
     std::string target;
     bool walk = true;
-    if (minimapproto::following(target, walk)) {
+    if (!leads && minimapproto::following(target, walk)) {
         tk::Entry way{tk::Kind::Route, ix ? refindex::mapTitle(*ix, target) : target, say(settings::Text::TrackerRoute),
                       {}};
         for (const auto& [left, right] : minimapproto::routeLines()) way.lines.push_back(tk::Line{left, right, false});
@@ -421,6 +423,13 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         s.key.clear();
     }
     result = 0;
+    return true;
+}
+
+bool box(int& x, int& y, int& w, int& h) {
+    const State& s = state();
+    if (!s.shown) return false;
+    x = s.layout.x, y = s.layout.y, w = s.layout.w, h = s.layout.h;
     return true;
 }
 

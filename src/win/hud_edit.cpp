@@ -39,19 +39,20 @@ constexpr int kParts = hudlayout::kParts;
 // The order the parts are drawn in (win/context): the last drawn is the one under the pointer first
 constexpr Part kOnTop[] = {Part::Mvp,     Part::Hunt,    Part::Chat,   Part::HotbarOwn, Part::Hotbar3,
                            Part::Hotbar2, Part::Hotbar,  Part::Party,  Part::Target,    Part::Character,
-                           Part::Buffs,   Part::Tracker, Part::Minimap};  // 3.0.27-beta.15: the more bars
+                           Part::Buffs,   Part::NextStep,
+                           Part::Tracker, Part::Minimap};  // 3.0.27-beta.15: the more bars
 const settings::Text kNames[kParts] = {settings::Text::HudPartCharacter, settings::Text::HudPartMinimap,
                                        settings::Text::HudPartBuffs,     settings::Text::HudPartTracker,
                                        settings::Text::HudPartHotbar,    settings::Text::HudPartTarget,
                                        settings::Text::HudPartParty,     settings::Text::HudPartChat,
                                        settings::Text::HudPartHunt,      settings::Text::HudPartMvp,  // .278, .280
                                        settings::Text::HudPartHotbar2,   settings::Text::HudPartHotbar3,  // .27-beta.15
-                                       settings::Text::HudPartHotbarCells};
+                                       settings::Text::HudPartHotbarCells, settings::Text::HudPartNextStep};
 // 3.0.11-beta.77: each part's own blocked rectangle - its solid part, what takes its clicks
 const Blocker kSolid[kParts] = {Blocker::Character, Blocker::Minimap, Blocker::Buffs, Blocker::Tracker,
                                 Blocker::Hotbar,    Blocker::Target,  Blocker::Party, Blocker::Chat,
                                 Blocker::Hunt,      Blocker::Mvp,     Blocker::Hotbar2, Blocker::Hotbar3,
-                                Blocker::HotbarOwn};  // 3.0.27-beta.15 (idea 12)
+                                Blocker::HotbarOwn, Blocker::NextStep};  // 3.0.27-beta.15 (idea 12)
 constexpr float kGripGame = 14;  // the grip's side, off the part's bottom right corner
 
 struct State {
@@ -175,6 +176,7 @@ int leaderOf(const State& s, int part) {
     switch (Part(part)) {
         case Part::Buffs: return int(Part::Minimap);
         case Part::Tracker: return shownNow(s, int(Part::Buffs)) ? int(Part::Buffs) : int(Part::Minimap);
+        case Part::NextStep: return shownNow(s, int(Part::Tracker)) ? int(Part::Tracker) : int(Part::Minimap);
         case Part::Party: return int(Part::Character);
         case Part::Hotbar: return int(Part::Chat);
         // 3.0.27-beta.15 (idea 12): a more skill bar by the bar before it shown

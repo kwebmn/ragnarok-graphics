@@ -147,6 +147,7 @@
 #include "win/pick_card.hpp"
 #include "win/old_windows.hpp"
 #include "win/vend_shop.hpp"
+#include "win/next_step.hpp"
 #include "win/whisper_setup.hpp"
 #include "win/login_card.hpp"
 #include "win/site_http.hpp"
@@ -1487,6 +1488,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     g_parts.mark("buffcolumn", nowMs());
     trackerwin::frame(window, ui.tracker, pk, pw, ph);  // 3.0.11-beta.70: left of the buffs' column
     g_parts.mark("trackerwin", nowMs());
+    nextstepwin::frame(window, ui.nextStep, config, iniPath(), pk, pw, ph);  // 3.0.27-beta.89: the newcomer's card
+    g_parts.mark("nextstepwin", nowMs());
     motion::setOn(config.animations);  // 3.0.11-beta.46: [interface] animations - the new interface's motion
     // 3.0.11-beta.47: its grounds; 3.0.11-beta.200: the windows whole while the game's «opaque» is on
     uint32_t opaque = 0;

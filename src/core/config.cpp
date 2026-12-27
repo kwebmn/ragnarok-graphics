@@ -312,7 +312,7 @@ Config classicLook(Config c) {
                     &c.mouseCell,        &c.keyHints,         &c.padHints,         &c.padTiles,
                     &c.panelShow,        &c.buffTimers,       &c.groundTimers,     &c.groundCounts,
                     &c.skillCells,       &c.view3dButtons,    &c.ammoSound,        &c.potionWarn,
-                    &c.levelMarks,  // 3.0.27-beta.86
+                    &c.levelMarks,       &c.nextStep,  // 3.0.27-beta.86, .89
                     &c.partyAlarm,       &c.whoHits,          &c.bossBars,         &c.farBars,
                     &c.walkMark,         &c.delayRing,        &c.escCutin,         &c.follow,
                     &c.smoothFixes,      &c.predictWalk,      &c.walkMode,         &c.arrowsWalk,
@@ -709,6 +709,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.view3dButtons);
         } else if (key == "interface.level_marks") {  // 3.0.27-beta.86: a new level's buttons beside it
             setBool(val, c.levelMarks);
+        } else if (key == "interface.next_step") {  // 3.0.27-beta.89: «Что дальше», the newcomer's card
+            setBool(val, c.nextStep);
         } else if (key == "interface.hotbar_supplies") {  // 3.0.16-beta.8: gems, stones, spheres over the hotbar
             setBool(val, c.hotbarSupplies);
         } else if (key == "interface.hotbar_next") {  // 3.0.27-beta.15 (idea 12): the more bars, the sets' chips

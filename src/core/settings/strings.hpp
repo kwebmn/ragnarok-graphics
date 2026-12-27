@@ -1310,6 +1310,22 @@ enum class Text : uint16_t {
     WhyNextStart,  // 3.0.27-beta.73
     StatsHowAspdRated,  // 3.0.27-beta.84
     InterfaceLevelMarks, InterfaceLevelMarksHint,  // 3.0.27-beta.86
+    // 3.0.27-beta.89: «Что дальше», the newcomer's card (core/next_step)
+    InterfaceNextStep, InterfaceNextStepHint, HudPartNextStep, NextHead, NextOf, NextHide, NextWay,
+    NextAskHead, NextAskTitle, NextAskBody, NextAskNew, NextAskOld, NextBack,
+    NextEnterTitle, NextEnterBody, NextTrainTitle, NextTrainBody, NextLessonBody, NextPracticeBody, NextFieldBody,
+    NextFightTitle, NextFightBody, NextFightWay, NextWearTitle, NextWearBody, NextWearOpen,
+    NextPointsTitle, NextPointsBody, NextPointsOpen, NextBasicTitle, NextBasicBody, NextBasicOpen,
+    NextJobTitle, NextJobHere, NextJobAway, NextJobWay, NextChooseTitle, NextChooseBody, NextChooseOpen,
+    NextChooseAsk, NextChooseLead, NextChooseNote, NextLater,
+    NextGuildBody, NextOutKeyman, NextOutFinal, NextOutReception, NextLevelTitle, NextLevelBody, NextLevelAny,
+    NextThanks, WhyNextStep,
+    NextJobSwordman, NextLineSwordman, NextTownSwordman, NextBecomeSwordman, NextTalkSwordman,
+    NextJobMage, NextLineMage, NextTownMage, NextBecomeMage, NextTalkMage,
+    NextJobArcher, NextLineArcher, NextTownArcher, NextBecomeArcher, NextTalkArcher,
+    NextJobMerchant, NextLineMerchant, NextTownMerchant, NextBecomeMerchant, NextTalkMerchant,
+    NextJobThief, NextLineThief, NextTownThief, NextBecomeThief, NextTalkThief,
+    NextJobAcolyte, NextLineAcolyte, NextTownAcolyte, NextBecomeAcolyte, NextTalkAcolyte,
     Count
 };
 

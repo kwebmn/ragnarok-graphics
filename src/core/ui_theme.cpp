@@ -335,7 +335,7 @@ Group groupOf(const std::string& docName) {
                               "big map", "big map cross", "skill wheel", "pad panel ring", "window size grip", "cast",
                               "ground items", "hud edit", "key hint", "loading bar", "mob card", "mob hp", "npc dots",
                               "npc tag", "pad carry", "pad hint", "pad tiles", "signs", "merc block", "enter veil",
-                              "showcase", "party"})
+                              "showcase", "party", "nextstep"})
             m[n] = Group::Hud;
         for (const char* n : {"chat", "chat wheel", "emote", "emotes", "commands", "whisper setup", "chat room setup",
                               "room", "answer", "macro", "whisper"})

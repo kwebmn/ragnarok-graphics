@@ -38,4 +38,19 @@ std::map<int, int> counts(List list, bool* known) {
     return out;
 }
 
+void gear(int& worn, int& wearable) {
+    worn = wearable = 0;
+    const uint32_t head = read32(kBag);
+    if (!head) return;
+    uint32_t node = read32(head);
+    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
+        uint8_t raw[kInfoSize] = {};
+        if (!readGame(node + kInfo, raw, sizeof raw)) break;
+        const uint32_t place = at32(raw, 0x04), on = at32(raw, 0x0C);  // where it goes, where it is worn
+        if (!at32(raw, 0x08) || ((place | on) & kAmmoBit)) continue;
+        if (on) ++worn;
+        else if (place && raw[0x3C]) ++wearable;  // an unknown one is not worn
+    }
+}
+
 }  // namespace uagfx::win::itemlists

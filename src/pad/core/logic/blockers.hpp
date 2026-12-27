@@ -49,6 +49,7 @@ enum class Blocker { Panel, Card, Minimap, Reference, BigMap, Buffs, Character, 
                      Collection,  // 3.0.25-beta.22: «Колекція» (win/collection_window)
                      PartyFrames,  // 3.0.27-beta.13: the party members' own frames (win/party_frames)
                      Hotbar2, Hotbar3, HotbarOwn,  // 3.0.27-beta.15 (idea 12): the more skill bars (win/hotbar)
+                     NextStep, NextStepAsk,  // 3.0.27-beta.89: «Что дальше», its card and its window
                      Uaui };  // 3.0.18-beta.10: uaUI's windows (win/uaui)
 // 3.0.11-beta.33: their number (win/world_mouse names each)
 constexpr int kBlockerCount = int(Blocker::Uaui) + 1;
