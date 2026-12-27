@@ -133,6 +133,11 @@ select selectbox option:checked { color: #e6cb8a; }
 .cb .button.own.lit { border-color: #e6cb8a; background-color: #e6cb8a22; }
 .cb .button.more .dots { display: block; text-align: center; line-height: 1.714286rem; font-size: 1.142857rem;
                          color: #eceff5; }
+/* 3.0.27-beta.86 (F208): a new level's buttons beside the small views - the free points */
+.cb .button.mark { height: 1.857143rem; background-color: #10141ccc; border-color: #e6cb8a73; }
+.cb .button.mark:hover { background-color: #2a2f3a; border-color: #e6cb8a; }
+.cb .button.mark .n { display: block; margin-left: 1.928571rem; line-height: 1.857143rem; font-size: 0.928571rem;
+                      font-weight: bold; color: #e6cb8a; }
 .cb .badge { position: absolute; border-radius: 0.642857rem; background-color: #10141c; border: 0.071429rem #c9a55b;
              text-align: center; font-weight: bold; font-size: 0.857143rem; }
 .cb .zone { position: absolute; }

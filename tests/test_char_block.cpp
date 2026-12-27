@@ -214,6 +214,36 @@ TEST(char_block_free_points_are_buttons) {
     CHECK(m.points.size() == 3 && m.points[0].act == "stats" && m.points[1].act == "skills" && m.points[2].act.empty());
 }
 
+// 3.0.27-beta.86 (F208: the game's blue «UP» pictures in the screen's bottom corners after a new level): the block's
+// small views show a button for each of them while the game keeps it - the free points, «Характеристики» or «Навички»
+TEST(char_block_a_new_level_s_marks_beside_the_small_views) {
+    charblock::Data d = sora();
+    d.statusPoints = 12;
+    d.skillPoints = 1;
+    const auto of = [&](charblock::View v) {
+        return charblock::model(d, texts(), v, charblock::Look::Rings, false).marks;
+    };
+    CHECK(of(charblock::View::Icon).empty());  // points left from before: no button of the game's
+    d.newBase = d.newJob = true;
+    CHECK(of(charblock::View::Full).empty());  // the full block has the points among its own
+    for (const charblock::View v : {charblock::View::Icon, charblock::View::Compact}) {
+        const std::vector<charblock::Mark> m = of(v);
+        CHECK_EQ(m.size(), size_t(2));
+        if (m.size() != 2) continue;
+        CHECK(m[0].count == "12" && m[0].act == "stats" && m[1].count == "1" && m[1].act == "skills");
+        CHECK(m[0].tip.size() == 2 && m[0].tip[0] == "+12 очок" && m[0].tip[1] == "Button 0");
+        CHECK(m[1].tip.size() == 2 && m[1].tip[0] == "+1 очко навичок" && m[1].tip[1] == "Button 3");
+        CHECK(m[0].left == 0 && m[1].left >= m[0].width + 3);  // side by side, apart
+        CHECK(m[0].width > m[1].width);                        // two figures
+    }
+    d.newBase = false;
+    const std::vector<charblock::Mark> job = of(charblock::View::Icon);
+    CHECK(job.size() == 1 && job[0].act == "skills" && job[0].left == 0);
+    d.skillPoints = 0;  // spent meanwhile: the picture alone
+    const std::vector<charblock::Mark> none = of(charblock::View::Icon);
+    CHECK(none.size() == 1 && none[0].count.empty() && none[0].width < job[0].width && none[0].tip.size() == 1);
+}
+
 // 3.0.26-beta.35 (the MCP check 15.12 04:24: the strip's tip over the chat's whisper name field): the tip's band is the
 // strip and a little over it, but a window over that band is the window's - the chat's line docked on the strip had
 // its lowest 12 px in the band (the desktop: 1344 high, the scale 2 - the strip 16 px, the band from 1316, the line

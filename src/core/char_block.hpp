@@ -78,6 +78,9 @@ struct Data {
     // pet's and the homunculus's fullness (0-100; < 0 none out) on the points' line - red, amber when hungry
     std::string broken;
     int pet = -1, homun = -1;
+    // 3.0.27-beta.86 (F208): a new level not looked at yet - the game keeps an «UP» button for it, which it takes away
+    // itself as «Характеристики», «Навички» open
+    bool newBase = false, newJob = false;
 };
 constexpr int kAmmoLow = 50, kAmmoVeryLow = 10;  // 3.0.11-beta.114: amber under 50, red at 10 or fewer
 bool lowHp(const Data& d);  // under a quarter of the most, as the game's own gauges turn red
@@ -199,6 +202,12 @@ struct Chip {
 struct Cell {
     std::string key, value, tone;
 };
+// 3.0.27-beta.86 (F208): a new level's button beside the small views, in place of the game's «UP» picture
+struct Mark {
+    std::string count, act;     // the free points ("" none left); as a chip's: "stats", "skills"
+    float left = 0, width = 0;  // in the row, the concept's pixels
+    std::vector<std::string> tip;
+};
 struct ExpRow {
     bool shown = false;
     std::string label, pct, numbers, right, rightTone;
@@ -215,6 +224,7 @@ struct Model {
     bool zenyShown = false;
     std::string zeny;
     std::vector<Chip> social, points;
+    std::vector<Mark> marks;
     bool hpShown = false, spShown = false;
     std::string hp, sp, hpCompact, spCompact;  // «8 742 / 8 742», «HP 8 742»
     float hpShare = 0, spShare = 0, hpCost = 0, spCost = 0;

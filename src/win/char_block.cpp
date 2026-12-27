@@ -58,6 +58,15 @@ namespace cb = uagfx::charblock;
 constexpr uint32_t kWindowMgr = 0x727ED8, kBasicInfo = kWindowMgr + 0x90, kBasicInfoClass = 0x6984A0;
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kSendMsg = 0x46C980;
 constexpr int kButtonMsg = 6;
+// 3.0.27-beta.86 (F208): the «UP» buttons the game shows after a new level - UI windows 0x15 (the base's) and 0x31 (the
+// job's), each one button 0x7E, which opens «Status» or «Skills» (the windows' maker 0x4D42D0 takes the «UP» away as it
+// makes that window, whoever asked for it)
+struct LevelWindow {
+    uint32_t at, cls, sendMsg;
+};
+constexpr LevelWindow kLevelWindow[2] = {{kWindowMgr + 0xE4, 0x69C158, 0x4878F0},
+                                         {kWindowMgr + 0xE8, 0x69C1F0, 0x487960}};
+constexpr int kLevelButton = 0x7E;
 // The session's character: its class, its sex (+0x1CA4, which GetSex FUN_006425b0 keeps in +0x770), its head and
 // hair colour (its head's sprite: win/head_picture)
 constexpr uint32_t kJob = 0x771F8C, kSex = 0x772DEC, kHead = 0x7718F4, kHairColour = 0x771910;
@@ -88,7 +97,6 @@ struct State {
     cb::Show show;
     bool wasLow = false;
     ULONGLONG warnUntil = 0;
-    std::string key;  // what the picture shows
     std::string portraitKey;
     panel::Picture portrait;
     int clicksLogged = 0;
@@ -123,6 +131,7 @@ struct State {
     double basePerHour = -1, jobPerHour = -1;
     int keysLogged = 0;
     bool uiShown = false;  // 3.0.18-beta.17: drawn by uaUI this frame
+    bool levelMarks = true, hidLevel[2] = {};  // 3.0.27-beta.86
 };
 
 State& state() {
@@ -165,6 +174,37 @@ void holdGameWindow(State& s, bool hide) {
     }
 }
 
+uint32_t levelWindow(int i) {  // 3.0.27-beta.86: 0 - no new level, or not this build's window
+    const uint32_t window = read32(kLevelWindow[i].at);
+    return window && read32(window) == kLevelWindow[i].cls &&
+                   read32(kLevelWindow[i].cls + kSendMsgSlot) == kLevelWindow[i].sendMsg
+               ? window
+               : 0;
+}
+
+void holdLevelWindows(State& s, bool hide) {
+    for (int i = 0; i < 2; ++i) {
+        const uint32_t window = levelWindow(i);
+        if (!window) {
+            s.hidLevel[i] = false;
+        } else if (hide && read32(window + kShown) != 0 && write32(window + kShown, 0)) {
+            if (!s.hidLevel[i])
+                LOG_INFO("character: the game's «UP» button (%s) hidden for the block's own", i ? "job" : "base");
+            s.hidLevel[i] = true;
+        } else if (!hide && s.hidLevel[i]) {
+            write32(window + kShown, 1);
+            s.hidLevel[i] = false;
+        }
+    }
+}
+
+bool pressLevel(int i) {
+    const uint32_t window = levelWindow(i);
+    if (window)
+        reinterpret_cast<SendMsgFn>(uintptr_t(kLevelWindow[i].sendMsg))(window, 0, kButtonMsg, kLevelButton, 0, 0);
+    return window != 0;
+}
+
 // One of the Basic Info window's buttons, as its own: its SendMsg (message 6) with the button's command
 bool press(int command) {
     const uint32_t window = basicInfo();
@@ -201,7 +241,6 @@ void changeView(State& s, cb::View v) {
     if (v != cb::View::Full) s.small = v;
     s.shownView = s.view;
     keepState(s);
-    s.key.clear();
 }
 
 // The portrait: the head's first frame (standing, facing down) in its hair colour, fitted into `side` (3.0.11-beta.80:
@@ -466,6 +505,12 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
       data-style-left="(w + 42 + i * 38) / 14 + 'rem'" data-class-lit="b.lit" data-event-click="own(i)"
       data-event-mouseover="hover(6, i)" data-event-mouseout="unhover()"><img data-attr-src="b.icon"/></div>
 </div>
+<div data-if="view != 0">
+ <div class="button mark" data-for="k, i : marks" data-style-left="(w + 6 + k.left) / 14 + 'rem'"
+      data-style-top="(own.size > 0 ? 32 : 0) / 14 + 'rem'" data-style-width="(k.width) / 14 + 'rem'"
+      data-event-click="mark(i)" data-event-mouseover="hover(8, i)" data-event-mouseout="unhover()"><img
+      data-attr-src="k.act == 'stats' ? stats_gold : skills_gold"/><span class="n">{{k.count}}</span></div>
+</div>
 <span class="warning away" id="warning" data-style-top="(h + 8) / 14 + 'rem'" style="left: 0;">{{low_text}}</span>
 <div class="tip" data-if="tip.size > 0" data-style-left="(tip_left) / 14 + 'rem'"
   data-style-top="(tip_top) / 14 + 'rem'">
@@ -502,6 +547,10 @@ struct Ui {
     float ownPx = 0;
     int ownGen = 0;
     uint32_t ownInk = 0, iconsInk = 0;  // 3.0.24-beta.46: the icons' ink by the theme (painted again when it changes)
+    uint32_t goldInk = 0;  // 3.0.27-beta.86: the new level's buttons' icons - «Характеристики», «Навички»
+    panel::Picture goldIcons[2];
+    std::string goldSrc[2];
+    Rml::String gold[2];
     Rml::String portrait, portraitSrc;
     float tipLeft = 0, tipTop = 0;
     float ringD = 98, ringGap = 7, ringPic = 31, ringBadgeW = 32, ringBadgeH = 18, ringHpW = 5, ringSpW = 4;
@@ -575,13 +624,15 @@ void tipFor(int kind, int index) {  // the tip of what the mouse is over (kind: 
     else if ((kind == 5 || kind == 6) && index >= 0 && size_t(index) < u.ownKinds.size())
         lines = {ownTip(u.ownKinds[size_t(index)])};
     else if (kind == 7) lines = {say(settings::Text::CharOwnMore)};
+    else if (kind == 8 && index >= 0 && size_t(index) < u.m.marks.size()) lines = u.m.marks[size_t(index)].tip;
     else if (kind == 3 && u.view != 0) lines = u.m.bodyTip;
     else if (kind == 4 && !u.m.portraitTip.empty()) lines = {u.m.portraitTip};
     u.tip.assign(lines.begin(), lines.end());
     u.tipLeft = kind == 2 || kind == 5 ? 12 + float(index) * 38
                 : kind == 6               ? u.w + 42 + float(index) * 38
                 : kind == 7               ? u.w + 6
-                                          : 0;
+                : kind == 8 && !lines.empty() ? u.w + 6 + u.m.marks[size_t(index)].left
+                                              : 0;
     u.tipTop = u.h + 6 + (u.warningShown ? 36 : 0);
     u.doc.dirty("tip");
     u.doc.dirty("tip_left");
@@ -596,6 +647,12 @@ bool uiMake() {
             c.RegisterMember("text", &cb::Chip::text);
             c.RegisterMember("tone", &cb::Chip::tone);
             c.RegisterMember("act", &cb::Chip::act);  // 3.0.24-beta.50
+        }
+        if (auto k = m.RegisterStruct<cb::Mark>()) {  // 3.0.27-beta.86
+            k.RegisterMember("count", &cb::Mark::count);
+            k.RegisterMember("act", &cb::Mark::act);
+            k.RegisterMember("left", &cb::Mark::left);
+            k.RegisterMember("width", &cb::Mark::width);
         }
         if (auto c = m.RegisterStruct<cb::Cell>()) {
             c.RegisterMember("key", &cb::Cell::key);
@@ -612,6 +669,10 @@ bool uiMake() {
             e.RegisterMember("w", &Ui::Exp::w);
         }
         m.RegisterArray<std::vector<cb::Chip>>();
+        m.RegisterArray<std::vector<cb::Mark>>();
+        m.Bind("marks", &u.m.marks);
+        m.Bind("stats_gold", &u.gold[0]);
+        m.Bind("skills_gold", &u.gold[1]);
         m.RegisterArray<std::vector<cb::Cell>>();
         m.RegisterArray<std::vector<Rml::String>>();
         m.Bind("view", &u.view);
@@ -714,6 +775,15 @@ bool uiMake() {
             else return;
             LOG_INFO("character: the free points' button opened %s", act.c_str());
         });
+        m.BindEventCallback("mark", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
+            const std::vector<cb::Mark>& marks = ui().m.marks;
+            const int i = a.empty() ? -1 : a[0].Get<int>();
+            if (i < 0 || size_t(i) >= marks.size()) return;
+            const std::string act = marks[size_t(i)].act;
+            const bool sent = pressLevel(act == "stats" ? 0 : 1);
+            LOG_INFO("character: the new level's button %s %s", sent ? "opened" : "found no window of the game's for",
+                     act.c_str());
+        });
         m.BindEventCallback("hover", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (a.size() >= 2) tipFor(a[0].Get<int>(), a[1].Get<int>());
         });
@@ -779,9 +849,11 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
     const float iconPx = 18 * dp * size;
     // 3.0.24-beta.46 (the audit 28.11: the light theme's buttons white on white): the icons' ink the theme's
     const uint32_t ink = uaui::themed(0xECEFF5, uitheme::Group::Hud);
-    if (iconPx != u.iconsScale || ink != u.iconsInk) {
+    const uint32_t gold = uaui::themed(0xE6CB8A, uitheme::Group::Hud);  // 3.0.27-beta.86: the accent's
+    if (iconPx != u.iconsScale || ink != u.iconsInk || gold != u.goldInk) {
         u.iconsScale = iconPx;
         u.iconsInk = ink;
+        u.goldInk = gold;
         ++u.iconsGen;
         u.buttons.clear();
         for (int i = 0; i < cb::kButtons; ++i) {
@@ -793,6 +865,16 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
             u.buttons.push_back(uaui::picture(&p, u.iconsGen, u.iconSrc[i]));
         }
         u.doc.dirty("buttons");
+        for (int i = 0; i < 2; ++i) {
+            panel::Picture& p = u.goldIcons[i];
+            const int side = std::max(8, int(std::ceil(iconPx)));
+            p.width = p.height = side;
+            p.px.assign(size_t(side) * size_t(side), 0u);
+            uiicons::draw(p, cb::kButton[i ? 3 : 0].icon, 0, 0, float(side), gold, 1);
+            u.gold[i] = uaui::picture(&p, u.iconsGen, u.goldSrc[i]);
+        }
+        u.doc.dirty("stats_gold");
+        u.doc.dirty("skills_gold");
     }
     {  // 3.0.18-beta.120: the second row - which windows, their icons, lit while open
         u.gameRow = 72;
@@ -814,8 +896,9 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
         for (size_t i = 0; !changed && i < own.size(); ++i)
             changed = i >= u.own.size() || own[i].lit != u.own[i].lit || own[i].icon != u.own[i].icon;
         // .128: the small views - «…» and, open, the row beside it
-        const float extra = u.view == 0 || kinds.empty() ? 0.0f
-                                                         : 36.0f + (u.ownOpen ? 38.0f * float(kinds.size()) : 0.0f);
+        float extra = u.view == 0 || kinds.empty() ? 0.0f
+                                                   : 36.0f + (u.ownOpen ? 38.0f * float(kinds.size()) : 0.0f);
+        if (!u.m.marks.empty()) extra = std::max(extra, 8 + u.m.marks.back().left + u.m.marks.back().width);
         if (extra != u.extraW) u.extraW = extra, u.doc.dirty("extra_w");
         if (changed) {
             u.ownKinds = kinds;
@@ -855,16 +938,17 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
 
 }  // namespace
 
-void frame(HWND game, CharacterLook look, unsigned codePage, double k, int targetWidth, int targetHeight) {
+void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, double k, int targetWidth,
+           int targetHeight) {
     State& s = state();
+    s.levelMarks = levelMarks;
     if (look != s.look) {
         LOG_INFO("character: [interface] character = %s", characterLookToken(look));
         s.look = look;
-        s.key.clear();
     }
     const bool on = look != CharacterLook::Off;
     const bool world = inGameWorld();
-    if (world) holdGameWindow(s, on);
+    if (world) holdGameWindow(s, on), holdLevelWindows(s, on && levelMarks);
     if (!on || !world || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         ui().doc.show(false);  // 3.0.18-beta.17
@@ -925,6 +1009,8 @@ void frame(HWND game, CharacterLook look, unsigned codePage, double k, int targe
     d.zeny = st.zeny;
     d.statusPoints = st.statusPoints;
     d.skillPoints = st.skillPoints;  // 3.0.11-beta.141
+    d.newBase = levelMarks && levelWindow(0) != 0;
+    d.newJob = levelMarks && levelWindow(1) != 0;
     d.portrait = s.portrait.width > 0 ? &s.portrait : nullptr;
     const ULONGLONG now = GetTickCount64();
     // 3.0.11-beta.141: the experience in the game's numbers, gained as it plays (another character: counted anew), its
@@ -1099,15 +1185,13 @@ void frame(HWND game, CharacterLook look, unsigned codePage, double k, int targe
         std::to_string(d.hpSkill) + ',' + std::to_string(d.spSkill) + ',' + std::to_string(d.hpSitSkill) + ',' +
         std::to_string(d.spSitSkill) + ',' + std::to_string(int(d.hpCost * 1000)) + ',' +
         std::to_string(int(d.spCost * 1000)) + ',' + std::to_string(int(d.costShown * 20)) + ';' +
-        std::to_string(d.gainBase) + ',' + std::to_string(d.gainJob) + ',' + std::to_string(int(d.gainShown * 20));
+        std::to_string(d.gainBase) + ',' + std::to_string(d.gainJob) + ',' + std::to_string(int(d.gainShown * 20)) +
+        (d.newBase ? "B" : "") + (d.newJob ? "J" : "") + '#' + std::to_string(uistyle::generation());
     s.uiShown = uiFrame(s, view, panelLook, key);  // 3.0.18-beta.17: by uaUI while [interface] uaui is on
     if (s.uiShown) {
         s.shown = true;
         block(s, game);
         return;
-    }
-    if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()); drawn != s.key) {  // its grounds
-        s.key = drawn;
     }
     s.shown = true;
     block(s, game);
@@ -1147,7 +1231,9 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.look != CharacterLook::Off && inGameWorld()) holdGameWindow(s, true);
+    if (s.look == CharacterLook::Off || !inGameWorld()) return;
+    holdGameWindow(s, true);
+    if (s.levelMarks) holdLevelWindows(s, true);
 }
 
 bool pressGame(int command) { return press(command); }

@@ -1541,6 +1541,20 @@ TEST(config_interface_view3d_buttons) {
     CHECK(u.applied.size() == 1 && u.applied[0] == "view3d_buttons 1 -> 0");
 }
 
+// 3.0.27-beta.86 (F208): [interface] level_marks - a new level's buttons beside the small character block in place of
+// the game's «UP» pictures; on at first, a row of the game's «Налаштування» under the block's, at once
+TEST(config_interface_level_marks) {
+    CHECK(noUi("").levelMarks);
+    CHECK(!noUi("level_marks = 0\n").levelMarks);
+    const settings::IniSetting* s = settings::findSetting("interface.level_marks");
+    CHECK(s != nullptr && s->control == settings::Control::Check);
+    if (s) CHECK_EQ(settings::tokenOf(*s, noUi("level_marks = 0\n")), std::string("0"));
+    CHECK(appliesNow("interface.level_marks"));
+    const LiveUpdate u = liveUpdate(noUi(""), noUi("level_marks = 0\n"));
+    CHECK(!u.next.levelMarks && u.waiting.empty());
+    CHECK(u.applied.size() == 1 && u.applied[0] == "level_marks 1 -> 0");
+}
+
 // 3.0.11-beta.125 (the owner: «когда играю арчером ... не видно сколько осталось»): [interface] hotbar_ammo - the ammo
 // worn and how many left on a pill over the hotbar; on at first, a box of «Інтерфейс», at once
 TEST(config_interface_hotbar_ammo) {
