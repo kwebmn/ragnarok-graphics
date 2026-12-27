@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.28-beta.1 — what's new · 2026-12-27
+
+- Winter: the snow in the shade of roofs and houses is even - the grid like a cloth's weave is gone.
+- Winter: snow on a roof ends in a ragged edge instead of a straight cut, and the hanging tips of palm leaves are frosted instead of bright green.
+- The snow's light is worked out from two small pictures instead of twenty-six reads for every pixel - less work for the graphics card.
+- «World resolution» works with Direct3D 12 too: the map's ground and houses are drawn smaller, the characters, the monsters and the text stay sharp. Not under DLSS, TAA or MSAA.
+- «Keep the frame rate» has a last step for weak cards: when every effect is off already and the game is still slow, the world is drawn at 75 %, then at 50 % for the rest of the game; a step that makes nothing faster is taken back. Alt+O - Speed and screen - «A smaller world when no effect is left».
+
 # uaRO Graphics 3.0.27 — what's new · 2026-12-27
 
 The picture no longer stops for good after entering a map; maps change faster; in the 3D view the world past the map's edge goes on to the horizon with no walls, gaps or black strips; a «Quests» window and tips for newcomers; the guild's window does everything itself; and many new switches for fights, names, bars and panels — they wait for you turned off.
