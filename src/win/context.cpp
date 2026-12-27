@@ -40,6 +40,7 @@
 #include "core/first_game.hpp"
 #include "core/game_camera.hpp"
 #include "core/grid_cell.hpp"
+#include "core/ground_way.hpp"
 #include "core/merc_ai.hpp"
 #include "core/model_census.hpp"
 #include "core/layout.hpp"
@@ -675,6 +676,25 @@ bool Context::setTarget(int width, int height) {
     return true;
 }
 
+namespace {
+// 3.0.27-beta.90 (F221): the way's draw (win/ground_way) in the frame as it goes to the renderer - once in 5 seconds
+void tellWay(const FrameRecord& r) {
+    static ULONGLONG at = 0;
+    if (GetTickCount64() - at < 5000) return;
+    for (size_t i = 0; i < r.commands().size(); ++i) {
+        const Command& c = r.commands()[i];
+        if (c.type != Cmd::Draw || r.draws()[c.index].effectId != uagfx::groundway::kDrawId) continue;
+        at = GetTickCount64();
+        size_t later = 0;  // the world's draws after it
+        for (size_t k = i + 1; k < r.commands().size(); ++k)
+            later += r.commands()[k].type == Cmd::Draw && !r.commands()[k].ui;
+        LOG_DEBUG("ground way: in the frame sent - command %zu of %zu, the interface from %zu, %zu of the world's "
+                  "draws after it", i, r.commands().size(), r.firstInterface(), later);
+        return;
+    }
+}
+}  // namespace
+
 void Context::flush() {
     if (!renderer || record.empty()) return;
     // Also when execute throws (out of memory): played again, the record's draws would show twice (0.5.2 review 2c).
@@ -689,6 +709,7 @@ void Context::flush() {
     // waves and reflections in the world, with the same camera; 0.23, 0.24: the torches' flicker and the smoke's
     // wisps keep to their places in the world with it; 0.25, 0.28: the map file's lamps and fireflies stand in it.
     // 0.46.1: Direct3D 11 draws none of them.
+    if (wlog::enabled(LogLevel::Debug)) tellWay(record);  // 3.0.27-beta.90 (F221)
     const EffectSettings fx = effects();
     // 1.8.4: every effect the renderer draws itself - the grass, the living world, the materials... need the camera
     // too (only the older ones were listed: alone, the newer ones went without it)

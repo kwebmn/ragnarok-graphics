@@ -12,6 +12,7 @@
 #include "core/portal.hpp"
 #include "core/foliage.hpp"
 #include "core/game_camera.hpp"
+#include "core/ground_way.hpp"
 #include "core/scale.hpp"
 #include "core/twin_grid.hpp"
 #include "core/quad_batch.hpp"
@@ -477,6 +478,15 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
                                           : DrawShader::Game;
     uint64_t psoKey = 0;  // 3.0.5-beta.3: the state's own draw shader is chosen by it (variantPipeline)
     ID3D12PipelineState* pso = pipelineFor(laid, d.fvf, coverage, toLayer, toGlow, water, mask, shader, false, &psoKey);
+    if (d.effectId == groundway::kDrawId && wlog::enabled(LogLevel::Debug) &&
+        GetTickCount64() - wayTold > 5000) {  // F221
+        wayTold = GetTickCount64();
+        LOG_DEBUG("ground way: drawn by the renderer - pipeline %s, %u vertices, blend %d %d/%d, depth %d, to the %s, "
+                  "glow %d, water %d, mask %d, soft %d, quad %d, inner %d, place %d",
+                  pso ? "made" : "NONE", d.vertexCount, int(laid.blend), int(laid.srcBlend), int(laid.dstBlend),
+                  int(laid.zEnable), toWorld ? "world" : toLayer ? "layer" : "target", int(toGlow), int(water),
+                  int(mask), int(soft), int(quad), inner ? 1 : 0, int(place));
+    }
     if (!pso) return;
     // AI textures have mip levels of their own, sampled also where the game uses none (its sprite cache, mipmaps
     // off in its options): four times the texels, shrunk on the screen, would shimmer.

@@ -1863,6 +1863,7 @@ struct Renderer::Impl {
     bool stampable(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& s);  // 3.0.20-beta.24: and wings
     bool applyStamps();  // false: lost
     bool silhouettePass = false;
+    unsigned long long wayTold = 0;  // 3.0.27-beta.90 (F221): the followed way's draw last told
     int silhouetteTold = 0;  // the log's first sprites near the character
     void noteSilhouette(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& s);
     bool applySilhouette();

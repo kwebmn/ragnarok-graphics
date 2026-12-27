@@ -50,6 +50,7 @@ struct State {
     std::unique_ptr<gamefiles::Reader> files;
     std::vector<uagfx::groundway::Vertex> verts;
     int drawsLogged = 0;
+    ULONGLONG checkedAt = 0;  // 3.0.27-beta.90 (F221)
     WayOnGround way = WayOnGround::Steps;  // 3.0.11-beta.33
     std::vector<uagfx::groundway::Print> prints;  // made with the points
     // 3.0.11-beta.34: the way kept (win/minimap_proto) cut at the player's place on it - how far along it they are,
@@ -258,10 +259,21 @@ void draw(FrameRecord& record, int width, int height) {
     if (!s.line.empty()) strip(s.line, s.lineAlpha);
     if (s.verts.empty()) return;
     DrawCmd cmd;
-    cmd.state = record.addState(stripSetup());
+    DrawSetup setup = stripSetup();
+    // F221: with [debug] log on without the depth's test every other two seconds - whether that is what hides it
+    if (wlog::enabled(LogLevel::Debug) && now / 2000 % 2) setup.zEnable = false;
+    cmd.state = record.addState(setup);
     cmd.primitive = d3d7::PT_TRIANGLELIST;
     cmd.fvf = d3d7::FVF_TL1;
     cmd.effect = uint8_t(effect_exe::Kind::None);
+    cmd.effectId = uagfx::groundway::kDrawId;
+    if (wlog::enabled(LogLevel::Debug) && now - s.checkedAt >= 5000) {  // F221: where its middle lies
+        s.checkedAt = now;
+        const uagfx::groundway::Vertex& v = s.verts[s.verts.size() / 2];
+        LOG_DEBUG("ground way: checked - %zu vertices, the middle one at %.1f, %.1f depth %.6f rhw %.6f colour %08X; "
+                  "command %zu of the frame so far, the game's picture %dx%d",
+                  s.verts.size(), v.x, v.y, v.z, v.rhw, unsigned(v.diffuse), record.commands().size(), width, height);
+    }
     record.draw(cmd, s.verts.data(), uint32_t(s.verts.size()), nullptr, 0);
     if (s.drawsLogged < 2) {
         ++s.drawsLogged;
