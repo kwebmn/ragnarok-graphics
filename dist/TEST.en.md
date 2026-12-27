@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.27-beta.90 — what's new · 2026-12-27
+
+- The newcomer's card «What next»: the way it leads is no longer lost when you pass to another map - before, the button had to be pressed again.
+- The question «Have you played before?» waits until an NPC's talk is over or a dead character is up again, instead of standing over them.
+- While the card leads, the minimap shows only where the way goes, without the second line of key hints.
+
 # uaRO Graphics 3.0.27-beta.89 — what's new · 2026-12-27
 
 - Hints for newcomers: when a Novice below level 10 enters the game, it asks once whether you have played before. A newcomer keeps a card «What next» under the minimap, one step at a time: enter the castle, beat a monster, put on your gear, spend the points, raise «Basic Skill», reach job level 10 and choose who to play.
