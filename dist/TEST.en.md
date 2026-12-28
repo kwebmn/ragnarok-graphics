@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.20 — what's new · 2026-12-28
+
+- Less work for the processor, the picture stays the same: the models' points are worked out two at a time, and the colours of far houses and trees are checked less often in towns where they no longer change.
+
 # uaRO Graphics 3.0.28-beta.19 — what's new · 2026-12-28
 
 - The game's old chat window behind the new chat no longer costs time: its picture was made sharp again every frame, though no one sees it. With the new chat off the old one is as before.
