@@ -29,6 +29,7 @@
 #include "win/crash.hpp"
 #include "win/gpu/adapters.hpp"
 #include "win/log.hpp"
+#include "win/fast_clock.hpp"
 #include "win/game_screen_hook.hpp"
 #include "win/paths.hpp"
 #include "win/system_probe.hpp"
@@ -342,6 +343,7 @@ Startup decide() {
     installCrashHandler(dir);  // 0.52: where a crash happened, and a minidump
     keepCrashHandlerFirst();   // 3.0.24-beta.150: before the game's own, set by its WinMain
     LOG_INFO("uaRO Graphics %s in %s", kVersion, modulePath(GetModuleHandleA(nullptr)).c_str());
+    installFastClock();  // 3.0.28-beta.11: the driver's own times where Windows' clock is dear
     tellGameScreen();  // 3.0.17-beta.18: where the game's screen came from
     if (slot > 1)  // 3.0.3-beta.1: the logs of a game started while another runs
         LOG_INFO("log: game window %d - another game runs beside it; its logs end in -%d (uaro-render64-%d.log, "
