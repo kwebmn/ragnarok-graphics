@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.22 — what's new · 2026-12-28
+
+- Less work for the processor in the 3D view, the picture stays the same: the game's points go to the graphics card once a frame and not after each part drawn, and the ground under the grass is prepared once a map.
+
 # uaRO Graphics 3.0.28-beta.21 — what's new · 2026-12-28
 
 - Less work for the processor, most of all in the 3D view: the ground of the game is worked out by newer code, the picture stays the same. To go back to the old way: Alt+O → Speed and screen → «Faster ground of the game».
