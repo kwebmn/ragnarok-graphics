@@ -228,10 +228,10 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     for (const size_t c : faces) record.dropCommand(c);
     if (s.docShown) {  // 3.0.18-beta.69: uaUI's cursor layer in their place
         float mx = 0, my = 0;
-        if (fresh) {
+        if (s.now && !view3dwin::looking()) {  // .24: known or not where the mouse is, the game's place of this frame
             mx = float(std::lround(float(cx + dx) * s.k - s.hotX) - s.placedX);
             my = float(std::lround(float(cy + dy) * s.k - s.hotY) - s.placedY);
-            noteMoved(s, mx, my, age);
+            if (fresh) noteMoved(s, mx, my, age);
         }
         uaui::draw(record, renderer, uaui::Layer::Cursor, mx, my);
         return;

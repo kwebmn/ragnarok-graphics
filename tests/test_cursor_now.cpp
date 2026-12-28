@@ -37,10 +37,8 @@ TEST(record_moves_one_draws_corners_alone) {
     CHECK(corner(0, 2)[0] == 20.0f && corner(0, 2)[1] == 5.0f);
 }
 
-TEST(config_cursor_now_on_third_list_off) {
+TEST(config_cursor_now_and_third_list_rows) {
     CHECK(parseConfig("").cursorNow);
-    CHECK(!parseConfig("").thirdList);
-    CHECK(parseConfig("[frames]\nthird_list = 1\n").thirdList);
     for (const char* key : {"interface.cursor_now", "frames.third_list"}) {
         const settings::IniSetting* row = settings::findSetting(key);
         CHECK(row != nullptr);

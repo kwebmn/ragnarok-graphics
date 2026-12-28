@@ -12321,14 +12321,17 @@ constexpr Entry kTexts[] = {
      "Починати кадр, не чекаючи відеокарти",
      "Начинать кадр, не дожидаясь видеокарты"},
     {Text::FramesThirdListHint,
-     "Direct3D 12: the next frame starts while the graphics card is still busy with the one before. There "
-     "may be more frames where the limit is not reached; the mouse may answer a little later. At your FPS "
-     "limit nothing changes. Takes some 32 MB more memory.",
-     "Direct3D 12: наступний кадр починається, поки відеокарта ще зайнята попереднім. Кадрів може стати "
-     "більше там, де обмеження не досягається; миша може відповідати трохи пізніше. На вашому обмеженні "
+     "Direct3D 12: the next frame starts while the graphics card is still busy with the one before. "
+     "More frames where the limit is not reached because of the processor. A card with no "
+     "time left, and frame generation, keep the old order by themselves. At your FPS limit "
+     "nothing changes. Takes some 32 MB more memory.",
+     "Direct3D 12: наступний кадр починається, поки відеокарта ще зайнята попереднім. "
+     "Більше кадрів там, де обмеження не досягається через процесор. Для відеокарти без "
+     "запасу та з генерацією кадрів порядок сам лишається старим. На вашому обмеженні "
      "FPS нічого не змінюється. Потребує ще близько 32 МБ пам'яті.",
-     "Direct3D 12: следующий кадр начинается, пока видеокарта ещё занята предыдущим. Кадров может стать "
-     "больше там, где ограничение не достигается; мышь может отвечать чуть позже. На вашем ограничении "
+     "Direct3D 12: следующий кадр начинается, пока видеокарта ещё занята предыдущим. "
+     "Больше кадров там, где ограничение не достигается из-за процессора. Для видеокарты "
+     "без запаса и с генерацией кадров порядок сам остаётся прежним. На вашем ограничении "
      "FPS ничего не меняется. Требует ещё около 32 МБ памяти."},
     {Text::InterfaceCursorNow,
      "Cursor follows the mouse without delay",
