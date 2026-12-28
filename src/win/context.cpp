@@ -1,3 +1,4 @@
+#include "win/fast_clock.hpp"
 #include "win/frame_recent.hpp"
 #include "win/key_walk.hpp"
 #include "win/laptop_frames.hpp"
@@ -2784,6 +2785,7 @@ void Context::logStats(bool final) {
         double checksMs = 0;
         uapad::clientmem::takeQueries(checks, checksMs);
         const std::string reads = takeReadTally();
+        tellFastClock();  // 3.0.28-beta.13
         if (const std::string parts = g_parts.take(18); !parts.empty())
             LOG_INFO("%s; %s", parts.c_str(), takeWordsCounts().c_str());  // 3.0.18-beta.177: GDI's measures
         LOG_INFO("the driver's frame: %.2f ms of its own work at a present (the renderer's present apart); %s; the "
