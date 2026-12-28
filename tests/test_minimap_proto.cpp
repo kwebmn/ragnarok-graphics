@@ -726,6 +726,45 @@ TEST(minimap_proto_marks_thinned_where_they_cover_each_other) {
     CHECK(all.size() == marks.size() && all[2] && all[5] && !all[1]);  // only the one right under the warp
 }
 
+// 3.0.28-beta.16: the same marks left out as by the rule with the root and no stop at the first cover - a town's 200
+TEST(minimap_proto_thinning_is_the_plain_rule_s) {
+    const minimap::MapSize map{312, 392};
+    uint32_t seed = 7;
+    const auto next = [&seed](int most) { return int((seed = seed * 1664525u + 1013904223u) >> 16) % most; };
+    const auto radius = [](const minimap::Mark& m) { return m.glyph == minimap::Glyph::Warp ? 5.5f : 2.8f; };
+    size_t gone = 0;
+    for (int round = 0; round < 20; ++round) {
+        std::vector<minimap::Mark> marks(200);  // Dot and Warp alone: the top kinds are never left out
+        for (minimap::Mark& m : marks) {
+            m.cell = {120 + next(70), 140 + next(70)};
+            m.glyph = next(4) ? minimap::Glyph::Dot : minimap::Glyph::Warp;
+        }
+        const minimap::View v = minimap::view(map, minimap::Cell{155, 175}, 40 + round * 10, 240);
+        const std::vector<bool> shown = minimap::thinned(marks, v, map, 1.0f, 1.0f);
+        std::vector<size_t> kept;
+        bool same = shown.size() == marks.size();
+        for (const minimap::Glyph g : {minimap::Glyph::Warp, minimap::Glyph::Dot})  // from the top kind down
+            for (size_t i = 0; same && i < marks.size(); ++i) {
+                if (marks[i].glyph != g) continue;
+                float x = 0, y = 0;
+                minimap::cellToPanel(v, map, marks[i].cell, x, y);
+                bool covered = false;
+                for (const size_t k : kept) {
+                    if (g == minimap::Glyph::Warp && marks[k].glyph != g) continue;
+                    float ox = 0, oy = 0;
+                    minimap::cellToPanel(v, map, marks[k].cell, ox, oy);
+                    const float reach = radius(marks[i]) + radius(marks[k]);
+                    covered = covered || std::hypot(x - ox, y - oy) < reach * 0.9f;
+                }
+                if (!covered) kept.push_back(i);
+                same = shown[i] == !covered;
+                gone += covered;
+            }
+        CHECK(same);
+    }
+    CHECK(gone > 100);
+}
+
 // 3.0.24-beta.145 (the owner 5.12 «сделай по максимуму»: the server's z_agit, schg_cas04/05 and itemmall show the
 // client's pictures of job_prist, schg_cas01 and auction_01 - 512x512 of the magenta key alone): such a picture blank
 // («Схема» then in its place), a map's real one - even a dungeon's few corridors - not

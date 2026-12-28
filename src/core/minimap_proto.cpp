@@ -600,8 +600,13 @@ std::vector<bool> thinned(const std::vector<Mark>& marks, const View& v, const M
         if (m.glyph == Glyph::Dot || m.glyph == Glyph::Warp)
             for (const Kept& o : kept) {
                 if (m.glyph == Glyph::Warp && !o.ring) continue;  // a ring only under another ring
-                const float d = std::hypot(x - o.x, y - o.y);
-                covered = covered || d < (r + o.r) * 0.9f;
+                // 3.0.28-beta.16: no root, and no further once covered - each mark by each of a town's, every picture:
+                // hypotf alone was 3-4 % of the game's thread in Prontera and Payon
+                const float dx = x - o.x, dy = y - o.y, close = (r + o.r) * 0.9f;
+                if (close > 0.0f && dx * dx + dy * dy < close * close) {
+                    covered = true;
+                    break;
+                }
             }
         if (covered) {
             shown[*it] = false;
