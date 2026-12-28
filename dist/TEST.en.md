@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.6 — what's new · 2026-12-28
+
+- The camera's turn and zoom go by the time too: at 144 frames a second a turn was over twice as fast as at 60, now the same at any frame rate. Off: Alt+O → «Controls» → «Camera» → «Even camera» (it was «Even steps of the walk»).
+- The log tells sooner where the picture stood still (some talks with an NPC open with a stop of 2 seconds - we are looking for the cause).
+
 # uaRO Graphics 3.0.28-beta.5 — what's new · 2026-12-28
 
 - Even walk, now for real: the camera follows your character by the time that has passed, not by the game's steps of 16 ms - at 50-60 frames the ground went by in small jerks. Off: Alt+O → «Controls» → «Camera» → «Even steps of the walk».
