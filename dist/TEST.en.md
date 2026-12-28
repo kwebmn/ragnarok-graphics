@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.21 — what's new · 2026-12-28
+
+- Less work for the processor, most of all in the 3D view: the ground of the game is worked out by newer code, the picture stays the same. To go back to the old way: Alt+O → Speed and screen → «Faster ground of the game».
+
 # uaRO Graphics 3.0.28-beta.20 — what's new · 2026-12-28
 
 - Less work for the processor, the picture stays the same: the models' points are worked out two at a time, and the colours of far houses and trees are checked less often in towns where they no longer change.
