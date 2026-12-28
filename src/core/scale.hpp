@@ -25,6 +25,9 @@ constexpr int kMaxTarget = 16384;  // the largest Direct3D 12 texture side
 ScalePlan planScale(int gameWidth, int gameHeight, int outputWidth, int outputHeight, int renderScale,
                     bool highResolution);
 
+// 3.0.28-beta.15: the game's picture fills the window but for a strip of 2 pixels at most - Windows may stretch it
+bool fillsWindow(int gameWidth, int gameHeight, int outputWidth, int outputHeight);
+
 // 2.2.4: under a temporal upscaler (DLSS) the world's textures are sampled for the picture's pixels, not the world's
 // fewer ones - their mip level lowered by log2(world / picture), as NVIDIA's DLSS guide has it: the upscaler gathers
 // the finer texels over the jittered frames. worldScale and pictureScale: game pixels -> world, -> picture. Never

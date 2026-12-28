@@ -2860,6 +2860,24 @@ bool Renderer11::ensureSwapChain(HWND window, UINT width, UINT height, bool want
     return true;
 }
 
+// 3.0.28-beta.15: the frame into the window's picture as it is; false: not of one kind (then drawn into it)
+bool Renderer11::copyShown() {
+    ID3D11Resource* back = nullptr;
+    ID3D11Texture2D* into = nullptr;
+    if (backRtv_) backRtv_->GetResource(&back);
+    if (back) back->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&into));
+    drop(back);
+    if (!into) return false;
+    D3D11_TEXTURE2D_DESC a{}, b{};
+    into->GetDesc(&a);
+    target_.texture->GetDesc(&b);
+    const bool same = a.Width == b.Width && a.Height == b.Height && a.Format == b.Format &&
+                      a.SampleDesc.Count == b.SampleDesc.Count && a.MipLevels == b.MipLevels;
+    if (same) ctx_->CopyResource(into, target_.texture);
+    drop(into);
+    return same;
+}
+
 void Renderer11::present(HWND window, int outputWidth, int outputHeight, const Rect& source,
                          const PresentOptions& options) {
     LARGE_INTEGER started;  // 0.89: the processor's time in drawing (not the waits for the frame's turn)
@@ -2876,6 +2894,12 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
+    // 3.0.28-beta.15 (the owner's machine with no card: 7 ms of a frame's 30 for the sharp picture into the window):
+    // the software card gives its picture as it is, Windows stretches it
+    const bool asItIs = software_ && source.left == 0 && source.top == 0 && source.width() == gameWidth_ &&
+                        source.height() == gameHeight_ &&
+                        fillsWindow(gameWidth_, gameHeight_, outputWidth, outputHeight);
+    if (asItIs) outputWidth = int(target_.width), outputHeight = int(target_.height);
     if (!ensureSwapChain(window, UINT(std::max(1, outputWidth)), UINT(std::max(1, outputHeight)),
                          options.allowTearing)) {
         Sleep(15);
@@ -2983,12 +3007,14 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     if (!options.hold) {
         timeEnd();
         pmark("the window's picture cleared (the display letting go of it)");
+        const bool copied = asItIs && copyShown();
         const float black[4] = {0.0f, 0.0f, 0.0f, 1.0f};
-        ctx_->ClearRenderTargetView(backRtv_, black);
+        if (!copied) ctx_->ClearRenderTargetView(backRtv_, black);
         timeBegin();
         pmark("the picture into the window");
-        blit(target_.srv, target_.width, target_.height, from, backRtv_, fit, int(swapWidth_), int(swapHeight_),
-             options.sharpen);
+        if (!copied)
+            blit(target_.srv, target_.width, target_.height, from, backRtv_, fit, int(swapWidth_), int(swapHeight_),
+                 options.sharpen);
     }
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
     if (!options.screenshot.empty() && !options.hold) saveScreenshot(options.screenshot);  // 0.54

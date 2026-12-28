@@ -40,6 +40,11 @@ ScalePlan planScale(int gameWidth, int gameHeight, int outputWidth, int outputHe
     return p;
 }
 
+bool fillsWindow(int gameWidth, int gameHeight, int outputWidth, int outputHeight) {
+    const Rect fit = fitPicture(gameWidth, gameHeight, outputWidth, outputHeight);
+    return !fit.empty() && outputWidth - fit.width() <= 2 && outputHeight - fit.height() <= 2;
+}
+
 float upscaleMipBias(double worldScale, double pictureScale) {
     if (!(worldScale > 0.0) || !(pictureScale > 0.0) || worldScale >= pictureScale) return 0.0f;
     return float(std::log2(worldScale / pictureScale));
