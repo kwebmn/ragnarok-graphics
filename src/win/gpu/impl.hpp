@@ -64,6 +64,7 @@
 #include "core/retry_timer.hpp"
 #include "core/made_of.hpp"
 #include "core/bytes_mark.hpp"
+#include "core/mirror_need.hpp"
 #include "core/map_objects.hpp"
 #include "core/outdoors.hpp"
 #include "core/pipeline_key.hpp"
@@ -1651,10 +1652,15 @@ struct Renderer::Impl {
     // 11 swaps at its present alone)
     void handCastersToMirror() {
         flushCasters();
-        if (mirrorCollecting() && !sunCasters.empty()) {
+        // 3.0.28-beta.25: none of the frame's wanted (core/mirror_need) - none kept of an older one either
+        if (mirrorCollecting() && (!sunCasters.empty() || casterNeed.made)) {
             mirrorVerts.swap(sunVerts);
             mirrorCasters.swap(sunCasters);
         }
+        casterNeed.made = false;
+        casterLightsNow.swap(casterLights);
+        casterLights.clear();
+        ++castersFrame;
     }
     void newPicture() {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
@@ -2603,6 +2609,13 @@ struct Renderer::Impl {
     };
     std::vector<float> sunVerts;
     std::vector<SunCaster> sunCasters;
+    // 3.0.28-beta.25 (core/mirror_need): those alone the mirror or a light's shadows can show - by the water seen
+    // lately and the last frame's lights; worked out at the frame's first of them
+    mirrorneed::Need casterNeed;
+    std::vector<mirrorneed::Light> casterLights, casterLightsNow;  // this frame's so far, the last one's
+    uint32_t castersFrame = mirrorneed::kWaterFrames + 1, waterAt = 0;  // the frame's number, the last with water
+    const mirrorneed::Need& castersWanted();
+    uint64_t mirrorKept = 0, mirrorAll = 0, mirrorDraws = 0;  // for the log's water line
     // 3.0.20-beta.37 (the owner's «6,7,8,9», 9): the game's opaque draws noted for the casters, worked out together
     // on the frame's threads (flushCasters) - a chunk's own lists, put after each other in the draws' order
     struct CasterPart {
@@ -2618,6 +2631,7 @@ struct Renderer::Impl {
     // drawn at half the scene's size before the frame's first water, read by water_ps (t5)
     std::vector<float> mirrorVerts;
     std::vector<SunCaster> mirrorCasters;
+    std::vector<uint32_t> mirrorKeep;  // 3.0.28-beta.25
     ID3D12Resource* mirror = nullptr;
     ID3D12Resource* mirrorDepth = nullptr;
     D3D12_RESOURCE_STATES mirrorState = D3D12_RESOURCE_STATE_RENDER_TARGET;

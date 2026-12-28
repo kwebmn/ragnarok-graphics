@@ -8,6 +8,7 @@
 
 #include "core/d3d7.hpp"
 #include "core/game_camera.hpp"
+#include "core/mirror_need.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/threads.hpp"
 #include "win/log.hpp"
@@ -246,7 +247,10 @@ void Renderer11::applyMirror() {
     ID3D11SamplerState* sampler = samplerState(st, 0);
     ctx_->PSSetSamplers(0, 1, &sampler);
     size_t drawn = 0;
+    mirrorneed::Mirror by;  // 3.0.28-beta.25: those alone that show in it
+    const bool told = mirrorneed::make(viewToWorld_, gameWidth_, gameHeight_, waterLevel_, 1.0f, by);
     for (const Caster11& cast : mirrorCasters_) {
+        if (told && !mirrorneed::shows(by, cast.lo, cast.hi)) continue;
         const auto tex = textures_.find(cast.texture);
         if (tex == textures_.end() || !tex->second.srv) continue;  // nothing to show it by
         c.twin[1] = cast.ref;
