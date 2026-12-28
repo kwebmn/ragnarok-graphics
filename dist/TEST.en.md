@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.9 — what's new · 2026-12-28
+
+- Fixed: with an administrator's full rights or with UAC off (Windows Server, for one) the game could hang in the processes with no window: it did not see the settings the launcher had saved. Now it gets them.
+
 # uaRO Graphics 3.0.28-beta.8 — what's new · 2026-12-28
 
 - The log now measures a long frame of the game from one shown picture to the next: a warp in the same map was taken for a 281 ms stop, though the picture was moving. Needed to find the jerks as you enter a map.
