@@ -162,18 +162,53 @@ namespace {
 const char* const kListEnd = "(a list's end)";  // 3.0.5-beta.2: [debug] profile's last mark of a list
 }  // namespace
 
-bool Renderer::Impl::begin() {
-    if (open) return true;
-    if (lost) return false;
-    Slot& s = slots[slot];
-    waitSlot(s);
+void Renderer::Impl::letGoOf(Slot& s) {
     if (!s.garbage.empty()) {
         const LoadNote gone(mapLoad, loadparts::Note::LetGo, s.garbage.size());
         letGo.give(s.garbage);
     }
-    const LoadNote begun(mapLoad, loadparts::Note::Begun);  // 3.0.27-beta.75 (F180)
     for (const Place& p : s.rooms) roomRows[p.row].rooms.give(p);  // .27-beta.73: the card is done with their textures
     s.rooms.clear();
+}
+
+void Renderer::Impl::useSlots(UINT n) {
+    if (n == slotsUsed || lost) return;
+    Slot& third = slots[2];
+    if (n > 2 && !third.allocator) {
+        if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator),
+                                                  reinterpret_cast<void**>(&third.allocator))) ||
+            !growUpload(third, kUploadSize)) {
+            LOG_ERROR("frames: no room for a third list, two as before");
+            releaseCom(third.upload);
+            releaseCom(third.allocator);
+            third.mapped = nullptr;
+            third.size = 0;
+            slotsUsed = n = 2;
+            thirdFailed = true;
+            return;
+        }
+    }
+    waitIdle();
+    if (lost) return;
+    for (Slot& s : slots) letGoOf(s);
+    slotsUsed = n;
+    slot = 0;
+    slotSent = 0;
+    LOG_INFO("frames: [frames] third_list - %u lists may wait for the card at once", unsigned(n));
+}
+
+bool Renderer::Impl::begin() {
+    if (open) return true;
+    if (lost) return false;
+    Slot& s = slots[slot];
+    if (!frameFrom) {  // 3.0.28-beta.23
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        frameFrom = now.QuadPart;
+    }
+    waitSlot(s);
+    letGoOf(s);
+    const LoadNote begun(mapLoad, loadparts::Note::Begun);  // 3.0.27-beta.75 (F180)
     closeRooms();
     s.used = 0;
     ringSrv = 0;  // this list's part of the descriptor ring is free: the slot's previous list has finished
@@ -246,7 +281,8 @@ void Renderer::Impl::submit() {
     queue->ExecuteCommandLists(1, lists);
     queue->Signal(fence, ++fenceValue);
     slots[slot].fence = fenceValue;
-    slot = (slot + 1) % kSlots;
+    slotSent = slot;
+    slot = (slot + 1) % slotsUsed;
 }
 
 void Renderer::Impl::readTimes(Slot& s, UINT index) {
@@ -271,6 +307,17 @@ void Renderer::Impl::readTimes(Slot& s, UINT index) {
                 recentEffect[into] += t[7 + 2 * e] - t[6 + 2 * e];
             }
     }
+    if (s.timed && timerData && s.frameFrom && timerFrequency) {  // 3.0.28-beta.23: how old the picture was, ready
+        const ULONGLONG tick = GetTickCount64();
+        if (!clockAt || tick - clockAt > 1000)
+            clockAt = SUCCEEDED(queue->GetClockCalibration(&clockGpu, &clockCpu)) ? tick : 0;
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        const double end = double(LONGLONG(timerData[index * kTimes + 1] - clockGpu)) / double(timerFrequency) +
+                           double(LONGLONG(clockCpu) - s.frameFrom) / double(f.QuadPart);
+        if (clockAt && end > 0.0 && end < 1.0) readyMs += end * 1000.0, ++readyFrames;
+    }
+    s.frameFrom = 0;
     s.timed = s.upscaleTimed = s.aiTimed = false;
     s.effectTimed = 0;
 }
@@ -427,6 +474,10 @@ void Renderer::Impl::noteGpuFrame() {
     LOG_INFO("CPU: %.2f ms a frame in the driver's drawing (%.2f of it waiting for the card); %.2f ms the frame "
              "limit's wait, %.2f ms the swap chain's present%s", double(cpuTicks) * perFrame,
              double(fenceTicks) * perFrame, double(pacerTicks) * perFrame, double(swapTicks) * perFrame, reflexPart);
+    if (readyFrames)  // 3.0.28-beta.23
+        LOG_INFO("frames: a picture ready on the card %.2f ms after its drawing began, by %u of them; %u lists at once",
+                 readyMs / readyFrames, readyFrames, unsigned(slotsUsed));
+    readyMs = 0.0, readyFrames = 0;
     {  // 3.0.19-beta.22 (R-8HBYXU): the passes' share of the drawing
         std::string parts;
         LONGLONG known = 0;
@@ -634,7 +685,8 @@ void Renderer::Impl::profileRead(Slot& s, UINT index) {
 }
 
 void Renderer::Impl::profilePresent() {
-    Slot& sent = slots[(slot + kSlots - 1) % kSlots];  // 3.0.27-beta.71: the present's own list, the frame's last
+    Slot& sent = slots[slotSent];  // 3.0.27-beta.71: the present's own list, the frame's last
+    sent.frameFrom = std::exchange(frameFrom, 0);  // 3.0.28-beta.23
     sent.lookedWhole = sent.looked;
     looking = looks.next(profileOn);
     if (!profileOn) return;
@@ -3022,7 +3074,8 @@ bool Renderer::create(std::string& error) {
         error = "command queue";
         return false;
     }
-    for (Slot& s : m.slots) {
+    for (UINT i = 0; i < m.slotsUsed; ++i) {
+        Slot& s = m.slots[i];
         if (FAILED(m.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, __uuidof(ID3D12CommandAllocator),
                                                     reinterpret_cast<void**>(&s.allocator))) ||
             !m.growUpload(s, kUploadSize)) {
@@ -3353,7 +3406,7 @@ void Renderer::releaseTexture(uint32_t id) {
 void Renderer::Impl::retireDying() {
     // The record that could still draw with them has just been submitted. Its slot's begin() frees them once that
     // submission's fence has passed, and with it every earlier submission on the queue.
-    Slot& s = slots[(slot + kSlots - 1) % kSlots];
+    Slot& s = slots[slotSent];
     for (uint32_t id : dying) {
         auto it = textures.find(id);
         if (it == textures.end()) continue;
@@ -3662,6 +3715,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
         return;
     }
     if (!m.target || !window || source.empty()) return;
+    m.thirdWanted = options.thirdList && !m.thirdFailed;  // 3.0.28-beta.23: taken up once this frame has gone
     renderplace::step(renderplace::kCompose);  // 3.0.20-beta.83
     // Part 3: frame generation must be off while the swap chain changes, for frames it has no inputs for, while
     // the game's window is not in front (NVIDIA asks for it off before the window is minimised or moved; the game in
@@ -3853,6 +3907,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
         m.shotPath.clear();
     }
     m.profilePresent();  // 3.0.5-beta.2: before noteGpuFrame lets its counters go every half minute
+    if (!m.open) m.useSlots(m.thirdWanted ? 3 : 2);  // 3.0.28-beta.23
     m.notePace(!options.loading && options.foreground);  // 3.0.19-beta.51: likewise
     m.noteGpuFrame();
     m.notePresentation();  // 2.5.25

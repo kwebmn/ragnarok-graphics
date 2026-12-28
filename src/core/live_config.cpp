@@ -400,6 +400,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("cursor", cursorLookToken(running.cursorLook), cursorLookToken(file.cursorLook)));
         n.cursorLook = file.cursorLook;
     }
+    if (file.cursorNow != running.cursorNow) {  // 3.0.28-beta.23
+        u.applied.push_back(change("cursor_now", flag(running.cursorNow), flag(file.cursorNow)));
+        n.cursorNow = file.cursorNow;
+    }
     if (file.spaceAction != running.spaceAction) {  // 3.0.18-beta.209: Space acts
         u.applied.push_back(change("space_action", flag(running.spaceAction), flag(file.spaceAction)));
         n.spaceAction = file.spaceAction;
@@ -1147,6 +1151,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("fast_cells", flag(running.fastCells), flag(file.fastCells)));
         n.fastCells = file.fastCells;
     }
+    if (file.thirdList != running.thirdList) {  // 3.0.28-beta.23
+        u.applied.push_back(change("third_list", flag(running.thirdList), flag(file.thirdList)));
+        n.thirdList = file.thirdList;
+    }
     if (file.finer != running.finer) {
         u.applied.push_back(change("finer", flag(running.finer), flag(file.finer)));
         n.finer = file.finer;
@@ -1250,6 +1258,7 @@ bool appliesNow(const std::string& k) {
            k == "frames.keep_world" || k == "camera.even" || k == "frames.by_screen" || k == "quality.finer" ||
            k == "frames.reflex_yield" ||  // 3.0.28-beta.18
            k == "frames.fast_cells" ||    // 3.0.28-beta.21
+           k == "frames.third_list" ||    // 3.0.28-beta.23
            k == "debug.log" ||
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9

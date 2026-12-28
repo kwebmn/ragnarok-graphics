@@ -94,3 +94,17 @@ TEST(cursor_bridge_exact_ignores_empty_sizes) {
     s = b.stepExact(10, 10, 800, 600, 0, 600, 5, 5);
     CHECK(!s.settling && s.dx == 0 && s.dy == 0);
 }
+
+// 3.0.28-beta.23: the mouse's way since the game was given its place, in the game's pixels
+TEST(cursor_bridge_since_the_last_step) {
+    CursorBridge b;
+    int dx = 7, dy = 7;
+    CHECK(!b.since(10, 10, 800, 600, 800, 600, dx, dy));  // none given yet
+    b.stepExact(960, 540, 1920, 1080, 1600, 900, 0, 0);
+    CHECK(b.since(960, 540, 1920, 1080, 1600, 900, dx, dy) && dx == 0 && dy == 0);  // a still mouse: nothing moves
+    CHECK(b.since(984, 528, 1920, 1080, 1600, 900, dx, dy) && dx == 20 && dy == -10);
+    CHECK(b.since(5000, 540, 1920, 1080, 1600, 900, dx, dy) && dx == 799);  // over the edge: at it
+    CHECK(!b.since(984, 528, 1920, 1080, 1280, 720, dx, dy));  // another resolution since
+    b.reset();
+    CHECK(!b.since(984, 528, 1920, 1080, 1600, 900, dx, dy));
+}

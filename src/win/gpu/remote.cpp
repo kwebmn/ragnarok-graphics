@@ -683,6 +683,7 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
         w.u8(o.loading ? 1 : 0);          // 3.0.19-beta.51: the renderer's long frames leave a loading picture out
         w.u8(uint8_t(std::clamp(o.hdrHighlights, 0, 100)));  // 3.0.26-beta.20
         w.u8(o.gpuPriority ? 1 : 0);                          // 3.0.27-beta.9 (#290)
+        w.u8(o.thirdList ? 1 : 0);                            // 3.0.28-beta.23
         if (!m.send(Msg::Present)) return;
     }
     ++presentsSent_;

@@ -84,6 +84,7 @@ struct PresentOptions {
     bool hold = false;
     // 3.0.28-beta.18: [frames] reflex_yield and the monitor's rate (0: not known) - the game's side alone
     bool reflexYield = false;
+    bool thirdList = false;  // 3.0.28-beta.23: [frames] third_list, Direct3D 12's
     int screenHz = 0;
 };
 

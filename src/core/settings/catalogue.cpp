@@ -243,6 +243,8 @@ std::vector<Group> build() {
                          D("interface.item_windows"), D("interface.panel_opacity"),
                          D("interface.window_opacity"), D("interface.animations"), D("interface.uaui_motion"),
                          D("interface.uaui_effects"), D("interface.cursor"),
+                         D("interface.cursor_now"),  // 3.0.28-beta.23
+                        
                          D("interface.layout_per_char"),
                          // 3.0.27-beta.14 (RO Classic+ idea 11): the layouts - grid, frames, file, the controller's
                          D("interface.layout_grid"), D("interface.layout_grid_step", "interface.layout_grid"),
@@ -424,6 +426,7 @@ std::vector<Group> build() {
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
                          D("frames.reflex_yield", "frames.reflex").need("frames.reflex"),  // 3.0.28-beta.18
                          D("frames.fast_cells"),  // 3.0.28-beta.21
+                         D("frames.third_list"),  // 3.0.28-beta.23
                          D("frames.allow_tearing")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
                         {B("display.high_resolution"), B("display.hdr"),
@@ -501,6 +504,7 @@ std::vector<Group> build() {
     // Direct3D 12 alone draws these; the 3D view's rows do nothing in the top view («Моделі нашим рендером» does)
     static const char* const kDirect3D12[] = {
         "view3d.room_walls",        "view3d.shadows",        "renderer.cross_present",
+        "frames.third_list",  // 3.0.28-beta.23
         "renderer.remix",         "display.hdr",              "display.ui_native",     "quality.taa",
         "display.hdr_highlights",  // 3.0.26-beta.20
         "effects.motes",          "effects.floor_reflections", "effects.shafts",       "effects.bloom",

@@ -2232,13 +2232,14 @@ void AiTextures::work(bool foreground) {
         }
         dropJob();
     }
-    scheduled_[m_.slot % 2] = spent;
+    static_assert(sizeof scheduled_ / sizeof scheduled_[0] == kSlots, "one for each slot");
+    scheduled_[m_.slot] = spent;
     logNow(false);
 }
 
 void AiTextures::observe(UINT slot, double ms) {
-    const double macs = scheduled_[slot % 2];
-    scheduled_[slot % 2] = 0;
+    const double macs = scheduled_[slot];
+    scheduled_[slot] = 0;
     if (macs < 1e7 || ms < 0.02) return;  // too little to measure
     // 1.5.4: behind other windows a generating network may take most of the 15 frames' time (66 ms each).
     constexpr double kBackgroundMs = 40.0;

@@ -322,6 +322,8 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.198: the cursor's look - the game's, the interface's dark or light
         {"interface", "cursor", Page::Interface, Control::Choice, 0, 0, 0, {"game", "dark", "light"},
          {Text::CursorGame, Text::CursorDark, Text::CursorLight}, Text::InterfaceCursor, Text::InterfaceCursorHint, ""},
+        {"interface", "cursor_now", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceCursorNow, Text::InterfaceCursorNowHint, ""},  // 3.0.28-beta.23
         {"interface", "walk_mark", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.11-beta.105
          Text::InterfaceWalkMark, Text::InterfaceWalkMarkHint, ""},
         // 3.0.11-beta.33: the way followed on the ground - footprints, a strip or none
@@ -1706,6 +1708,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FramesReflexYieldHint, ""},  // 3.0.28-beta.18
         {"frames", "fast_cells", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFastCells,
          Text::FramesFastCellsHint, ""},  // 3.0.28-beta.21
+        {"frames", "third_list", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesThirdList,
+         Text::FramesThirdListHint, ""},  // 3.0.28-beta.23
         {"frames", "fps_counter", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFpsCounter,
          Text::FramesFpsCounterHint, ""},
         {"frames", "fps_limit", Page::Frames, Control::Number, 0, 1000, 1, {}, {}, Text::FramesFpsLimit,
@@ -1935,6 +1939,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
         const char ch = c.ownKeys[size_t(o)];
         return ch ? std::string(1, char(std::tolower(ch))) : std::string("off");
     }
+    if (k == "interface.cursor_now") return c.cursorNow ? "1" : "0";  // 3.0.28-beta.23
     if (k == "interface.cursor") return cursorLookToken(c.cursorLook);                     // 3.0.11-beta.198
     if (k == "interface.walk_mark") return c.walkMark ? "1" : "0";                         // 3.0.11-beta.105
     if (k == "interface.arrows_walk") return c.arrowsWalk ? "1" : "0";  // 3.0.18-beta.207
@@ -2245,6 +2250,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "frames.reflex") return c.reflex ? "1" : "0";  // 2.5.26
     if (k == "frames.reflex_yield") return c.reflexYield ? "1" : "0";  // 3.0.28-beta.18
     if (k == "frames.fast_cells") return c.fastCells ? "1" : "0";      // 3.0.28-beta.21
+    if (k == "frames.third_list") return c.thirdList ? "1" : "0";      // 3.0.28-beta.23
     if (k == "sound.rate") return std::to_string(c.sound.rate);  // 0.91
     if (k == "sound.voices") return c.sound.voices ? "1" : "0";
     if (k == "sound.background") return std::to_string(c.sound.background);

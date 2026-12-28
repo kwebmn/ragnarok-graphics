@@ -395,7 +395,7 @@ private:
     double budget_ = 3e8;          // multiply-adds a frame, adjusted to targetMs_
     double targetMs_ = 2.0;
     bool background_ = false;  // 1.5.4: the last frame was drawn with the game behind other windows
-    double scheduled_[2] = {0, 0};  // multiply-adds put into each slot's list (kSlots)
+    double scheduled_[3] = {};  // multiply-adds put into each slot's list (impl.hpp kSlots)
     ID3D12RootSignature* root_ = nullptr;
     ID3D12PipelineState* conv_ = nullptr;
     ID3D12PipelineState* shuffle_ = nullptr;

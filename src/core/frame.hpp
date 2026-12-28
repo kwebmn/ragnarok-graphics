@@ -154,6 +154,8 @@ public:
     // 3.0.11-beta.102: a command out of the frame (the game's cursor while the controller's stick walks); none there:
     // nothing
     void dropCommand(size_t index);
+    // 3.0.28-beta.23: a command's corners (screen ones, FVF_TL*) moved by so many of the game's pixels
+    void moveDraw(size_t index, float dx, float dy);
     // 3.0.4-beta.5: the photo mode - the interface's draws (DrawSetup::ui) out of the commands; how many went.
     // 3.0.27-beta.44 (TestHD 22.12, gef_fild01: no ground, no models - the sky below the horizon): the first one's
     // place stays, a draw of no corners - the renderer does at it what waits for the interface (the own ground and its

@@ -31,12 +31,24 @@ CursorBridge::Step CursorBridge::step(int targetX, int targetY, int width, int h
     return s;
 }
 
+int CursorBridge::gamePixel(int target, int window, int game) {
+    return int(int64_t(std::clamp(target, 0, window - 1)) * game / window);
+}
+
+bool CursorBridge::since(int targetX, int targetY, int width, int height, int gameW, int gameH, int& dx,
+                         int& dy) const {
+    if (!synced_ || width <= 0 || height <= 0 || gameW <= 0 || gameH <= 0 || width_ != gameW || height_ != gameH)
+        return false;
+    dx = gamePixel(targetX, width, gameW) - x_;
+    dy = gamePixel(targetY, height, gameH) - y_;
+    return true;
+}
+
 CursorBridge::Step CursorBridge::stepExact(int targetX, int targetY, int width, int height, int gameW, int gameH,
                                            int cursorX, int cursorY) {
     Step s;
     if (width <= 0 || height <= 0 || gameW <= 0 || gameH <= 0) return s;
-    const int x = int(int64_t(std::clamp(targetX, 0, width - 1)) * gameW / width);
-    const int y = int(int64_t(std::clamp(targetY, 0, height - 1)) * gameH / height);
+    const int x = gamePixel(targetX, width, gameW), y = gamePixel(targetY, height, gameH);
     s.dx = x - cursorX;
     s.dy = y - cursorY;
     synced_ = true;  // in the game's pixels: step() resyncs by itself when the window has other ones
