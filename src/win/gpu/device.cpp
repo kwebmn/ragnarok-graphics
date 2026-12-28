@@ -422,6 +422,8 @@ void Renderer::Impl::noteGpuFrame() {
         recentCpuMark = cpuNow;
         ++recent.serial;
         recentGpu = recentUpscale = 0;
+        thirdRoom = thirdlist::judge(thirdState, recent.gpuMs * recentFrames, double(now - recentSince), recent.shown,
+                                     now);  // 3.0.28-beta.24
         recentFrames = 0;
         recentSince = now;
     }
@@ -3907,7 +3909,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
         m.shotPath.clear();
     }
     m.profilePresent();  // 3.0.5-beta.2: before noteGpuFrame lets its counters go every half minute
-    if (!m.open) m.useSlots(m.thirdWanted ? 3 : 2);  // 3.0.28-beta.23
+    if (!m.open) m.useSlots(m.thirdWanted && m.thirdRoom ? 3 : 2);  // 3.0.28-beta.23
     m.notePace(!options.loading && options.foreground);  // 3.0.19-beta.51: likewise
     m.noteGpuFrame();
     m.notePresentation();  // 2.5.25

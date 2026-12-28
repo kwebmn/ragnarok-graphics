@@ -17,14 +17,14 @@ const std::vector<Check>& all() {
           "Проблема - курсор тремтить, відскакує вбік або клік потрапляє не туди, куди він показує.",
           "Быстро поводите мышью над миром и окнами, со стандартным курсором игры и с курсором интерфейса. "
           "Проблема - курсор дрожит, отскакивает в сторону или щелчок попадает не туда, куда он показывает."}},
-        {"third_list_28b23", "3.0.28-beta.23", "frames.third_list",
+        {"third_list_28b24", "3.0.28-beta.24", "frames.third_list",
          {"A frame started without waiting for the card", "Кадр без очікування відеокарти",
           "Кадр без ожидания видеокарты"},
-         {"It is off; for Direct3D 12 where the game does not reach your FPS limit. Turn it on and walk about for "
+         {"For Direct3D 12 where the game does not reach your FPS limit. Turn it off and on and walk about for "
           "a few minutes. A problem - the mouse answers noticeably later, the picture blinks or shows torn pieces.",
-          "Початково вимкнено; для Direct3D 12, де гра не досягає вашого обмеження FPS. Увімкніть і походіть кілька "
+          "Для Direct3D 12, де гра не досягає вашого обмеження FPS. Походіть з увімкненим і вимкненим кілька "
           "хвилин. Проблема - миша помітно запізнюється, картинка блимає або видно рвані шматки.",
-          "По умолчанию выключено; для Direct3D 12, где игра не достигает вашего ограничения FPS. Включите и походите "
+          "Для Direct3D 12, где игра не достигает вашего ограничения FPS. Походите с включённым и выключенным "
           "несколько минут. Проблема - мышь заметно запаздывает, картинка мигает или видны рваные куски."}},
         // 3.0.28-beta.21 (core/ground_cell)
         {"fast_cells_28b21", "3.0.28-beta.21", "frames.fast_cells",

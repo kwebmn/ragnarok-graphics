@@ -1630,8 +1630,8 @@ struct Config {
     // 3.0.28-beta.21 (core/ground_cell): [frames] fast_cells - the game's ground cells worked out by ours
     bool fastCells = true;
     // 3.0.28-beta.23: [frames] third_list - Direct3D 12 begins a frame without a wait for the drawing of the one
-    // before: three lists at the card for two
-    bool thirdList = false;
+    // before: three lists at the card for two; .24: on, where the card has time left (core/third_list)
+    bool thirdList = true;
     bool allowTearing = false;  // let G-SYNC / FreeSync monitors show frames as soon as they are ready
     LogLevel logLevel = LogLevel::Info;
     bool profile = false;  // 0.87: [debug] profile - where the game's thread spends its time, into the log

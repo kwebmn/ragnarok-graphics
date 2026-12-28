@@ -70,6 +70,7 @@
 #include "core/shader_cache.hpp"
 #include "core/shader_variants.hpp"
 #include "core/weather.hpp"
+#include "core/third_list.hpp"
 #include "core/torch.hpp"
 #include "core/effect_clock.hpp"
 #include "core/heap_row.hpp"
@@ -346,6 +347,8 @@ struct Renderer::Impl {
     // present), so that a frame begins without a wait for the drawing of the one before; the slot sent last
     UINT slotsUsed = 2, slotSent = 0;
     bool thirdFailed = false, thirdWanted = false;
+    bool thirdRoom = false;         // 3.0.28-beta.24 (core/third_list): the card has time left for it
+    thirdlist::State thirdState;
     void useSlots(UINT n);      // between frames: the card waited out, the third one's things made or let go
     void letGoOf(Slot& s);      // what waited for the slot's fence, once it has passed
     LONGLONG frameFrom = 0;     // when this frame's drawing began, its wait for a slot too
