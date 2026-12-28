@@ -7,6 +7,7 @@
 #include <string>
 
 #include "core/layout.hpp"
+#include "core/settings/game_key.hpp"
 #include "core/settings/game_screen.hpp"
 #include "win/iat.hpp"
 #include "win/log.hpp"
@@ -20,6 +21,10 @@ using settings::RegValue;
 
 decltype(&RegQueryValueExA) g_query = nullptr;
 decltype(&RegSetValueExA) g_set = nullptr;
+decltype(&RegOpenKeyExA) g_open = nullptr;
+decltype(&RegCreateKeyExA) g_create = nullptr;
+settings::KeyWay g_way = settings::KeyWay::Unknown;  // 3.0.28-beta.9: under g_lock
+bool g_wow64 = false;
 CRITICAL_SECTION g_lock;
 bool g_read = false;
 std::optional<GameScreen> g_screen;
@@ -109,6 +114,58 @@ LONG WINAPI setHook(HKEY key, LPCSTR name, DWORD reserved, DWORD type, const BYT
     return g_set(key, name, reserved, type, data, size);
 }
 
+// 3.0.28-beta.9 (core/settings/game_key): Windows itself leads this process to the player's own copy
+bool virtualized() {
+    HANDLE token = nullptr;
+    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return true;  // not known: nothing changed
+    DWORD on = 0, got = 0;
+    const BOOL ok = GetTokenInformation(token, TokenVirtualizationEnabled, &on, sizeof on, &got);
+    CloseHandle(token);
+    return !ok || on != 0;
+}
+
+bool hasScreen(HKEY root, const char* path, REGSAM view) {
+    HKEY key = nullptr;
+    if (g_open(root, path, 0, KEY_QUERY_VALUE | view, &key) != ERROR_SUCCESS) return false;
+    const bool has = RegQueryValueExA(key, "ISFULLSCREENMODE", nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+    RegCloseKey(key);
+    return has;
+}
+
+// The player's own copy's path when the game is to be led there, "" as it asks
+std::string ledTo(HKEY root, LPCSTR path) {
+    if (root != HKEY_LOCAL_MACHINE || !g_open) return "";
+    const std::optional<std::string> tail = settings::gameKeyTail(path);
+    if (!tail) return "";
+    EnterCriticalSection(&g_lock);
+    if (g_way == settings::KeyWay::Unknown) {
+        BOOL w = FALSE;
+        g_wow64 = IsWow64Process(GetCurrentProcess(), &w) && w;
+        const bool byWindows = virtualized();
+        g_way = settings::gameKeyWay(
+            byWindows, !byWindows && hasScreen(HKEY_LOCAL_MACHINE, "Software\\Gravity Soft\\Ragnarok", 0),
+            !byWindows && hasScreen(HKEY_CURRENT_USER, settings::personalGameKey(g_wow64, "").c_str(),
+                                    KEY_WOW64_64KEY));
+    }
+    const bool led = g_way == settings::KeyWay::Personal;
+    LeaveCriticalSection(&g_lock);
+    return led ? settings::personalGameKey(g_wow64, *tail) : "";
+}
+
+LONG WINAPI openHook(HKEY root, LPCSTR path, DWORD options, REGSAM access, PHKEY out) {
+    const std::string own = ledTo(root, path);
+    if (own.empty()) return g_open(root, path, options, access, out);
+    return g_open(HKEY_CURRENT_USER, own.c_str(), options, access | KEY_WOW64_64KEY, out);
+}
+
+LONG WINAPI createHook(HKEY root, LPCSTR path, DWORD reserved, LPSTR kind, DWORD options, REGSAM access,
+                       const LPSECURITY_ATTRIBUTES security, PHKEY out, LPDWORD made) {
+    const std::string own = ledTo(root, path);
+    if (own.empty()) return g_create(root, path, reserved, kind, options, access, security, out, made);
+    return g_create(HKEY_CURRENT_USER, own.c_str(), reserved, kind, options, access | KEY_WOW64_64KEY, security, out,
+                    made);
+}
+
 }  // namespace
 
 int gameFullScreen() { return int(InterlockedCompareExchange(&g_fullScreen, -1, -1)); }
@@ -117,6 +174,8 @@ void installGameScreen() {
     InitializeCriticalSection(&g_lock);
     hookImport("advapi32.dll", "RegQueryValueExA", &queryHook, g_query);
     hookImport("advapi32.dll", "RegSetValueExA", &setHook, g_set);
+    hookImport("advapi32.dll", "RegOpenKeyExA", &openHook, g_open);
+    hookImport("advapi32.dll", "RegCreateKeyExA", &createHook, g_create);
 }
 
 void tellGameScreen() {
@@ -124,7 +183,11 @@ void tellGameScreen() {
     const std::optional<GameScreen> s = g_read ? g_screen : std::nullopt;
     const bool read = g_read;
     const int answered = g_answered;
+    const bool led = g_way == settings::KeyWay::Personal;
     LeaveCriticalSection(&g_lock);
+    if (led)
+        LOG_INFO("game key: an administrator's full rights or UAC off - Windows does not give the game the player's "
+                 "own settings, the driver does");
     if (!g_query)
         LOG_INFO("game screen: the registry's (uaRO.exe's RegQueryValueExA not found)");
     else if (!read || !s)
