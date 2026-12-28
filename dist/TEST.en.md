@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.17 — what's new · 2026-12-28
+
+- Less work for the processor each frame, the picture stays the same: the light on hills, the garlands and icicles that are out of sight, the colours of far houses and trees once they are known.
+- With the mouse standing still, the interface looks for what is under the pointer 20 times a second instead of every frame.
+
 # uaRO Graphics 3.0.28-beta.16 — what's new · 2026-12-28
 
 - The minimap in towns: sorting out which of the NPCs' marks lie over each other costs the processor less; the same marks are shown.
