@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.28-beta.7 — what's new · 2026-12-28
+
+- Fixed: the first talk with a Kafra (or another NPC with a large portrait) stopped the picture for 1-2 seconds. The game and the renderer waited for each other.
+- The AI textures can be kept compressed in video memory with Direct3D 12 too: a quarter of the memory for those with nothing see-through. By itself on cards of up to 6 GB; Alt+O → «Textures» → «Compress in video memory», from the next start.
+- The log names what a long frame of the game was spent on: next we look for the jerks of the first seconds on a map.
+
 # uaRO Graphics 3.0.28-beta.6 — what's new · 2026-12-28
 
 - The camera's turn and zoom go by the time too: at 144 frames a second a turn was over twice as fast as at 60, now the same at any frame rate. Off: Alt+O → «Controls» → «Camera» → «Even camera» (it was «Even steps of the walk»).
