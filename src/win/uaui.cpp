@@ -96,7 +96,7 @@ struct Face {
     Rml::FontMetrics metrics{};
     int ascent = 0, height = 0;
     std::unordered_map<char32_t, Glyph> glyphs;
-    std::unordered_map<char32_t, Glyph> halos;  // 3.0.18-beta.20: each glyph's outline, grown by 2 pixels
+    std::unordered_map<char32_t, Glyph> halos[2];  // 3.0.18-beta.20: each glyph's outline, 1 and 2 pixels (.28-beta.12)
 };
 
 struct Atlas {
@@ -541,9 +541,12 @@ const Glyph& glyphOf(State& s, Face& f, char32_t c) {
 
 // 3.0.18-beta.20: a glyph's outline (its coverage grown by 2 pixels, a disc of 5 - win/picture_draw's halo) in the
 // atlas beside it, white; drawn under the letters in the effect's colour
-const Glyph& haloOf(State& s, Face& f, char32_t c) {
-    const auto it = f.halos.find(c);
-    if (it != f.halos.end()) return it->second;
+// 3.0.28-beta.12 (the owner: the chat's words in thick black on small letters): the width asked for, 1 pixel as the
+// game's own (its corners lighter) or 2
+const Glyph& haloOf(State& s, Face& f, char32_t c, int width) {
+    auto& halos = f.halos[width - 1];
+    const auto it = halos.find(c);
+    if (it != halos.end()) return it->second;
     const Glyph g = glyphOf(s, f, c);
     Glyph h;
     h.advance = g.advance;
@@ -560,12 +563,17 @@ const Glyph& haloOf(State& s, Face& f, char32_t c) {
                 return x < 0 || y < 0 || x >= g.w || y >= g.h ? 0u
                                                                 : a.px[size_t(g.y + y) * kAtlas + size_t(g.x + x)] >> 24;
             };
+            const int most = width == 1 ? 2 : 5;
             for (int y = 0; y < h.h; ++y)
                 for (int x = 0; x < h.w; ++x) {
                     uint32_t v = 0;
-                    for (int dy = -2; dy <= 2 && v < 255; ++dy)
-                        for (int dx = -2; dx <= 2; ++dx)
-                            if (dx * dx + dy * dy <= 5) v = std::max(v, cover(x - 2 + dx, y - 2 + dy));
+                    for (int dy = -width; dy <= width && v < 255; ++dy)
+                        for (int dx = -width; dx <= width; ++dx) {
+                            const int far2 = dx * dx + dy * dy;
+                            if (far2 > most) continue;
+                            const uint32_t at = cover(x - 2 + dx, y - 2 + dy);
+                            v = std::max(v, width == 1 && far2 == 2 ? at / 2 : at);
+                        }
                     a.px[size_t(h.y + y) * kAtlas + size_t(h.x + x)] = v << 24 | v << 16 | v << 8 | v;
                 }
             a.shelfX += h.w;
@@ -573,7 +581,7 @@ const Glyph& haloOf(State& s, Face& f, char32_t c) {
             a.touch(h.y, h.y + h.h);
         }
     }
-    return f.halos.emplace(c, h).first->second;
+    return halos.emplace(c, h).first->second;
 }
 
 // 3.0.18-beta.61 (the possibilities' item 14): decorator: ua-shadow(<blur> <colour>) - a soft shadow or glow round
@@ -738,9 +746,14 @@ public:
     Rml::FontEffectsHandle PrepareFontEffects(Rml::FontFaceHandle, const Rml::FontEffectList& effects) override {
         for (const auto& e : effects)
             if (e && e->GetLayer() == Rml::FontEffect::Layer::Back) {
-                const Rml::Colourb c = e->GetColour();
-                return Rml::FontEffectsHandle(1 + (uint32_t(c.alpha) << 24 | uint32_t(c.red) << 16 |
-                                                   uint32_t(c.green) << 8 | uint32_t(c.blue)));
+                Rml::Vector2i origin(0, 0), size(1, 1);  // the outline's width: by how much it grows a glyph
+                e->GetGlyphMetrics(origin, size, Rml::FontGlyph());
+                const Halo want{e->GetColour(), origin.x <= -2 ? 2 : 1};
+                for (size_t i = 0; i < halos_.size(); ++i)
+                    if (halos_[i].colour == want.colour && halos_[i].width == want.width)
+                        return Rml::FontEffectsHandle(i + 1);
+                halos_.push_back(want);
+                return Rml::FontEffectsHandle(halos_.size());
             }
         return 0;
     }
@@ -759,15 +772,13 @@ public:
         State& s = state();
         Face& f = faceOf(h);
         if (fx) {  // 3.0.18-beta.20: the outline first, under the letters
-            const uint32_t c = uint32_t(uintptr_t(fx) - 1);
-            const Rml::ColourbPremultiplied hc = Rml::Colourb(Rml::byte(c >> 16), Rml::byte(c >> 8), Rml::byte(c),
-                                                              Rml::byte(c >> 24))
-                                                     .ToPremultiplied(opacity);
+            const Halo look = halos_[size_t(uintptr_t(fx)) - 1];
+            const Rml::ColourbPremultiplied hc = look.colour.ToPremultiplied(opacity);
             Rml::Mesh halo;
             float pen = 0;
             const float inv = 1.0f / float(kAtlas);
             for (char32_t ch : ::uagfx::uaui::codepoints(std::string_view(text.begin(), text.size()))) {
-                const Glyph& g = haloOf(s, f, ch);
+                const Glyph& g = haloOf(s, f, ch, look.width);
                 if (g.w > 0 && g.h > 0) {
                     const float x0 = std::round(at.x + pen) - kGlyphPad - 2,
                                 y0 = std::round(at.y) - float(f.ascent) - kGlyphPad - 2;
@@ -817,6 +828,11 @@ private:
         return none;
     }
     // the atlas as RmlUi's texture: its handle ours (kAtlasHandle), uploaded by draw() when new glyphs came
+    struct Halo {  // 3.0.28-beta.12: an outline asked for - its handle is its place here, from 1
+        Rml::Colourb colour;
+        int width;
+    };
+    std::vector<Halo> halos_;
     Rml::CallbackTextureSource atlasSource_{[](const Rml::CallbackTextureInterface& t) {
         t.SetTextureHandle(Rml::TextureHandle(kAtlasHandle), {kAtlas, kAtlas});
         return true;
@@ -2121,7 +2137,7 @@ void end() {
         s.atlas.full = false;
         s.atlas.glyphs = 0;
         s.atlas.touch(0, kAtlas);
-        for (auto& [key, face] : s.faces) face.glyphs.clear(), face.halos.clear();
+        for (auto& [key, face] : s.faces) face.glyphs.clear(), face.halos[0].clear(), face.halos[1].clear();
         ++s.fontVersion;
     }
     for (Doc* d : s.docs)  // a frame after showing: the fade in runs (the theme's transition)
