@@ -56,6 +56,36 @@ void Renderer::Impl::prepareGeometry(const FrameRecord& rec) {
     }
 }
 
+void Renderer::Impl::keepGeometry(const FrameRecord& rec) {
+    gameGeometry = {};
+    if (!vertexBase || geometryList != listSerial) return;
+    gameGeometry.list = listSerial;
+    gameGeometry.record = &rec;
+    gameGeometry.vertices = vertexBase;
+    gameGeometry.indices = indexBase;
+    gameGeometry.indexBytes = indexBytes;
+    gameGeometry.mapped = vertexCpu;
+    gameGeometry.vertexBytes = vertexCpuBytes;
+}
+
+bool Renderer::Impl::takeGeometry(const FrameRecord& rec) {
+    const geometry::Kept& k = gameGeometry;
+    if (!k.holds(listSerial, &rec, rec.vertexBytes().size(), rec.indices().size() * sizeof(uint16_t))) return false;
+    geometryList = listSerial;
+    vertexBase = k.vertices;
+    indexBase = k.indices;
+    indexBytes = k.indexBytes;
+    vertexCpu = k.mapped;
+    vertexCpuBytes = k.vertexBytes;
+    geometrySpared += k.vertexBytes + k.indexBytes;
+    if (!geometryTold && ++geometryAgain == 5000) {
+        geometryTold = true;
+        LOG_INFO("speed: the game's vertices taken where they went up after our own passes - 5000 whole copies "
+                 "spared, %.1f KB each", double(geometrySpared) / 5000.0 / 1024.0);
+    }
+    return true;
+}
+
 namespace {
 // 3.0.27-beta.71: the game's world by its kinds - its ground, its models, the sorted list after them: the parts of a
 // frame in the log, and the last passes told of a card that hung
@@ -553,8 +583,11 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         return;
     if (geometryList != listSerial) {  // also after a list that failed to close: its slot is used again (0.4.1 review)
         flushDraws();  // 2.5: the draws gathered so far are of the vertices uploaded before these
-        prepareGeometry(rec);
-        if (!vertexBase) return;
+        if (inner || !takeGeometry(rec)) {  // 3.0.28-beta.22
+            prepareGeometry(rec);
+            if (!vertexBase) return;
+            if (!inner) keepGeometry(rec);
+        }
         if (!inner) dropBand(rec);  // 3.0.24-beta.86: the game's faces over our edge band, the ring drawing it
     }
     hilly = hilly && ensureHills();

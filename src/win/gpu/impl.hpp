@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "core/airships.hpp"
@@ -33,6 +34,7 @@
 #include "core/portal.hpp"
 #include "core/critters.hpp"
 #include "core/draw_batch.hpp"
+#include "core/kept_geometry.hpp"
 #include "core/key_pair.hpp"
 #include "core/scale.hpp"
 #include "core/gpu_timing.hpp"
@@ -1164,6 +1166,12 @@ struct Renderer::Impl {
     UINT indexBytes = 0;
     UINT64 listSerial = 0;    // counts the lists begin() opened
     UINT64 geometryList = 0;  // the list that geometry was uploaded for: a later list uploads it again
+    // 3.0.28-beta.22: the game's record's, where they went up - taken again after a pass of ours put its own up
+    geometry::Kept gameGeometry;
+    void keepGeometry(const FrameRecord& rec);  // those just put up
+    bool takeGeometry(const FrameRecord& rec);  // false: not this record's, or of another list
+    UINT64 geometryAgain = 0, geometrySpared = 0;  // whole copies made again, and those spared (their bytes)
+    bool geometryTold = false;
     // Bindings already set on the open command list (reset by begin()).
     ID3D12PipelineState* boundPipeline = nullptr;
     uint64_t boundTextures = ~0ull;
@@ -1725,7 +1733,10 @@ struct Renderer::Impl {
         // uaRO.exe 0x559750 -> 0x40d8c0) comes here too, with none of them - they are kept, not built of nothing (until
         // now: no smooth hills, no grass mask and no world in the water on Direct3D 12)
         if (hillsWanted() && !groundTris.empty()) hillsGrid = hills::build(groundTris);
-        if (grassCellsWanted() && !groundTris.empty()) {
+        // 3.0.28-beta.22: not while the last picture's grass stood on the own ground's cells - the game's first draw of
+        // its ground, noted before the own ground was decided, had them thrown away, copied and packed each picture
+        const bool ownCellsStay = std::exchange(ownCellsUsed, false) && groundCellsFrom != 0;
+        if (grassCellsWanted() && !groundTris.empty() && !ownCellsStay) {
             groundCells = ground_cells::build(groundTris);
             groundCellsFrom = 0;  // 3.0.20-beta.41: the last frame's of the game's ground, not the own ground's map
             groundCellsFresh = false;
@@ -1908,6 +1919,7 @@ struct Renderer::Impl {
     int ownCellsAxes = 0;
     unsigned ownCellsTrodden = 0;  // 3.0.25-beta.3: the trodden paths they were thinned by (TroddenWorker::serial)
     bool groundCellsFresh = false;
+    bool ownCellsUsed = false;  // 3.0.28-beta.22: this picture's grass is on them (useOwnCells)
     void useOwnCells();
     void hillsConstants(Constants& c) const;
     void sunInWorld(float out[3]) const;  // the way to the sun (as the materials find it), up along -y
