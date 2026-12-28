@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.13 — what's new · 2026-12-28
+
+- For virtual machines: the client's own way of telling the time no longer switches itself off when the computer is busy.
+
 # uaRO Graphics 3.0.28-beta.12 — what's new · 2026-12-28
 
 - Fixed: in a small game window the chat's words had too thick a black outline. Now small letters get a thin one, large ones stay as they were.
