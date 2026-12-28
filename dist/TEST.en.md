@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.27 — what's new · 2026-12-29
+
+- 3D view: with "Fuller tree crowns" and "Crowns with a body" on, all the leaves of a tree's texture go to the card in one draw instead of up to four. The crowns look as before.
+
 # uaRO Graphics 3.0.28-beta.26 — what's new · 2026-12-29
 
 - Direct3D 12: the world's reflections in the water are made only while the water really shows: behind houses and under the ground they no longer take the processor's and the card's time.
