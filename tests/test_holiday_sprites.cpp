@@ -204,3 +204,42 @@ TEST(holiday_sprites_puffs_before_the_lights) {
     holiday_sprites::build(viewOf(false), bulbs, winter, 1.0f, 10.0, 0.0f, *out);
     CHECK(out->puffs == 1 && out->count <= holiday_sprites::kMost);
 }
+
+// 3.0.28-beta.17: thousands of icicles left out by their roots alone - all those in sight there still:
+// by the plain rule, over places round the screen's edges, near and far
+TEST(holiday_sprites_no_icicle_in_sight_left_out) {
+    uint32_t seed = 11;
+    const auto next = [&seed](float a, float b) {
+        seed = seed * 1664525u + 1013904223u;
+        return a + (b - a) * float(seed >> 8) / 16777216.0f;
+    };
+    const holiday_sprites::View v = viewOf(false);
+    auto out = std::make_unique<holiday_sprites::Frame>();
+    size_t in = 0;
+    bool same = true;
+    for (int round = 0; round < 40; ++round) {
+        std::vector<garlands::Icicle> icicles(400);
+        unsigned plain = 0;
+        for (garlands::Icicle& i : icicles) {
+            i.z = round % 4 ? next(60.0f, 900.0f) : next(-5.0f, 60.0f);
+            const float edge = next(0.7f, 1.4f) * (next(0.0f, 1.0f) < 0.5f ? -1.0f : 1.0f);
+            const bool byX = next(0.0f, 1.0f) < 0.5f;
+            i.x = i.z * 0.8f * (byX ? edge : next(-1.0f, 1.0f));
+            i.y = i.z * 0.6f * (byX ? next(-1.0f, 1.0f) : edge);
+            i.length = next(0.5f, 4.0f);
+            if (i.z < 2.0f) continue;  // behind the eye
+            const float sx = i.x / i.z * 500.0f + 400.5f, sy = i.y / i.z * 500.0f + 300.5f;
+            const float span = i.length / i.z * 500.0f, half = 0.5f * span + 4.0f;
+            const float mid = sy + 0.5f * span;
+            plain += span >= 1.5f && sx >= -half && mid >= -half && sx <= 800.0f + half && mid <= 600.0f + half;
+        }
+        holiday_sprites::Winter winter;
+        winter.icicles = &icicles;
+        holiday_sprites::build(v, {}, winter, 0.0f, 10.0, 0.0f, *out);
+        // the quad's own reach is a little less than the first look's: some at the very edge not drawn
+        same = same && out->icicles <= plain && out->icicles + 12 >= plain;
+        in += out->icicles;
+    }
+    CHECK(same);
+    CHECK(in > 2000);
+}

@@ -1783,9 +1783,9 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
         o.modelLike = rec.states()[d.state];
         o.modelLikeKnown = true;
     }
-    using own_models::kMostNoted;  // a picture's: the learning goes on over the pictures, in turn (3.0.4-beta.33)
+    // a picture's: the learning goes on over the pictures, in turn (3.0.4-beta.33)
     own_models::NotingTurn& turn = o.modelsTurn;
-    if (turn.noted >= kMostNoted) return;
+    if (turn.noted >= turn.limit) return;
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     if (d.vertexOffset + size_t(d.vertexCount) * sizeof(own_ground::Tl1) > vb.size()) return;
     const own_ground::Tl1* v = reinterpret_cast<const own_ground::Tl1*>(vb.data() + d.vertexOffset);
@@ -1817,7 +1817,7 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
         turn.passed += triangles;
         return;
     }
-    for (uint32_t t = 0; t < triangles && turn.noted < kMostNoted; ++t) {
+    for (uint32_t t = 0; t < triangles && turn.noted < turn.limit; ++t) {
         if (turn.passed++ < turn.from) continue;
         uint32_t k[3];
         const uint32_t base = strip ? t : t * 3;

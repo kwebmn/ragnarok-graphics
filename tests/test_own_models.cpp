@@ -264,16 +264,53 @@ TEST(own_models_keep_their_turn_over_the_pictures) {
     // triangles seen, put the turn back to the first. A picture that saw none leaves it as it was
     using own_models::kMostNoted;
     own_models::NotingTurn turn;
+    size_t pictures = 0;  // each learnt a lot
     turn.noted = kMostNoted, turn.passed = kMostNoted;  // a picture noted its 600
-    turn.next();
-    turn.next();  // the clear right after: nothing seen
+    turn.next(1000 * ++pictures);
+    turn.next(1000 * ++pictures);  // the clear right after: nothing seen
     CHECK_EQ(turn.from, kMostNoted);
     CHECK_EQ(turn.noted, 0u);
     turn.noted = 250, turn.passed = kMostNoted + 250;  // the rest: the game's last reached
-    turn.next();
+    turn.next(1000 * ++pictures);
     CHECK_EQ(turn.from, 0u);
     CHECK_EQ(turn.rounds, 1u);
     CHECK_EQ(turn.most, kMostNoted + 250);
+}
+
+// 3.0.28-beta.17: a turn that learnt nothing - the next pictures note few, all of them in turn; something new, and
+// the full number again
+TEST(own_models_noting_slows_once_all_is_learnt) {
+    using own_models::kMostNoted;
+    using own_models::kQuietNoted;
+    own_models::NotingTurn turn;
+    size_t changes = 0;
+    const uint32_t triangles = 1500;
+    const auto picture = [&](size_t learnt) {
+        const uint32_t left = triangles - turn.from;
+        turn.noted = std::min(turn.limit, left), turn.passed = turn.from + turn.noted;
+        changes += learnt;
+        const uint32_t noted = turn.noted;
+        turn.next(changes);
+        return noted;
+    };
+    CHECK_EQ(picture(900), kMostNoted);
+    CHECK_EQ(picture(900), kMostNoted);
+    picture(300);  // the turn's end: much learnt
+    CHECK_EQ(turn.rounds, 1u);
+    CHECK_EQ(turn.limit, kMostNoted);
+    for (int n = 0; n < 3; ++n) picture(n == 1 ? 20 : 0);  // 20 of 1500: under one of 64
+    CHECK_EQ(turn.rounds, 2u);
+    CHECK_EQ(turn.limit, kQuietNoted);
+    uint32_t all = 0, most = 0;
+    for (int n = 0; n < 40 && turn.rounds == 2; ++n) {
+        const uint32_t noted = picture(0);
+        all += noted, most = std::max(most, noted);
+    }
+    CHECK_EQ(all, triangles);  // none left out
+    CHECK_EQ(most, kQuietNoted);
+    picture(200);  // the camera moved on: new ones
+    CHECK_EQ(turn.limit, kMostNoted);
+    CHECK_EQ(turn.from, kQuietNoted);  // from where it was
 }
 
 // 3.0.24-beta.77 (the owner: «делать» - the far models kept on the card): a leaf vertex's shade (trees::shadeAt's

@@ -27,18 +27,34 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
 // first again once this one reached the game's last (noted fewer). The same first ones every picture had the learning
 // learn nothing while the camera stood, none of them ours
 constexpr uint32_t kMostNoted = 600;
-inline uint32_t nextNotedFrom(uint32_t from, uint32_t noted) { return noted < kMostNoted ? 0u : from + noted; }
+// 3.0.28-beta.17: once a whole turn learnt next to nothing (one colour of 64 noted at most) so many a picture; the full
+// number again as soon as something new comes by. All 600 for ever were 3-4 % of the renderer's thread in the towns
+constexpr uint32_t kQuietNoted = 75;
+inline uint32_t nextNotedFrom(uint32_t from, uint32_t noted, uint32_t limit = kMostNoted) {
+    return noted < limit ? 0u : from + noted;
+}
 // 3.0.4-beta.34 (R-37HNEB: beta.33's turn never moved): the turn over the pictures - the renderer starts a picture at
 // the present and again at the game's clear right after it; one that saw none of the game's model triangles leaves
 // the turn as it was. rounds and most for the log: how often all were noted, the most a picture held
 struct NotingTurn {
     uint32_t from = 0, noted = 0, passed = 0;  // this picture's first to note; noted; gone by, noted or not
     uint32_t rounds = 0, most = 0;
-    void next() {
+    uint32_t limit = kMostNoted;  // 3.0.28-beta.17: this picture's; the turn's noted so far, the changes at its first
+    size_t turnNoted = 0, turnChanges = 0;
+    // changes: the learning's so far (Learning::changes)
+    void next(size_t changes) {
         if (!passed) return;
         most = passed > most ? passed : most;
-        from = nextNotedFrom(from, noted);
-        rounds += from ? 0u : 1u;
+        from = nextNotedFrom(from, noted, limit);
+        turnNoted += noted;
+        const size_t learnt = changes - turnChanges;
+        if (!from) {
+            ++rounds;
+            limit = learnt * 64 <= turnNoted ? kQuietNoted : kMostNoted;
+            turnNoted = 0, turnChanges = changes;
+        } else if (learnt > kQuietNoted) {
+            limit = kMostNoted;
+        }
         noted = passed = 0;
     }
 };
