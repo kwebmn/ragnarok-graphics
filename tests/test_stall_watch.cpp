@@ -46,3 +46,22 @@ TEST(stall_watch_a_hang_once_a_stall) {
     w.look(2, 32500);
     CHECK(w.hangDue(47000));  // another stall, another hang
 }
+
+// 3.0.28-beta.7: a frame past 40 ms sampled till its end; a map's load, a stall and a window behind - not ours
+TEST(stall_watch_a_long_frame) {
+    using stallwatch::Event;
+    stallwatch::SlowFrame f;
+    CHECK(f.look(1, 1000, false) == Event::None);
+    CHECK(f.look(1, 1030, false) == Event::None);
+    CHECK(f.look(1, 1040, false) == Event::Began);
+    CHECK(f.slow());
+    CHECK(f.look(1, 1100, false) == Event::None);
+    CHECK(f.look(2, 1150, false) == Event::Ended);
+    CHECK_EQ(f.lastMs(), uint64_t(150));
+    CHECK(!f.slow());
+    CHECK(f.look(2, 1180, false) == Event::None);
+    CHECK(f.look(2, 1200, true) == Event::None);  // a load begins
+    CHECK(f.look(2, 1230, false) == Event::None);  // counted anew from it
+    CHECK(f.look(2, 1241, false) == Event::Began);
+    CHECK(f.look(2, 1300, true) == Event::Ended);
+}

@@ -8,6 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.7 (win/bridge/channel waitPresented)
+        {"portrait_28b7", "3.0.28-beta.7", "",
+         {"A Kafra's portrait without a stop", "Портрет Кафри без зупинки", "Портрет Кафры без остановки"},
+         {"Talk to a Kafra right after you enter the game: her large portrait comes at once. A problem - the picture "
+          "stands for a second or two as the talk opens.",
+          "Одразу після входу в гру поговоріть із Кафрою: великий портрет з'являється відразу. Проблема — на початку "
+          "розмови картинка завмирає на секунду-дві.",
+          "Сразу после входа в игру поговорите с Кафрой: большой портрет появляется сразу. Проблема — в начале "
+          "разговора картинка замирает на секунду-две."}},
         // 3.0.28-beta.6 (core/smooth_camera)
         {"camera_even_28b6", "3.0.28-beta.6", "camera.even",
          {"The camera goes evenly", "Камера рухається рівно", "Камера движется ровно"},

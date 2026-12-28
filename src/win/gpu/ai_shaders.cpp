@@ -238,6 +238,113 @@ void ai_mip(uint3 id : SV_DispatchThreadID) {
     const uint a = m.w >= 128 ? 255u : 0u;
     U1.Store((MIP_DST_AT + id.y * MIP_DST_PITCH + id.x) * 4, (a << 24) | (m.x << 16) | (m.y << 8) | m.z);
 }
+
+// 3.0.28-beta.7 ([ai] compress): one level of a picture with nothing see-through (U1) as BC7's blocks (U2), a quarter
+// of its memory - mode 6: two ends of 7 bits a channel and a low bit each (1: the alpha whole, exactly), sixteen steps
+// between them. The ends along the colours' main axis, then by the least squares of the steps chosen, twice at most.
+#define BC_BLOCKS_W c1.x
+#define BC_BLOCKS_H c1.y
+#define BC_DST_PITCH c1.z
+#define BC_DST_AT c1.w
+
+static const float kStep[16] = {0, 4, 9, 13, 17, 21, 26, 30, 34, 38, 43, 47, 51, 55, 60, 64};
+
+uint3 bcEnd(float3 e) { return uint3(clamp(floor((e - 1.0) * 0.5 + 0.5), 0.0, 127.0)); }
+
+float bcSteps(float3 px[16], uint3 a, uint3 b, out uint steps[16]) {
+    const float3 from = float3(a * 2 + 1), way = float3(b * 2 + 1) - from;
+    const float len = dot(way, way);
+    float err = 0.0;
+    [unroll] for (uint i = 0; i < 16; ++i) {
+        const float t = len > 0.0 ? dot(px[i] - from, way) / len : 0.0;
+        steps[i] = uint(clamp(t * 15.0 + 0.5, 0.0, 15.0));
+        const float w = kStep[steps[i]];
+        const float3 off = floor(((64.0 - w) * from + w * (from + way) + 32.0) / 64.0) - px[i];
+        err += dot(off, off);
+    }
+    return err;
+}
+
+[numthreads(8, 8, 1)]
+void ai_bc7(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= BC_BLOCKS_W || id.y >= BC_BLOCKS_H) return;
+    float3 px[16];
+    float3 mean = 0.0, lo = 255.0, hi = 0.0;
+    uint i;
+    [unroll] for (i = 0; i < 16; ++i) {
+        const uint x = min(id.x * 4 + i % 4, MIP_SRC_W - 1), y = min(id.y * 4 + i / 4, MIP_SRC_H - 1);
+        px[i] = float3(unpack(U1.Load((MIP_SRC_AT + y * MIP_SRC_PITCH + x) * 4)).xyz);
+        mean += px[i] / 16.0;
+        lo = min(lo, px[i]);
+        hi = max(hi, px[i]);
+    }
+    float3 c0r = 0.0, c1r = 0.0, c2r = 0.0;  // how the channels go together
+    [unroll] for (i = 0; i < 16; ++i) {
+        const float3 d = px[i] - mean;
+        c0r += d.x * d;
+        c1r += d.y * d;
+        c2r += d.z * d;
+    }
+    const float3 most = c0r.x >= c1r.y && c0r.x >= c2r.z ? c0r : c1r.y >= c2r.z ? c1r : c2r;
+    float3 axis = float3(most.x < 0.0 ? lo.x - hi.x : hi.x - lo.x, most.y < 0.0 ? lo.y - hi.y : hi.y - lo.y,
+                         most.z < 0.0 ? lo.z - hi.z : hi.z - lo.z);
+    [unroll] for (uint turn = 0; turn < 4; ++turn) {
+        const float3 n = float3(dot(c0r, axis), dot(c1r, axis), dot(c2r, axis));
+        const float big = max(abs(n.x), max(abs(n.y), abs(n.z)));
+        if (big > 0.0) axis = n / big;
+    }
+    const float l2 = dot(axis, axis);
+    float t0 = 1e9, t1 = -1e9;
+    [unroll] for (i = 0; i < 16; ++i) {
+        const float t = l2 > 0.0 ? dot(px[i] - mean, axis) / l2 : 0.0;
+        t0 = min(t0, t);
+        t1 = max(t1, t);
+    }
+    uint3 a = bcEnd(clamp(mean + axis * t0, 0.0, 255.0)), b = bcEnd(clamp(mean + axis * t1, 0.0, 255.0));
+    uint steps[16];
+    float err = bcSteps(px, a, b, steps);
+    [unroll] for (uint again = 0; again < 2; ++again) {
+        float aa = 0.0, ab = 0.0, bb = 0.0;
+        float3 x3 = 0.0, y3 = 0.0;
+        [unroll] for (i = 0; i < 16; ++i) {
+            const float w = kStep[steps[i]] / 64.0, u = 1.0 - w;
+            aa += u * u;
+            ab += u * w;
+            bb += w * w;
+            x3 += u * px[i];
+            y3 += w * px[i];
+        }
+        const float det = aa * bb - ab * ab;
+        if (abs(det) > 1e-4) {
+            const uint3 na = bcEnd(clamp((x3 * bb - y3 * ab) / det, 0.0, 255.0));
+            const uint3 nb = bcEnd(clamp((y3 * aa - x3 * ab) / det, 0.0, 255.0));
+            uint tried[16];
+            const float off = bcSteps(px, na, nb, tried);
+            if (off < err) {
+                err = off;
+                a = na;
+                b = nb;
+                steps = tried;
+            }
+        }
+    }
+    if (steps[0] >= 8) {  // the first step's top bit is not kept: always 0
+        const uint3 swapped = a;
+        a = b;
+        b = swapped;
+        [unroll] for (i = 0; i < 16; ++i) steps[i] = 15 - steps[i];
+    }
+    uint4 block;
+    block.x = 64u | (a.x << 7) | (b.x << 14) | (a.y << 21) | (b.y << 28);
+    block.y = (b.y >> 4) | (a.z << 3) | (b.z << 10) | (127u << 17) | (127u << 24) | (1u << 31);
+    block.z = 1u | (steps[0] << 1);
+    block.w = steps[8];
+    [unroll] for (i = 1; i < 8; ++i) {
+        block.z |= steps[i] << (4 * i);
+        block.w |= steps[i + 8] << (4 * i);
+    }
+    U2.Store4((BC_DST_AT + id.y * BC_DST_PITCH + id.x * 4) * 4, block);
+}
 )HLSL";
 }
 

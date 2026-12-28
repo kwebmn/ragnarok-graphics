@@ -28,4 +28,23 @@ private:
     uint64_t changedMs_ = 0, stillMs_ = 0;
 };
 
+// 3.0.28-beta.7 (the reports of 16-28.12: a game's frame of 80-900 ms in 655 half minutes of 1924, in three of four the
+// game's thread at work itself - the log told how long, not on what): a frame past kSlowMs is sampled till its end, one
+// of kSlowTellMs and more told, a map's load and a stall (above) have their own
+constexpr uint64_t kSlowMs = 40, kSlowTellMs = 80;
+constexpr int kSlowTold = 40;  // a game's, at most
+
+class SlowFrame {
+public:
+    // The beats counted so far, now (ms); `busy`: another of the watches has the thread - none of ours
+    Event look(uint32_t beats, uint64_t nowMs, bool busy);
+    bool slow() const { return slow_; }
+    uint64_t lastMs() const { return lastMs_; }  // the last slow frame's length, at its end
+
+private:
+    bool seen_ = false, slow_ = false;
+    uint32_t beats_ = 0;
+    uint64_t changedMs_ = 0, lastMs_ = 0;
+};
+
 }  // namespace uagfx::stallwatch

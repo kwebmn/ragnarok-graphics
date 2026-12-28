@@ -325,7 +325,20 @@ bool Channel::waitPresented(uint32_t count, DWORD ms) {
         if (peerGone()) return false;
         const ULONGLONG spent = GetTickCount64() - start;
         if (spent >= ms) return false;
-        wait(presentedEvent_, DWORD(std::min<ULONGLONG>(ms - spent, 20)));
+        const DWORD left = DWORD(std::min<ULONGLONG>(ms - spent, 20));
+        if (!whileWaiting_ || inWhileWaiting_) {
+            wait(presentedEvent_, left);
+            continue;
+        }
+        // 3.0.28-beta.7 (the owner's log 28.12, five of the reports': a Kafra's portrait made larger, bigger than the
+        // ring - the renderer waited in its present for the game to take it, the game here for that present: both
+        // stood till this wait's 1000 ms ran out, once or twice): what comes meanwhile is taken
+        const HANDLE any[3] = {presentedEvent_, dataIn_, peer_};
+        if (WaitForMultipleObjects(peer_ ? 3 : 2, any, FALSE, left) == WAIT_OBJECT_0 + 1) {
+            inWhileWaiting_ = true;
+            whileWaiting_(waitingContext_);
+            inWhileWaiting_ = false;
+        }
     }
     return true;
 }

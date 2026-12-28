@@ -132,10 +132,12 @@ AiTextures::~AiTextures() {
     releaseCom(conv_);
     releaseCom(shuffle_);
     releaseCom(mip_);
+    releaseCom(bc7_);
     releaseCom(alpha_);
     releaseCom(place_);
     releaseCom(root_);
     releaseCom(work_);
+    releaseCom(blocks_);
     releaseCom(scratch_);
     for (auto& n : nets_) releaseCom(n->weights);
     releaseCom(planes_);
@@ -306,6 +308,7 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     // The copies' share of the video memory.
     systemBudget_ = systemMemory(nullptr);
     vramBudget_ = ai::copiesBudget(systemBudget_);
+    compress_ = ai::compressed(settings_.compress, systemBudget_);  // 3.0.28-beta.7
     // 0.48: the pictures made go into the pack - one writer at a time (its builder, or a game), and only into a pack
     // that reads as one (a writer goes on after its last picture: anything else would be cut away).
     if (generate_) {
@@ -373,8 +376,9 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
         LOG_INFO("AI textures: upscaled.grf (%llu MB) is not used any more - the Ready textures page of the settings "
                  "deletes it",
                  static_cast<unsigned long long>((uint64_t(old.nFileSizeHigh) << 32 | old.nFileSizeLow) >> 20));
-    LOG_INFO("AI textures: the copies keep to %llu MB of video memory (the system gives the game %llu MB)",
-             static_cast<unsigned long long>(vramBudget_ >> 20), static_cast<unsigned long long>(systemBudget_ >> 20));
+    LOG_INFO("AI textures: the copies keep to %llu MB of video memory (the system gives the game %llu MB)%s",
+             static_cast<unsigned long long>(vramBudget_ >> 20), static_cast<unsigned long long>(systemBudget_ >> 20),
+             compress_ ? "; the ones with nothing see-through kept compressed (BC7, a quarter)" : "");
     LOG_INFO("AI textures: started in %.0f ms - %s%s", msBetween(began, clockNow()), steps.line().c_str(),
              alongside ? "" : (" (the index " + std::to_string(indexFile.size() >> 10) + " KB)").c_str());
     return true;
@@ -792,6 +796,7 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
         ID3D12PipelineState*& out = entry == "ai_conv"      ? conv_
                                     : entry == "ai_shuffle" ? shuffle_
                                     : entry == "ai_mip"     ? mip_
+                                    : entry == "ai_bc7"     ? bc7_
                                     : entry == "ai_alpha"   ? alpha_
                                                             : place_;
         if (!pso(entry, out)) return false;
@@ -1050,6 +1055,56 @@ void AiTextures::dispatchMips(ID3D12Resource* image, const std::vector<Level>& l
     }
 }
 
+// 3.0.28-beta.7: the levels from the `from`th on as BC7's blocks in blocks_, `made` where each lies; false when they
+// cannot be (no memory, a side that is not whole blocks): the picture stays as it is
+bool AiTextures::dispatchBlocks(ID3D12Resource* image, const std::vector<Level>& levels, size_t from,
+                                std::vector<Level>& made) {
+    made.clear();
+    if (!bc7_ || from >= levels.size() || levels[from].width % 4 || levels[from].height % 4) return false;
+    UINT64 bytes = 0;
+    for (size_t i = from; i < levels.size(); ++i) {
+        Level b;  // its sides in blocks
+        b.at = bytes;
+        b.width = (levels[i].width + 3) / 4;
+        b.height = (levels[i].height + 3) / 4;
+        b.pitch = UINT(alignUp64(UINT64(b.width) * 16, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT));
+        bytes = alignUp64(bytes + UINT64(b.pitch) * UINT64(b.height), D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+        made.push_back(b);
+    }
+    if (!blocks_ || bytes > blocksBytes_) {
+        if (blocks_) m_.discard(blocks_);  // freed once this list has run
+        blocksBytes_ = kWorkLeast / 4;
+        while (blocksBytes_ < bytes) blocksBytes_ *= 2;
+        blocks_ = buffer(m_.device, D3D12_HEAP_TYPE_DEFAULT, blocksBytes_, D3D12_RESOURCE_STATE_COMMON, true);
+        blocksList_ = 0;
+        if (!blocks_) return false;
+    }
+    if (blocksList_ != m_.listSerial) blocksState_ = D3D12_RESOURCE_STATE_COMMON, blocksList_ = m_.listSerial;
+    m_.transition(blocks_, blocksState_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    bindCompute();
+    m_.list->SetPipelineState(bc7_);
+    m_.list->SetComputeRootUnorderedAccessView(kAiU0, image->GetGPUVirtualAddress());
+    m_.list->SetComputeRootUnorderedAccessView(kAiU1, image->GetGPUVirtualAddress());
+    m_.list->SetComputeRootUnorderedAccessView(kAiU2, blocks_->GetGPUVirtualAddress());
+    for (size_t i = 0; i < made.size(); ++i) {
+        const Level& s = levels[from + i];
+        const Level& d = made[i];
+        AiConstants k;
+        k.v[0] = uint32_t(s.width);
+        k.v[1] = uint32_t(s.height);
+        k.v[2] = s.pitch / 4;
+        k.v[3] = uint32_t(s.at / 4);
+        k.v[4] = uint32_t(d.width);
+        k.v[5] = uint32_t(d.height);
+        k.v[6] = d.pitch / 4;
+        k.v[7] = uint32_t(d.at / 4);
+        m_.list->SetComputeRoot32BitConstants(kAiConstants, 16, k.v, 0);
+        m_.list->Dispatch(UINT((d.width + 7) / 8), UINT((d.height + 7) / 8), 1);
+    }
+    m_.transition(blocks_, blocksState_, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    return true;
+}
+
 bool AiTextures::ensureWork(UINT64 bytes) {
     if (!work_ || bytes > workBytes_) {
         if (work_) m_.discard(work_);  // freed once this list has run
@@ -1062,7 +1117,7 @@ bool AiTextures::ensureWork(UINT64 bytes) {
     return work_ != nullptr;
 }
 
-ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels) {
+ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels, std::vector<Level>* blocks) {
     if (job.image) {  // the colour's pass filled it: the alpha's now, then its mip levels
         ID3D12Resource* image = job.image;
         job.image = nullptr;
@@ -1104,6 +1159,7 @@ ID3D12Resource* AiTextures::makeImage(Job& job, std::vector<Level>& levels) {
         dispatchShuffle(job, image, levels[0]);
     }
     dispatchMips(image, levels);
+    if (blocks && compress_ && job.loaded && job.opaque && !dispatchBlocks(image, levels, 0, *blocks)) blocks->clear();
     m_.transition(image, state, D3D12_RESOURCE_STATE_COPY_SOURCE);
     return image;
 }
@@ -1129,16 +1185,17 @@ void AiTextures::readBack(const Job& job, ID3D12Resource* image, const Level& to
 }
 
 bool AiTextures::finish(Job& job) {
-    std::vector<Level> levels;
-    ID3D12Resource* image = makeImage(job, levels);
+    std::vector<Level> levels, blocks;  // 3.0.28-beta.7: `blocks` - compressed, empty: as it is
+    ID3D12Resource* image = makeImage(job, levels, &blocks);
     if (!image) return false;
+    const DXGI_FORMAT format = blocks.empty() ? DXGI_FORMAT_B8G8R8A8_UNORM : DXGI_FORMAT_BC7_UNORM;
     // For a result of twice the size the network's first mip level is the texture's top level.
     const size_t skip = !job.loaded && scale_ == 2 ? 1 : 0;
     const Level& top = levels[skip];
     Place place;  // 3.0.27-beta.74 (F176): in the shared heaps, as the game's own
     ID3D12Resource* tex = m_.pictureTexture(
-        Renderer::Impl::kRowAi, texture2D(top.width, top.height, int(levels.size() - skip), DXGI_FORMAT_B8G8R8A8_UNORM,
-                                          D3D12_RESOURCE_FLAG_NONE, 1),
+        Renderer::Impl::kRowAi,
+        texture2D(top.width, top.height, int(levels.size() - skip), format, D3D12_RESOURCE_FLAG_NONE, 1),
         D3D12_RESOURCE_STATE_COPY_DEST, place);
     if (!tex) return false;
     nameResource(tex, ("AI picture of texture " + std::to_string(job.id)).c_str());  // 2.4.3
@@ -1155,6 +1212,15 @@ bool AiTextures::finish(Job& job) {
         dst.pResource = tex;
         dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
         dst.SubresourceIndex = UINT(i - skip);
+        if (!blocks.empty()) {  // whole blocks, past the smallest levels' edges too
+            const Level& b = blocks[i];
+            src.pResource = blocks_;
+            src.PlacedFootprint.Offset = b.at;
+            src.PlacedFootprint.Footprint.Format = format;
+            src.PlacedFootprint.Footprint.Width = UINT(b.width * 4);
+            src.PlacedFootprint.Footprint.Height = UINT(b.height * 4);
+            src.PlacedFootprint.Footprint.RowPitch = b.pitch;
+        }
         m_.list->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
     }
     readBack(job, image, top);
@@ -1186,7 +1252,9 @@ bool AiTextures::finish(Job& job) {
     item->second.how = uint8_t(job.loaded ? studio::How::Pack : studio::How::Made);  // 2.3
     item->second.bytes = 0;  // 0.44: the copy's video memory
     for (size_t i = skip; i < levels.size(); ++i)
-        item->second.bytes += uint64_t(levels[i].width) * uint64_t(levels[i].height) * 4;
+        item->second.bytes += blocks.empty() ? uint64_t(levels[i].width) * uint64_t(levels[i].height) * 4
+                                             : uint64_t(blocks[i].width) * uint64_t(blocks[i].height) * 16;
+    copiesPacked_ += !blocks.empty();
     aiBytes_ += item->second.bytes;
     item->second.lastUse = frame_;
     keptBytes_ -= item->second.argb.size() * 4;
@@ -2028,6 +2096,7 @@ void AiTextures::takeLoaded() {
         timed(r, item.ui ? kLoadUi : kLoadWorld);
         item.later = false;
         Job j;
+        j.opaque = r.opaque && !item.ui;  // 3.0.28-beta.7
         j.id = r.id;
         j.net = item.net;
         j.name = item.name;
@@ -2220,6 +2289,7 @@ void AiTextures::logNow(bool final) {
         if (loadTimes_[k].count())
             times += std::string(times.empty() ? "" : "; ") + kLoadKindNames[k] + " " + loadTimes_[k].line();
     if (!times.empty()) LOG_INFO("AI textures: the pack's pictures, ms on average (at most) - %s", times.c_str());
+    if (copiesPacked_) LOG_INFO("AI textures: %u of the pictures kept compressed (BC7)", copiesPacked_);
     if (dyed_)  // 2.5.23
         LOG_INFO("AI textures: sprite frames in a dye - %u taken by their pictures in their own colours, coloured as "
                  "the dye",
@@ -2426,6 +2496,8 @@ void AiTextures::decode(DecodeTask& t) {
     const Job& cj = res.cell;  // 2.5.23: a frame in a dye from its picture in its own colours
     if (!cj.own.empty() && res.width == cj.width * scale_ && res.height == cj.height * scale_)
         ai::recolour(res.argb, res.width, res.height, cj.own.data(), cj.dyed.data(), cj.width, cj.height);
+    if (compress_ && !cj.cell && !cj.icon)  // 3.0.28-beta.7
+        res.opaque = ai::whole(res.argb.data(), size_t(res.width) * size_t(res.height));
     res.part[int(ai::LoadPart::Fit)] = msBetween(decoded, clockNow());
 }
 
