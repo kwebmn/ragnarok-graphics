@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.25 — what's new · 2026-12-28
+
+- The reflections of the world in the water and the torches' shadows take only the houses, trees and rocks that can show in them: less work for the processor, the picture as before.
+
 # uaRO Graphics 3.0.28-beta.24 — what's new · 2026-12-28
 
 - "Start a frame without waiting for the card" is on by default (Alt+O, Speed and screen; Direct3D 12). In the 3D view without an FPS limit our test computer (RTX 5060 Ti) shows about 16 % more frames. A graphics card with no time left, and frame generation, keep the old order by themselves.
