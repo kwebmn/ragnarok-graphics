@@ -1,5 +1,7 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace uagfx::ai {
@@ -19,5 +21,8 @@ std::vector<uint32_t> putAway(const std::vector<Copy>& copies, uint64_t total, u
 // The copies' budget: 40 % of the video memory the system gives the game (DXGI's budget), at least 256 MB; 1 GB when
 // that is not known.
 uint64_t copiesBudget(uint64_t systemBudget);
+// 3.0.28-beta.7: [ai] compress for Direct3D 12 - "on", "off"; "auto": a card of 6 GB and less (not known: no)
+bool compressed(const std::string& mode, uint64_t systemBudget);
+bool whole(const uint32_t* argb, size_t count);  // nothing of a picture see-through: every alpha 255
 
 }  // namespace uagfx::ai

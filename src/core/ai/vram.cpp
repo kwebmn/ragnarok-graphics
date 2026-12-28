@@ -29,4 +29,14 @@ uint64_t copiesBudget(uint64_t systemBudget) {
     return std::max<uint64_t>(systemBudget / 10 * 4, 256 * mb);
 }
 
+bool compressed(const std::string& mode, uint64_t systemBudget) {
+    return mode == "on" || (mode == "auto" && systemBudget && systemBudget < 6656ull * 1024 * 1024);
+}
+
+bool whole(const uint32_t* argb, size_t count) {
+    uint32_t all = ~0u;
+    for (size_t i = 0; i < count; ++i) all &= argb[i];
+    return count && (all >> 24) == 255;
+}
+
 }  // namespace uagfx::ai

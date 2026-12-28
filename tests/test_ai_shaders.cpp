@@ -8,13 +8,13 @@
 using namespace uagfx;
 
 // 3.0.2-beta.8 (the client build session: five shaders compiled on every start, two of them the network's): the
-// pack's pictures need their mip levels alone
-TEST(ai_shaders_the_pack_needs_the_mips_alone) {
-    CHECK(ai::shadersFor(false) == std::vector<std::string>({"ai_mip"}));
+// pack's pictures need their mip levels alone; 3.0.28-beta.7: and their blocks
+TEST(ai_shaders_the_pack_needs_the_mips_and_the_blocks) {
+    CHECK(ai::shadersFor(false) == std::vector<std::string>({"ai_mip", "ai_bc7"}));
 }
 
-TEST(ai_shaders_the_networks_take_all_five) {
-    const std::vector<std::string> all = {"ai_conv", "ai_shuffle", "ai_mip", "ai_alpha", "ai_place"};
+TEST(ai_shaders_the_networks_take_all_six) {
+    const std::vector<std::string> all = {"ai_conv", "ai_shuffle", "ai_mip", "ai_bc7", "ai_alpha", "ai_place"};
     CHECK(ai::shadersFor(true) == all);
 }
 

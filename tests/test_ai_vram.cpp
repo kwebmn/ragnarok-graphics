@@ -34,3 +34,17 @@ TEST(ai_vram_takes_a_share_of_what_the_system_gives) {
     CHECK_EQ(ai::copiesBudget(500 * mb), 256 * mb);
     CHECK_EQ(ai::copiesBudget(0), 1024 * mb);
 }
+
+TEST(ai_vram_copies_compressed_on_a_card_of_six_gigabytes) {
+    const uint64_t gb = 1024ull * 1024 * 1024;
+    CHECK(ai::compressed("on", 16 * gb));
+    CHECK(!ai::compressed("off", 2 * gb));
+    CHECK(ai::compressed("auto", 5 * gb));
+    CHECK(ai::compressed("auto", 6 * gb));
+    CHECK(!ai::compressed("auto", 7 * gb));
+    CHECK(!ai::compressed("auto", 0));
+    const uint32_t solid[3] = {0xFF000000u, 0xFF123456u, 0xFFFFFFFFu}, holed[2] = {0xFF000000u, 0xFE123456u};
+    CHECK(ai::whole(solid, 3));
+    CHECK(!ai::whole(holed, 2));
+    CHECK(!ai::whole(solid, 0));
+}

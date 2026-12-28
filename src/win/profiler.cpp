@@ -380,6 +380,10 @@ void Profiler::sampleLoop() {
     stallwatch::Watch stall;
     std::string stillHow;  // the game at the stall's start
     int stallsTold = 0;
+    profile::Tally slow;  // 3.0.28-beta.7: a frame of the game's past 40 ms
+    stallwatch::SlowFrame slowFrame;
+    int slowTold = 0;
+    bool slowListed = false;
     bool wasOn = false, windowLive = false, stillLive = false, hangTold = false;
     // 3.0.26-beta.26: a stall past the told ones sampled still, its words only shared (a drop's report); when shared
     bool stillQuiet = false;
@@ -461,6 +465,28 @@ void Profiler::sampleLoop() {
                 still.report(1.0);  // emptied for the next one
             }
         }
+        if (watching_ && slowTold < stallwatch::kSlowTold && stallBeats(beats)) {  // 3.0.28-beta.7
+            const bool busy = open || stillLive || !gameWindow_ || GetForegroundWindow() != gameWindow_;
+            const stallwatch::Event e = slowFrame.look(beats, GetTickCount64(), busy);
+            if (e == stallwatch::Event::Began && !slowListed) {
+                slowListed = true;  // once a while: the list takes some of the frame
+                mods.list();
+                slow.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
+                slow.setOwnFunctions(mods.ownFunctions());
+            } else if (e == stallwatch::Event::Ended) {
+                if (!busy && slowFrame.lastMs() >= stallwatch::kSlowTellMs && slow.samples() > 10) {
+                    char head[96];
+                    std::snprintf(head, sizeof head, "a frame of %llu ms, sampled %zu times",
+                                  static_cast<unsigned long long>(slowFrame.lastMs()), slow.samples());
+                    for (const std::string& line : slow.report("the game's thread", head, 8))
+                        LOG_INFO("%s", line.c_str());
+                    if (++slowTold == stallwatch::kSlowTold)
+                        LOG_INFO("stall watch: %d long frames told - the rest not", slowTold);
+                }
+                slow.report(1.0);  // emptied for the next one
+            }
+            if (open) slowListed = false;  // the map's own modules may have come
+        }
         // 3.0.26-beta.26 (R-84HRND: a drop after the game's loop stood 1 min 30 s - where it stood, its report could
         // not say): a stall going on - where the thread stands so far, once a second; a drop told the moment the game
         // moves again (its «Disconnected» box reads it) finds it there
@@ -483,8 +509,9 @@ void Profiler::sampleLoop() {
             LOG_INFO("hang: %s", writeHangDump() ? "a minidump of every thread is in uaro-graphics\\crash.dmp"
                                                  : "no minidump (dbghelp.dll, the file, or a crash's kept)");
         }
-        if (!on && !open && !stillLive) {
-            WaitForSingleObject(wake_, watching_ ? 250 : 1000);
+        if (!on && !open && !stillLive && !slowFrame.slow()) {
+            const bool frames = watching_ && slowTold < stallwatch::kSlowTold && gameWindow_ && !IsIconic(gameWindow_);
+            WaitForSingleObject(wake_, frames ? 10 : watching_ ? 250 : 1000);
             continue;
         }
         if (timer) {
@@ -518,6 +545,7 @@ void Profiler::sampleLoop() {
             if (on) tally.add(s);
             if (open) (leaving_ ? before : window).add(s);
             if (stillLive) still.add(s);
+            if (slowFrame.slow()) slow.add(s);
         }
         if (on) {
             const ULONGLONG now = GetTickCount64();

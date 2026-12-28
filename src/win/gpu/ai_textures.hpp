@@ -176,6 +176,7 @@ private:
         std::string name;
         int width = 0, height = 0;  // the game's texture, or the cell
         bool loaded = false;        // from the texture pack: pixels holds the finished picture
+        bool opaque = false;        // 3.0.28-beta.7: a loaded one with nothing see-through
         std::vector<uint32_t> pixels;
         int conv = -1;  // the next convolution; -1 before the input is on the GPU
         int row = 0;    // its next band
@@ -244,6 +245,7 @@ private:
         uint32_t id = 0;
         std::string name;
         bool ok = false;
+        bool opaque = false;  // 3.0.28-beta.7: nothing of it see-through (told with [ai] compress alone)
         std::shared_ptr<pack::Reader> reloaded;  // 2.3: the pack opened again, its index in `text`, its keys in name
         // 3.0.2-beta.9 Open: the pack (reloaded), its pictures listed, its steps' times in `text`; not ok: why in
         // name ("" - there is no pack)
@@ -286,7 +288,10 @@ private:
     void dispatchRrdbConv(const Net& net, const uint32_t k[16]);
     bool finish(Job& job);
     // in COPY_SOURCE, all its levels; good till the next one is made (3.0.27-beta.74: the same buffer)
-    ID3D12Resource* makeImage(Job& job, std::vector<Level>& levels);
+    // 3.0.28-beta.7: `blocks` - where the levels lie in blocks_ as BC7, empty when the picture stays as it is
+    ID3D12Resource* makeImage(Job& job, std::vector<Level>& levels, std::vector<Level>* blocks = nullptr);
+    bool dispatchBlocks(ID3D12Resource* image, const std::vector<Level>& levels, size_t from,
+                        std::vector<Level>& made);
     bool ensureWork(UINT64 bytes);
     void readBack(const Job& job, ID3D12Resource* image, const Level& top);  // for the pack (0.48)
     void noteCells(uint32_t id, Texture& t, const UploadCmd& u, const uint32_t* argb, const SpriteCell* cells,
@@ -395,6 +400,7 @@ private:
     ID3D12PipelineState* conv_ = nullptr;
     ID3D12PipelineState* shuffle_ = nullptr;
     ID3D12PipelineState* mip_ = nullptr;
+    ID3D12PipelineState* bc7_ = nullptr;  // 3.0.28-beta.7
     ID3D12PipelineState* alpha_ = nullptr;
     ID3D12PipelineState* place_ = nullptr;  // 1.5: a tile of RRDB into the image
     // 3.0.27-beta.74 (F176): what the pictures are made in, one after another in the list. Each had a buffer of its own
@@ -402,6 +408,12 @@ private:
     ID3D12Resource* work_ = nullptr;
     UINT64 workBytes_ = 0, workList_ = 0;  // the list it was last used in: past its end a buffer's state is COMMON
     D3D12_RESOURCE_STATES workState_ = D3D12_RESOURCE_STATE_COMMON;
+    // 3.0.28-beta.7: [ai] compress - the whole pictures kept as BC7; what their blocks are made in, as work_
+    bool compress_ = false;
+    uint32_t copiesPacked_ = 0;
+    ID3D12Resource* blocks_ = nullptr;
+    UINT64 blocksBytes_ = 0, blocksList_ = 0;
+    D3D12_RESOURCE_STATES blocksState_ = D3D12_RESOURCE_STATE_COMMON;
     ID3D12Resource* scratch_ = nullptr;     // 1.5: RRDB's planes (ai::Buf), one tile's
     UINT64 scratchBytes_ = 0;
     D3D12_RESOURCE_STATES scratchState_ = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;

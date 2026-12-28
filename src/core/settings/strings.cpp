@@ -1669,12 +1669,12 @@ constexpr Entry kTexts[] = {
      "Стискати у відеопам'яті",
      "Сжимать в видеопамяти"},
     {Text::AiCompressHint,
-     "Direct3D 11: the AI textures compressed (BC1, BC3) - a quarter to an eighth of the video memory, a little less "
-     "exact. Automatic: on for a card under 3 GB.",
-     "Direct3D 11: ШІ-текстури стиснуті (BC1, BC3) — від чверті до восьмої частини відеопам'яті, трохи менш точно. "
-     "Автоматично: увімкнено для карти до 3 ГБ.",
-     "Direct3D 11: ИИ-текстуры сжаты (BC1, BC3) — от четверти до восьмой части видеопамяти, чуть менее точно. "
-     "Автоматически: включено для карты до 3 ГБ."},
+     "The AI textures take a quarter of the video memory, the eye hardly sees a difference; the ones with see-through "
+     "places stay as they are. Automatic: on for a card of up to 6 GB (Direct3D 11: under 3 GB).",
+     "ШІ-текстури займають чверть відеопам'яті, різницю майже не видно; текстури з прозорими місцями лишаються як є. "
+     "Автоматично: увімкнено для карти до 6 ГБ (Direct3D 11: до 3 ГБ).",
+     "ИИ-текстуры занимают четверть видеопамяти, разницы почти не видно; текстуры с прозрачными местами остаются как "
+     "есть. Автоматически: включено для карты до 6 ГБ (Direct3D 11: до 3 ГБ)."},
     {Text::AiCompressAuto, "Automatic",
      "Автоматично",
      "Автоматически"},
