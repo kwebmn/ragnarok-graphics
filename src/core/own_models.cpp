@@ -190,7 +190,7 @@ void Learning::reset(const terrain::Mesh& models, const Middles& middles, const 
     for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
         a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
     side_ = 1.0f;  // the files' faces look outwards (nine maps' models measured)
-    seen_ = matched_ = changes_ = 0;
+    seen_ = matched_ = changes_ = fresh_ = 0;
 }
 
 bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
@@ -239,6 +239,7 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
             const uint32_t now = colours[c] ? colours[c] : 1u;
             uint32_t& kept = learnt_[ours->v[mine[c]]];
             changes_ += kept != now ? 1 : 0;
+            fresh_ += kept == 0 ? 1 : 0;
             kept = now;
         }
         ++matched_;

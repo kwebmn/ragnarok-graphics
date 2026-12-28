@@ -1,5 +1,7 @@
 #include "core/exe_hot.hpp"
 
+#include <emmintrin.h>
+
 #include <algorithm>
 #include <cstring>
 #include <initializer_list>
@@ -37,7 +39,29 @@ void project(float f0, float f1, int cx, int cy, float nearZ, float k, const flo
 
 void projectMany(float f0, float f1, int cx, int cy, float nearZ, float k, const float* points, const float m[12],
                  float* out, int count) {
-    for (int i = 0; i < count; ++i, points += 3, out += 8) project(f0, f1, cx, cy, nearZ, k, points, m, out);
+    // 3.0.28-beta.20: two vertices at a time, in doubles as one is - each step of project() in its order, the same bits
+    const auto all = [](double v) { return _mm_set1_pd(v); };
+    __m128d a[12];
+    for (int i = 0; i < 12; ++i) a[i] = all(m[i]);
+    const __m128d one = all(1.0), w0 = all(f0), w1 = all(f1), x0 = all(cx), y0 = all(cy), n = all(nearZ), d = all(k);
+    int i = 0;
+    for (; i + 1 < count; i += 2, points += 6, out += 16) {
+        const __m128d x = _mm_set_pd(points[3], points[0]), y = _mm_set_pd(points[4], points[1]),
+                      z = _mm_set_pd(points[5], points[2]);
+        const auto row = [&](int r) {
+            const __m128d xy = _mm_add_pd(_mm_mul_pd(a[r], x), _mm_mul_pd(a[r + 3], y));
+            return _mm_add_pd(_mm_add_pd(xy, _mm_mul_pd(a[r + 6], z)), a[r + 9]);
+        };
+        const __m128 rhw = _mm_cvtpd_ps(_mm_div_pd(one, row(2)));
+        const __m128d q = _mm_cvtps_pd(rhw);
+        const __m128 sx = _mm_cvtpd_ps(_mm_add_pd(_mm_mul_pd(_mm_mul_pd(row(0), q), w0), x0));
+        const __m128 sy = _mm_cvtpd_ps(_mm_add_pd(_mm_mul_pd(_mm_mul_pd(row(1), w1), q), y0));
+        const __m128 sz = _mm_cvtpd_ps(_mm_mul_pd(d, _mm_sub_pd(one, _mm_mul_pd(n, q))));
+        const __m128 xy = _mm_unpacklo_ps(sx, sy), zw = _mm_unpacklo_ps(sz, rhw);  // x0 y0 x1 y1, z0 w0 z1 w1
+        _mm_storeu_ps(out, _mm_movelh_ps(xy, zw));
+        _mm_storeu_ps(out + 8, _mm_movehl_ps(zw, xy));
+    }
+    if (i < count) project(f0, f1, cx, cy, nearZ, k, points, m, out);
 }
 
 // add esi, 0x731150; add edx, 0x731150; add ecx, 0x731150

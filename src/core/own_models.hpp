@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -40,19 +41,26 @@ struct NotingTurn {
     uint32_t from = 0, noted = 0, passed = 0;  // this picture's first to note; noted; gone by, noted or not
     uint32_t rounds = 0, most = 0;
     uint32_t limit = kMostNoted;  // 3.0.28-beta.17: this picture's; the turn's noted so far, the changes at its first
-    size_t turnNoted = 0, turnChanges = 0;
-    // changes: the learning's so far (Learning::changes)
-    void next(size_t changes) {
+    size_t turnNoted = 0, turnChanges = 0, turnFresh = 0;
+    double usual = -1.0;  // 3.0.28-beta.20: the last turn's changes a triangle noted; below 0: none yet
+    // changes, fresh: the learning's so far (Learning::changes, fresh). 3.0.28-beta.20 (Prontera, 28.12: never quiet):
+    // where several of the game's triangles share a vertex of ours each in its own colour, they change it for ever - a
+    // turn with nothing new to it and no more changes than the turn before is learnt too
+    void next(size_t changes, size_t fresh) {
         if (!passed) return;
         most = passed > most ? passed : most;
         from = nextNotedFrom(from, noted, limit);
         turnNoted += noted;
-        const size_t learnt = changes - turnChanges;
+        const double learnt = double(changes - turnChanges), news = double(fresh - turnFresh);
+        const double few = double(turnNoted) / 64.0;
         if (!from) {
             ++rounds;
-            limit = learnt * 64 <= turnNoted ? kQuietNoted : kMostNoted;
-            turnNoted = 0, turnChanges = changes;
-        } else if (learnt > kQuietNoted) {
+            const double rate = turnNoted ? learnt / double(turnNoted) : 0.0;
+            const bool same = usual >= 0.0 && news <= few && rate <= 1.25 * usual && rate >= 0.8 * usual;
+            limit = learnt <= few || same ? kQuietNoted : kMostNoted;
+            usual = rate;
+            turnNoted = 0, turnChanges = changes, turnFresh = fresh;
+        } else if (news > kQuietNoted || learnt > kQuietNoted + 2.0 * std::max(usual, 0.0) * double(turnNoted)) {
             limit = kMostNoted;
         }
         noted = passed = 0;
@@ -105,6 +113,7 @@ public:
     uint32_t colourOf(uint32_t vertex) const;  // a vertex of the models: learnt, else lit by the line
     size_t seen() const { return seen_; }       // the game's triangles noted
     size_t matched() const { return matched_; }  // those that are ours
+    size_t fresh() const { return fresh_; }  // 3.0.28-beta.20: of them the vertices that had none before
     size_t changes() const { return changes_; }  // 3.0.4-beta.20: the vertices' colours learnt anew so far
 
 private:
@@ -115,7 +124,7 @@ private:
     double sums_[2][4][5] = {};                       // by side, channel: n, sx, sxx, sc, sxc
     float a_[4] = {255, 255, 255, 255}, b_[4] = {0, 0, 0, 0};
     float side_ = 1.0f;
-    size_t seen_ = 0, matched_ = 0, changes_ = 0;
+    size_t seen_ = 0, matched_ = 0, changes_ = 0, fresh_ = 0;
 };
 
 }  // namespace uagfx::own_models

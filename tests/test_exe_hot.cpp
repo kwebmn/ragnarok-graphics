@@ -160,3 +160,24 @@ TEST(exe_hot_model_room_preset_as_the_games_own) {
             CHECK(room[v * 32 + i] == want);
         }
 }
+
+// 3.0.28-beta.20: two at a time - bit by bit what one at a time makes, an odd count too, the rest of a vertex untouched
+TEST(exe_hot_projected_two_at_a_time_to_the_bit) {
+    std::mt19937 rng(20);
+    std::uniform_real_distribution<float> any(-400.0f, 400.0f);
+    const float k = exehot::depthScale(10.0f, 1500.0f);
+    bool same = true;
+    for (int n = 0; n < 3000; ++n) {
+        const int count = n % 10;
+        float m[12];
+        for (float& v : m) v = any(rng) / (n % 3 ? 400.0f : 7.0f);  // some behind the eye and far off as well
+        m[11] += float(n % 5) * 90.0f;
+        std::vector<float> points(30), many(80, 5.0f), one(80, 5.0f);
+        for (float& v : points) v = any(rng) * 0.3f;
+        exehot::projectMany(1003.5f, 990.25f, 961, 539, 10.0f, k, points.data(), m, many.data(), count);
+        for (int i = 0; i < count; ++i)
+            exehot::project(1003.5f, 990.25f, 961, 539, 10.0f, k, &points[size_t(i) * 3], m, &one[size_t(i) * 8]);
+        same = same && std::memcmp(many.data(), one.data(), many.size() * sizeof(float)) == 0;
+    }
+    CHECK(same);
+}
