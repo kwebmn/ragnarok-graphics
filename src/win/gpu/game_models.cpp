@@ -582,8 +582,12 @@ void Renderer::Impl::drawGameLeavesCard(const own_ground::Shading& fog) {
     // a node's leaves: `bits` its faces' moving place, toView its matrix this frame (node -> view; none: still)
     const auto tree = [&](uint32_t id, uint32_t bits, const float* toView) {
         const std::vector<gamemodels::CardRun>* runs = gameCards.runsOfNode(id);
+        if (!runs || std::none_of(runs->begin(), runs->end(), [&](const gamemodels::CardRun& r) {
+                return r.count && leafy(r.texture);
+            }))
+            return;  // 3.0.28-beta.27: the most of them have no leaves
         // 3.0.20-beta.40: a still one listed as moving or the other way round - left out, as frameOf leaves it
-        if (!runs || gameCards.moving(id) != (toView != nullptr)) return;
+        if (gameCards.moving(id) != (toView != nullptr)) return;
         Constants leaf{};
         critters::Crown crown;
         bool crownSeen = false;
@@ -609,7 +613,8 @@ void Renderer::Impl::drawGameLeavesCard(const own_ground::Shading& fog) {
         for (const gamemodels::CardRun& r : *runs) {
             if (!r.count || !leafyTexture(r.texture)) continue;
             leafCardPacked.clear();
-            for (uint32_t f = 0; f < r.count; ++f) leafCardPacked.push_back((r.first + f) | bits);
+            // 3.0.28-beta.27: its copies in the same draw
+            const uint32_t faces = gamemodels::leafFaces(r.first, r.count, bits, dense, volume, leafCardPacked);
             uint32_t n = uint32_t((leafCardPacked.size() + 7) / 8);
             if (n == 4) n = 5;  // never a quad's four: draw() takes those for sprites and effects
             leafCardPacked.resize(size_t(n) * 8, 0u);
@@ -619,22 +624,8 @@ void Renderer::Impl::drawGameLeavesCard(const own_ground::Shading& fog) {
             cmd.primitive = d3d7::PT_TRIANGLELIST;
             cmd.fvf = d3d7::FVF_TL1;
             leafCardRec.draw(cmd, leafCardPacked.data(), n, nullptr, 0);
-            leafCardCounts.push_back(UINT(r.count));
+            leafCardCounts.push_back(UINT(faces));
             leafCardLooks.push_back(leaf);
-            for (int copy = 0; dense && copy < foliage::kCrownCopies; ++copy) {
-                Constants turned = leaf;
-                foliage::crownTurn(copy, turned.reproject + 9);
-                leafCardRec.draw(cmd, leafCardPacked.data(), n, nullptr, 0);
-                leafCardCounts.push_back(UINT(r.count));
-                leafCardLooks.push_back(turned);
-            }
-            for (int copy = 0; volume && copy < foliage::kCrownStood; ++copy) {
-                Constants stood = leaf;
-                foliage::crownStood(copy, stood.reproject + 9);
-                leafCardRec.draw(cmd, leafCardPacked.data(), n, nullptr, 0);
-                leafCardCounts.push_back(UINT(r.count));
-                leafCardLooks.push_back(stood);
-            }
         }
     };
     for (const uint32_t id : frame.ids) tree(id, 0u, nullptr);

@@ -330,8 +330,10 @@ void Renderer11::drawGameLeavesCard11() {
                             foliage::crownRaised(leavesBottom, nodeBottom);
         for (const gamemodels::CardRun& r : *runs) {
             if (!r.count || !leafyTexture(r.texture)) continue;
-            leafCardDraws_.push_back(ModelDraw11{uint32_t(leafCardData_.size()), r.count});
-            for (uint32_t f = 0; f < r.count; ++f) leafCardData_.push_back((r.first + f) | bits);
+            // 3.0.28-beta.27 (as Direct3D 12's): its copies in the same draw
+            const uint32_t from = uint32_t(leafCardData_.size());
+            const uint32_t faces = gamemodels::leafFaces(r.first, r.count, bits, dense, volume, leafCardData_);
+            leafCardDraws_.push_back(ModelDraw11{from, faces});
             DrawCmd cmd;
             cmd.state = state;
             cmd.texture[0] = r.texture;
@@ -339,22 +341,6 @@ void Renderer11::drawGameLeavesCard11() {
             cmd.fvf = d3d7::FVF_TL1;
             leafCardRec_.draw(cmd, kNone, 3, nullptr, 0);
             leafCardLooks_.push_back(leaf);
-            for (int copy = 0; dense && copy < foliage::kCrownCopies; ++copy) {
-                Constants turned = leaf;
-                foliage::crownTurn(copy, turned.reproject + 9);
-                const ModelDraw11 same = leafCardDraws_.back();  // the same faces again
-                leafCardDraws_.push_back(same);
-                leafCardRec_.draw(cmd, kNone, 3, nullptr, 0);
-                leafCardLooks_.push_back(turned);
-            }
-            for (int copy = 0; volume && copy < foliage::kCrownStood; ++copy) {
-                Constants stood = leaf;
-                foliage::crownStood(copy, stood.reproject + 9);
-                const ModelDraw11 same = leafCardDraws_.back();  // the same faces again
-                leafCardDraws_.push_back(same);
-                leafCardRec_.draw(cmd, kNone, 3, nullptr, 0);
-                leafCardLooks_.push_back(stood);
-            }
         }
     };
     for (const uint32_t id : frame.ids) tree(id, 0u, nullptr);

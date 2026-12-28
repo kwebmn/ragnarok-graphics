@@ -211,10 +211,11 @@ float3 viewBy(float3 w, float4 a, float4 b, float4 c) {
 // 3.0.20-beta.51 (the owner's «делай 1-9», 4 - denser crowns): a still tree's leaves drawn again, turned about the
 // crown's middle's upright line (r6-r8 the middle; r9, r10 the turn's cosine and sine; r11 its size, 0: as they are -
 // core foliage::turnedAbout)
-float3 leafTurned(float3 w) {
-    if (r11 <= 0.0) return w;
-    float3 d = (w - float3(r6, r7, r8)) * r11;
-    return float3(r6 + d.x * r9 - d.z * r10, r7 + d.y, r8 + d.x * r10 + d.z * r9);
+// 3.0.28-beta.27: the turn by the face's copy (core gamemodels::leafFaces): all of a tree's copies are one draw
+float3 leafTurned(float3 w, float3 turn) {
+    if (turn.z <= 0.0) return w;
+    float3 d = (w - float3(r6, r7, r8)) * turn.z;
+    return float3(r6 + d.x * turn.x - d.z * turn.y, r7 + d.y, r8 + d.x * turn.y + d.z * turn.x);
 }
 // 3.0.20-beta.73 (the owner on the 3D view: «деревья очень примитивные ... это не деревья»; [view3d] crown_volume):
 // a leaf face drawn again stood up - turned a right angle about the line from the crown's middle's upright line
@@ -222,7 +223,7 @@ float3 leafTurned(float3 w) {
 // 3.0.20-beta.79, one copy a face), -r11 of its size about its middle (r11 under 0 tells a stood copy; core
 // foliage::stoodAbout). False - no copy of this face: it lies on the trunk's own line, or it stands already (its
 // plane's upright share under 0.6, foliage::kStoodFlat: a bush's upright leaf, a hanging frond)
-bool leafStood(inout float3 a, inout float3 b, inout float3 c, float way) {
+bool leafStood(inout float3 a, inout float3 b, inout float3 c, float way, float size) {
     float3 mid = (a + b + c) / 3.0;
     float2 outward = mid.xz - float2(r6, r8);
     float len = length(outward);
@@ -231,7 +232,7 @@ bool leafStood(inout float3 a, inout float3 b, inout float3 c, float way) {
     bool stands = len >= 1e-3 && nl > 1e-9 && abs(n.y) >= 0.6 * nl;
     if (stands) {
         float3 axis = float3(outward.x / len, 0.0, outward.y / len);
-        float3 da = (a - mid) * -r11, db = (b - mid) * -r11, dc = (c - mid) * -r11;
+        float3 da = (a - mid) * size, db = (b - mid) * size, dc = (c - mid) * size;
         a = mid + axis * dot(axis, da) + cross(axis, da) * way;
         b = mid + axis * dot(axis, db) + cross(axis, db) * way;
         c = mid + axis * dot(axis, dc) + cross(axis, dc) * way;
@@ -245,6 +246,13 @@ PsIn modelCorner(ModelIn i, bool leaf) {
     o.pos = float4(2.0, 2.0, 0.5, 1.0);  // past the target's right: the face left out
     uint at = (i.face & 0xFFFFFu) * 5;  // 3.0.20-beta.14: its moving node's place in the frame's list above (from 1)
     uint slot = i.face >> 20;
+    float3 turn = float3(0.0, 0.0, 0.0);
+    if (leaf && slot >= 4093u) {  // kCardLeafTurned, kCardLeafStood
+        if (slot == 4093u) turn = float3(0.5, 0.8660254, 0.94);  // foliage::crownTurn
+        else if (slot == 4094u) turn = float3(-0.5, 0.8660254, 0.88);
+        else turn = float3(0.0, 0.0, -0.85);  // foliage::crownStood
+        slot = 0u;
+    }
     uint4 c0 = seamVertices.Load(int(at));
     uint4 c1 = seamVertices.Load(int(at + 1));
     uint4 c2 = seamVertices.Load(int(at + 2));
@@ -257,12 +265,12 @@ PsIn modelCorner(ModelIn i, bool leaf) {
         float4 cb = asfloat(seamVertices.Load(int(k + 1u)));
         float4 cc = asfloat(seamVertices.Load(int(k + 2u)));
         float3 w0 = asfloat(c0.xyz), w1 = asfloat(c1.xyz), w2 = asfloat(c2.xyz);
-        if (r11 < 0.0) {  // 3.0.20-beta.73: a stood copy - none of a face that stands already
-            if (!leafStood(w0, w1, w2, r9 != 0.0 ? r9 : ((i.face & 1u) != 0u ? -1.0 : 1.0))) return o;
+        if (turn.z < 0.0) {  // 3.0.20-beta.73: a stood copy - none of a face that stands already
+            if (!leafStood(w0, w1, w2, (i.face & 1u) != 0u ? -1.0 : 1.0, -turn.z)) return o;
         } else {
-            w0 = leafTurned(w0);
-            w1 = leafTurned(w1);
-            w2 = leafTurned(w2);
+            w0 = leafTurned(w0, turn);
+            w1 = leafTurned(w1, turn);
+            w2 = leafTurned(w2, turn);
         }
         v0 = viewBy(w0, ca, cb, cc);
         v1 = viewBy(w1, ca, cb, cc);
@@ -286,7 +294,7 @@ PsIn modelCorner(ModelIn i, bool leaf) {
     if (v0.z <= nearZ && v1.z <= nearZ && v2.z <= nearZ) return o;
     bool turned = -f0 * f1 * dot(v0, cross(v1, v2)) > 0.0;
     // (3.0.20-beta.73: a stood leaf copy is seen from both its sides - its other side is the crown's body too)
-    if ((t1.z & 1u) == 0u && turned == ((t1.z & 2u) != 0u) && !(leaf && slot == 0u && r11 < 0.0)) return o;
+    if ((t1.z & 1u) == 0u && turned == ((t1.z & 2u) != 0u) && !(leaf && slot == 0u && turn.z < 0.0)) return o;
     float3 v = i.corner == 0 ? v0 : (i.corner == 1 ? v1 : v2);
     uint tint = i.corner == 0 ? c0.w : (i.corner == 1 ? c1.w : c2.w);
     o.pos = modelClip(v);

@@ -19,7 +19,15 @@ constexpr uint32_t kCardFaceWords = 20;
 // place in the frame's moving list (from 1; 0 a still face, in the world) above: so many faces a map, moving nodes a
 // frame at most (the card's way past them: the processor's)
 constexpr uint32_t kCardSlotShift = 20, kCardMostFaces = 1u << kCardSlotShift,
-                   kCardMostMoving = (1u << (32 - kCardSlotShift)) - 1;
+                   kCardMostMoving = (1u << (32 - kCardSlotShift)) - 5;
+// 3.0.28-beta.27 (a tree of the 3D view was four draws: its leaves, [view3d] dense_crowns' two turned copies and
+// crown_volume's stood one): a still tree's copies in its own draw - a leaf face's place past the moving nodes' tells
+// which copy it is (leaf_vs reads the turns there; core foliage::crownTurn, crownStood)
+constexpr uint32_t kCardLeafTurned = (1u << (32 - kCardSlotShift)) - 3,  // + the copy, 0 or 1
+                   kCardLeafStood = (1u << (32 - kCardSlotShift)) - 1;
+// A run's leaf faces into `out` in the order the draws had: as they are (`bits` a moving node's place), then a still
+// tree's copies. How many
+uint32_t leafFaces(uint32_t first, uint32_t count, uint32_t bits, bool dense, bool volume, std::vector<uint32_t>& out);
 
 // the frame's colouring: the game's way (lit or plain), its factors, alpha 0xFF; as a key (never 0)
 modelcensus::Colouring colouringOf(const Frame& f);

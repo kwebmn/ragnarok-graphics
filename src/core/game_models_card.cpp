@@ -1,5 +1,7 @@
 #include "core/game_models_card.hpp"
 
+#include "core/foliage.hpp"
+
 #include <algorithm>
 #include <cstring>
 
@@ -70,6 +72,20 @@ bool CardStore::add(const Node& n) {
     }
     if (key_) colourOf(k);
     return true;
+}
+
+uint32_t leafFaces(uint32_t first, uint32_t count, uint32_t bits, bool dense, bool volume,
+                   std::vector<uint32_t>& out) {
+    const size_t before = out.size();
+    const auto put = [&](uint32_t high) {
+        for (uint32_t f = 0; f < count; ++f) out.push_back((first + f) | high);
+    };
+    put(bits);
+    if (bits) dense = volume = false;  // a moving one has no copies
+    for (uint32_t k = 0; dense && k < uint32_t(foliage::kCrownCopies); ++k)
+        put((kCardLeafTurned + k) << kCardSlotShift);
+    if (volume) put(kCardLeafStood << kCardSlotShift);
+    return uint32_t(out.size() - before);
 }
 
 const std::vector<CardRun>* CardStore::runsOfNode(uint32_t id) const {

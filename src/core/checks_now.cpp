@@ -8,15 +8,16 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.28-beta.23 (win/cursor_look)
-        {"cursor_now_28b23", "3.0.28-beta.23", "interface.cursor_now",
-         {"The cursor follows the mouse without delay", "Курсор одразу за мишею", "Курсор сразу за мышью"},
-         {"Move the mouse about quickly over the world and the windows, with the game's cursor and with the "
-          "interface's. A problem - the cursor trembles, jumps aside, or a click goes to another place than it shows.",
-          "Швидко поводіть мишею над світом і вікнами, зі стандартним курсором гри та з курсором інтерфейсу. "
-          "Проблема - курсор тремтить, відскакує вбік або клік потрапляє не туди, куди він показує.",
-          "Быстро поводите мышью над миром и окнами, со стандартным курсором игры и с курсором интерфейса. "
-          "Проблема - курсор дрожит, отскакивает в сторону или щелчок попадает не туда, куда он показывает."}},
+        // 3.0.28-beta.27 (core/game_models_card leafFaces)
+        {"leaf_copies_28b27", "3.0.28-beta.27", "view3d.dense_crowns",
+         {"The trees' crowns drawn at once", "Крони дерев малюються за один раз",
+          "Кроны деревьев рисуются за один раз"},
+         {"In the 3D view walk among trees and look at them from near and far: the crowns are as full as before and "
+          "sway in the wind. A problem - thin or torn crowns, leaves flying apart or blinking.",
+          "У 3D-режимі походіть серед дерев, подивіться на них зблизька та здалеку: крони такі ж густі, як були, й "
+          "гойдаються на вітрі. Проблема - крони рідкі чи рвані, листя розлітається або блимає.",
+          "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
+          "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
         {"third_list_28b24", "3.0.28-beta.24", "frames.third_list",
          {"A frame started without waiting for the card", "Кадр без очікування відеокарти",
           "Кадр без ожидания видеокарты"},
