@@ -157,7 +157,8 @@ TEST(game_models_card_moving_faces_join_the_batches_with_their_place) {
     const uint32_t second = 2u << gamemodels::kCardSlotShift;
     CHECK(frame.faces[0] == (std::vector<uint32_t>{3, 0 | second}));
     CHECK(frame.faces[1] == (std::vector<uint32_t>{4, 5, 1 | second, 2 | second}));
-    CHECK(gamemodels::kCardMostMoving == (1u << (32 - gamemodels::kCardSlotShift)) - 1);
+    // the leaves' copies past them (3.0.28-beta.27)
+    CHECK(gamemodels::kCardMostMoving == (1u << (32 - gamemodels::kCardSlotShift)) - 5);
     CHECK(gamemodels::kCardMostFaces == 1u << gamemodels::kCardSlotShift);
 }
 
@@ -238,4 +239,21 @@ TEST(game_models_card_names_the_frames_unknown_nodes) {
     CHECK(unknown == (std::vector<uint32_t>{77}));
     store.unknownOf({5}, {6}, unknown, 8);
     CHECK(unknown.empty());
+}
+
+// 3.0.28-beta.27: a still tree's copies in its own draw, in the order their draws had
+TEST(game_models_card_a_trees_copies_in_one_draw) {
+    std::vector<uint32_t> out;
+    CHECK(gamemodels::leafFaces(10, 2, 0, false, false, out) == 2);
+    CHECK((out == std::vector<uint32_t>{10, 11}));
+    out.clear();
+    CHECK(gamemodels::leafFaces(10, 2, 0, true, true, out) == 8);
+    // 4093, 4094 the turned ones, 4095 the stood one: leaf_vs has these numbers
+    CHECK((out == std::vector<uint32_t>{10, 11, 0xFFD0000Au, 0xFFD0000Bu, 0xFFE0000Au, 0xFFE0000Bu, 0xFFF0000Au,
+                                        0xFFF0000Bu}));
+    CHECK(gamemodels::leafFaces(3, 1, 0, false, true, out) == 2);
+    CHECK(out.back() == 0xFFF00003u);
+    CHECK(gamemodels::kCardMostMoving < gamemodels::kCardLeafTurned);
+    out.clear();
+    CHECK(gamemodels::leafFaces(3, 1, 5u << gamemodels::kCardSlotShift, true, true, out) == 1);  // a moving one: none
 }
