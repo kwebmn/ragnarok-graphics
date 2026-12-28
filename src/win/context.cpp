@@ -2734,6 +2734,7 @@ void Context::notePace(double from, double rendererMs, bool counts) {
     const double end = nowMs();
     framepace::GameFrame f;
     takeFrameReads(f);
+    Profiler::get().shown();  // 3.0.28-beta.8: every one, a loading picture's and the first after it too
     const bool whole = paceBegun_ == paceEnded_ + 1;
     paceEnded_ = paceBegun_;
     f.draws = paceWork_;  // 3.0.19-beta.52
@@ -2748,7 +2749,6 @@ void Context::notePace(double from, double rendererMs, bool counts) {
             f.ran = framepace::ranOf(f.made, b.cycles - a.cycles, b.tsc - a.tsc);
         framerecent::add(f);  // 3.0.22-beta.2: an NPC's talk opening told by its frames
         pace_.add(f);
-        Profiler::get().shown();  // 3.0.28-beta.8
     }
     paceSkipped_ = !counts;
     paceEnd_ = end;
