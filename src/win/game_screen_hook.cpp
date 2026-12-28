@@ -114,21 +114,32 @@ LONG WINAPI setHook(HKEY key, LPCSTR name, DWORD reserved, DWORD type, const BYT
     return g_set(key, name, reserved, type, data, size);
 }
 
+// uaRO.exe's own advapi32 (this module does not import it)
+template <typename Fn>
+Fn advapi(const char* name) {
+    const HMODULE m = GetModuleHandleA("advapi32.dll");
+    return m ? reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, name))) : nullptr;
+}
+
 // 3.0.28-beta.9 (core/settings/game_key): Windows itself leads this process to the player's own copy
 bool virtualized() {
+    const auto openToken = advapi<decltype(&OpenProcessToken)>("OpenProcessToken");
+    const auto information = advapi<decltype(&GetTokenInformation)>("GetTokenInformation");
     HANDLE token = nullptr;
-    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return true;  // not known: nothing changed
+    // not known: nothing changed
+    if (!openToken || !information || !openToken(GetCurrentProcess(), TOKEN_QUERY, &token)) return true;
     DWORD on = 0, got = 0;
-    const BOOL ok = GetTokenInformation(token, TokenVirtualizationEnabled, &on, sizeof on, &got);
+    const BOOL ok = information(token, TokenVirtualizationEnabled, &on, sizeof on, &got);
     CloseHandle(token);
     return !ok || on != 0;
 }
 
 bool hasScreen(HKEY root, const char* path, REGSAM view) {
+    const auto close = advapi<decltype(&RegCloseKey)>("RegCloseKey");
     HKEY key = nullptr;
-    if (g_open(root, path, 0, KEY_QUERY_VALUE | view, &key) != ERROR_SUCCESS) return false;
-    const bool has = RegQueryValueExA(key, "ISFULLSCREENMODE", nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
-    RegCloseKey(key);
+    if (!g_query || !close || g_open(root, path, 0, KEY_QUERY_VALUE | view, &key) != ERROR_SUCCESS) return false;
+    const bool has = g_query(key, "ISFULLSCREENMODE", nullptr, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+    close(key);
     return has;
 }
 
