@@ -26,8 +26,9 @@ void __attribute__((thiscall)) ease(void* view) {
     QueryPerformanceCounter(&now);
     if (g_last.QuadPart != 0 && g_ticksMs > 0.0) dt = double(now.QuadPart - g_last.QuadPart) / g_ticksMs;
     g_last = now;
-    g_share = g_on ? smoothcam::share(dt) : smoothcam::kGameShare;
-    g_follow = g_even ? smoothcam::followShare(dt) : smoothcam::kGameShare;
+    const smoothcam::Shares s = smoothcam::sharesOf(g_on, g_even, dt);
+    g_share = s.turn;
+    g_follow = s.follow;
     using Ease = void(__attribute__((thiscall)) *)(void*);
     reinterpret_cast<Ease>(uintptr_t(smoothcam::kEaseFn))(view);
 }

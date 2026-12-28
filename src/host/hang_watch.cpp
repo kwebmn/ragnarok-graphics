@@ -1,6 +1,7 @@
 #include "host/hang_watch.hpp"
 
 #include <windows.h>
+#include <psapi.h>
 
 #include <algorithm>
 #include <atomic>
@@ -22,12 +23,12 @@ namespace {
 using namespace selfread;
 
 constexpr size_t kWords = 8192;  // the stack's top 64 KB
-constexpr DWORD kEveryMs = 250;  // 3.0.22-beta.8: the tells' moments by the message (core/hang_policy)
+constexpr DWORD kEveryMs = 100;  // 3.0.22-beta.8: the tells' moments by the message (core/hang_policy)
 // the images' list read again so long after the watch's start (the renderer's own libraries, DLSS's some eight
 // seconds in, what a map brings), then every two minutes
 constexpr uint64_t kModulesAtMs[] = {3000, 12000, 40000};
 constexpr uint64_t kModulesEveryMs = 120000;
-constexpr size_t kMostCalls = 20, kMostNewImages = 16;  // a log's line holds 1023 characters
+constexpr size_t kMostCalls = 20, kMoreCalls = 60, kMostNewImages = 24;  // a log's line holds 1023 characters
 
 HANDLE g_main = nullptr, g_thread = nullptr, g_stop = nullptr;
 DWORD g_mainId = 0;
@@ -98,7 +99,16 @@ void addImageOf(uint64_t address, std::vector<stackscan::Module>& modules) {
     if (end <= base) return;
     char name[48];
     std::snprintf(name, sizeof name, "(an image at 0x%llx)", static_cast<unsigned long long>(base));
-    modules.push_back(stackscan::Module{base, end - base, name});
+    std::string called = name;
+    // 3.0.28-beta.6: its file's name by the memory manager's word - no loader's lock for it
+    char file[MAX_PATH] = {};
+    if (const DWORD n = K32GetMappedFileNameA(GetCurrentProcess(), reinterpret_cast<void*>(uintptr_t(address)), file,
+                                              sizeof file)) {
+        const std::string whole(file, std::min<size_t>(n, sizeof file));
+        const size_t slash = whole.rfind('\\');
+        called = slash == std::string::npos ? whole : whole.substr(slash + 1);
+    }
+    modules.push_back(stackscan::Module{base, end - base, called});
 }
 
 const char* nameOf(uint32_t what) {
@@ -198,12 +208,21 @@ bool tell(uint64_t forMs, uint32_t what, uint64_t cpuMs, uint64_t wallMs) {
         addImageOf(w, modules);
         if (modules.size() != before) ++added;
     }
-    const std::vector<stackscan::Frame> frames =
-        stackscan::scan(g_words, count, modules, readSelf, nullptr, kMostCalls);
+    std::vector<stackscan::Frame> frames = stackscan::scan(g_words, count, modules, readSelf, nullptr, kMoreCalls);
+    std::vector<stackscan::Frame> older;  // 3.0.28-beta.6: the rest in lines of their own (a line's room)
+    if (frames.size() > kMostCalls) {
+        older.assign(frames.begin() + kMostCalls, frames.end());
+        frames.resize(kMostCalls);
+    }
     LOG_ERROR("hang: the renderer's thread has been in one message (%s, type %u) for %.1f s - it stands at %s; the "
               "calls on its stack, the newest first: %s%s%s",
               named(what).c_str(), unsigned(what), double(forMs) / 1000.0, stackscan::place(c.Rip, modules).c_str(),
               stackscan::calls(frames, modules).c_str(), loaderLock().c_str(), side().c_str());
+    for (size_t at = 0; at < older.size(); at += kMostCalls) {
+        const std::vector<stackscan::Frame> part(older.begin() + at,
+                                                 older.begin() + std::min(at + kMostCalls, older.size()));
+        LOG_INFO("hang: older calls: %s", stackscan::calls(part, modules).c_str());
+    }
     return true;
 }
 
@@ -281,7 +300,7 @@ void start() {
     g_thread = g_stop ? CreateThread(nullptr, 0, watch, nullptr, 0, nullptr) : nullptr;
     if (g_thread)
         LOG_INFO("hang watch: the renderer's thread watched - a message it stays in for over 2 s is told with where "
-                 "the thread stands; a texture's creation or release from 1 s, with the renderer's minidump");
+                 "the thread stands; a present from 0.7 s, a texture's from 1 s, with its minidump");
 }
 
 void busy(uint32_t what, int width, int height, int levels) {

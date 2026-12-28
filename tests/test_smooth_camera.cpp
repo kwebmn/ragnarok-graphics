@@ -82,3 +82,16 @@ TEST(smooth_camera_follows_evenly) {
     CHECK(!parseConfig("[camera]\neven = 0\n").cameraEven);
     CHECK(appliesNow("camera.even"));
 }
+
+TEST(smooth_camera_turns_the_same_at_144) {
+    const auto left = [](bool even, double fps) {  // of a turn, 100 ms on
+        double rest = 1.0;
+        for (int i = 0; i < int(std::lround(fps / 10)); ++i)
+            rest *= 1.0 - double(smoothcam::sharesOf(false, even, 1000.0 / fps).turn);
+        return rest;
+    };
+    CHECK(left(false, 60) > 2 * left(false, 144));
+    CHECK(std::fabs(left(true, 60) - left(true, 144)) < 0.03);
+    CHECK(smoothcam::sharesOf(true, true, 16.0).turn == smoothcam::share(16.0));  // the softer one's own
+    CHECK(smoothcam::sharesOf(true, false, 16.0).follow == smoothcam::kGameShare);
+}

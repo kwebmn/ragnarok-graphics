@@ -18,6 +18,10 @@ TEST(hang_policy_a_texture_told_at_a_second_with_a_dump) {
     CHECK(hangpolicy::tellsFor(uint32_t(Msg::ReleaseTexture)) == texture);
     CHECK(hangpolicy::tellsFor(uint32_t(Msg::Execute)) == other);
     CHECK(hangpolicy::tellsFor(uint32_t(Msg::PreparePipelines)) == other);
+    // 3.0.28-beta.6: a present is told from 0.7 s (five stands of 2.03 s in the reports, one with its stack)
+    const std::vector<uint64_t> present = {700, 2000, 6000, 20000};
+    CHECK(hangpolicy::tellsFor(uint32_t(Msg::Present)) == present);
+    CHECK(!hangpolicy::dumpAt(uint32_t(Msg::Present), 0, false));
     CHECK(hangpolicy::tellsFor(0) == other);  // the look at DLSS's start in the background
     CHECK(hangpolicy::dumpAt(uint32_t(Msg::CreateTexture), 0, false));
     CHECK(hangpolicy::dumpAt(uint32_t(Msg::ReleaseTexture), 0, false));

@@ -12279,14 +12279,14 @@ constexpr Entry kTexts[] = {
      "батареї; відеокарта працює більше.",
      "На мониторе больше 60 Гц ходьба и камера плавнее. Сверх ограничения FPS — только пока у видеокарты есть запас и "
      "не от батареи; видеокарта работает больше."},
-    {Text::CameraEven, "Even steps of the walk", "Рівний крок ходьби", "Ровный шаг ходьбы"},
+    {Text::CameraEven, "Even camera", "Рівна камера", "Ровная камера"},
     {Text::CameraEvenHint,
-     "The game moves the camera after your character by whole steps of 16 ms: some frames show one, some two, and the "
-     "ground goes by in small jerks. On: the camera goes by the time that has passed.",
-     "Гра веде камеру за персонажем цілими кроками по 16 мс: в одному кадрі крок, в іншому два, і земля пливе дрібними "
-     "ривками. Увімкнено — камера йде за часом, що минув.",
-     "Игра ведёт камеру за персонажем целыми шагами по 16 мс: в одном кадре шаг, в другом два, и земля плывёт мелкими "
-     "рывками. Включено — камера идёт по прошедшему времени."},
+     "The game moves the camera by its frames, not by the time: the ground goes by in small jerks as you walk, and at "
+     "144 frames a second a turn is over twice as fast as at 60. On: the same at any frame rate.",
+     "Гра рухає камеру за кадрами, а не за часом: під час ходьби земля пливе дрібними ривками, а на 144 кадрах "
+     "поворот удвічі швидший, ніж на 60. Увімкнено — однаково за будь-якої частоти.",
+     "Игра двигает камеру по кадрам, а не по времени: при ходьбе земля плывёт мелкими рывками, а на 144 кадрах "
+     "поворот вдвое быстрее, чем на 60. Включено — одинаково при любой частоте."},
     {Text::QualityFiner, "A finer picture while the card is idle", "Чіткіша картинка, коли відеокарта має запас",
      "Более чёткая картинка, когда у видеокарты есть запас"},
     {Text::QualityFinerHint,
