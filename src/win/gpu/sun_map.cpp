@@ -25,6 +25,18 @@ constexpr float kCasterReachWide = 600.0f;
 
 }  // namespace
 
+// 3.0.28-beta.25: what this frame's casters are wanted for
+const mirrorneed::Need& Renderer::Impl::castersWanted() {
+    if (casterNeed.made) return casterNeed;
+    casterNeed.made = true;
+    casterNeed.mirror = mirrorCollecting() && waterLevelKnown && castersFrame - waterAt <= mirrorneed::kWaterFrames &&
+                        mirrorneed::make(viewToWorld, gameWidth, gameHeight, waterLevel, mirrorneed::kMargin,
+                                         casterNeed.by);
+    casterNeed.lights.clear();
+    if (shadowCollecting()) casterNeed.lights = casterLightsNow;
+    return casterNeed;
+}
+
 // 1.12: an opaque draw of the world (not the interface, not blended: the map, its models, the crowns): its
 // triangles in the world with their texture coordinates - since 2.2 for the mirror under the water (mirror.cpp).
 // 3.0.20-beta.12 (stage 3 of «Модели нашим рендером»): the game's still models we drew this picture, a caster a node's
@@ -34,6 +46,8 @@ void Renderer::Impl::noteGameCasters() {
     if (!mirrorCollecting() && !shadowCollecting()) return;
     const gamemodels::Frame& frame = gameModelsNow.frame();
     if (frame.empty() || !ownState.modelLikeKnown) return;
+    const mirrorneed::Need& need = castersWanted();
+    if (need.none()) return;
     gameCards.runsOf(frame.ids, gameRuns);
     const DrawSetup& s = ownState.modelLike;
     const bool wide = camera::wideView();
@@ -58,6 +72,7 @@ void Renderer::Impl::noteGameCasters() {
             }
             if (apart > kCasterReachWide * kCasterReachWide) return true;
         }
+        if (!need.wants(lo, hi)) return true;  // 3.0.28-beta.25
         SunCaster c;
         c.first = uint32_t(sunVerts.size() / 6);
         gameCards.cornersOf(r, sunVerts, toWorld);
@@ -90,7 +105,8 @@ void Renderer::Impl::noteGameCasters() {
 // sea turned over it): `band` (Renderer::Impl::findBand) the game's ground faces the picture leaves out where the
 // near ring draws our edge band - their triangles none (`bandLeft` how many)
 static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& s, const camera::Projection& p,
-                     const float* m, const std::vector<uint32_t>* band, std::vector<float>& sunVerts,
+                     const float* m, const std::vector<uint32_t>* band, const mirrorneed::Need& need,
+                     std::vector<float>& sunVerts,
                      std::vector<Renderer::Impl::SunCaster>& sunCasters, uint32_t& bandLeft) {
     if (d.primitive != d3d7::PT_TRIANGLELIST && d.primitive != d3d7::PT_TRIANGLESTRIP) return;
     const std::vector<uint8_t>& vb = rec.vertexBytes();
@@ -159,6 +175,10 @@ static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& 
             c.lo[k] = std::min(c.lo[k], sunVerts[size_t(i) * 6 + size_t(k)]);
             c.hi[k] = std::max(c.hi[k], sunVerts[size_t(i) * 6 + size_t(k)]);
         }
+    if (!need.wants(c.lo, c.hi)) {  // 3.0.28-beta.25
+        sunVerts.resize(size_t(c.first) * 6);
+        return;
+    }
     sunCasters.push_back(c);
 }
 
@@ -167,6 +187,7 @@ static void casterOf(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& 
 // theirs at once - their order no matter, all drawn with the depth)
 void Renderer::Impl::noteCaster(const FrameRecord& rec, const DrawCmd& d, const DrawSetup& s) {
     (void)s;
+    if (castersWanted().none()) return;  // 3.0.28-beta.25
     if (casterRec && casterRec != &rec) flushCasters();
     casterRec = &rec;
     casterDraws.push_back(&d);
@@ -184,6 +205,7 @@ void Renderer::Impl::flushCasters() {
     // the water's mirror either; worked out here if the record's start did not (over our own ground)
     findBand(rec);
     const std::vector<uint32_t>* band = !bandFaces.empty() ? &bandFaces : nullptr;
+    const mirrorneed::Need& need = castersWanted();
     const size_t n = casterDraws.size(), chunks = std::min<size_t>(n, 64);
     if (casterParts.size() < chunks) casterParts.resize(chunks);
     parallelChunks(chunks, [&](size_t k) {
@@ -193,7 +215,8 @@ void Renderer::Impl::flushCasters() {
         part.bandLeft = 0;
         for (size_t i = n * k / chunks; i < n * (k + 1) / chunks; ++i) {
             const DrawCmd& d = *casterDraws[i];
-            casterOf(rec, d, rec.states()[d.state], p, viewToWorld, band, part.verts, part.casters, part.bandLeft);
+            casterOf(rec, d, rec.states()[d.state], p, viewToWorld, band, need, part.verts, part.casters,
+                     part.bandLeft);
         }
     });
     uint32_t bandLeft = 0;

@@ -465,6 +465,10 @@ void Renderer::Impl::noteGpuFrame() {
                  double(waterDrawTally) / frames, double(waterOwnTally) / frames,
                  100.0 * waterAreaTally / frames / picture);
     }
+    if (mirrorAll && gpuFrames)  // 3.0.28-beta.25
+        LOG_INFO("world reflections: %.0f of the %.0f things gathered a frame shown in the water's mirror, %.0f draws",
+                 double(mirrorKept) / gpuFrames, double(mirrorAll) / gpuFrames, double(mirrorDraws) / gpuFrames);
+    mirrorAll = mirrorKept = mirrorDraws = 0;
     waterDrawTally = waterOwnTally = 0;
     waterAreaTally = 0.0;
     LARGE_INTEGER qpf;  // 0.86: and the processor's part

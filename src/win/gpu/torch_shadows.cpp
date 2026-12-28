@@ -74,6 +74,14 @@ std::vector<int> Renderer::Impl::drawTorchShadows(const std::vector<point_shadow
     flushCasters();  // 3.0.20-beta.37: the frame's noted so far worked out
     std::vector<int> picked;
     shadowedLights.clear();  // 3.0.16-beta.20
+    if (shadowCollecting())  // 3.0.28-beta.25: the next frame's casters by them (castersWanted)
+        for (const point_shadows::Candidate& l : lights) {
+            const float *v = l.view, *w = viewToWorld;
+            casterLights.push_back({{v[0] * w[0] + v[1] * w[3] + v[2] * w[6] + w[9],
+                                     v[0] * w[1] + v[1] * w[4] + v[2] * w[7] + w[10],
+                                     v[0] * w[2] + v[1] * w[5] + v[2] * w[8] + w[11]},
+                                    l.reach});
+        }
     if (!shadowCollecting() || lights.empty() || sunCasters.empty() || !open) return picked;
     if (!shadowPso) {
         const D3D12_INPUT_ELEMENT_DESC layout[3] = {
