@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.26 — what's new · 2026-12-29
+
+- Direct3D 12: the world's reflections in the water are made only while the water really shows: behind houses and under the ground they no longer take the processor's and the card's time.
+
 # uaRO Graphics 3.0.28-beta.25 — what's new · 2026-12-28
 
 - The reflections of the world in the water and the torches' shadows take only the houses, trees and rocks that can show in them: less work for the processor, the picture as before.
