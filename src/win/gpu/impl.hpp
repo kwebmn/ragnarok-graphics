@@ -1652,7 +1652,7 @@ struct Renderer::Impl {
         ownState.notesTurnMoved = false;  // 3.0.24-beta.77
         ownState.notesFlushes = 0;        // 3.0.27-beta.74
         // 3.0.4-beta.14; 3.0.4-beta.33: the game's model triangles noted in turn (3.0.4-beta.34: kept over the clear)
-        ownState.modelsTurn.next(ownState.learning.changes());
+        ownState.modelsTurn.next(ownState.learning.changes(), ownState.learning.fresh());
         // off for 10 s (the switch) - its textures and the map's own ground let go; for less (Pause, to compare) kept
         // 3.0.22-beta.30 (the owner's video session: the sky black a moment after Pause): Pause's however long
         // 3.0.23-beta.6 (R-NCQWGU: the walls alone dropped each picture and made again of pictures let go - grey, 0

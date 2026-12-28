@@ -266,12 +266,12 @@ TEST(own_models_keep_their_turn_over_the_pictures) {
     own_models::NotingTurn turn;
     size_t pictures = 0;  // each learnt a lot
     turn.noted = kMostNoted, turn.passed = kMostNoted;  // a picture noted its 600
-    turn.next(1000 * ++pictures);
-    turn.next(1000 * ++pictures);  // the clear right after: nothing seen
+    ++pictures, turn.next(1000 * pictures, 1000 * pictures);
+    ++pictures, turn.next(1000 * pictures, 1000 * pictures);  // the clear right after: nothing seen
     CHECK_EQ(turn.from, kMostNoted);
     CHECK_EQ(turn.noted, 0u);
     turn.noted = 250, turn.passed = kMostNoted + 250;  // the rest: the game's last reached
-    turn.next(1000 * ++pictures);
+    ++pictures, turn.next(1000 * pictures, 1000 * pictures);
     CHECK_EQ(turn.from, 0u);
     CHECK_EQ(turn.rounds, 1u);
     CHECK_EQ(turn.most, kMostNoted + 250);
@@ -290,7 +290,7 @@ TEST(own_models_noting_slows_once_all_is_learnt) {
         turn.noted = std::min(turn.limit, left), turn.passed = turn.from + turn.noted;
         changes += learnt;
         const uint32_t noted = turn.noted;
-        turn.next(changes);
+        turn.next(changes, changes);
         return noted;
     };
     CHECK_EQ(picture(900), kMostNoted);
@@ -311,6 +311,38 @@ TEST(own_models_noting_slows_once_all_is_learnt) {
     picture(200);  // the camera moved on: new ones
     CHECK_EQ(turn.limit, kMostNoted);
     CHECK_EQ(turn.from, kQuietNoted);  // from where it was
+}
+
+// 3.0.28-beta.20: two of the game's triangles on one of ours, each in its own colour, change it for ever - no news:
+// quiet all the same; a season's or an hour's new colours, or a new model, and the full number again
+TEST(own_models_noting_slows_where_colours_swing) {
+    using own_models::kMostNoted;
+    using own_models::kQuietNoted;
+    own_models::NotingTurn turn;
+    size_t changes = 0, fresh = 0;
+    const uint32_t triangles = 6000;
+    const auto picture = [&](double swings, double news) {
+        turn.noted = std::min(turn.limit, triangles - turn.from), turn.passed = turn.from + turn.noted;
+        changes += size_t((swings + news) * turn.noted), fresh += size_t(news * turn.noted);
+        turn.next(changes, fresh);
+    };
+    const auto turnsOf = [&](uint32_t n, double swings, double news) {
+        for (const uint32_t till = turn.rounds + n; turn.rounds < till;) picture(swings, news);
+    };
+    turnsOf(1, 0.4, 1.0);  // the map's first turn: all new
+    CHECK_EQ(turn.limit, kMostNoted);
+    turnsOf(2, 0.4, 0.0);
+    CHECK_EQ(turn.limit, kQuietNoted);
+    turnsOf(3, 0.4, 0.0);
+    CHECK_EQ(turn.limit, kQuietNoted);  // and stays so
+    for (int n = 0; n < 8; ++n) picture(3.0, 0.0);  // the colours of all change
+    CHECK_EQ(turn.limit, kMostNoted);
+    turnsOf(3, 0.4, 0.0);
+    CHECK_EQ(turn.limit, kQuietNoted);
+    for (int n = 0; n < 8; ++n) picture(0.4, 0.5);  // the camera on new models
+    CHECK_EQ(turn.limit, kMostNoted);
+    turnsOf(4, 0.4, 0.3);  // walking on, new ones all the time
+    CHECK_EQ(turn.limit, kMostNoted);
 }
 
 // 3.0.24-beta.77 (the owner: «делать» - the far models kept on the card): a leaf vertex's shade (trees::shadeAt's
