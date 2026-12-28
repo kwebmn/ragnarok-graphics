@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.10 — what's new · 2026-12-28
+
+- Fixed: on a computer with no sound device the game closed with «Audio System Init Failed». Now it starts silent, and the sound comes once a device is connected.
+
 # uaRO Graphics 3.0.28-beta.9 — what's new · 2026-12-28
 
 - Fixed: with an administrator's full rights or with UAC off (Windows Server, for one) the game could hang in the processes with no window: it did not see the settings the launcher had saved. Now it gets them.
