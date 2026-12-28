@@ -18,15 +18,16 @@ const std::vector<Check>& all() {
           "гойдаються на вітрі. Проблема - крони рідкі чи рвані, листя розлітається або блимає.",
           "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
           "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
-        {"third_list_28b24", "3.0.28-beta.24", "frames.third_list",
-         {"A frame started without waiting for the card", "Кадр без очікування відеокарти",
-          "Кадр без ожидания видеокарты"},
-         {"For Direct3D 12 where the game does not reach your FPS limit. Turn it off and on and walk about for "
-          "a few minutes. A problem - the mouse answers noticeably later, the picture blinks or shows torn pieces.",
-          "Для Direct3D 12, де гра не досягає вашого обмеження FPS. Походіть з увімкненим і вимкненим кілька "
-          "хвилин. Проблема - миша помітно запізнюється, картинка блимає або видно рвані шматки.",
-          "Для Direct3D 12, где игра не достигает вашего ограничения FPS. Походите с включённым и выключенным "
-          "несколько минут. Проблема - мышь заметно запаздывает, картинка мигает или видны рваные куски."}},
+        // 3.0.28-beta.28 (win/gpu/airships, core/holiday_sprites)
+        {"airships_28b28", "3.0.28-beta.28", "view3d.airships",
+         {"Airships and holiday lights worked out by less", "Дирижаблі й гірлянди рахуються ощадливіше",
+          "Дирижабли и гирлянды считаются экономнее"},
+         {"In the 3D view look at the sky and turn the camera, then look at the garlands and icicles of Payon or "
+          "Alberta. A problem - an airship vanishes at the picture's edge or is torn, lights or icicles missing.",
+          "У 3D-режимі подивіться на небо й покрутіть камеру, а потім на гірлянди та бурульки Пайона чи Альберти. "
+          "Проблема - дирижабль зникає біля краю картинки або порваний, бракує вогників чи бурульок.",
+          "В 3D-режиме посмотрите на небо и покрутите камеру, затем на гирлянды и сосульки Пайона или Альберты. "
+          "Проблема - дирижабль пропадает у края картинки или рваный, не хватает огоньков или сосулек."}},
         // 3.0.28-beta.25, .26 (core/mirror_need)
         {"mirror_need_28b26", "3.0.28-beta.26", "effects.world_reflections",
          {"The reflections in the water worked out by less", "Відображення у воді рахуються ощадливіше",

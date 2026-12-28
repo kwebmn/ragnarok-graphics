@@ -125,6 +125,14 @@ bool Renderer::Impl::drawAirships() {
     std::vector<float> seen;      // a ship's vertices in the view
     std::vector<uint32_t> tint;   // and their colours
     unsigned shown = 0;
+    // 3.0.28-beta.28: how far the model reaches from its middle, whichever way it is turned
+    if (airshipReachOf != model) {
+        airshipReachOf = model;
+        airshipReach = 0.0f;
+        for (const terrain::Vertex& mv : mesh.vertices)
+            airshipReach = std::max(airshipReach, std::sqrt(mv.pos[0] * mv.pos[0] + mv.pos[1] * mv.pos[1] +
+                                                            mv.pos[2] * mv.pos[2]));
+    }
     for (int k = 0; k < airships::kShips; ++k) {
         double along = 0.0;
         const int64_t number = airships::passAt(seconds, k, along);
@@ -157,11 +165,16 @@ bool Renderer::Impl::drawAirships() {
         const float haze = effects.view3dHaze ? kHazeMost * smoothUnit((away - kHazeFrom) / (kHazeWhole - kHazeFrom))
                                               : 0.0f;
         const uint32_t alpha = uint32_t(std::clamp(ship.fade * 255.0f, 0.0f, 255.0f) + 0.5f) << 24;
+        // 3.0.24-beta.78: lowered as the far land under it is (the bend at its middle: the ship kept whole)
+        const float sink = own_ground::bendDrop(farBend, ship.pos[0], ship.pos[2]);
+        // 3.0.28-beta.28: none of it in the picture - not placed (each ship was, those behind the back too)
+        const float centre[3] = {ship.pos[0] * sign[0], (ship.pos[1] + sink) * sign[1], ship.pos[2] * sign[2]};
+        float lo[3], hi[3], nearest = 0.0f, farthest = 0.0f;
+        for (int e = 0; e < 3; ++e) lo[e] = centre[e] - airshipReach, hi[e] = centre[e] + airshipReach;
+        if (!own_ground::boxInView(view, p, gameWidth, gameHeight, lo, hi, 1e30f, nearest, &farthest)) continue;
         // its vertices turned as rsw::placeInMap turns (x' = c x + s z, z' = -s x + c z), moved, into the view; lit
         seen.resize(mesh.vertices.size() * 3);
         tint.resize(mesh.vertices.size());
-        // 3.0.24-beta.78: lowered as the far land under it is (the bend at its middle: the ship kept whole)
-        const float sink = own_ground::bendDrop(farBend, ship.pos[0], ship.pos[2]);
         for (size_t v = 0; v < mesh.vertices.size(); ++v) {
             const terrain::Vertex& mv = mesh.vertices[v];
             const float f[3] = {c * mv.pos[0] + s * mv.pos[2] + ship.pos[0], mv.pos[1] + ship.pos[1] + sink,
@@ -187,9 +200,35 @@ bool Renderer::Impl::drawAirships() {
             t.u = u, t.v = v;
             return true;
         };
+        // 3.0.28-beta.28: the whole of it one side of the squeeze, before the eye (nearly always): each vertex placed
+        // once, its triangles as the model has them - nothing to cut
+        const bool whole = nearest > start && (farthest <= squeeze || nearest >= squeeze || cutCount < 2);
         for (const terrain::Batch& bt : mesh.batches) {
             if (bt.texture < 0 || size_t(bt.texture) >= airshipIds.size()) continue;
             const size_t tex = size_t(bt.texture);
+            if (whole && bt.indexCount >= 3) {
+                uint32_t used = 0;
+                for (uint32_t i = 0; i < bt.indexCount; ++i)
+                    used = std::max(used, uint32_t(mesh.indices[bt.firstIndex + i]) + 1);
+                if (used <= 65535) {
+                    if (verts[tex].size() + used > 65535) emit(tex);
+                    const size_t base = verts[tex].size();
+                    verts[tex].resize(base + used);
+                    bool ok = true;
+                    for (uint32_t v = 0; v < used && ok; ++v) {
+                        const size_t of = size_t(bt.firstVertex) + v;
+                        const terrain::Vertex& mv = mesh.vertices[of];
+                        ok = corner(&seen[of * 3], tint[of], mv.uv[0], mv.uv[1], verts[tex][base + v]);
+                    }
+                    if (ok) {
+                        for (uint32_t i = 0; i + 3 <= bt.indexCount; i += 3)
+                            for (uint32_t n = 0; n < 3; ++n)
+                                idx[tex].push_back(uint16_t(base + mesh.indices[bt.firstIndex + i + n]));
+                        continue;
+                    }
+                    verts[tex].resize(base);
+                }
+            }
             for (uint32_t i = bt.firstIndex; i + 3 <= bt.firstIndex + bt.indexCount; i += 3) {
                 const uint32_t lv[3] = {bt.firstVertex + mesh.indices[i], bt.firstVertex + mesh.indices[i + 1],
                                         bt.firstVertex + mesh.indices[i + 2]};

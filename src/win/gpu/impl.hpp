@@ -2391,6 +2391,8 @@ struct Renderer::Impl {
     bool airshipsDone = false;
     std::vector<uint32_t> airshipIds;
     FrameRecord airRec;
+    const void* airshipReachOf = nullptr;  // 3.0.28-beta.28: the model measured, how far it reaches from its middle
+    float airshipReach = 0.0f;
     struct AirshipPass {
         int64_t number = INT64_MIN;
         airships::Flight flight;  // 3.0.24-beta.75: clear of the others (airships::clearFlight)

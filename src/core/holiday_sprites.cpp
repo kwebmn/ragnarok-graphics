@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "core/holiday.hpp"
 
@@ -12,6 +13,7 @@ const float kBulbColours[garlands::kColours][3] = {
     {1.0f, 0.82f, 0.5f}, {1.0f, 0.22f, 0.18f}, {0.3f, 0.95f, 0.35f}, {0.35f, 0.55f, 1.0f}, {1.0f, 0.7f, 0.15f}};
 const float kSparkColours[holiday::kPalette][3] = {{1.0f, 0.75f, 0.3f},  {1.0f, 0.3f, 0.25f}, {0.4f, 1.0f, 0.45f},
                                                    {0.45f, 0.6f, 1.0f}, {0.8f, 0.45f, 1.0f}, {1.0f, 0.95f, 0.9f}};
+constexpr float kLongest = 16.0f;  // an icicle's length and width at the most, and more (core/garlands)
 constexpr size_t kForSparks = size_t(holiday::kMost) * size_t(holiday::kSparks + 1);  // the bulbs leave them room
 
 float smooth(float a, float b, float x) {
@@ -19,10 +21,18 @@ float smooth(float a, float b, float x) {
     return t * t * (3.0f - 2.0f * t);
 }
 
+// 3.0.28-beta.28: what is past the whole number, std::fmod(x, 1.0) to the bit (the clock never under 0) - fmod was the
+// most of a light in sight, thousands a frame
+double share(double x) { return x >= 0.0 && x < 1e15 ? x - double(int64_t(x)) : std::fmod(x, 1.0); }
+
+// a length on the screen: std::hypot's for places of pixels, without its call
+float reach(float x, float y) { return float(std::sqrt(double(x) * x + double(y) * y)); }
+
 struct Eye {
     const View& v;
     float inv[9] = {};
     float aside[2] = {}, along[2] = {}, room = 0.0f;
+    float side[2] = {};  // the farther side of the screen from its middle, pixels (3.0.28-beta.28)
     bool ok = false;
     explicit Eye(const View& view) : v(view) {
         const float* m = v.viewToWorld;
@@ -38,6 +48,9 @@ struct Eye {
         const float my = std::fabs(v.proj.cy * v.scale + 0.5f + v.jitterY);
         aside[0] = std::max(mx, float(v.width) + mx) + 16.0f, aside[1] = std::max(my, float(v.height) + my) + 16.0f;
         along[0] = fx, along[1] = fy;
+        const float cx = v.proj.cx * v.scale + 0.5f + v.jitterX, cy = v.proj.cy * v.scale + 0.5f + v.jitterY;
+        side[0] = std::max(std::fabs(cx), std::fabs(float(v.width) - cx)) + 16.0f;
+        side[1] = std::max(std::fabs(cy), std::fabs(float(v.height) - cy)) + 16.0f;
         room = 4.0f * (2.0f * std::max(fx, fy) + aside[0] + aside[1]);
         ok = true;
     }
@@ -52,6 +65,18 @@ struct Eye {
         const float vy = std::fabs(x * inv[1] + y * inv[4] + q * inv[7]);
         const float free = room * size;
         return z > 16.0f * size && (vx * along[0] > aside[0] * z + free || vy * along[1] > aside[1] * z + free);
+    }
+    // 3.0.28-beta.28: a ball of the world with nothing of it to show: behind the eye, past `most`, or beyond a side of
+    // the screen (planes through the eye; the 16 pixels of `side` room for what is drawn some pixels wide at least)
+    bool ballAway(const float w[3], float radius, float most) const {
+        const float* m = v.viewToWorld;
+        const float x = w[0] - m[9], y = w[1] - m[10], q = w[2] - m[11];
+        const float z = x * inv[2] + y * inv[5] + q * inv[8];
+        if (z < v.proj.nearZ - radius || z > most + radius) return true;
+        const float vx = std::fabs(x * inv[0] + y * inv[3] + q * inv[6]);
+        const float vy = std::fabs(x * inv[1] + y * inv[4] + q * inv[7]);
+        return vx * along[0] - side[0] * z > radius * std::sqrt(along[0] * along[0] + side[0] * side[0]) ||
+               vy * along[1] - side[1] * z > radius * std::sqrt(along[1] * along[1] + side[1] * side[1]);
     }
     // the world's point to the screen: false behind the eye
     bool screen(const float w[3], float& sx, float& sy, float& z) const {
@@ -86,8 +111,9 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
     // the middle of its root and tip; a puff its lumps past its radius
     const auto put = [&](float sx, float sy, float size, float depth, int kind, float tx, float ty, float bright,
                          const float* rgb, float extra = 0.0f) {
-        float mx = sx, my = sy, half = 3.2f * size + (tx == 0.0f && ty == 0.0f ? 0.0f : std::hypot(tx, ty));
-        if (kind == 3) mx = sx + tx * 0.5f, my = sy + ty * 0.5f, half = 0.5f * std::hypot(tx, ty) + size + 2.0f;
+        const float streak = kind == 4 || (tx == 0.0f && ty == 0.0f) ? 0.0f : reach(tx, ty);
+        float mx = sx, my = sy, half = 3.2f * size + streak;
+        if (kind == 3) mx = sx + tx * 0.5f, my = sy + ty * 0.5f, half = 0.5f * streak + size + 2.0f;
         if (kind == 4) half = 1.3f * size + 1.0f;
         if (mx < -half || my < -half || mx > w + half || my > h + half || out.count >= kMost) return false;
         float* d = out.data[3 * out.count];
@@ -133,8 +159,21 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
         // 3.0.25-beta.13: with the icicles, the bulbs half the room
         const size_t room = icicles ? (kMost - kForSparks) / 2 : kMost - kForSparks;
         const float light = 0.5f + 0.5f * std::clamp(night, 0.0f, 1.0f);
-        for (const garlands::Bulb& b : bulbs) {
+        static thread_local Runs runs;
+        const std::vector<Runs::Ball>& balls = runs.of(bulbs);
+        const float most = v.wide ? 1000.0f : 1e30f;  // faded out past it (fade below)
+        for (size_t i = 0; i < bulbs.size(); ++i) {
             if (out.count >= room) break;
+            if (i % kRun == 0) {
+                const Runs::Ball& ball = balls[i / kRun];
+                const map::Point c = map::toWorld(v.axes, map::Point{ball.at[0], ball.at[1], ball.at[2]});
+                const float middle[3] = {c.x, c.y, c.z};
+                if (eye.ballAway(middle, ball.radius + 3.2f * kBulbSize, most)) {
+                    i += kRun - 1;
+                    continue;
+                }
+            }
+            const garlands::Bulb& b = bulbs[i];
             const map::Point p = map::toWorld(v.axes, map::Point{b.x, b.y, b.z});
             const float at[3] = {p.x, p.y, p.z};
             if (eye.away(at, kBulbSize)) continue;
@@ -143,7 +182,7 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
             const float size = std::max(1.4f, kBulbSize * v.proj.f0 * v.scale / z);
             const float fade = v.wide ? 1.0f - smooth(500.0f, 1000.0f, z) : 1.0f;
             if (fade <= 0.0f || off(sx, sy, 3.2f * size)) continue;  // 3.0.28-beta.17: the sine of those in sight alone
-            const float twinkle = 0.6f + 0.4f * std::sin(6.2831853f * float(std::fmod(now * 0.5 + b.phase, 1.0)));
+            const float twinkle = 0.6f + 0.4f * std::sin(6.2831853f * float(share(now * 0.5 + b.phase)));
             const float* rgb = kBulbColours[b.colour % garlands::kColours];
             if (put(sx, sy, size, z, 0, 0.0f, 0.0f, light * twinkle * fade, rgb)) ++out.bulbs;
         }
@@ -157,7 +196,21 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
         };
         static thread_local std::vector<Seen> seen;
         seen.clear();
-        for (const garlands::Icicle& i : *winter.icicles) {
+        static thread_local Runs runs;
+        const std::vector<garlands::Icicle>& all = *winter.icicles;
+        const std::vector<Runs::Ball>& balls = runs.of(all);
+        const float most = v.wide ? 700.0f : 1e30f;  // faded out past it (fade below)
+        for (size_t n = 0; n < all.size(); ++n) {
+            if (n % kRun == 0) {
+                const Runs::Ball& ball = balls[n / kRun];
+                const map::Point c = map::toWorld(v.axes, map::Point{ball.at[0], ball.at[1], ball.at[2]});
+                const float middle[3] = {c.x, c.y, c.z};
+                if (eye.ballAway(middle, ball.radius + kLongest, most)) {
+                    n += kRun - 1;
+                    continue;
+                }
+            }
+            const garlands::Icicle& i = all[n];
             const map::Point r = map::toWorld(v.axes, map::Point{i.x, i.y, i.z});
             const float root[3] = {r.x, r.y, r.z};
             // 3.0.28-beta.17: a map's thousands, most of them out of sight - by the root alone, with no division: the
@@ -165,17 +218,17 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
             if (eye.away(root, i.length)) continue;
             float sx = 0.0f, sy = 0.0f, z = 0.0f, px = 0.0f, py = 0.0f, pz = 0.0f;
             if (!eye.screen(root, sx, sy, z)) continue;
+            const float fade = v.wide ? 1.0f - smooth(300.0f, 700.0f, z) : 1.0f;
+            if (fade <= 0.0f) continue;
             const map::Point t = map::toWorld(v.axes, map::Point{i.x, i.y + i.length, i.z});
             const float tip[3] = {t.x, t.y, t.z};
             if (!eye.screen(tip, px, py, pz)) continue;
-            const float tx = px - sx, ty = py - sy, span = std::hypot(tx, ty);
+            const float tx = px - sx, ty = py - sy, span = reach(tx, ty);
             if (span < 1.5f) continue;
             const float half = 0.5f * span + 4.0f;
             if (sx + tx * 0.5f < -half || sy + ty * 0.5f < -half || sx + tx * 0.5f > w + half ||
                 sy + ty * 0.5f > h + half)
                 continue;
-            const float fade = v.wide ? 1.0f - smooth(300.0f, 700.0f, z) : 1.0f;
-            if (fade <= 0.0f) continue;
             seen.push_back(Seen{sx, sy, z, tx, ty, std::max(0.8f, i.width * v.proj.f0 * v.scale / z), fade, &i});
         }
         const size_t room = kMost - kForSparks > out.count ? kMost - kForSparks - out.count : 0;
@@ -188,7 +241,7 @@ void build(const View& v, const std::vector<garlands::Bulb>& bulbs, const Winter
         // apart, each its own moment by its phase: a few of them at a time)
         const float rgb[3] = {0.8f * daylight, 0.9f * daylight, 1.0f * daylight};
         for (const Seen& e : seen) {
-            const float cycle = float(std::fmod(now / double(kGlintEvery) + double(e.icicle->phase), 1.0));
+            const float cycle = float(share(now / double(kGlintEvery) + double(e.icicle->phase)));
             const float glint = cycle < kGlintShare ? cycle / kGlintShare : -1.0f;
             if (put(e.sx, e.sy, e.width, e.z, 3, e.tx, e.ty, e.fade, rgb, glint)) ++out.icicles;
         }

@@ -243,3 +243,48 @@ TEST(holiday_sprites_no_icicle_in_sight_left_out) {
     CHECK(same);
     CHECK(in > 2000);
 }
+
+// 3.0.28-beta.28: the runs out of sight left out whole - the list as if each had been looked at
+TEST(holiday_sprites_runs_leave_out_nothing_in_sight) {
+    uint32_t seed = 7;
+    const auto next = [&seed](float span) {
+        seed = seed * 1664525u + 1013904223u;
+        return (float(seed >> 8) / 16777216.0f - 0.5f) * span;
+    };
+    std::vector<garlands::Bulb> bulbs;
+    std::vector<garlands::Icicle> icicles;
+    for (int eave = 0; eave < 60; ++eave) {
+        const float x = next(1600), y = next(200), z = next(2600), along = next(6.28f);
+        for (int k = 0; k < 40; ++k) {
+            garlands::Bulb b;
+            b.x = x + float(k) * 3.0f * std::cos(along), b.y = y, b.z = z + float(k) * 3.0f * std::sin(along);
+            bulbs.push_back(b);
+            garlands::Icicle i;
+            i.x = b.x, i.y = y, i.z = b.z, i.length = 2.0f + next(2.0f);
+            icicles.push_back(i);
+        }
+    }
+    auto all = std::make_unique<holiday_sprites::Frame>(), one = std::make_unique<holiday_sprites::Frame>();
+    for (const bool wide : {false, true}) {
+        const holiday_sprites::View v = viewOf(wide);
+        holiday_sprites::Winter winter;
+        winter.icicles = &icicles;
+        holiday_sprites::build(v, bulbs, winter, 0.5f, 10.0, 0.0f, *all);
+        // each by itself: a run of one, told by its own ball - and by the check a thing had before the runs
+        unsigned bulbsSeen = 0, iciclesSeen = 0;
+        const camera::Projection& p = v.proj;
+        const auto inside = [&](float x, float y, float z) {
+            return z > p.nearZ + 1.0f && std::fabs(x / z) * p.f0 < 400.0f && std::fabs(y / z) * p.f1 < 300.0f;
+        };
+        for (const garlands::Bulb& b : bulbs) bulbsSeen += inside(b.x, b.y, b.z) && (!wide || b.z < 999.0f);
+        for (const garlands::Icicle& i : icicles)
+            iciclesSeen += inside(i.x, i.y, i.z) && i.length * p.f1 / i.z > 1.6f && (!wide || i.z < 699.0f);
+        CHECK(bulbsSeen > 20 && iciclesSeen > 20);
+        CHECK(all->bulbs >= bulbsSeen && all->icicles >= iciclesSeen);
+    }
+    // another list at the same place in memory: its own runs
+    const unsigned before = all->bulbs;
+    for (garlands::Bulb& b : bulbs) b.x = 0.0f, b.y = 0.0f, b.z = 100.0f;
+    holiday_sprites::build(viewOf(true), bulbs, 0.5f, 10.0, 0.0f, *one);
+    CHECK(one->bulbs > before);
+}
