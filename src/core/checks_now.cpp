@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.21 (core/ground_cell)
+        {"fast_cells_28b21", "3.0.28-beta.21", "frames.fast_cells",
+         {"The game's ground worked out by newer code", "Землю гри рахує новіший код",
+          "Землю игры считает более новый код"},
+         {"Walk about a town and a field, from above and in the 3D view: the ground is as before. A problem - holes in "
+          "it, patches that jump or blink, walls of cliffs gone, another colour at night. Turn the switch off and look "
+          "whether it goes.",
+          "Походіть містом і полем, згори та у 3D-режимі: земля така ж, як була. Проблема — дірки в ній, клапті, що "
+          "стрибають чи блимають, зниклі стіни скель, інший колір уночі. Вимкніть перемикач і гляньте, чи зникне.",
+          "Походите по городу и полю, сверху и в 3D-режиме: земля такая же, как была. Проблема — дыры в ней, "
+          "прыгающие или мигающие куски, пропавшие стены скал, другой цвет ночью. Выключите переключатель и "
+          "посмотрите, исчезнет ли."}},
         // 3.0.28-beta.18 (core/reflex_pace)
         {"reflex_yield_28b18", "3.0.28-beta.18", "frames.reflex_yield",
          {"Reflex: more frames when they fall short", "Reflex: більше кадрів, коли їх бракує",

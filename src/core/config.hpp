@@ -1625,6 +1625,8 @@ struct Config {
     // 3.0.28-beta.18 (core/reflex_pace): [frames] reflex_yield - with Reflex the game does not wait for each frame
     // to be shown where the frames asked for are not reached
     bool reflexYield = true;
+    // 3.0.28-beta.21 (core/ground_cell): [frames] fast_cells - the game's ground cells worked out by ours
+    bool fastCells = true;
     bool allowTearing = false;  // let G-SYNC / FreeSync monitors show frames as soon as they are ready
     LogLevel logLevel = LogLevel::Info;
     bool profile = false;  // 0.87: [debug] profile - where the game's thread spends its time, into the log

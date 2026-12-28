@@ -1704,6 +1704,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FramesReflexHint, ""},  // 2.5.26
         {"frames", "reflex_yield", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesReflexYield,
          Text::FramesReflexYieldHint, ""},  // 3.0.28-beta.18
+        {"frames", "fast_cells", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFastCells,
+         Text::FramesFastCellsHint, ""},  // 3.0.28-beta.21
         {"frames", "fps_counter", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFpsCounter,
          Text::FramesFpsCounterHint, ""},
         {"frames", "fps_limit", Page::Frames, Control::Number, 0, 1000, 1, {}, {}, Text::FramesFpsLimit,
@@ -2242,6 +2244,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "frames.allow_tearing") return c.allowTearing ? "1" : "0";
     if (k == "frames.reflex") return c.reflex ? "1" : "0";  // 2.5.26
     if (k == "frames.reflex_yield") return c.reflexYield ? "1" : "0";  // 3.0.28-beta.18
+    if (k == "frames.fast_cells") return c.fastCells ? "1" : "0";      // 3.0.28-beta.21
     if (k == "sound.rate") return std::to_string(c.sound.rate);  // 0.91
     if (k == "sound.voices") return c.sound.voices ? "1" : "0";
     if (k == "sound.background") return std::to_string(c.sound.background);

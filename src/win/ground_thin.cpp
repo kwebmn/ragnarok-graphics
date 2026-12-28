@@ -3,7 +3,10 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <cstring>
 
+#include "core/exe_hot.hpp"
+#include "core/ground_cell.hpp"
 #include "core/ground_thin.hpp"
 #include "win/context.hpp"
 #include "win/entry_hook.hpp"
@@ -27,8 +30,79 @@ bool g_lately = false;
 uint64_t g_worked = 0, g_left = 0;
 DWORD g_toldAt = 0;
 bool g_firstTold = false;
+// 3.0.28-beta.21
+bool g_ours = false, g_oursTold = false;
+uint64_t g_drawn = 0, g_off = 0, g_odd = 0;
 
-void __attribute__((thiscall)) cellHook(uint32_t ground, uint32_t matrix, uint32_t cell, int flag) {
+template <class T>
+T at(uint32_t address) {
+    T v;
+    std::memcpy(&v, reinterpret_cast<const void*>(uintptr_t(address)), sizeof v);
+    return v;
+}
+
+// A face of the game's own list: its vertices first, its textures after
+uint32_t* newFace(uint32_t renderer, uint32_t how) {
+    return reinterpret_cast<uint32_t*(__attribute__((thiscall)) *)(uint32_t)>(uintptr_t(how))(renderer);
+}
+
+void addFace(uint32_t renderer, uint32_t how, uint32_t* face, uint32_t flags) {
+    reinterpret_cast<void(__attribute__((thiscall)) *)(uint32_t, uint32_t*, uint32_t)>(uintptr_t(how))(renderer, face,
+                                                                                                     flags);
+}
+
+// The cell by ours, into the lists the game puts it into; false: the game's own is to work it out
+bool oursCell(uint32_t matrix, uint32_t cell, int flag) {
+    using namespace groundcell;
+    const uint32_t renderer = at<uint32_t>(kRenderer);
+    if (!renderer || !matrix) return false;
+    static float knownNear = -1.0f, knownFar = -1.0f, k = 1.0f;  // the game's thread's alone
+    const float nearZ = at<float>(exehot::kNear), farZ = at<float>(exehot::kFar);
+    if (nearZ != knownNear || farZ != knownFar)
+        knownNear = nearZ, knownFar = farZ, k = exehot::depthScale(nearZ, farZ);
+    View v;
+    v.f0 = at<float>(renderer), v.f1 = at<float>(renderer + 4);
+    v.cx = at<int32_t>(renderer + 0x2C), v.cy = at<int32_t>(renderer + 0x30);
+    v.nearZ = nearZ, v.k = k;
+    v.width = at<int32_t>(renderer + kWidth), v.height = at<int32_t>(renderer + kHeight);
+    for (uint32_t c = 0; c < 3; ++c) v.light[c] = at<float>(kFactors + 4 * c);
+    v.always = at<uint32_t>(kAlways) != 0;
+    const auto* face = reinterpret_cast<const uint8_t*>(uintptr_t(cell));
+    uint32_t vertices[32];
+    const Seen seen = workOut(v, face, reinterpret_cast<const float*>(uintptr_t(matrix)), (flag & 0xFF) != 0, vertices);
+    if (seen == Seen::Odd) {
+        ++g_odd;
+        return false;
+    }
+    if (seen == Seen::Off) {
+        ++g_off;
+        return true;
+    }
+    ++g_drawn;
+    const uint32_t texture = at<uint32_t>(cell + kTexture), light = at<uint32_t>(cell + kLight);
+    const bool lights = at<uint32_t>(kLights) != 0;
+    if (lights && at<uint8_t>(kOneDraw)) {
+        uint32_t* f = newFace(renderer, kNewPair);
+        withBoth(vertices, face, reinterpret_cast<uint32_t*>(uintptr_t(f[0])));
+        f[4] = texture, f[5] = light;
+        addFace(renderer, kAddPair, f, 0);
+        return true;
+    }
+    if (lights) {
+        uint32_t* f = newFace(renderer, kNewFace);
+        withLight(vertices, face, reinterpret_cast<uint32_t*>(uintptr_t(f[0])));
+        f[2] = light;
+        addFace(renderer, kAddFace, f, 0x1000);
+    }
+    uint32_t* f = newFace(renderer, kNewFace);
+    std::memcpy(reinterpret_cast<void*>(uintptr_t(f[0])), vertices, sizeof vertices);
+    f[2] = texture;
+    addFace(renderer, kAddFace, f, 0x800);
+    return true;
+}
+
+__attribute__((force_align_arg_pointer)) void __attribute__((thiscall)) cellHook(uint32_t ground, uint32_t matrix,
+                                                                                uint32_t cell, int flag) {
     if (g_on && cell && view3dwin::active()) {
         const uint32_t build = view3dwin::builds();
         if (build != g_askedAt) {
@@ -45,6 +119,7 @@ void __attribute__((thiscall)) cellHook(uint32_t ground, uint32_t matrix, uint32
         }
     }
     ++g_worked;
+    if (g_ours && cell && oursCell(matrix, cell, flag)) return;
     reinterpret_cast<CellFn>(g_cell)(ground, matrix, cell, flag);
 }
 
@@ -63,8 +138,15 @@ bool install() {
 
 void setOn(bool on) { g_on = on; }
 
+void setOurs(bool on) { g_ours = on; }
+
 void frame() {
     const DWORD now = GetTickCount();
+    if (!g_oursTold && g_drawn + g_off > 100000) {
+        g_oursTold = true;
+        LOG_INFO("speed: uaRO.exe's ground cells (0x%X) ours - %llu drawn, %llu off the screen, %llu left to its own",
+                 kCell, (unsigned long long)g_drawn, (unsigned long long)g_off, (unsigned long long)g_odd);
+    }
     if (!g_left || (g_firstTold && now - g_toldAt < 30000)) return;
     const uint64_t all = g_worked + g_left;
     LOG_INFO("3D view: the game's ground cells - %llu of %llu worked out (%.0f %%), the far ones past %.0f one frame "

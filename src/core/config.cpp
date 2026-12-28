@@ -1441,6 +1441,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.reflex);
         } else if (key == "frames.reflex_yield") {  // 3.0.28-beta.18
             setBool(val, c.reflexYield);
+        } else if (key == "frames.fast_cells") {  // 3.0.28-beta.21
+            setBool(val, c.fastCells);
         } else if (key == "debug.state_cache") {
             setBool(val, c.stateCache);
         } else if (key == "debug.fast_pick") {

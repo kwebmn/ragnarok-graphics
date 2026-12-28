@@ -1338,6 +1338,7 @@ enum class Text : uint16_t {
     FramesByScreen, FramesByScreenHint, CameraEven, CameraEvenHint,  // 3.0.28-beta.3
     QualityFiner, QualityFinerHint, WhyFinerMost, WhyFinerLight,
     FramesReflexYield, FramesReflexYieldHint,  // 3.0.28-beta.18
+    FramesFastCells, FramesFastCellsHint,      // 3.0.28-beta.21
     Count
 };
 
