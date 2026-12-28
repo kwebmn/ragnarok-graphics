@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.19 — what's new · 2026-12-28
+
+- The game's old chat window behind the new chat no longer costs time: its picture was made sharp again every frame, though no one sees it. With the new chat off the old one is as before.
+
 # uaRO Graphics 3.0.28-beta.18 — what's new · 2026-12-28
 
 - NVIDIA Reflex: where the FPS limit (or the monitor's rate) is not reached, the game stops waiting for each frame to be shown until it is again - more frames, the mouse up to a frame later there. Alt+O → «Speed and screen» → «Reflex: more frames when they fall short», on by default.
