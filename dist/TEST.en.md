@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.8 — what's new · 2026-12-28
+
+- The log now measures a long frame of the game from one shown picture to the next: a warp in the same map was taken for a 281 ms stop, though the picture was moving. Needed to find the jerks as you enter a map.
+
 # uaRO Graphics 3.0.28-beta.7 — what's new · 2026-12-28
 
 - Fixed: the first talk with a Kafra (or another NPC with a large portrait) stopped the picture for 1-2 seconds. The game and the renderer waited for each other.
