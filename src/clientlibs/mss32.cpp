@@ -455,14 +455,17 @@ Driver* openDriver() {
     auto* d = new (std::nothrow) Driver;
     if (!d) return nullptr;
     d->dll = LoadLibraryA("xaudio2_9.dll");
-    if (d->dll && openEngine(*d, g_wanted)) {
+    if (d->dll) {
+        // 3.0.28-beta.10 (the owner's Windows Server, no sound device): silent until one is connected, as after a
+        // device lost - a refusal here is the game's "Audio System Init Failed" and its end
+        openEngine(*d, g_wanted);
         InitializeCriticalSection(&d->lock);
         d->quit = CreateEventA(nullptr, TRUE, FALSE, nullptr);
         d->thread = d->quit ? CreateThread(nullptr, 0, feed, d, 0, nullptr) : nullptr;
         if (d->thread) return d;
         if (d->quit) CloseHandle(d->quit);
         DeleteCriticalSection(&d->lock);
-        d->master->DestroyVoice();
+        if (d->master) d->master->DestroyVoice();
     }
     if (d->x) d->x->Release();
     delete d;
@@ -815,7 +818,7 @@ void __stdcall AIL_start_stream(void* h) {
     s->started = false;
     s->paused = false;
     s->music.restart();
-    s->started = newVoice(d, *s);
+    s->started = newVoice(d, *s) || !d.x;  // 3.0.28-beta.10: no device - it plays once there is one (reopen)
     LeaveCriticalSection(&d.lock);
 }
 
