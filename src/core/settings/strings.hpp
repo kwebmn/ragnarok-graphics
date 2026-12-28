@@ -1337,6 +1337,7 @@ enum class Text : uint16_t {
     FramesKeepWorld, FramesKeepWorldHint, WhyWorldScale, WhyKeepWorld, KeepFpsWorldNote,  // 3.0.28-beta.1
     FramesByScreen, FramesByScreenHint, CameraEven, CameraEvenHint,  // 3.0.28-beta.3
     QualityFiner, QualityFinerHint, WhyFinerMost, WhyFinerLight,
+    FramesReflexYield, FramesReflexYieldHint,  // 3.0.28-beta.18
     Count
 };
 

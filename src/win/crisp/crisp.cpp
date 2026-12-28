@@ -320,6 +320,26 @@ uint32_t UAGFX_THISCALL onCopyPixels(void* p, int x, int y, int w, int h, const 
     return result;
 }
 
+// 3.0.28-beta.18 (the profile of 28.12: 3 % of the game's thread copying the old windows' pictures, no telling whose):
+// a window's picture put into its parent's, counted by both sizes till the next line of stats()
+struct Copies {
+    int w, h, intoW, intoH;
+    unsigned times;
+};
+std::vector<Copies>& copiesSeen() {
+    static std::vector<Copies> list;
+    return list;
+}
+void noteCopy(int w, int h, const TwinPicture& into) {
+    std::vector<Copies>& list = copiesSeen();
+    for (Copies& c : list)
+        if (c.w == w && c.h == h && c.intoW == into.width() && c.intoH == into.height()) {
+            ++c.times;
+            return;
+        }
+    if (list.size() < 64) list.push_back(Copies{w, h, into.width(), into.height(), 1});
+}
+
 uint32_t UAGFX_THISCALL onCopyFrom(void* p, int x, int y, int w, int h, void* child) {
     Guard guard;
     Picture* pic = nullptr;
@@ -332,6 +352,7 @@ uint32_t UAGFX_THISCALL onCopyFrom(void* p, int x, int y, int w, int h, void* ch
             kid = pic && child ? picture(self(child)) : nullptr;
             copies = pic && copyFromRegion(x, y, w, h, pic->twin->width(), pic->twin->height(), r);
             if (copies) {  // what both twins missed so far, before the copy mixes them
+                noteCopy(kid ? kid->twin->width() : r.width(), kid ? kid->twin->height() : r.height(), *pic->twin);
                 pic->twin->sync(pic->bits, r);
                 if (kid) kid->twin->sync(kid->bits, whole(*kid));
             }
@@ -685,7 +706,17 @@ std::string stats() {
     std::snprintf(line, sizeof line, "; crisp text: %u windows, %.1f MB, %u letters",
                   static_cast<unsigned>(s.pictures.size()), double(s.bytes) / double(1 << 20),
                   static_cast<unsigned>(s.glyphs.size()));
-    return line;
+    std::string out = line;
+    std::vector<Copies>& list = copiesSeen();
+    std::sort(list.begin(), list.end(), [](const Copies& a, const Copies& b) { return a.times > b.times; });
+    for (size_t i = 0; i < list.size() && i < 4; ++i) {
+        const Copies& c = list[i];
+        std::snprintf(line, sizeof line, "%s %dx%d into %dx%d %u times", i ? "," : ", drawn again:", c.w, c.h, c.intoW,
+                      c.intoH, c.times);
+        out += line;
+    }
+    list.clear();
+    return out;
 }
 
 void tileDraw(const void* surface, DrawCmd& cmd) {

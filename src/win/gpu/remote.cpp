@@ -613,6 +613,36 @@ void Remote::showOn(HWND window, int outputWidth) {
         LOG_INFO("bridge: the picture comes through a composition surface (scale %.4f)", double(scale));
 }
 
+// 3.0.28-beta.18: [frames] reflex_yield - a window a second long, only while the game plays in front with Reflex alone
+// (frame generation needs the wait: its queued frames sleep Reflex's sleep)
+void Remote::judgePace(const PresentOptions& o, bool waits) {
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    if (!o.reflexYield || !waits || timing_.shown > 1.05) pace_ = reflexpace::State{};
+    if (!o.reflexYield || !waits || timing_.shown > 1.05 || o.loading || !o.foreground || !paceSince_) {
+        paceSince_ = now.QuadPart, paceWaited_ = waitTotal_, paceFrames_ = 0;
+        return;
+    }
+    ++paceFrames_;
+    const LONGLONG ticks = now.QuadPart - paceSince_;
+    if (ticks < f.QuadPart) return;
+    const double ms = 1000.0 / double(f.QuadPart) / double(paceFrames_);
+    reflexpace::Window w;
+    w.target = reflexpace::target(o.fpsLimit, o.screenHz, o.vsyncSetting);
+    w.frameMs = double(ticks) * ms;
+    w.waitMs = double(waitTotal_ - paceWaited_) * ms;
+    w.workMs = w.frameMs - w.waitMs;
+    w.cpuMs = timing_.cpuMs, w.gpuMs = timing_.gpuMs;
+    w.nowMs = GetTickCount64();
+    paceSince_ = now.QuadPart, paceWaited_ = waitTotal_, paceFrames_ = 0;
+    if (const int moved = reflexpace::judge(pace_, w))
+        LOG_INFO("Reflex: the game %s - %.1f ms a frame of %.1f asked for (its own work %.1f, waiting %.1f; the "
+                 "renderer %.1f, the card %.1f)",
+                 moved > 0 ? "works a frame ahead, the frames fall short" : "waits for each frame shown again",
+                 w.frameMs, 1000.0 / w.target, w.workMs, w.waitMs, w.cpuMs, w.gpuMs);
+}
+
 void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect& source, const PresentOptions& o) {
     if (lost_) {
         Sleep(15);
@@ -663,7 +693,9 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
     // without frame generation too ([frames] reflex).
     // 3.0.19-beta.23 (R-8HBYXU): with Reflex alone not in the 3D view (core waitsForEachShown) - there the game's frame
     // and the renderer's one after the other made 40 fps; one frame ahead as without Reflex
-    if (!o.loading && waitsForEachShown(timing_, camera::wideView())) {  // 3.0.2-beta.13: a loading picture not waited
+    const bool waits = waitsForEachShown(timing_, camera::wideView());
+    judgePace(o, waits);
+    if (!o.loading && waits && !pace_.ahead) {  // 3.0.2-beta.13: a loading picture not waited
         QueryPerformanceCounter(&a);
         const bool shown = channel_.waitPresented(presentsSent_, 1000);
         QueryPerformanceCounter(&b);

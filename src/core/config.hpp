@@ -1622,6 +1622,9 @@ struct Config {
     // about to be free and the game's next one started only then, so that it takes the mouse late; frame generation
     // turns it on anyway
     bool reflex = true;
+    // 3.0.28-beta.18 (core/reflex_pace): [frames] reflex_yield - with Reflex the game does not wait for each frame
+    // to be shown where the frames asked for are not reached
+    bool reflexYield = true;
     bool allowTearing = false;  // let G-SYNC / FreeSync monitors show frames as soon as they are ready
     LogLevel logLevel = LogLevel::Info;
     bool profile = false;  // 0.87: [debug] profile - where the game's thread spends its time, into the log

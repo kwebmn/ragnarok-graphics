@@ -2028,6 +2028,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     if (bigShot_ > 0) --bigShot_;
     o.hdr = config.hdr && enhanced_;  // 0.65: Pause shows the SDR picture
     o.hdrHighlights = config.hdrHighlights;  // 3.0.26-beta.20
+    o.reflexYield = config.reflexYield;  // 3.0.28-beta.18
+    o.screenHz = screenHz_;
     o.crossPresent = config.crossPresent;  // 3.0.19-beta.9: through the screen's card (gpu/cross_present.cpp)
     o.gpuPriority = config.gpuPriority;    // 3.0.27-beta.9 (#290): the 64-bit renderer first at the card in front
     // 0.91: quieter in the background; the crowd's limiter thinned out. 3.0.3-beta.3: the music of the main game
