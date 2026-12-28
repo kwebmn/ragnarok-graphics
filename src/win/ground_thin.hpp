@@ -8,6 +8,8 @@ namespace uagfx::win::groundthin {
 // game's thread spared its projections, the driver its records of them. On the game's thread.
 bool install();
 void setOn(bool on);  // [view3d] fast_ground
+// 3.0.28-beta.21 (core/ground_cell): [frames] fast_cells - the cells the game is to work out worked out by ours
+void setOurs(bool on);
 void frame();         // the log's tally, each 30 s while any was left out
 
 }  // namespace uagfx::win::groundthin

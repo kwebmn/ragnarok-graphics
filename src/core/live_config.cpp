@@ -1143,6 +1143,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("reflex_yield", flag(running.reflexYield), flag(file.reflexYield)));
         n.reflexYield = file.reflexYield;
     }
+    if (file.fastCells != running.fastCells) {  // 3.0.28-beta.21
+        u.applied.push_back(change("fast_cells", flag(running.fastCells), flag(file.fastCells)));
+        n.fastCells = file.fastCells;
+    }
     if (file.finer != running.finer) {
         u.applied.push_back(change("finer", flag(running.finer), flag(file.finer)));
         n.finer = file.finer;
@@ -1245,6 +1249,7 @@ bool appliesNow(const std::string& k) {
            k == "frames.fps_limit" || k == "frames.keep_fps" || k == "frames.keep_effects" || k == "frames.save_power" ||
            k == "frames.keep_world" || k == "camera.even" || k == "frames.by_screen" || k == "quality.finer" ||
            k == "frames.reflex_yield" ||  // 3.0.28-beta.18
+           k == "frames.fast_cells" ||    // 3.0.28-beta.21
            k == "debug.log" ||
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9

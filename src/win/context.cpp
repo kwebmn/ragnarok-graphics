@@ -1568,6 +1568,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // 3.0.19-beta.42; 3.0.22-beta.18 (R-WSFMDB): never while the compare key shows the game's own picture - the own
     // ground off then, the game's far cells left out drew no ground at all (comodo all water)
     groundthin::setOn(config.view3dFastGround && enhanced_);
+    groundthin::setOurs(config.fastCells && enhanced_);
     groundthin::frame();
     presentwatchwin::frame(*renderer, config, iniPath(), window, gameCodePage(config));  // 3.0.19-beta.8
     groundmarks::groundTimers(ui.groundTimers);  // 3.0.16-beta.21

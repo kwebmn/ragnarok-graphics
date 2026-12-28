@@ -12308,6 +12308,14 @@ constexpr Entry kTexts[] = {
      "перестає чекати, доки кадрів знову не вистачить: кадрів більше, а миша там може відповідати на кадр пізніше.",
      "С Reflex игра ждёт показа каждого кадра. Там, где ограничение FPS (или частота монитора) не достигается, она "
      "перестаёт ждать, пока кадров снова не хватит: кадров больше, а мышь там может отвечать на кадр позже."},
+    {Text::FramesFastCells, "Faster ground of the game", "Швидша земля гри", "Быстрее земля игры"},
+    {Text::FramesFastCellsHint,
+     "The game's ground worked out by newer code: the same picture, less work for the processor - most of all in the "
+     "3D view. Off - the game's own code, as before.",
+     "Землю гри рахує новіший код: картинка та сама, роботи процесору менше, найбільше — у 3D-режимі. "
+     "Вимкнено — власний код гри, як раніше.",
+     "Землю игры считает более новый код: картинка та же, работы процессору меньше, больше всего — в 3D-режиме. "
+     "Выключено — собственный код игры, как раньше."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
