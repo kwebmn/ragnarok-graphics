@@ -25,6 +25,9 @@ namespace uagfx::win::crisp {
 // K is taken once it holds this long: not on every frame of a resize (0.5.0 review M2).
 constexpr uint64_t kSettleMs = 300;
 
+// 3.0.28-beta.19: a window drawn this far to the left is out of sight (win/chat_window holds the game's at -4000)
+constexpr int kAwayX = -2000;
+
 // A field of a game object.
 template <typename T>
 T& field(uintptr_t object, uintptr_t offset) {
@@ -43,6 +46,8 @@ struct Picture {
         int height = 0;
     };
     std::vector<Tile> tiles;  // by the game's tile index
+    // 3.0.28-beta.19: its window drawn off the screen (the game's chat while the new one shows): the twin stands still
+    bool away = false;
 };
 
 // A tile's surface: whose tile it is.

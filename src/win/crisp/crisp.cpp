@@ -350,7 +350,9 @@ uint32_t UAGFX_THISCALL onCopyFrom(void* p, int x, int y, int w, int h, void* ch
         [&] {
             pic = picture(self(p));
             kid = pic && child ? picture(self(child)) : nullptr;
-            copies = pic && copyFromRegion(x, y, w, h, pic->twin->width(), pic->twin->height(), r);
+            // 3.0.28-beta.19: into a picture no one sees nothing is copied - the game's chat behind the new one put its
+            // input line there every frame, 2-3 % of the game's thread
+            copies = pic && !pic->away && copyFromRegion(x, y, w, h, pic->twin->width(), pic->twin->height(), r);
             if (copies) {  // what both twins missed so far, before the copy mixes them
                 noteCopy(kid ? kid->twin->width() : r.width(), kid ? kid->twin->height() : r.height(), *pic->twin);
                 pic->twin->sync(pic->bits, r);
@@ -471,7 +473,15 @@ uint32_t UAGFX_THISCALL onDraw(void* p, int x, int y, int w, int h, uint32_t arg
         [&] {
             State& s = state();
             pic = picture(self(p));
-            const bool dirty = field<uint8_t>(self(p), ce::kDirty) != 0;
+            bool dirty = field<uint8_t>(self(p), ce::kDirty) != 0;
+            const bool away = x <= kAwayX;
+            if (pic && pic->away && !away) {  // back in sight: what it missed, then every window drawn anew
+                dirty = true;
+                if (const uintptr_t head = readable(ce::kWindowList, 4) ? field<uintptr_t>(ce::kWindowList, 0) : 0)
+                    LOG_INFO("crisp text: a window back on the screen, %d windows redrawn", markWindows(head, 0));
+            }
+            if (pic) pic->away = away;
+            if (away) dirty = false;
             if (pic && dirty && pic->twin->sync(pic->bits, whole(*pic)) > 0 &&
                 s.loggedSizes.insert(uint32_t(pic->twin->width()) << 16 | uint32_t(pic->twin->height())).second)
                 LOG_INFO("crisp text: a %dx%d window changed outside the known calls", pic->twin->width(),
@@ -482,7 +492,7 @@ uint32_t UAGFX_THISCALL onDraw(void* p, int x, int y, int w, int h, uint32_t arg
             lost(self(p));
         });
     const uint32_t result = original<DrawFn>(ce::kDraw)(p, x, y, w, h, argb);
-    if (pic) guarded([&] { uploadTiles(*pic); }, [p] { lost(self(p)); });
+    if (pic && !pic->away) guarded([&] { uploadTiles(*pic); }, [p] { lost(self(p)); });
     return result;
 }
 
