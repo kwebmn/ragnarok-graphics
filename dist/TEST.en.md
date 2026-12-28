@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.11 — what's new · 2026-12-28
+
+- For virtual machines and computers with an old timer: where asking Windows for the time is slow, the client tells the time by the processor itself, checked against Windows' clock. On other computers nothing changes.
+
 # uaRO Graphics 3.0.28-beta.10 — what's new · 2026-12-28
 
 - Fixed: on a computer with no sound device the game closed with «Audio System Init Failed». Now it starts silent, and the sound comes once a device is connected.
