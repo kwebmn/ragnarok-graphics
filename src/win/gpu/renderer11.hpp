@@ -1413,6 +1413,7 @@ private:
     UINT failedWidth_ = 0, failedHeight_ = 0;
     RetryTimer swapRetry_{2000};
     bool tearing_ = false;
+    bool software_ = false;  // 3.0.28-beta.14: Windows' Basic Render Driver, no card
     Rect picture_;
     FramePacer pacer_;  // 0.85: [frames] fps_limit
 
