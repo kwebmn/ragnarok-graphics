@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.12 — what's new · 2026-12-28
+
+- Fixed: in a small game window the chat's words had too thick a black outline. Now small letters get a thin one, large ones stay as they were.
+
 # uaRO Graphics 3.0.28-beta.11 — what's new · 2026-12-28
 
 - For virtual machines and computers with an old timer: where asking Windows for the time is slow, the client tells the time by the processor itself, checked against Windows' clock. On other computers nothing changes.
