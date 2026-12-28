@@ -1,4 +1,6 @@
 #pragma once
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -45,6 +47,52 @@ struct Frame {
 struct Winter {
     const std::vector<garlands::Icicle>* icicles = nullptr;  // the file's places
     const std::vector<breath::Puff>* puffs = nullptr;        // the world's
+};
+// 3.0.28-beta.28 (payon: 2755 bulbs and 7589 icicles gone through each frame, one by one): a list's places in runs of
+// kRun next to each other (an eave's follow one another), each run's ball - one out of sight leaves its run out whole.
+// Made once a list; of() makes them again for another
+constexpr size_t kRun = 32;
+struct Runs {
+    struct Ball {
+        float at[3];  // the file's places
+        float radius;
+    };
+    std::vector<Ball> balls;
+
+    template <class Thing>
+    const std::vector<Ball>& of(const std::vector<Thing>& things) {
+        const Thing none{};
+        const Thing& a = things.empty() ? none : things.front();
+        const Thing& b = things.empty() ? none : things[things.size() / 2];
+        const Thing& c = things.empty() ? none : things.back();
+        const float key[7] = {a.x, a.z, b.x, b.z, c.x, c.z, a.phase + b.phase + c.phase};
+        if (data_ == things.data() && size_ == things.size() && std::equal(key, key + 7, key_)) return balls;
+        data_ = things.data(), size_ = things.size();
+        std::copy(key, key + 7, key_);
+        balls.clear();
+        for (size_t from = 0; from < things.size(); from += kRun) {
+            const size_t to = std::min(things.size(), from + kRun);
+            float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+            for (size_t i = from; i < to; ++i) {
+                const float at[3] = {things[i].x, things[i].y, things[i].z};
+                for (int k = 0; k < 3; ++k) lo[k] = std::min(lo[k], at[k]), hi[k] = std::max(hi[k], at[k]);
+            }
+            Ball ball{};
+            float d2 = 0.0f;
+            for (int k = 0; k < 3; ++k) {
+                ball.at[k] = 0.5f * (lo[k] + hi[k]);
+                d2 += 0.25f * (hi[k] - lo[k]) * (hi[k] - lo[k]);
+            }
+            ball.radius = std::sqrt(d2);
+            balls.push_back(ball);
+        }
+        return balls;
+    }
+
+private:
+    const void* data_ = nullptr;
+    size_t size_ = 0;
+    float key_[7] = {};
 };
 // night 0-1 (the bulbs and the sparks brighter at night), now the effects' clock (the bulbs' twinkle, the bursts),
 // fireworks the show's strength now (core/holiday fireworksAt; 0 none). The 3D view's bursts before the camera: their
