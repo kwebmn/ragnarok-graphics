@@ -26,8 +26,8 @@ const std::vector<Check>& all() {
           "хвилин. Проблема - миша помітно запізнюється, картинка блимає або видно рвані шматки.",
           "Для Direct3D 12, где игра не достигает вашего ограничения FPS. Походите с включённым и выключенным "
           "несколько минут. Проблема - мышь заметно запаздывает, картинка мигает или видны рваные куски."}},
-        // 3.0.28-beta.25 (core/mirror_need)
-        {"mirror_need_28b25", "3.0.28-beta.25", "effects.world_reflections",
+        // 3.0.28-beta.25, .26 (core/mirror_need)
+        {"mirror_need_28b26", "3.0.28-beta.26", "effects.world_reflections",
          {"The reflections in the water worked out by less", "Відображення у воді рахуються ощадливіше",
           "Отражения в воде считаются экономнее"},
          {"Walk by the water and turn the camera, from above and in the 3D view: the houses, trees and rocks are "

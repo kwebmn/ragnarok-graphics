@@ -29,7 +29,7 @@ constexpr float kCasterReachWide = 600.0f;
 const mirrorneed::Need& Renderer::Impl::castersWanted() {
     if (casterNeed.made) return casterNeed;
     casterNeed.made = true;
-    casterNeed.mirror = mirrorCollecting() && waterLevelKnown && castersFrame - waterAt <= mirrorneed::kWaterFrames &&
+    casterNeed.mirror = mirrorCollecting() && waterLevelKnown && waterSeen.lately() &&
                         mirrorneed::make(viewToWorld, gameWidth, gameHeight, waterLevel, mirrorneed::kMargin,
                                          casterNeed.by);
     casterNeed.lights.clear();
