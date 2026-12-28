@@ -514,6 +514,7 @@ bool Renderer11::create(const std::string& shaderCache, const std::string& ready
             char name[256];
             const int n = WideCharToMultiByte(CP_UTF8, 0, d.Description, -1, name, sizeof name, nullptr, nullptr);
             adapter_ = n > 0 ? std::string(name) : std::string();
+            software_ = d.VendorId == 0x1414 && d.DeviceId == 0x8C;
         }
         adapter->GetParent(__uuidof(IDXGIFactory1), reinterpret_cast<void**>(&factory_));
     }
@@ -2784,7 +2785,11 @@ bool Renderer11::ensureSwapChain(HWND window, UINT width, UINT height, bool want
         drop(f5);
         hr = E_FAIL;
         const char* model = "copy";
-        if (SUCCEEDED(factory_->QueryInterface(__uuidof(IDXGIFactory2), reinterpret_cast<void**>(&f2)))) {
+        // 3.0.28-beta.14 (the owner's Windows Server over a remote desktop): the card in software keeps to the copy
+        // model - in the flip one its pictures wait for a desktop nobody looks at, and with all of them given away
+        // the next texture's upload waited for good (the game hung, twice 28.12)
+        if (!software_ &&
+            SUCCEEDED(factory_->QueryInterface(__uuidof(IDXGIFactory2), reinterpret_cast<void**>(&f2)))) {
             for (const DXGI_SWAP_EFFECT effect : {DXGI_SWAP_EFFECT_FLIP_DISCARD, DXGI_SWAP_EFFECT_FLIP_SEQUENTIAL}) {
                 DXGI_SWAP_CHAIN_DESC1 d{};
                 d.Width = width;
