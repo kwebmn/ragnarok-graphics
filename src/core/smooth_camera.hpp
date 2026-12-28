@@ -21,6 +21,13 @@ float share(double dtMs, double tauMs = kTauMs);
 constexpr double kStepMs = 16.0;
 float followShare(double dtMs);  // 1 - 0.9^(dt / 16); the game's tenth when the time is not known
 
+// 3.0.28-beta.6: the turn, the tilt and the zoom by the time with [camera] even too - at 144 frames a second they went
+// over twice as fast as at 60; [camera] smooth still has its own, softer
+struct Shares {
+    float turn = kGameShare, follow = kGameShare;
+};
+Shares sharesOf(bool smooth, bool even, double dtMs);
+
 // The game's ease (uaRO.exe): FUN_004faca0, its one call in the view's frame (FUN_004fa640 at 0x4fa662) and its three
 // shares of the way for the turn, the tilt and the distance - fmul dword ptr [0x69c5fc], the exe's 0.1 (used in 70
 // places: never changed itself, the three fmuls pointed at the driver's own share)

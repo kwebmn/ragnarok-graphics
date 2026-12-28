@@ -15,6 +15,13 @@ float followShare(double dtMs) {
     return share(dtMs, tau);
 }
 
+Shares sharesOf(bool smooth, bool even, double dtMs) {
+    Shares s;
+    if (even) s.turn = s.follow = followShare(dtMs);
+    if (smooth) s.turn = share(dtMs);
+    return s;
+}
+
 std::array<uint8_t, 6> fmulAt(uint32_t address) {
     return {0xD8, 0x0D, uint8_t(address), uint8_t(address >> 8), uint8_t(address >> 16), uint8_t(address >> 24)};
 }

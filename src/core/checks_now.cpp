@@ -8,15 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.28-beta.5 (core/smooth_camera)
-        {"camera_even_28b5", "3.0.28-beta.5", "camera.even",
-         {"The walk goes evenly", "Ходьба йде рівно", "Ходьба идёт ровно"},
-         {"Walk across a town: the ground goes by evenly, without small jerks. A problem - the camera "
-          "falling behind your character, or jumping.",
-          "Пройдіться містом: земля пливе рівно, без дрібних ривків. Проблема — камера відстає від персонажа "
-          "або стрибає.",
-          "Пройдитесь по городу: земля плывёт ровно, без мелких рывков. Проблема — камера отстаёт от персонажа "
-          "или прыгает."}},
+        // 3.0.28-beta.6 (core/smooth_camera)
+        {"camera_even_28b6", "3.0.28-beta.6", "camera.even",
+         {"The camera goes evenly", "Камера рухається рівно", "Камера движется ровно"},
+         {"Walk across a town and turn the camera: the ground goes by evenly, without small jerks. "
+          "A problem - the camera falling behind your character, or jumping.",
+          "Пройдіться містом, поверніть камеру: земля пливе рівно, без дрібних ривків. "
+          "Проблема — камера відстає від персонажа або стрибає.",
+          "Пройдитесь по городу, поверните камеру: земля плывёт ровно, без мелких рывков. "
+          "Проблема — камера отстаёт от персонажа или прыгает."}},
         // 3.0.28-beta.3 (core/screen_rate)
         {"by_screen_28b3", "3.0.28-beta.3", "frames.by_screen",
          {"More frames on a fast monitor", "Більше кадрів на швидкому моніторі", "Больше кадров на быстром мониторе"},
