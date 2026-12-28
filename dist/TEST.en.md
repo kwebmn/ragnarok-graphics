@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.15 — what's new · 2026-12-28
+
+- For computers with no graphics card: less work for the processor in each frame - the finished picture goes to the window as it is, Windows stretches it.
+
 # uaRO Graphics 3.0.28-beta.14 — what's new · 2026-12-28
 
 - For computers with no graphics card: pictures go to the screen another way. Before, the game could hang on a Windows Server when the remote desktop stopped showing it.
