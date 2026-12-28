@@ -428,7 +428,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         // other
         if (water && ownWater != 1 && ownState.oneSea) return;
         water = water && waterWanted() && copyScene();
-        if (water) waterAt = castersFrame;  // 3.0.28-beta.25
+        if (water) waterSeen.drawn(waterAskData != nullptr);  // 3.0.28-beta.25
         if (water && mirrorDue() && !applyMirror()) return;  // 1.16: the world mirrored, before the first water
         if (water) {  // 3.0.24-beta.44: how many and how much of the picture (the log's water line)
             ++waterDrawTally;
@@ -656,6 +656,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         lastTextureKey = textureKey;
     }
     PendingDraw next;
+    next.water = water;
     next.textureKey = textureKey;
     next.textures = lastTextures;
     next.samplers = samplers;

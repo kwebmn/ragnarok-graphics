@@ -296,6 +296,7 @@ struct Slot {
     bool timed = false;                      // its list's start and end times are in the timer's buffer
     bool upscaleTimed = false;               // and those of an upscale in it
     bool aiTimed = false;                    // and those of the AI textures' work in it
+    UINT waterAsked = 0;  // 3.0.28-beta.26: the water's draws counted by the card in it
     uint32_t effectTimed = 0;                // 0.39.2: and those of these effects (1 << EffectTimer)
     // 3.0.5-beta.2: [debug] profile - its list's marks (Impl::profileMark): their names, the processor's clock
     UINT marked = 0;
@@ -389,6 +390,7 @@ struct Renderer::Impl {
         UINT indexCount = 0, firstIndex = 0;
         UINT card = 0;  // 3.0.20-beta.11: the game's still models' faces from the card - so many instances (model_vs)
         UINT ground = 0;  // 3.0.20-beta.23: the own ground from the card - so many 32-bit indices (ground_vs)
+        bool water = false;  // 3.0.28-beta.26: its pixels counted by the card (waterAsk)
         bool sameState(const PendingDraw& o) const {
             return pso == o.pso && textureKey == o.textureKey && samplers.ptr == o.samplers.ptr &&
                    hasScene == o.hasScene && sceneKey == o.sceneKey && topology == o.topology &&
@@ -1660,7 +1662,7 @@ struct Renderer::Impl {
         casterNeed.made = false;
         casterLightsNow.swap(casterLights);
         casterLights.clear();
-        ++castersFrame;
+        waterSeen.frame();
     }
     void newPicture() {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
@@ -2613,7 +2615,14 @@ struct Renderer::Impl {
     // lately and the last frame's lights; worked out at the frame's first of them
     mirrorneed::Need casterNeed;
     std::vector<mirrorneed::Light> casterLights, casterLightsNow;  // this frame's so far, the last one's
-    uint32_t castersFrame = mirrorneed::kWaterFrames + 1, waterAt = 0;  // the frame's number, the last with water
+    mirrorneed::WaterSeen waterSeen;
+    // 3.0.28-beta.26: the water's draws' pixels that pass the depth, asked of the card - kWaterAsks a list
+    static constexpr UINT kWaterAsks = 8;
+    ID3D12QueryHeap* waterAsk = nullptr;
+    ID3D12Resource* waterAskBuffer = nullptr;
+    const UINT64* waterAskData = nullptr;
+    uint32_t waterShown = 0, waterHidden = 0;  // answers, for the log's line
+    void readWaterAsks(Slot& s, UINT index);
     const mirrorneed::Need& castersWanted();
     uint64_t mirrorKept = 0, mirrorAll = 0, mirrorDraws = 0;  // for the log's water line
     // 3.0.20-beta.37 (the owner's «6,7,8,9», 9): the game's opaque draws noted for the casters, worked out together

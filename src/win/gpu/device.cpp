@@ -231,6 +231,7 @@ bool Renderer::Impl::begin() {
         readTimes(s, slot);
         list->EndQuery(timer, D3D12_QUERY_TYPE_TIMESTAMP, slot * kTimes);
     }
+    readWaterAsks(s, slot);  // 3.0.28-beta.26
     profileRead(s, slot);  // 3.0.5-beta.2
     readTexelProbe(slot);  // 3.0.22-beta.8 (R-QVKRKE)
     profileStart();
@@ -257,6 +258,9 @@ void Renderer::Impl::submit() {
     if (slots[slot].marked > 1)
         list->ResolveQueryData(profileHeap, D3D12_QUERY_TYPE_TIMESTAMP, slot * kMarks12, slots[slot].marked,
                                profileBuffer, UINT64(slot) * kMarks12 * sizeof(UINT64));
+    if (const UINT asked = slots[slot].waterAsked)
+        list->ResolveQueryData(waterAsk, D3D12_QUERY_TYPE_BINARY_OCCLUSION, slot * kWaterAsks, asked, waterAskBuffer,
+                               UINT64(slot * kWaterAsks) * sizeof(UINT64));
     if (timer) {
         Slot& s = slots[slot];
         list->EndQuery(timer, D3D12_QUERY_TYPE_TIMESTAMP, slot * kTimes + 1);
@@ -283,6 +287,17 @@ void Renderer::Impl::submit() {
     slots[slot].fence = fenceValue;
     slotSent = slot;
     slot = (slot + 1) % slotsUsed;
+}
+
+// 3.0.28-beta.26: whether the water of the list that used this slot showed (core/mirror_need WaterSeen)
+void Renderer::Impl::readWaterAsks(Slot& s, UINT index) {
+    if (s.waterAsked && waterAskData) {
+        bool shows = false;
+        for (UINT k = 0; k < s.waterAsked; ++k) shows = shows || waterAskData[index * kWaterAsks + k] != 0;
+        waterSeen.told(shows);
+        ++(shows ? waterShown : waterHidden);
+    }
+    s.waterAsked = 0;
 }
 
 void Renderer::Impl::readTimes(Slot& s, UINT index) {
@@ -465,6 +480,10 @@ void Renderer::Impl::noteGpuFrame() {
                  double(waterDrawTally) / frames, double(waterOwnTally) / frames,
                  100.0 * waterAreaTally / frames / picture);
     }
+    if ((waterShown || waterHidden) && gpuFrames)  // 3.0.28-beta.26
+        LOG_INFO("water: seen in %u of %u of its pictures%s", waterShown, waterShown + waterHidden,
+                 waterShown ? "" : " - behind what stands before it, no world reflections made for it");
+    waterShown = waterHidden = 0;
     if (mirrorAll && gpuFrames)  // 3.0.28-beta.25
         LOG_INFO("world reflections: %.0f of the %.0f things gathered a frame shown in the water's mirror, %.0f draws",
                  double(mirrorKept) / gpuFrames, double(mirrorAll) / gpuFrames, double(mirrorDraws) / gpuFrames);
@@ -872,6 +891,15 @@ void Renderer::Impl::flushDraws() {
         return;
     }
     const UINT stride = pendingBatch.stride();
+    UINT ask = ~0u;  // 3.0.28-beta.26
+    if (p.water && waterAskData) {
+        if (slots[slot].waterAsked < kWaterAsks) {
+            ask = slot * kWaterAsks + slots[slot].waterAsked++;
+            list->BeginQuery(waterAsk, D3D12_QUERY_TYPE_BINARY_OCCLUSION, ask);
+        } else {
+            waterSeen.drawn(false);  // more of them than are asked about: taken for seen
+        }
+    }
     const D3D12_VERTEX_BUFFER_VIEW vb{vertexBase + pendingBatch.firstByte(), pendingBatch.vertices() * stride, stride};
     list->IASetVertexBuffers(0, 1, &vb);
     if (kind == batch::Kind::Quads) {
@@ -886,6 +914,7 @@ void Renderer::Impl::flushDraws() {
     } else {
         list->DrawInstanced(pendingBatch.vertices(), 1, 0, 0);
     }
+    if (ask != ~0u) list->EndQuery(waterAsk, D3D12_QUERY_TYPE_BINARY_OCCLUSION, ask);
     ++drawCalls;
     pendingBatch.close();
 }
@@ -2110,6 +2139,9 @@ void Renderer::Impl::destroy() {
     releaseCom(timer);
     releaseCom(timerBuffer);
     timerData = nullptr;
+    releaseCom(waterAsk);  // 3.0.28-beta.26
+    releaseCom(waterAskBuffer);
+    waterAskData = nullptr;
     profileRelease();  // 3.0.5-beta.2
     releaseCom(copyPipeline);
     releaseCom(hudless);
@@ -3132,6 +3164,18 @@ bool Renderer::create(std::string& error) {
     } else {
         releaseCom(m.timer);
         releaseCom(m.timerBuffer);
+    }
+    qh.Type = D3D12_QUERY_HEAP_TYPE_OCCLUSION;  // 3.0.28-beta.26: whether the water shows
+    qh.Count = kSlots * Impl::kWaterAsks;
+    void* asks = nullptr;
+    if (SUCCEEDED(m.device->CreateQueryHeap(&qh, __uuidof(ID3D12QueryHeap), reinterpret_cast<void**>(&m.waterAsk))) &&
+        (m.waterAskBuffer = createBuffer(m.device, D3D12_HEAP_TYPE_READBACK, qh.Count * sizeof(UINT64),
+                                         D3D12_RESOURCE_STATE_COPY_DEST)) &&
+        SUCCEEDED(m.waterAskBuffer->Map(0, nullptr, &asks))) {
+        m.waterAskData = static_cast<const UINT64*>(asks);
+    } else {
+        releaseCom(m.waterAsk);
+        releaseCom(m.waterAskBuffer);
     }
     if (FAILED(m.device->CreateFence(0, D3D12_FENCE_FLAG_NONE, __uuidof(ID3D12Fence), reinterpret_cast<void**>(&m.fence))) ||
         !(m.fenceEvent = CreateEventA(nullptr, FALSE, FALSE, nullptr))) {

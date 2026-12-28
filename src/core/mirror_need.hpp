@@ -43,7 +43,25 @@ struct Light {
 
 constexpr float kMargin = 1.25f;       // of the half angles: the camera turned within a frame
 constexpr float kLightRoom = 64.0f;    // past a light's reach: it moves or comes up a frame later
-constexpr uint32_t kWaterFrames = 120;  // the mirror's things gathered so long after the last water in sight
+constexpr uint32_t kWaterFrames = 600;  // the mirror's things gathered so long after the last water in sight
+
+// 3.0.28-beta.26 (28.12, Payon, Prontera and Alberta: the water drawn every frame, all of it behind the houses and
+// under the ground - its mirror made for nothing): whether the water shows. The card counts its pixels that pass the
+// depth, the answer comes a list or three later; where it cannot be asked, the water's draw is taken for water seen
+class WaterSeen {
+public:
+    void frame() { now_ += now_ - at_ <= kWaterFrames ? 1u : 0u; }  // stands once it is long ago: never wraps round
+    void drawn(bool asked) {
+        if (!asked) at_ = now_;
+    }
+    void told(bool shows) {
+        if (shows) at_ = now_;
+    }
+    bool lately() const { return now_ - at_ <= kWaterFrames; }
+
+private:
+    uint32_t now_ = kWaterFrames + 1, at_ = 0;
+};
 
 // What this frame's casters are wanted for
 struct Need {

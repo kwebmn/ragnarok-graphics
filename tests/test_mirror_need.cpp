@@ -53,6 +53,21 @@ TEST(mirror_need_by_a_light) {
     CHECK(!n.wants(far, farHi));
 }
 
+TEST(mirror_need_water_told_by_the_card) {
+    mirrorneed::WaterSeen w;
+    CHECK(!w.lately());  // none yet
+    for (int k = 0; k < 2000; ++k) w.drawn(true), w.told(false), w.frame();
+    CHECK(!w.lately());  // drawn, but behind the houses
+    w.told(true);
+    CHECK(w.lately());
+    for (uint32_t k = 0; k < mirrorneed::kWaterFrames; ++k) w.frame();
+    CHECK(w.lately());
+    w.frame();
+    CHECK(!w.lately());
+    w.drawn(false);  // no way to ask: by the draw
+    CHECK(w.lately());
+}
+
 TEST(mirror_need_draws_joined_in_their_order) {
     const std::vector<Thing> all = {{3, 7, false, 0.5f}, {6, 7, false, 0.5f}, {9, 8, false, 0.5f},
                                     {3, 7, true, 0.5f},  {3, 7, false, 0.5f}};
