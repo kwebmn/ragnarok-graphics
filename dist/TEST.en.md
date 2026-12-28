@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.18 — what's new · 2026-12-28
+
+- NVIDIA Reflex: where the FPS limit (or the monitor's rate) is not reached, the game stops waiting for each frame to be shown until it is again - more frames, the mouse up to a frame later there. Alt+O → «Speed and screen» → «Reflex: more frames when they fall short», on by default.
+- The log names the old windows whose pictures are copied most often: to find what still costs time.
+
 # uaRO Graphics 3.0.28-beta.17 — what's new · 2026-12-28
 
 - Less work for the processor each frame, the picture stays the same: the light on hills, the garlands and icicles that are out of sight, the colours of far houses and trees once they are known.
