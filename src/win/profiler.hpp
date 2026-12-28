@@ -37,6 +37,9 @@ public:
     // (win/stall_watch) looked at four times a second: still for a second - sampled until it beats again, then «the
     // game's thread: stood still N s» with the tally (where it waited: Windows' function and who called it)
     void watch(DWORD gameThread, HWND window);
+    // 3.0.28-beta.8: a picture shown (the game's thread) - a long frame is from one to the next, as «frames' pace» has
+    // it: a warp in the same map shows 17 of them in one pass of the game's loop, told as «a frame of 281 ms»
+    void shown() { InterlockedIncrement(&shown_); }
 
 private:
     enum : LONG { kShut, kOpen, kReport, kDrop };  // window_
@@ -51,6 +54,7 @@ private:
     volatile LONG window_ = kShut;
     volatile LONG leaving_ = 0;  // 3.0.27-beta.75: the window open for the way out of a map, its loading not begun
     volatile LONG quit_ = 0;
+    volatile LONG shown_ = 0;
     volatile LONG watching_ = 0;   // 3.0.11-beta.94: the stall watch on
     bool watchAsked_ = false;      // the game's thread's: watch() did its work
     HWND volatile gameWindow_ = nullptr;

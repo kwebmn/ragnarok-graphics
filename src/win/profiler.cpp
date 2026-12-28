@@ -465,9 +465,9 @@ void Profiler::sampleLoop() {
                 still.report(1.0);  // emptied for the next one
             }
         }
-        if (watching_ && slowTold < stallwatch::kSlowTold && stallBeats(beats)) {  // 3.0.28-beta.7
+        if (watching_ && slowTold < stallwatch::kSlowTold && shown_) {  // 3.0.28-beta.7
             const bool busy = open || stillLive || !gameWindow_ || GetForegroundWindow() != gameWindow_;
-            const stallwatch::Event e = slowFrame.look(beats, GetTickCount64(), busy);
+            const stallwatch::Event e = slowFrame.look(uint32_t(shown_), GetTickCount64(), busy);
             if (e == stallwatch::Event::Began && !slowListed) {
                 slowListed = true;  // once a while: the list takes some of the frame
                 mods.list();

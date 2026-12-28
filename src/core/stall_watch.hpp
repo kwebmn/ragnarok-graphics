@@ -36,8 +36,8 @@ constexpr int kSlowTold = 40;  // a game's, at most
 
 class SlowFrame {
 public:
-    // The beats counted so far, now (ms); `busy`: another of the watches has the thread - none of ours
-    Event look(uint32_t beats, uint64_t nowMs, bool busy);
+    // The pictures shown so far (3.0.28-beta.8), now (ms); `busy`: another of the watches has the thread - none of ours
+    Event look(uint32_t shown, uint64_t nowMs, bool busy);
     bool slow() const { return slow_; }
     uint64_t lastMs() const { return lastMs_; }  // the last slow frame's length, at its end
 

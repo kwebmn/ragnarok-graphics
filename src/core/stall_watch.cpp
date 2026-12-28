@@ -24,14 +24,14 @@ bool Watch::hangDue(uint64_t nowMs) {
     return true;
 }
 
-Event SlowFrame::look(uint32_t beats, uint64_t nowMs, bool busy) {
-    const bool moved = !seen_ || beats != beats_;
+Event SlowFrame::look(uint32_t shown, uint64_t nowMs, bool busy) {
+    const bool moved = !seen_ || shown != beats_;
     const bool was = slow_;
     if (moved || busy) {
         lastMs_ = seen_ && was ? nowMs - changedMs_ : 0;
         seen_ = true;
         slow_ = false;
-        beats_ = beats;
+        beats_ = shown;
         changedMs_ = nowMs;
         return was ? Event::Ended : Event::None;
     }
