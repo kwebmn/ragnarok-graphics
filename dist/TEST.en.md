@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.23 — what's new · 2026-12-28
+
+- The mouse cursor, the game's and the interface's, is drawn where the mouse is at the moment the picture goes to the graphics card. The interface's own cursor used to be a frame late. The switch: Alt+O, Interface, Main, "Cursor follows the mouse without delay".
+- For a trial, off by default: "Start a frame without waiting for the card" (Alt+O, Speed and screen). Direct3D 12 only; there may be more frames where your FPS limit is not reached, and the mouse may answer a little later.
+
 # uaRO Graphics 3.0.28-beta.22 — what's new · 2026-12-28
 
 - Less work for the processor in the 3D view, the picture stays the same: the game's points go to the graphics card once a frame and not after each part drawn, and the ground under the grass is prepared once a map.
