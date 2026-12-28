@@ -193,3 +193,10 @@ TEST(scale_upscaler_samples_textures_for_the_pictures_pixels) {
     CHECK_EQ(upscaleMipBias(0.0, 2.0), 0.0f);
     CHECK_EQ(upscaleMipBias(1.5, 0.0), 0.0f);
 }
+
+TEST(scale_the_picture_fills_the_window) {  // 3.0.28-beta.15
+    CHECK(fillsWindow(1400, 755, 1600, 863));
+    CHECK(fillsWindow(1024, 768, 1024, 768));
+    CHECK(!fillsWindow(1024, 768, 1920, 1080));  // bars at its sides: drawn by us
+    CHECK(!fillsWindow(0, 0, 800, 600));
+}
