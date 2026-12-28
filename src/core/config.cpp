@@ -796,6 +796,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.spaceAction);
         } else if (key == "interface.control_hints") {  // 3.0.21-beta.13: the key hints
             setBool(val, c.keyHints);
+        } else if (key == "interface.cursor_now") {  // 3.0.28-beta.23
+            setBool(val, c.cursorNow);
         } else if (key == "interface.cursor") {  // 3.0.11-beta.198: the cursor's look
             for (const CursorLook l : {CursorLook::Game, CursorLook::Dark, CursorLook::Light})
                 if (val == cursorLookToken(l)) c.cursorLook = l;
@@ -1443,6 +1445,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.reflexYield);
         } else if (key == "frames.fast_cells") {  // 3.0.28-beta.21
             setBool(val, c.fastCells);
+        } else if (key == "frames.third_list") {  // 3.0.28-beta.23
+            setBool(val, c.thirdList);
         } else if (key == "debug.state_cache") {
             setBool(val, c.stateCache);
         } else if (key == "debug.fast_pick") {

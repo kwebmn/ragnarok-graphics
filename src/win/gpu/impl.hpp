@@ -115,7 +115,7 @@ inline double msSince(const LARGE_INTEGER& from) {
     return double(now.QuadPart - from.QuadPart) * 1000.0 / double(f.QuadPart);
 }
 
-constexpr UINT kSlots = 2;              // submissions in flight
+constexpr UINT kSlots = 3;              // submissions in flight at most (3.0.28-beta.23: slotsUsed of them)
 constexpr UINT kMarks12 = 256;          // 3.0.5-beta.2: [debug] profile's marks a list (more stretch the last span)
 // 0.39.2: the effects timed one by one, for the log; 0.76: the sky, the light in the air and the floors' reflections
 // their own. 2.2.2: the sun's shadows' gone with them (2.1.4); 2.4.1: the new trees' too.
@@ -136,7 +136,7 @@ inline const effect_costs::TimedPass& passName(UINT e) { return effect_costs::kT
 constexpr UINT kTimes = 6 + 2 * kEffectTimes;
 constexpr UINT kCpuSrvCount = 65536;    // one SRV per texture (the client keeps thousands), the white one, the target
 constexpr UINT kNoSrv = UINT(-1);       // allocSrv: the heap is full
-constexpr UINT kGpuSrvCount = 65536;    // texture pairs bound for drawing: each slot's list has its own part
+constexpr UINT kGpuSrvCount = 32768 * kSlots;  // texture pairs bound for drawing: each slot's list has its own part
 constexpr UINT kRingPerSlot = kGpuSrvCount / kSlots;
 constexpr UINT kSamplerCount = 1024;    // cache of sampler pairs, two descriptors each
 constexpr UINT64 kUploadSize = 32ull << 20;  // per slot; grows when one submission needs more
@@ -287,6 +287,7 @@ struct Slot {
     uint8_t* mapped = nullptr;
     UINT64 size = 0;
     UINT64 used = 0;
+    LONGLONG frameFrom = 0;                  // 3.0.28-beta.23: a frame's last list - when its drawing began
     UINT64 fence = 0;                        // signalled when this slot's last submission finished
     std::vector<IUnknown*> garbage;          // let go once that fence has passed
     std::vector<Place> rooms;                // 3.0.27-beta.73: the places of those in the shared heaps
@@ -341,17 +342,28 @@ struct Renderer::Impl {
     UINT64 fenceValue = 0;
     Slot slots[kSlots];
     UINT slot = 0;
+    // 3.0.28-beta.23: [frames] third_list - three lists in flight for two (a frame is two of them: its drawing and its
+    // present), so that a frame begins without a wait for the drawing of the one before; the slot sent last
+    UINT slotsUsed = 2, slotSent = 0;
+    bool thirdFailed = false, thirdWanted = false;
+    void useSlots(UINT n);      // between frames: the card waited out, the third one's things made or let go
+    void letGoOf(Slot& s);      // what waited for the slot's fence, once it has passed
+    LONGLONG frameFrom = 0;     // when this frame's drawing began, its wait for a slot too
+    double readyMs = 0.0;       // from there to the card's end of the frame, the log's window
+    uint32_t readyFrames = 0;
+    UINT64 clockGpu = 0, clockCpu = 0;  // the queue's two clocks read together (GetClockCalibration)
+    ULONGLONG clockAt = 0;
     bool open = false;
     // 2.4.3: a resource the GPU may still read goes once the list that could read it has run: the open list's slot,
     // or - no list open - the last submitted one's (its slot's begin() waits for that submission). Until now it went
     // to slots[slot] always, which between two lists is the slot about to begin: freed after a wait for the
     // submission before last only, while the last could still read it (R-TT5RVW: the device lost after an A/B).
     void discard(IUnknown* r) {
-        if (r) slots[open ? slot : (slot + kSlots - 1) % kSlots].garbage.push_back(r);
+        if (r) slots[open ? slot : slotSent].garbage.push_back(r);
     }
     void discard(IUnknown* r, const Place& place) {  // 3.0.27-beta.74: and its place another's then
         discard(r);
-        if (r && place) slots[open ? slot : (slot + kSlots - 1) % kSlots].rooms.push_back(place);
+        if (r && place) slots[open ? slot : slotSent].rooms.push_back(place);
     }
     LetGo<IUnknown> letGo{&letGoTold};  // 3.0.27-beta.73: the garbage of a slot, once its fence has passed
     static void letGoTold(const Gone& of);

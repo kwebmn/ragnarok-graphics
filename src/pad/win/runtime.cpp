@@ -160,6 +160,7 @@ struct State {
     Settings menuBefore;        // the settings as the menu found them: only what changed gets written
     bool mouseSupported = false;  // the client's cursor and resolution can be read from its memory
     bool loggedExact = false;
+    LONGLONG polledAt = 0;  // 3.0.28-beta.23: the clock as the game was given the Windows cursor's place; 0: it was not
     MouseGate gate;             // the real mouse's clicks and wheel reach the game only over it
     int claimsLogged = 0;       // 3.0.11-beta.33: «a press a part of the driver's took» lines
     MouseKeys mouseKeys;        // the middle and side buttons as F1-F9
@@ -1910,6 +1911,7 @@ void onMouseState(DWORD cb, LPVOID data) {
     if (s.nState++ == 0) LOG_INFO("first mouse GetDeviceState, %lu bytes", (unsigned long)cb);
     guarded("mouse state", [&] {
         if (!onGameThread()) return;
+        s.polledAt = 0;
         tick();
         if (!data || cb < sizeof(DIMOUSESTATE) || !s.hwnd) return;
         auto* st = static_cast<DIMOUSESTATE*>(data);
@@ -2023,6 +2025,11 @@ void onMouseState(DWORD cb, LPVOID data) {
         }
         st->lX = step.dx;
         st->lY = step.dy;
+        if (exact && !s.mouse.active) {  // 3.0.28-beta.23
+            LARGE_INTEGER at;
+            QueryPerformanceCounter(&at);
+            s.polledAt = at.QuadPart;
+        }
         if (step.settling) {  // the cursor sits in the corner this frame: no clicks there
             st->rgbButtons[0] = 0;
             st->rgbButtons[1] = 0;
@@ -2325,6 +2332,30 @@ bool keepsLock(uint32_t id) {
     const uint32_t now = GetTickCount();
     const std::optional<Cell> at = w.actorPos(id, now);
     return at && cellDistance(w.selfPos(now), *at) <= kKeepReach;
+}
+
+bool pointerSince(int& dx, int& dy, double& ms) {
+    dx = dy = 0;
+    ms = 0;
+    State& s = S();
+    if (!healthy() || !s.polledAt || !s.hwnd || s.mouse.active || s.hold.on) return false;
+    POINT target{};
+    const remote::Mouse rm = remote::mouse();
+    if (rm.on) {
+        target = POINT{rm.x, rm.y};
+    } else if (GetForegroundWindow() != s.hwnd || !GetCursorPos(&target) || !ScreenToClient(s.hwnd, &target)) {
+        return false;
+    }
+    RECT rc{};
+    int cx = 0, cy = 0, gw = 0, gh = 0;
+    if (!GetClientRect(s.hwnd, &rc) || !clientmouse::read(cx, cy, gw, gh) ||
+        !s.bridge.since(target.x, target.y, rc.right - rc.left, rc.bottom - rc.top, gw, gh, dx, dy))
+        return false;
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    ms = double(now.QuadPart - s.polledAt) * 1000.0 / double(f.QuadPart);
+    return true;
 }
 
 bool takeLook(long& dx, long& dy) {

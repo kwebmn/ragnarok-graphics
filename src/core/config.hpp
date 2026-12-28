@@ -1127,6 +1127,8 @@ struct Config {
     // closedwin::kFreeLetters
     closedwin::Keys ownKeys = closedwin::kDefaultKeys;
     CursorLook cursorLook = CursorLook::Game;  // 3.0.11-beta.198: [interface] cursor
+    // 3.0.28-beta.23: [interface] cursor_now - the cursor drawn where the mouse is as the picture goes to the card
+    bool cursorNow = true;
     // 3.0.11-beta.105 (the owner: «а можно клетку куда идти над стрелкой не рисовать?»): [interface] walk_mark - the
     // mark at the arrow's end where the character goes (a diamond, a cell's corners or frame, a small ring)
     bool walkMark = false;
@@ -1627,6 +1629,9 @@ struct Config {
     bool reflexYield = true;
     // 3.0.28-beta.21 (core/ground_cell): [frames] fast_cells - the game's ground cells worked out by ours
     bool fastCells = true;
+    // 3.0.28-beta.23: [frames] third_list - Direct3D 12 begins a frame without a wait for the drawing of the one
+    // before: three lists at the card for two
+    bool thirdList = false;
     bool allowTearing = false;  // let G-SYNC / FreeSync monitors show frames as soon as they are ready
     LogLevel logLevel = LogLevel::Info;
     bool profile = false;  // 0.87: [debug] profile - where the game's thread spends its time, into the log

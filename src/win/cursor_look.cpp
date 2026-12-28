@@ -10,6 +10,7 @@
 #include "core/cursor_art.hpp"
 #include "core/ui_style.hpp"
 #include "core/window_panel.hpp"
+#include "pad/win/runtime.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
@@ -53,6 +54,12 @@ struct State {
     float w = 0, h = 0;
     Slot slots[int(ca::Shape::kCount)];
     int told = 0;
+    bool now = true;  // 3.0.28-beta.23: [interface] cursor_now
+    int placedX = 0, placedY = 0;
+    float hotX = 0, hotY = 0;
+    // the log's minute: the frames drawn nearer the mouse, by how much, how old the game's reading was
+    double since = 0, moved = 0, most = 0, age = 0;
+    int frames = 0;
 };
 
 State& state() {
@@ -103,8 +110,22 @@ static ca::Shape shapeNow(int action) {
     return view3dwin::looking() ? ca::lookShapeOf(action) : ca::shapeOf(action);
 }
 
-void frame(CursorLook look, double k) {
+// 3.0.28-beta.23: the log's line, once a minute in which the mouse moved
+static void noteMoved(State& s, float x, float y, double ms) {
+    const double at = double(GetTickCount64()) / 1000.0, by = std::hypot(double(x), double(y));
+    if (s.since == 0) s.since = at;
+    if (by > 0) ++s.frames, s.moved += by, s.most = std::max(s.most, by), s.age += ms;
+    if (at - s.since < 60.0) return;
+    if (s.frames)
+        LOG_INFO("cursor: %s, %d frames with the mouse on its way: drawn %.1f pixels nearer it (at most %.0f), the "
+                 "game's own reading %.1f ms old", cursorLookToken(s.look), s.frames, s.moved / s.frames, s.most,
+                 s.age / s.frames);
+    s.since = at, s.moved = s.most = s.age = 0, s.frames = 0;
+}
+
+void frame(CursorLook look, double k, bool now) {
     State& s = state();
+    s.now = now;
     look = lookNow(look);
     const float size = float(std::lround(kSize * uistyle::partScale(k)));
     if (look != s.look || size != s.size) {
@@ -173,7 +194,10 @@ void frame(CursorLook look, double k) {
     const Rml::String src = uaui::picture(&art->picture, key, s.srcPrev);
     const float w = float(art->picture.width), h = float(art->picture.height);
     if (src != s.src || w != s.w || h != s.h) s.src = src, s.w = w, s.h = h, s.doc.dirtyAll();
-    s.doc.place(int(std::lround(float(cx) * s.k - art->hotX)), int(std::lround(float(cy) * s.k - art->hotY)));
+    s.hotX = float(art->hotX), s.hotY = float(art->hotY);
+    s.placedX = int(std::lround(float(cx) * s.k - s.hotX));
+    s.placedY = int(std::lround(float(cy) * s.k - s.hotY));
+    s.doc.place(s.placedX, s.placedY);
     s.doc.show(true);
     s.docShown = true;
 }
@@ -181,11 +205,20 @@ void frame(CursorLook look, double k) {
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     State& s = state();
     int cx = 0, cy = 0;
+    int dx = 0, dy = 0;  // 3.0.28-beta.23: the mouse's way since the game read it
+    double age = 0;
+    const bool fresh = s.now && uapad::runtime::pointerSince(dx, dy, age);
     // 3.0.22-beta.45 (R-BWBAPV «в меню мышка под диалогом»: «Вибір персонажа», uaUI's window drawn after the game's
     // frame): the game's own cursor moved over all of ours
     if (s.look == CursorLook::Game) {
-        if (!record.cursorAside() && readGameCursor(cx, cy))
-            record.moveToEnd(cursorFaces(record, float(cx), float(cy), INT_MAX));
+        if (!record.cursorAside() && readGameCursor(cx, cy)) {
+            const std::vector<size_t> own = cursorFaces(record, float(cx), float(cy), INT_MAX);
+            if (fresh && !own.empty()) {
+                for (const size_t c : own) record.moveDraw(c, float(dx), float(dy));
+                noteMoved(s, float(dx), float(dy), age);
+            }
+            record.moveToEnd(own);
+        }
         return;
     }
     if (s.k <= 0 || s.size <= 0) return;
@@ -194,7 +227,13 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     if (faces.empty()) return;  // the game drew none: none of ours either
     for (const size_t c : faces) record.dropCommand(c);
     if (s.docShown) {  // 3.0.18-beta.69: uaUI's cursor layer in their place
-        uaui::draw(record, renderer, uaui::Layer::Cursor);
+        float mx = 0, my = 0;
+        if (fresh) {
+            mx = float(std::lround(float(cx + dx) * s.k - s.hotX) - s.placedX);
+            my = float(std::lround(float(cy + dy) * s.k - s.hotY) - s.placedY);
+            noteMoved(s, mx, my, age);
+        }
+        uaui::draw(record, renderer, uaui::Layer::Cursor, mx, my);
         return;
     }
     const uint32_t mode = read32(kModeNow);

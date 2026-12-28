@@ -1792,7 +1792,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     edgearrowwin::frame(pk);  // 3.0.24-beta.117: the 3D view's lock off the screen - an arrow at the edge
     g_parts.mark("edgearrow", nowMs());
     // 3.0.11-beta.198: [interface] cursor (3.0.18-beta.69: before uaUI's end - its document shown this frame)
-    cursorlook::frame(ui.cursorLook, pk);
+    cursorlook::frame(ui.cursorLook, pk, ui.cursorNow);
     g_parts.mark("cursorlook", nowMs());
     uaui::end();  // 3.0.18-beta.11: uaUI laid out and rendered after its parts' frames
     g_parts.mark("uaui end", nowMs());
@@ -2030,6 +2030,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     o.hdr = config.hdr && enhanced_;  // 0.65: Pause shows the SDR picture
     o.hdrHighlights = config.hdrHighlights;  // 3.0.26-beta.20
     o.reflexYield = config.reflexYield;  // 3.0.28-beta.18
+    o.thirdList = config.thirdList;      // 3.0.28-beta.23
     o.screenHz = screenHz_;
     o.crossPresent = config.crossPresent;  // 3.0.19-beta.9: through the screen's card (gpu/cross_present.cpp)
     o.gpuPriority = config.gpuPriority;    // 3.0.27-beta.9 (#290): the 64-bit renderer first at the card in front

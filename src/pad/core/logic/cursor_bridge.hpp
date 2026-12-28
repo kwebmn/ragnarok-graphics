@@ -19,6 +19,11 @@ public:
     // read from its memory: the target, in pixels of the `width` x `height` client area, is scaled to the
     // game's pixels and the cursor goes straight onto it. Never settling; a later step() carries on from here.
     Step stepExact(int targetX, int targetY, int width, int height, int gameW, int gameH, int cursorX, int cursorY);
+    // 3.0.28-beta.23: a point of the window's client area in the game's pixels, as stepExact() puts it
+    static int gamePixel(int target, int window, int game);
+    // How far the target (the mouse now) is from the point the game was given last, in its pixels; false: none
+    // given, or by the estimate alone (another resolution than the window's)
+    bool since(int targetX, int targetY, int width, int height, int gameW, int gameH, int& dx, int& dy) const;
     void reset() { synced_ = false; }
     bool synced() const { return synced_; }
 

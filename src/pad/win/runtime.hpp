@@ -98,6 +98,10 @@ struct Look {
     Bindings bindings{};  // the layout in use
 };
 Look look();
+// 3.0.28-beta.23 ([interface] cursor_now): how far the mouse has gone since the game read it for this frame, in the
+// game's pixels, and how long ago that was; false: the game's cursor does not follow Windows' one now (the
+// controller's stick, the 3D view's held point, the game behind other windows)
+bool pointerSince(int& dx, int& dy, double& ms);
 // 3.0.18-beta.210 (the keyboard concept, stage 4): look() with `shown` while the keys drive a window too (win/key_nav)
 // - the windows' gold ring and hints (their buttons' names the keys' then, padglyph key caps)
 Look navLook();

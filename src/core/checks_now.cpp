@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.23 (win/cursor_look)
+        {"cursor_now_28b23", "3.0.28-beta.23", "interface.cursor_now",
+         {"The cursor follows the mouse without delay", "Курсор одразу за мишею", "Курсор сразу за мышью"},
+         {"Move the mouse about quickly over the world and the windows, with the game's cursor and with the "
+          "interface's. A problem - the cursor trembles, jumps aside, or a click goes to another place than it shows.",
+          "Швидко поводіть мишею над світом і вікнами, зі стандартним курсором гри та з курсором інтерфейсу. "
+          "Проблема - курсор тремтить, відскакує вбік або клік потрапляє не туди, куди він показує.",
+          "Быстро поводите мышью над миром и окнами, со стандартным курсором игры и с курсором интерфейса. "
+          "Проблема - курсор дрожит, отскакивает в сторону или щелчок попадает не туда, куда он показывает."}},
+        {"third_list_28b23", "3.0.28-beta.23", "frames.third_list",
+         {"A frame started without waiting for the card", "Кадр без очікування відеокарти",
+          "Кадр без ожидания видеокарты"},
+         {"It is off; for Direct3D 12 where the game does not reach your FPS limit. Turn it on and walk about for "
+          "a few minutes. A problem - the mouse answers noticeably later, the picture blinks or shows torn pieces.",
+          "Початково вимкнено; для Direct3D 12, де гра не досягає вашого обмеження FPS. Увімкніть і походіть кілька "
+          "хвилин. Проблема - миша помітно запізнюється, картинка блимає або видно рвані шматки.",
+          "По умолчанию выключено; для Direct3D 12, где игра не достигает вашего ограничения FPS. Включите и походите "
+          "несколько минут. Проблема - мышь заметно запаздывает, картинка мигает или видны рваные куски."}},
         // 3.0.28-beta.21 (core/ground_cell)
         {"fast_cells_28b21", "3.0.28-beta.21", "frames.fast_cells",
          {"The game's ground worked out by newer code", "Землю гри рахує новіший код",

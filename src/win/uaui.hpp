@@ -46,7 +46,8 @@ void end();
 // .38: World - under the parts, over the world; .69: Top - over everything of the driver's (the veil, its notes),
 // Cursor - the interface's cursor
 enum class Layer : uint8_t { Hud, Windows, World, Top, Cursor };
-void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer = Layer::Hud);
+// 3.0.28-beta.23: moveX, moveY - the layer moved by so many of the picture's pixels from where it was laid out
+void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer = Layer::Hud, float moveX = 0, float moveY = 0);
 // The mouse's buttons and wheel over a document of uaUI (and the end of a drag wherever it is): true taken
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // 3.0.27-beta.10 (#292): the message's point over one of its windows - the middle button's party mark not sent at the

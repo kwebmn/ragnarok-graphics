@@ -12316,6 +12316,31 @@ constexpr Entry kTexts[] = {
      "Вимкнено — власний код гри, як раніше.",
      "Землю игры считает более новый код: картинка та же, работы процессору меньше, больше всего — в 3D-режиме. "
      "Выключено — собственный код игры, как раньше."},
+    {Text::FramesThirdList,
+     "Start a frame without waiting for the card",
+     "Починати кадр, не чекаючи відеокарти",
+     "Начинать кадр, не дожидаясь видеокарты"},
+    {Text::FramesThirdListHint,
+     "Direct3D 12: the next frame starts while the graphics card is still busy with the one before. There "
+     "may be more frames where the limit is not reached; the mouse may answer a little later. At your FPS "
+     "limit nothing changes. Takes some 32 MB more memory.",
+     "Direct3D 12: наступний кадр починається, поки відеокарта ще зайнята попереднім. Кадрів може стати "
+     "більше там, де обмеження не досягається; миша може відповідати трохи пізніше. На вашому обмеженні "
+     "FPS нічого не змінюється. Потребує ще близько 32 МБ пам'яті.",
+     "Direct3D 12: следующий кадр начинается, пока видеокарта ещё занята предыдущим. Кадров может стать "
+     "больше там, где ограничение не достигается; мышь может отвечать чуть позже. На вашем ограничении "
+     "FPS ничего не меняется. Требует ещё около 32 МБ памяти."},
+    {Text::InterfaceCursorNow,
+     "Cursor follows the mouse without delay",
+     "Курсор одразу за мишею",
+     "Курсор сразу за мышью"},
+    {Text::InterfaceCursorNowHint,
+     "The cursor is drawn where the mouse is at the moment the picture goes to the graphics card, not "
+     "where it was when the game began the frame. Off: as before.",
+     "Курсор малюється там, де миша в ту мить, коли картинка йде на відеокарту, а не там, де вона була на "
+     "початку кадру гри. Вимкнено: як раніше.",
+     "Курсор рисуется там, где мышь в тот миг, когда картинка уходит на видеокарту, а не там, где она "
+     "была в начале кадра игры. Выключено: как раньше."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -1339,6 +1339,7 @@ enum class Text : uint16_t {
     QualityFiner, QualityFinerHint, WhyFinerMost, WhyFinerLight,
     FramesReflexYield, FramesReflexYieldHint,  // 3.0.28-beta.18
     FramesFastCells, FramesFastCellsHint,      // 3.0.28-beta.21
+    FramesThirdList, FramesThirdListHint, InterfaceCursorNow, InterfaceCursorNowHint,  // 3.0.28-beta.23
     Count
 };
 

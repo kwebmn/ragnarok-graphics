@@ -121,6 +121,20 @@ void FrameRecord::dropCommand(size_t index) {
     if (index < commands_.size()) commands_.erase(commands_.begin() + std::ptrdiff_t(index));
 }
 
+void FrameRecord::moveDraw(size_t index, float dx, float dy) {
+    if (index >= commands_.size() || commands_[index].type != Cmd::Draw) return;
+    const DrawCmd& d = draws_[commands_[index].index];
+    const uint32_t step = stride(d.fvf);
+    if (!step || d.vertexOffset + size_t(d.vertexCount) * step > vertices_.size()) return;
+    for (uint32_t v = 0; v < d.vertexCount; ++v) {
+        uint8_t* at = vertices_.data() + d.vertexOffset + size_t(v) * step;
+        float p[2];
+        std::memcpy(p, at, sizeof p);
+        p[0] += dx, p[1] += dy;
+        std::memcpy(at, p, sizeof p);
+    }
+}
+
 size_t FrameRecord::dropInterface() {
     size_t out = 0, kept = 0;
     bool placed = false;

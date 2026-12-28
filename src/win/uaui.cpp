@@ -2183,7 +2183,7 @@ void end() {
     s.stats.emitNow = 0;
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer) {
+void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX, float moveY) {
     State& s = state();
     // 3.0.18-beta.38: the world's layer where the world ends - under the game's own windows, names and cursor (as
     // the monsters' bars), its uploads too
@@ -2285,7 +2285,10 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer) {
         if (::uagfx::uaui::meshAt(c, g->second.points, g->second.indices, b.dx, b.dy, b.transformed ? b.m : nullptr,
                                   b.clipped ? &b.clip : nullptr, k, half))
             ++s.stats.remeshed;
+        const size_t added = verts.size();
         verts.insert(verts.end(), c.v.begin(), c.v.end());
+        if (moveX != 0 || moveY != 0)
+            for (size_t v = added; v < verts.size(); ++v) verts[v].x += moveX / k, verts[v].y += moveY / k;
     }
     flush();
     const double spent = clockNow() - t0;
