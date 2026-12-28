@@ -82,6 +82,9 @@ struct PresentOptions {
     // 3.0.25-beta.21: [interface] seamless_maps - the frame drawn and not shown, the window keeping its picture (the
     // world's before the map's load): Direct3D 11's; Direct3D 12 is given no such frame, Remix none
     bool hold = false;
+    // 3.0.28-beta.18: [frames] reflex_yield and the monitor's rate (0: not known) - the game's side alone
+    bool reflexYield = false;
+    int screenHz = 0;
 };
 
 // Direct3D 12 behind the DirectDraw surfaces: plays frame records onto the render target the client draws into,

@@ -1139,6 +1139,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("by_screen", flag(running.framesByScreen), flag(file.framesByScreen)));
         n.framesByScreen = file.framesByScreen;
     }
+    if (file.reflexYield != running.reflexYield) {  // 3.0.28-beta.18
+        u.applied.push_back(change("reflex_yield", flag(running.reflexYield), flag(file.reflexYield)));
+        n.reflexYield = file.reflexYield;
+    }
     if (file.finer != running.finer) {
         u.applied.push_back(change("finer", flag(running.finer), flag(file.finer)));
         n.finer = file.finer;
@@ -1240,6 +1244,7 @@ bool appliesNow(const std::string& k) {
            k == "quality.alpha_to_coverage" || k == "quality.anisotropy" || k == "frames.vsync" ||
            k == "frames.fps_limit" || k == "frames.keep_fps" || k == "frames.keep_effects" || k == "frames.save_power" ||
            k == "frames.keep_world" || k == "camera.even" || k == "frames.by_screen" || k == "quality.finer" ||
+           k == "frames.reflex_yield" ||  // 3.0.28-beta.18
            k == "debug.log" ||
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9

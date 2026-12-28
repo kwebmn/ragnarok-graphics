@@ -422,6 +422,7 @@ std::vector<Group> build() {
                          D("frames.save_power"), D("frames.keep_fps"), D("frames.light_skills"),
                          D("frames.keep_world", "frames.keep_fps").need("frames.keep_fps"),  // 3.0.28-beta.1
                          B("frames.frame_generation").need("quality.dlss"), D("frames.reflex"),
+                         D("frames.reflex_yield", "frames.reflex").need("frames.reflex"),  // 3.0.28-beta.18
                          D("frames.allow_tearing")}));
     out.push_back(group(Area::Speed, Text::PageScreen,
                         {B("display.high_resolution"), B("display.hdr"),

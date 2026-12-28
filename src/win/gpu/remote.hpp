@@ -10,6 +10,7 @@
 #include "core/game_models.hpp"
 #include "core/frame.hpp"
 #include "core/image.hpp"
+#include "core/reflex_pace.hpp"
 #include "core/scene_record.hpp"
 #include "win/bridge/channel.hpp"
 #include "win/bridge/composition.hpp"
@@ -114,6 +115,11 @@ private:
     int samples_ = 1;
     bool upscales_ = false;
     GpuTiming timing_;
+    // 3.0.28-beta.18: whether the game waits for each frame shown (core/reflex_pace), judged each second
+    reflexpace::State pace_;
+    LONGLONG paceSince_ = 0, paceWaited_ = 0;
+    uint32_t paceFrames_ = 0;
+    void judgePace(const PresentOptions& o, bool waits);
     bool lost_ = false;
     bool directTold_ = false;  // 3.0.19-beta.29: the records written straight into the ring, told once
     bool needSurface_ = false;  // the renderer could not make a swap chain for the game's window

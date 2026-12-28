@@ -151,7 +151,7 @@ TEST(rows_hide_what_the_card_cannot_do) {
     rtx.hdr = true;
     for (const char* k : {"quality.dlss", "quality.dlss_scale", "quality.dlss_width", "quality.dlss_height",
                           "quality.dlss_model", "quality.dlss_jitter", "quality.dlss_motion", "frames.frame_generation",
-                          "frames.reflex"}) {
+                          "frames.reflex", "frames.reflex_yield"}) {
         CHECK(!fitsMachine(k, amd));
         CHECK(fitsMachine(k, rtx));
     }

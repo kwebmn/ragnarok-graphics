@@ -8,6 +8,19 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.18 (core/reflex_pace)
+        {"reflex_yield_28b18", "3.0.28-beta.18", "frames.reflex_yield",
+         {"Reflex: more frames when they fall short", "Reflex: більше кадрів, коли їх бракує",
+          "Reflex: больше кадров, когда их не хватает"},
+         {"An NVIDIA card where the game does not reach your FPS limit: walk through a busy town with the switch on "
+          "and off, a few seconds each. On, there should be more frames. A problem - the mouse is clearly late, or the "
+          "frames jump up and down.",
+          "Для карти NVIDIA, де гра не досягає вашого обмеження FPS: пройдіться людним містом з увімкненим і вимкненим "
+          "перемикачем, по кілька секунд. З увімкненим кадрів має бути більше. Проблема — миша помітно запізнюється "
+          "або частота стрибає.",
+          "Для карты NVIDIA, где игра не достигает вашего ограничения FPS: пройдитесь по людному городу с включённым и "
+          "выключенным переключателем, по несколько секунд. С включённым кадров должно быть больше. Проблема — мышь "
+          "заметно запаздывает или частота скачет."}},
         // 3.0.28-beta.7 (win/bridge/channel waitPresented)
         {"portrait_28b7", "3.0.28-beta.7", "",
          {"A Kafra's portrait without a stop", "Портрет Кафри без зупинки", "Портрет Кафры без остановки"},

@@ -3858,12 +3858,12 @@ constexpr Entry kTexts[] = {
     {Text::FramesReflex, "NVIDIA Reflex", "NVIDIA Reflex", "NVIDIA Reflex"},
     {Text::FramesReflexHint,
      "With DLSS: each frame waits until the graphics card is about to be free, and the game reads the mouse only "
-     "then - the cursor follows the mouse sooner, the frames a second stay nearly the same. Frame generation turns it "
+     "then - the cursor follows the mouse sooner, with fewer frames a second at the most. Frame generation turns it "
      "on anyway. Applies at the next start of the game.",
      "З DLSS: кожен кадр чекає, доки відеокарта майже звільниться, і гра читає мишу лише тоді — курсор раніше йде за "
-     "мишею, кадрів на секунду майже стільки ж. Генерація кадрів вмикає його й так. Діє з наступного запуску гри.",
+     "мишею, але найбільше можливих кадрів менше. Генерація кадрів вмикає його й так. Діє з наступного запуску гри.",
      "С DLSS: каждый кадр ждёт, пока видеокарта почти освободится, и игра читает мышь только тогда — курсор раньше "
-     "идёт за мышью, кадров в секунду почти столько же. Генерация кадров включает его и так. Действует со "
+     "идёт за мышью, но наибольшее число кадров меньше. Генерация кадров включает его и так. Действует со "
      "следующего запуска игры."},
     {Text::AiModelGameAi,
      "Game AI 2.0 (game textures, real and drawn; not for small icons; downloaded apart, 29 MB; 3 times slower than "
@@ -12299,6 +12299,15 @@ constexpr Entry kTexts[] = {
     {Text::WhyFinerMost, "The picture is at its finest already", "Картинка вже найчіткіша",
      "Картинка уже самая чёткая"},
     {Text::WhyFinerLight, "Not in the super-light mode", "Не в супер-легкому режимі", "Не в супер-лёгком режиме"},
+    {Text::FramesReflexYield, "Reflex: more frames when they fall short", "Reflex: більше кадрів, коли їх бракує",
+     "Reflex: больше кадров, когда их не хватает"},
+    {Text::FramesReflexYieldHint,
+     "With Reflex the game waits for each frame to be shown. Where the FPS limit (or the monitor's rate) is not "
+     "reached, it stops waiting until it is again: more frames, and the mouse may answer up to a frame later there.",
+     "З Reflex гра чекає показу кожного кадру. Там, де обмеження FPS (або частота монітора) не досягається, вона "
+     "перестає чекати, доки кадрів знову не вистачить: кадрів більше, а миша там може відповідати на кадр пізніше.",
+     "С Reflex игра ждёт показа каждого кадра. Там, где ограничение FPS (или частота монитора) не достигается, она "
+     "перестаёт ждать, пока кадров снова не хватит: кадров больше, а мышь там может отвечать на кадр позже."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
