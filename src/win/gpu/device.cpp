@@ -3402,6 +3402,7 @@ void Renderer::execute(const FrameRecord& record) {
         Impl::CpuTime t(m.geometryTicks);  // 3.0.19-beta.26
         const Impl::LoadNote noted(m.mapLoad, loadparts::Note::Geometry);
         m.prepareGeometry(record);
+        m.keepGeometry(record);  // 3.0.28-beta.22
     }
     // 3.0.25-beta.32 (hugel's rim with the ring alone: the game's black edge left) - the faces over our edge band left
     // out from the record's first upload: draw() did it after a list began anew alone (makeRoom's ring of descriptors

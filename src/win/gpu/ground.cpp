@@ -293,6 +293,7 @@ void Renderer::Impl::forgetGround() {
     groundCells = {};
     groundCellsFrom = 0;
     groundCellsFresh = groundCellsUp = groundCellsTried = false;
+    ownCellsUsed = false;
 }
 
 void Renderer::Impl::useOwnCells() {
@@ -303,6 +304,7 @@ void Renderer::Impl::useOwnCells() {
     const int axesKey = (axes.x < 0 ? 1 : 0) | (axes.y < 0 ? 2 : 0) | (axes.z < 0 ? 4 : 0) | 8;
     // 3.0.25-beta.3: the trodden paths made since (their grass thinned) - the cells again
     const unsigned troddenKey = effects.troddenGrass && mapGrass && trodden.made() ? trodden.serial() : 0;
+    ownCellsUsed = true;  // 3.0.28-beta.22
     if (groundCellsFrom == g->serial && ownCellsAxes == axesKey && ownCellsTrodden == troddenKey) return;
     if (ownCellsOf != g->serial || ownCellsAxes != axesKey || ownCellsTrodden != troddenKey) {
         LARGE_INTEGER from, to, frequency;
