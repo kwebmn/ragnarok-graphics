@@ -25,7 +25,7 @@ std::atomic<bool> g_renewing{false}, g_off{false};
 uint64_t g_firstTsc = 0;
 int64_t g_firstTicks = 0;
 double g_perMs = 10000.0;
-int g_wrong = 0;  // the renewing thread's
+int g_wrong = 0;  // in a row; the renewing thread's
 
 BOOL WINAPI counter(LARGE_INTEGER* out) {
     if (!out || g_off.load(std::memory_order_relaxed)) return g_real(out);
@@ -39,13 +39,27 @@ BOOL WINAPI counter(LARGE_INTEGER* out) {
         return TRUE;
     }
     const uint32_t last = g_shown.load(std::memory_order_acquire);  // another thread's renewal may have come between
+    const fastclock::State was = g_ring[last % kRing];
     LARGE_INTEGER t{};
-    g_real(&t);
-    const uint64_t now = __rdtsc();
+    uint64_t before = 0, now = 0;
+    bool clean = false;
+    for (int i = 0; i < 3 && !clean; ++i) {
+        before = __rdtsc();
+        g_real(&t);
+        now = __rdtsc();
+        clean = fastclock::clean(before, now, was.rate, g_perMs);
+    }
+    if (!clean) {  // the machine is that busy: the next one asks again
+        g_renewing.store(false, std::memory_order_release);
+        out->QuadPart = fastclock::at(was, now);
+        return TRUE;
+    }
+    now = before + (now - before) / 2;
     const double rate = fastclock::rateOf(g_firstTsc, g_firstTicks, now, t.QuadPart);
     bool wrong = false;
-    const fastclock::State n = fastclock::renew(g_ring[last % kRing], now, t.QuadPart, rate, g_perMs, wrong);
-    if (rate <= 0.0 || (wrong && ++g_wrong >= fastclock::kMostWrong)) {
+    const fastclock::State n = fastclock::renew(was, now, t.QuadPart, rate, g_perMs, wrong);
+    g_wrong = fastclock::wrongInRow(g_wrong, wrong);
+    if (rate <= 0.0 || g_wrong >= fastclock::kMostWrong) {
         g_off = true;
     } else {
         g_ring[(last + 1) % kRing] = n;
@@ -80,7 +94,30 @@ IMAGE_THUNK_DATA* ownSlot(const char* name) {
     return nullptr;
 }
 
+// Both clocks at one moment: the closest of a few tries (the start's two readings)
+void both(uint64_t& tsc, LARGE_INTEGER& t) {
+    uint64_t closest = ~uint64_t(0);
+    for (int i = 0; i < 5; ++i) {
+        LARGE_INTEGER q{};
+        const uint64_t a = __rdtsc();
+        QueryPerformanceCounter(&q);
+        const uint64_t b = __rdtsc();
+        if (b - a >= closest) continue;
+        closest = b - a;
+        tsc = a + (b - a) / 2;
+        t = q;
+    }
+}
+
 }  // namespace
+
+void tellFastClock() {
+    static bool told = false;
+    if (told || !g_off.load(std::memory_order_relaxed)) return;
+    told = true;
+    LOG_ERROR("clock: the processor's counter went apart from Windows' clock - the driver's times by Windows' again, "
+              "dear as they are here");
+}
 
 void installFastClock() {
     static bool done = false;
@@ -99,12 +136,11 @@ void installFastClock() {
     }
     // The counter's pace from two readings 30 ms apart, corrected at every renewal
     g_perMs = double(f.QuadPart) / 1000.0;
-    QueryPerformanceCounter(&from);
-    g_firstTsc = __rdtsc();
+    both(g_firstTsc, from);
     g_firstTicks = from.QuadPart;
     Sleep(30);
-    QueryPerformanceCounter(&to);
-    const uint64_t tsc = __rdtsc();
+    uint64_t tsc = 0;
+    both(tsc, to);
     const double rate = fastclock::rateOf(g_firstTsc, g_firstTicks, tsc, to.QuadPart);
     g_ring[0] = fastclock::State{tsc, to.QuadPart, rate};
     void* was = nullptr;

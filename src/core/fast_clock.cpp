@@ -18,6 +18,12 @@ bool stale(const State& s, uint64_t tsc, double ticksPerMs) {
     return tsc < s.tsc || double(tsc - s.tsc) * s.rate > kRenewMs * ticksPerMs;
 }
 
+bool clean(uint64_t before, uint64_t after, double rate, double ticksPerMs) {
+    return after >= before && double(after - before) * rate <= kCleanMs * ticksPerMs;
+}
+
+int wrongInRow(int before, bool wrong) { return wrong ? before + 1 : 0; }
+
 State renew(const State& s, uint64_t tsc, int64_t ticks, double rate, double ticksPerMs, bool& wrong) {
     const int64_t told = at(s, tsc);
     const double ahead = double(told - ticks);

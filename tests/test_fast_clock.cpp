@@ -28,3 +28,17 @@ TEST(fast_clock_follows_and_never_goes_back) {
     fastclock::renew(s, later, 200500 + 60000, rate, perMs, wrong);  // 6 ms off
     CHECK(wrong);
 }
+
+// The owner's virtual machine 28.12: a thread taken off between the two clocks counted as the counter's fault, five of
+// them in a whole session - and the dear clock was back
+TEST(fast_clock_a_broken_pair_says_nothing) {
+    const double perMs = 10000.0, rate = 0.004;
+    CHECK(fastclock::clean(1000, 1000 + 250 * 400, rate, perMs));       // 40 us: the answer itself
+    CHECK(!fastclock::clean(1000, 1000 + 250 * 156000, rate, perMs));  // 15.6 ms: another thread ran
+    CHECK(!fastclock::clean(1000, 900, rate, perMs));
+    int n = 0;
+    for (int i = 0; i < 40; ++i) n = fastclock::wrongInRow(n, i % 5 != 4);
+    CHECK(n < fastclock::kMostWrong);
+    for (int i = 0; i < fastclock::kMostWrong; ++i) n = fastclock::wrongInRow(n, true);
+    CHECK(n >= fastclock::kMostWrong);
+}
