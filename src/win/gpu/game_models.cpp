@@ -206,12 +206,12 @@ void Renderer::Impl::noteGameModelsForFar() {
     const gamemodels::Frame& frame = gameModelsNow.frame();
     if (!g || g->serial != o.serial || !effects.ownFarModels || frame.empty() || !viewToWorldValid) return;
     own_models::NotingTurn& turn = o.modelsTurn;
-    if (turn.noted >= own_models::kMostNoted) return;
+    if (turn.noted >= turn.limit) return;
     const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const modelcensus::Colouring how = gamemodels::colouringOf(frame);
     const bool leavesApart = leavesOwnWay();
-    for (size_t i = 0; i < frame.ids.size() + frame.moving.size() && turn.noted < own_models::kMostNoted; ++i) {
+    for (size_t i = 0; i < frame.ids.size() + frame.moving.size() && turn.noted < turn.limit; ++i) {
         const float* toView = nullptr;
         const gamemodels::Node* n = gameNodeOf(frame, i, toView);
         if (!n) continue;
@@ -223,7 +223,7 @@ void Renderer::Impl::noteGameModelsForFar() {
         float toWorld[12];
         if (toView) gamemodels::compose(toView, viewToWorld, toWorld);
         for (const gamemodels::Face& f : n->faces) {
-            if (turn.noted >= own_models::kMostNoted) break;
+            if (turn.noted >= turn.limit) break;
             if (turn.passed++ < turn.from) continue;
             const uint32_t texture = f.texture < n->textures.size() ? n->textures[f.texture] : 0;
             // 3.0.20-beta.40: the leaves from the card are no draws of the world's way - noted here as the rest

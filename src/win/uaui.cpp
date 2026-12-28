@@ -156,6 +156,8 @@ struct State {
     int targetW = 0, targetH = 0;
     std::vector<Doc*> docs;  // every part's, made in turn
     ULONGLONG themeAt = 0;
+    int hoverX = 0, hoverY = 0;  // 3.0.28-beta.17: the pointer looked under last, and when
+    ULONGLONG hoverAt = 0;
     FILETIME themeStamp{};
     bool themeFile = false;
     double frameStart = 0;
@@ -1999,6 +2001,10 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     // cursor's last place)
     if (readHoverCursor(cx, cy)) {
         const int tx = int(float(cx) * float(k)), ty = int(float(cy) * float(k));
+        // 3.0.28-beta.17: a pointer that stands still - what is under it looked for again 20 times a second, not each
+        // picture (every element of every document gone through)
+        if (tx == s.hoverX && ty == s.hoverY && nowMs - s.hoverAt < 50) return;
+        s.hoverX = tx, s.hoverY = ty, s.hoverAt = nowMs;
         // 3.0.22-beta.40 (the character block's tips through «Навички»): a passive window over the pointer - its part
         // hit-tests it, RmlUi sees through it - and the documents under it get no hover
         std::vector<uihover::DocAt> at;
@@ -2016,6 +2022,7 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         else
             s.context->ProcessMouseMove(tx, ty, 0);
     } else if (uapad::runtime::look().shown) {
+        s.hoverAt = 0;
         s.context->ProcessMouseLeave();
     }
 }
