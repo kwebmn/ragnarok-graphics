@@ -1,3 +1,4 @@
+#include <map>
 #include <algorithm>
 
 #include "core/settings/catalogue.hpp"
@@ -230,4 +231,25 @@ TEST(navigation_the_lists_rows) {
         const catalogue::Row* r = catalogue::find(sectionKey(s));
         if (r && catalogue::homeOf(*r) == catalogue::Home::File) CHECK(!inLists(s, any));
     }
+}
+
+TEST(navigation_rows_that_wait_for_another) {
+    // 3.0.28-beta.36: the search found DLSS's own size with DLSS off, and its page had no such row
+    std::map<std::string, std::string> now{{"quality.dlss", "off"}, {"frames.battery_saver", "0"},
+                                           {"sound.ambience", "0"}, {"renderer.api", "auto"}};
+    const auto token = [&](const std::string& k) { return now.at(k); };
+    const auto under = [&](const char* k, bool noD3d12 = false) { return hiddenUnder(k, token, noD3d12); };
+    CHECK_EQ(under("quality.dlss_scale").key, std::string("quality.dlss"));
+    CHECK_EQ(under("quality.dlss_scale").want, std::string("custom"));
+    CHECK_EQ(under("quality.dlss_model").key, std::string("quality.dlss"));
+    CHECK_EQ(under("quality.dlss").key, std::string());
+    CHECK_EQ(under("frames.battery_fps").key, std::string("frames.battery_saver"));
+    CHECK_EQ(under("sound.ambience_volume").key, std::string("sound.ambience"));
+    CHECK_EQ(under("quality.world_scale").want, std::string("d3d11"));
+    CHECK_EQ(under("quality.world_scale", true).key, std::string());
+    now["quality.dlss"] = "quality";
+    CHECK_EQ(under("quality.dlss_model").key, std::string());
+    CHECK_EQ(under("quality.dlss_width").want, std::string("custom"));
+    now["quality.dlss"] = "custom";
+    CHECK_EQ(under("quality.dlss_height").key, std::string());
 }

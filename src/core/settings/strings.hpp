@@ -1341,6 +1341,7 @@ enum class Text : uint16_t {
     FramesFastCells, FramesFastCellsHint,      // 3.0.28-beta.21
     FramesThirdList, FramesThirdListHint, InterfaceCursorNow, InterfaceCursorNowHint,  // 3.0.28-beta.23
     InterfaceItemWords, InterfaceItemWordsHint,  // 3.0.28-beta.31
+    SearchUnder, SearchUnderOn,                  // 3.0.28-beta.36
     Count
 };
 

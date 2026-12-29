@@ -161,6 +161,21 @@ Mode levelOf(const IniSetting& s) {
     return r->level == catalogue::Level::Basic ? Mode::Simple : Mode::Detailed;
 }
 
+Under hiddenUnder(const std::string& k, const std::function<std::string(const std::string&)>& token, bool noD3d12) {
+    if (k == "quality.world_scale") {  // 2.5.16: Direct3D 11's alone - chosen, or "auto" without Direct3D 12
+        const std::string api = token("renderer.api");
+        return api == "d3d11" || (api == "auto" && noD3d12) ? Under{} : Under{"renderer.api", "d3d11"};
+    }
+    if (k == "frames.battery_fps")  // 2.5.20: with the battery saver on
+        return token("frames.battery_saver") == "1" ? Under{} : Under{"frames.battery_saver", ""};
+    if (k == "sound.ambience_volume")  // 3.0.4-beta.7: with the world's sounds on
+        return token("sound.ambience") == "1" ? Under{} : Under{"sound.ambience", ""};
+    if (k.compare(0, 13, "quality.dlss_") != 0) return {};
+    const std::string dlss = token("quality.dlss");
+    if (k == "quality.dlss_model") return dlss != "off" ? Under{} : Under{"quality.dlss", ""};
+    return dlss == "custom" ? Under{} : Under{"quality.dlss", "custom"};
+}
+
 bool inLists(const IniSetting& s, const Machine& m) {
     if (!fitsMachine(sectionKey(s), m) || levelOf(s) == Mode::Developer) return false;
     const catalogue::Row* r = catalogue::find(sectionKey(s));
