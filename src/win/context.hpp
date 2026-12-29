@@ -197,6 +197,7 @@ private:
     // thread's marks at this present's start and the last one's end - how much of the game's own frame it ran
     uint32_t paceWork_ = 0;
     gpu::RunMark paceRunFrom_, paceRunEnd_;
+    gpu::BridgeTimes paceBridge_;  // 3.0.28-beta.42: as at the last present
     void notePace(double from, double rendererMs, bool counts);
     int scaledWidth_ = 0;  // the target size the last scale plan asked for (stage 3)
     int scaledHeight_ = 0;

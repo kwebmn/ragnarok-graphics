@@ -211,12 +211,16 @@ profile::Sample classify(Modules& mods, uint32_t at, const uint32_t* stack, size
         frames[n++] = v;
     }
     const int here = mods.at(at);
-    if (here != mods.exe())
-        for (size_t k = 0; k < n; ++k)
-            if (mods.at(frames[k]) == mods.exe()) {
+    if (here != mods.exe()) {
+        for (size_t k = 0; k < n; ++k) {
+            const int m = mods.at(frames[k]);
+            if (m == mods.exe()) {
                 s.caller = frames[k];
                 break;
             }
+            if (m == mods.own()) s.entry = frames[k];  // 3.0.28-beta.42: the last one before the game's own code
+        }
+    }
     if (here >= 0 && here == mods.own()) s.own = at;  // 3.0.6-beta.3: in our module
     if (here >= 0 && mods[here].windows) {
         int inner = here, from = -1;
@@ -385,6 +389,10 @@ void Profiler::sampleLoop() {
     int slowTold = 0;
     ULONGLONG slowSaid = 0;  // 3.0.28-beta.38
     bool slowListed = false;
+    // 3.0.28-beta.42 (a town's first pictures: 57-120 ms, the sampler from 22 ms on only): the first ones after a map's
+    // load sampled whole, each told - the first kFreshLoads loads of a game
+    constexpr int kFreshFrames = 3, kFreshLoads = 20;
+    int fresh = 0, freshLoads = 0;
     bool wasOn = false, windowLive = false, stillLive = false, hangTold = false;
     // 3.0.26-beta.26: a stall past the told ones sampled still, its words only shared (a drop's report); when shared
     bool stillQuiet = false;
@@ -408,6 +416,14 @@ void Profiler::sampleLoop() {
                 std::snprintf(sampled, sizeof sampled, "the game's thread sampled %zu times", before.samples());
                 for (const std::string& line : before.report(prefix + ", before its loading picture", sampled, 8))
                     LOG_INFO("%s", line.c_str());
+            }
+            if (w == kReport && freshLoads < kFreshLoads) {
+                ++freshLoads;
+                fresh = kFreshFrames;
+                slowListed = true;  // the modules as at the load's start: no list taken in the frame itself
+                slow.report(1.0);
+                slow.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
+                slow.setOwnFunctions(mods.ownFunctions());
             }
             window.report(1.0);  // what is left: dropped
             before.report(1.0);
@@ -468,20 +484,24 @@ void Profiler::sampleLoop() {
         }
         if (watching_ && slowTold < stallwatch::kSlowTold && shown_) {  // 3.0.28-beta.7
             const bool busy = open || stillLive || !gameWindow_ || GetForegroundWindow() != gameWindow_;
-            const stallwatch::Event e = slowFrame.look(uint32_t(shown_), GetTickCount64(), busy, uint64_t(sampleFrom_));
+            const stallwatch::Event e = slowFrame.look(uint32_t(shown_), GetTickCount64(), busy,
+                                                         fresh > 0 ? 0 : uint64_t(sampleFrom_));
             if (e == stallwatch::Event::Began && !slowListed) {
                 slowListed = true;  // once a while: the list takes some of the frame
                 mods.list();
                 slow.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
                 slow.setOwnFunctions(mods.ownFunctions());
             } else if (e == stallwatch::Event::Ended) {
-                if (!busy && slowFrame.lastMs() >= uint64_t(tellFrom_) && slow.samples() > 4 &&
-                    GetTickCount64() - slowSaid >= stallwatch::kSlowGapMs) {
+                const bool first = fresh > 0;
+                if (first) --fresh;
+                if (!busy && slowFrame.lastMs() >= uint64_t(first ? 20 : tellFrom_) && slow.samples() > 4 &&
+                    (first || GetTickCount64() - slowSaid >= stallwatch::kSlowGapMs)) {
                     slowSaid = GetTickCount64();
                     char head[96];
-                    std::snprintf(head, sizeof head, "a frame of %llu ms, sampled %zu times",
-                                  static_cast<unsigned long long>(slowFrame.lastMs()), slow.samples());
-                    for (const std::string& line : slow.report("the game's thread", head, 8))
+                    std::snprintf(head, sizeof head, "a frame of %llu ms%s, sampled %zu times",
+                                  static_cast<unsigned long long>(slowFrame.lastMs()),
+                                  first ? " right after a map's load" : "", slow.samples());
+                    for (const std::string& line : slow.report("the game's thread", head, first ? 30 : 8))
                         LOG_INFO("%s", line.c_str());
                     if (++slowTold == stallwatch::kSlowTold)
                         LOG_INFO("stall watch: %d long frames told - the rest not", slowTold);
@@ -514,7 +534,7 @@ void Profiler::sampleLoop() {
         }
         if (!on && !open && !stillLive && !slowFrame.slow()) {
             const bool frames = watching_ && slowTold < stallwatch::kSlowTold && gameWindow_ && !IsIconic(gameWindow_);
-            WaitForSingleObject(wake_, frames ? 5 : watching_ ? 250 : 1000);
+            WaitForSingleObject(wake_, fresh > 0 ? 1 : frames ? 5 : watching_ ? 250 : 1000);
             continue;
         }
         if (timer) {
