@@ -60,6 +60,9 @@ struct Sample {
     // 3.0.6-beta.3: the place in the driver's own module it is under - its own, or (in Windows' code) the one that
     // called out (memcpy from writeRecord); 0 none
     uint32_t own = 0;
+    // 3.0.28-beta.42: the outermost place of the driver's before uaRO.exe's own code - the hook or the DirectDraw call
+    // the game made; 0 none
+    uint32_t entry = 0;
 };
 
 class Tally {
@@ -95,6 +98,7 @@ private:
     std::vector<pe::Function> ownFunctions_;   // 3.0.6-beta.3
     std::map<uint32_t, size_t> ownTotals_;     // by the function's start (else its 64-byte span), from its base
     std::map<uint32_t, size_t> ownSelf_;       // 3.0.19-beta.29: the samples in it alone, keyed as ownTotals_
+    std::map<uint32_t, size_t> ownEntry_;      // 3.0.28-beta.42: by the function the game called, keyed as ownTotals_
     std::map<int, size_t> bySteps_;            // 3.0.2-beta.12: -1 under none
     size_t stepped_ = 0;                       // the samples under a step
 };

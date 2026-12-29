@@ -145,6 +145,19 @@ TEST(profile_tallies_our_own_functions_by_their_own_time) {
     CHECK(found);
 }
 
+// 3.0.28-beta.42 (a town's first pictures): the function of ours the game called, whatever is deep under it
+TEST(profile_tallies_our_functions_as_the_game_called_them) {
+    profile::Tally t;
+    t.setModules({{"uaRO.exe", 0x400000, 0x300000}, {"DDRAW.dll", 0x6a000000, 0x400000}}, 0, 1);
+    t.setOwnFunctions({{0x12000, 0x400}, {0x13000, 0x2000}});
+    for (int k = 0; k < 3; ++k) t.add({0x6a012345, 0x4170a5, "", -1, 0x6a012345, 0x6a013100});
+    t.add({0x401000, 0, "", -1, 0, 0});
+    bool found = false;
+    for (const std::string& l : t.report(10.0))
+        found = found || l.find("DDRAW.dll's functions as the game called them - +0x013000 75.0%") != std::string::npos;
+    CHECK(found);
+}
+
 TEST(profile_where_tells_the_tallys_places_and_keeps_them) {
     // 3.0.26-beta.26 (R-84HRND): a stall's places while it lasts, for a drop's report - the words of the report's first
     // line after its head, the tally kept for its own report at the stall's end

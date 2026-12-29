@@ -2753,6 +2753,13 @@ void Context::notePace(double from, double rendererMs, bool counts) {
     paceEnded_ = paceBegun_;
     f.draws = paceWork_;  // 3.0.19-beta.52
     paceWork_ = 0;
+    if (renderer && renderer->remote()) {  // 3.0.28-beta.42
+        const gpu::BridgeTimes now = renderer->bridgeTimes();
+        f.sentMb = std::max(0.0, now.megabytes - paceBridge_.megabytes);
+        f.roomMs = std::max(0.0, now.roomMs - paceBridge_.roomMs);
+        f.full = now.full - paceBridge_.full;
+        paceBridge_ = now;
+    }
     if (counts && whole && !paceSkipped_ && paceEnd_ > 0.0) {
         f.made = std::max(0.0, from - paceEnd_);
         f.renderer = rendererMs;

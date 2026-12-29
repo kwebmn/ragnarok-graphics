@@ -99,6 +99,11 @@ void Tally::add(const Sample& s) {
         const pe::Function* f = pe::functionAt(ownFunctions_, rva);
         ++ownTotals_[f ? f->rva : rva & ~63u];
     }
+    if (s.entry && self_ < modules_.size() && s.entry - modules_[self_].base < modules_[self_].size) {
+        const uint32_t rva = s.entry - modules_[self_].base;
+        const pe::Function* f = pe::functionAt(ownFunctions_, rva);
+        ++ownEntry_[f ? f->rva : rva & ~63u];
+    }
     if (m >= 0 && size_t(m) == exe_) {
         ++inExe_[s.at & ~63u];
     } else if (s.caller) {
@@ -195,8 +200,21 @@ std::vector<std::string> Tally::report(const std::string& prefix, const std::str
         }
         lines.push_back(l);
     }
+    if (!ownEntry_.empty() && self_ < modules_.size()) {  // 3.0.28-beta.42
+        l = prefix + ": " + modules_[self_].name + "'s functions as the game called them -";
+        k = 0;
+        for (const auto& [start, n] : sorted(ownEntry_)) {
+            if (k++ == top + 10) break;
+            char b[48];
+            const std::string share = percent(n, samples_);
+            std::snprintf(b, sizeof b, "%s +0x%06x %s", k > 1 ? "," : "", unsigned(start), share.c_str());
+            l += b;
+        }
+        lines.push_back(l);
+    }
     samples_ = 0;
     stepped_ = 0;
+    ownEntry_.clear();
     byWhere_.clear();
     inExe_.clear();
     callers_.clear();

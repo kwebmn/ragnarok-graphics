@@ -98,3 +98,16 @@ TEST(jerk_log_a_jerk_is_measured_by_the_usual_frame) {
     log.frame(5000.0);
     CHECK(log.usual() < 40.0);
 }
+
+// 3.0.28-beta.42: what went to the renderer in it, the waits for room
+TEST(jerk_log_tells_what_was_sent_and_the_waits_for_room) {
+    jerklog::Log log;
+    framepace::GameFrame f;
+    f.made = 60.0;
+    CHECK(!has(log.line(f, 5000.0), "MB sent"));
+    f.sentMb = 12.34;
+    CHECK(has(log.line(f, 5000.0), "; 12.3 MB sent"));
+    f.full = 3;
+    f.roomMs = 20.5;
+    CHECK(has(log.line(f, 5000.0), "12.3 MB sent (no room for 3 messages, 20.5 ms)"));
+}

@@ -28,6 +28,9 @@ struct GameFrame {
     double slowestMs = 0.0;
     uint32_t draws = 0;  // 3.0.19-beta.52: the game's draws, clears and writes in the frame
     double ran = -1.0;   // how much of `made` its thread ran (ranOf); below 0 unknown
+    // 3.0.28-beta.42: what went to the 64-bit renderer in the frame, how many messages found no room for it, how long
+    double sentMb = 0.0, roomMs = 0.0;
+    uint32_t full = 0;
     double ms() const { return made + own + renderer; }
 };
 

@@ -77,6 +77,8 @@ std::string Log::line(const framepace::GameFrame& f, double endMs) const {
     std::string line = format("a jerk: %.1f ms (%.1f usual) - the game's own %.1f", f.ms(), usual_, f.made);
     if (f.ran >= 0.0) line += format(" (ran %.1f)", f.ran);
     line += format(", ours %.1f, the renderer's %.1f; %u draws", f.own, f.renderer, f.draws);
+    if (f.sentMb >= 0.05) line += format("; %.1f MB sent", f.sentMb);
+    if (f.full) line += format(" (no room for %u messages, %.1f ms)", f.full, f.roomMs);
     if (f.reads)
         line += format("; %u archive reads %.1f ms, the slowest %.120s %.1f", f.reads, f.readMs, f.slowest.c_str(),
                        f.slowestMs);
