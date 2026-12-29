@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.37 — what's new · 2026-12-29
+
+- The game no longer measures the same names and lines anew on every frame: their sizes are remembered. In a fight with skills this took 4-7 % of the game's time. The words look as before.
+- A switch for checking: `[debug] text_sizes = 0` in uaro-graphics.ini («The game's words measured once»), applied at once.
+
 # uaRO Graphics 3.0.28-beta.36 — what's new · 2026-12-29
 
 - "Repair the files" downloads the version that is installed. It used to put the newest one in, and a rollback after that could mix two versions.
