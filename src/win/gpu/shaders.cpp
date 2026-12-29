@@ -4955,6 +4955,15 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float frost = 0.8 * smoothstep(0.04, 0.30, abs(nw.y)) * green;
             snowUp = max(snowUp, max(hold, frost) * roof);
         }
+        // 3.0.28-beta.29 (core snowlight turfOf; Payon behind its gate 29.12: the turf a house stands on white above,
+        // its bank a bare green slab in the snow): a turfed bank a little over the ground - green or olive, no wood
+        // nor thatch, sloping - takes the snow
+        [branch] if (sourceRect.x > 0.0 && stand.x > 0.5 && stand.x < 14.0) {
+            float turf = smoothstep(0.24, 0.38, (col.g - col.b) / max(col.g, 0.02)) *
+                         smoothstep(0.90, 0.96, col.g / max(col.r, 0.02));
+            snowUp = max(snowUp, 0.92 * turf * smoothstep(0.08, 0.17, abs(nw.y)) *
+                                     smoothstep(0.5, 1.5, stand.x) * (1.0 - smoothstep(8.0, 14.0, stand.x)));
+        }
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
                      (max(v.z, 1.0) * float(apart));
         float eave = smoothstep(0.015, 0.05, jump) * roof;
@@ -6105,7 +6114,7 @@ float2 weatherReach(int kind, float depth, float2 fall) {
         float along = 10.0 * depth, across = sqrt(2.83 * depth);
         return float2(along * way.x + across * way.y, along * way.y + across * way.x);
     }
-    if (kind == 3) return float2(max(7.0 * depth, 1.2), 4.4 * depth);  // the leaf at its widest
+    if (kind == 3) return (7.0 * depth).xx;  // the leaf, whichever way it lies (3.0.28-beta.29)
     if (kind == 4) return float2(70.02 * depth, 2.43 * depth);         // the ellipse under 1e-4
     return (3.0 * (0.45 + 0.35 * depth) + 8.49 * depth).xx;            // the mote and its wander
 }
@@ -6132,7 +6141,7 @@ float weatherShare(int kind, int layer, WeatherLayer w, float2 q, float t, float
         float along = dot(d, way), across = dot(d, float2(-way.y, way.x));
         close = abs(along) < 10.0 * depth && across * across <= 2.83 * depth;
     } else if (kind == 3) {
-        close = abs(d.x) < max(7.0 * depth, 1.2) && abs(d.y) < 4.4 * depth;
+        close = dot(d, d) < 49.0 * depth * depth;
     } else if (kind == 4) {
         float2 e = d / float2(26.0 * depth, 0.9 * depth);
         close = dot(e, e) <= 7.25;
@@ -6144,6 +6153,7 @@ float weatherShare(int kind, int layer, WeatherLayer w, float2 q, float t, float
     [branch] if (close) {
         float shape = 0.0;
         float alpha = 0.0;
+        float leafLight = 1.0;
         if (kind == 1) {  // snow: a soft flake, swaying
             d.x += sin(t * 1.3 + h.x * 6.28) * 4.0 * depth;
             float r = 0.9 + 0.8 * depth;
@@ -6157,12 +6167,22 @@ float weatherShare(int kind, int layer, WeatherLayer w, float2 q, float t, float
             alpha = 0.32;
         } else if (kind == 3) {  // a leaf: tumbling as it falls, its width turning
             // 2.7.35: twice as big - 7 by 4 game pixels in the middle layer read as orange specks at 1080p
-            float turn = abs(sin(t * 2.1 + h.y * 6.28));
-            float2 e = d / float2(max(7.0 * depth * turn, 1.2), 4.4 * depth);
-            shape = saturate(1.0 - dot(e, e)) * 1.5;
+            // 3.0.28-beta.29 (Payon in the summer 29.12: smooth discs - orange blobs on the ground): a leaf's own
+            // outline - lying at its own angle, pointed at both ends and broader by the stalk, its vein darker, one
+            // half in the shade - turning about its length, never past the reach (weatherReach)
+            float lie = h.y * 6.28 + 0.5 * sin(t * 0.9 + h.x * 6.28);
+            float2 way = float2(cos(lie), sin(lie));
+            float turn = 0.35 + 0.65 * abs(sin(t * 2.1 + h.y * 6.28));
+            float2 e = float2(dot(d, way), dot(d, float2(-way.y, way.x))) / (6.9 * depth);
+            float body = saturate(1.0 - e.x * e.x);
+            float side = 0.52 * turn * body * (1.0 - 0.28 * e.x);
+            float edge = 0.6 / (6.9 * depth * max(scale, 1.0));
+            shape = smoothstep(-edge, edge, side - abs(e.y)) * step(abs(e.x), 1.0);
+            leafLight = (e.y > 0.0 ? 1.08 : 0.86) * (1.0 - 0.3 * smoothstep(0.09, 0.03, abs(e.y)));
             colour = h.x < 0.4    ? float3(0.86, 0.45, 0.13)
                      : h.x < 0.75 ? float3(0.58, 0.36, 0.16)
                                   : float3(0.62, 0.66, 0.2);
+            colour *= leafLight;
             alpha = 0.92;
         } else if (kind == 4) {  // sand: a streak blown across
             float2 e = d / float2(26.0 * depth, 0.9 * depth);

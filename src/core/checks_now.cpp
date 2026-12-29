@@ -18,6 +18,19 @@ const std::vector<Check>& all() {
           "гойдаються на вітрі. Проблема - крони рідкі чи рвані, листя розлітається або блимає.",
           "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
           "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
+        // 3.0.28-beta.29 (core/snow_light turfOf, weather's leaf)
+        {"turf_leaves_28b29", "3.0.28-beta.29", "effects.season_snow",
+         {"Snow on turfed banks, leaves shaped as leaves", "Сніг на трав'яних схилах, листя у формі листя",
+          "Снег на травяных откосах, листья в форме листьев"},
+         {"In Payon in the winter look at the edge of the ground the houses stand on; in another season at the leaves "
+          "in the air. A problem - bare green banks in the snow, white walls or bushes that were not white before, "
+          "round spots in place of leaves.",
+          "У Пайоні взимку подивіться на край землі, на якій стоять хати, а в іншу пору року - на листя в повітрі. "
+          "Проблема - голі зелені схили серед снігу, білі стіни чи кущі, що раніше білими не були, "
+          "круглі плями замість листя.",
+          "В Пайоне зимой посмотрите на край земли, на которой стоят дома, а в другое время года - на листья в "
+          "воздухе. Проблема - голые зелёные откосы среди снега, белые стены или кусты, что раньше белыми не были, "
+          "круглые пятна вместо листьев."}},
         // 3.0.28-beta.28 (win/gpu/airships, core/holiday_sprites)
         {"airships_28b28", "3.0.28-beta.28", "view3d.airships",
          {"Airships and holiday lights worked out by less", "Дирижаблі й гірлянди рахуються ощадливіше",
