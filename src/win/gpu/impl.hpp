@@ -1249,6 +1249,7 @@ struct Renderer::Impl {
     void bindTarget() { bindPass(kPassTarget); }
     // 3.0.27-beta.72 (small_world.cpp; core/small_world): the map's ground and houses drawn at a share of the picture's
     // size and laid into it with their depth before the world's first blended draw
+    bool software = false;     // 3.0.28-beta.33: Windows' software adapter, no card
     double worldShare = 1.0;   // the share asked for (Renderer::setWorldScale); 1: whole
     bool smallMay = false;     // this picture's ground and houses may go there: cleared whole, none drawn yet
     bool smallOpen = false;    // they go there now

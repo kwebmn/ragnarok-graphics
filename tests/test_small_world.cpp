@@ -61,6 +61,8 @@ TEST(small_world_step_with_no_use_is_taken_back) {
 }
 
 TEST(small_world_wanted_where_nothing_else_sizes_it) {
+    CHECK_EQ(smallworld::shareOn(0.5, false), 0.5);
+    CHECK_EQ(smallworld::shareOn(0.5, true), 1.0);  // 3.0.28-beta.33: no card - making it larger costs more
     CHECK(smallworld::wanted(0.5, false, 1, 1920, 1080));
     CHECK(!smallworld::wanted(0.5, true, 1, 1920, 1080));   // DLSS's or TAA's own
     CHECK(!smallworld::wanted(0.5, false, 4, 1920, 1080));  // MSAA

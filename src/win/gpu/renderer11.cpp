@@ -534,7 +534,8 @@ bool Renderer11::create(const std::string& shaderCache, const std::string& ready
     const UINT world16 = D3D11_FORMAT_SUPPORT_TEXTURE2D | D3D11_FORMAT_SUPPORT_RENDER_TARGET |
                          D3D11_FORMAT_SUPPORT_SHADER_SAMPLE | D3D11_FORMAT_SUPPORT_BLENDABLE;
     UINT depth16 = 0;
-    world16Ok_ = SUCCEEDED(device_->CheckFormatSupport(DXGI_FORMAT_B5G6R5_UNORM, &support)) &&
+    // 3.0.28-beta.33: not with no card - a picture of its own, copied into the frame's
+    world16Ok_ = !software_ && SUCCEEDED(device_->CheckFormatSupport(DXGI_FORMAT_B5G6R5_UNORM, &support)) &&
                  (support & world16) == world16 &&
                  SUCCEEDED(device_->CheckFormatSupport(DXGI_FORMAT_D16_UNORM, &depth16)) &&
                  (depth16 & D3D11_FORMAT_SUPPORT_DEPTH_STENCIL);
