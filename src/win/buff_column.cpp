@@ -549,7 +549,7 @@ bool uiFrame(State& s) {
             v.left = e.left >= 0 ? std::clamp(e.left, 0.0f, 1.0f) : -1;
             v.pic = e.picture ? uaui::picture(e.picture, uaui::stamp(e.picture), u.sources[e.picture]) : "";
             v.time = e.time;
-            v.name = e.name;
+            v.name = bp::nameShown(e, u.names && int(u.slots.size()) == s.hover);
             v.warn = e.warn;
             v.debuff = e.kind == bp::Kind::Debuff;
             u.slots.push_back(v);
@@ -745,6 +745,14 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     if (!s.shown) ui().doc.show(false);  // 3.0.18-beta.20
     (void)record;  // the old edition (its picture) gone: uaUI draws it
     (void)renderer;
+}
+
+bool under(HWND game, UINT m, LPARAM lp) {
+    const State& s = state();
+    if (!s.shown || !s.uiShown || !mouseButton(m)) return false;
+    float tx = 0, ty = 0;
+    return pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty) &&
+           bp::hitTest(s.layout, tx - float(s.layout.x), ty - float(s.layout.y)).part != bp::Part::None;
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

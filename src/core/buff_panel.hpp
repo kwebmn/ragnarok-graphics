@@ -108,6 +108,8 @@ struct Texts {
     std::string star, unstar;      // the tip's second line: «клік — в обрані», «клік — прибрати з обраних»
 };
 // 3.0.18-beta.20 (the RML column, win/buff_column): the tip's box and its two lines
+// 3.0.29-beta.2: an entry's words in the names' list - no room for a tip there: pointed at, what it gives instead
+const std::string& nameShown(const Entry& e, bool hovered);
 panel::Box tipText(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, std::string& first,
                    std::string& second);
 

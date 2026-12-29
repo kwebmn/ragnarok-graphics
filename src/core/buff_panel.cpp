@@ -366,6 +366,8 @@ panel::Box tipLines(const Layout& L, const std::vector<Entry>& entries, int hove
 
 }  // namespace
 
+const std::string& nameShown(const Entry& e, bool hovered) { return hovered && !e.more.empty() ? e.more : e.name; }
+
 panel::Box tipText(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, std::string& first,
                    std::string& second) {
     return tipLines(L, entries, hover, t, first, second);

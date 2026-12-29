@@ -186,7 +186,7 @@ TEST(buff_food_without_an_icon_shown_by_the_item) {
     CHECK_EQ(buffs::itemOf(id), kHalohalo);
     CHECK_EQ(buffs::itemOf(kStrIcon), 0);
     CHECK_EQ(t.left(id, 1000), 600000u);
-    CHECK_EQ(t.words(id), std::string("STR AGI VIT INT DEX LUK +3"));
+    CHECK_EQ(t.words(id), std::string("All stats +3"));
     CHECK_EQ(std::string(buffs::name(id)), std::string("Halo-Halo"));
     t.used(kHalohalo, 301000);  // another: anew
     CHECK_EQ(t.left(id, 301000), 600000u);
