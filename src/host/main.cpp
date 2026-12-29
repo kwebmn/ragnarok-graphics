@@ -452,7 +452,9 @@ int Host::run(const Args& a) {
         channel_.placeTaken(uint32_t(type), GetTickCount());
         const bool ofLoad = renderer_.loading();  // 3.0.27-beta.75 (F180): with [debug] profile the longest looked into
         if (ofLoad) host::drawlooks::message(true);
+        host::drawlooks::busy(true);
         dispatch(type, data, size);
+        host::drawlooks::busy(false);
         renderer_.loadStep(partOf(type));
         if (ofLoad) host::drawlooks::message(false);
         if (ofLoad && !renderer_.loading()) host::drawlooks::loaded();
