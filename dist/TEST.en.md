@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.38 — what's new · 2026-12-29
+
+- The log tells more about jerks. Only a frame of 50 ms and more was taken apart before, now one of 30 ms (on a slow PC - 1.8 of its usual frame). Each jerk has a line of its own: how much the game itself took, how much we did, how much the drawing, and what the server had sent in the second and a half before it - a skill, a monster, an effect.
+- No names of players in these lines, only the numbers of skills, effects and classes. The game's look and speed are as before.
+
 # uaRO Graphics 3.0.28-beta.37 — what's new · 2026-12-29
 
 - The game measured the name under the cursor anew on every frame; its size is now remembered. Pointing at an NPC
