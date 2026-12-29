@@ -1189,14 +1189,21 @@ bool Renderer::Impl::uploadSnowHold() {
     if (!m || snowHoldFailed) return false;
     if (snowHoldData && snowHoldKey == mapWorld.snowHoldKey()) return true;
     if (m->texels.size() != size_t(m->stride) * size_t(m->rows) * 4) return false;
+    // 3.0.28-beta.47: some 5 MB - not in the picture the world was taken from its reader in, nor in the next, the
+    // ground's first pieces' (the snow as it was before the map was read; the map read again: at once)
+    if (mapPictures > 1 && snowHoldOf != mapName && ownState.takenIn > 1 && mapPictures <= ownState.takenIn + 1)
+        return false;
+    LARGE_INTEGER from;
+    QueryPerformanceCounter(&from);
     if (!uploadCells(snowHoldData, snowHoldState, snowHoldSrv, snowHoldWidth, snowHoldHeight, m->texels.data(),
                      m->stride, m->rows, "snow hold")) {
         snowHoldFailed = !snowHoldData;
         return false;
     }
     snowHoldKey = mapWorld.snowHoldKey();
-    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells, the land's past it %dx%d", mapName.c_str(),
-             m->width, m->height, m->landWidth, m->landHeight);
+    snowHoldOf = mapName;
+    LOG_INFO("snow: %s's ground's hold of it on the card, %dx%d cells, the land's past it %dx%d, %.1f ms",
+             mapName.c_str(), m->width, m->height, m->landWidth, m->landHeight, msSince(from));
     return true;
 }
 

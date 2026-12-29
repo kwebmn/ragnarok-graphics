@@ -595,6 +595,7 @@ void Renderer::Impl::notePace(bool counts) {
     n.submit = submitTicks;
     std::copy(cpuPartTicks, cpuPartTicks + kCpuParts, n.parts);
     n.card = fenceTicks;  // 3.0.19-beta.52
+    n.idle = idleTicks;
     n.runCycles = runCycles;
     n.runTsc = runTsc;
     n.drawn = drawsGathered;
@@ -610,6 +611,7 @@ void Renderer::Impl::notePace(bool counts) {
         f.reflex = ms(n.reflex, b.reflex);  // 3.0.28-beta.39: also apart
         f.present = ms(n.swap, b.swap) + f.reflex;
         f.card = ms(n.card, b.card);  // 3.0.19-beta.52
+        if (n.idle) f.idle = ms(n.idle, b.idle);  // 3.0.28-beta.47: only the 64-bit renderer's loop tells it
         if (n.runCycles >= b.runCycles && n.runTsc >= b.runTsc)
             f.ran = framepace::ranOf(f.drawing, n.runCycles - b.runCycles, n.runTsc - b.runTsc);
         f.draws = n.drawn >= b.drawn ? n.drawn - b.drawn : n.drawn;
@@ -2789,6 +2791,10 @@ void Renderer::loadStep(loadparts::Part part) {
     if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, nowMs());
     LOG_INFO("%s; %s", impl_->mapLoad.end(nowMs()).c_str(), impl_->roomWords().c_str());
     if (!impl_->mapLoad.longest().empty()) LOG_INFO("%s", impl_->mapLoad.longest().c_str());  // 3.0.27-beta.75 (F180)
+}
+
+void Renderer::idled(long long ticks) {
+    if (impl_) impl_->idleTicks += ticks;
 }
 
 bool Renderer::loading() const { return !remix_ && !d3d11_ && !remote_ && impl_ && impl_->mapLoad.going(); }

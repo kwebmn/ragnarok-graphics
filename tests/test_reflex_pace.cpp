@@ -68,3 +68,53 @@ TEST(reflex_pace_target) {
     CHECK_EQ(reflexpace::target(300, 144, false), 300);
     CHECK_EQ(reflexpace::target(100, 60, true), 60);
 }
+
+namespace {
+
+// The game's frames against pictures shown every `picture` ms, two of them sent and not shown yet when it begins to
+// wait for each: its longest frame, the frames till it waits for each one shown; `eased` as core/reflex_pace, or not
+struct Drained {
+    double longest = 0.0;
+    int frames = 0;
+};
+Drained drain(double picture, double work, bool eased, double usual) {
+    Drained d;
+    reflexpace::Ease e;
+    if (eased) reflexpace::beginEase(e);
+    const auto shownAt = [&](int k) { return picture * k; };  // the k-th picture sent
+    double began = 0.0;                                        // the game's frame's
+    for (int k = 2; k < 200; ++k) {
+        double now = std::max(began + work, shownAt(k - 2));  // at most two wait to be shown
+        const double most = reflexpace::easeWait(e, now - began, usual);
+        const bool shown = most < 0.0 || shownAt(k) <= now + most;
+        now = shown ? std::max(now, shownAt(k)) : now + most;
+        d.longest = std::max(d.longest, now - began);
+        began = now;
+        ++d.frames;
+        if (shown) return d;
+    }
+    return d;
+}
+
+}  // namespace
+
+// 3.0.28-beta.47: back to waiting for each frame shown without a step of the world three frames long
+TEST(reflex_pace_comes_up_to_the_shown_a_little_a_frame) {
+    CHECK(drain(16.7, 3.0, false, 16.7).longest > 33.0);
+    const Drained d = drain(16.7, 3.0, true, 16.7);
+    CHECK(d.longest <= 16.7 + reflexpace::kEaseMs + 0.01);
+    CHECK(d.frames > 10 && d.frames < 30);
+    const Drained quick = drain(6.9, 2.0, true, 6.9);  // 144 a second
+    CHECK(quick.longest <= 6.9 + reflexpace::kEaseMs + 0.01);
+    CHECK(quick.frames < 15);
+}
+
+TEST(reflex_pace_ease_ends) {
+    // the renderer slower than thought: not come up in kEaseFrames, the whole wait then
+    CHECK(drain(30.0, 3.0, true, 16.7).frames <= reflexpace::kEaseFrames + 1);
+    reflexpace::Ease none;
+    CHECK(reflexpace::easeWait(none, 5.0, 16.7) < 0.0);
+    reflexpace::Ease e;
+    reflexpace::beginEase(e);
+    CHECK_EQ(reflexpace::easeWait(e, 90.0, 16.7), 0.0);  // the frame long already: none on top
+}

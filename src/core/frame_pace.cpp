@@ -121,8 +121,9 @@ void DrawnTally::add(const DrawnFrame& f) {
 }
 
 std::string jerkLine(const DrawnFrame& f) {
-    std::string line = format("a jerk: %.1f ms - waiting for the game's frame %.1f, its drawing %.1f", f.ms,
-                              f.waiting(), f.drawing);
+    std::string line = format("a jerk: %.1f ms - waiting for the game's frame %.1f", f.ms, f.waiting());
+    if (f.idle >= 0.0) line += format(" (nothing of the game's there %.1f)", f.idle);
+    line += format(", its drawing %.1f", f.drawing);
     if (f.ran >= 0.0) line += format(" (ran %.1f, the card's slot %.1f", f.ran, f.card);
     else line += format(" (the card's slot %.1f", f.card);
     if (f.part) line += format("; the dearest: %s %.1f", f.part, f.partMs);

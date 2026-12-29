@@ -213,4 +213,7 @@ TEST(frame_pace_a_jerk_of_the_renderers) {
              std::string("a jerk: 51.7 ms - waiting for the game's frame 1.0, its drawing 2.0 (ran 1.9, the card's "
                          "slot 0.0; the dearest: the bloom 1.2), the frame limit's wait 16.0, the present 0.3, "
                          "Reflex's wait 32.4; 354 draws"));
+    f.idle = 0.4;  // 3.0.28-beta.47
+    CHECK(framepace::jerkLine(f).find("the game's frame 1.0 (nothing of the game's there 0.4), its drawing 2.0") !=
+          std::string::npos);
 }

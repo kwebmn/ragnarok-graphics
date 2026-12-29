@@ -54,6 +54,29 @@ inline int judge(State& s, const Window& w) {
     return -1;
 }
 
+// 3.0.28-beta.47 (found 29.12 in the logs of a town: 45-50 ms of the game's by itself some 6 s after a map came, the
+// renderer's pictures even): back from a frame ahead to waiting for each one shown the game stood till the two pictures
+// sent before were shown - its world one step of 50 ms instead of 16.7. Now it comes up to them a little a frame: a
+// frame of the game's at most kEaseMs longer than usual till its picture is shown within it
+struct Ease {
+    int left = 0;    // frames it still has for it; 0: the whole wait
+    int frames = 0;  // it took so far
+};
+
+constexpr double kEaseMs = 1.5;
+constexpr int kEaseFrames = 60;  // not come up by then (the renderer slower than thought): the whole wait
+
+inline void beginEase(Ease& e) { e = Ease{kEaseFrames, 0}; }
+
+// How long the frame just sent is waited for at most: `soFarMs` of the game's frame gone, `usualMs` a frame lately;
+// below 0: till it is shown
+inline double easeWait(Ease& e, double soFarMs, double usualMs) {
+    if (e.left <= 0) return -1.0;
+    --e.left;
+    ++e.frames;
+    return std::max(usualMs + kEaseMs - soFarMs, 0.0);
+}
+
 // The frames a second it is judged by: the limit's, with vsync no more than the monitor's; without a limit the
 // monitor's (`hz` 0: not known)
 inline int target(int fpsLimit, int hz, bool vsync) {

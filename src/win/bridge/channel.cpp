@@ -319,13 +319,16 @@ uint32_t Channel::presented() const {
     return view_ ? reinterpret_cast<const BlockHeader*>(view_)->presented.load() : 0;
 }
 
-bool Channel::waitPresented(uint32_t count, DWORD ms) {
-    const ULONGLONG start = GetTickCount64();
+bool Channel::waitPresented(uint32_t count, double ms) {
+    LARGE_INTEGER start, now, f;
+    QueryPerformanceCounter(&start);
+    QueryPerformanceFrequency(&f);
     while (int32_t(presented() - count) < 0) {
         if (peerGone()) return false;
-        const ULONGLONG spent = GetTickCount64() - start;
-        if (spent >= ms) return false;
-        const DWORD left = DWORD(std::min<ULONGLONG>(ms - spent, 20));
+        QueryPerformanceCounter(&now);
+        const double rest = ms - double(now.QuadPart - start.QuadPart) * 1000.0 / double(f.QuadPart);
+        if (rest <= 0.0) return false;
+        const DWORD left = DWORD(std::min(rest, 19.0)) + 1;
         if (!whileWaiting_ || inWhileWaiting_) {
             wait(presentedEvent_, left);
             continue;

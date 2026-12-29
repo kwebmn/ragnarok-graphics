@@ -696,14 +696,43 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
     // and the renderer's one after the other made 40 fps; one frame ahead as without Reflex
     const bool waits = waitsForEachShown(timing_, camera::wideView());
     judgePace(o, waits);
-    if (!o.loading && waits && !pace_.ahead) {  // 3.0.2-beta.13: a loading picture not waited
-        QueryPerformanceCounter(&a);
-        const bool shown = channel_.waitPresented(presentsSent_, 1000);
-        QueryPerformanceCounter(&b);
-        waitTicks_ += b.QuadPart - a.QuadPart;
-        waitTotal_ += b.QuadPart - a.QuadPart;
-        if (!shown && channel_.peerGone()) setLost(who_ + " exited");
+    const bool each = !o.loading && waits && !pace_.ahead;  // 3.0.2-beta.13: a loading picture not waited
+    QueryPerformanceCounter(&a);
+    if (each) waitShown();
+    else ease_ = reflexpace::Ease{};
+    QueryPerformanceCounter(&b);
+    waitTicks_ += b.QuadPart - a.QuadPart;
+    waitTotal_ += b.QuadPart - a.QuadPart;
+    if (frameEnd_ && ease_.left <= 0) {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        const double ms = std::min(double(b.QuadPart - frameEnd_) * 1000.0 / double(f.QuadPart), 100.0);
+        usualMs_ = usualMs_ > 0.0 ? usualMs_ + (ms - usualMs_) * 0.05 : ms;
     }
+    frameEnd_ = b.QuadPart;
+    waited_ = each;
+    loaded_ = o.loading;
+}
+
+// The picture just sent waited for till it is shown; 3.0.28-beta.47: the first after pictures not waited for - come up
+// to a little a frame (reflexpace::Ease; not after a loading picture: the world is a new one)
+void Remote::waitShown() {
+    if (!waited_ && !loaded_ && frameEnd_ && usualMs_ > 0.0) {
+        reflexpace::beginEase(ease_);
+    } else if (!waited_) {
+        ease_ = reflexpace::Ease{};
+    }
+    LARGE_INTEGER now, f;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&f);
+    const double soFar = double(now.QuadPart - frameEnd_) * 1000.0 / double(f.QuadPart);
+    const double most = reflexpace::easeWait(ease_, soFar, usualMs_);
+    const bool shown = channel_.waitPresented(presentsSent_, most < 0.0 ? 1000.0 : most);
+    if (!shown && channel_.peerGone()) return setLost(who_ + " exited");
+    if (most < 0.0 || !shown) return;
+    LOG_INFO("Reflex: the game's frames came up to the shown ones in %d frames, %.1f ms a frame usual", ease_.frames,
+             usualMs_);
+    ease_ = reflexpace::Ease{};
 }
 
 }  // namespace uagfx::gpu
