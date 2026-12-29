@@ -1,3 +1,53 @@
+# uaRO Graphics 3.0.28 — what's new · 2026-12-29
+
+The picture no longer freezes in a talk with Kafra or soon after entering a town; the camera moves evenly; more frames where they fell short; item descriptions in Russian and Ukrainian; the game starts on a computer without a graphics card or without sound.
+
+## The main things
+
+- **A talk with Kafra** and other NPCs with a large portrait no longer stops the picture for 1–2 seconds.
+- **Even camera:** the ground no longer drifts in small jerks as you walk, and turning and zooming are the same at any frame rate. To turn it off: Alt+O → «Controls» → «Camera» → «Even camera».
+- **Item descriptions** in the interface's language, Russian or Ukrainian: on the item's card and in the reference. Names stay in English, and some 300 items keep their English words for now. To turn it off: Alt+O → «Interface» → «Main» → «Item descriptions in the interface's language».
+
+## Entering a town
+
+- **The first map after the start** appears sooner: the picture no longer waits for the game's archives to open.
+- **The first frame on a new map** is shorter: on our computer usually up to 40 ms instead of 130–150. A short jerk on entering still happens; most of it is the game's own work.
+- **Short freezes** in the first seconds in a town are gone: the picture no longer gives memory back to Windows in the middle of a frame.
+
+## Speed
+
+- **Less work for the processor** every frame, most of all in the 3D view and with the guild, bag or skills window open. The picture is the same.
+- **«Start a frame without waiting for the card»** (Direct3D 12, on) and **«Faster ground of the game»** (on): Alt+O → «Speed and screen».
+- **NVIDIA Reflex** gives more frames where the FPS limit is not reached; there the mouse may answer a frame later. To turn it off: in the same place, «Reflex: more frames when they fall short».
+- **Super-light mode** is lighter for the graphics card. DLSS no longer works in it.
+- **Graphics cards up to 6 GB:** sharp textures are kept compressed by themselves and take less video memory. Alt+O → «Textures» → «Compress in video memory».
+- **«Keep the frame rate»** has one last step for weak cards: the world is drawn at 75 %, then at 50 %.
+
+## Look
+
+- **Winter:** snow in the houses' shade is smooth, with no grid; the snow's edge on roofs is uneven, as real snow's; Payon's grassy slopes are under snow too.
+- **Falling leaves** now have the shape of leaves, not of round spots.
+- **Chat text** in a small game window no longer has a thick black outline.
+- **The cursor** is drawn where the mouse is at the moment the picture goes to the graphics card. To turn it off: Alt+O → «Interface» → «Main» → «Cursor follows the mouse without delay».
+
+## Launcher
+
+- The online count, the server's state and the news refresh by themselves, and an open launcher looks for a new version once an hour.
+- **«Repair the files»** downloads the version you have installed, not the newest one.
+- **Removal with the settings and the texture pack kept** keeps everything of yours: panels, skill bars, themes, profiles, MVP timers.
+- An update shows its window at once, checks the disk space before downloading and explains errors in your language; an interrupted update of the game's files does not download again what has already come.
+- The dot by a setting brings back the recommended value on every page, and the search leads to the right one.
+
+## A computer without a graphics card or without sound
+
+- The game starts without a sound device: the sound comes as soon as one is connected.
+- The game works on a virtual machine and on Windows Server, where its window did not open or the picture hung before.
+
+## New, off by default
+
+- **«As many frames as the monitor shows»:** up to 120–240 frames on a fast monitor while the graphics card has time to spare. Alt+O → «Speed and screen».
+- **«A finer picture while the card is idle»:** in the same place.
+
 # uaRO Graphics 3.0.28-beta.54 — what's new · 2026-12-29
 
 - Another cause of the short freezes after entering a town is found: the picture's program gave memory back to Windows in the middle of a frame. It no longer does; we are measuring whether the freezes are gone.
