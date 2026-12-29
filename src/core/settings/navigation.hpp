@@ -66,6 +66,8 @@ bool resettable(View v, int tab);
 // 2.15: a row this computer can use - DLSS, frame generation and Reflex on an NVIDIA card (the one the game draws
 // on), HDR with an HDR screen; a hidden row keeps its value. A card not known (no probe): none hidden for it.
 bool fitsMachine(const std::string& sectionKey, const Machine& m);
+// 3.0.28-beta.35: a row «Нові можливості» and «Лише змінені» may show - the count on the button by the same rule
+bool inLists(const IniSetting& s, const Machine& m);
 
 // 3.0.11-beta.302 (the review «Ревизия конфигуратора», C: 109 rows in the order the betas added them): «Інтерфейс»
 // in sections, each with its heading and its rows in order; `folded` - shown behind a button (the 35 windows). The

@@ -326,7 +326,7 @@ public:
     }
 
     void command(int id, int code) override {
-        if (settingOfId(id)) {  // 3.0.1-beta.5: the libraries' switches
+        if (isRowId(id)) {  // 3.0.1-beta.5: the libraries' switches
             rows_->command(id, code);
             return;
         }

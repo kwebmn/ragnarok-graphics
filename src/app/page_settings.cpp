@@ -97,6 +97,7 @@ public:
                 p.gap();
                 regRows(p, [](const RegSetting& s) { return s.control == Control::Check; });  // music, effects
                 regRows(p, [](const RegSetting& s) { return s.control == Control::Slider; });
+                p.note(t(Text::AfterRestart));
                 p.gap();
                 p.heading(t(Text::GfxSoundOurs));  // 0.91: uaro-graphics.ini's [sound]
                 // 3.0.4-beta.1: first, the device it plays on (3.0.21-beta.6: when it is the app's - it moves at
@@ -106,6 +107,7 @@ public:
                 break;
             case settings::Page::Game:
                 regRows(p, [](const RegSetting&) { return true; });
+                p.note(t(Text::AfterRestart));
                 // 3.0.1-beta.8: ROExt's settings, its work in the driver (uaro-graphics.ini [roext])
                 if (host_.model().now().roextInDriver && host_.mode() != settings::Mode::Simple) {
                     p.gap();
@@ -183,7 +185,8 @@ public:
                 buildRows(p);
                 return;
         }
-        p.note(t(Text::AfterRestart));
+        // 3.0.28-beta.35: Sound's and Game's stands under the rows it is about - the uaRO Graphics rows tell their own
+        if (which_ != settings::Page::Sound && which_ != settings::Page::Game) p.note(t(Text::AfterRestart));
         if (held_) p.note(t(Text::GameClosedOnly), Tone::Warn);
     }
 
@@ -756,9 +759,11 @@ private:
             return listed(s) && (!section || std::strcmp(s.section, section) == 0);
         };
         ownSize_ = nullptr;
+        bool live = false;  // 3.0.28-beta.35: a row that applies at once - the note on it stood under any rows
         for (size_t i = 0; i < all.size(); ++i) {
             const IniSetting& s = all[i];
             if (!mine(s)) continue;
+            live = live || appliesNow(sectionKey(s));
             buildOne(p, i);
             if (sectionKey(s) == "quality.dlss_height" && dlssScreen().width > 0)
                 ownSize_ = p.note(ownSizeText(), Tone::Normal);
@@ -768,7 +773,7 @@ private:
             if (!appliesNow(sectionKey(s)) && (next == all.size() || appliesNow(sectionKey(all[next]))))
                 p.note(t(Text::AfterRestart));
         }
-        if (!liveNote) return;
+        if (!liveNote || !live) return;
         p.gap();
         p.note(t(m.now().gameRunning ? Text::LiveNoteRunning : Text::LiveNote));
     }

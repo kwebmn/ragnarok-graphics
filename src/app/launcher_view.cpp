@@ -761,6 +761,10 @@ void LauncherView::compose() {
         panel::roundRect(pic_, pb(L.noUpdate), 8 * s, on ? kRaise : kCard, 0.88f, kGold, on ? 0.9f : 0.5f, edge);
     }
     // 3.0.24-beta.19: «Інтерфейс: Темний | Світлий» over the big button - drawn as «Реліз | Бета»
+    {  // 3.0.28-beta.35: a ground under the word - unread on a light picture
+        const Box word{L.themeWord.x, L.themeWord.y, L.themeWord.w - 6 * s, L.themeWord.h};
+        panel::roundRect(pic_, pb(word), word.h / 2, kCard, 0.82f);
+    }
     for (int i = 0; i < 2; ++i) {
         const Box& b = L.theme[i];
         if ((i == 1) == data_.lightUi) {
@@ -1013,9 +1017,11 @@ void LauncherView::words(HDC dc) {
         const Style label = shrunk(dc, Style{Face::SemiBold, 10, shown}, said, int(L.check.w - 6 * s));
         line(dc, label, fit(dc, label, said, int(L.check.w - 6 * s)), cx, L.check.y + L.check.h - 9 * s, 0);
         {  // 3.0.24-beta.19: «Інтерфейс» and its two halves' words
-            const Style word{Face::Medium, 12, kMuted};
-            line(dc, word, fit(dc, word, t(Text::LauncherUi), int(L.themeWord.w - 8 * s)), L.themeWord.x,
-                 L.themeWord.y + L.themeWord.h / 2 + ascentOf(dc, word) * 0.36f, -1);
+            const std::wstring said = t(Text::LauncherUi);
+            const int room = int(L.themeWord.w - 18 * s);
+            const Style word = shrunk(dc, Style{Face::SemiBold, 12, kText}, said, room);
+            line(dc, word, fit(dc, word, said, room), L.themeWord.x + (L.themeWord.w - 6 * s) / 2,
+                 L.themeWord.y + L.themeWord.h / 2 + ascentOf(dc, word) * 0.36f, 0);
             for (int i = 0; i < 2; ++i) {
                 const Box& b = L.theme[i];
                 const bool lit = (i == 1) == data_.lightUi;
@@ -1968,16 +1974,17 @@ LRESULT LauncherView::handle(UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
-    case WM_MOUSELEAVE:
+    case WM_MOUSELEAVE: {
         tracking_ = false;
+        // 3.0.28-beta.35: the first start's cards and the changelog kept their light when the mouse left the window
+        const bool lit = hover_.part != Part::None || picking_ || firstHover_ >= 0 || logHover_.kind != LogHit::None;
         pickHover_ = launcherpick::PickHit{};
         logHover_ = LogHit{};
         firstHover_ = -1;
-        if (hover_.part != Part::None || picking_) {
-            hover_ = Hit{};
-            InvalidateRect(hwnd_, nullptr, FALSE);
-        }
+        hover_ = Hit{};
+        if (lit) InvalidateRect(hwnd_, nullptr, FALSE);
         return 0;
+    }
     case WM_LBUTTONDOWN:
     case WM_LBUTTONDBLCLK:
         SetFocus(hwnd_);

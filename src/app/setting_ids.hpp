@@ -30,4 +30,7 @@ inline const settings::IniSetting* settingOfId(int id) {
     return (id - kRows) % 4 == 0 ? &all[i] : nullptr;
 }
 
+// 3.0.28-beta.35: any of a row's four ids - its control, a slider's number, its dot (the recommended value)
+inline bool isRowId(int id) { return id >= kRows && id < rowId(settings::iniSettings().size()); }
+
 }  // namespace uagfx::app

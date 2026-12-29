@@ -2,49 +2,61 @@
 
 #include "app/check_notify.hpp"
 #include "app/client_patch.hpp"
+#include "core/recheck.hpp"
 
 namespace uagfx::app {
 namespace {
 
 SRWLOCK g_lock = SRWLOCK_INIT;
-PatchState g_state;
+recheck::Asked<PatchState> g_asked;  // 3.0.28-beta.35: asked again while open
 std::wstring g_dir;
 
-void set(const PatchState& s) {
+// The answer kept; false: asked again meanwhile. The site silent: what was found before stays
+bool finish(const PatchState& s) {
     AcquireSRWLockExclusive(&g_lock);
-    g_state = s;
+    const bool done = g_asked.finish(s, !s.check.asked && g_asked.state.kind == PatchState::Done);
     ReleaseSRWLockExclusive(&g_lock);
+    return done;
+}
+
+std::wstring folder() {
+    AcquireSRWLockShared(&g_lock);
+    const std::wstring dir = g_dir;
+    ReleaseSRWLockShared(&g_lock);
+    return dir;
 }
 
 DWORD WINAPI ask(void*) {
     PatchState s;
     s.kind = PatchState::Done;
-    s.check = checkClientPatch(g_dir);
-    set(s);
+    do s.check = checkClientPatch(folder());
+    while (!finish(s));
     checkDone();
     return 0;
 }
 
 }  // namespace
 
-void startClientPatchCheck(const std::wstring& dir) {
-    if (clientPatchState().kind == PatchState::Asking) return;
+void startClientPatchCheck(const std::wstring& dir, bool quiet) {
     PatchState s;
     s.kind = PatchState::Asking;
-    set(s);
-    g_dir = dir;  // read by the thread only after this
+    AcquireSRWLockExclusive(&g_lock);
+    g_dir = dir;
+    const bool start = g_asked.begin(quiet, s);
+    ReleaseSRWLockExclusive(&g_lock);
+    if (!start) return;
     HANDLE t = CreateThread(nullptr, 0, ask, nullptr, 0, nullptr);
     if (t) {
         CloseHandle(t);
         return;
     }
     s.kind = PatchState::Done;  // no thread: no patch this time, «Грати» as always
-    set(s);
+    finish(s);
 }
 
 PatchState clientPatchState() {
     AcquireSRWLockShared(&g_lock);
-    const PatchState s = g_state;
+    const PatchState s = g_asked.state;
     ReleaseSRWLockShared(&g_lock);
     return s;
 }

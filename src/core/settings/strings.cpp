@@ -34,17 +34,17 @@ constexpr Entry kTexts[] = {
     {Text::ElevatedBanner,
      "The settings app runs as administrator: a game started from it would not see its settings. Close it and start "
      "it normally.",
-     "Утиліту запущено від імені адміністратора: гра, запущена з неї, не побачить свої налаштування. Закрий її та "
-     "запусти звичайно.",
-     "Утилита запущена от имени администратора: игра, запущенная из неё, не увидит свои настройки. Закрой её и "
-     "запусти обычно."},
+     "Утиліту запущено від імені адміністратора: гра, запущена з неї, не побачить свої налаштування. Закрийте її та "
+     "запустіть звичайно.",
+     "Утилита запущена от имени администратора: игра, запущенная из неё, не увидит свои настройки. Закройте её и "
+     "запустите обычно."},
     {Text::AfterRestart, "* after the game restarts", "* після перезапуску гри", "* после перезапуска игры"},
     {Text::LiveNote, "These settings work in a running game too, without a restart.",
      "Ці налаштування діють і в запущеній грі, без перезапуску.",
      "Эти настройки действуют и в запущенной игре, без перезапуска."},
     {Text::LiveNoteRunning, "The game is running: a slider applies as soon as you let it go.",
-     "Гра запущена: повзунок застосовується, щойно його відпустиш.",
-     "Игра запущена: ползунок применяется, как только его отпустишь."},
+     "Гра запущена: повзунок застосовується, щойно його відпустите.",
+     "Игра запущена: ползунок применяется, как только его отпустите."},
     {Text::AskUnsaved,
      "Some changes are not applied. Close without them?", "Деякі зміни не застосовано. Закрити без них?",
      "Часть изменений не применена. Закрыть без них?"},
@@ -235,8 +235,8 @@ constexpr Entry kTexts[] = {
      "в Program Files: Windows подменяет файлы игры; лучше перенести клиент, например в C:\\Games"},
     {Text::DiagApp, "Settings app", "Утиліта", "Утилита"},
     {Text::DiagElevated,
-     "runs as administrator: start it normally", "запущена від імені адміністратора: запусти звичайно",
-     "запущена от имени администратора: запусти обычно"},
+     "runs as administrator: start it normally", "запущена від імені адміністратора: запустіть звичайно",
+     "запущена от имени администратора: запустите обычно"},
     {Text::DiagGame, "Game", "Гра", "Игра"},
     {Text::DiagGameRunning, "running", "запущена", "запущена"},
     {Text::DiagGameClosed, "not running", "не запущена", "не запущена"},
@@ -261,8 +261,9 @@ constexpr Entry kTexts[] = {
     {Text::DiagRegistry, "Game settings in the registry", "Налаштування гри в реєстрі", "Настройки игры в реестре"},
     {Text::DiagRegistryValue, "there; this app writes them", "є; їх пише ця утиліта", "есть; их пишет эта утилита"},
     {Text::DiagRegistryNone,
-     "none: Apply on the Screen page creates them", "немає: «Застосувати» на сторінці «Екран» створить їх",
-     "нет: «Применить» на странице «Экран» создаст их"},
+     "none: Apply on the «Screen and renderer» page creates them",
+     "немає: «Застосувати» на сторінці «Екран і рендер» створить їх",
+     "нет: «Применить» на странице «Экран и рендер» создаст их"},
     {Text::DiagLogRenderer, "Renderer last time", "Рендер минулого разу", "Рендер в прошлый раз"},
     {Text::DiagLogCrisp, "Crisp text last time", "Чіткий текст минулого разу", "Чёткий текст в прошлый раз"},
     {Text::DiagLogErrors, "Errors in the log", "Помилки в лозі", "Ошибки в логе"},
@@ -277,9 +278,13 @@ constexpr Entry kTexts[] = {
     {Text::PresetBalance, "Balance", "Баланс", "Баланс"},
     {Text::PresetSpeed, "Speed", "Швидкість", "Скорость"},
     {Text::PresetPlain, "No improvements", "Без покращень", "Без улучшений"},
-    {Text::PresetNote, "A preset fills in the Quality and Smoothing pages; Apply writes it. Now: {1}.",
-     "Пресет заповнює сторінки «Якість» і «Згладжування»; записує «Застосувати». Зараз: {1}.",
-     "Пресет заполняет страницы «Качество» и «Сглаживание»; записывает «Применить». Сейчас: {1}."},
+    {Text::PresetNote,
+     "A preset sets the detail, the smoothing and the FPS limit (each of them in the game: Alt+O); Apply writes it. "
+     "Now: {1}.",
+     "Пресет задає якість, згладжування й обмеження FPS (окремо кожне — у грі: Alt+O); записує «Застосувати». "
+     "Зараз: {1}.",
+     "Пресет задаёт качество, сглаживание и ограничение FPS (по отдельности — в игре: Alt+O); записывает "
+     "«Применить». Сейчас: {1}."},
     {Text::PresetCustom, "your own values", "свої значення", "свои значения"},
     {Text::ServiceBackups, "Backups", "Резервні копії", "Резервные копии"},
     {Text::BackupRestore, "Restore", "Відновити", "Восстановить"},
@@ -534,16 +539,16 @@ constexpr Entry kTexts[] = {
     {Text::FramesGeneration,
      "NVIDIA DLSS frame generation", "Генерація кадрів NVIDIA DLSS", "Генерация кадров NVIDIA DLSS"},
     {Text::FramesGenerationHint,
-     "Adds made-up frames between the game's: GeForce RTX 40 and 50 (3x and 4x: RTX 50), only with DLSS on the "
-     "Smoothing page. Smoother movement of the world, a little more delay; off in menus by itself. The frames shown "
+     "Adds made-up frames between the game's: GeForce RTX 40 and 50 (3x and 4x: RTX 50), only with DLSS "
+     "on. Smoother movement of the world, a little more delay; off in menus by itself. The frames shown "
      "stay under the monitor's refresh, so the game's own are at most the refresh divided by the factor (144 Hz: 2x - "
      "69 a second, 4x - 34); the cursor and the windows move with the game's own frames - 2x suits 144 Hz.",
-     "Додає вигадані кадри між кадрами гри: GeForce RTX 40 і 50 (3x і 4x — RTX 50), лише з DLSS у «Згладжуванні». "
+     "Додає вигадані кадри між кадрами гри: GeForce RTX 40 і 50 (3x і 4x — RTX 50), лише з увімкненим DLSS. "
      "Плавніший рух світу, трохи більша затримка; у меню вимикається сама. Показаних кадрів не більше за частоту "
      "монітора, тож власних кадрів гри щонайбільше вона, поділена на множник (144 Гц: 2x — 69 на секунду, 4x — 34); "
      "курсор і вікна рухаються з кадрами гри — для 144 Гц підходить 2x.",
-     "Добавляет придуманные кадры между кадрами игры: GeForce RTX 40 и 50 (3x и 4x — RTX 50), только с DLSS в "
-     "«Сглаживании». Плавнее движение мира, чуть больше задержка; в меню выключается сама. Показанных кадров не "
+     "Добавляет придуманные кадры между кадрами игры: GeForce RTX 40 и 50 (3x и 4x — RTX 50), только с включённым "
+     "DLSS. Плавнее движение мира, чуть больше задержка; в меню выключается сама. Показанных кадров не "
      "больше частоты монитора, поэтому собственных кадров игры не больше неё, делённой на множитель (144 Гц: 2x — 69 "
      "в секунду, 4x — 34); курсор и окна движутся с кадрами игры — для 144 Гц подходит 2x."},
     {Text::Times3, "3×", "3×", "3×"},
@@ -748,13 +753,14 @@ constexpr Entry kTexts[] = {
      "Интерфейс: иконки, картинки, заставка"},
     {Text::AiIconsHint,
      "Items and skills in the windows, an item's picture in its description, cards' and NPCs' illustrations: smooth "
-     "at the window's real pixels instead of in squares (needs crisp text, Quality page). The loading screen and the "
-     "login's backgrounds too. The model for characters draws them; the mouse cursor comes with the characters' box.",
+     "at the window's real pixels instead of in squares (needs crisp text: in the game, Alt+O). The loading screen "
+     "and the login's backgrounds too. The model for characters draws them; the mouse cursor comes with the "
+     "characters' box.",
      "Речі й уміння у вікнах, картинка речі в її описі, ілюстрації карт і NPC: гладко в реальних пікселях вікна, а "
-     "не квадратами (потрібен чіткий текст, сторінка «Якість»). А також заставка завантаження й тло входу. Їх малює "
+     "не квадратами (потрібен чіткий текст: у грі, Alt+O). А також заставка завантаження й тло входу. Їх малює "
      "модель для персонажів; курсор миші — разом із галочкою персонажів.",
      "Вещи и умения в окнах, картинка вещи в её описании, иллюстрации карт и NPC: гладко в настоящих пикселях окна, "
-     "а не квадратами (нужен чёткий текст, страница «Качество»). А также заставка загрузки и фон входа. Их рисует "
+     "а не квадратами (нужен чёткий текст: в игре, Alt+O). А также заставка загрузки и фон входа. Их рисует "
      "модель для персонажей; курсор мыши — вместе с галочкой персонажей."},
     {Text::AiCacheColIcons, "Interface", "Інтерфейс", "Интерфейс"},
     {Text::AiUiPieces, "Window frames and buttons", "Рамки й кнопки вікон", "Рамки и кнопки окон"},
@@ -1414,11 +1420,11 @@ constexpr Entry kTexts[] = {
      "works, feature level {1}", "працює, рівень можливостей {1}", "работает, уровень возможностей {1}"},
     {Text::DiagD3D11Failed, "does not work ({1})", "не працює ({1})", "не работает ({1})"},
     {Text::AiD3d11Note,
-     "With Direct3D 11 (the Render page) the game shows the ready pictures of the texture pack; making new ones while "
-     "playing needs Direct3D 12.",
-     "З Direct3D 11 (вкладка «Рендер») гра показує готові картинки пакета текстур; створення нових під час гри "
+     "With Direct3D 11 (Screen and renderer) the game shows the ready pictures of the texture pack; making new "
+     "ones while playing needs Direct3D 12.",
+     "З Direct3D 11 («Екран і рендер») гра показує готові картинки пакета текстур; створення нових під час гри "
      "потребує Direct3D 12.",
-     "С Direct3D 11 (вкладка «Рендер») игра показывает готовые картинки пакета текстур; создание новых во время игры "
+     "С Direct3D 11 («Экран и рендер») игра показывает готовые картинки пакета текстур; создание новых во время игры "
      "требует Direct3D 12."},
     {Text::AiCacheAskOld,
      "Delete upscaled.grf ({1})? It is not used any more: the textures come from the texture pack.",
@@ -2997,15 +3003,15 @@ constexpr Entry kTexts[] = {
      "Help make uaRO Graphics better?\n\nWith your leave the settings app sends, once a day, anonymous statistics "
      "of how the graphics are played: which effects and textures are on and for how long, what is turned off after "
      "a try, the graphics card and its frames a second. No name, no login, no files.\n\nThe best settings for each "
-     "graphics card are then made from it. You can change your mind on the Diagnostics page.",
+     "graphics card are then made from it. You can change your mind on the Service page.",
      "Допомогти зробити uaRO Graphics кращим?\n\nЗ вашого дозволу утиліта раз на день надсилає анонімну "
      "статистику того, як грають з графікою: які ефекти й текстури ввімкнені й скільки часу, що вимикають після "
      "спроби, відеокарта та її кадри за секунду. Ні імені, ні логіна, ні файлів.\n\nЗ неї складаються найкращі "
-     "налаштування для кожної відеокарти. Передумати можна на сторінці «Діагностика».",
+     "налаштування для кожної відеокарти. Передумати можна на сторінці «Сервіс».",
      "Помочь сделать uaRO Graphics лучше?\n\nС вашего разрешения утилита раз в день отправляет анонимную "
      "статистику того, как играют с графикой: какие эффекты и текстуры включены и сколько времени, что выключают "
      "после пробы, видеокарта и её кадры в секунду. Ни имени, ни логина, ни файлов.\n\nИз неё составляются лучшие "
-     "настройки для каждой видеокарты. Передумать можно на странице «Диагностика»."},
+     "настройки для каждой видеокарты. Передумать можно на странице «Сервис»."},
     // 2.2.2
     {Text::StatsSendNow, "Send the statistics now", "Надіслати статистику зараз", "Отправить статистику сейчас"},
     {Text::StatsState,
@@ -4179,11 +4185,11 @@ constexpr Entry kTexts[] = {
     {Text::MainQualityOwn, "Your own", "Своя", "Своё"},
     {Text::MainQualityHint,
      "The detail and the smoothing in one choice (the Service page's presets); Super-light for weak graphics cards. "
-     "The effects are on the Effects page.",
+     "The effects are in the game: Alt+O.",
      "Деталізація і згладжування одним вибором (пресети сторінки «Сервіс»); «Надлегка» - для слабких відеокарт. "
-     "Ефекти - на сторінці «Ефекти».",
+     "Ефекти - у грі: Alt+O.",
      "Детализация и сглаживание одним выбором (пресеты страницы «Сервис»); «Супер-лёгкое» - для слабых видеокарт. "
-     "Эффекты - на странице «Эффекты»."},
+     "Эффекты - в игре: Alt+O."},
     {Text::MainOther, "Other", "Інше", "Прочее"},
     {Text::MainRecommended, "Recommended settings", "Рекомендовані налаштування", "Рекомендуемые настройки"},
     {Text::MainWhatsNew, "What's new in {1}", "Що нового в {1}", "Что нового в {1}"},
@@ -4935,17 +4941,17 @@ constexpr Entry kTexts[] = {
      "start, the graphics card was lost or the game closed without closing the renderer, a report goes to "
      "uaro.kiev.ua: this computer's graphics card, Windows, monitors, uaro-graphics.ini and the logs of uaRO Graphics "
      "- no login, no character; the Windows user name is hidden. At most one in 6 hours.\n\nIt shows in the Reports "
-     "window, where you can add what you were doing. You can change your mind on the Diagnostics page.",
+     "window, where you can add what you were doing. You can change your mind on the Service page.",
      "Надсилати розробникам звіт самостійно, коли гра вилітає?\n\nПісля гри, у якій рендер не запустився, відеокарта "
      "відпала або гра закрилася, не закривши рендер, звіт іде на uaro.kiev.ua: відеокарта, Windows, монітори цього "
      "комп'ютера, uaro-graphics.ini та журнали uaRO Graphics — без логіна й персонажа; ім'я користувача Windows "
      "приховано. Не частіше одного на 6 годин.\n\nВін з'явиться у вікні «Звернення», де можна дописати, що ви робили. "
-     "Передумати можна на сторінці «Діагностика».",
+     "Передумати можна на сторінці «Сервіс».",
      "Отправлять разработчикам отчёт самостоятельно, когда игра вылетает?\n\nПосле игры, в которой рендер не "
      "запустился, видеокарта отвалилась или игра закрылась, не закрыв рендер, отчёт уходит на uaro.kiev.ua: "
      "видеокарта, Windows, мониторы этого компьютера, uaro-graphics.ini и логи uaRO Graphics — без логина и персонажа; "
      "имя пользователя Windows скрыто. Не чаще одного в 6 часов.\n\nОн появится в окне «Обращения», где можно "
-     "дописать, что вы делали. Передумать можно на странице «Диагностика»."},
+     "дописать, что вы делали. Передумать можно на странице «Сервис»."},
     {Text::UpdateChannel, "Update channel",
      "Канал оновлень",
      "Канал обновлений"},

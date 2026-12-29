@@ -21,3 +21,14 @@ TEST(settings_page_every_row_has_ids_of_its_own) {
     }
     CHECK(app::settingOfId(app::kForgetLogin) == nullptr);
 }
+
+TEST(settings_page_a_rows_dot_and_number_are_the_rows_too) {
+    // 3.0.28-beta.35: the recommended value's dot (id + 3) did nothing on Main, Service, Controller and Debug: they
+    // passed on only the rows' own ids
+    const size_t n = iniSettings().size();
+    for (size_t i : {size_t(0), n / 2, n - 1})
+        for (int k = 0; k < 4; ++k) CHECK(app::isRowId(app::rowId(i) + k));
+    CHECK(!app::isRowId(app::rowId(n)));
+    CHECK(!app::isRowId(app::kRows - 1));
+    CHECK(!app::isRowId(app::kOutput));
+}

@@ -153,7 +153,7 @@ public:
     }
 
     void command(int id, int code) override {
-        if (settingOfId(id)) {  // the switch: a row of uaro-graphics.ini, applied as the other pages' rows
+        if (isRowId(id)) {  // the switch: a row of uaro-graphics.ini, applied as the other pages' rows
             rows_->command(id, code);
             return;
         }

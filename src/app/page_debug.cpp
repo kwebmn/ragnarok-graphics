@@ -36,7 +36,7 @@ public:
     }
 
     void command(int id, int code) override {
-        if (settingOfId(id)) {
+        if (isRowId(id)) {
             rows_->command(id, code);
             return;
         }

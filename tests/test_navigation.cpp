@@ -220,3 +220,14 @@ TEST(nav_where_a_row_lives_in_the_game) {
     CHECK_EQ(place("debug.state_cache", Lang::Uk), std::string());     // the app's developer page
     CHECK_EQ(place("effects.mage_effects", Lang::Uk), std::string());  // the file's alone
 }
+
+TEST(navigation_the_lists_rows) {
+    // 3.0.28-beta.35: «Нові можливості (N)» counted rows its list leaves out
+    const Machine any;
+    CHECK(inLists(*findSetting("frames.fps_limit"), any));
+    CHECK(!inLists(*findSetting("mcp.enabled"), any));  // the developers' level
+    for (const IniSetting& s : iniSettings()) {
+        const catalogue::Row* r = catalogue::find(sectionKey(s));
+        if (r && catalogue::homeOf(*r) == catalogue::Home::File) CHECK(!inLists(s, any));
+    }
+}

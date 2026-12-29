@@ -199,3 +199,23 @@ TEST(search_finds_what_lives_in_the_game_after_the_apps_own) {
         if (rowOf(h) == "view3d.crown_volume") crown = true;
     CHECK(crown);
 }
+
+TEST(search_the_safe_mode_leads_to_service) {
+    // 3.0.28-beta.35: its row led to «Екран і рендер», which has no such row - the safe mode is «Сервіс»'s button
+    const std::vector<Hit> hits = findSettings("безопасный режим", Lang::Ru, Mode::Detailed);
+    bool found = false;
+    for (const Hit& h : hits)
+        if (h.kind == HitKind::Ini && sectionKey(iniSettings()[h.index]) == "renderer.safe_mode") {
+            found = true;
+            CHECK(h.place.view == View::Service);
+        }
+    CHECK(found);
+}
+
+TEST(search_mcp_finds_its_switch) {
+    for (const char* q : {"mcp", "мсп"}) {
+        const std::vector<Hit> hits = findSettings(q, Lang::Ru, Mode::Detailed);
+        CHECK_EQ(int(hits.size()), 1);
+        if (!hits.empty()) CHECK(hits[0].kind == HitKind::Action && hits[0].place.view == View::Service);
+    }
+}
