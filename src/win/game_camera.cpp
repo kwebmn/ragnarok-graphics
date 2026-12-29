@@ -6,6 +6,7 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -893,26 +894,52 @@ void readTallyFrame(uint32_t gameThread) {
 
 void actorIndexFrame() { ++g_frame; }  // 3.0.18-beta.168: each present's start, minimised or not
 
-std::string takeReadTally() {
-    HMODULE self = nullptr;  // the driver's own module (the system's ddraw.dll may be loaded under the same name)
+namespace {
+
+HMODULE ownModule() {  // the driver's own (the system's ddraw.dll may be loaded under the same name)
+    HMODULE self = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(&takeReadTally), &self);
-    const uint32_t base = uint32_t(uintptr_t(self));
-    // 3.0.18-beta.163: the places summed by the driver's functions (its unwind table, read once - the module stays)
-    static std::vector<pe::Function> functions;
-    static bool read = false;
-    if (!read && base) {
-        read = true;
+    return self;
+}
+
+// 3.0.18-beta.163: the places summed by the driver's functions (its unwind table, read once - the module stays).
+// 3.0.28-beta.40: read on a thread of its own - it was 43 ms within a frame, at each game's first half minute
+std::atomic<const std::vector<pe::Function>*> g_functions{nullptr};
+
+__attribute__((force_align_arg_pointer)) DWORD WINAPI readFunctions(void*) {
+    try {
+        const HMODULE self = ownModule();
+        const uintptr_t base = uintptr_t(self);
+        if (!base) return 0;
         const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(self);
-        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(uintptr_t(base) + uintptr_t(dos->e_lfanew));
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS32*>(base + uintptr_t(dos->e_lfanew));
         const uint32_t size = nt->OptionalHeader.SizeOfImage;
-        functions = pe::functionsOf([base, size](uint32_t rva, void* out, size_t n) {
+        g_functions = new std::vector<pe::Function>(pe::functionsOf([base, size](uint32_t rva, void* out, size_t n) {
             if (rva > size || n > size - rva) return false;
-            std::memcpy(out, reinterpret_cast<const void*>(uintptr_t(base) + rva), n);
+            std::memcpy(out, reinterpret_cast<const void*>(base + rva), n);
             return true;
-        });
+        }));
+    } catch (...) {  // no memory: the places by their addresses
     }
-    return g_tally.take(base, 6, functions.empty() ? nullptr : &functions);
+    return 0;
+}
+
+}  // namespace
+
+void warmReadTally() {
+    static bool asked = false;
+    if (asked) return;
+    asked = true;
+    if (const HANDLE t = CreateThread(nullptr, 0, &readFunctions, nullptr, 0, nullptr)) {
+        SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);
+        CloseHandle(t);
+    }
+}
+
+std::string takeReadTally() {
+    const std::vector<pe::Function>* f = g_functions;
+    return g_tally.take(uint32_t(uintptr_t(ownModule())), 6, f && !f->empty() ? f : nullptr);
 }
 
 }  // namespace uagfx::win
