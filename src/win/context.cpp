@@ -1685,6 +1685,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     menuwin::frame(window, ui.menuWindow, gameCodePage(config), pk, pw, ph);        // 3.0.11-beta.140
     g_parts.mark("menuwin", nowMs());
     infocardwin::setElementColours(config.elementColours);  // 3.0.18-beta.144
+    infocardwin::setItemWords(config.itemWords);            // 3.0.28-beta.31
     infocardwin::frame(window, ui.cardWindows, gameCodePage(config), pk, pw, ph);  // 3.0.11-beta.149
     g_parts.mark("infocardwin", nowMs());
     askcardwin::frame(window, ui.askWindows, ui.countWindow, gameCodePage(config), pk, pw, ph);  // .150, .155

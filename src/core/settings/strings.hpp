@@ -1340,6 +1340,7 @@ enum class Text : uint16_t {
     FramesReflexYield, FramesReflexYieldHint,  // 3.0.28-beta.18
     FramesFastCells, FramesFastCellsHint,      // 3.0.28-beta.21
     FramesThirdList, FramesThirdListHint, InterfaceCursorNow, InterfaceCursorNowHint,  // 3.0.28-beta.23
+    InterfaceItemWords, InterfaceItemWordsHint,  // 3.0.28-beta.31
     Count
 };
 

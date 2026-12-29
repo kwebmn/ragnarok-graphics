@@ -252,6 +252,8 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.129: the chime at 10 arrows left and at none
         {"interface", "ammo_sound", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceAmmoSound, Text::InterfaceAmmoSoundHint, ""},
+        {"interface", "item_words", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.28-beta.31
+         Text::InterfaceItemWords, Text::InterfaceItemWordsHint, ""},
         {"interface", "element_colours", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // .144
          Text::InterfaceElementColours, Text::InterfaceElementColoursHint, ""},
         {"interface", "pad_hints", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.11-beta.86
@@ -1914,6 +1916,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.pack_icons") return c.packIcons ? "1" : "0";        // 3.0.11-beta.74
     if (k == "interface.hotbar_per_character") return c.hotbarPerCharacter ? "1" : "0";  // 3.0.11-beta.78
     if (k == "interface.hotbar_ammo") return c.hotbarAmmo ? "1" : "0";                    // 3.0.11-beta.125
+    if (k == "interface.item_words") return c.itemWords ? "1" : "0";  // 3.0.28-beta.31
     if (k == "interface.element_colours") return c.elementColours ? "1" : "0";  // 3.0.18-beta.144
     if (k == "interface.ammo_sound") return c.ammoSound ? "1" : "0";                      // 3.0.11-beta.129
     if (k == "interface.pad_hints") return c.padHints ? "1" : "0";                         // 3.0.11-beta.86

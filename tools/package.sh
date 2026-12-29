@@ -46,6 +46,7 @@ if [ -n "${UAGFX_FXC_DLL:-}" ]; then
 else
   echo "no UAGFX_FXC_DLL: the package without ready shaders - compiled at the first start (tools/ready_shaders.sh)"
 fi
+cp dist/item-texts.zip "$stage/uaro-graphics/"  # 3.0.28-beta.31: the items' descriptions (tools/item_words.py)
 cp dist/wings.grf "$stage/uaro-graphics/"  # 3.0.18-beta.230: the wings' garment sets (tools/wings_pack.py)
 # 3.0.18-beta.193: the launcher's art (uaRO HD's fountain at four times) and the look picker's pictures
 mkdir -p "$stage/uaro-graphics/launcher" && cp dist/launcher/*.jpg dist/launcher/*.webp "$stage/uaro-graphics/launcher/"

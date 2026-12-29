@@ -250,6 +250,7 @@ std::vector<Group> build() {
                          D("interface.layout_grid"), D("interface.layout_grid_step", "interface.layout_grid"),
                          D("interface.layout_placeholders"), D("interface.layout_file"), D("interface.pad_layout"),
                          D("interface.pad_bigger"), D("interface.pack_icons"), D("interface.low_hp_edge"),
+                         D("interface.item_words"),  // 3.0.28-beta.31
                          D("interface.element_colours"), D("interface.refine_chance"),  // 3.0.25-beta.23
                          D("interface.gear_bonuses"),  // 3.0.27-beta.13 (idea 18)
                          B("interface.reference"),

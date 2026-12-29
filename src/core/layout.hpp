@@ -125,6 +125,8 @@ constexpr const char* kReferenceManifest = "uaro-graphics\\reference\\pack.json"
 // 3.0.11-beta.8: the server's maps cell by cell for the reference's routes (core/walk_grid, tools/walk_grids.py) -
 // the package's file, not the watcher's
 constexpr const char* kWalkable = "uaro-graphics\\walkable.bin";
+// 3.0.28-beta.31: the items' descriptions in Russian and Ukrainian (core/item_words, tools/item_words.py)
+constexpr const char* kItemTexts = "uaro-graphics\\item-texts.zip";
 // 3.0.27-beta.77 (F182): this version's shaders compiled at the ship (core/shader_cache, host/shader_maker) - the
 // package's file; without it (or of another version) they are compiled at the first start, as before
 constexpr const char* kReadyShaders = "uaro-graphics\\ready-shaders.bin";

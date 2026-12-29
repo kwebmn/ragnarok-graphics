@@ -368,6 +368,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("next_step", flag(running.nextStep), flag(file.nextStep)));
         n.nextStep = file.nextStep;
     }
+    if (file.itemWords != running.itemWords) {  // 3.0.28-beta.31: the items' descriptions' language
+        u.applied.push_back(change("item_words", flag(running.itemWords), flag(file.itemWords)));
+        n.itemWords = file.itemWords;
+    }
     if (file.elementColours != running.elementColours) {  // 3.0.18-beta.144: the things' element colours
         u.applied.push_back(change("element_colours", flag(running.elementColours), flag(file.elementColours)));
         n.elementColours = file.elementColours;

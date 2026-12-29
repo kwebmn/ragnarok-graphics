@@ -18,6 +18,15 @@ const std::vector<Check>& all() {
           "гойдаються на вітрі. Проблема - крони рідкі чи рвані, листя розлітається або блимає.",
           "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
           "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
+        // 3.0.28-beta.31 (core/item_words)
+        {"item_words_28b31", "3.0.28-beta.31", "interface.item_words",
+         {"Item descriptions in Russian and Ukrainian", "Описи предметів українською", "Описания предметов по-русски"},
+         {"With the interface in Russian or Ukrainian right-click items in the bag and open an item in the reference. "
+          "A problem - the description is in the wrong language, cut or says what the item does not do.",
+          "Натисніть правою кнопкою на речі в сумці та відкрийте предмет у довіднику. Проблема - опис не тією "
+          "мовою, обрізаний або каже те, чого предмет не робить.",
+          "Нажмите правой кнопкой на вещи в сумке и откройте предмет в справочнике. Проблема - описание не на том "
+          "языке, обрезано или говорит то, чего предмет не делает."}},
         // 3.0.28-beta.29 (core/snow_light turfOf, weather's leaf)
         {"turf_leaves_28b30", "3.0.28-beta.30", "effects.season_snow",
          {"Snow on turfed banks, leaves shaped as leaves", "Сніг на трав'яних схилах, листя у формі листя",
