@@ -221,6 +221,15 @@ TEST(buff_panel_second_column) {
     CHECK(F.lines.empty() && F.linesHit.w == 0 && F.slots.size() == 3);
 }
 
+TEST(buff_panel_what_it_gives_in_the_names) {  // 3.0.29-beta.2
+    buffpanel::Entry e = entry(10, buffpanel::Kind::Buff);
+    e.name = "Halohalo";
+    CHECK_EQ(buffpanel::nameShown(e, true), std::string("Halohalo"));
+    e.more = "All stats +3";
+    CHECK_EQ(buffpanel::nameShown(e, true), std::string("All stats +3"));
+    CHECK_EQ(buffpanel::nameShown(e, false), std::string("Halohalo"));
+}
+
 TEST(buff_panel_mouse) {
     using K = buffpanel::Kind;
     std::vector<buffpanel::Entry> e{entry(10, K::Favourite), entry(9, K::Buff)};

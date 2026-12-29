@@ -109,6 +109,7 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            // 3.0.27-beta.13: the party members' own frames - drawn with uaUI's parts, over the minimap and the tracker
            partyframeswin::mouse(w, m, wp, lp, answer) ||
            trackerwin::mouse(w, m, wp, lp, answer) ||    // 3.0.11-beta.70: the tracker's
+           (buffcolumn::under(w, m, lp) && uaui::mouse(w, m, wp, lp, answer)) ||  // 3.0.29-beta.2
            minimapproto::mouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.1: the new minimap's
            buffcolumn::mouse(w, m, wp, lp, answer) ||    // 3.0.11-beta.35: the buffs' column's
            uaui::mouse(w, m, wp, lp, answer) ||          // 3.0.18-beta.7: the RmlUi spike's card

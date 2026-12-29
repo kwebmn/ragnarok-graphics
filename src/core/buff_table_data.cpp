@@ -414,7 +414,7 @@ const ItemEffect kItemEffects[] = {
     {12231, 213, -1, 5400000, 24, 2, "Examination 6", "MATK +24"},
     {12232, 56, 37, 900000, 0, 1, "Ginger Bread", ""},
     {12232, 59, 41, 900000, 25, 2, "Ginger Bread", ""},
-    {12247, 187, -1, 600000, 3, 0, "Halo-Halo", "STR AGI VIT INT DEX LUK +3"},
+    {12247, 187, -1, 600000, 3, 0, "Halo-Halo", "All stats +3"},
     {12250, 203, 241, 3600000, 10, 2, "Steamed Tongue", "STR +10"},
     {12251, 204, 242, 3600000, 10, 2, "Steamed Desert Scorpions", "AGI +10"},
     {12252, 206, 245, 3600000, 10, 2, "Dragon Breath Cocktail", "INT +10"},
@@ -437,7 +437,7 @@ const ItemEffect kItemEffects[] = {
     {12275, 199, -1, 36000000, 5, 0, "Taecheongdan", "SP +5%"},
     {12279, 272, -1, 300000, 20, 1, "Undead Elemental Scroll", ""},
     {12280, 38, 18, 300000, 1, 0, "Holy Elemental Scroll", ""},
-    {12282, 187, -1, 5400000, 3, 0, "Internet Cafe1", "STR AGI VIT INT DEX LUK +3"},
+    {12282, 187, -1, 5400000, 3, 0, "Internet Cafe1", "All stats +3"},
     {12282, 61, -1, 5400000, 15, 1, "Internet Cafe1", "ATK +15"},
     {12282, 62, -1, 5400000, 15, 1, "Internet Cafe1", "MATK +15"},
     {12283, 188, 182, 5400000, 8, 0, "Internet Cafe2", "STR +8"},
@@ -563,8 +563,8 @@ const ItemEffect kItemEffects[] = {
     {14603, 286, -1, 180000, 4132, 1, "Mistress Scroll", ""},
     {14604, 286, -1, 60000, 4143, 1, "Orc Hero Scroll", ""},
     {14605, 286, -1, 180000, 4135, 1, "Orc Lord Scroll", ""},
-    {14607, 187, -1, 3600000, 3, 0, "Luxurious Western Food", "STR AGI VIT INT DEX LUK +3"},
-    {14608, 187, -1, 3600000, 6, 0, "Manchu-Han Imperial Feast", "STR AGI VIT INT DEX LUK +6"},
+    {14607, 187, -1, 3600000, 3, 0, "Luxurious Western Food", "All stats +3"},
+    {14608, 187, -1, 3600000, 6, 0, "Manchu-Han Imperial Feast", "All stats +6"},
 };
 const size_t kItemEffectCount = sizeof kItemEffects / sizeof kItemEffects[0];
 

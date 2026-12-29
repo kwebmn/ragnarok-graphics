@@ -27,6 +27,9 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsign
            int targetWidth, int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 // The mouse over it is its own: the name in a tip, a click stars a favourite, «назви» opens the names
+// 3.0.29-beta.2: a press or a release on one of its icons or buttons - it is drawn over the minimap, so put there by
+// the player («Розміщення інтерфейсу») it takes its clicks before the minimap does
+bool under(HWND game, UINT m, LPARAM lp);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // The game's icons hidden for the column: the times on them ([buffs] timers) have none to go on
 bool hidingGameIcons();
