@@ -27,6 +27,7 @@
 #include "core/effect_costs.hpp"
 #include "core/footsteps.hpp"
 #include "core/frame_pace.hpp"
+#include "core/jerk_log.hpp"
 #include "core/frame_profile.hpp"
 #include "core/trample.hpp"
 #include "core/frame.hpp"
@@ -1133,6 +1134,8 @@ struct Renderer::Impl {
     uint64_t runCycles = 0, runTsc = 0;
     PaceMarks paceMarks;
     framepace::DrawnTally paceTally;
+    double paceUsual = 16.7;  // 3.0.28-beta.39: a usual frame's length, the jerks told of so far
+    int jerksTold = 0;
     bool paceSkipped = true;
     void notePace(bool counts);  // at a present, after the swap chain's
     struct CpuTime {

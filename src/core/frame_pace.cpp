@@ -120,6 +120,16 @@ void DrawnTally::add(const DrawnFrame& f) {
     if (f.partMs > d.most) d.most = f.partMs;
 }
 
+std::string jerkLine(const DrawnFrame& f) {
+    std::string line = format("a jerk: %.1f ms - waiting for the game's frame %.1f, its drawing %.1f", f.ms,
+                              f.waiting(), f.drawing);
+    if (f.ran >= 0.0) line += format(" (ran %.1f, the card's slot %.1f", f.ran, f.card);
+    else line += format(" (the card's slot %.1f", f.card);
+    if (f.part) line += format("; the dearest: %s %.1f", f.part, f.partMs);
+    return line + format("), the frame limit's wait %.1f, the present %.1f, Reflex's wait %.1f; %u draws", f.pace,
+                         std::max(f.present - f.reflex, 0.0), f.reflex, f.draws);
+}
+
 std::string DrawnTally::line() const {
     if (!frames_) return "";
     std::string line = "frames' pace, the renderer's side: " + counts(long_, veryLong_, frames_);

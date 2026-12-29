@@ -47,3 +47,11 @@ TEST(config_text_sizes_on_by_default) {
     CHECK(appliesNow("debug.text_sizes"));
     CHECK(!liveUpdate(parseConfig(""), parseConfig("[debug]\ntext_sizes = 0\n")).next.textSizes);
 }
+
+// 3.0.28-beta.39: the effects' record was every beta's - it alone made the jerks at each skill's first cast
+TEST(config_record_effects_off_by_default) {
+    CHECK(!parseConfig("").recordEffects);
+    CHECK(parseConfig("[debug]\nrecord_effects = 1\n").recordEffects);
+    CHECK(appliesNow("debug.record_effects"));
+    CHECK(liveUpdate(parseConfig(""), parseConfig("[debug]\nrecord_effects = 1\n")).next.recordEffects);
+}

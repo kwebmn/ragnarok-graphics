@@ -607,7 +607,8 @@ void Renderer::Impl::notePace(bool counts) {
         f.ms = ms(n.at, b.at);
         f.drawing = ms(n.cpu, b.cpu);
         f.pace = ms(n.pacer, b.pacer);
-        f.present = ms(n.swap, b.swap) + ms(n.reflex, b.reflex);
+        f.reflex = ms(n.reflex, b.reflex);  // 3.0.28-beta.39: also apart
+        f.present = ms(n.swap, b.swap) + f.reflex;
         f.card = ms(n.card, b.card);  // 3.0.19-beta.52
         if (n.runCycles >= b.runCycles && n.runTsc >= b.runTsc)
             f.ran = framepace::ranOf(f.drawing, n.runCycles - b.runCycles, n.runTsc - b.runTsc);
@@ -636,6 +637,11 @@ void Renderer::Impl::notePace(bool counts) {
                 f.part = name;
             }
         paceTally.add(f);
+        if (f.ms >= jerklog::jerkFrom(paceUsual) && jerksTold < jerklog::kMostLines) {  // 3.0.28-beta.39
+            ++jerksTold;
+            LOG_INFO("%s", framepace::jerkLine(f).c_str());
+        }
+        paceUsual += (std::min(f.ms, 100.0) - paceUsual) * 0.02;
     }
     paceSkipped = !counts;
     paceMarks = n;

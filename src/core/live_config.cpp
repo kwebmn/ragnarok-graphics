@@ -1151,6 +1151,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("reflex_yield", flag(running.reflexYield), flag(file.reflexYield)));
         n.reflexYield = file.reflexYield;
     }
+    if (file.recordEffects != running.recordEffects) {  // 3.0.28-beta.39
+        u.applied.push_back(change("record_effects", flag(running.recordEffects), flag(file.recordEffects)));
+        n.recordEffects = file.recordEffects;
+    }
     if (file.textSizes != running.textSizes) {  // 3.0.28-beta.37
         u.applied.push_back(change("text_sizes", flag(running.textSizes), flag(file.textSizes)));
         n.textSizes = file.textSizes;
@@ -1268,6 +1272,7 @@ bool appliesNow(const std::string& k) {
            k == "frames.fast_cells" ||    // 3.0.28-beta.21
            k == "frames.third_list" ||    // 3.0.28-beta.23
            k == "debug.log" ||
+           k == "debug.record_effects" ||  // 3.0.28-beta.39
            k == "debug.text_sizes" ||  // 3.0.28-beta.37
            k == "frames.light_skills" ||  // 3.0.18-beta.186
            k == "renderer.cross_present" ||  // 3.0.19-beta.9
