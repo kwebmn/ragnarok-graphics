@@ -101,6 +101,10 @@ TEST(mcp_watch_files_inside_alone) {
     CHECK(!mcpwatch::fileAllowed(""));
     // 3.0.24-beta.57: the full check's pictures, in logs alone
     CHECK(mcpwatch::fileAllowed("logs\\check-effects.grass-after.png"));
+    // 3.0.28-beta.45: [debug] profile's stacks (win/profiler), in logs alone, no other .bin
+    CHECK(mcpwatch::fileAllowed("logs\\uaro-stacks.bin"));
+    CHECK(!mcpwatch::fileAllowed("uaro-stacks.bin"));
+    CHECK(!mcpwatch::fileAllowed("logs\\other.bin"));
     CHECK(!mcpwatch::fileAllowed("..\\x.png"));
     CHECK(!mcpwatch::fileAllowed("logs\\..\\x.png"));
 }

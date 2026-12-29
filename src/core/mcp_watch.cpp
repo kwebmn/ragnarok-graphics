@@ -142,7 +142,9 @@ bool fileAllowed(const std::string& raw) {
     static const std::regex kinds("^[A-Za-z0-9_.-]+\\.(ini|log|txt|dmp|json|csv)(-[0-9]+)?$");
     // 3.0.24-beta.57: the full check's pictures (logs\check-<key>-before.png), in logs alone
     static const std::regex pictures("^[A-Za-z0-9_.-]+\\.png$");
-    return std::regex_match(file, kinds) || (parts.size() == 2 && std::regex_match(file, pictures));
+    // 3.0.28-beta.45: the frames' stacks [debug] profile keeps (win/profiler) - of the kind the dumps already are
+    return std::regex_match(file, kinds) ||
+           (parts.size() == 2 && (std::regex_match(file, pictures) || file == "uaro-stacks.bin"));
 }
 
 json::Value nvidiaSmi(const std::string& line) {
