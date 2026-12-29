@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.49 — what's new · 2026-12-29
+
+- The first seconds in a new town: the sharp textures are unpacked with fewer processor cores at once while the map is on the screen, so that the game and the picture keep their own.
+
 # uaRO Graphics 3.0.28-beta.48 — what's new · 2026-12-29
 
 - The log can now tell which part of the computer was busy during a long frame (only with the developer's profiling on). Nothing changes in the game.
