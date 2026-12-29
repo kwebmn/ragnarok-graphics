@@ -149,6 +149,7 @@ void Renderer::Impl::dropOwnGround() {
     dyingHeaps.insert(dyingHeaps.end(), ownHeaps.begin(), ownHeaps.end());  // 3.0.27-beta.70: after its textures
     ownHeaps.clear();
     ownState.serial = 0;
+    ownState.takenIn = 0;
     ownState.ids.clear();
     ownState.atlas = 0;
     ownState.texture = ownState.level = 0;
@@ -348,7 +349,18 @@ bool Renderer::Impl::prepareOwnGround() {
         if (o.serial) dropOwnGround();
         return false;
     }
-    if (o.serial != g->serial) takeOwnGround(*g);
+    if (o.serial != g->serial) {
+        LARGE_INTEGER from;
+        QueryPerformanceCounter(&from);
+        takeOwnGround(*g);
+        o.going.taking = msSince(from);
+        o.takenIn = mapPictures;
+        // 3.0.28-beta.47: its pieces from the next picture on, with the map in it (putup::apart)
+        if (mapPictures > 1) {
+            takePutTime();
+            return false;
+        }
+    }
     if (o.refused) return false;  // 3.0.18-beta.204
     takePutTime();
     return o.up || putUpWorld(*g);
@@ -521,6 +533,17 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
     while (!o.up) {
         uint64_t bytes = 0;
         What what = What::Nothing;
+        now.ms = msSince(began);
+        // 3.0.28-beta.47: the card's buffer of its ground made in a picture of its own (putup::apart)
+        const bool buffer = o.texture >= g.textures.size() && uint64_t(o.atlasRow) >= lights && groundOnCard() &&
+                            groundCardSerial != g.serial;
+        if (buffer) {
+            if (putup::apart(now)) break;
+            beginGroundCard(g);
+            o.going.buffer = msSince(began) - now.ms;
+            now.ms = msSince(began);
+            if (!now.first && now.ms >= now.most / 2.0) break;
+        }
         if (due(g.textures, o.texture, o.level, bytes)) {
             what = What::Ground;
         } else if (uint64_t(o.atlasRow) < lights) {
@@ -601,11 +624,12 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
         LOG_INFO("own ground: %s's models' and water's pictures up", g.map.c_str());
         LOG_INFO("own ground: %s's world on the card %llu ms after it was read - %.0f MB in %d picture(s) (%d lists "
                  "more), %.1f ms of the renderer's, %.1f of them making its textures (%zu heaps), %.1f at most a "
-                 "picture; %.0f MB of it while the map loaded, in %d pause(s), %.1f ms",
+                 "picture; %.0f MB of it while the map loaded, in %d pause(s), %.1f ms; taken from its reader in "
+                 "%.1f ms, the ground's buffer made in %.1f",
                  g.map.c_str(), static_cast<unsigned long long>(GetTickCount64() - o.going.from),
                  double(o.going.bytes) / 1048576.0, o.going.pictures, o.going.lists, o.going.ms, o.going.making,
                  ownHeaps.size(), o.going.most, double(o.going.pausesBytes) / 1048576.0, o.going.pauses,
-                 o.going.pausesMs);
+                 o.going.pausesMs, o.going.taking, o.going.buffer);
         mapWorld.ownPicturesUp();  // the renderer has them all: their memory back
     }
     return o.groundUp;

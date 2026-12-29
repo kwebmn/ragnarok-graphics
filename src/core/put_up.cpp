@@ -18,6 +18,8 @@ Go next(const Now& now, uint64_t bytes) {
     return now.first ? Go::AnotherList : Go::Stop;
 }
 
+bool apart(const Now& now) { return !now.first && now.ms > 0.5; }
+
 bool uses(const Pause& p) { return p.loading && p.wanted && (p.taken ? !p.up : p.coming); }
 
 }  // namespace uagfx::putup

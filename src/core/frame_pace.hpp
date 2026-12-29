@@ -88,6 +88,7 @@ struct DrawnFrame {
     double pace = 0.0;     // the frame limit's wait
     double present = 0.0;  // the swap chain's present and Reflex's wait
     double reflex = 0.0;   // 3.0.28-beta.39: of it Reflex's
+    double idle = -1.0;    // 3.0.28-beta.47: with none of the game's messages there; below 0 unknown
     const char* part = nullptr;  // the dearest part of its drawing in the frame
     double partMs = 0.0;
     // the rest: waiting for the game's next frame (and reading it)
@@ -98,7 +99,8 @@ struct DrawnFrame {
 };
 
 // 3.0.28-beta.39: a long frame of the renderer's by itself (core/jerk_log tells the game's side): "a jerk: 51.7 ms -
-// waiting for the game's frame 1.0, its drawing 2.0 (ran 1.9, the card's slot 0.0; the dearest x 1.2), the frame
+// waiting for the game's frame 1.0 (nothing of the game's there 0.9), its drawing 2.0
+// (ran 1.9, the card's slot 0.0; the dearest x 1.2), the frame
 // limit's wait 16.0, the present 0.3, Reflex's wait 32.4; 354 draws"
 std::string jerkLine(const DrawnFrame& f);
 

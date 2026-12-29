@@ -1087,6 +1087,7 @@ struct Renderer::Impl {
     // 2.1.1: where a frame's time goes besides the drawing - waiting for the card (a slot's fence), the frame limit's
     // wait, the swap chain's present - for the log next to cpuTicks (the game's own wait is the bridge's, remote.cpp)
     LONGLONG fenceTicks = 0, pacerTicks = 0, swapTicks = 0;
+    LONGLONG idleTicks = 0;  // 3.0.28-beta.47: the bridge's loop with no message of the game's; never begun anew
     // 3.0.27-beta.70 (F173): of cpuTicks the own world's pieces put up onto the card; the marks at the picture before's
     // turn for them, and the time this one has left (core/put_up mostMs)
     LONGLONG putTicks = 0, putMarkAt = 0, putMarkWork = 0;
@@ -1126,6 +1127,7 @@ struct Renderer::Impl {
         LONGLONG at = 0, cpu = 0, pacer = 0, swap = 0, reflex = 0, geometry = 0, textures = 0, draws = 0, submit = 0;
         LONGLONG parts[kCpuParts] = {};
         LONGLONG card = 0;                          // 3.0.19-beta.52: fenceTicks
+        LONGLONG idle = 0;                          // 3.0.28-beta.47: idleTicks
         uint64_t runCycles = 0, runTsc = 0;         // runCycles, runTsc
         uint32_t drawn = 0;                         // drawsGathered
     };
@@ -2010,8 +2012,10 @@ struct Renderer::Impl {
             heaprow::Row row;     // its textures in the last of ownHeaps
             bool noHeap = false;  // the system gave none: the rest with memory of their own
             uint64_t bytes = 0;
+            double taking = 0.0, buffer = 0.0;  // 3.0.28-beta.47: taken from its reader, the ground's buffer made
         };
         GoingUp going;
+        int takenIn = 0;  // 3.0.28-beta.47: the map's picture it was taken in (mapPictures)
         bool decided = false, frame = false, drawn = false;  // this picture's: drawn in place of the game's
         bool wallsOnly = false;  // 3.0.23-beta.6: this picture's own ground the room walls alone (OwnGround)
         bool nearOnly = false;   // 3.0.24-beta.62: the near ring alone (OwnGround::nearOnly)
@@ -2852,6 +2856,7 @@ struct Renderer::Impl {
     UINT snowHoldSrv = kNoSrv;
     int snowHoldWidth = 0, snowHoldHeight = 0;
     uint32_t snowHoldKey = 0;  // MapWorld's of what is on the card; 0 none
+    std::string snowHoldOf;    // 3.0.28-beta.47: its map
     bool snowHoldFailed = false;
     bool snowHoldWanted() const { return snowHoldBy(mapOutdoors, mapYear); }
     bool snowHoldBy(bool open, const seasons::Look& year) const {

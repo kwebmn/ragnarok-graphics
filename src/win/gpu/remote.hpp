@@ -120,6 +120,13 @@ private:
     LONGLONG paceSince_ = 0, paceWaited_ = 0;
     uint32_t paceFrames_ = 0;
     void judgePace(const PresentOptions& o, bool waits);
+    // 3.0.28-beta.47: the game's frame's end here (the wait in it), a frame lately, whether the last one waited or was
+    // a loading picture's; coming up to the shown ones (reflexpace::Ease)
+    reflexpace::Ease ease_;
+    LONGLONG frameEnd_ = 0;
+    double usualMs_ = 0.0;
+    bool waited_ = false, loaded_ = false;
+    void waitShown();
     bool lost_ = false;
     bool directTold_ = false;  // 3.0.19-beta.29: the records written straight into the ring, told once
     bool needSurface_ = false;  // the renderer could not make a swap chain for the game's window

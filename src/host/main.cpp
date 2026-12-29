@@ -416,7 +416,11 @@ int Host::run(const Args& a) {
         // 3.0.27-beta.70 (F173): a map loading - the new world goes up onto the card while nothing comes
         const bool more = renderer_.idleWork();
         const DWORD wait = more ? pause : late_.thread && !late_.done ? 100 : INFINITE;
+        LARGE_INTEGER asked, told;
+        QueryPerformanceCounter(&asked);
         const bool come = channel_.receive(type, data, size, wait);
+        QueryPerformanceCounter(&told);
+        renderer_.idled(told.QuadPart - asked.QuadPart);  // 3.0.28-beta.47
         renderer_.loadStep(loadparts::Part::Waiting);  // 3.0.27-beta.72 (F176): a map's load by what it went to
         if (!come) {
             if (wait == INFINITE || channel_.peerGone()) break;  // the game has gone

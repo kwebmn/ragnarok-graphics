@@ -161,3 +161,16 @@ TEST(put_up_pauses_of_a_load) {
     p.taken = false, p.coming = true;
     CHECK(!putup::uses(p));
 }
+
+// 3.0.28-beta.47: a big buffer of the card's not made in a picture that has put pieces up already
+TEST(put_up_the_long_ones_apart) {
+    putup::Now now;
+    CHECK(!putup::apart(now));  // the first of its picture: here
+    now.ms = 6.0, now.inList = 3;
+    CHECK(putup::apart(now));
+    now.ms = 0.1, now.inList = 1;  // a pause of the load's: the game's own already in the list
+    CHECK(!putup::apart(now));
+    now.ms = 6.0;
+    now.first = true;  // the map's first picture: all of it, no one sees it come later
+    CHECK(!putup::apart(now));
+}

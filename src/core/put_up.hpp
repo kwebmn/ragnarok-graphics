@@ -42,6 +42,11 @@ struct Now {
 };
 Go next(const Now& now, uint64_t bytes);  // `bytes`: the next piece's
 
+// 3.0.28-beta.47 (every entering of Prontera 29.12: a picture of 25-27 ms of the renderer's, half of it standing, the
+// moment the world is read): what takes long in one piece - the new world taken from its reader, a buffer of 70 MB
+// made on the card - not in a picture that has had other such work, but for the map's first one: in the next
+bool apart(const Now& now);
+
 // 3.0.27-beta.71 (F176; .70 on TestHD 26.12: not one of 16 loads had a pause used - a loading picture has no camera of
 // the game's, the new world was not wanted in it and stood read till the map's first picture): what the renderer finds
 // between the game's messages
