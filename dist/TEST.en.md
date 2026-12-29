@@ -1,3 +1,14 @@
+# uaRO Graphics 3.0.28-beta.36 — what's new · 2026-12-29
+
+- "Repair the files" downloads the version that is installed. It used to put the newest one in, and a rollback after that could mix two versions.
+- Removing with "Keep the settings and the texture pack" keeps everything of yours: the panels' places, the skill bars, themes, profiles, MVP timers, counters and the access to your reports.
+- When some files are held by another program during the removal, the launcher names them. The game's own libraries are not lost.
+- The update's window comes up at once, not after the network check; Cancel also works while a download waits for its next try.
+- The reasons of update errors are in your language, and free disk space is checked before the download.
+- An interrupted update of the game's files does not download again what has already arrived.
+- Pictures are deleted from the texture pack under a progress window, and the launcher does not freeze.
+- The settings search tells which setting brings a found row when its page does not show it now.
+
 # uaRO Graphics 3.0.28-beta.35 — what's new · 2026-12-29
 
 - The launcher left open refreshes the online count, the server's state and the news by itself, and looks for a new version once an hour and when you come back to its window. It asked only at its start before. No update is offered while the game runs.
