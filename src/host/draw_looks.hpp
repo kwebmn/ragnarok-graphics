@@ -10,6 +10,7 @@ namespace uagfx::host::drawlooks {
 void set(bool on);  // on the renderer's thread
 // 3.0.27-beta.75 (F180): and of a map's load its longest message alone, told at the load's end. On that thread too
 void message(bool begins);  // one of a load's taken; false: played
+void busy(bool now);  // 3.0.28-beta.53: in one of the game's messages, or waiting for the next
 void loaded();
 
 }  // namespace uagfx::host::drawlooks
