@@ -3,6 +3,7 @@
 #include "win/map_start.hpp"
 #include "win/social_card.hpp"
 #include "win/death_recap_watch.hpp"
+#include "win/frame_recent.hpp"
 #include "win/ground_items.hpp"
 #include "win/hunt_panel.hpp"
 #include "win/mvp_panel.hpp"
@@ -176,6 +177,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     netwatchwin::packet(connection, id, packet);  // 3.0.11-beta.122: the connection watched, the position fixes
     groundunitswin::packet(id, packet);           // 3.0.11-beta.143: the own walls and pillars standing
     groundwin::packet(id, packet);  // 3.0.11-beta.283: the items on the ground
+    framerecent::packet(id, packet, kReadable);   // 3.0.28-beta.38: what came before a jerk
     skilldelaywin::packet(id, packet);            // 3.0.11-beta.276: the delay after the own skills
     spherewatch::packet(id, packet);              // 3.0.16-beta.8: the own spirit spheres (coins)
     if (id == 0x0091 || id == 0x0092) noteMapMove();  // 3.0.26-beta.7: a teleport (the chat's Enter kept after it)

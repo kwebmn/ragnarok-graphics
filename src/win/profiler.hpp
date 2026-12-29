@@ -40,6 +40,11 @@ public:
     // 3.0.28-beta.8: a picture shown (the game's thread) - a long frame is from one to the next, as «frames' pace» has
     // it: a warp in the same map shows 17 of them in one pass of the game's loop, told as «a frame of 281 ms»
     void shown() { InterlockedIncrement(&shown_); }
+    // 3.0.28-beta.38 (core/jerk_log): a frame is sampled from `sampleMs`, told from `tellMs` - by the usual frame
+    void slowFrom(LONG sampleMs, LONG tellMs) {
+        InterlockedExchange(&sampleFrom_, sampleMs);
+        InterlockedExchange(&tellFrom_, tellMs);
+    }
 
 private:
     enum : LONG { kShut, kOpen, kReport, kDrop };  // window_
@@ -55,6 +60,7 @@ private:
     volatile LONG leaving_ = 0;  // 3.0.27-beta.75: the window open for the way out of a map, its loading not begun
     volatile LONG quit_ = 0;
     volatile LONG shown_ = 0;
+    volatile LONG sampleFrom_ = 40, tellFrom_ = 50;  // ms
     volatile LONG watching_ = 0;   // 3.0.11-beta.94: the stall watch on
     bool watchAsked_ = false;      // the game's thread's: watch() did its work
     HWND volatile gameWindow_ = nullptr;

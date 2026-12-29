@@ -13,4 +13,7 @@ void add(const framepace::GameFrame& f);
 // framepace::eventWords of the frames that ended within `halfMs` of `atMs`; "" none
 std::string around(ULONGLONG atMs, ULONGLONG halfMs);
 
+// 3.0.28-beta.38 (core/jerk_log): a packet of the map server noted; add() tells each jerk with what came before it
+void packet(uint16_t id, const uint8_t* p, size_t size);
+
 }  // namespace uagfx::win::framerecent
