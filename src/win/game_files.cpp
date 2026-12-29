@@ -227,18 +227,32 @@ bool Reader::opened(Archive& a) {
 }
 
 std::string Reader::realName(const std::string& gameDir, const std::string& entry) {
-    // the game reads its table at its start; here when first asked, on whichever thread asks (C++11 statics: once)
-    static const resnames::Table* const table = [&gameDir] {
-        auto* t = new resnames::Table;
-        Reader plain(gameDir);
-        plain.aliases_ = false;
-        std::vector<uint8_t> bytes;
-        std::string from;
-        if (plain.read("data\\resnametable.txt", bytes, &from)) t->parse(std::string(bytes.begin(), bytes.end()));
-        LOG_INFO("game files: %u names the game loads by others (data\\resnametable.txt%s%s)", unsigned(t->size()),
-                 from.empty() ? ", not found" : " from ", from.c_str());
-        return t;
-    }();
+    // the game reads its table at its start; here when first asked, on whichever thread asks. 3.0.28-beta.52: not by a
+    // C++ static - the library holds one lock for all of the program's statics while any of them is made, and at the
+    // first map the renderer's thread, at a small one of its own, stood the 135 ms the archives took to open here
+    static INIT_ONCE once = INIT_ONCE_STATIC_INIT;
+    static const resnames::Table* table = nullptr;
+    struct Ask {
+        const std::string& dir;
+        static BOOL CALLBACK make(INIT_ONCE*, void* ask, void**) {
+            auto* t = new resnames::Table;
+            table = t;
+            try {
+                Reader plain(static_cast<const Ask*>(ask)->dir);
+                plain.aliases_ = false;
+                std::vector<uint8_t> bytes;
+                std::string from;
+                if (plain.read("data\\resnametable.txt", bytes, &from))
+                    t->parse(std::string(bytes.begin(), bytes.end()));
+                LOG_INFO("game files: %u names the game loads by others (data\\resnametable.txt%s%s)",
+                         unsigned(t->size()), from.empty() ? ", not found" : " from ", from.c_str());
+            } catch (const std::exception& e) {
+                LOG_ERROR("game files: the table of names cannot be read (%s)", e.what());
+            }
+            return TRUE;
+        }
+    } ask{gameDir};
+    InitOnceExecuteOnce(&once, &Ask::make, &ask, nullptr);
     std::string real = table->real(entry);
     return real.empty() ? entry : real;
 }
