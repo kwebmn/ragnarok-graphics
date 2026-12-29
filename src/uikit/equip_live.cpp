@@ -306,12 +306,13 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
 
 bool refit(Rml::ElementDocument* doc, ew::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
-    const std::vector<Placed> slots = placesOf(doc, "slot"), tiles = placesOf(doc, "tile");
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    const std::vector<Placed> slots = at.of("slot"), tiles = at.of("tile");
     if (slots.size() != size_t(ew::kSlots) || tiles.size() != size_t(ew::kSlots)) return false;
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
     const auto one = [&](const char* part, panel::Box& to) {
-        const std::vector<Placed> p = placesOf(doc, part);
+        const std::vector<Placed> p = at.of(part);
         to = p.empty() ? panel::Box{} : p.front().box;
     };
     L.glass = panel::Box{0, 0, size.x, size.y};
@@ -329,7 +330,7 @@ bool refit(Rml::ElementDocument* doc, ew::Layout& L) {
     for (const Placed& p : tiles)
         if (p.index >= 0 && p.index < ew::kSlots) L.icons[p.index] = p.box;
     L.picks.clear();
-    for (const Placed& p : placesOf(doc, "pick")) L.picks.push_back(p.box);
+    for (const Placed& p : at.of("pick")) L.picks.push_back(p.box);
     return true;
 }
 

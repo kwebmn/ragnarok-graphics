@@ -6,6 +6,7 @@
 #include <RmlUi/Core/DataModelHandle.h>
 #include <RmlUi/Core/Types.h>
 
+#include "uikit/hits.hpp"
 #include "core/ui_theme.hpp"
 #include "core/window_panel.hpp"
 
@@ -69,6 +70,6 @@ struct Builder {
 // place or word, `pad` under it) - never from the window as laid out (its edge's pixel made it grow each frame)
 float contentHeight(const Layer& l, float pad);
 // The body's place against the window's: (dx, dy) to add to the core boxes of the body; false - not laid out
-bool bodyShift(Rml::ElementDocument* doc, const panel::Box& coreOrigin, float& dx, float& dy);
+bool bodyShift(const Places& at, const panel::Box& coreOrigin, float& dx, float& dy);
 
 }  // namespace uagfx::uikit::layered

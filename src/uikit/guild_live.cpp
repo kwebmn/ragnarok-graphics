@@ -846,6 +846,7 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
 
 bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
     static const std::pair<const char*, gc::Part> kParts[] = {
@@ -862,7 +863,7 @@ bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
         {"emblemfile", gc::Part::EmblemFile}, {"emblemdir", gc::Part::EmblemDir}};
     L.hits.clear();
     for (const auto& [name, part] : kParts)
-        for (const Placed& p : placesOf(doc, name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});
+        for (const Placed& p : at.of(name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});
     L.glass = panel::Box{0, 0, size.x, size.y};
     L.w = int(std::ceil(size.x));
     L.h = int(std::ceil(size.y));

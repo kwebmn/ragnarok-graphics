@@ -27,7 +27,33 @@ int indexOf(Rml::Element* e) {
     return v ? v->Get<int>(-1) : -1;
 }
 
+// The elements under `e` in the document's order; a hidden one's children are hidden with it (shown above)
+template <class Fn>
+void eachShown(Rml::Element* e, const Fn& fn) {
+    for (int i = 0; i < e->GetNumChildren(); ++i) {
+        Rml::Element* child = e->GetChild(i);
+        if (!child->IsVisible() || child->GetComputedValues().display() == Rml::Style::Display::None) continue;
+        fn(child);
+        eachShown(child, fn);
+    }
+}
+
 }  // namespace
+
+Places::Places(Rml::ElementDocument* doc) {
+    if (!doc) return;
+    eachShown(doc, [&](Rml::Element* e) {
+        const Rml::Variant* v = e->GetAttribute("data-hit");
+        if (v) found_.push_back(Found{v->Get<Rml::String>(), Placed{indexOf(e), boxOf(doc, e)}});
+    });
+}
+
+std::vector<Placed> Places::of(const char* part) const {
+    std::vector<Placed> out;
+    for (const Found& f : found_)
+        if (f.part == part) out.push_back(f.place);
+    return out;
+}
 
 std::vector<Placed> placesOf(Rml::ElementDocument* doc, const char* part) {
     std::vector<Placed> out;

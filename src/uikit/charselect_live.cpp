@@ -142,11 +142,12 @@ void fill(Model& m, const cs::Layout& L, const std::vector<cs::Slot>& slots, con
 
 bool refit(Rml::ElementDocument* doc, cs::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
-    const std::vector<Placed> buttons = placesOf(doc, "button");
+    const std::vector<Placed> buttons = at.of("button");
     if (size.x <= 0 || size.y <= 0 || buttons.size() != L.buttons.size()) return false;
     float dx = 0, dy = 0;
-    if (!layered::bodyShift(doc, panel::Box{0, bodyTop(L), 0, 0}, dx, dy)) return false;
+    if (!layered::bodyShift(at, panel::Box{0, bodyTop(L), 0, 0}, dx, dy)) return false;
     const auto shift = [&](panel::Box& b) {
         if (b.w > 0) b.x += dx, b.y += dy;
     };
@@ -156,12 +157,12 @@ bool refit(Rml::ElementDocument* doc, cs::Layout& L) {
         shift(L.pageLeft);
         shift(L.pageRight);
     } else {
-        const std::vector<Placed> left = placesOf(doc, "pageleft"), right = placesOf(doc, "pageright");
+        const std::vector<Placed> left = at.of("pageleft"), right = at.of("pageright");
         L.pageLeft = left.empty() ? panel::Box{} : left.front().box;
         L.pageRight = right.empty() ? panel::Box{} : right.front().box;
     }
     for (size_t i = 0; i < buttons.size(); ++i) L.buttons[i] = buttons[i].box;
-    const std::vector<Placed> head = placesOf(doc, "title"), page = placesOf(doc, "page");
+    const std::vector<Placed> head = at.of("title"), page = at.of("page");
     if (!head.empty()) L.title = head.front().box;
     if (!page.empty()) L.page = page.front().box;
     L.glass = panel::Box{0, 0, size.x, size.y};

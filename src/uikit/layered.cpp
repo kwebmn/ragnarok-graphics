@@ -137,8 +137,8 @@ void Builder::icon(const panel::Box& b, const std::string& src) {
     layer.icons.push_back(IconV{b.x - origin.x, b.y - origin.y, b.w, b.h, src});
 }
 
-bool bodyShift(Rml::ElementDocument* doc, const panel::Box& coreOrigin, float& dx, float& dy) {
-    const std::vector<Placed> body = placesOf(doc, "body");
+bool bodyShift(const Places& at, const panel::Box& coreOrigin, float& dx, float& dy) {
+    const std::vector<Placed> body = at.of("body");
     if (body.empty()) return false;
     dx = body.front().box.x - coreOrigin.x;
     dy = body.front().box.y - coreOrigin.y;

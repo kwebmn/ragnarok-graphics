@@ -889,19 +889,20 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.turnHot = -1;
     if (s.live.shown() && !s.moving && windowstack::cursorIn(winstack::Win::Equip, cx, cy)) {
         const float px = float(cx) * float(k) - float(s.layout.x), py = float(cy) * float(k) - float(s.layout.y);
-        for (const uikit::Placed& p : uikit::placesOf(s.live.doc.doc(), "mountoff"))
+        const uikit::Places at(s.live.doc.doc());  // 3.0.28-beta.34: one walk for them all
+        for (const uikit::Placed& p : at.of("mountoff"))
             s.mountHot = s.mountHot || p.box.contains(px, py);
         s.askHot = -1;
         for (int i = 0; s.mountAsk && i < 2; ++i)  // 3.0.18-beta.117
-            for (const uikit::Placed& p : uikit::placesOf(s.live.doc.doc(), i ? "mountno" : "mountyes"))
+            for (const uikit::Placed& p : at.of(i ? "mountno" : "mountyes"))
                 if (p.box.contains(px, py)) s.askHot = i;
         for (int i = 0; i < 2; ++i)  // 3.0.18-beta.115 (R-RJBU55 «не активні при наведении»)
-            for (const uikit::Placed& p : uikit::placesOf(s.live.doc.doc(), i ? "turnright" : "turnleft"))
+            for (const uikit::Placed& p : at.of(i ? "turnright" : "turnleft"))
                 if (p.box.contains(px, py)) s.turnHot = i;
         s.setRowHot = s.setButtonHot = -1;  // 3.0.18-beta.220: the sets' buttons lit under the cursor
         const char* buttons[3] = {"setput", "setkeep", "setclear"};
         for (int b = 0; b < 3; ++b)
-            for (const uikit::Placed& p : uikit::placesOf(s.live.doc.doc(), buttons[b]))
+            for (const uikit::Placed& p : at.of(buttons[b]))
                 if (p.box.contains(px, py) && p.index >= 0 && p.index < equipsets::kSets)
                     s.setRowHot = p.index, s.setButtonHot = b;
     } else {

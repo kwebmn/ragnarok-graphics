@@ -29,4 +29,19 @@ struct Placed {
 };
 std::vector<Placed> placesOf(Rml::ElementDocument* doc, const char* part);
 
+// 3.0.28-beta.34: every visible element with a data-hit found in one walk of the document. A window asks for up to
+// 32 parts a frame, and placesOf walks the whole markup for each (the guild's window: 1.5 ms a frame)
+class Places {
+public:
+    explicit Places(Rml::ElementDocument* doc);
+    std::vector<Placed> of(const char* part) const;  // as placesOf's: the document's order
+
+private:
+    struct Found {
+        std::string part;
+        Placed place;
+    };
+    std::vector<Found> found_;
+};
+
 }  // namespace uagfx::uikit

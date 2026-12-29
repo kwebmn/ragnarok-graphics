@@ -56,8 +56,8 @@ std::string markup() {
     return s;
 }
 
-panel::Box one(Rml::ElementDocument* doc, const char* part) {
-    const std::vector<Placed> p = placesOf(doc, part);
+panel::Box one(const Places& at, const char* part) {
+    const std::vector<Placed> p = at.of(part);
     return p.empty() ? panel::Box{} : p.front().box;
 }
 
@@ -167,27 +167,28 @@ void fill(Model& m, const lc::Layout& L, const lc::Options& o, const lc::Fields&
 bool refit(Rml::ElementDocument* doc, lc::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
-    const panel::Box account = one(doc, "account"), password = one(doc, "password");
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    const panel::Box account = one(at, "account"), password = one(at, "password");
     if (size.x <= 0 || size.y <= 0 || account.w <= 0 || password.w <= 0) return false;
     L.account = account;  // by name - never by order
     L.password = password;
-    L.remember = one(doc, "remember");
-    L.tick = one(doc, "tick");
-    L.addShelf = one(doc, "addshelf");
-    L.addTick = one(doc, "addtick");
-    L.enter = one(doc, "enter");
-    L.exit = one(doc, "exit");
-    L.link = one(doc, "link");
-    L.forgot = one(doc, "forgot");
-    L.back = one(doc, "shelf");
-    L.drop = one(doc, "drop");
-    L.eye = one(doc, "eye");
-    L.error = one(doc, "error");
-    L.errorAction = one(doc, "erroraction");
+    L.remember = one(at, "remember");
+    L.tick = one(at, "tick");
+    L.addShelf = one(at, "addshelf");
+    L.addTick = one(at, "addtick");
+    L.enter = one(at, "enter");
+    L.exit = one(at, "exit");
+    L.link = one(at, "link");
+    L.forgot = one(at, "forgot");
+    L.back = one(at, "shelf");
+    L.drop = one(at, "drop");
+    L.eye = one(at, "eye");
+    L.error = one(at, "error");
+    L.errorAction = one(at, "erroraction");
     if (L.errorAction.w > 0 && L.errorAction.h > 0 && L.error.h <= 0) L.errorAction = panel::Box{};
-    L.note = one(doc, "note");
-    L.site = one(doc, "site");
-    L.siteOut = one(doc, "siteout");
+    L.note = one(at, "note");
+    L.site = one(at, "site");
+    L.siteOut = one(at, "siteout");
     L.glass = panel::Box{0, 0, size.x, size.y};
     L.w = int(std::ceil(size.x));
     L.h = int(std::ceil(size.y));

@@ -8,6 +8,16 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.28-beta.34 (uikit/hits Places)
+        {"window_places_28b34", "3.0.28-beta.34", "interface.guild",
+         {"Buttons in the windows after the speeding up", "Кнопки у вікнах після прискорення",
+          "Кнопки в окнах после ускорения"},
+         {"Open the guild's window and go through its tabs, then the bag, the equipment, the skills and the status: "
+          "press buttons, scroll lists, drag an item. A problem - a button does not answer or another one answers.",
+          "Відкрийте вікно гільдії та пройдіться вкладками, потім сумку, спорядження, навички й характеристики: "
+          "натискайте кнопки, гортайте списки, перетягніть річ. Проблема - кнопка не відповідає або спрацьовує інша.",
+          "Откройте окно гильдии и пройдитесь по вкладкам, затем сумку, снаряжение, навыки и характеристики: "
+          "нажимайте кнопки, листайте списки, перетащите вещь. Проблема - кнопка не отвечает или срабатывает другая."}},
         // 3.0.28-beta.32 (core/light_mode, win/gpu/draw.cpp)
         {"super_light_28b32", "3.0.28-beta.33", "quality.super_light",
          {"Super-light mode lighter with Direct3D 12", "Супер-легкий режим ще легший на Direct3D 12",
