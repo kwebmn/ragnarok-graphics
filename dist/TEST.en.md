@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.1 — what's new · 2026-12-29
+
+- **Food and potions the game has no icon for** now stand among the buffs: Halohalo, the resist potions, the scrolls of accuracy and evasion, cakes and others - each with its own picture and the time left; point at it to see what it gives. To turn it off: Alt+O → «Interface» → «Panels on the screen» → «Food and potions that have no icon». They show in the driver's own buff column or row and are counted from the moment of use: after leaving the game and coming back they are not shown, though they still work.
+- **The icons of stat food** show the right time and words: «STR +1» and 20 minutes instead of «Examination 1» and 90. When the food is not known (eaten before entering the game), its icon stands without a time.
+- The log names what the renderer was busy with between two frames of a jerk - to find one rare stop in Payon; its cause is not known yet.
+
 # uaRO Graphics 3.0.28 — what's new · 2026-12-29
 
 The picture no longer freezes in a talk with Kafra or soon after entering a town; the camera moves evenly; more frames where they fell short; item descriptions in Russian and Ukrainian; the game starts on a computer without a graphics card or without sound.
