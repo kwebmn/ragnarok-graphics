@@ -1,6 +1,9 @@
+#include <algorithm>
+#include <cmath>
 #include <vector>
 
 #include "core/twin.hpp"
+#include "core/twin_grid.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -332,4 +335,77 @@ TEST(twin_hash_pixels_ignores_the_alpha_byte) {
     CHECK(hashPixels(dib.data(), 4, Rect{1, 1, 3, 3}) == h);
     dib[10] = 0xFF202021;  // inside, a colour
     CHECK(hashPixels(dib.data(), 4, Rect{1, 1, 3, 3}) != h);
+}
+
+// 3.0.28-beta.43: paint as it was before its columns and rows were worked out once - the look must not move by a bit
+namespace {
+uint32_t overOnce(uint32_t src, uint32_t dst) {
+    const uint32_t keep = 255 - (src >> 24);
+    if (keep == 0) return src;
+    if (src == 0) return dst;
+    uint32_t out = 0;
+    for (int s = 0; s < 32; s += 8)
+        out |= std::min((src >> s & 255) + ((dst >> s & 255) * keep + 127) / 255, 255u) << s;
+    return out;
+}
+void paintOnce(std::vector<uint32_t>& twin, int twinWidth, Rect t, const uint32_t* argb, int w, int h, bool overTwin) {
+    const double sx = double(w) / double(t.width()), sy = double(h) / double(t.height());
+    for (int ty = t.top; ty < t.bottom; ++ty) {
+        const double y0 = double(ty - t.top) * sy, y1 = y0 + sy;
+        for (int tx = t.left; tx < t.right; ++tx) {
+            const double x0 = double(tx - t.left) * sx, x1 = x0 + sx;
+            double acc[4] = {0, 0, 0, 0}, area = 0;
+            for (int py = int(y0); py < std::min(h, int(std::ceil(y1))); ++py) {
+                const double wy = std::min(y1, py + 1.0) - std::max(y0, double(py));
+                if (wy <= 0) continue;
+                for (int px = int(x0); px < std::min(w, int(std::ceil(x1))); ++px) {
+                    const double wx = std::min(x1, px + 1.0) - std::max(x0, double(px));
+                    if (wx <= 0) continue;
+                    const uint32_t p = argb[size_t(py) * size_t(w) + size_t(px)];
+                    const double f = wx * wy, a = double(p >> 24) / 255.0;
+                    for (int c = 0; c < 3; ++c) acc[c] += f * a * double((p >> (8 * c)) & 255);
+                    acc[3] += f * a;
+                    area += f;
+                }
+            }
+            uint32_t& d = twin[size_t(ty) * size_t(twinWidth) + size_t(tx)];
+            if (area <= 0 || acc[3] <= 0) {
+                if (!overTwin) d = 0;
+                continue;
+            }
+            uint32_t src = uint32_t(std::lround(std::min(acc[3] / area, 1.0) * 255.0)) << 24;
+            for (int c = 0; c < 3; ++c)
+                src |= uint32_t(std::min<long>(std::lround(acc[c] / area), 255)) << (8 * c);
+            d = overTwin ? overOnce(src, d) : src;
+        }
+    }
+}
+}  // namespace
+
+TEST(twin_picture_paint_is_the_same_to_the_bit_as_one_texel_at_a_time) {
+    uint32_t seed = 12345;
+    const auto next = [&seed] { return seed = seed * 1664525u + 1013904223u; };
+    const auto colour = [&next] {
+        const uint32_t c = next() ^ (next() >> 13), kind = (next() >> 20) % 4;
+        return kind == 0 ? 0u : kind == 1 ? c : (c | 0xFF000000u);
+    };
+    const double scales[] = {1.0, 1.25, 1.7544, 2.0, 3.0};
+    const int sizes[][2] = {{24, 24}, {96, 96}, {75, 100}, {7, 3}, {300, 400}, {1, 1}};  // shrunk, enlarged, uneven
+    int differ = 0;
+    for (const double K : scales)
+        for (const auto& size : sizes)
+            for (const bool over : {false, true}) {
+                std::vector<uint32_t> dib(40 * 30);
+                for (uint32_t& v : dib) v = colour() | 0xFF000000u;
+                TwinPicture t(dib.data(), 40, 30, K);
+                std::vector<uint32_t> argb(size_t(size[0]) * size_t(size[1]));
+                for (uint32_t& v : argb) v = colour();
+                const Rect r{5, 3, 5 + 24, 3 + 20};
+                const Rect in{twinEdge(r.left, K), twinEdge(r.top, K), twinEdge(r.right, K), twinEdge(r.bottom, K)};
+                std::vector<uint32_t> want = t.twin();
+                paintOnce(want, t.twinWidth(), in, argb.data(), size[0], size[1], over);
+                t.paint(r, argb.data(), size[0], size[1], over);
+                for (size_t i = 0; i < want.size(); ++i) differ += want[i] != t.twin()[i];
+            }
+    CHECK_EQ(differ, 0);
 }

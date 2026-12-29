@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -63,6 +64,10 @@ struct Sample {
     // 3.0.28-beta.42: the outermost place of the driver's before uaRO.exe's own code - the hook or the DirectDraw call
     // the game made; 0 none
     uint32_t entry = 0;
+    // 3.0.28-beta.43: the return addresses on its stack, innermost first (0: no more) - words left there by calls long
+    // over among them, so a name above alone proves nothing
+    static constexpr size_t kChain = 14;
+    std::array<uint32_t, kChain> chain{};
 };
 
 class Tally {
@@ -101,6 +106,11 @@ private:
     std::map<uint32_t, size_t> ownEntry_;      // 3.0.28-beta.42: by the function the game called, keyed as ownTotals_
     std::map<int, size_t> bySteps_;            // 3.0.2-beta.12: -1 under none
     size_t stepped_ = 0;                       // the samples under a step
+    // 3.0.28-beta.43: the longest run of samples one after another at one place (`where` or the module, and the
+    // driver's function), one of its samples whole - what a frame's single long call is, and all it was called through
+    std::pair<std::string, uint32_t> runKey_;
+    size_t run_ = 0, longest_ = 0;
+    Sample longestSample_;
 };
 
 }  // namespace uagfx::profile

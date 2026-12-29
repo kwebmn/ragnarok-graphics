@@ -230,33 +230,61 @@ void TwinPicture::paint(Rect r, const uint32_t* argb, int w, int h, bool overTwi
     const int tx0 = ex_[size_t(r.left)], tx1 = ex_[size_t(r.right)];
     const int ty0 = ey_[size_t(r.top)], ty1 = ey_[size_t(r.bottom)];
     if (tx1 <= tx0 || ty1 <= ty0) return;
-    const double sx = double(w) / double(tx1 - tx0), sy = double(h) / double(ty1 - ty0);
+    // 3.0.28-beta.43 (a town's first frame: 18 ms of the game's thread painting the windows' pictures, over half of it
+    // in ceil() and lround() - calls into the slow x87 code in the 32-bit build, several a texel): each column's and
+    // row's source pixels and their weights worked out once, the rounding here. The same texels to the bit.
+    struct Part {
+        int at;
+        double weight;
+    };
+    const auto partsOf = [](int from, int to, int size, std::vector<Part>& parts, std::vector<size_t>& starts) {
+        const double scale = double(size) / double(to - from);
+        for (int t = from; t < to; ++t) {
+            starts.push_back(parts.size());
+            const double a = double(t - from) * scale, b = a + scale;
+            for (int p = int(a); p < size && double(p) < b; ++p) {
+                const double weight = std::min(b, p + 1.0) - std::max(a, double(p));
+                if (weight > 0) parts.push_back(Part{p, weight});
+            }
+        }
+        starts.push_back(parts.size());
+    };
+    std::vector<Part> columns, rows;
+    std::vector<size_t> columnAt, rowAt;
+    partsOf(tx0, tx1, w, columns, columnAt);
+    partsOf(ty0, ty1, h, rows, rowAt);
+    const auto rounded = [](double v) {  // lround's, of what is not below 0
+        const int whole = int(v);
+        return uint32_t(whole) + (v - double(whole) >= 0.5 ? 1u : 0u);
+    };
     for (int ty = ty0; ty < ty1; ++ty) {
-        const double y0 = double(ty - ty0) * sy, y1 = y0 + sy;
+        const size_t row0 = rowAt[size_t(ty - ty0)], row1 = rowAt[size_t(ty - ty0) + 1];
+        uint32_t* line = twin_.data() + size_t(ty) * size_t(twinWidth());
         for (int tx = tx0; tx < tx1; ++tx) {
-            const double x0 = double(tx - tx0) * sx, x1 = x0 + sx;
-            double acc[4] = {0, 0, 0, 0}, area = 0;  // premultiplied blue, green, red; alpha
-            for (int py = int(y0); py < std::min(h, int(std::ceil(y1))); ++py) {
-                const double wy = std::min(y1, py + 1.0) - std::max(y0, double(py));
-                if (wy <= 0) continue;
-                for (int px = int(x0); px < std::min(w, int(std::ceil(x1))); ++px) {
-                    const double wx = std::min(x1, px + 1.0) - std::max(x0, double(px));
-                    if (wx <= 0) continue;
-                    const uint32_t p = argb[size_t(py) * size_t(w) + size_t(px)];
-                    const double f = wx * wy, a = double(p >> 24) / 255.0;
-                    for (int c = 0; c < 3; ++c) acc[c] += f * a * double((p >> (8 * c)) & 255);
-                    acc[3] += f * a;
+            const size_t column0 = columnAt[size_t(tx - tx0)], column1 = columnAt[size_t(tx - tx0) + 1];
+            double blue = 0, green = 0, red = 0, alpha = 0, area = 0;  // the colours premultiplied
+            for (size_t j = row0; j < row1; ++j) {
+                const uint32_t* from = argb + size_t(rows[j].at) * size_t(w);
+                for (size_t i = column0; i < column1; ++i) {
+                    const uint32_t p = from[columns[i].at];
+                    const double f = columns[i].weight * rows[j].weight;
                     area += f;
+                    if (!(p >> 24)) continue;
+                    const double fa = f * (double(p >> 24) / 255.0);
+                    blue += fa * double(p & 255);
+                    green += fa * double((p >> 8) & 255);
+                    red += fa * double((p >> 16) & 255);
+                    alpha += fa;
                 }
             }
-            uint32_t& d = twin_[size_t(ty) * size_t(twinWidth()) + size_t(tx)];
-            if (area <= 0 || acc[3] <= 0) {
+            uint32_t& d = line[tx];
+            if (area <= 0 || alpha <= 0) {
                 if (!overTwin) d = 0;  // a hole, as the game's magenta makes one
                 continue;
             }
-            uint32_t src = uint32_t(std::lround(std::min(acc[3] / area, 1.0) * 255.0)) << 24;
-            for (int c = 0; c < 3; ++c)
-                src |= uint32_t(std::min<long>(std::lround(acc[c] / area), 255)) << (8 * c);
+            const uint32_t src = rounded(std::min(alpha / area, 1.0) * 255.0) << 24 |
+                                 std::min(rounded(red / area), 255u) << 16 |
+                                 std::min(rounded(green / area), 255u) << 8 | std::min(rounded(blue / area), 255u);
             d = overTwin ? over(src, d) : src;
         }
     }
