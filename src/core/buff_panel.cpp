@@ -355,7 +355,8 @@ panel::Box tipLines(const Layout& L, const std::vector<Entry>& entries, int hove
     }
     if (hover < 0 || hover >= int(L.slots.size()) || L.look == Look::Names) return panel::Box{};
     const Entry& e = entries[size_t(L.slots[size_t(hover)].entry)];
-    first = e.time.empty() ? e.name : e.name + " \xC2\xB7 " + e.time;
+    const std::string name = e.more.empty() ? e.name : e.name + ": " + e.more;
+    first = e.time.empty() ? name : name + " \xC2\xB7 " + e.time;
     second = e.kind == Kind::Debuff ? std::string() : e.kind == Kind::Favourite ? t.unstar : t.star;
     const float width = std::max(wordsWidth(first, 13 * s, true), wordsWidth(second, 11.5f * s, false));
     panel::Box b = tipBox(L, hover, width);

@@ -93,6 +93,9 @@ Event parse(const uint8_t* p, size_t size) {
         case 0x0196:
             if (size < 9) return {};
             return StatusIcon{rd16(p, 2), rd32(p, 4), p[8] != 0};
+        case 0x01c8:
+            if (size < 13) return {};
+            return ItemUsed{rd16(p, 4), rd32(p, 6), p[12] != 0};
         case 0x0080:
             if (size < 7) return {};
             return Vanish{rd32(p, 2), p[6]};

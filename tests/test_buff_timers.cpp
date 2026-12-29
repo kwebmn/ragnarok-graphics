@@ -144,3 +144,102 @@ TEST(buff_timers_server_kept_buffs_have_no_end) {
     CHECK_EQ(buffs::duration(29, 143, 1), 0u);   // Play Dead
     CHECK_EQ(buffs::duration(25, 113, 5), 100000u);  // Power-Thrust: 100 s at level 5
 }
+
+// 3.0.29-beta.1 (R-DT7NNB «Не відображається, що я його з'їв»): the food eaten. A stat food's icon came with the
+// longest time of all its foods (89 minutes for 20) and «Examination 1» for a name; Halohalo's status has no icon at
+// all - the server tells nothing but the item used
+namespace {
+constexpr uint16_t kStrIcon = 241, kHalohalo = 12247, kFeast = 14608, kFriedLegs = 12041, kTongue = 12202;
+constexpr uint16_t kRainbowCake = 12124, kFireResist = 12118, kColdResist = 12119, kDispell = 289;
+}
+
+TEST(buff_food_the_time_and_words_of_the_item_eaten) {
+    buffs::Timers t;
+    t.used(kFriedLegs, 1000);
+    t.icon(kStrIcon, true, 1010);
+    CHECK_EQ(t.left(kStrIcon, 1010), 1200000u);
+    CHECK_EQ(t.words(kStrIcon), std::string("STR +1"));
+    t.icon(kStrIcon, true, 60000);  // sent again on the next map: its time goes on
+    CHECK_EQ(t.left(kStrIcon, 60000), 1141010u);
+    t.used(kTongue, 100000);
+    t.icon(kStrIcon, true, 100010);
+    CHECK_EQ(t.left(kStrIcon, 100010), 1800000u);
+    CHECK_EQ(t.words(kStrIcon), std::string("STR +10"));
+    t.icon(kStrIcon, false, 200000);
+    CHECK_EQ(t.words(kStrIcon), std::string(""));
+}
+
+TEST(buff_food_not_known_no_time_made_up) {
+    buffs::Timers t;
+    t.icon(kStrIcon, true, 0);  // the game entered with it on: which food is not told
+    CHECK(t.on(kStrIcon));
+    CHECK_EQ(t.left(kStrIcon, 0), 0u);
+    CHECK_EQ(std::string(buffs::name(kStrIcon)), std::string("STR food"));
+}
+
+TEST(buff_food_without_an_icon_shown_by_the_item) {
+    buffs::Timers t;
+    t.used(kHalohalo, 1000);
+    CHECK_EQ(t.eaten(1000).size(), size_t(1));
+    if (t.eaten(1000).empty()) return;
+    const uint16_t id = t.eaten(1000)[0];
+    CHECK_EQ(buffs::itemOf(id), kHalohalo);
+    CHECK_EQ(buffs::itemOf(kStrIcon), 0);
+    CHECK_EQ(t.left(id, 1000), 600000u);
+    CHECK_EQ(t.words(id), std::string("STR AGI VIT INT DEX LUK +3"));
+    CHECK_EQ(std::string(buffs::name(id)), std::string("Halo-Halo"));
+    t.used(kHalohalo, 301000);  // another: anew
+    CHECK_EQ(t.left(id, 301000), 600000u);
+    CHECK(t.eaten(901000).empty());  // over
+}
+
+TEST(buff_food_the_stronger_stays) {
+    buffs::Timers t;
+    t.used(kFeast, 0);  // +6 for an hour
+    t.used(kHalohalo, 1000);  // +3: the server keeps the +6
+    CHECK_EQ(t.eaten(1000).size(), size_t(1));
+    CHECK_EQ(buffs::itemOf(t.eaten(1000)[0]), kFeast);
+    buffs::Timers u;
+    u.used(kHalohalo, 0);
+    u.used(kFeast, 1000);
+    CHECK_EQ(u.eaten(1000).size(), size_t(1));
+    CHECK_EQ(buffs::itemOf(u.eaten(1000)[0]), kFeast);
+    u = buffs::Timers{};
+    u.used(kFireResist, 0);  // the armour's element: the last one drunk
+    u.used(kColdResist, 1000);
+    CHECK_EQ(u.eaten(1000).size(), size_t(1));
+    CHECK_EQ(buffs::itemOf(u.eaten(1000)[0]), kColdResist);
+}
+
+TEST(buff_food_ends_with_death_and_dispell) {
+    buffs::Timers t;
+    t.used(kHalohalo, 0);
+    t.died();
+    CHECK(t.eaten(1).empty());
+    t.used(kHalohalo, 1000);
+    t.used(kRainbowCake, 1000);  // ATK, MATK food: Dispell leaves it
+    t.icon(kBlessingIcon, true, 1000);
+    t.cast(kDispell, 5, 2000);
+    CHECK_EQ(t.eaten(2000).size(), size_t(2));  // told before its chance: nothing ended yet
+    t.icon(kBlessingIcon, false, 2010);         // it worked
+    CHECK_EQ(t.eaten(2010).size(), size_t(1));
+    CHECK_EQ(buffs::itemOf(t.eaten(2010)[0]), kRainbowCake);
+    t.clear();
+    CHECK(t.eaten(2011).empty());
+}
+
+TEST(buff_food_others_items_show_nothing) {
+    buffs::Timers t;
+    t.used(501, 0);  // a Red Potion
+    CHECK(t.eaten(0).empty());
+    CHECK(t.running().empty());
+}
+
+TEST(buff_food_about_to_end_told_once) {
+    buffs::Timers t;
+    buffs::Ending e;
+    t.used(kHalohalo, 0);
+    CHECK(e.due(t, 580000, 10000).empty());
+    CHECK_EQ(e.due(t, 595000, 10000).size(), size_t(1));
+    CHECK(e.due(t, 596000, 10000).empty());
+}

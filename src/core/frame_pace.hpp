@@ -89,6 +89,10 @@ struct DrawnFrame {
     double present = 0.0;  // the swap chain's present and Reflex's wait
     double reflex = 0.0;   // 3.0.28-beta.39: of it Reflex's
     double idle = -1.0;    // 3.0.28-beta.47: with none of the game's messages there; below 0 unknown
+    // 3.0.29-beta.1 (a jerk of 180 ms in Payon: 99 of them the renderer's own between two frames, on what not known):
+    // which message of the game's took the longest besides the drawing told above, or the new world's going up
+    const char* message = nullptr;
+    double messageMs = 0.0;
     const char* part = nullptr;  // the dearest part of its drawing in the frame
     double partMs = 0.0;
     // the rest: waiting for the game's next frame (and reading it)

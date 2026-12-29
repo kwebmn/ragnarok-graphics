@@ -997,6 +997,10 @@ LiveUpdate liveUpdate(const Config& running, const Config& file) {
         u.applied.push_back(change("buff timers", flag(running.buffTimers), flag(file.buffTimers)));
         n.buffTimers = file.buffTimers;
     }
+    if (file.buffEaten != running.buffEaten) {  // 3.0.29-beta.1
+        u.applied.push_back(change("food among the buffs", flag(running.buffEaten), flag(file.buffEaten)));
+        n.buffEaten = file.buffEaten;
+    }
     if (file.cameraIndoor != running.cameraIndoor) {  // 3.0.4-beta.5
         u.applied.push_back(change("camera indoor", flag(running.cameraIndoor), flag(file.cameraIndoor)));
         n.cameraIndoor = file.cameraIndoor;
@@ -1296,6 +1300,7 @@ bool appliesNow(const std::string& k) {
            k == "camera.smooth" ||            // 3.0.27-beta.11 (RO Classic+ idea 19)
            k.compare(0, 7, "view3d.") == 0 ||  // 3.0.19-beta.10
            k == "buffs.timers" ||              // 3.0.4-beta.6
+           k == "buffs.eaten" ||               // 3.0.29-beta.1
            k.compare(0, 11, "connection.") == 0;  // 3.0.11-beta.148: the way onto a map
 }
 

@@ -266,6 +266,7 @@ std::vector<Group> build() {
                          D("interface.party_frames", "interface.party"),  // 3.0.27-beta.13 (idea 16)
                          B("interface.buffs"),
                          D("interface.buffs_overflow", "interface.buffs"), D("buffs.timers", "interface.buffs"),
+                         D("buffs.eaten", "interface.buffs"),  // 3.0.29-beta.1
                          B("interface.tracker"),
                          B("interface.cast"), B("interface.exp_bars"),
                          D("interface.exp_gain"), D("interface.item_toast"), D("interface.hunt_panel"),

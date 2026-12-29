@@ -39,6 +39,11 @@ struct StatusIcon {  // 0x0196: <icon>.W <unit>.L <on>.B
     uint32_t id = 0;
     bool on = false;
 };
+struct ItemUsed {  // 3.0.29-beta.1, 0x01c8: <index>.W <item>.W <who>.L <left>.W <done>.B - sent to all around too
+    uint16_t item = 0;
+    uint32_t id = 0;
+    bool ok = false;
+};
 struct Vanish {  // 0x0080: <unit>.L <type>.B (1: died)
     uint32_t id = 0;
     uint8_t type = 0;
@@ -269,7 +274,7 @@ using Event = std::variant<std::monostate, Whisper, PartyInvite, TradeRequest, G
                            Chat, Status, Pickup, StatusLong, Casting, Appear, PartyPos, ActorInfo, NpcSay, NpcMenu,
                            StorageCount, ShopSign, Viewpoint, GuildPos, ActorName, RoomSign, PartyExp, ShopSold,
                            ServerList, Cutin, ProduceList, OwnChat, Announce, WhisperResult, WhisperList,
-                           AllianceAsk, LetIn>;
+                           AllianceAsk, LetIn, ItemUsed>;
 
 // A packet as the game took it, `size` bytes of it readable: one of the above, or nothing (another packet, one cut
 // short or naming more bytes than there are).

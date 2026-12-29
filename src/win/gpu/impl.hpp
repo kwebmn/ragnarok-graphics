@@ -1088,6 +1088,10 @@ struct Renderer::Impl {
     // wait, the swap chain's present - for the log next to cpuTicks (the game's own wait is the bridge's, remote.cpp)
     LONGLONG fenceTicks = 0, pacerTicks = 0, swapTicks = 0;
     LONGLONG idleTicks = 0;  // 3.0.28-beta.47: the bridge's loop with no message of the game's; never begun anew
+    // 3.0.29-beta.1: the frame's messages besides what the counters tell, by name; the counters as one began
+    std::vector<std::pair<const char*, LONGLONG>> handledTicks;
+    LONGLONG handlingKnown = 0;
+    LONGLONG knownTicks() const { return cpuTicks + pacerTicks + swapTicks + reflexTicks; }
     // 3.0.27-beta.70 (F173): of cpuTicks the own world's pieces put up onto the card; the marks at the picture before's
     // turn for them, and the time this one has left (core/put_up mostMs)
     LONGLONG putTicks = 0, putMarkAt = 0, putMarkWork = 0;

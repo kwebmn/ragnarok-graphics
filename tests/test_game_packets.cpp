@@ -651,3 +651,17 @@ TEST(game_packets_a_character_let_in) {
     CHECK(std::holds_alternative<packets::LetIn>(packets::parse(p.data(), p.size())));
     CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 10)));  // cut short
 }
+
+// 3.0.29-beta.1 (R-DT7NNB): an item used - uAthena's clif_useitemack, sent to everyone around
+TEST(game_packets_an_item_used) {
+    std::vector<uint8_t> p = packet(0x01c8, 13);
+    put16(p, 2, 7);
+    put16(p, 4, 12247);
+    put32(p, 6, 2000001);
+    put16(p, 10, 8);
+    p[12] = 1;
+    const packets::Event got = packets::parse(p.data(), p.size());
+    const auto* e = std::get_if<packets::ItemUsed>(&got);
+    CHECK(e && e->item == 12247 && e->id == 2000001u && e->ok);
+    CHECK(std::holds_alternative<std::monostate>(packets::parse(p.data(), 12)));
+}

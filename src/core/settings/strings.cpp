@@ -12421,6 +12421,19 @@ constexpr Entry kTexts[] = {
      "The first frames of each skill's effect go into uaro-effects.txt. Jerks at a skill's first cast while it is on.",
      "Перші кадри ефекту кожного вміння йдуть у uaro-effects.txt. Поки ввімкнено, перше застосування дає ривки.",
      "Первые кадры эффекта каждого умения идут в uaro-effects.txt. Пока включено, первое применение даёт рывки."},
+    // 3.0.29-beta.1 (R-DT7NNB): the food without an icon of the game's
+    {Text::BuffEaten, "Food and potions that have no icon", "Їжа та зілля, що не мають значка",
+     "Еда и зелья, у которых нет значка"},
+    {Text::BuffEatenHint,
+     "Halohalo, the resist potions, the scrolls of accuracy and the like work, but the game has no icon for them. "
+     "Eaten or drunk, they stand among the buffs with their own picture and the time left. Counted from the moment "
+     "of use: after leaving the game and coming back they are not shown, though they still work.",
+     "Halohalo, зілля опору, сувої влучності та подібне діють, але гра не має для них значка. З'їдене чи випите "
+     "стоїть серед баффів зі своєю картинкою й часом, що лишився. Рахується від моменту використання: після виходу "
+     "з гри й повернення їх не видно, хоча вони ще діють.",
+     "Halohalo, зелья сопротивления, свитки меткости и подобное действуют, но в игре нет для них значка. Съеденное "
+     "или выпитое стоит среди баффов со своей картинкой и оставшимся временем. Считается с момента использования: "
+     "после выхода из игры и возвращения их не видно, хотя они ещё действуют."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

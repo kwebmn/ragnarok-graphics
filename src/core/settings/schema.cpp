@@ -864,6 +864,8 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.4-beta.6: the time left on the buff icons
         {"buffs", "timers", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::BuffTimers,
          Text::BuffTimersHint, ""},
+        {"buffs", "eaten", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::BuffEaten,  // 3.0.29-beta.1
+         Text::BuffEatenHint, ""},
         // 3.0.4-beta.3: notifications while the game is behind other windows - a section of its own («Сповіщення»)
         {"notify", "on", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyOn, Text::NotifyOnHint, ""},
         {"notify", "whisper", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyWhisper,
@@ -2129,6 +2131,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "view3d.free_speed") return std::to_string(c.view3dFreeSpeed);  // 3.0.22-beta.24
     if (k == "view3d.free_smooth") return c.view3dFreeSmooth ? "1" : "0";
     if (k == "view3d.mouse_smooth") return c.view3dMouseSmooth ? "1" : "0";  // 3.0.24-beta.127
+    if (k == "buffs.eaten") return c.buffEaten ? "1" : "0";  // 3.0.29-beta.1
     if (k == "buffs.timers") return c.buffTimers ? "1" : "0";                   // 3.0.4-beta.6
     if (k.compare(0, 7, "notify.") == 0) {                   // 3.0.4-beta.3
         const NotifySettings& n = c.notify;

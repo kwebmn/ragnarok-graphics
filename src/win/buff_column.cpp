@@ -15,12 +15,15 @@
 
 #include "core/buff_panel.hpp"
 #include "core/buff_timers.hpp"
+#include "core/hotbar_panel.hpp"
 #include "core/layout.hpp"
 #include "core/pack_source.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
 #include "win/buff_overlay.hpp"
+#include "win/client_tables.hpp"
+#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
@@ -145,6 +148,7 @@ struct State {
     int texW = 0, texH = 0;
     bool upload = false;
     int iconsLogged = 0, clicksLogged = 0;
+    std::set<uint16_t> eatenTold;  // 3.0.29-beta.1: told the log
     size_t linesTold = 0;  // 3.0.11-beta.63: the further columns logged
     int linesLogged = 0;
 };
@@ -169,7 +173,7 @@ void readState(State& s) {
                 ++p;
                 continue;
             }
-            if (v >= 0 && v < 0x8000) s.favourites.insert(uint16_t(v));
+            if (v >= 0 && v <= 0xFFFF) s.favourites.insert(uint16_t(v));
             p = end;
         }
     }
@@ -224,6 +228,20 @@ std::string nameOf(const GameIcon& g) {
         return stem;
     }
     return "#" + std::to_string(g.icon);
+}
+
+// 3.0.29-beta.1: the client's words for an item
+std::string itemName(uint16_t item, unsigned codePage) {
+    const auto& names = clienttables::itemNames();
+    const auto at = names.find(std::to_string(item));
+    return at == names.end() ? std::string(buffs::name(buffs::idOf(item)))
+                             : utf8Of(widened(hotbar::spaced(at->second), codePage));
+}
+
+const panel::Picture* itemPicture(uint16_t item, int side, float scale) {
+    const auto& files = clienttables::itemFiles();
+    const auto at = files.find(std::to_string(item));
+    return at == files.end() ? nullptr : clienttables::icon(at->second, side, 5 * scale);
 }
 
 bool readFile(State& s, const std::string& entry, std::string& out) {
@@ -579,7 +597,8 @@ bool glassBox(int& left, int& top) {
     return true;
 }
 
-void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targetWidth, int targetHeight) {
+void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsigned codePage, double k,
+           int targetWidth, int targetHeight) {
     State& s = state();
     if (look != s.look) {
         LOG_INFO("buffs: [interface] buffs = %s", buffsLookToken(look));
@@ -618,10 +637,24 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targ
     const buffs::Timers& timers = buffoverlay::timers();
     const std::vector<buffs::Timers::Running> running = timers.running();
     s.entries.clear();
+    // 3.0.29-beta.1 (R-DT7NNB): what was eaten or drunk and has no icon of the game's
+    const std::vector<uint16_t> own = eaten ? timers.eaten(now) : std::vector<uint16_t>();
+    for (const uint16_t id : own) s.game.push_back(GameIcon{id, ""});
+    for (const uint16_t id : own)
+        if (s.eatenTold.insert(id).second && s.eatenTold.size() <= 20)
+            LOG_INFO("buffs: item %u (%s) without an icon of the game's - %s, %u s", buffs::itemOf(id),
+                     buffs::name(id), timers.words(id).c_str(), timers.left(id, now) / 1000u);
     for (const GameIcon& g : s.game) {
         bp::Entry e;
         e.icon = g.icon;
-        e.name = nameOf(g);
+        const uint16_t from = timers.item(g.icon);  // 3.0.29-beta.1: the item that gave it, when known
+        if (from) {
+            e.name = itemName(from, codePage);
+            e.more = timers.words(g.icon);
+            if (g.icon < buffs::kEatenId && !e.more.empty()) std::swap(e.name, e.more);  // «STR +10: ...»
+        } else {
+            e.name = nameOf(g);
+        }
         e.kind = bp::debuff(g.icon)              ? bp::Kind::Debuff
                  : s.favourites.count(g.icon) > 0 ? bp::Kind::Favourite
                                                   : bp::Kind::Buff;
@@ -633,6 +666,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targ
                 e.left = std::clamp(float(double(r.end - now) / double(r.end - r.from)), 0.0f, 1.0f);
         e.picture = g.icon == kWeight50 || g.icon == kWeight90  // 3.0.11-beta.202: «70%» (.261: «90%»)
                         ? weightIcon(bp::iconSide(e.kind, scale), g.icon == kWeight90)
+                    : g.icon >= buffs::kEatenId ? itemPicture(from, bp::iconSide(e.kind, scale), scale)
                         : pictureOf(s, g, bp::iconSide(e.kind, scale));
         s.entries.push_back(e);
     }
@@ -688,7 +722,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targ
                         std::to_string(uistyle::generation()) + ';';  // 3.0.11-beta.47: its ground's opacity
     std::string fill;
     for (const bp::Entry& e : s.entries) {
-        shape += std::to_string(e.icon) + ':' + std::to_string(int(e.kind)) + (e.picture ? "p" : "") + ',';
+        shape += std::to_string(e.icon) + e.name + ':' + std::to_string(int(e.kind)) + (e.picture ? "p" : "") + ',';
         fill += e.time + ':' + std::to_string(int(std::lround(e.left * 90))) + (e.warn ? "w" : "") + ',';
     }
     if (shape != s.shape || (fill != s.fill && now - s.paintedAt >= kRepaintMs)) {

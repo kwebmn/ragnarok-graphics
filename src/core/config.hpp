@@ -1509,6 +1509,7 @@ struct Config {
     // some 16 ms (core view3d::followLook), a frame's double step shared with the next; off: each frame's own as before
     bool view3dMouseSmooth = true;
     bool buffTimers = true;  // 3.0.4-beta.6, [buffs] timers: the time left on the buff icons (win/buff_overlay)
+    bool buffEaten = true;   // 3.0.29-beta.1, [buffs] eaten: the food without an icon of the game's in the column
     bool clientUpdates = true;  // 3.0.2-beta.5: [client] updates - the GRFs in updates\ over the game's archives
     // 2.12: [renderer] safe_mode - Direct3D 11 without the risky parts (core/safe_mode), asked by the player
     bool safeMode = false;

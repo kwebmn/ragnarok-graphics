@@ -8,6 +8,17 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.1 (core/buff_timers used, win/buff_column)
+        {"food_buffs_29b1", "3.0.29-beta.1", "buffs.eaten",
+         {"Food eaten shown among the buffs", "З'їдена їжа серед баффів", "Съеденная еда среди баффов"},
+         {"Eat a stat food and a Halohalo or drink a resist potion: each stands among the buffs with its time, "
+          "point at it for what it gives. A problem - nothing appears, a wrong time, or it stays after death.",
+          "З'їжте страву на характеристику й Halohalo або випийте зілля опору: кожне стоїть серед баффів зі своїм "
+          "часом, наведіть курсор - видно, що воно дає. Проблема - нічого не з'явилося, час не той або значок "
+          "лишився після смерті.",
+          "Съешьте блюдо на характеристику и Halohalo или выпейте зелье сопротивления: каждое стоит среди баффов со "
+          "своим временем, наведите курсор - видно, что оно даёт. Проблема - ничего не появилось, время не то или "
+          "значок остался после смерти."}},
         // 3.0.28-beta.34 (uikit/hits Places)
         {"window_places_28b34", "3.0.28-beta.34", "interface.guild",
          {"Buttons in the windows after the speeding up", "Кнопки у вікнах після прискорення",
