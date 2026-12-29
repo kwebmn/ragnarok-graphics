@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.41 — what's new · 2026-12-29
+
+- Entering a town: the first picture of a map now waits for the models' background loading once instead of dozens of times in a row. The loading gives way to the game for that time and goes on as soon as the frame is shown.
+
 # uaRO Graphics 3.0.28-beta.40 — what's new · 2026-12-29
 
 - Two more short jerks are gone, both from our half-minute summary in the log. Once in a game, about 30 seconds after its start, a frame took 43 ms more, and every 30 seconds one took 8-9 ms more. That work now runs apart from the game.
