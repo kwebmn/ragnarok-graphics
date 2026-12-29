@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.2 — what's new · 2026-12-29
+
+- **The buffs over the minimap:** when you put the buffs on top of the minimap in «Arrange the interface», their round button and icons did not answer clicks - the minimap took them. They answer now.
+- **In the buff list with names** point at a food or potion to see what it gives («All stats +3»): there is no tip there, unlike the narrow column.
+
 # uaRO Graphics 3.0.29-beta.1 — what's new · 2026-12-29
 
 - **Food and potions the game has no icon for** now stand among the buffs: Halohalo, the resist potions, the scrolls of accuracy and evasion, cakes and others - each with its own picture and the time left; point at it to see what it gives. To turn it off: Alt+O → «Interface» → «Panels on the screen» → «Food and potions that have no icon». They show in the driver's own buff column or row and are counted from the moment of use: after leaving the game and coming back they are not shown, though they still work.
