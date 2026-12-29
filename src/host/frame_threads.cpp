@@ -4,6 +4,7 @@
 #include <x86intrin.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <map>
 #include <cstring>
@@ -18,6 +19,7 @@ namespace {
 
 constexpr double kLongMs = 24.0;
 constexpr int kMostLines = 300;
+constexpr double kOthersMost = 2.5;  // of the processors: past it whose they are is asked
 
 struct Thread {
     HANDLE handle = nullptr;
@@ -38,11 +40,17 @@ struct Watch {
     CRITICAL_SECTION lock;
     std::map<DWORD, Thread> come;  // found since the last frame, under the lock
     HANDLE stop = CreateEventA(nullptr, TRUE, FALSE, nullptr), lister = nullptr;
+    // 3.0.28-beta.50 (the renderer's thread standing 40-65 ms now and then, nothing of ours at work): the computer's
+    // other programs, asked for by a frame, and a thread that only wakes - silent too, the whole computer stood
+    HANDLE ask = CreateEventA(nullptr, FALSE, FALSE, nullptr), beater = nullptr;
+    std::atomic<LONGLONG> silence{0};  // the counter's ticks, the longest since the last frame
     Watch() { InitializeCriticalSection(&lock); }
     ~Watch() {
         if (stop) SetEvent(stop);
-        if (lister) WaitForSingleObject(lister, INFINITE), CloseHandle(lister);
-        if (stop) CloseHandle(stop);
+        for (HANDLE h : {lister, beater})
+            if (h) WaitForSingleObject(h, INFINITE), CloseHandle(h);
+        for (HANDLE h : {stop, ask})
+            if (h) CloseHandle(h);
         for (auto* those : {&threads, &come})
             for (auto& [id, t] : *those) CloseHandle(t.handle);
         DeleteCriticalSection(&lock);
@@ -71,12 +79,82 @@ std::string beganAt(HANDLE thread) {
     return out;
 }
 
+DWORD WINAPI beat(void* watch) {
+    Watch& w = *static_cast<Watch*>(watch);
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
+    LARGE_INTEGER last, now;
+    QueryPerformanceCounter(&last);
+    while (WaitForSingleObject(w.stop, 1) == WAIT_TIMEOUT) {
+        QueryPerformanceCounter(&now);
+        const LONGLONG gap = now.QuadPart - last.QuadPart;
+        last = now;
+        LONGLONG most = w.silence.load();
+        while (gap > most && !w.silence.compare_exchange_weak(most, gap)) {}
+    }
+    return 0;
+}
+
+// The computer's programs but this one and the game: what each has had since the last look
+class Others {
+public:
+    explicit Others(HANDLE game) : game_(game ? GetProcessId(game) : 0) {}
+    ~Others() {
+        for (auto& [id, p] : programs_)
+            if (p.handle) CloseHandle(p.handle);
+    }
+    void find(const PROCESSENTRY32& e) {
+        if (!e.th32ProcessID || e.th32ProcessID == GetCurrentProcessId() || e.th32ProcessID == game_) return;
+        const auto [it, fresh] = programs_.try_emplace(e.th32ProcessID);
+        if (!fresh) return;
+        it->second.handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, e.th32ProcessID);
+        it->second.who = e.szExeFile;
+        if (it->second.handle) QueryProcessCycleTime(it->second.handle, &it->second.cycles);
+    }
+    std::string look() {
+        LARGE_INTEGER now, f;
+        QueryPerformanceCounter(&now);
+        QueryPerformanceFrequency(&f);
+        const uint64_t tsc = __rdtsc();
+        std::vector<threadshares::Share> shares;
+        for (auto& [id, p] : programs_) {
+            ULONG64 cycles = 0;
+            if (!p.handle || !QueryProcessCycleTime(p.handle, &cycles)) continue;
+            if (cycles > p.cycles && tsc > tsc_)
+                shares.push_back({p.who, double(cycles - p.cycles) / double(tsc - tsc_)});
+            p.cycles = cycles;
+        }
+        const double ms = double(now.QuadPart - at_) * 1000.0 / double(f.QuadPart);
+        at_ = now.QuadPart;
+        tsc_ = tsc;
+        return threadshares::othersWords(std::move(shares), ms);
+    }
+
+private:
+    struct Program {
+        HANDLE handle = nullptr;
+        std::string who;
+        ULONG64 cycles = 0;
+    };
+    DWORD game_;
+    std::map<DWORD, Program> programs_;
+    LONGLONG at_ = 0;
+    uint64_t tsc_ = 0;
+};
+
 DWORD WINAPI list(void* watch) {
     Watch& w = *static_cast<Watch*>(watch);
     const DWORD process = GetCurrentProcessId();
     std::map<DWORD, bool> known;
-    do {
-        const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    Others others(w.game);
+    const HANDLE wake[] = {w.stop, w.ask};
+    for (DWORD why = WAIT_TIMEOUT; why == WAIT_TIMEOUT || why == WAIT_OBJECT_0 + 1;
+         why = WaitForMultipleObjects(2, wake, FALSE, 400)) {
+        const std::string theirs = others.look();
+        if (why != WAIT_TIMEOUT) {
+            LOG_INFO("threads: the computer's other programs round that frame: %s", theirs.c_str());
+            continue;
+        }
+        const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD | TH32CS_SNAPPROCESS, 0);
         if (s == INVALID_HANDLE_VALUE) continue;
         THREADENTRY32 e{};
         e.dwSize = sizeof e;
@@ -92,8 +170,11 @@ DWORD WINAPI list(void* watch) {
             if (!w.come.emplace(e.th32ThreadID, t).second) CloseHandle(t.handle);
             LeaveCriticalSection(&w.lock);
         }
+        PROCESSENTRY32 p{};
+        p.dwSize = sizeof p;
+        for (BOOL more = Process32First(s, &p); more; more = Process32Next(s, &p)) others.find(p);
         CloseHandle(s);
-    } while (WaitForSingleObject(w.stop, 400) == WAIT_TIMEOUT);
+    }
     return 0;
 }
 
@@ -127,6 +208,7 @@ void set(bool on, HANDLE game) {
     g_watch->processors = std::max(int(si.dwNumberOfProcessors), 1);
     g_watch->game = game;
     if (g_watch->stop) g_watch->lister = CreateThread(nullptr, 0, &list, g_watch.get(), 0, nullptr);
+    if (g_watch->stop) g_watch->beater = CreateThread(nullptr, 0, &beat, g_watch.get(), 0, nullptr);
     LOG_INFO("threads: a long frame's lines of who had the processor from now on");
 }
 
@@ -164,6 +246,7 @@ void frame() {
     if (QueryProcessCycleTime(GetCurrentProcess(), &cycles)) out.own = share(cycles, w.own);
     if (w.game && QueryProcessCycleTime(w.game, &cycles)) out.game = share(cycles, w.gameCycles);
     if (const ULONG64 idle = idleCycles(w.processors)) out.busy = w.processors - share(idle, w.idle);
+    if (w.beater) out.beatMs = double(w.silence.exchange(0)) / perMs;
     const bool first = !w.at;
     w.at = now.QuadPart;
     w.tsc = tsc;
@@ -173,6 +256,7 @@ void frame() {
         ++w.lines;
         if (!isLong) w.toldAt = ms;
         LOG_INFO("threads: %s %s", isLong ? "a long frame," : "an ordinary one,", threadshares::words(out).c_str());
+        if (isLong && w.ask && out.busy - std::max(out.game, 0.0) - out.own >= kOthersMost) SetEvent(w.ask);
     }
     w.usual = w.usual > 0.0 ? w.usual + (probeUs - w.usual) * 0.01 : probeUs;
     if (TryEnterCriticalSection(&w.lock)) {

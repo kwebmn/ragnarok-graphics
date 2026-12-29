@@ -19,6 +19,7 @@
 #include "core/ai/ready.hpp"
 #include "core/ai/rrdb.hpp"
 #include "core/ai/srvgg.hpp"
+#include "core/ai/texture_cache.hpp"
 #include "core/ai/timings.hpp"
 #include "core/ai/urgent_queue.hpp"
 #include "core/config.hpp"
@@ -26,10 +27,6 @@
 #include "core/studio_link.hpp"
 #include "core/texture_pack.hpp"
 #include "win/gpu/renderer.hpp"
-
-namespace uagfx::ai {
-class PlainLevels;  // core/ai/texture_cache.hpp
-}
 
 namespace uagfx::gpu {
 
@@ -310,6 +307,17 @@ private:
     bool makeAtlas(uint32_t id, Texture& t);
     void standIn(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch);
     void writeLevel(Texture& t, int level, int x, int y, ai::PlainLevels& plain);
+    // 3.0.28-beta.50: the same by the card - a frame's texels handed to it (false: by the processor), then all of
+    // them made and copied into the cache's texture before noteCells is back
+    struct PlainCell {
+        Rect at;  // in the game's texture
+        D3D12_GPU_VIRTUAL_ADDRESS texels = 0;
+        ai::PlainPlan plan;
+    };
+    bool plainByCard(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch);
+    void plainsMade(Texture& t);
+    std::vector<PlainCell> plains_;
+    size_t plainsEnd_ = 0;
     bool cellCurrent(const Job& job) const;
     bool finishCell(Job& job);
     bool finishIcon(Job& job);
@@ -402,6 +410,7 @@ private:
     ID3D12PipelineState* shuffle_ = nullptr;
     ID3D12PipelineState* mip_ = nullptr;
     ID3D12PipelineState* bc7_ = nullptr;  // 3.0.28-beta.7
+    ID3D12PipelineState* plain_ = nullptr;  // 3.0.28-beta.50
     ID3D12PipelineState* alpha_ = nullptr;
     ID3D12PipelineState* place_ = nullptr;  // 1.5: a tile of RRDB into the image
     // 3.0.27-beta.74 (F176): what the pictures are made in, one after another in the list. Each had a buffer of its own
@@ -489,6 +498,7 @@ private:
 
     uint32_t doneNetwork_ = 0, donePack_ = 0;
     uint32_t cellsPack_ = 0, iconsPack_ = 0;  // 0.42: from the texture pack
+    size_t plainsCard_ = 0;  // 3.0.28-beta.50
     uint32_t unseen_ = 0, unseenFound_ = 0;  // 0.49.3: frames found changed past the game's call, of them in the pack
     uint32_t dyed_ = 0;  // 2.5.23: frames in a dye taken by their pictures in their own colours
     uint32_t cellsWritten_ = 0, cellsNetwork_ = 0;

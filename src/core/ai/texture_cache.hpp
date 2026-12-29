@@ -80,4 +80,20 @@ private:
     int lineLevel_ = -1, lineAt_ = -1;
 };
 
+// 3.0.28-beta.50: the same levels made by the card (ai_plain): where each lies in a buffer from `from` on, its rows
+// `rowAlign` bytes a multiple, each level's start and the end `startAlign`'s
+struct PlainPlan {
+    struct Level {
+        size_t at = 0;                          // bytes
+        int width = 0, height = 0, pitch = 0;  // the pitch in bytes
+    };
+    std::vector<Level> levels;
+    size_t end = 0;
+};
+PlainPlan plainPlan(int width, int height, int scale, int levels, size_t from, size_t rowAlign, size_t startAlign);
+// what ai_plain does for one texel of the frame, on `buffer` of the plan's texels: the tests hold the shader's steps
+// to PlainLevels by it
+void plainTexel(const uint32_t* argb, int width, int height, int scale, const PlainPlan& plan, int x, int y,
+                uint32_t* buffer);
+
 }  // namespace uagfx::ai

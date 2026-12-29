@@ -309,6 +309,52 @@ const uint32_t* PlainLevels::row(int level, int y) {
     return line_.data();
 }
 
+PlainPlan plainPlan(int width, int height, int scale, int levels, size_t from, size_t rowAlign, size_t startAlign) {
+    const auto up = [](size_t v, size_t a) { return (v + a - 1) / a * a; };
+    PlainPlan p;
+    p.end = up(from, startAlign);
+    for (int l = 0; l < levels; ++l) {
+        PlainPlan::Level v;
+        const int f = scale >> l;
+        v.at = p.end;
+        v.width = f ? width * f : std::max(1, p.levels.back().width / 2);
+        v.height = f ? height * f : std::max(1, p.levels.back().height / 2);
+        v.pitch = int(up(size_t(v.width) * 4, rowAlign));
+        p.end = up(v.at + size_t(v.pitch) * size_t(v.height), startAlign);
+        p.levels.push_back(v);
+    }
+    return p;
+}
+
+void plainTexel(const uint32_t* argb, int width, int height, int scale, const PlainPlan& plan, int x, int y,
+                uint32_t* buffer) {
+    const auto cut = [](uint32_t c) { return (c & 0x00FFFFFFu) | (c >> 31 ? 0xFF000000u : 0u); };
+    const auto put = [&](size_t l, int px, int py, uint32_t c) {
+        const PlainPlan::Level& v = plan.levels[l];
+        buffer[(v.at + size_t(py) * size_t(v.pitch)) / 4 + size_t(px)] = c;
+    };
+    const uint32_t c = argb[size_t(y) * size_t(width) + size_t(x)];
+    size_t l = 0;
+    for (; l < plan.levels.size() && scale >> l; ++l) {
+        const int f = scale >> l;
+        for (int dy = 0; dy < f; ++dy)
+            for (int dx = 0; dx < f; ++dx) put(l, x * f + dx, y * f + dy, l ? cut(c) : c);
+    }
+    if (l >= plan.levels.size() || (x & 1) || (y & 1) || x / 2 >= plan.levels[l].width ||
+        y / 2 >= plan.levels[l].height)
+        return;
+    uint32_t s[4] = {0, 0, 0, 0}, n = 0;
+    for (int dy = 0; dy < 2; ++dy)
+        for (int dx = 0; dx < 2; ++dx) {
+            if (x + dx >= width || y + dy >= height) continue;
+            const uint32_t p = cut(argb[size_t(y + dy) * size_t(width) + size_t(x + dx)]);
+            for (int k = 0; k < 4; ++k) s[k] += (p >> (8 * k)) & 255;
+            ++n;
+        }
+    for (uint32_t& v : s) v = (v + n / 2) / n;
+    put(l, x / 2, y / 2, (s[3] >= 128 ? 0xFF000000u : 0u) | s[2] << 16 | s[1] << 8 | s[0]);
+}
+
 void halve(const std::vector<uint32_t>& argb, int width, int height, std::vector<uint32_t>& out, int& outWidth,
            int& outHeight) {
     outWidth = std::max(1, width / 2);

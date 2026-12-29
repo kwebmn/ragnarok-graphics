@@ -8,7 +8,7 @@ namespace uagfx::threadshares {
 
 namespace {
 std::string number(const char* format, double v) {
-    char out[48];
+    char out[96];
     std::snprintf(out, sizeof out, format, v);
     return out;
 }
@@ -35,7 +35,16 @@ std::string words(const Frame& f, size_t most) {
         line += between + t.who + number(" %.1f", t.cores);
         between = ", ";
     }
-    return line + number("; a fixed piece of work %.0f us", f.probeUs) + number(" (%.0f usual)", f.probeUsual);
+    line += number("; a fixed piece of work %.0f us", f.probeUs) + number(" (%.0f usual)", f.probeUsual);
+    if (f.beatMs >= 0.0) line += number("; a thread waking every ms or so silent for %.1f at most", f.beatMs);
+    return line;
+}
+
+std::string othersWords(std::vector<Share> programs, double ms, size_t most) {
+    std::string line;
+    for (const Share& p : busiest(std::move(programs), most))
+        line += (line.empty() ? "" : ", ") + p.who + number(" %.1f", p.cores);
+    return (line.empty() ? "none of them" : line + " of a processor") + number(" in %.0f ms", ms);
 }
 
 }  // namespace uagfx::threadshares

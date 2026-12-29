@@ -25,4 +25,14 @@ TEST(thread_shares_words) {
     f.threads.clear();
     CHECK_EQ(threadshares::words(f),
              std::string("37.6 ms - this program 3.4; a fixed piece of work 41 us (22 usual)"));
+    f.beatMs = 31.25;
+    CHECK_EQ(threadshares::words(f),
+             std::string("37.6 ms - this program 3.4; a fixed piece of work 41 us (22 usual); a thread waking every "
+                         "ms or so silent for 31.2 at most"));
+}
+
+TEST(thread_shares_the_other_programs) {
+    CHECK_EQ(threadshares::othersWords({{"b.exe", 0.61}, {"a.exe", 5.1}, {"c.exe", 0.01}}, 400),
+             std::string("a.exe 5.1, b.exe 0.6 of a processor in 400 ms"));
+    CHECK_EQ(threadshares::othersWords({{"c.exe", 0.01}}, 380), std::string("none of them in 380 ms"));
 }

@@ -175,7 +175,7 @@ bool xbrTakes(int w, int h) { return state().art == WindowArt::Xbr && artOf(w, h
 constexpr uint64_t kXbrKey = 0x5842522058425221ull;  // xBR's picture of a key: never the AI's
 
 // Kept for the windows, the oldest going first past the budget (asked again or made again when drawn).
-const State::Icon& keepIcon(uint64_t key, int width, int height, std::vector<uint32_t> argb) {
+State::Icon& keepIcon(uint64_t key, int width, int height, std::vector<uint32_t> argb) {
     State& s = state();
     // The game's address space is 32-bit: 96 MB of them at most - an NPC's illustration made 4 times larger is some
     // ten; the oldest go first and are asked for again when drawn (the texture pack has them).
@@ -183,7 +183,7 @@ const State::Icon& keepIcon(uint64_t key, int width, int height, std::vector<uin
     while (!s.iconOrder.empty() && s.iconBytes + bytes > budget) {
         const auto old = s.icons.find(s.iconOrder.front());
         if (old != s.icons.end()) {
-            s.iconBytes -= old->second.argb.size() * 4;
+            s.iconBytes -= std::min(s.iconBytes, old->second.bytes());
             s.icons.erase(old);
         }
         s.iconOrder.pop_front();
@@ -234,6 +234,14 @@ void notePlace(uint64_t key, Picture& pic, const Rect& r, bool over) {
     }
 }
 
+// 3.0.28-beta.50: a picture of theirs into a window's twin, kept at that size for the next window made with it
+void paintIcon(Picture& pic, const Rect& r, State::Icon& icon, bool over) {
+    State& s = state();
+    const size_t before = icon.bytes();
+    pic.twin->paint(r, icon.argb.data(), icon.width, icon.height, over, &icon.made);
+    s.iconBytes += icon.bytes() - before;
+}
+
 // The AI's larger picture of argb (w x h, transparent where the window shows what is under it) at r of the window:
 // into the twin when it has come back - the copy takes the game's pixels - else asked for once (the game's pixels go
 // in as blocks meanwhile). over: what was under it shows through its transparent pixels; else they are holes, as
@@ -252,7 +260,7 @@ bool aiPaint(Picture& pic, const Rect& r, const std::vector<uint32_t>& argb, boo
     }
     if (it != s.icons.end()) {
         pic.twin->absorb(pic.bits, r);
-        pic.twin->paint(r, it->second.argb.data(), it->second.width, it->second.height, over);
+        paintIcon(pic, r, it->second, over);
         return true;
     }
     if (xbr || none) return false;
@@ -788,7 +796,7 @@ void iconReady(void*, uint64_t key, int width, int height, const uint32_t* argb)
         forgetPlaces(key);
         return;
     }
-    const State::Icon& icon =
+    State::Icon& icon =
         keepIcon(key, width, height, std::vector<uint32_t>(argb, argb + size_t(width) * size_t(height)));
     // 0.22.8: into the twins where it waits and the window still shows what it did there - over the twin pixels it
     // went over, put back - and no window drawn again; where it shows something else now, or nothing was kept, that
@@ -805,7 +813,7 @@ void iconReady(void*, uint64_t key, int width, int height, const uint32_t* argb)
                           r.bottom <= pic.twin->height() && hashPixels(pic.bits, pic.twin->width(), r) == at.pixels;
         if (same && (!at.over || pic.twin->put(r, at.under))) {
             pic.twin->absorb(pic.bits, r);
-            pic.twin->paint(r, icon.argb.data(), icon.width, icon.height, at.over);
+            paintIcon(pic, r, icon, at.over);
             s.redraw.emplace(at.picture, true);
         } else {
             s.redraw[at.picture] = false;

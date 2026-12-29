@@ -78,6 +78,12 @@ struct State {
     struct Icon {
         int width = 0, height = 0;
         std::vector<uint32_t> argb;
+        std::vector<TwinPicture::Fitted> made;  // 3.0.28-beta.50: at the windows' sizes
+        size_t bytes() const {
+            size_t n = argb.size();
+            for (const TwinPicture::Fitted& f : made) n += f.argb.size();
+            return n * 4;
+        }
     };
     std::unordered_map<uint64_t, Icon> icons;
     std::deque<uint64_t> iconOrder;      // the oldest first: past kIconBytes they go (asked again when drawn)
