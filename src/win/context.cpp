@@ -111,6 +111,7 @@
 #include "win/collection_window.hpp"
 #include "win/quests_window.hpp"
 #include "win/collection_watch.hpp"
+#include "win/skin_names_hook.hpp"
 #include "win/skill_wheel.hpp"
 #include "win/mob_card.hpp"
 #include "win/mvp_panel.hpp"
@@ -617,6 +618,7 @@ bool Context::open(std::string& error) {
     installWearGuard();                // 3.0.18-beta.174: an item worn at more places than the game takes (R-ZGN2US)
     installItemNameGuard();            // 3.0.24-beta.136: an item with no shown name (R-SRDKYB)
     actorclassguard::install();        // 3.0.24-beta.151: a player's figure sent a class with no name (R-NX46YS)
+    installSkinNames();                // 3.0.28-beta.46: the skin asked once for each picture of the interface
     resourcelock::install();           // 3.0.24-beta.151: the game's cache under its own lock (malangdo)
     missingfilebox::install();         // 3.0.24-beta.157: no box for a minimap's missing picture (mal_in02)
     installSkillSpGateFix();           // 3.0.24-beta.161: skills at 0 SP usable (Item Appraisal, Prepare Potion)
