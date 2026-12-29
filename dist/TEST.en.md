@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.4 — what's new · 2026-12-30
+
+- **The anime world** (Alt+O → Effects → «Anime world», off by default): the world looks drawn by hand - clean patches of colour, soft light, thin outlines. Characters, monsters, skills and the interface stay as they are. «Outlines» next to it sets how dark the lines are.
+
 # uaRO Graphics 3.0.29-beta.3 — what's new · 2026-12-30
 
 - Diagnostics only: with the profile on ([debug] profile) the log tells how long each jerk was taken by the computer’s interrupts. Nothing changes in the game.
