@@ -2511,16 +2511,30 @@ void AiTextures::decodeLoop() {
     for (;;) {
         DecodeTask task;
         EnterCriticalSection(&decodeLock_);
-        while (decodeQueue_.empty() && !decodeStop_) SleepConditionVariableCS(&decodeReady_, &decodeLock_, INFINITE);
+        while ((decodeQueue_.empty() || decoding_ >= decodeMost_) && !decodeStop_)
+            SleepConditionVariableCS(&decodeReady_, &decodeLock_, INFINITE);
         const bool have = !decodeStop_ && decodeQueue_.pop(task);
+        decoding_ += have;
         LeaveCriticalSection(&decodeLock_);
         if (!have) return;  // stopping
         task.res.part[int(ai::LoadPart::Queue)] += msBetween(task.pushed, clockNow());  // waited for a worker too
         decode(task);
         task.res.out = clockNow();
         deliver(std::move(task.res));
+        EnterCriticalSection(&decodeLock_);
+        --decoding_;
+        LeaveCriticalSection(&decodeLock_);
         SetEvent(ioWake_);  // room for the I/O thread's next read
     }
+}
+
+void AiTextures::mapShown(bool shown) {
+    if (shown == mapShown_ || !decodeLockMade_ || decoders_.empty()) return;
+    mapShown_ = shown;
+    EnterCriticalSection(&decodeLock_);
+    decodeMost_ = ai::unpackedAtOnce(int(decoders_.size()), shown);
+    LeaveCriticalSection(&decodeLock_);
+    WakeAllConditionVariable(&decodeReady_);
 }
 
 // The I/O thread's: whether the pool takes another picture (twice its workers waiting at most)

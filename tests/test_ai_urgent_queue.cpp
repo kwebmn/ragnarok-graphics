@@ -35,3 +35,11 @@ TEST(ai_urgent_queue_a_late_frame_goes_first) {
     CHECK(q.pop(v) && v == 9);
     CHECK(q.pop(v) && v == 2);
 }
+
+// 3.0.28-beta.49
+TEST(ai_pictures_unpacked_fewer_at_once_with_the_map_shown) {
+    CHECK_EQ(uagfx::ai::unpackedAtOnce(6, false), 6);
+    CHECK_EQ(uagfx::ai::unpackedAtOnce(6, true), 2);
+    CHECK_EQ(uagfx::ai::unpackedAtOnce(8, true), 2);
+    CHECK_EQ(uagfx::ai::unpackedAtOnce(1, true), 1);
+}
