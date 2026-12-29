@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.42 — what's new · 2026-12-29
+
+- Log: the first three frames after a map's load are now measured whole, and a jerk's line tells how much went to the renderer and whether the game waited for room. Needed to make entering a town smoother still.
+
 # uaRO Graphics 3.0.28-beta.41 — what's new · 2026-12-29
 
 - Entering a town: the first picture of a map now waits for the models' background loading once instead of dozens of times in a row. The loading gives way to the game for that time and goes on as soon as the frame is shown.
