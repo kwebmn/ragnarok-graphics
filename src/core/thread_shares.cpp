@@ -37,6 +37,10 @@ std::string words(const Frame& f, size_t most) {
     }
     line += number("; a fixed piece of work %.0f us", f.probeUs) + number(" (%.0f usual)", f.probeUsual);
     if (f.beatMs >= 0.0) line += number("; a thread waking every ms or so silent for %.1f at most", f.beatMs);
+    if (f.interruptMs >= 0.0) {
+        line += number("; interrupts %.1f ms at most, on a processor", f.interruptMs);
+        line += " (" + std::to_string(f.interruptOn) + "; the piece of work on " + std::to_string(f.probeOn) + ")";
+    }
     return line;
 }
 

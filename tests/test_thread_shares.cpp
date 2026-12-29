@@ -29,6 +29,11 @@ TEST(thread_shares_words) {
     CHECK_EQ(threadshares::words(f),
              std::string("37.6 ms - this program 3.4; a fixed piece of work 41 us (22 usual); a thread waking every "
                          "ms or so silent for 31.2 at most"));
+    f.beatMs = -1.0;
+    f.interruptMs = 46.875, f.interruptOn = 3, f.probeOn = 3;  // 3.0.29-beta.3
+    CHECK_EQ(threadshares::words(f),
+             std::string("37.6 ms - this program 3.4; a fixed piece of work 41 us (22 usual); interrupts 46.9 ms at "
+                         "most, on a processor (3; the piece of work on 3)"));
 }
 
 TEST(thread_shares_the_other_programs) {
