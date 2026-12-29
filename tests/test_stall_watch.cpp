@@ -65,3 +65,15 @@ TEST(stall_watch_a_long_frame) {
     CHECK(f.look(2, 1241, false) == Event::Began);
     CHECK(f.look(2, 1300, true) == Event::Ended);
 }
+
+// 3.0.28-beta.38: the length a frame is slow from is told by the usual one
+TEST(stall_watch_a_long_frame_by_the_usual_one) {
+    using stallwatch::Event;
+    stallwatch::SlowFrame f;
+    CHECK(f.look(1, 1000, false, 25) == Event::None);
+    CHECK(f.look(1, 1020, false, 25) == Event::None);
+    CHECK(f.look(1, 1026, false, 25) == Event::Began);
+    CHECK(f.look(2, 1034, false, 50) == Event::Ended);
+    CHECK_EQ(f.lastMs(), uint64_t(34));
+    CHECK(f.look(2, 1075, false, 50) == Event::None);
+}

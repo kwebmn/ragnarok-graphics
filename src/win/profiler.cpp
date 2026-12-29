@@ -383,6 +383,7 @@ void Profiler::sampleLoop() {
     profile::Tally slow;  // 3.0.28-beta.7: a frame of the game's past 40 ms
     stallwatch::SlowFrame slowFrame;
     int slowTold = 0;
+    ULONGLONG slowSaid = 0;  // 3.0.28-beta.38
     bool slowListed = false;
     bool wasOn = false, windowLive = false, stillLive = false, hangTold = false;
     // 3.0.26-beta.26: a stall past the told ones sampled still, its words only shared (a drop's report); when shared
@@ -467,14 +468,16 @@ void Profiler::sampleLoop() {
         }
         if (watching_ && slowTold < stallwatch::kSlowTold && shown_) {  // 3.0.28-beta.7
             const bool busy = open || stillLive || !gameWindow_ || GetForegroundWindow() != gameWindow_;
-            const stallwatch::Event e = slowFrame.look(uint32_t(shown_), GetTickCount64(), busy);
+            const stallwatch::Event e = slowFrame.look(uint32_t(shown_), GetTickCount64(), busy, uint64_t(sampleFrom_));
             if (e == stallwatch::Event::Began && !slowListed) {
                 slowListed = true;  // once a while: the list takes some of the frame
                 mods.list();
                 slow.setModules(mods.forTally(), mods.exeIndex(), mods.ownIndex());
                 slow.setOwnFunctions(mods.ownFunctions());
             } else if (e == stallwatch::Event::Ended) {
-                if (!busy && slowFrame.lastMs() >= stallwatch::kSlowTellMs && slow.samples() > 10) {
+                if (!busy && slowFrame.lastMs() >= uint64_t(tellFrom_) && slow.samples() > 4 &&
+                    GetTickCount64() - slowSaid >= stallwatch::kSlowGapMs) {
+                    slowSaid = GetTickCount64();
                     char head[96];
                     std::snprintf(head, sizeof head, "a frame of %llu ms, sampled %zu times",
                                   static_cast<unsigned long long>(slowFrame.lastMs()), slow.samples());
@@ -511,7 +514,7 @@ void Profiler::sampleLoop() {
         }
         if (!on && !open && !stillLive && !slowFrame.slow()) {
             const bool frames = watching_ && slowTold < stallwatch::kSlowTold && gameWindow_ && !IsIconic(gameWindow_);
-            WaitForSingleObject(wake_, frames ? 10 : watching_ ? 250 : 1000);
+            WaitForSingleObject(wake_, frames ? 5 : watching_ ? 250 : 1000);
             continue;
         }
         if (timer) {

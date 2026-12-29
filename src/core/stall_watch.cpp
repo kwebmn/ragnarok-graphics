@@ -24,7 +24,7 @@ bool Watch::hangDue(uint64_t nowMs) {
     return true;
 }
 
-Event SlowFrame::look(uint32_t shown, uint64_t nowMs, bool busy) {
+Event SlowFrame::look(uint32_t shown, uint64_t nowMs, bool busy, uint64_t slowMs) {
     const bool moved = !seen_ || shown != beats_;
     const bool was = slow_;
     if (moved || busy) {
@@ -35,7 +35,7 @@ Event SlowFrame::look(uint32_t shown, uint64_t nowMs, bool busy) {
         changedMs_ = nowMs;
         return was ? Event::Ended : Event::None;
     }
-    if (slow_ || nowMs - changedMs_ < kSlowMs) return Event::None;
+    if (slow_ || nowMs - changedMs_ < slowMs) return Event::None;
     slow_ = true;
     return Event::Began;
 }
