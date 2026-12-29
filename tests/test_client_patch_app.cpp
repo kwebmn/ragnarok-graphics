@@ -246,3 +246,20 @@ TEST(the_watchdogs_start_says_why_the_files_were_not_put) {
              std::string("the client's files not put: the game is running - its files are put once it is closed"));
     CHECK(w.files.count(fake::path(L"uaro-flags.grf")) == 0);
 }
+
+// 3.0.28-beta.36: a patch cut short fetched the files it already had again
+TEST(a_patch_cut_short_keeps_what_arrived) {
+    fake::Windows& w = site();
+    const std::wstring dir = app::exeFolder();
+    const std::string logo = "/files/client/" + sha256::hexOf(kLogo), flags = "/files/client/" + sha256::hexOf(kFlags);
+    const app::PatchCheck c = app::checkClientPatch(dir);
+    CHECK_EQ(int(c.needed.size()), 2);
+    const std::string first = "/files/client/" + c.needed[0].sha256, second = first == logo ? flags : logo;
+    const std::string kept = w.web[second];
+    w.web.erase(second);  // the connection gone at the second file
+    std::string error;
+    CHECK(!apply(dir, c, error));
+    w.web[second] = kept;
+    w.web.erase(first);  // the first one is here already
+    CHECK(apply(dir, c, error));
+}

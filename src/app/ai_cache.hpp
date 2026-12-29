@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -22,7 +23,8 @@ bool readPackIndex(const std::wstring& path, pack::Index& out);
 
 // The pack again with only the pictures `keep` names (through "<path>.new" moved over it); removed when none stays.
 // "" or what went wrong, in English (it goes into a message after a translated sentence).
-std::string rewritePack(const std::wstring& path, const std::vector<std::string>& keep);
+std::string rewritePack(const std::wstring& path, const std::vector<std::string>& keep,
+                        const std::function<void(size_t done, size_t total)>& progress = {});
 std::string removeFile(const std::wstring& path);
 uint64_t fileBytes(const std::wstring& path);  // 0: not there
 

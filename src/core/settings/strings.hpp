@@ -1342,6 +1342,8 @@ enum class Text : uint16_t {
     FramesThirdList, FramesThirdListHint, InterfaceCursorNow, InterfaceCursorNowHint,  // 3.0.28-beta.23
     InterfaceItemWords, InterfaceItemWordsHint,  // 3.0.28-beta.31
     SearchUnder, SearchUnderOn,                  // 3.0.28-beta.36
+    WhyNoAnswer, WhyAnswered, WhyBroke, WhyDamaged, WhyDisk, WhyDiskFull, WhyAdmin, WhyGame, WhyStudio, WhyFile,
+    UninstallLeft, PackRewriting,
     Count
 };
 

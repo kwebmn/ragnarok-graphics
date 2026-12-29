@@ -611,3 +611,63 @@ TEST(a_running_game_keeps_its_libraries) {
     app::installer::syncClientLibs(app::exeFolder(), false, r);
     CHECK_EQ(at(L"cps.dll"), ourLib("cps.dll", "1"));
 }
+
+// 3.0.28-beta.36: a «repair» that brought a newer version left the rollback point of an older one - a rollback then put
+// a part of it among the newer files
+TEST(a_repair_with_a_newer_version_is_an_update) {
+    client();
+    const auto staged = [](const std::string& v, const std::string& a, const std::string& b) {
+        stage(v);
+        put(kStaged + L"\\uaro-graphics\\a.bin", a);
+        put(kStaged + L"\\uaro-graphics\\b.bin", b);
+        return fake::path(kStaged);
+    };
+    const std::wstring d = app::exeFolder();
+    CHECK(app::installer::putPackage(d, staged("1.0.0", "a1", "b1"), false).ok);
+    CHECK(app::installer::putPackage(d, staged("2.0.0", "a2", "b1"), false).ok);
+    CHECK(app::installer::putPackage(d, staged("3.0.0", "a2", "b3"), true).ok);
+    CHECK_EQ(app::installer::previousVersion(d), std::string("2.0.0"));
+    CHECK(app::installer::rollBack(d).ok);
+    CHECK_EQ(at(L"uaro-graphics\\a.bin"), std::string("a2"));
+    CHECK_EQ(at(L"uaro-graphics\\b.bin"), std::string("b1"));
+}
+
+// a file held in the old rollback point: no half a version to go back to
+TEST(a_held_rollback_point_is_never_half) {
+    fake::Windows& w = client();
+    const std::wstring d = app::exeFolder();
+    CHECK(app::installer::putPackage(d, stage("1.0.0"), false).ok);
+    CHECK(app::installer::putPackage(d, stage("2.0.0"), false).ok);
+    w.locked.insert(fake::path(L"uaro-graphics\\update\\older\\uaro-graphics.exe"));  // held as it moves
+    CHECK(app::installer::putPackage(d, stage("3.0.0"), false).ok);
+    CHECK_EQ(app::installer::previousVersion(d), std::string("2.0.0"));
+    CHECK_EQ(at(L"uaro-graphics\\previous\\uaro-graphics.exe"), std::string("uaRO Graphics exe 2.0.0"));
+}
+
+TEST(uninstall_keeps_all_the_player_made) {
+    client();
+    installedAndPlayed();
+    const wchar_t* const mine[] = {L"hud-layout.txt", L"layouts\\c1.txt", L"hotbar-bars.txt", L"mvp.txt", L"kills.txt",
+                                   L"profiles\\p.ini", L"ui\\themes\\t.txt", L"reports\\computer.txt",
+                                   L"chat-logs\\2026-12-29.txt"};
+    for (const wchar_t* f : mine) put(std::wstring(L"uaro-graphics\\") + f, "mine");
+    const app::installer::Result r = app::installer::uninstall(app::exeFolder(), true);
+    CHECK(r.ok && r.left.empty());
+    for (const wchar_t* f : mine) CHECK_EQ(at(std::wstring(L"uaro-graphics\\") + f), std::string("mine"));
+    CHECK_EQ(at(L"uaro-graphics\\uaro-render64.exe"), std::string("<none>"));
+    CHECK_EQ(at(L"uaro-graphics\\cache\\pipelines.txt"), std::string("<none>"));
+}
+
+TEST(uninstall_says_what_stayed_and_keeps_the_games_library) {
+    fake::Windows& w = client();
+    installedAndPlayed();
+    put(L"uaro-graphics\\original\\cps.dll", "the game's own");
+    put(L"cps.dll", "uaRO Graphics client library");
+    w.locked.insert(fake::path(L"uaro-graphics\\uaro-render64.exe"));
+    w.locked.insert(fake::path(L"uaro-graphics\\original\\cps.dll"));
+    const app::installer::Result r = app::installer::uninstall(app::exeFolder(), false);
+    CHECK(r.ok);
+    CHECK_EQ(int(r.left.size()), 2);
+    CHECK_EQ(at(L"uaro-graphics\\original\\cps.dll"), std::string("the game's own"));
+    CHECK_EQ(at(L"uaro-graphics\\version.txt"), std::string("<none>"));
+}

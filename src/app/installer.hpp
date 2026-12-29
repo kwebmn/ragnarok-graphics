@@ -11,6 +11,7 @@ struct Result {
     bool ok = true;
     std::wstring error;             // why not, for the player (the file it could not change)
     std::vector<std::string> log;   // what was done, for the update's log
+    std::vector<std::wstring> left;  // 3.0.28-beta.36: the removal's: what could not go
 };
 
 // The package's tree in `staged` (uaro-graphics\... as in the zip; its root files are not put) into the game's
@@ -34,10 +35,10 @@ Result rollBack(const std::wstring& dir);
 // entry.
 Result finishInstall(const std::wstring& dir, bool scripts);
 // uaRO Graphics out of the game's folder: our ddraw.dll; dgVoodoo's files back from uaro-graphics\dgvoodoo\ and the
-// 2.x dgvoodoo\ (their dgVoodoo.conf copy deleted); the root uaro-graphics.exe (the running one cannot go: `log` says
-// "installer: self" and the caller deletes it later); uaro-graphics\ whole - or, `keep`, all but the settings, the
-// pad's, the copies of them (backup\) and the texture pack (textures\); our old scripts; the Apps entry. With nothing
-// kept the folder is as it was before the install.
+// 2.x dgvoodoo\ (their dgVoodoo.conf copy deleted); the root uaro-graphics.exe; uaro-graphics\ whole - or, `keep`,
+// only the program's own of it (layout::programs): the settings, the panels, the pack and all the player made stay;
+// our old scripts; the Apps entry. What could not go is in `left`; the game's own library that could not go back stays
+// in original\. With nothing kept the folder is as it was before the install.
 Result uninstall(const std::wstring& dir, bool keep);
 // 3.0.1-beta.5: our own libraries in place of the game's old ones (core/client_libs.hpp): the game's root holds ours
 // (the package's uaro-graphics\clientlibs) where their switch is on ([client] cps, bink...), the game's own kept in

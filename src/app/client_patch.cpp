@@ -8,6 +8,7 @@
 #include "app/files.hpp"
 #include "app/system.hpp"
 #include "app/text.hpp"
+#include "app/update_run.hpp"
 #include "core/layout.hpp"
 #include "core/sha256.hpp"
 #include "core/exe_laa.hpp"
@@ -148,6 +149,7 @@ bool applyClientPatch(const std::wstring& dir, const PatchCheck& c,
             return false;
         }
         const std::wstring work = join(dir, wide(layout::kClientPatchWork));
+        if (!roomFor(dir, c.bytes + (16u << 20), error)) return false;
         uint64_t done = 0;
         std::set<std::string> fetched;  // one picture for two places comes once
         for (const client_patch::File& f : c.needed) {  // all of them here and checked before any is put
@@ -155,6 +157,13 @@ bool applyClientPatch(const std::wstring& dir, const PatchCheck& c,
             const std::wstring to = join(work, wide(f.sha256));
             const auto step = [&](uint64_t got, uint64_t) { return progress(done + got, c.bytes); };
             std::string bytes;
+            // 3.0.28-beta.36: here whole from a try cut short - not fetched again
+            if (readFile(to, bytes) && bytes.size() == f.size && sha256::hexOf(bytes) == f.sha256) {
+                done += f.size;
+                if (progress(done, c.bytes)) continue;
+                error = "stopped";
+                return false;
+            }
             if (!downloadPath(std::string(client_patch::kFiles) + f.sha256, to, step, error)) return false;
             if (!readFile(to, bytes) || bytes.size() != f.size || sha256::hexOf(bytes) != f.sha256) {
                 deleteFile(to);

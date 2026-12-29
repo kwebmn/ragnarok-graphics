@@ -25,6 +25,7 @@ struct Windows {
     bool appOpen = false, appStaysOpen = false;
     int appAsked = 0;
     std::set<std::wstring> running;  // 3.0.1: other programs running (app/system running): full paths, lower case
+    long long diskFree = -1;         // 3.0.28-beta.36: app/system diskFree
     bool xaudio2 = true;             // 3.0.1-beta.7: Windows has XAudio2 2.9 (app/system hasXAudio2)
     uagfx::app::SystemInfo system;
     // 2.10: the entries in Windows' Apps (app/registry) - 3.0.1: by their names («uaRO Graphics (uaRO HD)»), each its

@@ -35,6 +35,7 @@ bool gameHung(const std::wstring& gameExe);
 bool closeHungGame(const std::wstring& gameExe);
 // 3.0.1-beta.7: whether Windows has XAudio2 2.9 (Windows 10 and later): our mss32.dll plays through it.
 bool hasXAudio2();
+long long diskFree(const std::wstring& dir);  // 3.0.28-beta.36: bytes free for this player there, -1 not known
 // 2.10: a pause of the update's own thread while it waits for the game to close.
 void waitMs(unsigned ms);
 bool elevatedNow();  // 2.10: this process runs as administrator

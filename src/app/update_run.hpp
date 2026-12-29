@@ -12,8 +12,10 @@ namespace uagfx::app {
 // thread of the progress window.
 
 struct Step {  // where it is, for the progress window
-    enum What { Download, Wait, WaitApp, Install, Dlss, Models, Done } what = Download;  // .45: WaitApp
-    uint64_t done = 0, total = 0;  // the downloads: bytes
+    // .45: WaitApp; 3.0.28-beta.36: Check (asking the branch), Pack (the texture pack written anew)
+    enum What { Download, Wait, WaitApp, Install, Dlss, Models, Done, Check, Pack } what = Download;
+    uint64_t done = 0, total = 0;  // the downloads: bytes; the pack: pictures
+    std::wstring title;            // the window's heading from now on; empty: as it is
 };
 using Report = std::function<bool(const Step&)>;  // false: stop - before any file of the game's folder changed
 
@@ -42,7 +44,10 @@ update::Channel channelOf(const std::wstring& dir);
 void pingInstall(const std::wstring& dir, update::Channel channel, bool firstNow = false);
 // The update.ini of the channel's branch read now and kept as uaro-graphics\update.ini - its text, then this
 // computer's [local] section - for the game's next start; the version to offer what is installed.
-CheckResult checkNow(const std::wstring& dir);
+// `count`: the site's count of installs told after it - not by an update the player waits for
+CheckResult checkNow(const std::wstring& dir, bool count = true);
+// 3.0.28-beta.36: whether `dir`'s disk has `bytes` free; false and the words of it ("the disk has 5 MB free, ...")
+bool roomFor(const std::wstring& dir, uint64_t bytes, std::string& error);
 std::string installedVersion(const std::wstring& dir);  // uaro-graphics\version.txt's, else this app's
 std::string skipped(const std::wstring& dir);  // [local] skip: the version rolled back from, "" none
 void setSkipped(const std::wstring& dir, const std::string& version);

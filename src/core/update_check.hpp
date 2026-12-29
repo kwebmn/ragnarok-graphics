@@ -54,6 +54,9 @@ std::string offer(const Manifest& m, const std::string& installed, const std::st
 // 3.0.17-beta.1: the versions a rollback offers - [history]'s older than `installed`, of the channel («Реліз»: no
 // betas), the newest first, at most kMostRollback
 constexpr int kMostRollback = 5;
+// 3.0.28-beta.36: «Відновити файли» - the archive of the version installed (the branch's own or one of [history]),
+// else the newest: an update then, with its way back
+Archive repairArchive(const Manifest& m, const std::string& installed);
 std::vector<Archive> rollbackChoices(const Manifest& m, Channel channel, const std::string& installed);
 // The offer takes a beta back to an older release - «Реліз» chosen over it: the texts say «Повернутися на реліз».
 bool backToRelease(Channel channel, const std::string& offered, const std::string& installed);

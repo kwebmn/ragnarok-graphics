@@ -223,5 +223,9 @@ std::string locate(const std::string& gameDir, File f, const std::function<bool(
 // A path relative to the game's folder as 2.x wrote it (a backup's files.txt), where that file is now; any other
 // path as it is. Windows' names: any case.
 std::string relativeNow(const std::string& relative);
+// 3.0.28-beta.36: a file or a folder right in uaro-graphics\ that is the program's own - the package's, the
+// downloads', the caches - and goes with the removal that keeps the settings. All else is the player's: the panels'
+// places, the bars, the themes, the profiles, the timers. A new file of the player's is so kept with no list.
+bool programs(const std::string& name, bool folder);
 
 }  // namespace uagfx::layout

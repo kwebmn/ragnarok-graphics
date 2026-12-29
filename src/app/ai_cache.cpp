@@ -50,14 +50,15 @@ PackFile readPack(const std::wstring& path) {
     return f;
 }
 
-std::string rewritePack(const std::wstring& path, const std::vector<std::string>& keep) {
+std::string rewritePack(const std::wstring& path, const std::vector<std::string>& keep,
+                        const std::function<void(size_t done, size_t total)>& progress) {
     if (keep.empty()) return removeFile(path);
     const std::unordered_set<std::string> names(keep.begin(), keep.end());
     const std::wstring temp = path + L".new";
     std::string error;
     size_t kept = 0;
     bool ok = pack::rewrite(ansi(path), ansi(temp), [&](const std::string& n) { return names.count(n) > 0; }, kept,
-                            error);
+                            error, progress);
     if (ok && !MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
         error = "cannot replace it (error " + std::to_string(GetLastError()) + ")";
         ok = false;

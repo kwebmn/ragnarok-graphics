@@ -102,8 +102,12 @@ bool named(const std::wstring& path, const update::Archive& a) {
 bool fetchArchive(const std::wstring& dir, const update::Archive& a, Step::What what, const Report& report,
                   std::wstring& path, std::wstring& error) {
     path = join(workOf(dir), wide(update::localName(a)));
-    if (named(path, a)) return true;
     std::string e;
+    if (!roomFor(dir, a.size * 4, e)) {  // 3.0.28-beta.36: the archive and its files (some twice its size)
+        error = wide(e);
+        return false;
+    }
+    if (named(path, a)) return true;
     const bool got = makeFolders(workOf(dir)) && downloadUrl(update::archiveUrl(a), path, [&](uint64_t done,
                                                                                                uint64_t total) {
         Step s;
@@ -210,19 +214,29 @@ update::Channel channelOf(const std::wstring& dir) {
     return update::channelOf(it == keys.end() ? "" : it->second, installedVersion(dir));
 }
 
-CheckResult checkNow(const std::wstring& dir) {
+CheckResult checkNow(const std::wstring& dir, bool count) {
     CheckResult c;
     c.channel = channelOf(dir);
-    pingInstall(dir, c.channel);  // 3.0.11-beta.56: the site's count of installs, before GitHub's answer
     std::string text;
-    if (!fetchUrl(update::manifestUrl(c.channel), text, c.error) || !update::parseManifest(text, c.branch, c.error))
-        return c;
-    const std::string skip = skipped(dir);
-    keepInfo(dir, text, skip, c.channel);
-    c.offer = update::offer(c.branch, installedVersion(dir), skip, c.channel);
-    c.back = update::backToRelease(c.channel, c.offer, installedVersion(dir));
-    c.ok = true;
+    if (fetchUrl(update::manifestUrl(c.channel), text, c.error) && update::parseManifest(text, c.branch, c.error)) {
+        const std::string skip = skipped(dir);
+        keepInfo(dir, text, skip, c.channel);
+        c.offer = update::offer(c.branch, installedVersion(dir), skip, c.channel);
+        c.back = update::backToRelease(c.channel, c.offer, installedVersion(dir));
+        c.ok = true;
+    }
+    // 3.0.11-beta.56: the site's count of installs; 3.0.28-beta.36: after GitHub's answer - a site that does not answer
+    // held the update for it
+    if (count) pingInstall(dir, c.channel);
     return c;
+}
+
+bool roomFor(const std::wstring& dir, uint64_t bytes, std::string& error) {
+    const long long free = diskFree(dir);
+    if (free < 0 || uint64_t(free) >= bytes) return true;  // not known: tried
+    error = "the disk has " + std::to_string(free >> 20) + " MB free, " + std::to_string((bytes >> 20) + 1) +
+            " MB needed";
+    return false;
 }
 
 bool nvidiaHere() {
@@ -259,7 +273,8 @@ bool installStaged(const std::wstring& dir, bool repair, const update::Manifest*
         error = put.error;
         return false;
     }
-    installer::finishInstall(dir, true);
+    for (const std::string& line : put.log) updateLog(dir, line);  // 3.0.28-beta.36
+    for (const std::string& line : installer::finishInstall(dir, true).log) updateLog(dir, line);
     // DLSS on an NVIDIA card; 2.15: the AI models (they left the package) when the AI textures are on - each when the
     // branch's version is not the one here (a failure leaves it as it was)
     std::string ini;
@@ -267,7 +282,7 @@ bool installStaged(const std::wstring& dir, bool repair, const update::Manifest*
     const bool nvidia = nvidiaHere(), ai = parseConfig(ini).ai.on();
     if (nvidia || ai) {
         CheckResult asked;
-        if (!branch) asked = checkNow(dir);
+        if (!branch) asked = checkNow(dir, false);
         const update::Manifest* m = branch ? branch : asked.ok ? &asked.branch : nullptr;
         const std::string dlss = firstLine(join(dir, L"uaro-graphics\\dlss\\version.txt"));
         const std::string models = firstLine(join(dir, L"uaro-graphics\\ai\\models-version.txt"));
@@ -337,6 +352,11 @@ bool runUpdate(const std::wstring& dir, const update::Manifest& m, bool repair, 
 }
 
 bool runInstall(const std::wstring& dir, std::string zip, const Report& report, std::wstring& error) {
+    std::string room;
+    if (!roomFor(dir, uint64_t(zip.size()) * 3, room)) {  // 3.0.28-beta.36
+        error = wide(room);
+        return false;
+    }
     if (!makeFolders(workOf(dir)) || !unpackBytes(std::move(zip), join(workOf(dir), L"files"), error)) {
         removeTree(workOf(dir));
         if (error.empty()) error = L"cannot write " + workOf(dir);
