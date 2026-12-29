@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.53 — what's new · 2026-12-29
+
+- For our own checks: with the profile on, the log tells where the picture's drawing stood and what the program did meanwhile. Nothing changes in the game.
+- A correction to beta.51 and beta.52: the short freeze after entering a town still happens sometimes, and the first map is not measurably faster yet. We are looking for the real cause.
+
 # uaRO Graphics 3.0.28-beta.52 — what's new · 2026-12-29
 
 - The first map after the game's start appears sooner: the picture no longer waits about 0.13 s for the game's archives to be opened.
