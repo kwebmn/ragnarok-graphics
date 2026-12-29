@@ -1455,6 +1455,8 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.fastPick);
         } else if (key == "debug.fast_ftol") {
             setBool(val, c.fastFtol);  // 2.5.20
+        } else if (key == "debug.text_sizes") {
+            setBool(val, c.textSizes);  // 3.0.28-beta.37
         } else if (key == "debug.fast_textures") {
             setBool(val, c.fastTextures);
         } else if (key == "debug.quick_acks") {  // 3.0.11-beta.128: the server's packets acknowledged at once

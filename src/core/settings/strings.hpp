@@ -1344,6 +1344,7 @@ enum class Text : uint16_t {
     SearchUnder, SearchUnderOn,                  // 3.0.28-beta.36
     WhyNoAnswer, WhyAnswered, WhyBroke, WhyDamaged, WhyDisk, WhyDiskFull, WhyAdmin, WhyGame, WhyStudio, WhyFile,
     UninstallLeft, PackRewriting,
+    DebugTextSizes, DebugTextSizesHint,  // 3.0.28-beta.37
     Count
 };
 

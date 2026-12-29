@@ -12410,6 +12410,12 @@ constexpr Entry kTexts[] = {
     {Text::PackRewriting, "Pictures looked through: {1} of {2}",
      "Переглянуто картинок: {1} з {2}",
      "Просмотрено картинок: {1} из {2}"},
+    {Text::DebugTextSizes, "The game's words measured once", "Написи гри вимірюються один раз",
+     "Надписи игры измеряются один раз"},
+    {Text::DebugTextSizesHint,
+     "The game measures the same names and lines on every frame; their sizes are remembered. Off: measured each time.",
+     "Гра щокадру вимірює ті самі імена й рядки; їхні розміри запам'ятовуються. Вимкнено: вимірює щоразу.",
+     "Игра каждый кадр измеряет одни и те же имена и строки; их размеры запоминаются. Выключено: измеряет каждый раз."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

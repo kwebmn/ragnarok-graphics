@@ -67,6 +67,7 @@
 #include "win/dpi.hpp"
 #include "win/effect_hook.hpp"
 #include "win/ftol_patch.hpp"
+#include "win/text_sizes_hook.hpp"
 #include "core/safe_mode.hpp"
 #include "win/hit_hook.hpp"
 #include "win/map_start.hpp"
@@ -603,6 +604,7 @@ bool Context::open(std::string& error) {
     loginrefusal::install();           // 3.0.11-beta.172: the server's refusals of a login in words
     dmgnumwin::install();              // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
     installFastFtol(config.fastFtol);  // 2.5.20: float to integer without switching the x87
+    installTextSizes();                // 3.0.28-beta.37: the game's words measured once
     installChatFix();                  // 2.6.12: Enter in the chat box while a map loads (R-PVF8AV)
     installShadowFix();                // 3.0.4-beta.9: a shadow drawn while a map loads (R-VBDSCP)
     installAuraFix();                  // 3.0.22-beta.31: a level 99's teleport on the same map (R-JBG5MM)
@@ -1570,6 +1572,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     // ground off then, the game's far cells left out drew no ground at all (comodo all water)
     groundthin::setOn(config.view3dFastGround && enhanced_);
     groundthin::setOurs(config.fastCells && enhanced_);
+    setTextSizes(config.textSizes);  // 3.0.28-beta.37
     groundthin::frame();
     presentwatchwin::frame(*renderer, config, iniPath(), window, gameCodePage(config));  // 3.0.19-beta.8
     groundmarks::groundTimers(ui.groundTimers);  // 3.0.16-beta.21
@@ -2793,7 +2796,8 @@ void Context::logStats(bool final) {
         const std::string reads = takeReadTally();
         tellFastClock();  // 3.0.28-beta.13
         if (const std::string parts = g_parts.take(18); !parts.empty())
-            LOG_INFO("%s; %s", parts.c_str(), takeWordsCounts().c_str());  // 3.0.18-beta.177: GDI's measures
+            LOG_INFO("%s; %s; %s", parts.c_str(), takeWordsCounts().c_str(),  // 3.0.18-beta.177: GDI's measures
+                     takeTextSizesCounts().c_str());
         LOG_INFO("the driver's frame: %.2f ms of its own work at a present (the renderer's present apart); %s; the "
                  "controller's memory checks %.0f a frame (%.2f ms); %u reads of places gone (3.0.18-beta.165)",
                  stats_.ownMs / stats_.frames, reads.empty() ? "game memory: none read" : reads.c_str(),
