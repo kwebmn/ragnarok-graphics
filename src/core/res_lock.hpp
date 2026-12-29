@@ -42,4 +42,28 @@ bool seen(Tally& t, uint32_t loader);
 // The function's wait in this load (from 1) - 0 for one past the five
 uint32_t count(Tally& t, uint32_t loader, size_t fn);
 
+// 3.0.28-beta.41 (a jerk of 125-156 ms at each entering of prontera): a town's first picture asks the cache some 45
+// times and stood 1-2 ms at each, a whole model of the loader's being read under the lock. The game's thread waits
+// once: from then to its frame's end the loader stands before its next file, out of the lock. Never for long:
+// kMostHeldMs at a time, kMostLoadMs a load - then the two go as the game has them
+constexpr double kMostHeldMs = 100.0, kMostLoadMs = 250.0;
+class Gate {
+public:
+    // The game's thread found the lock busy: true when the loader is held from now
+    bool asked(uint32_t loader, double nowMs);
+    // Its frame ended: true when the loader was held
+    bool frameEnd(double nowMs);
+    // How long the loader has to stand yet, ms (0: it goes on)
+    double left(double nowMs) const;
+    void gone();  // no loader now: the next one's handle may be the same number
+    double heldMs() const { return heldMs_; }  // in this load, the holds ended
+
+private:
+    void end(double nowMs);
+    uint32_t loader_ = 0;
+    bool closed_ = false;
+    double since_ = 0, until_ = 0, heldMs_ = 0;
+};
+const Fn& getter();  // Get 0x5131F0's first instructions
+
 }  // namespace uagfx::reslock

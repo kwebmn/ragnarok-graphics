@@ -64,3 +64,45 @@ TEST(res_lock_the_waits_counted_per_load_and_function) {
     CHECK_EQ(rl::count(t, 0x104, 1), 1u);   // the same handle for the next map: a new load all the same
     CHECK_EQ(rl::count(t, 0x104, 5), 0u);   // past the five: none
 }
+
+// 3.0.28-beta.41 (a town's first picture: 45 waits for the loader in one frame)
+TEST(res_lock_gate_holds_the_loader_from_a_wait_to_the_frame_s_end) {
+    rl::Gate g;
+    CHECK_EQ(g.left(5.0), 0.0);
+    CHECK(!g.frameEnd(5.0));
+    CHECK(!g.asked(0, 10.0));  // no loader
+    CHECK(g.asked(7, 10.0));
+    CHECK_EQ(g.left(30.0), 80.0);
+    CHECK(g.asked(7, 40.0));  // again in the same frame: not longer for it
+    CHECK_EQ(g.left(40.0), 70.0);
+    CHECK(g.frameEnd(60.0));
+    CHECK_EQ(g.left(60.0), 0.0);
+    CHECK_EQ(g.heldMs(), 50.0);
+}
+
+TEST(res_lock_gate_never_holds_the_loader_for_long) {
+    rl::Gate g;
+    CHECK(g.asked(7, 0.0));
+    CHECK_EQ(g.left(100.0), 0.0);  // no frame's end came: it goes on by itself
+    CHECK(g.asked(7, 150.0));      // a hold of its own
+    CHECK_EQ(g.heldMs(), 100.0);
+    CHECK(g.frameEnd(250.0));
+    CHECK(g.asked(7, 300.0));
+    CHECK_EQ(g.left(300.0), 50.0);  // what is left of a load's 250
+    CHECK(g.frameEnd(400.0));
+    CHECK_EQ(g.heldMs(), 250.0);
+    CHECK(!g.asked(7, 410.0));
+    CHECK_EQ(g.left(410.0), 0.0);
+    CHECK(g.asked(8, 420.0));  // another map's loader
+    CHECK_EQ(g.left(420.0), 100.0);
+    CHECK(g.frameEnd(520.0));
+    g.gone();  // between two maps: the same handle again is a new load
+    CHECK_EQ(g.heldMs(), 0.0);
+    CHECK(g.asked(8, 600.0));
+    CHECK_EQ(g.left(600.0), 100.0);
+}
+
+TEST(res_lock_the_getter_s_copied_start_has_a_jump_s_room) {
+    CHECK_EQ(rl::getter().at, 0x5131F0u);
+    CHECK_EQ(int(rl::getter().size), 9);
+}

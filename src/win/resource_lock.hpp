@@ -7,4 +7,7 @@ namespace uagfx::win::resourcelock {
 // waiting for it inside a DirectDraw call. The waits told in the log («resources: ... waited»).
 void install();
 
+// 3.0.28-beta.41: the game's thread at its frame's end - a loader held back since the frame's first wait goes on
+void frameEnd();
+
 }  // namespace uagfx::win::resourcelock
