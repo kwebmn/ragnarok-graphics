@@ -147,6 +147,7 @@ DWORD WINAPI list(void* watch) {
     std::map<DWORD, bool> known;
     Others others(w.game);
     const HANDLE wake[] = {w.stop, w.ask};
+    int sweeps = 0;
     for (DWORD why = WAIT_TIMEOUT; why == WAIT_TIMEOUT || why == WAIT_OBJECT_0 + 1;
          why = WaitForMultipleObjects(2, wake, FALSE, 400)) {
         const std::string theirs = others.look();
@@ -154,7 +155,7 @@ DWORD WINAPI list(void* watch) {
             LOG_INFO("threads: the computer's other programs round that frame: %s", theirs.c_str());
             continue;
         }
-        const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD | TH32CS_SNAPPROCESS, 0);
+        const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
         if (s == INVALID_HANDLE_VALUE) continue;
         THREADENTRY32 e{};
         e.dwSize = sizeof e;
@@ -170,10 +171,14 @@ DWORD WINAPI list(void* watch) {
             if (!w.come.emplace(e.th32ThreadID, t).second) CloseHandle(t.handle);
             LeaveCriticalSection(&w.lock);
         }
+        CloseHandle(s);
+        if (sweeps++ % 12 != 0) continue;  // a program begun is rare, the list of them dear
+        const HANDLE all = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (all == INVALID_HANDLE_VALUE) continue;
         PROCESSENTRY32 p{};
         p.dwSize = sizeof p;
-        for (BOOL more = Process32First(s, &p); more; more = Process32Next(s, &p)) others.find(p);
-        CloseHandle(s);
+        for (BOOL more = Process32First(all, &p); more; more = Process32Next(all, &p)) others.find(p);
+        CloseHandle(all);
     }
     return 0;
 }
