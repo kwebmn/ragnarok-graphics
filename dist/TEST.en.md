@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.52 — what's new · 2026-12-29
+
+- The first map after the game's start appears sooner: the picture no longer waits about 0.13 s for the game's archives to be opened.
+
 # uaRO Graphics 3.0.28-beta.51 — what's new · 2026-12-29
 
 - A short freeze of the picture soon after entering a town (15-60 ms, now and then) is gone: memory no longer needed is given back to Windows bit by bit, not all at once.
