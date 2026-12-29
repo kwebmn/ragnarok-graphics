@@ -9,7 +9,8 @@ namespace uagfx::light {
 // - super-light ([quality] super_light) for the weakest graphics cards: no effect and no AI picture, the world at half
 //   the picture's size (Direct3D 11; 3.0.27-beta.72: with Direct3D 12 the ground and the houses, the characters at the
 //   picture's own - core/small_world), no anisotropy, sharpening, MSAA, TAA, supersampling or (3.0.28-beta.32) DLSS,
-//   the world's textures as their colour alone, mip levels without blending (Direct3D 12 since 3.0.28-beta.32), and
+//   the world's textures as their colour alone (those with mip levels: the game's mipmaps on),
+//   mip levels without blending (Direct3D 12 since 3.0.28-beta.32), and
 //   Direct3D 11's own - a 16-bit world target and depth
 //   (docs/research/super-light.md);
 // - the battery's ([frames] battery_saver) while a laptop runs on its battery: battery_fps frames at most, the effects

@@ -315,6 +315,7 @@ private:
     void gradePass();
     bool gradeLater_ = false;
     ID3D11PixelShader* worldGradePs_ = nullptr;
+    ID3D11PixelShader* plainPs_ = nullptr;  // 3.0.28-beta.32: plain_ps, a copy of one tap; none: present_ps
     void applyNight();  // 0.63
     // 2.5: the low mists, the map's weather (or the motes) - Direct3D 12's haze.cpp and weather.cpp passes by the
     // same shaders, with the game's camera (setCamera) and the depth (t3) (2.7.17: the sky past the map's edge gone)

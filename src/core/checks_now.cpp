@@ -12,13 +12,13 @@ const std::vector<Check>& all() {
         {"super_light_28b32", "3.0.28-beta.32", "quality.super_light",
          {"Super-light mode lighter with Direct3D 12", "Супер-легкий режим ще легший на Direct3D 12",
           "Супер-лёгкий режим ещё легче на Direct3D 12"},
-         {"Turn the mode on and walk through a town. The ground, houses and trees are drawn in plain colours without "
-          "a pattern, the characters and the interface as sharp as ever. A problem - black or missing houses, trees "
-          "as solid squares, characters blurred, or the picture not back after the mode is off.",
-          "Увімкніть режим і пройдіться містом. Земля, будинки й дерева стають рівних кольорів без візерунка, "
+         {"Turn the mode on and walk through a town. The ground and houses get softer, the characters and the "
+          "interface stay as sharp as ever. A problem - black or missing houses, trees as solid squares, characters "
+          "blurred, or the picture not back after the mode is off.",
+          "Увімкніть режим і пройдіться містом. Земля й будинки стають м'якшими, "
           "персонажі та інтерфейс чіткі, як завжди. Проблема - чорні чи зниклі будинки, дерева суцільними "
           "квадратами, розмиті персонажі або картинка не повертається після вимкнення.",
-          "Включите режим и пройдитесь по городу. Земля, дома и деревья становятся ровных цветов без рисунка, "
+          "Включите режим и пройдитесь по городу. Земля и дома становятся мягче, "
           "персонажи и интерфейс чёткие, как всегда. Проблема - чёрные или пропавшие дома, деревья сплошными "
           "квадратами, размытые персонажи или картинка не возвращается после выключения."}},
         // 3.0.28-beta.27 (core/game_models_card leafFaces)
