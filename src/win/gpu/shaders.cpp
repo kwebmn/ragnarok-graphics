@@ -1283,6 +1283,13 @@ float3 toPq(float3 srgb, float paper, float highlights) {
     return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375);
 }
 
+// 3.0.28-beta.32: present_ps where neither sharpening, shrinking nor HDR10 is asked for - one bilinear tap and nothing
+// to decide a pixel (a machine with no card, 29.12: 7.4 ms of a frame's 21 went to one tap through present_ps, more
+// than the half-size world it made larger)
+float4 plain_ps(PresentOut i) : SV_Target {
+    return float4(tex0.SampleLevel(samp0, clamp(i.uv, sourceClamp.xy, sourceClamp.zw), 0).rgb, 1.0);
+}
+
 float4 present_ps(PresentOut i) : SV_Target {
     float2 dx = ddx(i.uv);  // one destination pixel in the source; outside any branch
     float2 dy = ddy(i.uv);

@@ -517,6 +517,7 @@ struct Renderer::Impl {
     float camera[12]{}, prevCamera[12]{};
     ID3DBlob* motionPs = nullptr;
     ID3DBlob* copyPs = nullptr;  // copy_ps: alpha kept
+    ID3DBlob* plainPs = nullptr;  // 3.0.28-beta.32: plain_ps, one tap
     ID3D12PipelineState* motionPipeline = nullptr;
     ID3D12PipelineState* overPipeline = nullptr;  // the layer over the picture: premultiplied
     ID3D12PipelineState* copyPipeline = nullptr;  // the layer copied as it is, alpha kept (frame generation)
@@ -1274,6 +1275,9 @@ struct Renderer::Impl {
     // pipeline.cpp
     bool createPipelines(std::string& error);
     ID3D12PipelineState* presentPipelineFor(UINT n);  // made the first time a target of n samples needs it
+    ID3D12PipelineState* plainPipeline = nullptr;  // 3.0.28-beta.32: plain_ps, one sample; none: present_ps's
+    ID3D12PipelineState* plainCopyPipeline();
+    bool plainFailed = false;
     // aniso: the anisotropy of the pair's samplers, 0 for interface draws and copies (stage 4).
     // 3.0.28-beta.32: flat - the first one reads from that mip level down (super-light: light::flatLevel); 0 - all
     D3D12_GPU_DESCRIPTOR_HANDLE samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso, float bias = 0.0f,

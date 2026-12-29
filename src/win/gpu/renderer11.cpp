@@ -184,6 +184,7 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"holiday_ps", ps, text}, true},
         {{"snow_light_down_ps", ps, text}, true},  // 3.0.28-beta.1: the picture's light for the snow
         {{"snow_light_wide_ps", ps, text}, true}, {{"snow_light_ps", ps, text}, true},
+        {{"plain_ps", ps, text}, true},  // 3.0.28-beta.32: a copy of one tap
     };
 }
 
@@ -417,6 +418,7 @@ Renderer11::~Renderer11() {
     drop(presentPs_);
     drop(gradePs_);
     drop(worldGradePs_);  // 3.0.5-beta.4
+    drop(plainPs_);  // 3.0.28-beta.32
     drop(torchLightPs_);
     drop(nightPs_);
     drop(lightDataSrv_);
@@ -772,6 +774,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, const std::string&
     if (wants[76].code.empty() || !psOf(wants[76], waterSkyPs_)) waterSkyPs_ = nullptr;  // 3.0.24-beta.129
     if (wants[77].code.empty() || !vsOf(wants[77], holidayVs_)) holidayVs_ = nullptr;  // 3.0.25-beta.6
     if (wants[78].code.empty() || !psOf(wants[78], holidayPs_)) holidayPs_ = nullptr;
+    if (wants[82].code.empty() || !psOf(wants[82], plainPs_)) plainPs_ = nullptr;  // 3.0.28-beta.32
     for (int k = 0; k < 3; ++k)  // 3.0.28-beta.1
         if (wants[79 + k].code.empty() || !psOf(wants[79 + k], snowLightPs_[k])) snowLightPs_[k] = nullptr;
     if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
@@ -1281,7 +1284,8 @@ void Renderer11::blit(ID3D11ShaderResourceView* src, int srcWidth, int srcHeight
     ctx_->IASetInputLayout(nullptr);
     ctx_->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
     ctx_->VSSetShader(presentVs_, nullptr, 0);
-    ctx_->PSSetShader(ps ? ps : presentPs_, nullptr, 0);
+    const bool plain = plainPs_ && sharpen < 0.0f && c.footprint <= 1.0001f;  // 3.0.28-beta.32
+    ctx_->PSSetShader(ps ? ps : plain ? plainPs_ : presentPs_, nullptr, 0);
     ctx_->VSSetConstantBuffers(0, 1, &constants_);
     ctx_->PSSetConstantBuffers(0, 1, &constants_);
     ctx_->PSSetShaderResources(0, 1, &src);

@@ -1412,9 +1412,14 @@ bool Renderer::Impl::blit(ID3D12Resource* src, D3D12_RESOURCE_STATES& srcState, 
                           const float srcRect[4], D3D12_CPU_DESCRIPTOR_HANDLE dst, const Rect& dstRect, int dstW,
                           int dstH, float sharpen, UINT dstSamples, bool over, bool copy) {
     if (dstRect.empty() || srcW <= 0 || srcH <= 0) return true;  // nothing to copy
+    // 3.0.28-beta.32: not sharpened nor made smaller - one tap
+    const bool plain = sharpen < 0.0f && dstSamples <= 1 &&
+                       srcRect[2] - srcRect[0] <= float(dstRect.width()) * 1.0001f &&
+                       srcRect[3] - srcRect[1] <= float(dstRect.height()) * 1.0001f;
     ID3D12PipelineState* pso = copy       ? copyPipeline
                                : over     ? overPipeline
                                : blitHdr  ? hdrPipeline()  // 0.65
+                               : plain    ? plainCopyPipeline()
                                           : presentPipelineFor(dstSamples);
     if (!pso) return true;  // logged when it failed: the copy is skipped
     StageSetup linearClamp;
@@ -2140,6 +2145,7 @@ void Renderer::Impl::destroy() {
     for (auto& p : pipelines) releaseCom(p.second);
     pipelines.clear();
     for (ID3D12PipelineState*& p : presentPipelines) releaseCom(p);
+    releaseCom(plainPipeline);  // 3.0.28-beta.32
     releaseCom(presentHdrPipeline);  // 0.65
     releaseCom(motionPipeline);
     releaseCom(timer);
@@ -2155,6 +2161,7 @@ void Renderer::Impl::destroy() {
     releaseCom(overPipeline);
     releaseCom(motionPs);
     releaseCom(copyPs);
+    releaseCom(plainPs);
     releaseCom(glow);  // 0.18
     releaseCom(glowResolved);
     for (ID3D12Resource*& r : glowChain) releaseCom(r);

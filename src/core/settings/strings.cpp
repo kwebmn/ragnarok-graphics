@@ -3815,17 +3815,20 @@ constexpr Entry kTexts[] = {
     {Text::QualitySuperLight, "Super-light mode", "Супер-легкий режим", "Супер-лёгкий режим"},
     {Text::QualitySuperLightHint,
      "For the weakest graphics cards, over the settings below while it is on: no effect and no AI picture, the map's "
-     "ground and houses at half the picture's size, their textures as their colour alone (a clay look in the map's "
-     "colours), no DLSS, anisotropy, sharpening or smoothing; with Direct3D 11 the characters at half size too and a "
+     "ground and houses at half the picture's size, their textures as their colour alone where the game's mipmaps "
+     "are on (a clay look), no DLSS, anisotropy, sharpening or smoothing; "
+     "with Direct3D 11 the characters at half size too and a "
      "16-bit world. The interface stays as it is. Turned off, everything comes back as it was; the AI pictures at "
      "the game's next start, when it was started in this mode.",
      "Для найслабших відеокарт, поверх налаштувань нижче, поки ввімкнено: жодного ефекту й жодної картинки ШІ, земля "
-     "й будинки карти в половину розміру картинки, їхні текстури самим кольором (наче глина в кольорах карти), без "
+     "й будинки карти в половину розміру картинки, за увімкнених міп-рівнів гри текстури самим кольором (наче "
+     "глина), без "
      "DLSS, анізотропії, різкості й згладжування; з Direct3D 11 у половину розміру ще й персонажі та 16-бітний світ. "
      "Інтерфейс лишається як є. Вимкнете — усе повернеться як було; картинки ШІ — з наступного запуску гри, якщо її "
      "запущено в цьому режимі.",
      "Для самых слабых видеокарт, поверх настроек ниже, пока включено: ни одного эффекта и ни одной картинки ИИ, "
-     "земля и дома карты в половину размера картинки, их текстуры одним цветом (будто глина в цветах карты), без "
+     "земля и дома карты в половину размера картинки, при включённых мип-уровнях игры текстуры одним цветом "
+     "(будто глина), без "
      "DLSS, анизотропии, резкости и сглаживания; с Direct3D 11 в половину размера ещё и персонажи и 16-битный мир. "
      "Интерфейс остаётся как есть. Выключите — всё вернётся как было; картинки ИИ — со следующего запуска игры, "
      "если она запущена в этом режиме."},

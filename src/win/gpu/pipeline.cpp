@@ -169,6 +169,7 @@ const ShaderRow kEffects[] = {
     {"ground_vs", "vs_5_0", &Impl::groundVs},  // 3.0.20-beta.23: the own ground from the card
     {"leaf_vs", "vs_5_0", &Impl::leafVs},  // 3.0.20-beta.33: the game's models' leaves from the card
     {"small_lift_ps", "ps_5_0", &Impl::smallLiftPs},
+    {"plain_ps", "ps_5_0", &Impl::plainPs},  // 3.0.28-beta.32
     {"snow_light_down_ps", "ps_5_0", &Impl::snowLightDownPs},  // 3.0.28-beta.1: the picture's light for the snow
     {"snow_light_wide_ps", "ps_5_0", &Impl::snowLightWidePs}, {"snow_light_ps", "ps_5_0", &Impl::snowLightPs},
 };
@@ -442,6 +443,22 @@ ID3D12PipelineState* Renderer::Impl::hdrPipeline() {
         presentHdrPipeline = nullptr;
     }
     return presentHdrPipeline;
+}
+
+// 3.0.28-beta.32: a copy of one tap a pixel (plain_ps); its shader or pipeline failed - present_ps's, as ever
+ID3D12PipelineState* Renderer::Impl::plainCopyPipeline() {
+    if (plainPipeline) return plainPipeline;
+    if (!plainPs || plainFailed) return presentPipelineFor(1);
+    const D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+        fullScreenPipeline(root, presentVs, plainPs, DXGI_FORMAT_B8G8R8A8_UNORM, 1);
+    if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                   reinterpret_cast<void**>(&plainPipeline)))) {
+        LOG_ERROR("the plain copy's pipeline failed - the sharpening one in its place");
+        plainPipeline = nullptr;
+        plainFailed = true;
+        return presentPipelineFor(1);
+    }
+    return plainPipeline;
 }
 
 ID3D12PipelineState* Renderer::Impl::presentPipelineFor(UINT n) {
