@@ -331,6 +331,8 @@ private:
     // 2.5.1: the soft shadows where surfaces meet (ao.cpp: a mask at a half or a quarter of the size, blurred twice,
     // multiplied in) - before the characters
     void applyAo();
+    bool animeWanted() const { return effects_.anime && animeFlatPs_ && animePs_; }  // 3.0.29-beta.4
+    void applyAnime();
     // 2.5.2: the bloom and the new map's fade (ao.cpp applyBloom: the bright
     // parts at a quarter of the size, blurred twice each way, added) - before the colours
     void applyBloom();
@@ -1087,6 +1089,10 @@ private:
     ID3D11PixelShader* aoDepthPs_ = nullptr;  // 3.0.5-beta.21: their pixels' view depths once (ao_depth_ps)
     Target aoDepth_;
     bool aoDone_ = false, aoLogged_ = false;
+    ID3D11PixelShader* animeFlatPs_ = nullptr;  // 3.0.29-beta.4: [effects] anime
+    ID3D11PixelShader* animePs_ = nullptr;
+    Target anime_[2];
+    bool animeDone_ = false, animeLogged_ = false;
     MapWorld mapWorld_;
     // 2.5.2: the bloom's two quarter-size targets and shaders; the new map's fade
     ID3D11PixelShader* bloomDownPs_ = nullptr;
@@ -1427,7 +1433,7 @@ private:
     struct FrameTimes {
         ID3D11Query* disjoint = nullptr;
         ID3D11Query* stamps[kStamps] = {};
-        ID3D11Query* effect[19][2] = {};  // 0.89: the effects' own spans (EffectTime11; ... 2.7.17: 17; .53: 19)
+        ID3D11Query* effect[20][2] = {};  // 0.89: the effects' own spans (EffectTime11; ... 2.7.17: 17; .53: 19)
         unsigned effectBegun = 0, effectEnded = 0;  // bits by EffectTime11
         UINT used = 0;          // stamps ended
         bool open = false;      // its disjoint begun: this frame is timed
@@ -1447,9 +1453,10 @@ private:
         // from the first's draw, its end written anew at each later run's end - their time the water's
         kTimeWaterMore11,
         kTimeGroundLife11,  // 3.0.24-beta.53 (item 13): the living ground - the sand, the wet walls, the year, the rain
+        kTimeAnime11,  // 3.0.29-beta.4
         kEffectTimes11
     };
-    static_assert(kEffectTimes11 == 19, "FrameTimes::effect holds 19");
+    static_assert(kEffectTimes11 == 20, "FrameTimes::effect holds 20");
     static bool drawsTimer(int e) { return e == kTimeWorld11 || e == kTimeUi11; }
     void effectBegin(EffectTime11 e);  // once a frame each, in an open frame
     void effectEnd(EffectTime11 e);

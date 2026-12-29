@@ -112,6 +112,7 @@ const Member kMembers[] = {
     {"motes", Sky, 2, &E::motes},
     {"shared_wind", Sky, 3, &E::sharedWind},
 
+    {"anime", Screen, 0, &E::anime},  // 3.0.29-beta.4: by hand only
     {"grade", Screen, 1, &E::grade},
     {"region_looks", Screen, 2, &E::regionLooks},
     {"bloom", Screen, 3, &E::bloom},

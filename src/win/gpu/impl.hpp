@@ -128,6 +128,7 @@ enum EffectTimer : UINT {
     kTimeSteps,      // 3.0.5-beta.8
     kTimeWaterMore,  // 3.0.24-beta.53: the water's later runs - their time the water's (effect_costs::timedInto)
     kTimeGroundLife,  // 3.0.24-beta.53: the living ground (the sand, the wet walls, the year, the rain's wet)
+    kTimeAnime,       // 3.0.29-beta.4
     kEffectTimes
 };
 // 2.2.2: each timed pass's names, in the enum's order (core/effect_costs.hpp kTimedPasses: the key Costs know, the
@@ -184,7 +185,8 @@ constexpr UINT kRtvGrassNearest = kRtvGrassRootsNow + 1;  // 3.0.24-beta.124: th
 constexpr UINT kRtvWaterSky = kRtvGrassNearest + 1;  // 3.0.24-beta.129: the sky the water reflects
 constexpr UINT kRtvSmall = kRtvWaterSky + 1;  // 3.0.27-beta.72: the ground and the houses drawn smaller
 constexpr UINT kRtvSnowLight = kRtvSmall + 1;  // 3.0.28-beta.1: the picture's light for the snow, three small ones
-constexpr UINT kRtvCount = kRtvSnowLight + 3;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
+constexpr UINT kRtvAnime = kRtvSnowLight + 3;  // 3.0.29-beta.4: the world in patches, two of them
+constexpr UINT kRtvCount = kRtvAnime + 2;  // (3.0.24-beta.58: the horizon's strip is copied in, not drawn)
 constexpr UINT kDsvTarget = 0;  // depth views: the target's, the world's (DLSS)
 constexpr UINT kDsvWorld = 1;
 constexpr UINT kDsvSmall = 2;   // 3.0.27-beta.72: the smaller world's
@@ -1729,6 +1731,7 @@ struct Renderer::Impl {
         silhouetteRec.reset();  // 3.0.13-beta.30
         silhouetteRaw.reset();  // 3.0.17-beta.24
         stampRec.reset();       // 3.0.16-beta.25
+        animeDone = false;  // 3.0.29-beta.4
         aoDone = groundDrawn = gradeDone = torchDone = false;  // 0.20-0.23
         frameDraws = frameUiDraws = 0;  // 3.0.24-beta.65
         nightDone = false;  // 0.63
@@ -2834,6 +2837,21 @@ struct Renderer::Impl {
     int snowLightWidth = 0, snowLightHeight = 0;  // the picture's size they are for
     bool snowLightFailed = false;
     bool ensureSnowLight(int w, int h);
+    // 3.0.29-beta.4 ([effects] anime): the world as if drawn - its picture in patches twice, then the light's steps and
+    // the outlines onto it; after the ground, the houses and the grass, before the characters
+    ID3DBlob* animeFlatPs = nullptr;
+    ID3DBlob* animePs = nullptr;
+    ID3D12PipelineState* animeFlatPipeline = nullptr;
+    ID3D12PipelineState* animePipelines[4] = {};  // into the target of 1, 2, 4, 8 samples (the world under DLSS: 1)
+    ID3D12Resource* animeTarget[2] = {};
+    D3D12_RESOURCE_STATES animeState[2] = {};
+    UINT animeSrv[2] = {kNoSrv, kNoSrv};
+    int animeWidth = 0, animeHeight = 0;
+    bool animeFailed = false, animeDone = false;
+    bool animeDue() const { return effects.anime && animeFlatPs && animePs && groundDrawn && !animeDone; }
+    bool ensureAnime(int w, int h);
+    void releaseAnime();
+    bool applyAnime();  // once a frame; false: lost
     bool makeSnowLight(int w, int h);  // false: a new list could not begin
     void releaseSnowLight();
     ID3D12PipelineState* groundLifePipelines[4] = {};

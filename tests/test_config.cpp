@@ -284,6 +284,9 @@ TEST(config_effects_shadows_and_light) {
     CHECK_EQ(e.aoSize, 20);
     CHECK_EQ(e.glowLight, 0);
     CHECK(parseConfig("[effects]\nao_strength = 101\nglow_light = -5\n").effects == d);
+    CHECK(!d.anime && d.animeLines == 60);  // 3.0.29-beta.4
+    const EffectSettings drawn = parseConfig("[effects]\nanime = 1\nanime_lines = 30\n").effects;
+    CHECK(drawn.anime && drawn.animeLines == 30 && drawnByRenderer(drawn));
 }
 
 // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the paths

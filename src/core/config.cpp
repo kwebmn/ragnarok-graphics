@@ -188,6 +188,7 @@ EffectSettings effectsOff() {
     e.litDust = false;
     e.mageCasting = e.mageFire = e.mageWater = e.mageWind = e.mageEarth = e.mageSpirit = false;  // 3.0.15-beta.11
     e.sharedWind = false;
+    e.anime = false;  // 3.0.29-beta.4
     e.nightWindows = false;
     e.rainWet = false;
     e.seasons = false;
@@ -359,7 +360,7 @@ bool drawnByRenderer(const EffectSettings& e) {
            e.lava || e.actorShadows || e.heat || e.portals || e.weather || e.glow || e.ao ||
            e.grade || e.water || e.nightStrength > 0 || e.foliage ||
            e.litDust ||
-           e.sharedWind ||
+           e.sharedWind || e.anime ||
            e.nightWindows ||
            e.rainWet ||
            e.seasons ||

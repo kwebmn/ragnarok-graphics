@@ -1133,6 +1133,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxWeatherHint, "", &E::weather},
         {"effects", "weather_amount", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxWeatherAmount,
          Text::FxWeatherAmountHint, " %", nullptr, &E::weatherAmount},
+        {"effects", "anime", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnime, Text::FxAnimeHint,
+         "", &E::anime},  // 3.0.29-beta.4
+        {"effects", "anime_lines", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxAnimeLines,
+         Text::FxAnimeLinesHint, " %", nullptr, &E::animeLines},
         {"effects", "grade", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGrade, Text::FxGradeHint,
          "", &E::grade},
         {"effects", "grade_saturation", Page::Effects, Control::Slider, 0, 200, 5, {}, {}, Text::FxGradeSaturation,

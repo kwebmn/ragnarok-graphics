@@ -2360,6 +2360,11 @@ void Renderer::Impl::destroy() {
     releaseCom(mirrorPs);
     releaseCom(groundLifePs);
     releaseSnowLight();  // 3.0.28-beta.1
+    releaseAnime();      // 3.0.29-beta.4
+    releaseCom(animeFlatPipeline);
+    for (ID3D12PipelineState*& p : animePipelines) releaseCom(p);
+    releaseCom(animeFlatPs);
+    releaseCom(animePs);
     for (ID3D12PipelineState*& p : snowLightPipelines) releaseCom(p);
     releaseCom(snowLightDownPs);
     releaseCom(snowLightWidePs);

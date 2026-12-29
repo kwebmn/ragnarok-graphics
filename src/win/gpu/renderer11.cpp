@@ -185,6 +185,7 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"snow_light_down_ps", ps, text}, true},  // 3.0.28-beta.1: the picture's light for the snow
         {{"snow_light_wide_ps", ps, text}, true}, {{"snow_light_ps", ps, text}, true},
         {{"plain_ps", ps, text}, true},  // 3.0.28-beta.32: a copy of one tap
+        {{"anime_flat_ps", ps, text}, true}, {{"anime_ps", ps, text}, true},  // 3.0.29-beta.4
     };
 }
 
@@ -419,6 +420,9 @@ Renderer11::~Renderer11() {
     drop(gradePs_);
     drop(worldGradePs_);  // 3.0.5-beta.4
     drop(plainPs_);  // 3.0.28-beta.32
+    drop(animeFlatPs_);  // 3.0.29-beta.4
+    drop(animePs_);
+    for (Target& t : anime_) dropTarget(t);
     drop(torchLightPs_);
     drop(nightPs_);
     drop(lightDataSrv_);
@@ -776,6 +780,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, const std::string&
     if (wants[77].code.empty() || !vsOf(wants[77], holidayVs_)) holidayVs_ = nullptr;  // 3.0.25-beta.6
     if (wants[78].code.empty() || !psOf(wants[78], holidayPs_)) holidayPs_ = nullptr;
     if (wants[82].code.empty() || !psOf(wants[82], plainPs_)) plainPs_ = nullptr;  // 3.0.28-beta.32
+    if (wants[83].code.empty() || !psOf(wants[83], animeFlatPs_)) animeFlatPs_ = nullptr;  // 3.0.29-beta.4
+    if (wants[84].code.empty() || !psOf(wants[84], animePs_)) animePs_ = nullptr;
     for (int k = 0; k < 3; ++k)  // 3.0.28-beta.1
         if (wants[79 + k].code.empty() || !psOf(wants[79 + k], snowLightPs_[k])) snowLightPs_[k] = nullptr;
     if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
@@ -1658,6 +1664,10 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (passes && !grass3dDone_ && grass3dWanted()) {  // 3.0.19-beta.37: the 3D view's, under the characters too
         flushBatch();
         applyGrass3d();
+    }
+    if (passes && !animeDone_ && animeWanted()) {  // 3.0.29-beta.4: all of that as if drawn
+        flushBatch();
+        applyAnime();
     }
     if (passes && !shadowsDone_ && shadowsWanted()) {
         flushBatch();  // 0.90
@@ -3028,6 +3038,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     gradeLater_ = false;  // 3.0.5-beta.4
     groundDrawn_ = shadowsDone_ = false;  // 0.60.1
     aoDone_ = false;  // 2.5.1
+    animeDone_ = false;  // 3.0.29-beta.4
     fireSparks_.clear();
     lightDone_ = nightDone_ = dayKept_ = dayWanted_ = false;  // 0.61, 0.63, 2.7.47, 3.0.5-beta.20
     mistDone_ = weatherDone_ = false;  // 2.5
@@ -4868,6 +4879,41 @@ void Renderer11::applyBloom() {
     worldPass(bloomApplyPs_, c, 2, 0, nullptr, bloom ? bloom_[0].srv : nullptr);
 }
 
+// 3.0.29-beta.4: the world as if drawn, as Direct3D 12's applyAnime (ao.cpp)
+void Renderer11::applyAnime() {
+    EffectSpan span(*this, kTimeAnime11);
+    animeDone_ = true;
+    if (!target_.texture || !depthViews()) return;
+    const int w = target_.width, h = target_.height;
+    for (Target& t : anime_)
+        if (t.width != w || t.height != h) {
+            dropTarget(t);
+            if (!makeTarget(t, w, h)) {
+                LOG_ERROR("the drawn world: no video memory at %dx%d (Direct3D 11): it stays off", w, h);
+                animePs_ = nullptr;  // not tried again (the object stays until the end)
+                return;
+            }
+        }
+    if (!copyScene()) return;
+    Constants c{};
+    const camera::Projection proj = camera::projectionFor(gameWidth_, gameHeight_);
+    const float pv[6] = {proj.f0, proj.f1, proj.cx, proj.cy, proj.nearZ, proj.farZ};
+    std::copy(pv, pv + 6, c.projection);
+    c.scale = float(scale_);
+    c.uiPixels[0] = float(w);
+    c.uiPixels[1] = float(h);
+    c.sharpen = float(std::clamp(effects_.animeLines, 0, 100)) / 100.0f;
+    c.twin[0] = std::clamp(float(h) / 1264.0f, 0.5f, 2.5f);
+    const float reach[2] = {3.0f, 5.5f};
+    for (int i = 0; i < 2; ++i) {
+        c.footprint = std::max(reach[i] * c.twin[0], 1.5f);
+        maskPass(animeFlatPs_, anime_[i], c, i ? anime_[0].srv : scene_.srv, nullptr);
+    }
+    if (!animeLogged_) LOG_INFO("the drawn world: %dx%d (Direct3D 11)", w, h);
+    animeLogged_ = true;
+    worldPass(animePs_, c, 0, 0, depthSrv_, anime_[1].srv, anime_[0].srv);
+}
+
 // 2.5.1: the soft shadows (ao_ps, ao_blur_ps, ao_apply_ps) as Direct3D 12's ao.cpp draws them - a mask at a half
 // (a quarter of a big picture) of the size from the depth, blurred across and down, multiplied into the picture.
 void Renderer11::applyAo() {
@@ -5659,7 +5705,8 @@ void Renderer11::timeFrame() {
                                                              "mist", "weather", "ao", "bloom",
                                                              "steps", "heat", "shafts",
                                                              "glow", "water", "floor", "grass", "world",
-                                                             "interface", "water_more", "ground_life"};
+                                                             "interface", "water_more", "ground_life",
+                                                             "anime"};
         recent_.gpuMs = recentMs_ / recentFrames_;
         recent_.presentMs = recentPresentMs_ / recentFrames_;  // 3.0.19-beta.8 (core/present_watch)
         recentPresentMs_ = 0.0;
