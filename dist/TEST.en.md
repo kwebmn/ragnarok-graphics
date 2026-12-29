@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.50 — what's new · 2026-12-29
+
+- The first moment in a new town: characters and monsters are enlarged by the graphics card instead of the processor, and the windows' pictures are no longer worked out again on every map.
+
 # uaRO Graphics 3.0.28-beta.49 — what's new · 2026-12-29
 
 - The first seconds in a new town: the sharp textures are unpacked with fewer processor cores at once while the map is on the screen, so that the game and the picture keep their own.
