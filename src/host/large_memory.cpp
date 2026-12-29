@@ -4,19 +4,59 @@
 // block of this program's is its own piece of the address space, given back by a thread of its own two megabytes at a
 // time with a rest after each: whoever waits comes in between (pieces with no rest between them let no one in - the
 // lock is taken again before the one who waits has woken).
+// 3.0.28-beta.54: that was half of it. beta.53's profile caught the thread standing in free() and malloc() themselves:
+// Windows' heap joins the free pieces side by side and gives them back at once, the heap locked - tens of megabytes of
+// a read's small blocks by whoever freed the last of them, the renderer's thread among them (12-20 ms), or the
+// maps' thread while the renderer's waited for a block. So the smaller ones come from a heap of the program's own that
+// keeps what is freed for the next map's read; what the libraries ask of malloc lies where it lay.
 #include <windows.h>
 
 #include <atomic>
 #include <cstdint>
-#include <cstdlib>
 #include <new>
 
 namespace {
 
-constexpr size_t kLarge = size_t(1) << 20, kPiece = size_t(2) << 20;
+#ifndef HEAP_GROWABLE
+#define HEAP_GROWABLE 0x00000002
+#endif
+
+constexpr size_t kLarge = (size_t(1) << 20) - 0x10000, kPiece = size_t(2) << 20;
 constexpr size_t kBehind = size_t(512) << 20;  // more than this waiting: no rests, the memory first
 constexpr size_t kHead = 64;            // before the block; what comes after is a cache line's start
 constexpr uintptr_t kRegion = 0x10000;  // VirtualAlloc's pieces start at its multiples
+
+// ntdll's RTL_HEAP_PARAMETERS (the DDK's ntifs.h); 0: as Windows has it
+struct HeapWishes {
+    ULONG length = sizeof(HeapWishes);
+    SIZE_T segmentReserve = size_t(16) << 20, segmentCommit = 0;
+    SIZE_T giveBackBlock = size_t(1) << 40, giveBackTotal = size_t(1) << 40;  // free bytes from which it gives back
+    SIZE_T mostAtOnce = 0, ownFrom = 0, firstCommit = 0, firstReserve = 0;
+    void* commit = nullptr;
+    SIZE_T reserved[2] = {};
+};
+std::atomic<HANDLE> g_heap{nullptr};
+
+// Made at the first block asked for, before any other of the program's statics may be (and by no C++ static: its lock)
+HANDLE heap() {
+    if (HANDLE made = g_heap.load(std::memory_order_acquire)) return made;
+    using CreateFn = void*(NTAPI*)(ULONG, void*, SIZE_T, SIZE_T, void*, HeapWishes*);
+    const auto create = reinterpret_cast<CreateFn>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlCreateHeap")));
+    HeapWishes wishes;
+    HANDLE mine = create ? create(HEAP_GROWABLE, nullptr, 0, 0, nullptr, &wishes) : nullptr;
+    const bool own = mine != nullptr;
+    if (own) {
+        ULONG lowFragmentation = 2;
+        HeapSetInformation(mine, HeapCompatibilityInformation, &lowFragmentation, sizeof lowFragmentation);
+    } else {
+        mine = GetProcessHeap();
+    }
+    HANDLE before = nullptr;
+    if (g_heap.compare_exchange_strong(before, mine)) return mine;
+    if (own) HeapDestroy(mine);  // two threads at once: the other's
+    return before;
+}
 
 struct Head {
     uint64_t magic, self;
@@ -33,7 +73,7 @@ void* large(size_t bytes) {
     return static_cast<char*>(base) + kHead;
 }
 
-// Where p's large block begins; null for one of malloc's: at that place of its page the head's room is in the same
+// Where p's large block begins; null for one of the heap's: at that place of its page the head's room is in the same
 // page, so it may be read whatever it holds
 Head* headOf(void* p) {
     if ((reinterpret_cast<uintptr_t>(p) & (kRegion - 1)) != kHead) return nullptr;
@@ -109,7 +149,7 @@ void letGo(Head* h) {
 // The rest of them (arrays, sized, nothrow) come to these two; the aligned ones stay the library's own
 void* operator new(size_t bytes) {
     for (;;) {
-        void* p = bytes >= kLarge ? large(bytes) : std::malloc(bytes ? bytes : 1);
+        void* p = bytes >= kLarge ? large(bytes) : HeapAlloc(heap(), 0, bytes ? bytes : 1);
         if (p) return p;
         const std::new_handler more = std::get_new_handler();
         if (!more) throw std::bad_alloc();
@@ -122,6 +162,6 @@ void operator delete(void* p) noexcept {
     if (Head* h = headOf(p))
         letGo(h);
     else
-        std::free(p);
+        HeapFree(heap(), 0, p);
 }
 void operator delete(void* p, size_t) noexcept { operator delete(p); }
