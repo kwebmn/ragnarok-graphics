@@ -409,3 +409,26 @@ TEST(twin_picture_paint_is_the_same_to_the_bit_as_one_texel_at_a_time) {
             }
     CHECK_EQ(differ, 0);
 }
+
+// 3.0.28-beta.50: a window's picture kept at the sizes it was painted in - the same pixels as worked out anew, by both
+// ways of putting it there; no more sizes kept than kFittedMost
+TEST(twin_a_picture_kept_at_its_size_paints_as_one_worked_out_anew) {
+    const std::vector<uint32_t> dib(40 * 40, 0xFF336699u);
+    uint32_t seed = 9;
+    std::vector<uint32_t> art(48 * 36);
+    for (uint32_t& p : art) {
+        seed = seed * 1664525u + 1013904223u;
+        p = seed % 5 ? seed ^ (seed << 11) : 0u;
+    }
+    std::vector<TwinPicture::Fitted> made;
+    for (const bool over : {true, false})
+        for (int at = 0; at < 9; ++at) {
+            TwinPicture anew(dib.data(), 40, 40, 1.75), kept(dib.data(), 40, 40, 1.75);
+            const Rect r{at, at * 2, at + 12 + at / 7, at * 2 + 9};
+            anew.paint(r, art.data(), 48, 36, over);
+            kept.paint(r, art.data(), 48, 36, over, &made);
+            CHECK(anew.twin() == kept.twin());
+            CHECK(anew.takeChanged() == kept.takeChanged());
+        }
+    CHECK(made.size() > 1 && made.size() <= TwinPicture::kFittedMost);
+}

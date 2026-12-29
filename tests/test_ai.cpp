@@ -193,6 +193,39 @@ TEST(ai_the_plain_levels_are_the_enlarged_copys_halves) {
     CHECK(seen > 50000);
 }
 
+// 3.0.28-beta.50: the frame's plain copy made by the card - its steps (ai_plain's, texel by texel) and places give what
+// PlainLevels does, every texel of every level
+TEST(ai_the_cards_plain_copy_of_a_frame_is_the_processors) {
+    uint32_t seed = 5;
+    const auto next = [&seed] { return seed = seed * 1664525u + 1013904223u; };
+    for (const auto& size : {std::pair<int, int>{64, 64}, {33, 47}, {1, 9}, {7, 1}, {60, 100}, {1, 1}})
+        for (const int scale : {2, 4}) {
+            const int w = size.first, h = size.second, levels = scale == 4 ? 4 : 3;
+            std::vector<uint32_t> a(size_t(w) * size_t(h));
+            for (uint32_t& p : a) p = next() % 3 ? next() ^ (next() << 13) : 0u;
+            const PlainPlan plan = plainPlan(w, h, scale, levels, 700, 256, 512);
+            CHECK_EQ(plan.levels.size(), size_t(levels));
+            std::vector<uint32_t> buffer(plan.end / 4, 0x12345678u);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x) plainTexel(a.data(), w, h, scale, plan, x, y, buffer.data());
+            PlainLevels plain(a.data(), w, w, h, scale, levels);
+            size_t end = 700;
+            for (int l = 0; l < levels; ++l) {
+                const PlainPlan::Level& v = plan.levels[size_t(l)];
+                CHECK_EQ(v.width, plain.width(l));
+                CHECK_EQ(v.height, plain.height(l));
+                CHECK(v.at >= end && v.at % 512 == 0 && v.pitch % 256 == 0 && v.pitch >= v.width * 4);
+                end = v.at + size_t(v.pitch) * size_t(v.height);
+                size_t wrong = 0;
+                for (int y = 0; y < v.height; ++y)
+                    for (int x = 0; x < v.width; ++x)
+                        wrong += plain.row(l, y)[x] != buffer[(v.at + size_t(y) * size_t(v.pitch)) / 4 + size_t(x)];
+                CHECK_EQ(wrong, size_t(0));
+            }
+            CHECK(plan.end >= end);
+        }
+}
+
 TEST(ai_keyed_texels_take_their_neighbours_colour_and_alpha_grows_smooth) {
     // A 4x4 texture: magenta keyed away (alpha 0) in its left column, the rest a flat green.
     std::vector<uint32_t> t(16, 0xFF20C040u);

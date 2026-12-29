@@ -43,6 +43,7 @@ constexpr int kTrimSide = 512;  // past this a picture's network buffers are fre
 // 3.0.27-beta.74: the pictures' one buffer (work_) - a texture of 1024x1024 with its levels is 5.6 MB; past the most
 // a picture has its own
 constexpr UINT64 kWorkLeast = 1ull << 20, kWorkMost = 16ull << 20;
+constexpr int kPlainLeast = 24 * 24;  // 3.0.28-beta.50: a smaller piece by the processor, no pass for it
 // 0.48: the pictures made go into the texture pack at once; its index and directory after this much or 30 seconds.
 constexpr size_t kBatchBytes = size_t(32) << 20;
 
@@ -133,6 +134,7 @@ AiTextures::~AiTextures() {
     releaseCom(shuffle_);
     releaseCom(mip_);
     releaseCom(bc7_);
+    releaseCom(plain_);
     releaseCom(alpha_);
     releaseCom(place_);
     releaseCom(root_);
@@ -797,6 +799,7 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
                                     : entry == "ai_shuffle" ? shuffle_
                                     : entry == "ai_mip"     ? mip_
                                     : entry == "ai_bc7"     ? bc7_
+                                    : entry == "ai_plain"   ? plain_
                                     : entry == "ai_alpha"   ? alpha_
                                                             : place_;
         if (!pso(entry, out)) return false;
@@ -1329,6 +1332,7 @@ void AiTextures::noteCells(uint32_t id, Texture& t, const UploadCmd& u, const ui
         cellWritten(id, t, at, net, c, pixelsOf(c), u.rect.width(), cells[i].source, true,
                     cells[i].own && pixels ? pixels + (cells[i].own - 1) : nullptr);  // 2.5.23
     }
+    plainsMade(t);
 }
 
 void AiTextures::cellWritten(uint32_t id, Texture& t, Atlas& a, int net, const Rect& c, const uint32_t* argb,
@@ -1458,8 +1462,90 @@ bool AiTextures::makeAtlas(uint32_t id, Texture& t) {
 
 void AiTextures::standIn(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch) {
     // The game's own look until the network's picture comes; 3.0.27-beta.78 (F183): written row by row, no level kept.
+    if (plainByCard(t, a, r, argb, pitch)) return;
     ai::PlainLevels plain(argb, pitch, r.width(), r.height(), scale_, a.levels);
     for (int i = 0; i < a.levels; ++i) writeLevel(t, i, (r.left * scale_) >> i, (r.top * scale_) >> i, plain);
+}
+
+bool AiTextures::plainByCard(Texture& t, const Atlas& a, const Rect& r, const uint32_t* argb, int pitch) {
+    const int w = r.width(), h = r.height();
+    if (!plain_ || a.levels > 4 || w * h < kPlainLeast) return false;
+    const auto planFrom = [&](size_t from) {
+        return ai::plainPlan(w, h, scale_, a.levels, from, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT,
+                             D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    };
+    PlainCell c;
+    c.plan = planFrom(plainsEnd_);
+    if (c.plan.end > kWorkMost) {
+        plainsMade(t);
+        c.plan = planFrom(0);
+        if (c.plan.end > kWorkMost) return false;
+    }
+    const Upload up = m_.allocUpload(UINT64(w) * UINT64(h) * 4, 256);
+    if (!up.cpu) return false;
+    for (int y = 0; y < h; ++y)
+        std::memcpy(up.cpu + size_t(y) * size_t(w) * 4, argb + size_t(y) * size_t(pitch), size_t(w) * 4);
+    c.at = r;
+    c.texels = up.gpu;
+    plainsEnd_ = c.plan.end;
+    plains_.push_back(std::move(c));
+    return true;
+}
+
+void AiTextures::plainsMade(Texture& t) {
+    if (plains_.empty()) return;
+    std::vector<PlainCell> cells;
+    cells.swap(plains_);
+    const size_t bytes = plainsEnd_;
+    plainsEnd_ = 0;
+    if (!t.ai || !ensureWork(bytes)) return;  // no memory: the cells keep what they had until their pictures come
+    m_.transition(work_, workState_, D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+    m_.flushDraws();
+    computeBound_ = false;  // the game's draws may have been between
+    bindCompute();
+    m_.list->SetPipelineState(plain_);
+    for (UINT u : {kAiU0, kAiU1, kAiU2})
+        m_.list->SetComputeRootUnorderedAccessView(u, work_->GetGPUVirtualAddress());
+    for (const PlainCell& c : cells) {
+        AiConstants k;
+        k.v[0] = uint32_t(c.at.width());
+        k.v[1] = uint32_t(c.at.height());
+        k.v[2] = uint32_t(scale_);
+        k.v[3] = uint32_t(c.plan.levels.size());
+        for (size_t l = 0; l < c.plan.levels.size(); ++l) {
+            k.v[4 + l] = uint32_t(c.plan.levels[l].at / 4);
+            k.v[8 + l] = uint32_t(c.plan.levels[l].pitch / 4);
+        }
+        k.v[12] = uint32_t(c.plan.levels.back().width);
+        k.v[13] = uint32_t(c.plan.levels.back().height);
+        m_.list->SetComputeRoot32BitConstants(kAiConstants, 16, k.v, 0);
+        m_.list->SetComputeRootShaderResourceView(kAiWeights, c.texels);
+        m_.list->Dispatch(k.v[0] / 8 + (k.v[0] % 8 != 0), k.v[1] / 8 + (k.v[1] % 8 != 0), 1);
+    }
+    m_.transition(work_, workState_, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    m_.transition(t.ai, t.aiState, D3D12_RESOURCE_STATE_COPY_DEST);
+    for (const PlainCell& c : cells)
+        for (size_t l = 0; l < c.plan.levels.size(); ++l) {
+            const ai::PlainPlan::Level& v = c.plan.levels[l];
+            const int x = (c.at.left * scale_) >> l, y = (c.at.top * scale_) >> l;
+            const int dw = std::max(1, (t.width * scale_) >> l), dh = std::max(1, (t.height * scale_) >> l);
+            if (x >= dw || y >= dh) continue;
+            D3D12_TEXTURE_COPY_LOCATION src{}, dst{};
+            src.pResource = work_;
+            src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+            src.PlacedFootprint.Offset = v.at;
+            src.PlacedFootprint.Footprint.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+            src.PlacedFootprint.Footprint.Width = UINT(v.width);
+            src.PlacedFootprint.Footprint.Height = UINT(v.height);
+            src.PlacedFootprint.Footprint.Depth = 1;
+            src.PlacedFootprint.Footprint.RowPitch = UINT(v.pitch);
+            dst.pResource = t.ai;
+            dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+            dst.SubresourceIndex = UINT(l);
+            const D3D12_BOX box{0, 0, 0, UINT(std::min(v.width, dw - x)), UINT(std::min(v.height, dh - y)), 1};
+            m_.list->CopyTextureRegion(&dst, UINT(x), UINT(y), 0, &src, &box);
+        }
+    plainsCard_ += cells.size();
 }
 
 void AiTextures::writeLevel(Texture& t, int level, int x, int y, ai::PlainLevels& plain) {
@@ -2282,9 +2368,9 @@ void AiTextures::logNow(bool final) {
                  blackKeyed_);
     if (cellsWritten_)
         LOG_INFO("AI textures: sprite frames - %u written by the game into %u caches, %u from the pack, %u made by the "
-                 "network, %u waiting",
+                 "network, %u waiting; %zu copies as the game has them made by the card",
                  cellsWritten_, static_cast<unsigned>(atlases_.size()), cellsPack_, cellsNetwork_,
-                 static_cast<unsigned>(cells_.size()));
+                 static_cast<unsigned>(cells_.size()), plainsCard_);
     std::string times;  // 3.0.2-beta.7: in place of the frames' "read in N ms on average"
     for (int k = 0; k < 4; ++k)
         if (loadTimes_[k].count())

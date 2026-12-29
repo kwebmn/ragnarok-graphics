@@ -239,6 +239,48 @@ void ai_mip(uint3 id : SV_DispatchThreadID) {
     U1.Store((MIP_DST_AT + id.y * MIP_DST_PITCH + id.x) * 4, (a << 24) | (m.x << 16) | (m.y << 8) | m.z);
 }
 
+// 3.0.28-beta.50: a sprite's frame as the game has it, every level of its place in the enlarged cache at once - made by
+// the processor before, tens of megabytes of a map's first picture. One thread a texel of the frame (t0, PLAIN_W a
+// row), all it becomes: PLAIN_SCALE x PLAIN_SCALE of it, half as many a level on (its alpha cut there), past its own
+// size the average of four. The steps are ai::plainTexel's, held to the processor's by the tests.
+#define PLAIN_W c0.x
+#define PLAIN_H c0.y
+#define PLAIN_SCALE c0.z
+#define PLAIN_LEVELS c0.w
+#define PLAIN_AT c1       // each level's start, in texels
+#define PLAIN_PITCH c2    // ... and row
+#define PLAIN_LAST_W c3.x  // the last level's size
+#define PLAIN_LAST_H c3.y
+
+uint plainCut(uint c) { return (c & 0x00FFFFFFu) | ((c >> 31) != 0u ? 0xFF000000u : 0u); }
+
+[numthreads(8, 8, 1)]
+void ai_plain(uint3 id : SV_DispatchThreadID) {
+    if (id.x >= PLAIN_W || id.y >= PLAIN_H) return;
+    const uint c = W.Load((id.y * PLAIN_W + id.x) * 4);
+    uint l = 0;
+    [loop] for (; l < PLAIN_LEVELS && (PLAIN_SCALE >> l) != 0u; ++l) {
+        const uint f = PLAIN_SCALE >> l, v = l != 0u ? plainCut(c) : c;
+        const uint at = PLAIN_AT[l], pitch = PLAIN_PITCH[l];
+        [loop] for (uint dy = 0; dy < f; ++dy)
+            [loop] for (uint dx = 0; dx < f; ++dx)
+                U1.Store((at + (id.y * f + dy) * pitch + id.x * f + dx) * 4, v);
+    }
+    const uint2 p = id.xy >> 1;
+    if (l >= PLAIN_LEVELS || ((id.x | id.y) & 1u) != 0u || p.x >= PLAIN_LAST_W || p.y >= PLAIN_LAST_H) return;
+    uint4 s = 0;
+    uint n = 0;
+    [unroll] for (uint qy = 0; qy < 2; ++qy)
+        [unroll] for (uint qx = 0; qx < 2; ++qx)
+            if (id.x + qx < PLAIN_W && id.y + qy < PLAIN_H) {
+                s += unpack(plainCut(W.Load(((id.y + qy) * PLAIN_W + id.x + qx) * 4)));
+                ++n;
+            }
+    const uint4 m = (s + n / 2) / max(n, 1u);
+    U1.Store((PLAIN_AT[l] + p.y * PLAIN_PITCH[l] + p.x) * 4,
+             (m.w >= 128u ? 0xFF000000u : 0u) | (m.x << 16) | (m.y << 8) | m.z);
+}
+
 // 3.0.28-beta.7 ([ai] compress): one level of a picture with nothing see-through (U1) as BC7's blocks (U2), a quarter
 // of its memory - mode 6: two ends of 7 bits a channel and a low bit each (1: the alpha whole, exactly), sixteen steps
 // between them. The ends along the colours' main axis, then by the least squares of the steps chosen, twice at most.

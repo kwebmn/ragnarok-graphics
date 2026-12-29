@@ -65,7 +65,16 @@ public:
     // pixels it covers, alpha included - over what the twin has there, or (over false, 0.14.2) in its place, as the
     // game's CopyPixels without its key writes every pixel and its magenta ones become holes in the window. The copy
     // stays: absorb() takes the game's pixels.
-    void paint(Rect r, const uint32_t* argb, int w, int h, bool over = true);
+    // 3.0.28-beta.50: `made` (the picture's own, empty when its pixels change) keeps it at the sizes it was painted
+    // in - the windows of the game are made anew on every map, with the same pictures: worked out once, copied after.
+    struct Fitted {
+        int width = 0, height = 0;  // in twin pixels
+        std::vector<uint32_t> argb;
+    };
+    static constexpr size_t kFittedMost = 4;  // the same picture's sides differ by a twin pixel from place to place
+    void paint(Rect r, const uint32_t* argb, int w, int h, bool over = true, std::vector<Fitted>* made = nullptr);
+    // the picture at tw x th twin pixels, 0 where it has nothing
+    static void fit(const uint32_t* argb, int w, int h, int tw, int th, std::vector<uint32_t>& out);
     // 0.22.8: the twin pixels of the game rectangle r, row by row (none when r is not inside the picture) - what an AI
     // picture that comes back later goes over. put() writes them back at r; false, and nothing written, when there
     // are not as many as r has (another twin by now).
