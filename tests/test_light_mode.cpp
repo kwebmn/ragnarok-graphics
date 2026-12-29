@@ -32,6 +32,7 @@ TEST(light_super_light_strips_down_to_the_game) {
     CHECK(o.superLight && !o.battery);
     CHECK_EQ(o.effectsLevel, 0);
     CHECK(o.aiHidden && o.noSharpen && o.noAnisotropy && o.noSupersampling);
+    CHECK(o.noUpscaler);  // 3.0.28-beta.32: DLSS drew on, most of what was left of the frame
     CHECK_EQ(o.worldScaleMax, 50);
     CHECK_EQ(o.renderScaleMax, 100);
     // 2.5.22: the world made larger plainly - its own sharpening was the frame's dearest pass (45 taps a pixel)

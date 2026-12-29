@@ -214,6 +214,7 @@ struct Texture {
     int levels = 1;
     UINT srv = 0;  // index in the CPU SRV heap
     bool leafy = false;  // 0.64: leaves (core/foliage.hpp): swayed in the world
+    bool transparent = false;  // 3.0.28-beta.32: a texel of its level 0 not opaque (light::flatLevel)
     uint8_t holes = 0;   // 3.0.20-beta.61: its see-through share, percent (foliage::holesPercent) - the models' dump's
     D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
     // AI textures (ai_textures.hpp): the network's version, drawn in the world instead while it is shown.
@@ -1274,7 +1275,10 @@ struct Renderer::Impl {
     bool createPipelines(std::string& error);
     ID3D12PipelineState* presentPipelineFor(UINT n);  // made the first time a target of n samples needs it
     // aniso: the anisotropy of the pair's samplers, 0 for interface draws and copies (stage 4).
-    D3D12_GPU_DESCRIPTOR_HANDLE samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso, float bias = 0.0f);
+    // 3.0.28-beta.32: flat - the first one reads from that mip level down (super-light: light::flatLevel); 0 - all
+    D3D12_GPU_DESCRIPTOR_HANDLE samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso, float bias = 0.0f,
+                                             int flat = 0);
+    uint8_t lightFlags = 0;  // 3.0.28-beta.32: the light modes' (light::Flag)
     // 2.2.4: the mip bias of the world's textures now - under DLSS lower, for the picture's pixels (upscaleMipBias)
     float worldMipBias() const { return upscale ? upscaleMipBias(worldScale, scale) : 0.0f; }
     D3D12_GPU_DESCRIPTOR_HANDLE textureTable(UINT srv0, UINT srv1);
@@ -1282,7 +1286,7 @@ struct Renderer::Impl {
     // 2.5: fromDraw - the game's draw itself: the draws gathered so far stay gathered (any other caller records a
     // pass: they go first)
     bool makeRoom(const StageSetup& s0, const StageSetup& s1, int aniso, UINT descriptors = 2, float bias = 0.0f,
-                  bool fromDraw = false);
+                  bool fromDraw = false, int flat = 0);
     // 0.19, kRootScene; 3.0.20-beta.11: t6 - the game's still models' faces for model_vs (t2 when none)
     D3D12_GPU_DESCRIPTOR_HANDLE sceneTable(UINT t2, UINT t3, UINT t4, UINT t5 = kNoSrv, UINT t6 = kNoSrv);
     // 3.0.5-beta.3: `keyOut` - the pipeline's key (the state's own draw shader is chosen by it, variantPipeline)

@@ -1329,6 +1329,12 @@ void Renderer::Impl::upload(const UploadCmd& u, const uint32_t* px, const Sprite
     Texture& t = it->second;
     const bool whole = u.level == 0 && u.rect.left == 0 && u.rect.top == 0 && u.rect.right == t.width &&
                        u.rect.bottom == t.height;
+    if (u.level == 0) {  // 3.0.28-beta.32: super-light's flat textures keep the shape of one with transparent texels
+        const size_t n = size_t(u.rect.width()) * size_t(u.rect.height());
+        uint32_t all = 0xFFFFFFFFu;  // every texel ANDed: its alpha 255 only if each one's is (no branch a texel)
+        for (size_t i = 0; i < n; ++i) all &= px[i];
+        t.transparent = (all >> 24) != 0xFF || (!whole && t.transparent);
+    }
     const bool spriteCache = u.slotCount > 0 || !t.spriteCells.empty();
     // 3.0.18-beta.178: not the driver's own (a number's sharp copy): no fire, light or leaves - as the game's cell.
     // 3.0.20-beta.20: a whole texture of the game's (not a sprite cache) - its looks and the AI pack's work after its
@@ -2888,7 +2894,8 @@ void Renderer::profileCut(const std::string& tag, bool byCuts) {  // 3.0.5-beta.
 
 void Renderer::setLight(uint8_t flags) {
     if (d3d11_) return d3d11_->setLight(flags);
-    if (remote_) return remote_->setLight(flags);  // Direct3D 11's own thread; Direct3D 12 leaves them
+    if (remote_) return remote_->setLight(flags);  // Direct3D 11's own thread
+    if (!remix_) impl_->lightFlags = flags;        // 3.0.28-beta.32
 }
 
 void Renderer::setWorldScale(double share) {

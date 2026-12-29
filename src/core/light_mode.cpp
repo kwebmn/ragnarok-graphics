@@ -32,6 +32,7 @@ Overrides overridesOf(const Config& c, bool onBattery, Role role) {
         o.worldScaleMax = 50;
         o.renderScaleMax = 100;
         o.noSharpen = o.noAnisotropy = o.noSupersampling = true;
+        o.noUpscaler = true;  // 3.0.28-beta.32
         o.noNearMaps = !c.nearMapsLight;
         o.flags = kFlatWorld | kWorld16 | kPointMips | kPlainUpscale;
     }
