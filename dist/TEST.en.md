@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.48 — what's new · 2026-12-29
+
+- The log can now tell which part of the computer was busy during a long frame (only with the developer's profiling on). Nothing changes in the game.
+
 # uaRO Graphics 3.0.28-beta.47 — what's new · 2026-12-29
 
 - Six seconds or so after entering a town the picture no longer makes one little jump: with Reflex on the game now goes back to following the monitor gradually instead of standing for three frames at once.
