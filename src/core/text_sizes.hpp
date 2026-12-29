@@ -6,10 +6,10 @@
 
 namespace uagfx {
 
-// 3.0.28-beta.37: the sizes of the game's own words kept by their font and letters. The game measures the same names,
-// titles and lines with GDI on every frame (0x406C30, 0x4070C0: 4-7 % of its thread in a fight). Its fonts live in one
-// list till the game's end (0x406070 alone deletes them), so that a font's handle and the letters say the whole size.
-// The words are compared whole, never by their hash alone.
+// 3.0.28-beta.37: the sizes of the game's own words kept by their font and letters. The game measures the name under
+// the cursor with GDI on every frame (0x406C30, 0x4070C0; 2.14 ms a frame instead of 2.45 when pointing at an NPC).
+// Its fonts live in one list till the game's end (0x406070 alone deletes them), so that a font's handle and the
+// letters say the whole size. The words are compared whole, never by their hash alone.
 class TextSizes {
 public:
     struct Size {
