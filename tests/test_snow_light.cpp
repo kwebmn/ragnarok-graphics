@@ -30,7 +30,7 @@ TEST(snow_light_a_roofs_snow_ends_ragged) {
 
 // Payon's houses stand on turf: its bank (0.17-0.5 up, 0-5 over the ground) is white as its top is
 TEST(snow_light_a_turfed_bank_is_under_the_snow) {
-    for (const float up : {0.18f, 0.33f, 0.5f}) CHECK(snowlight::turfOf(0.40f, 0.42f, 0.16f, up, 3.0f) > 0.6f);
+    for (const float up : {0.18f, 0.33f, 0.5f}) CHECK(snowlight::turfOf(0.40f, 0.42f, 0.16f, up, 1.0f) > 0.6f);
     CHECK(snowlight::turfOf(0.41f, 0.29f, 0.24f, 0.3f, 3.0f) == 0.0f);  // wood
     CHECK(snowlight::turfOf(0.55f, 0.50f, 0.41f, 0.3f, 3.0f) < 0.1f);    // thatch
     CHECK(snowlight::turfOf(0.243f, 0.231f, 0.133f, 0.3f, 3.0f) > 0.6f);  // turf in the shade

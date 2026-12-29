@@ -19,7 +19,7 @@ const std::vector<Check>& all() {
           "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
           "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
         // 3.0.28-beta.29 (core/snow_light turfOf, weather's leaf)
-        {"turf_leaves_28b29", "3.0.28-beta.29", "effects.season_snow",
+        {"turf_leaves_28b30", "3.0.28-beta.30", "effects.season_snow",
          {"Snow on turfed banks, leaves shaped as leaves", "Сніг на трав'яних схилах, листя у формі листя",
           "Снег на травяных откосах, листья в форме листьев"},
          {"In Payon in the winter look at the edge of the ground the houses stand on; in another season at the leaves "

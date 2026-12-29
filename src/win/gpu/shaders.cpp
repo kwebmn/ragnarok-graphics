@@ -4958,11 +4958,14 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // 3.0.28-beta.29 (core snowlight turfOf; Payon behind its gate 29.12: the turf a house stands on white above,
         // its bank a bare green slab in the snow): a turfed bank a little over the ground - green or olive, no wood
         // nor thatch, sloping - takes the snow
-        [branch] if (sourceRect.x > 0.0 && stand.x > 0.5 && stand.x < 14.0) {
+        // 3.0.28-beta.30: by the ground as it is drawn - the cells walked on there are the turf's own top, its bank
+        // under them (.29's rule never took it)
+        float overDrawn = drawnY < 8000.0 ? drawnY - levelY : stand.x;
+        [branch] if (sourceRect.x > 0.0 && overDrawn > 0.2 && overDrawn < 14.0) {
             float turf = smoothstep(0.24, 0.38, (col.g - col.b) / max(col.g, 0.02)) *
                          smoothstep(0.90, 0.96, col.g / max(col.r, 0.02));
             snowUp = max(snowUp, 0.92 * turf * smoothstep(0.08, 0.17, abs(nw.y)) *
-                                     smoothstep(0.5, 1.5, stand.x) * (1.0 - smoothstep(8.0, 14.0, stand.x)));
+                                     smoothstep(0.2, 0.7, overDrawn) * (1.0 - smoothstep(8.0, 14.0, overDrawn)));
         }
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
                      (max(v.z, 1.0) * float(apart));

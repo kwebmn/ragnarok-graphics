@@ -26,7 +26,7 @@ float roofHoldOf(float up, float round, float ragged) {
 float turfOf(float red, float green, float blue, float up, float over) {
     const float turf = eased(0.24f, 0.38f, (green - blue) / std::max(green, 0.02f)) *
                        eased(0.90f, 0.96f, green / std::max(red, 0.02f));
-    return 0.92f * turf * eased(0.08f, 0.17f, up) * eased(0.5f, 1.5f, over) * (1.0f - eased(8.0f, 14.0f, over));
+    return 0.92f * turf * eased(0.08f, 0.17f, up) * eased(0.2f, 0.7f, over) * (1.0f - eased(8.0f, 14.0f, over));
 }
 
 }  // namespace uagfx::snowlight
