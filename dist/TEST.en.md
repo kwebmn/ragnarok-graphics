@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.28-beta.35 — what's new · 2026-12-29
+
+- The launcher left open refreshes the online count, the server's state and the news by itself, and looks for a new version once an hour and when you come back to its window. It asked only at its start before. No update is offered while the game runs.
+- The dot of a value other than the recommended one sets the recommended value on the Main, Controller and Service pages too.
+- «After the game restarts» stands only under the settings that need a restart.
+- The search leads to the safe mode on the Service page, where it is; hints no longer name pages that are gone.
+- The Service page has a switch for MCP control (for an AI helper).
+- The launcher's first screen shows all three choices of the look, the word «Interface» reads on a light picture, and the graphics card check's button is not cut.
+
 # uaRO Graphics 3.0.28-beta.34 — what's new · 2026-12-29
 
 - The guild window works the processor less while it is open: it searched all its markup for its buttons 32 times a frame, now once. The bag, the equipment, the skills, the status, the shop, the trade and the other windows built the same way do too.
