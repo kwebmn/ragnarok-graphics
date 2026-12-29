@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.29 — what's new · 2026-12-29
+
+- Winter: the grassy banks of the ground Payon's houses stand on are under the snow too - they were bare green slabs.
+- Falling leaves are shaped as leaves: pointed, with a vein, lying each its own way - they were round orange spots.
+
 # uaRO Graphics 3.0.28-beta.28 — what's new · 2026-12-29
 
 - 3D view: airships that are not in the picture are no longer worked out, and the holiday garlands and icicles out of sight are left out in whole rows. Less work for the processor, the picture as before.
