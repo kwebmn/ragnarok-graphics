@@ -3987,6 +3987,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
     }
     m.profilePresent();  // 3.0.5-beta.2: before noteGpuFrame lets its counters go every half minute
     if (!m.open) m.useSlots(m.thirdWanted && m.thirdRoom ? 3 : 2);  // 3.0.28-beta.23
+    if (m.ai) m.ai->mapShown(m.mapPictures > 0);  // 3.0.28-beta.49
     m.notePace(!options.loading && options.foreground);  // 3.0.19-beta.51: likewise
     m.noteGpuFrame();
     m.notePresentation();  // 2.5.25

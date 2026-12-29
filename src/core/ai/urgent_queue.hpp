@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -35,5 +36,10 @@ private:
     std::deque<Entry> items_;
     uint64_t next_ = 0;
 };
+
+// 3.0.28-beta.49 (the owner's PC 29.12, 12 processors - 6 cores: 2-3 s after a town came six of these at once and both
+// the game's frame and the renderer's two or three times as long): the pack's pictures unpacked at once - by all of the
+// pool's threads while a loading picture stands or no map is there, a third of them once the map is in the picture
+inline int unpackedAtOnce(int threads, bool mapShown) { return mapShown ? std::max(threads / 3, 1) : threads; }
 
 }  // namespace uagfx::ai

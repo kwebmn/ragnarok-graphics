@@ -16,7 +16,7 @@ namespace uagfx::host::framethreads {
 
 namespace {
 
-constexpr double kLongMs = 28.0;
+constexpr double kLongMs = 24.0;
 constexpr int kMostLines = 300;
 
 struct Thread {
@@ -28,14 +28,24 @@ struct Thread {
 struct Watch {
     std::map<DWORD, Thread> threads;
     HANDLE game = nullptr;
-    ULONGLONG listedAt = 0, toldAt = 0;
+    ULONGLONG toldAt = 0;
     uint64_t tsc = 0;
     LONGLONG at = 0;
     ULONG64 own = 0, gameCycles = 0, idle = 0;
     double usual = 0.0;
     int lines = 0, processors = 1;
+    // the list of threads made on one of its own: some 80 ms of the system's a time (the whole computer's gone through)
+    CRITICAL_SECTION lock;
+    std::map<DWORD, Thread> come;  // found since the last frame, under the lock
+    HANDLE stop = CreateEventA(nullptr, TRUE, FALSE, nullptr), lister = nullptr;
+    Watch() { InitializeCriticalSection(&lock); }
     ~Watch() {
-        for (auto& [id, t] : threads) CloseHandle(t.handle);
+        if (stop) SetEvent(stop);
+        if (lister) WaitForSingleObject(lister, INFINITE), CloseHandle(lister);
+        if (stop) CloseHandle(stop);
+        for (auto* those : {&threads, &come})
+            for (auto& [id, t] : *those) CloseHandle(t.handle);
+        DeleteCriticalSection(&lock);
     }
 };
 std::unique_ptr<Watch> g_watch;
@@ -61,22 +71,30 @@ std::string beganAt(HANDLE thread) {
     return out;
 }
 
-void list(Watch& w) {
-    const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-    if (s == INVALID_HANDLE_VALUE) return;
-    THREADENTRY32 e{};
-    e.dwSize = sizeof e;
+DWORD WINAPI list(void* watch) {
+    Watch& w = *static_cast<Watch*>(watch);
     const DWORD process = GetCurrentProcessId();
-    for (BOOL more = Thread32First(s, &e); more; more = Thread32Next(s, &e)) {
-        if (e.th32OwnerProcessID != process || w.threads.count(e.th32ThreadID)) continue;
-        Thread t;
-        t.handle = OpenThread(THREAD_QUERY_INFORMATION | SYNCHRONIZE, FALSE, e.th32ThreadID);
-        if (!t.handle) continue;
-        t.who = beganAt(t.handle);
-        QueryThreadCycleTime(t.handle, &t.cycles);
-        w.threads.emplace(e.th32ThreadID, std::move(t));
-    }
-    CloseHandle(s);
+    std::map<DWORD, bool> known;
+    do {
+        const HANDLE s = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+        if (s == INVALID_HANDLE_VALUE) continue;
+        THREADENTRY32 e{};
+        e.dwSize = sizeof e;
+        for (BOOL more = Thread32First(s, &e); more; more = Thread32Next(s, &e)) {
+            if (e.th32OwnerProcessID != process || known.count(e.th32ThreadID)) continue;
+            Thread t;
+            t.handle = OpenThread(THREAD_QUERY_INFORMATION | SYNCHRONIZE, FALSE, e.th32ThreadID);
+            if (!t.handle) continue;
+            known[e.th32ThreadID] = true;
+            t.who = beganAt(t.handle);
+            QueryThreadCycleTime(t.handle, &t.cycles);
+            EnterCriticalSection(&w.lock);
+            if (!w.come.emplace(e.th32ThreadID, t).second) CloseHandle(t.handle);
+            LeaveCriticalSection(&w.lock);
+        }
+        CloseHandle(s);
+    } while (WaitForSingleObject(w.stop, 400) == WAIT_TIMEOUT);
+    return 0;
 }
 
 ULONG64 idleCycles(int processors) {
@@ -108,6 +126,7 @@ void set(bool on, HANDLE game) {
     GetSystemInfo(&si);
     g_watch->processors = std::max(int(si.dwNumberOfProcessors), 1);
     g_watch->game = game;
+    if (g_watch->stop) g_watch->lister = CreateThread(nullptr, 0, &list, g_watch.get(), 0, nullptr);
     LOG_INFO("threads: a long frame's lines of who had the processor from now on");
 }
 
@@ -156,9 +175,11 @@ void frame() {
         LOG_INFO("threads: %s %s", isLong ? "a long frame," : "an ordinary one,", threadshares::words(out).c_str());
     }
     w.usual = w.usual > 0.0 ? w.usual + (probeUs - w.usual) * 0.01 : probeUs;
-    if (ms - w.listedAt >= 700) {  // (after the frame's sums: its time falls to the next one)
-        w.listedAt = ms;
-        list(w);
+    if (TryEnterCriticalSection(&w.lock)) {
+        for (auto& [id, t] : w.come)
+            if (!w.threads.emplace(id, t).second) CloseHandle(t.handle);
+        w.come.clear();
+        LeaveCriticalSection(&w.lock);
     }
 }
 

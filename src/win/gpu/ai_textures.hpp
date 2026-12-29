@@ -66,6 +66,7 @@ public:
     // 0.14.1: drawn in the interface - a big picture (the loading screen, the login's backgrounds) gets its turn as
     // an icon of the interface (the kind Icons) and stands in for interface draws.
     void noteUiUse(uint32_t id);
+    void mapShown(bool shown);  // 3.0.28-beta.49: at each present - fewer pictures unpacked at once with a map there
     void forget(uint32_t id);                       // the game released it
     // 3.0.20-beta.20: a whole texture of the game's written anew, its noteUpload a picture or more later (the
     // renderer's workLater) - its picture of the old pixels let go at once; whether a texture is a sprite cache's
@@ -475,6 +476,8 @@ private:
     CONDITION_VARIABLE decodeReady_{};
     bool decodeLockMade_ = false;
     bool decodeStop_ = false;
+    int decoding_ = 0, decodeMost_ = 64;  // 3.0.28-beta.49: at work now, at once at most - under decodeLock_
+    bool mapShown_ = false;
     std::vector<HANDLE> decoders_;  // made before the I/O thread, never changed after
     static DWORD WINAPI decodeMain(void* self);
     void decodeLoop();
