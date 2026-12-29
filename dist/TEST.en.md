@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.40 — what's new · 2026-12-29
+
+- Two more short jerks are gone, both from our half-minute summary in the log. Once in a game, about 30 seconds after its start, a frame took 43 ms more, and every 30 seconds one took 8-9 ms more. That work now runs apart from the game.
+
 # uaRO Graphics 3.0.28-beta.39 — what's new · 2026-12-29
 
 - The jerks at a skill's first cast are gone. Every beta wrote the first frames of each new effect into uaro-effects.txt in the middle of the fight: four to six frames of 40-57 ms for each skill in a game. That record is now off; the ordinary versions never had it.
