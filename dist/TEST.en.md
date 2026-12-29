@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.54 — what's new · 2026-12-29
+
+- Another cause of the short freezes after entering a town is found: the picture's program gave memory back to Windows in the middle of a frame. It no longer does; we are measuring whether the freezes are gone.
+
 # uaRO Graphics 3.0.28-beta.53 — what's new · 2026-12-29
 
 - For our own checks: with the profile on, the log tells where the picture's drawing stood and what the program did meanwhile. Nothing changes in the game.
