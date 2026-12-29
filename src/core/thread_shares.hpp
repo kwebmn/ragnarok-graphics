@@ -1,0 +1,31 @@
+#pragma once
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// 3.0.28-beta.48 (the owner's «проверь» 29.12: 2-3 s after a town comes both programs take two or three times as long
+// over a frame): with [debug] profile, who had the processor in a long frame of the renderer's
+namespace uagfx::threadshares {
+
+struct Share {
+    std::string who;  // where the thread began: "uaro-render64.exe+0x1a2b"
+    double cores = 0.0;
+};
+
+struct Frame {
+    double ms = 0.0;
+    int processors = 0;
+    double busy = -1.0;  // of the processors, by all of the computer's programs; below 0 unknown
+    double game = -1.0, own = 0.0;
+    double probeUs = 0.0, probeUsual = 0.0;  // a fixed piece of work of the renderer's thread: now, as a rule
+    std::vector<Share> threads;              // this program's, in any order
+};
+
+// The threads that began at one place added up, the busiest `most` of them, none under 0.05 of a processor
+std::vector<Share> busiest(std::vector<Share> threads, size_t most);
+
+// "37.6 ms - 7.1 of 12 processors busy, the game 1.9 of them, this program 3.4: uaro-render64.exe+0x12 1.8, +0x34 1.0;
+// a fixed piece of work 41 us (22 usual)"
+std::string words(const Frame& f, size_t most = 6);
+
+}  // namespace uagfx::threadshares
