@@ -8,8 +8,9 @@ namespace uagfx::light {
 // 2.5.20: the light modes - over what the file asks while they last, given back when they end, in a running game:
 // - super-light ([quality] super_light) for the weakest graphics cards: no effect and no AI picture, the world at half
 //   the picture's size (Direct3D 11; 3.0.27-beta.72: with Direct3D 12 the ground and the houses, the characters at the
-//   picture's own - core/small_world), no anisotropy, sharpening, MSAA, TAA or supersampling, and Direct3D 11's own -
-//   the world's textures as their colour alone, a 16-bit world target and depth, mip levels without blending
+//   picture's own - core/small_world), no anisotropy, sharpening, MSAA, TAA, supersampling or (3.0.28-beta.32) DLSS,
+//   the world's textures as their colour alone, mip levels without blending (Direct3D 12 since 3.0.28-beta.32), and
+//   Direct3D 11's own - a 16-bit world target and depth
 //   (docs/research/super-light.md);
 // - the battery's ([frames] battery_saver) while a laptop runs on its battery: battery_fps frames at most, the effects
 //   at most the weak set's, the world at 75 % at most (Direct3D 11), the frame pacer sleeping through, 5 frames when
@@ -17,7 +18,8 @@ namespace uagfx::light {
 // - 3.0.3-beta.3, another game window's ([windows] others_light) while another game window is the main one (the
 //   user, several game windows: the ones not played in light): no effect, AI picture, DLSS, sharpening or
 //   supersampling, half the render scale, 10 frames a second - whole again once it is the main one.
-// Direct3D 11's own (Renderer::setLight); kPlainUpscale (2.5.22): the smaller world made larger by one bilinear tap,
+// Renderer::setLight; 3.0.28-beta.32: Direct3D 12 takes kFlatWorld and kPointMips.
+// kPlainUpscale (2.5.22): the smaller world made larger by one bilinear tap,
 // not its own sharpening (Catmull-Rom and CAS, 45 taps a pixel of the picture)
 enum Flag : uint8_t { kFlatWorld = 1, kWorld16 = 2, kPointMips = 4, kPlainUpscale = 8 };
 

@@ -828,8 +828,8 @@ void Context::updateLight() {
         LOG_INFO("windows: the main game window - the settings as the file has them");
     if (o.superLight != light_.superLight)
         LOG_INFO("super-light: %s", o.superLight ? "on - no effects, no AI pictures, the map's ground and houses at "
-                                                   "half size; Direct3D 11: the characters with them, the world's "
-                                                   "textures as their colour alone, 16-bit, no blended mip levels"
+                                                   "half size, their textures as their colour alone, no DLSS; Direct3D "
+                                                   "11: the characters at half size with them, 16-bit"
                                                  : "off - the settings as the file has them");
     if (o.battery != light_.battery) {
         if (o.battery)

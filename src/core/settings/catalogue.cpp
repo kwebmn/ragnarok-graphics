@@ -811,7 +811,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     // 3.0.28-beta.3 (core/finer): at the picture's most already, or the frames kept by lowering
     if (r.key == "quality.finer" && (shown.dlss == "dlaa" || (shown.dlss == "off" && shown.renderScale >= 200)))
         parts.push_back(tr(l, Text::WhyFinerMost));
-    if (r.key == "quality.finer" && shown.superLight) parts.push_back(tr(l, Text::WhyFinerLight));
+    if ((r.key == "quality.finer" || r.key == "quality.dlss") && shown.superLight)  // DLSS: 3.0.28-beta.32
+        parts.push_back(tr(l, Text::WhyFinerLight));
     if (r.key == "view3d.near_maps" && shown.superLight && !shown.nearMapsLight)
         parts.push_back(tr(l, Text::WhyNearMapsLight));  // 3.0.27-beta.95 (F175)
     if (r.key == "view3d.next_map_ahead") parts.push_back(tr(l, Text::WhyNextMapAhead));        // 3.0.27-beta.69

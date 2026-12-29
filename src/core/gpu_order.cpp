@@ -20,6 +20,10 @@ std::vector<size_t> adapterOrder(const std::vector<AdapterFacts>& adapters, bool
     std::vector<size_t> out;
     for (size_t i = 0; i < adapters.size(); ++i)
         if (!adapters[i].software) out.push_back(i);
+    // 3.0.28-beta.32: no card at all (a server's virtual machine) - the software one, asked for by its name alone
+    if (out.empty() && !chosen.empty())
+        for (size_t i = 0; i < adapters.size(); ++i)
+            if (sameName(adapters[i].name, chosen)) out.push_back(i);
     if (!byPreference)
         std::stable_sort(out.begin(), out.end(),
                          [&](size_t a, size_t b) { return adapters[a].vramMb > adapters[b].vramMb; });

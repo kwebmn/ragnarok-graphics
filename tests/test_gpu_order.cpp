@@ -19,6 +19,10 @@ TEST(gpu_order_takes_the_fast_card) {
     CHECK(adapterOrder(laptop, true, "NVIDIA GeForce RTX 3060 Laptop GPU") == (std::vector<size_t>{1, 0}));
     CHECK(adapterOrder(laptop, false, "a card long gone") == (std::vector<size_t>{1, 0}));
     CHECK(adapterOrder(laptop, false, "Microsoft Basic Render Driver") == (std::vector<size_t>{1, 0}));
+    // 3.0.28-beta.32: a computer with no card at all - the software one where it was asked for by its name
+    const std::vector<AdapterFacts> bare = {{"Microsoft Basic Render Driver", 0x1414, 0, true}};
+    CHECK(adapterOrder(bare, true).empty());
+    CHECK(adapterOrder(bare, true, "Microsoft Basic Render Driver") == (std::vector<size_t>{0}));
     CHECK(adaptersText(laptop) == "Intel(R) UHD Graphics (128 MB), NVIDIA GeForce RTX 3060 Laptop GPU (6144 MB), "
                                   "Microsoft Basic Render Driver (0 MB, software)");
 }

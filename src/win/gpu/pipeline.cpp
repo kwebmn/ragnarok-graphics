@@ -178,7 +178,7 @@ ShaderWant wantOf(const ShaderRow& r) { return {r.entry, r.profile, shaderSource
 // One D3D12 sampler from a D3D7 stage. D3D7 address modes and D3D12's share their numbers (WRAP 1 ... BORDER 4).
 // Stage 4: a world texture the client filters linearly is filtered anisotropically when aniso is 2-16. 2.2.4: bias
 // shifts the mip level (the world under DLSS, upscaleMipBias).
-D3D12_SAMPLER_DESC samplerFor(const StageSetup& s, int aniso, float bias) {
+D3D12_SAMPLER_DESC samplerFor(const StageSetup& s, int aniso, float bias, int flat = 0) {
     D3D12_SAMPLER_DESC d{};
     const bool linearMin = s.minFilter == d3d7::TFN_LINEAR || s.minFilter == d3d7::TFN_ANISOTROPIC;
     const bool linearMag = s.magFilter == d3d7::TFG_LINEAR || s.magFilter == d3d7::TFG_ANISOTROPIC;
@@ -205,11 +205,17 @@ D3D12_SAMPLER_DESC samplerFor(const StageSetup& s, int aniso, float bias) {
     d.MinLOD = 0.0f;
     d.MaxLOD = mips ? D3D12_FLOAT32_MAX : 0.0f;
     d.MipLODBias = bias;
+    if (flat > 0) {  // 3.0.28-beta.32: its colour alone - the levels above never read, a texture of fewer its last
+        d.MinLOD = float(flat);
+        d.MaxLOD = D3D12_FLOAT32_MAX;
+    }
     return d;
 }
 
-uint64_t samplerKey(const StageSetup& s, int aniso, float bias) {
-    const uint64_t lower = uint64_t(std::clamp(int(std::lround(-bias * 16.0f)), 0, 127));  // sixteenths, 0 to -7.9
+// A flat one (3.0.28-beta.32) has no anisotropy (31: never one) and no bias - its level in the bias's place.
+uint64_t samplerKey(const StageSetup& s, int aniso, float bias, int flat = 0) {
+    uint64_t lower = uint64_t(std::clamp(int(std::lround(-bias * 16.0f)), 0, 127));  // sixteenths, 0 to -7.9
+    if (flat > 0) aniso = 31, lower = uint64_t(flat);
     return uint64_t(s.addressU) | uint64_t(s.addressV) << 4 | uint64_t(s.magFilter) << 8 |
            uint64_t(s.minFilter) << 12 | uint64_t(s.mipFilter) << 16 | uint64_t(s.borderColor) << 20 |
            uint64_t(aniso & 31) << 52 | lower << 57;
@@ -463,8 +469,8 @@ ID3D12PipelineState* Renderer::Impl::presentPipelineFor(UINT n) {
 }
 
 D3D12_GPU_DESCRIPTOR_HANDLE Renderer::Impl::samplerTable(const StageSetup& s0, const StageSetup& s1, int aniso,
-                                                          float bias) {
-    const KeyPair key{samplerKey(s0, aniso, bias), samplerKey(s1, aniso, bias)};
+                                                          float bias, int flat) {
+    const KeyPair key{samplerKey(s0, aniso, bias, flat), samplerKey(s1, aniso, bias)};
     auto it = samplerPairs.find(key);
     if (it == samplerPairs.end()) {
         if (nextSampler + 2 > kSamplerCount) return samplerHeap->GetGPUDescriptorHandleForHeapStart();  // never: makeRoom()
@@ -472,7 +478,7 @@ D3D12_GPU_DESCRIPTOR_HANDLE Renderer::Impl::samplerTable(const StageSetup& s0, c
         nextSampler += 2;
         D3D12_CPU_DESCRIPTOR_HANDLE h = samplerHeap->GetCPUDescriptorHandleForHeapStart();
         h.ptr += SIZE_T(index) * samplerStep;
-        const D3D12_SAMPLER_DESC d0 = samplerFor(s0, aniso, bias);
+        const D3D12_SAMPLER_DESC d0 = flat > 0 ? samplerFor(s0, 0, 0.0f, flat) : samplerFor(s0, aniso, bias);
         const D3D12_SAMPLER_DESC d1 = samplerFor(s1, aniso, bias);
         device->CreateSampler(&d0, h);
         h.ptr += samplerStep;
@@ -518,10 +524,11 @@ D3D12_GPU_DESCRIPTOR_HANDLE Renderer::Impl::textureTable(UINT srv0, UINT srv1) {
 // descriptors come from this list's part of the ring. Either way a new list starts here, never in the middle of a
 // draw. False when the GPU is lost.
 bool Renderer::Impl::makeRoom(const StageSetup& s0, const StageSetup& s1, int aniso, UINT descriptors, float bias,
-                              bool fromDraw) {
+                              bool fromDraw, int flat) {
     if (!fromDraw) flushDraws();  // 2.5: a pass follows - the draws gathered so far go first
     if (nextSampler + 2 > kSamplerCount &&
-        samplerPairs.find(KeyPair{samplerKey(s0, aniso, bias), samplerKey(s1, aniso, bias)}) == samplerPairs.end()) {
+        samplerPairs.find(KeyPair{samplerKey(s0, aniso, bias, flat), samplerKey(s1, aniso, bias)}) ==
+            samplerPairs.end()) {
         waitIdle();
         samplerPairs.clear();
         nextSampler = 0;

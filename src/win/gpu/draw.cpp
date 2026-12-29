@@ -12,6 +12,7 @@
 #include "core/portal.hpp"
 #include "core/foliage.hpp"
 #include "core/game_camera.hpp"
+#include "core/light_mode.hpp"
 #include "core/ground_way.hpp"
 #include "core/scale.hpp"
 #include "core/twin_grid.hpp"
@@ -579,8 +580,28 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 2.2.4: DLSS's (upscaleMipBias) - not for what its mask keeps from the history (sprites, effects): their finer
     // texels it cannot gather, they would only shimmer
     const float mipBias = toWorld && !mask ? worldMipBias() : 0.0f;
+    // 3.0.28-beta.32: super-light (as Direct3D 11 since 2.5.20) - one mip level a texel, not two blended; the ground's
+    // and the models' textures as their colour alone, the sprites, the effects and the interface as they are
+    if ((lightFlags & light::kPointMips) && !s.ui)
+        for (StageSetup& st : sampled)
+            if (st.mipFilter == d3d7::TFP_LINEAR) st.mipFilter = d3d7::TFP_POINT;
+    int flat = 0;
+    if ((lightFlags & light::kFlatWorld) && !s.ui && !d.twin && d.texture[0] && d.texture[0] != white && !aiDrawn[0] &&
+        !artDrawn) {
+        ai::DrawFacts world;
+        world.uvSets = d.fvf == d3d7::FVF_TL2 ? 2 : 1;
+        world.additive = s.blend && s.dstBlend == d3d7::BLEND_ONE;
+        const std::vector<uint8_t>& v = rec.vertexBytes();
+        const size_t stride = FrameRecord::stride(d.fvf);
+        world.flatQuad = d.vertexCount == 4 && d.vertexOffset + 4 * stride <= v.size() &&
+                         ai::flatQuad(v.data() + d.vertexOffset, stride, d.vertexCount, d.indexCount);
+        const ai::Kind kind = ai::drawKind(world);
+        const auto it = textures.find(d.texture[0]);
+        if ((kind == ai::Kind::Ground || kind == ai::Kind::Objects) && it != textures.end())
+            flat = light::flatLevel(it->second.width, it->second.height, it->second.levels, it->second.transparent);
+    }
     if (!makeRoom(sampled[0], sampled[1], aniso,
-                  water || soft || matTex || hilly || cardModelsDraw || cardGroundDraw ? 5 : 2, mipBias, true))
+                  water || soft || matTex || hilly || cardModelsDraw || cardGroundDraw ? 5 : 2, mipBias, true, flat))
         return;
     if (geometryList != listSerial) {  // also after a list that failed to close: its slot is used again (0.4.1 review)
         flushDraws();  // 2.5: the draws gathered so far are of the vertices uploaded before these
@@ -634,7 +655,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 3.0.24-beta.129: the water's second picture the frame's sky map (water_sky_ps; stage0.y bit 30 below)
     if (water && waterSkyReady && waterSkySrv != kNoSrv) srv[1] = waterSkySrv;
-    const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(sampled[0], sampled[1], aniso, mipBias);
+    const D3D12_GPU_DESCRIPTOR_HANDLE samplers = samplerTable(sampled[0], sampled[1], aniso, mipBias, flat);
     // 3.0.5-beta.3: back to this draw's own span after the passes it set off (finishWorld at the interface's first
     // draw, the soft shadows and the grass at the world's first blended one, its material) - R-8Q9FJP's login screen
     // showed its background under «lights and torches»
