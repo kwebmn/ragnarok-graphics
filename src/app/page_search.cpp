@@ -92,11 +92,9 @@ public:
         const Machine machine = m.machine();
         for (size_t i = 0; i < iniSettings().size(); ++i) {
             const IniSetting& s = iniSettings()[i];
-            if (!fitsMachine(sectionKey(s), machine) || levelOf(s) == Mode::Developer) continue;
+            if (!inLists(s, machine)) continue;
             const std::string rec = changed ? m.recommended(s) : "";
             if (fresh ? !m.isNew(sectionKey(s)) : rec.empty() || rec == m.token(s)) continue;
-            const catalogue::Row* row = catalogue::find(sectionKey(s));
-            if (row && catalogue::homeOf(*row) == catalogue::Home::File) continue;  // 3.0.21-beta.6: the file's alone
             hits_.push_back(Hit{HitKind::Ini, i, placeOf(s), levelOf(s), !inApp(s)});
         }
         const Text head = fresh ? Text::NewListHead : Text::ChangedListHead;
@@ -135,6 +133,8 @@ private:
         const IniSetting& s = iniSettings()[h.index];
         const std::string key = sectionKey(s);
         if (isEffects(s)) return effects_->buildRow(p, key);
+        // 3.0.28-beta.35: the safe mode is «Сервіс»'s button - it takes back one the game turned on by itself too
+        if (key == "renderer.safe_mode") return false;
         return key != "stats.send" && rows_->buildRow(p, key);  // the answer goes through its own page (its id)
     }
 
@@ -158,6 +158,8 @@ private:
         } else if (partsOf(v, 0).size() > 1 && h.kind != HitKind::Action) {  // Graphics, Game and chat, Service
             group = t(pageName(h.kind == HitKind::Ini ? iniSettings()[h.index].page : regSettings()[h.index].page));
         }
+        if (h.kind == HitKind::Ini && sectionKey(iniSettings()[h.index]) == "renderer.safe_mode") group.clear();
+        if (group == t(viewName(v))) group.clear();  // not «Сервіс › Сервіс»
         return t(viewName(v)) + (group.empty() ? L"" : L" › " + group) + L"  →";
     }
 

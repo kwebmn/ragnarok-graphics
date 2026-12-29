@@ -50,10 +50,11 @@ Picker layoutFor(const launcherview::Layout& L) {
         at += oh;
     }
     at += 16 * s;
-    const float third = (inner - 2 * kGap * s) / 3;
-    p.test = Box{left, at, third, kFootH * s};
-    p.undo = Box{left + third + kGap * s, at, third, kFootH * s};
-    p.all = Box{left + 2 * (third + kGap * s), at, third, kFootH * s};
+    // 3.0.28-beta.35: the card's check the widest («Проверить видеока…» in a third)
+    const float foot = inner - 2 * kGap * s, testW = foot * 0.40f, undoW = foot * 0.32f;
+    p.test = Box{left, at, testW, kFootH * s};
+    p.undo = Box{left + testW + kGap * s, at, undoW, kFootH * s};
+    p.all = Box{left + testW + undoW + 2 * kGap * s, at, foot - testW - undoW, kFootH * s};
     return p;
 }
 

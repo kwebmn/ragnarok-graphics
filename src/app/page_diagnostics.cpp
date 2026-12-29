@@ -26,6 +26,7 @@ constexpr int kMyReports = 1309;
 constexpr int kAutoReport = 1310;
 constexpr int kStats = 1315;  // 2.2.1: the anonymous statistics
 constexpr int kStatsNow = 1316;  // 2.2.2: sent at a press
+constexpr int kMcp = 1318;  // 3.0.28-beta.35 (the owner: «а где в лаунчере мсп включается?»)
 constexpr int kNetReport = 1317;  // 3.0.20-beta.60: a lost connection told by itself
 
 struct Row {
@@ -95,6 +96,8 @@ public:
                    Tone::Muted);
             p.buttons({{kStatsNow, t(Text::StatsSendNow)}});
         }
+        p.gap();
+        p.check(kMcp, t(Text::McpEnabled), m.token(*findSetting("mcp.enabled")) == "1", t(Text::McpEnabledHint));
     }
 
     void command(int id, int code) override {
@@ -143,6 +146,10 @@ public:
         } else if (id == kNetReport) {  // 3.0.20-beta.60
             const bool on = SendMessageW(GetDlgItem(host_.window(), id), BM_GETCHECK, 0, 0) == BST_CHECKED;
             m.setToken(*findSetting("report.disconnects"), on ? "1" : "0");
+            host_.changed();
+        } else if (id == kMcp) {  // 3.0.28-beta.35
+            const bool on = SendMessageW(GetDlgItem(host_.window(), id), BM_GETCHECK, 0, 0) == BST_CHECKED;
+            m.setToken(*findSetting("mcp.enabled"), on ? "1" : "0");
             host_.changed();
         }
     }

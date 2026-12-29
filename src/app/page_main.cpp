@@ -54,15 +54,20 @@ public:
         if (!quality) items.push_back(t(Text::MainQualityOwn));  // none of them: the player's own
         p.choice(kQuality, t(Text::PageQuality), items, quality ? int(*quality) : kMainQualityCount,
                  t(Text::MainQualityHint));
-        for (const char* key : {"quality.dlss", "frames.frame_generation", "frames.fps_limit", "frames.vsync",
-                                "display.hdr"})
-            rows_->buildRow(p, key);
-        p.note(t(Text::AfterRestart));
+        // 3.0.28-beta.35: «* після перезапуску» under the rows that need one alone; the rest apply at once
+        for (const char* key : {"frames.fps_limit", "frames.vsync"}) rows_->buildRow(p, key);
+        p.gap(8);
+        bool restart = false;
+        for (const char* key : {"quality.dlss", "frames.frame_generation", "display.hdr"})
+            restart = rows_->buildRow(p, key) || restart;
+        if (restart) p.note(t(Text::AfterRestart));
         p.gap();
         p.heading(t(Text::MainOther));
         rows_->buildRow(p, "sound.engine");
-        rows_->buildRow(p, "sound.output");  // 3.0.4-beta.1: the Simple mode has no Sound page
         rows_->buildRow(p, "pad.enabled");  // 2.9: uaRO Pad inside the driver, on by default
+        p.note(t(Text::AfterRestart));
+        p.gap(8);
+        rows_->buildRow(p, "sound.output");  // 3.0.4-beta.1: the Simple mode has no Sound page
         // 3.0.11-beta.303 (the review «Ревизия конфигуратора», E): the new interface and its text on the Main page
         rows_->buildRow(p, "interface.minimap");
         rows_->buildRow(p, "interface.text_size");
@@ -70,8 +75,10 @@ public:
         p.buttons({{kRecommended, t(Text::MainRecommended), true, true},  // blue (the user)
                    {kWhatsNew, tf(Text::MainWhatsNew, {kVersion})}});
         int fresh = 0;  // 3.0.17-beta.6: the rows new to the player; .193 here, «Гра» is the launcher now
-        for (const settings::IniSetting& s : settings::iniSettings()) fresh += m.isNew(settings::sectionKey(s)) ? 1 : 0;
-        p.buttons({{kNewFeatures, tf(Text::PlayNewFeatures, {std::to_string(fresh)}), true, fresh > 0},
+        const settings::Machine machine = m.machine();
+        for (const settings::IniSetting& s : settings::iniSettings())
+            fresh += m.isNew(settings::sectionKey(s)) && settings::inLists(s, machine) ? 1 : 0;
+        p.buttons({{kNewFeatures, tf(Text::PlayNewFeatures, {std::to_string(fresh)}), fresh > 0, fresh > 0},
                    {kChangedOnly, t(Text::PlayChangedOnly), true}});
         if (two)
             p.nextColumn();
@@ -96,7 +103,7 @@ public:
     }
 
     void command(int id, int code) override {
-        if (settingOfId(id) || id == kOutput) {  // 3.0.4-beta.1: the output device's list too
+        if (isRowId(id) || id == kOutput) {  // 3.0.4-beta.1: the output device's list too
             rows_->command(id, code);
             return;
         }

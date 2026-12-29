@@ -14,7 +14,7 @@ struct LauncherState {
     std::string error;  // Failed: why, in English
 };
 LauncherState launcherNow(settings::Lang l);  // asked now
-void startLauncherCheck(settings::Lang l);    // launcherNow on a thread (app/launcher_thread.cpp)
+void startLauncherCheck(settings::Lang l, bool quiet = false);    // launcherNow on a thread (app/launcher_thread.cpp)
 LauncherState launcherState();
 
 }  // namespace uagfx::app

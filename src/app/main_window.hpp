@@ -12,6 +12,7 @@
 #include "app/reports_window.hpp"
 #include "app/ui.hpp"
 #include "core/laptop_set.hpp"
+#include "core/recheck.hpp"
 #include "core/settings/changelog.hpp"
 
 namespace uagfx::app {
@@ -127,6 +128,8 @@ private:
     std::wstring launcherShownSig_;  // what the launcher shows: nothing painted again when it is the same
     // 3.0.18-beta.194: the look picker's last pick - its keys' tokens before it, kept 5 s for «Скасувати»
     std::vector<std::pair<std::string, std::string>> lookUndo_;
+    ULONGLONG siteAsked_ = 0, updateAsked_ = 0;  // 3.0.28-beta.35: when the last questions went (askAgain)
+    void askAgain(recheck::Why why);
     std::wstring cardCheck_;  // 3.0.18-beta.198: «Перевірити відеокарту»'s finding for the picker
 
     std::unique_ptr<Model> model_;

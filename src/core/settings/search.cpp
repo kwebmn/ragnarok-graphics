@@ -203,6 +203,8 @@ const std::vector<Action>& actions() {
         // 3.0.18-beta.193: «Гра»'s test and update in «Сервіс» (the launcher took «Гра»'s place)
         {Text::PlayTestButton, {View::Service, 0}, Mode::Simple, "тест графіки тест графики test"},
         {Text::UpdateNow, {View::Service, 0}, Mode::Simple, "оновлення обновление update"},
+        // 3.0.28-beta.35: the MCP switch of «Діагностика» in «Сервіс»
+        {Text::McpEnabled, {View::Service, 0}, Mode::Simple, "mcp мсп claude"},
     };
     return list;
 }

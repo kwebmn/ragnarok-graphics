@@ -420,6 +420,7 @@ void MainWindow::create() {
     startUpdateCheck();  // 2.10: at every start, on a thread of its own (about a second)
     startLauncherCheck(lang_);  // 2.11: the news and the online count of «Гра»
     startClientPatchCheck(model_->paths().dir);  // 2.14: the game's new files
+    siteAsked_ = updateAsked_ = GetTickCount64();
     // 3.0.24-beta.35 (the owner: «давай все через mcp»): the watchdog's MCP at the game's [mcp] port + 1
     if (model_->now().config.mcpEnabled)
         mcpwatch::start(hwnd_, model_->now().config.mcpPort + 1, model_->paths().dir, model_->paths().ini);
@@ -1358,6 +1359,9 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             return 0;
         }
+        case WM_ACTIVATE:  // 3.0.28-beta.35: back in front - the online count, the news and an update asked again
+            if (LOWORD(wp) != WA_INACTIVE) askAgain(recheck::Why::Front);
+            break;
         case WM_TIMER:
             if (wp == kSearchTimer) {  // 2.6: the typing stopped - the search's page, or the view back
                 KillTimer(hwnd_, kSearchTimer);
@@ -1379,6 +1383,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             }
             if (wp == kTickTimer && current_) current_->tick();
             if (wp == kAnswersTimer && !reportsOpen_) recheckReports();  // 3.0.10-beta.3
+            if (wp == kAnswersTimer) askAgain(recheck::Why::Timer);  // 3.0.28-beta.35
             if (wp == kUndoTimer) {  // 3.0.18-beta.194: the pick stays
                 KillTimer(hwnd_, kUndoTimer);
                 lookUndo_.clear();
@@ -1508,6 +1513,23 @@ void MainWindow::showLauncher(bool on) {
     InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
+// 3.0.28-beta.35 (the owner's review): the launcher left open - the site's answer, an update and the client's new files
+// asked again, quietly (core/recheck). Not in the middle of an update's or a patch's own window (this one disabled)
+void MainWindow::askAgain(recheck::Why why) {
+    if (!model_ || !siteAsked_ || !IsWindowEnabled(hwnd_)) return;
+    const ULONGLONG now = GetTickCount64();
+    if (recheck::siteDue(why, (long long)(now - siteAsked_), IsIconic(hwnd_) != 0)) {
+        siteAsked_ = now;
+        startLauncherCheck(lang_, true);
+    }
+    const bool failed = updateState().kind == UpdateState::Failed;
+    if (recheck::updateDue(why, (long long)(now - updateAsked_), failed, model_->now().gameRunning)) {
+        updateAsked_ = now;
+        startUpdateCheck(true);
+        startClientPatchCheck(model_->paths().dir, true);
+    }
+}
+
 void MainWindow::setLanguage(Lang l) {
     if (l == lang_) return;
     lang_ = l;
@@ -1564,7 +1586,9 @@ void MainWindow::refreshLauncher() {
         d.looks[k].variant = now.variant;
         d.looks[k].changed = now.changed;
         if (!d.look.empty()) d.look += L" \x00B7 ";
-        d.look += wtr(lang_, presets::nameOf(choice, now.variant));
+        // 3.0.28-beta.35: without what is in brackets - «Авто (по скорости видеокарты)…» hid the other two choices
+        const std::wstring name = wtr(lang_, presets::nameOf(choice, now.variant));
+        d.look += name.substr(0, name.find(L" ("));
     }
     const settings::Machine machine = m.machine();
     const presets::Suggestion card = presets::suggest(m.cardLevel(), machine.vramMb, machine.integrated);
@@ -1758,6 +1782,9 @@ void MainWindow::launcherAction(launcherview::Part part, int index) {
             return;
         case Part::Check:  // 3.0.18-beta.201/.202 (the owner): the check beside «ГРАТИ»
             if (updateState().kind != UpdateState::Checking) startUpdateCheck();
+            startLauncherCheck(lang_);  // 3.0.28-beta.35: the server and the news too
+            startClientPatchCheck(model_->paths().dir, true);
+            siteAsked_ = updateAsked_ = GetTickCount64();
             refreshLauncher();
             return;
         case Part::Account: {  // 3.0.18-beta.205 (the owner: «в лаунчере сделать кнопку создать аккаунт»): the game

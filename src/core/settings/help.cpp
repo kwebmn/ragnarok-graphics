@@ -110,7 +110,9 @@ std::vector<const IniSetting*> schemaRows(View v, Mode mode, const Machine& mach
     for (const IniSetting& s : iniSettings()) {
         const std::string k = sectionKey(s);
         // 3.0.21-beta.6: the rows the app's pages list (what lives in the game is told apart: helpRowsInGame)
-        if (inApp(s) && levelOf(s) <= mode && fitsMachine(k, machine) && inView(s.page, v)) out.push_back(&s);
+        if (inApp(s) && levelOf(s) <= mode && fitsMachine(k, machine) && inView(s.page, v) &&
+            k != "renderer.safe_mode")  // 3.0.28-beta.35: «Сервіс»'s button
+            out.push_back(&s);
     }
     return out;
 }

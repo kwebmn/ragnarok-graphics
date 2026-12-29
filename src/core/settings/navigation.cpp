@@ -142,6 +142,7 @@ Place placeOf(const IniSetting& s) {
     if (s.page == Page::Ai &&
         (k.compare(0, 8, "ai.model") == 0 || k.compare(0, 8, "ai.small") == 0 || k == "ai.sprite_model"))
         return {View::Ai, 1};
+    if (k == "renderer.safe_mode") return {View::Service, 0};  // 3.0.28-beta.35: «Сервіс»'s button, no row of «Рендер»
     return placeOf(s.page);
 }
 
@@ -158,6 +159,12 @@ Mode levelOf(const IniSetting& s) {
     if (!r) return Mode::Detailed;
     if (r->status != catalogue::Status::Permanent) return Mode::Developer;
     return r->level == catalogue::Level::Basic ? Mode::Simple : Mode::Detailed;
+}
+
+bool inLists(const IniSetting& s, const Machine& m) {
+    if (!fitsMachine(sectionKey(s), m) || levelOf(s) == Mode::Developer) return false;
+    const catalogue::Row* r = catalogue::find(sectionKey(s));
+    return !r || catalogue::homeOf(*r) != catalogue::Home::File;
 }
 
 bool inApp(const IniSetting& s) {

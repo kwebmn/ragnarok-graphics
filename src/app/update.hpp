@@ -16,7 +16,8 @@ struct UpdateState {
     update::Manifest branch;                             // its update.ini
     std::string error;  // Failed: why, in English
 };
-void startUpdateCheck();  // for the folder of this app
+// for the folder of this app; quiet (3.0.28-beta.35): the last answer stays in sight until the new one
+void startUpdateCheck(bool quiet = false);
 UpdateState updateState();
 
 }  // namespace uagfx::app

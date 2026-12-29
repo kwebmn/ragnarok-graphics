@@ -40,7 +40,7 @@ struct PatchState {
     enum Kind { Idle, Asking, Done } kind = Idle;
     PatchCheck check;
 };
-void startClientPatchCheck(const std::wstring& dir);
+void startClientPatchCheck(const std::wstring& dir, bool quiet = false);
 PatchState clientPatchState();
 
 }  // namespace uagfx::app
