@@ -12344,6 +12344,17 @@ constexpr Entry kTexts[] = {
      "початку кадру гри. Вимкнено: як раніше.",
      "Курсор рисуется там, где мышь в тот миг, когда картинка уходит на видеокарту, а не там, где она "
      "была в начале кадра игры. Выключено: как раньше."},
+    {Text::InterfaceItemWords,
+     "Item descriptions in the interface's language",
+     "Описи предметів мовою інтерфейсу",
+     "Описания предметов на языке интерфейса"},
+    {Text::InterfaceItemWordsHint,
+     "An item's card and the reference describe it in Russian or Ukrainian when the interface is. Names of items "
+     "and classes stay in English; some 300 items have no translation yet. Off: English descriptions.",
+     "Картка предмета й довідник описують його українською, якщо такою є мова інтерфейсу. Назви предметів і "
+     "професій лишаються англійською; близько 300 предметів ще без перекладу. Вимкнено: описи англійською.",
+     "Карточка предмета и справочник описывают его по-русски, если такой язык у интерфейса. Названия предметов и "
+     "профессий остаются английскими; около 300 предметов пока без перевода. Выключено: описания по-английски."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

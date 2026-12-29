@@ -169,7 +169,8 @@ std::vector<std::string> cardEffect(const std::vector<std::string>& description,
         if (plain == "_") break;  // the spacer before the table's own lines
         bool table = false;  // a label, then spaces, then a colon
         for (const char* label : {"Item Class", "Weapon Class", "Class", "Compound on", "Slot", "Weight", "Location",
-                                  "Equip", "Type", "Poids", "Emplacement", "Клас", "Класс", "Тип", "Вага", "Вес"}) {
+                                  "Equip", "Type", "Poids", "Emplacement", "Клас", "Класс", "Тип", "Вага",
+                                  "Вес", "Место", "Місце"}) {
             const size_t n = std::strlen(label);
             if (plain.compare(0, n, label) != 0) continue;
             const size_t colon = plain.find_first_not_of(' ', n);
@@ -177,7 +178,11 @@ std::vector<std::string> cardEffect(const std::vector<std::string>& description,
         }
         if (table) break;
         // 3.0.27-beta.65: the table's first label after the effect's last words («... by 20%. Item Class: ^777777Card»)
-        if (const size_t at = line.find("Item Class: ^777777"); at != std::string::npos) {
+        size_t at = std::string::npos;
+        for (const char* label : {"Item Class: ^777777", "Класс предмета: ^777777", "Клас предмета: ^777777",
+                                  "Тип: ^777777"})  // 3.0.28-beta.31: core/item_words' too
+            at = std::min(at, line.find(label));
+        if (at != std::string::npos && at > 0) {
             const size_t end = line.find_last_not_of(" \t", at - 1);
             out.push_back(line.substr(0, end == std::string::npos ? 0 : end + 1));
             break;

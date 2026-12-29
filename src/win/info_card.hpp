@@ -50,6 +50,7 @@ bool showItem(uint32_t itemInfo);
 // 3.0.18-beta.144: [interface] element_colours - a thing's element colour (core/item_elements; 0 none or off) by its
 // number and its ITEM_INFO (its cards: a forged one's own, an armour card's); as "#rrggbb" ("" none)
 void setElementColours(bool on);
+void setItemWords(bool on);  // 3.0.28-beta.31: [interface] item_words
 int elementOf(int id, const int cards[4]);  // 3.0.18-beta.146: the element (0 none or the switch off)
 uint32_t elementColour(int id, const uint8_t* itemInfo);
 // 3.0.24-beta.19: a thing's name's colour - its element's, else the words' (#eef2f8) - in the theme of `g`

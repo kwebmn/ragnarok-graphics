@@ -20,9 +20,12 @@
 #include "core/hotbar_panel.hpp"
 #include "core/info_card.hpp"
 #include "core/item_desc.hpp"
+#include "core/item_words.hpp"
+#include "core/layout.hpp"
 #include "core/settings/strings.hpp"
 #include "core/reference_index.hpp"
 #include "core/vend_shop.hpp"
+#include "core/zip.hpp"
 #include "core/skill_costs.hpp"
 #include "core/skill_info.hpp"
 #include "win/card_drag.hpp"
@@ -37,6 +40,7 @@
 #include "win/reference_load.hpp"
 #include "win/skill_window.hpp"
 #include "win/picture_draw.hpp"
+#include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_window.hpp"
 #include "win/ui_cost.hpp"
@@ -49,6 +53,7 @@
 
 namespace uagfx::win::infocardwin {
 static bool g_elementColours = true;  // 3.0.18-beta.144: [interface] element_colours
+static bool g_itemWords = true;       // 3.0.28-beta.31: [interface] item_words
 namespace {
 
 namespace ic = uagfx::infocard;
@@ -253,6 +258,42 @@ std::vector<std::string> utf8Lines(const State& s, const std::vector<std::string
     return out;
 }
 
+// 3.0.28-beta.31: the descriptions in the interface's language (core/item_words), one language's at a time, read when
+// first asked for; null - English, turned off, or no such file
+const itemwords::Book* wordsBook() {
+    static itemwords::Book book;
+    static int read = -1;  // the language it holds
+    const settings::Lang now = language();
+    if (!g_itemWords || now == settings::Lang::En) return nullptr;
+    if (read != int(now)) {
+        read = int(now);
+        book = itemwords::Book();
+        const std::string entry = now == settings::Lang::Uk ? "uk.txt" : "ru.txt";
+        zip::Index file;
+        std::string error;
+        std::vector<uint8_t> bytes;
+        const bool opened = file.open(
+            gameDir() + "\\" + layout::kItemTexts, [&](const std::string& n) { return n == entry; }, error);
+        if (opened && file.read(entry, bytes, error)) book = itemwords::Book(std::string(bytes.begin(), bytes.end()));
+        LOG_INFO("cards: the items' descriptions in the interface's language - %zu (%s%s%s)", book.size(),
+                 entry.c_str(), error.empty() ? "" : ": ", error.c_str());
+    }
+    return book.size() ? &book : nullptr;
+}
+
+// An identified item's description, UTF-8 with the game's colours: in the interface's language, else the game's own
+bool itemLines(const State& s, const std::string& number, std::vector<std::string>& out) {
+    const itemwords::Book* const book = wordsBook();
+    if (book && book->lines(std::atoi(number.c_str()), out)) return true;
+    const auto d = s.tables.items.find(number);
+    if (d == s.tables.items.end()) return false;
+    out = utf8Lines(s, d->second);
+    return true;
+}
+
+// what the cards' words are of: made again when the language or the switch changes
+std::string wordsMark() { return "~" + std::to_string(int(language())) + (g_itemWords ? "w" : ""); }
+
 // An item's big picture fitted into the card's room, kept while its file and the scale are the same
 // 3.0.18-beta.110: a card's illustration fitted into its room (the card's own window, as the original)
 const panel::Picture* cardArt(State& s, One& o, const std::string& file) {
@@ -331,7 +372,7 @@ void itemCard(State& s, One& o, uint32_t window) {
     std::string what = number + '|' + std::to_string(int(known)) + '|' + std::to_string(refine) + '|' +
                        std::to_string(count) + '|' + std::to_string(int(broken != 0));
     for (const int c : cards) what += '|' + std::to_string(c);
-    what += '@' + std::to_string(s.scale);
+    what += '@' + std::to_string(s.scale) + wordsMark();
     if (what != o.thing) o.viewing = -1, o.thing = what;  // another thing: its own words again
     what += '#' + std::to_string(o.viewing);
     if (what == o.what) return;
@@ -350,9 +391,11 @@ void itemCard(State& s, One& o, uint32_t window) {
               (slotCount > 0 ? " [" + std::to_string(slotCount) + "]" : "");
     c.note = count > 1 ? "\xC3\x97" + std::to_string(count) : known ? "" : say(settings::Text::CardUnknown);
     if (known && cardnames::forged(cards) && c.note.empty()) c.note = forgedLine(cards, s.codePage);  // .142
-    const auto& table = known ? s.tables.items : s.tables.unknown;
-    const auto d = table.find(number);
-    if (d != table.end()) c.lines = utf8Lines(s, d->second);
+    if (known) {
+        itemLines(s, number, c.lines);
+    } else if (const auto d = s.tables.unknown.find(number); d != s.tables.unknown.end()) {
+        c.lines = utf8Lines(s, d->second);
+    }
     // 3.0.18-beta.146 (the owner: as the later clients - «Property: Wind» in a thing's words): its element first;
     // 3.0.24-beta.55: in the player's words («Стихія: Вітер»); 3.0.27-beta.68: once, where its words have it
     ic::withElement(c.lines, known && g_elementColours ? itemelements::ofThing(id, cards) : 0,
@@ -371,10 +414,10 @@ void itemCard(State& s, One& o, uint32_t window) {
         bool spaced = false;
         for (int i = 0; i < std::max(slotCount, 0); ++i) {
             if (cards[i] <= 0) continue;
-            const auto cd = s.tables.items.find(std::to_string(cards[i]));
-            if (cd == s.tables.items.end()) continue;
+            std::vector<std::string> own;
+            if (!itemLines(s, std::to_string(cards[i]), own)) continue;
             const std::string cardName = itemName(s, std::to_string(cards[i]), true);
-            std::vector<std::string> effect = ic::cardEffect(utf8Lines(s, cd->second), cardName);
+            std::vector<std::string> effect = ic::cardEffect(own, cardName);
             for (std::string& line : effect) line = ic::withLabels(line, labelWords());  // 3.0.24-beta.55
             if (effect.empty()) continue;
             if (!spaced) c.lines.push_back(""), spaced = true;
@@ -428,14 +471,13 @@ void itemCard(State& s, One& o, uint32_t window) {
 void cardCard(State& s, One& o, int id) {
     o.itemId = id;  // 3.0.18-beta.242
     const std::string card = std::to_string(id);
-    const std::string what = "card " + card + '@' + std::to_string(s.scale);
+    const std::string what = "card " + card + '@' + std::to_string(s.scale) + wordsMark();
     if (what == o.what) return;
     o.what = what;
     o.show.scroll = 0;
     ic::Card v;
     v.title = itemName(s, card, true);
-    const auto cd = s.tables.items.find(card);
-    if (cd != s.tables.items.end()) v.lines = utf8Lines(s, cd->second);
+    itemLines(s, card, v.lines);
     const auto cf = clienttables::itemFiles().find(card);
     if (cf != clienttables::itemFiles().end())
         v.icon = clienttables::icon(cf->second, ic::iconSide(s.scale), 4 * s.scale);
@@ -868,9 +910,7 @@ std::vector<std::string> itemDescriptionMarked(int id) {
     State& s = state();
     readTables(s);
     std::vector<std::string> out;
-    const auto d = s.tables.items.find(std::to_string(id));
-    if (d == s.tables.items.end()) return out;
-    for (const std::string& l : d->second) out.push_back(utf8(s, l));
+    itemLines(s, std::to_string(id), out);  // 3.0.28-beta.31: in the interface's language
     return out;
 }
 
@@ -915,6 +955,11 @@ void describe(const uint8_t* itemInfo, int id, unsigned codePage, std::string& n
     }, say(settings::Text::VendFree));
 }
 
+
+void setItemWords(bool on) {
+    if (on != g_itemWords) LOG_INFO("cards: [interface] item_words = %d", on ? 1 : 0);
+    g_itemWords = on;
+}
 
 void setElementColours(bool on) {
     if (on != g_elementColours) LOG_INFO("cards: [interface] element_colours = %d", on ? 1 : 0);

@@ -36,15 +36,33 @@ bool sameColour(const std::string& s, size_t at, const char* rgb) {  // «^77777
     return true;
 }
 
+// 3.0.28-beta.31: a letter of the words - a Latin one, or any byte of another alphabet's (UTF-8: the descriptions in
+// the interface's language, core/item_words)
+bool letter(char c) { return std::isalpha(static_cast<unsigned char>(c)) || (static_cast<unsigned char>(c) & 0x80); }
+
+size_t lettersIn(const std::string& s, size_t from, size_t to) {
+    size_t n = 0;
+    for (size_t k = from; k < to; ++k) n += (static_cast<unsigned char>(s[k]) & 0xC0) != 0x80;
+    return n;
+}
+
+bool cyrillicLead(unsigned char c) { return c >= 0xD0 && c <= 0xD2; }
+
+// a small Cyrillic letter there: а-п D0 B0-BF, р-я and ё, є, і, ї D1 80-9F, ґ D2 91
+bool smallCyrillic(const std::string& s) {
+    if (s.size() < 2) return false;
+    const unsigned char a = static_cast<unsigned char>(s[0]), b = static_cast<unsigned char>(s[1]);
+    return (a == 0xD0 && b >= 0xB0) || (a == 0xD1 && b <= 0x9F) || (a == 0xD2 && b == 0x91);
+}
+
 // A line «Key: value» from `at` (a line's start): its key's end and where its value starts; false none
 bool keyAt(const std::string& s, size_t at, size_t& keyFrom, size_t& keyTo, size_t& valueFrom) {
     size_t i = at;
     while (i < s.size() && (s[i] == ' ' || hexAt(s, i))) i += s[i] == ' ' ? 1 : 7;  // a colour before it
-    if (i >= s.size() || !std::isalpha(static_cast<unsigned char>(s[i]))) return false;
+    if (i >= s.size() || !letter(s[i])) return false;
     keyFrom = i;
-    while (i < s.size() && i - keyFrom < 32 &&
-           (std::isalpha(static_cast<unsigned char>(s[i])) || s[i] == ' ' || s[i] == '.'))
-        ++i;
+    while (i < s.size() && i - keyFrom < 64 && (letter(s[i]) || s[i] == ' ' || s[i] == '.')) ++i;
+    if (lettersIn(s, keyFrom, i) > 32) return false;
     if (i >= s.size() || s[i] != ':') return false;
     keyTo = i;
     while (keyTo > keyFrom && s[keyTo - 1] == ' ') --keyTo;
@@ -73,9 +91,11 @@ size_t factAfterWords(const std::string& s, size_t at, size_t end) {
 // +100»); a set's things one under the other («Bison Set», «Thorny Buckler») stay apart
 bool goesOn(const std::string& line, const std::string& next) {
     if (line.empty() || next.empty()) return false;
-    if (std::islower(static_cast<unsigned char>(next[0]))) return true;
+    if (std::islower(static_cast<unsigned char>(next[0])) || smallCyrillic(next)) return true;
     const unsigned char last = static_cast<unsigned char>(line.back());
-    if (line.size() < 20 || std::strchr(".!?:%+)", last) || std::isdigit(last)) return false;
+    if (lettersIn(line, 0, line.size()) < 20 || std::strchr(".!?:%+)", last) || std::isdigit(last)) return false;
+    if ((last & 0x80) && line.size() > 1 && cyrillicLead(static_cast<unsigned char>(line[line.size() - 2])))
+        return true;
     return std::isalpha(last) || last == ',' || last == '-';
 }
 
@@ -171,6 +191,36 @@ const std::vector<Name>& names() {
     return kNames;
 }
 
+// 3.0.28-beta.31: the same in the Russian and the Ukrainian words, as they stand there (the card's own labels, names()
+// above, leave those as they are)
+Key translatedKeyOf(const std::string& key) {
+    static const std::vector<Name> kNames = {
+        {"Вес", Key::Weight},                  {"Вага", Key::Weight},
+        {"Тип", Key::Class},                   {"Тип оружия", Key::Class},
+        {"Класс", Key::Class},                 {"Класс предмета", Key::Class},
+        {"Класс оружия", Key::Class},          {"Класс оружейного предмета", Key::Class},
+        {"Тип зброї", Key::Class},             {"Клас", Key::Class},
+        {"Клас предмета", Key::Class},         {"Клас зброї", Key::Class},
+        {"Сила атаки", Key::Attack},           {"Урон", Key::Attack},
+        {"Шкода", Key::Attack},                {"Защита", Key::Defense},
+        {"Захист", Key::Defense},              {"Показник захисту", Key::Defense},
+        {"Уровень оружия", Key::WeaponLevel},  {"Рівень зброї", Key::WeaponLevel},
+        {"Требуемый уровень", Key::RequiredLevel}, {"Потрібний рівень", Key::RequiredLevel},
+        {"Профессии", Key::Jobs},              {"Профессия", Key::Jobs},
+        {"Доступные классы", Key::Jobs},       {"Доступные профессии", Key::Jobs},
+        {"Подходит классам", Key::Jobs},       {"Професії", Key::Jobs},
+        {"Професія", Key::Jobs},               {"Доступні професії", Key::Jobs},
+        {"Доступно професіям", Key::Jobs},     {"Место", Key::Location},
+        {"Позиция", Key::Location},            {"Слот головы", Key::Location},
+        {"Слот на голове", Key::Location},     {"Місце", Key::Location},
+        {"Позиція", Key::Location},            {"Слот голови", Key::Location},
+        {"Свойство", Key::Element},            {"Властивість", Key::Element},
+    };
+    for (const Name& n : kNames)
+        if (key == n.words) return n.key;
+    return Key::Unknown;
+}
+
 Key keyOf(const std::string& key) {
     std::string k;
     for (const char ch : key) {
@@ -181,7 +231,7 @@ Key keyOf(const std::string& key) {
     while (!k.empty() && k.back() == ' ') k.pop_back();
     for (const Name& n : names())
         if (k == n.words) return n.key;
-    return Key::Unknown;
+    return translatedKeyOf(key);
 }
 
 }  // namespace uagfx::itemdesc

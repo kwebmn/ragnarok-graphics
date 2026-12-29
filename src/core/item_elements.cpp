@@ -45,6 +45,14 @@ int named(std::string_view said) {
     };
     for (int e = 1; e <= 9; ++e)
         if (same(word(e))) return e;
+    // 3.0.28-beta.31: as the Russian and the Ukrainian descriptions have them (core/item_words)
+    static const std::pair<std::string_view, int> kTranslated[] = {
+        {"Нейтральное", 0}, {"Нейтральна", 0}, {"Вода", 1},     {"Земля", 2},   {"Огонь", 3},
+        {"Вогонь", 3},      {"Ветер", 4},      {"Вітер", 4},    {"Яд", 5},      {"Отрута", 5},
+        {"Святость", 6},    {"Святість", 6},   {"Тьма", 7},     {"Темрява", 7}, {"Призрак", 8},
+        {"Привид", 8},      {"Нежить", 9}};
+    for (const auto& [name, element] : kTranslated)
+        if (said == name) return element;
     return same("Neutral") ? 0 : -1;
 }
 
