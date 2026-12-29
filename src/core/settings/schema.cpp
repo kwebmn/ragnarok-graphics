@@ -1816,6 +1816,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::DebugFastPickHint, ""},
         {"debug", "fast_ftol", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugFastFtol,
          Text::DebugFastFtolHint, ""},
+        {"debug", "text_sizes", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugTextSizes,
+         Text::DebugTextSizesHint, ""},  // 3.0.28-beta.37
         {"debug", "fast_textures", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugFastTextures,
          Text::DebugFastTexturesHint, ""},
         {"debug", "quick_acks", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugQuickAcks,
@@ -2281,6 +2283,7 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "debug.merge_draws") return c.mergeDraws ? "1" : "0";
     if (k == "debug.fast_pick") return c.fastPick ? "1" : "0";
     if (k == "debug.fast_ftol") return c.fastFtol ? "1" : "0";
+    if (k == "debug.text_sizes") return c.textSizes ? "1" : "0";  // 3.0.28-beta.37
     if (k == "debug.fast_textures") return c.fastTextures ? "1" : "0";
     if (k == "debug.quick_acks") return c.quickAcks ? "1" : "0";  // 3.0.11-beta.128
     if (k == "debug.login_mark") return c.loginMark ? "1" : "0";  // 3.0.24-beta.139
