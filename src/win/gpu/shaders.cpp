@@ -2385,6 +2385,13 @@ float4 anime_flat_ps(PresentOut i) : SV_Target {
 float animeNear(int2 p) {
     return 1.0 / bedDepth(sceneDepth.Load(int3(clamp(p, int2(0, 0), int2(uiPixels.xy) - 1), 0)).r);
 }
+// The surface's way there from the nearness at p and how it changes one pixel right and down:
+// a plane's nearness is a x + b y + c over the picture, (a, b, c) its normal.
+float3 animeFacing(float2 p, float n, float right, float down) {
+    float a = right * f0 * scale, b = down * f1 * scale;
+    float2 v = float2((p.x / scale - cx) / f0, (p.y / scale - cy) / f1);
+    return normalize(float3(a, b, n - a * v.x - b * v.y));
+}
 float animeLight(float2 p) { return dot(tex1.SampleLevel(samp0, p / uiPixels.xy, 0).rgb, float3(0.299, 0.587, 0.114)); }
 
 // Then the drawing: t0 the picture in patches, t1 the same a step finer (the lines are looked for there), t3 the depth;
@@ -2432,8 +2439,13 @@ float4 anime_ps(PresentOut i) : SV_Target {
         int w = max(int(1.4 * twinX + 0.5), 1), r = max(int(7.0 * twinX + 0.5), 3);
         const int2 ways[4] = {int2(1, 0), int2(0, 1), int2(1, 1), int2(1, -1)};
         float jump = 0.0, bend = 0.0, crowd = 0.0;
+        float side[4];  // the nearness right, down, left, up
         [unroll] for (int e = 0; e < 4; ++e) {
             float a = animeNear(p + ways[e] * w), b = animeNear(p - ways[e] * w);
+            if (e < 2) {
+                side[e] = a;
+                side[e + 2] = b;
+            }
             jump = max(jump, 1.0 - min(a, b) / n0 - max(max(a, b) / n0 - 1.0, 0.0));
             bend = max(bend, (2.0 * n0 - a - b) / n0);
             float ra = animeNear(p + ways[e] * r), rb = animeNear(p - ways[e] * r);
@@ -2441,7 +2453,17 @@ float4 anime_ps(PresentOut i) : SV_Target {
         }
         crowd = smoothstep(1.5, 3.5, crowd);
         float edge = smoothstep(lerp(0.035, 0.14, crowd), lerp(0.09, 0.3, crowd), min(jump, bend));
-        float corner = smoothstep(0.5, 1.1, bend * f0 * scale / float(w)) * (1.0 - crowd) * 0.6;
+        // how far the surface truly turns here: a low hill's facets seen along the ground bend the nearness as much as
+        // a wall's corner does, yet turn a few degrees - no lines on them
+        float2 q = i.pos.xy;
+        float3 s1 = animeFacing(q, n0, (side[0] - n0) / float(w), (side[1] - n0) / float(w));
+        float3 s2 = animeFacing(q, n0, (n0 - side[2]) / float(w), (n0 - side[3]) / float(w));
+        float3 s3 = animeFacing(q, n0, (side[0] - n0) / float(w), (n0 - side[3]) / float(w));
+        float3 s4 = animeFacing(q, n0, (n0 - side[2]) / float(w), (side[1] - n0) / float(w));
+        float turned = 1.0 - min(dot(s1, s2), dot(s3, s4));
+        edge *= max(smoothstep(0.06, 0.2, turned), smoothstep(0.15, 0.3, jump));
+        edge *= lerp(1.0, 0.5, crowd);  // a crown's many leaves: softer, or it is all lines
+        float corner = smoothstep(0.18, 0.4, turned) * step(0.0, bend) * (1.0 - crowd) * 0.6;
         float away = 1.0 / n0;
         ink = max(ink, max(edge, corner)) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, away));
     } else {
