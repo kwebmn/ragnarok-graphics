@@ -1,14 +1,21 @@
 # uaRO Graphics 3.0.28-beta.37 — what's new · 2026-12-29
 
-- The game no longer measures the same names and lines anew on every frame: their sizes are remembered. In a fight with skills this took 4-7 % of the game's time. The words look as before.
-- A switch for checking: `[debug] text_sizes = 0` in uaro-graphics.ini («The game's words measured once»), applied at once.
+- The game measured the name under the cursor anew on every frame; its size is now remembered. Pointing at an NPC
+  with no frame limit gave 456 frames a second instead of 401. With nobody under the cursor there is no difference.
+  The words look as before.
+- A switch for checking: `[debug] text_sizes = 0` in uaro-graphics.ini («The game's words measured once»), applied
+  at once.
 
 # uaRO Graphics 3.0.28-beta.36 — what's new · 2026-12-29
 
-- "Repair the files" downloads the version that is installed. It used to put the newest one in, and a rollback after that could mix two versions.
-- Removing with "Keep the settings and the texture pack" keeps everything of yours: the panels' places, the skill bars, themes, profiles, MVP timers, counters and the access to your reports.
-- When some files are held by another program during the removal, the launcher names them. The game's own libraries are not lost.
-- The update's window comes up at once, not after the network check; Cancel also works while a download waits for its next try.
+- "Repair the files" downloads the version that is installed. It used to put the newest one in, and a rollback after
+  that could mix two versions.
+- Removing with "Keep the settings and the texture pack" keeps everything of yours: the panels' places, the skill
+  bars, themes, profiles, MVP timers, counters and the access to your reports.
+- When some files are held by another program during the removal, the launcher names them. The game's own libraries
+  are not lost.
+- The update's window comes up at once, not after the network check; Cancel also works while a download waits for
+  its next try.
 - The reasons of update errors are in your language, and free disk space is checked before the download.
 - An interrupted update of the game's files does not download again what has already arrived.
 - Pictures are deleted from the texture pack under a progress window, and the launcher does not freeze.
