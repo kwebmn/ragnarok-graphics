@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.3 — what's new · 2026-12-30
+
+- Diagnostics only: with the profile on ([debug] profile) the log tells how long each jerk was taken by the computer’s interrupts. Nothing changes in the game.
+
 # uaRO Graphics 3.0.29-beta.2 — what's new · 2026-12-29
 
 - **The buffs over the minimap:** when you put the buffs on top of the minimap in «Arrange the interface», their round button and icons did not answer clicks - the minimap took them. They answer now.
