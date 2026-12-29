@@ -30,6 +30,7 @@
 #include "core/load_parts.hpp"
 #include "core/render_place.hpp"
 #include "host/draw_looks.hpp"
+#include "host/frame_threads.hpp"
 #include "host/faults.hpp"
 #include "host/gpu_priority.hpp"
 #include "host/hang_watch.hpp"
@@ -315,7 +316,8 @@ int Host::run(const Args& a) {
         LOG_ERROR("bridge: %s", error.c_str());
         return 2;
     }
-    HANDLE parent = OpenProcess(SYNCHRONIZE, FALSE, a.parent);
+    HANDLE parent = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, a.parent);
+    if (!parent) parent = OpenProcess(SYNCHRONIZE, FALSE, a.parent);
     channel_.setPeer(parent);
     g_channel = &channel_;
     wlog::setSink(forward);
@@ -442,7 +444,10 @@ int Host::run(const Args& a) {
             width = rd.i32(), height = rd.i32(), levels = rd.i32();
             if (!rd.ok()) width = height = levels = 0;
         }
-        if (type == Msg::SetProfile) host::drawlooks::set(size && data[0]);  // 3.0.27-beta.73 (F179)
+        if (type == Msg::SetProfile) {
+            host::drawlooks::set(size && data[0]);             // 3.0.27-beta.73 (F179)
+            host::framethreads::set(size && data[0], parent);  // 3.0.28-beta.48
+        }
         host::hangwatch::busy(uint32_t(type), width, height, levels);
         channel_.placeTaken(uint32_t(type), GetTickCount());
         const bool ofLoad = renderer_.loading();  // 3.0.27-beta.75 (F180): with [debug] profile the longest looked into
@@ -451,12 +456,16 @@ int Host::run(const Args& a) {
         renderer_.loadStep(partOf(type));
         if (ofLoad) host::drawlooks::message(false);
         if (ofLoad && !renderer_.loading()) host::drawlooks::loaded();
-        if (type == Msg::Present) checkLateDlss();
+        if (type == Msg::Present) {
+            checkLateDlss();
+            host::framethreads::frame();
+        }
         server_.sendLost();
         channel_.placeDone();
         host::hangwatch::idle();
     }
     host::drawlooks::set(false);
+    host::framethreads::set(false, nullptr);
     renderplace::setStepSink(nullptr);
     g_placeChannel = nullptr;
     host::hangwatch::stop();
