@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.34 — what's new · 2026-12-29
+
+- The guild window works the processor less while it is open: it searched all its markup for its buttons 32 times a frame, now once. The bag, the equipment, the skills, the status, the shop, the trade and the other windows built the same way do too.
+- The log now names what held up a frame from 50 ms, not from 80: short jerks can be looked into by a report.
+
 # uaRO Graphics 3.0.28-beta.33 — what's new · 2026-12-29
 
 - On a computer without a graphics card the super-light mode no longer draws the world at half size: enlarging the picture back cost the processor more than it saved. With a graphics card nothing changes.
