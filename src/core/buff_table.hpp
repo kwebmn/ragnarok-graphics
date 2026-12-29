@@ -21,5 +21,20 @@ extern const SkillBuff kSkillBuffs[];
 extern const size_t kSkillBuffCount;
 extern const ItemBuff kItemBuffs[];
 extern const size_t kItemBuffCount;
+// 3.0.29-beta.1 (R-DT7NNB: Halohalo eaten, +3 to all for ten minutes, and nothing shown): what each item gives for how
+// long - a status of the server's (SC_*), its icon when it has one. The server tells no icon of a status without one:
+// the item used (0x01c8) is all there is to go by
+struct ItemEffect {
+    uint16_t item, status;
+    int16_t icon;  // -1 none
+    uint32_t ms;
+    int value;       // a weaker one does not take a stronger one's place ...
+    uint8_t flags;   // ... but for kAlways; kKeepsDispell, kKeepsDeath: what does not end it
+    const char* name;   // the item's words in the server's list
+    const char* words;  // "STR +10"; "" no number to tell
+};
+constexpr uint8_t kAlways = 1, kKeepsDispell = 2, kKeepsDeath = 4;
+extern const ItemEffect kItemEffects[];
+extern const size_t kItemEffectCount;
 
 }  // namespace uagfx::buffs

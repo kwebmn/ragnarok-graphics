@@ -612,6 +612,11 @@ void Renderer::Impl::notePace(bool counts) {
         f.present = ms(n.swap, b.swap) + f.reflex;
         f.card = ms(n.card, b.card);  // 3.0.19-beta.52
         if (n.idle) f.idle = ms(n.idle, b.idle);  // 3.0.28-beta.47: only the 64-bit renderer's loop tells it
+        for (const auto& [name, ticks] : handledTicks)  // 3.0.29-beta.1
+            if (const double took = double(ticks) / perMs; took > f.messageMs) {
+                f.messageMs = took;
+                f.message = name;
+            }
         if (n.runCycles >= b.runCycles && n.runTsc >= b.runTsc)
             f.ran = framepace::ranOf(f.drawing, n.runCycles - b.runCycles, n.runTsc - b.runTsc);
         f.draws = n.drawn >= b.drawn ? n.drawn - b.drawn : n.drawn;
@@ -647,6 +652,8 @@ void Renderer::Impl::notePace(bool counts) {
     }
     paceSkipped = !counts;
     paceMarks = n;
+    handledTicks.clear();
+    handlingKnown = knownTicks();
 }
 
 bool Renderer::Impl::stampsMade() {
@@ -2791,6 +2798,26 @@ void Renderer::loadStep(loadparts::Part part) {
     if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, nowMs());
     LOG_INFO("%s; %s", impl_->mapLoad.end(nowMs()).c_str(), impl_->roomWords().c_str());
     if (!impl_->mapLoad.longest().empty()) LOG_INFO("%s", impl_->mapLoad.longest().c_str());  // 3.0.27-beta.75 (F180)
+}
+
+void Renderer::handling() {
+    if (impl_) impl_->handlingKnown = impl_->knownTicks();
+}
+
+void Renderer::handled(const char* name, long long from) {
+    if (!impl_) return;
+    LARGE_INTEGER now;
+    QueryPerformanceCounter(&now);
+    // a present: what is left of it after the frame's end is the next one's
+    const LONGLONG told = std::max<LONGLONG>(impl_->knownTicks() - impl_->handlingKnown, 0);
+    const LONGLONG took = now.QuadPart - std::max<LONGLONG>(from, impl_->paceMarks.at) - told;
+    if (took <= 0) return;
+    for (auto& [was, ticks] : impl_->handledTicks)
+        if (was == name) {
+            ticks += took;
+            return;
+        }
+    impl_->handledTicks.emplace_back(name, took);
 }
 
 void Renderer::idled(long long ticks) {

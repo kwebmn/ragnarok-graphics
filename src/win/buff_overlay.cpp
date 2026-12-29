@@ -156,6 +156,10 @@ void packet(const packets::Event& e) {
         if (c->target == me) s.timers.cast(c->skill, c->level, now);
     } else if (const auto* i = std::get_if<packets::StatusIcon>(&e)) {
         if (i->id == me) s.timers.icon(i->icon, i->on, now);
+    } else if (const auto* u = std::get_if<packets::ItemUsed>(&e)) {  // 3.0.29-beta.1: the food eaten
+        if (u->id == me && u->ok) s.timers.used(u->item, now);
+    } else if (const auto* v = std::get_if<packets::Vanish>(&e)) {
+        if (v->id == me && v->type == 1) s.timers.died();
     }
 }
 

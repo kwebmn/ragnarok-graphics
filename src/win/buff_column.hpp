@@ -22,7 +22,9 @@ namespace uagfx::win::buffcolumn {
 // own files. On the game's thread.
 bool installBuffIcons();  // the call redirected (it answers as the game's until the column shows); false: another build
 // 3.0.11-beta.63: `overflow` - what the column does not hold: under «ще N» or in a second column
-void frame(HWND game, BuffsLook look, BuffsOverflow overflow, double k, int targetWidth, int targetHeight);
+// 3.0.29-beta.1 (R-DT7NNB): `eaten` - the food and potions without an icon of the game's, by their own pictures
+void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsigned codePage, double k,
+           int targetWidth, int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 // The mouse over it is its own: the name in a tip, a click stars a favourite, «назви» opens the names
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);

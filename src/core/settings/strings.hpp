@@ -1346,6 +1346,7 @@ enum class Text : uint16_t {
     UninstallLeft, PackRewriting,
     DebugTextSizes, DebugTextSizesHint,  // 3.0.28-beta.37
     DebugRecordEffects, DebugRecordEffectsHint,  // 3.0.28-beta.39
+    BuffEaten, BuffEatenHint,  // 3.0.29-beta.1
     Count
 };
 

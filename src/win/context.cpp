@@ -1520,7 +1520,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     minimapproto::frame(window, minimapShow, pk, pw, ph);
     g_parts.mark("minimapproto", nowMs());
     // 3.0.11-beta.35: [interface] buffs - the buffs' column under the new minimap, the game's icons hidden
-    buffcolumn::frame(window, ui.buffs, ui.buffsOverflow, pk, pw, ph);
+    buffcolumn::frame(window, ui.buffs, ui.buffsOverflow, ui.buffEaten, gameCodePage(config), pk, pw, ph);
     g_parts.mark("buffcolumn", nowMs());
     trackerwin::frame(window, ui.tracker, pk, pw, ph);  // 3.0.11-beta.70: left of the buffs' column
     g_parts.mark("trackerwin", nowMs());

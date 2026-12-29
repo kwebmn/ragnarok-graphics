@@ -216,4 +216,10 @@ TEST(frame_pace_a_jerk_of_the_renderers) {
     f.idle = 0.4;  // 3.0.28-beta.47
     CHECK(framepace::jerkLine(f).find("the game's frame 1.0 (nothing of the game's there 0.4), its drawing 2.0") !=
           std::string::npos);
+    f.message = "CreateTexture";  // 3.0.29-beta.1
+    f.messageMs = 88.04;
+    CHECK(framepace::jerkLine(f).find("there 0.4; besides, the longest: CreateTexture 88.0), its drawing") !=
+          std::string::npos);
+    f.messageMs = 0.5;
+    CHECK(framepace::jerkLine(f).find("CreateTexture") == std::string::npos);
 }

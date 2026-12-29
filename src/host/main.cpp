@@ -427,9 +427,11 @@ int Host::run(const Args& a) {
         if (!come) {
             if (wait == INFINITE || channel_.peerGone()) break;  // the game has gone
             host::hangwatch::busy(0);
-            if (more)  // (a frame may be half drawn: DLSS not begun in it)
+            if (more) {  // (a frame may be half drawn: DLSS not begun in it)
+                renderer_.handling();
                 pause = DWORD(renderer_.idle());
-            else
+                renderer_.handled("the new world going up", told.QuadPart);  // 3.0.29-beta.1
+            } else
                 checkLateDlss();
             renderer_.loadStep(more ? loadparts::Part::World : loadparts::Part::Rest);
             host::hangwatch::idle();
@@ -453,7 +455,9 @@ int Host::run(const Args& a) {
         const bool ofLoad = renderer_.loading();  // 3.0.27-beta.75 (F180): with [debug] profile the longest looked into
         if (ofLoad) host::drawlooks::message(true);
         host::drawlooks::busy(true);
+        renderer_.handling();
         dispatch(type, data, size);
+        renderer_.handled(renderplace::messageName(uint32_t(type)), told.QuadPart);  // 3.0.29-beta.1
         host::drawlooks::busy(false);
         renderer_.loadStep(partOf(type));
         if (ofLoad) host::drawlooks::message(false);

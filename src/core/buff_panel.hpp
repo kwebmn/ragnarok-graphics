@@ -25,6 +25,7 @@ enum class Overflow : uint8_t { More, Lines };
 struct Entry {
     uint16_t icon = 0;                        // the game's status icon (the server's SI_*)
     std::string name;                         // its words (the game's, English)
+    std::string more;                         // 3.0.29-beta.1: after its name in the tip: "STR +10"; "" none
     std::string time;                         // buffs::label - "45", "4:32", "29m"; "" not known
     float left = -1;                          // its time left of its whole (0..1), the ring; < 0 not known
     bool warn = false;                        // under 10 seconds left

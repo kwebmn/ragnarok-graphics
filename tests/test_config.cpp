@@ -868,6 +868,15 @@ TEST(config_buff_timers) {
     CHECK(!liveUpdate(parseConfig(""), parseConfig("[buffs]\ntimers = 0\n")).next.buffTimers);
 }
 
+TEST(config_buff_eaten) {  // 3.0.29-beta.1 (R-DT7NNB)
+    CHECK(parseConfig("").buffEaten);
+    CHECK(!parseConfig("[buffs]\neaten = 0\n").buffEaten);
+    const settings::IniSetting* s = settings::findSetting("buffs.eaten");
+    CHECK(s != nullptr);
+    CHECK(appliesNow("buffs.eaten"));
+    CHECK(!liveUpdate(parseConfig(""), parseConfig("[buffs]\neaten = 0\n")).next.buffEaten);
+}
+
 // 3.0.11 (the owner: the new interface for all): the interface's tests of a part off until «Новий інтерфейс» turns it
 // on start from a file that turns it off
 const std::string kNoUi = "[interface]\nminimap = 0\n";
