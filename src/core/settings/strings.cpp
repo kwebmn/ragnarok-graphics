@@ -4562,11 +4562,11 @@ constexpr Entry kTexts[] = {
      "Відновити файли",
      "Восстановить файлы"},
     {Text::RepairAsk,
-     "Download the newest uaRO Graphics again and replace the files that are damaged or missing? The settings stay; "
-     "the settings app closes and opens again.",
-     "Завантажити найновіший uaRO Graphics ще раз і замінити пошкоджені або відсутні файли? Налаштування залишаться; "
+     "Download uaRO Graphics {1} again and replace the files that are damaged or missing? The settings stay; the "
+     "settings app closes and opens again.",
+     "Завантажити uaRO Graphics {1} ще раз і замінити пошкоджені або відсутні файли? Налаштування залишаться; "
      "утиліта закриється й відкриється знову.",
-     "Скачать новейший uaRO Graphics ещё раз и заменить повреждённые или отсутствующие файлы? Настройки останутся; "
+     "Скачать uaRO Graphics {1} ещё раз и заменить повреждённые или отсутствующие файлы? Настройки останутся; "
      "утилита закроется и откроется снова."},
     {Text::Repairing, "Repairing the files",
      "Відновлюємо файли",
@@ -12370,6 +12370,46 @@ constexpr Entry kTexts[] = {
     {Text::SearchUnderOn, "Its page shows this row when «{1}» is on.",
      "На сторінці цей рядок видно, коли ввімкнено «{1}».",
      "На странице эта строка видна, когда включено «{1}»."},
+    {Text::WhyNoAnswer, "no answer from {1} - check the internet connection (error {2})",
+     "{1} не відповідає — перевірте інтернет (помилка {2})",
+     "{1} не отвечает — проверьте интернет (ошибка {2})"},
+    {Text::WhyAnswered, "{1} answered with error {2}, try again later",
+     "{1} відповів помилкою {2}, спробуйте пізніше",
+     "{1} ответил ошибкой {2}, попробуйте позже"},
+    {Text::WhyBroke, "the connection broke, try again: the download goes on from the same place",
+     "з'єднання обірвалося, спробуйте ще раз: завантаження продовжиться з того самого місця",
+     "соединение оборвалось, попробуйте ещё раз: скачивание продолжится с того же места"},
+    {Text::WhyDamaged, "the file arrived damaged, try again",
+     "файл завантажився пошкодженим, спробуйте ще раз",
+     "файл скачался повреждённым, попробуйте ещё раз"},
+    {Text::WhyDisk, "not enough room on the game's disk: {1} MB free, {2} MB needed",
+     "на диску з грою бракує місця: вільно {1} МБ, потрібно {2} МБ",
+     "на диске с игрой не хватает места: свободно {1} МБ, нужно {2} МБ"},
+    {Text::WhyDiskFull, "the game's disk is full",
+     "на диску з грою закінчилося місце",
+     "на диске с игрой закончилось место"},
+    {Text::WhyAdmin, "Windows did not give the administrator rights this folder needs",
+     "Windows не надала прав адміністратора, потрібних для цієї теки",
+     "Windows не дала прав администратора, нужных для этой папки"},
+    {Text::WhyGame, "the game still runs, close it",
+     "гра ще працює, закрийте її",
+     "игра ещё работает, закройте её"},
+    {Text::WhyStudio, "uaRO Studio is open, close it",
+     "відкрито uaRO Studio, закрийте її",
+     "открыта uaRO Studio, закройте её"},
+    {Text::WhyFile, "the file {1} is held by another program or cannot be written",
+     "файл {1} зайнятий іншою програмою або недоступний для запису",
+     "файл {1} занят другой программой или недоступен для записи"},
+    {Text::UninstallLeft,
+     "uaRO Graphics does not draw the game any more, but some files are held by other programs and stayed: {1}. "
+     "Restart the computer and delete them by hand.",
+     "uaRO Graphics більше не малює гру, але деякі файли зайняті іншими програмами й залишилися: {1}. Перезавантажте "
+     "комп'ютер і видаліть їх вручну.",
+     "uaRO Graphics больше не рисует игру, но некоторые файлы заняты другими программами и остались: {1}. "
+     "Перезагрузите компьютер и удалите их вручную."},
+    {Text::PackRewriting, "Pictures looked through: {1} of {2}",
+     "Переглянуто картинок: {1} з {2}",
+     "Просмотрено картинок: {1} из {2}"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

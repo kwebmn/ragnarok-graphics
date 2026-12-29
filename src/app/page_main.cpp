@@ -6,6 +6,7 @@
 #include "app/setting_ids.hpp"
 #include "app/status_info.hpp"
 #include "app/update.hpp"
+#include "core/update_words.hpp"
 #include "core/key_binds.hpp"
 #include "core/settings/game_settings.hpp"
 #include "core/settings/choice_presets.hpp"
@@ -209,7 +210,8 @@ private:
         if (offered) line += L" · " + tf(u.back ? Text::MainUpdateBack : Text::MainUpdateNew, {u.offer});
         if (u.kind == UpdateState::Done && !offered) line += L" · " + t(Text::MainUpdateNone);
         p.note(line, offered ? Tone::Warn : Tone::Normal);
-        if (u.kind == UpdateState::Failed) p.note(tf(Text::UpdateFailed, {u.error}), Tone::Bad);
+        if (u.kind == UpdateState::Failed)
+            p.note(tf(Text::UpdateFailed, {update::words(host_.lang(), u.error)}), Tone::Bad);
         std::vector<ButtonItem> buttons{{kUpdateCheck, t(Text::UpdateCheck), !checking_}};
         if (offered) buttons.push_back({kUpdateNow, u.back ? tf(Text::UpdateBackButton, {u.offer}) : t(Text::UpdateNow),
                                         true, true});

@@ -299,3 +299,27 @@ TEST(the_update_leaves_the_models_when_ai_is_off) {
     CHECK(app::runUpdate(app::exeFolder(), branch("2.0.0", "", models), false, kGo, error));
     CHECK_EQ(at(L"uaro-graphics\\ai\\realesr-general-x4v3.bin"), std::string("<none>"));
 }
+
+// 3.0.28-beta.36
+TEST(repair_takes_the_version_installed) {
+    update::Manifest m = branch("3.0.0");
+    update::Archive older = m.package;
+    older.version = "2.0.0";
+    m.history = {older};
+    CHECK_EQ(update::repairArchive(m, "2.0.0 build 2026-10-22 18:00").version, std::string("2.0.0"));
+    CHECK_EQ(update::repairArchive(m, "3.0.0").version, std::string("3.0.0"));
+    CHECK_EQ(update::repairArchive(m, "1.0.0").version, std::string("3.0.0"));  // out of the history: the newest
+}
+
+TEST(update_wants_room_on_the_disk_first) {
+    fake::Windows& w = installed();
+    const update::Manifest m = branch("2.0.0");
+    w.diskFree = 10;
+    std::wstring error;
+    CHECK(!app::runUpdate(app::exeFolder(), m, false, kGo, error));
+    CHECK(error.find(L"the disk has 0 MB free") == 0);
+    CHECK_EQ(at(L"ddraw.dll"), std::string("uaRO Graphics ddraw 1.0.0"));
+    w.diskFree = 1 << 30;
+    CHECK(app::runUpdate(app::exeFolder(), m, false, kGo, error));
+    CHECK(at(L"uaro-graphics\\logs\\uaro-graphics-update.log").find("file(s) put") != std::string::npos);
+}

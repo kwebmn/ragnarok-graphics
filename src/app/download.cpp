@@ -28,7 +28,7 @@ bool open(Get& g, const std::string& host, const std::string& path, uint64_t ran
           const std::string* body = nullptr, bool quick = false) {
     g.session = WinHttpOpen(L"uaRO Graphics", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
                             WINHTTP_NO_PROXY_BYPASS, 0);
-    if (g.session && quick) WinHttpSetTimeouts(g.session, 10000, 10000, 30000, 30000);
+    if (g.session) WinHttpSetTimeouts(g.session, 10000, quick ? 10000 : 15000, 30000, 30000);  // .36: a download too
     g.connect = g.session ? WinHttpConnect(g.session, wide(host).c_str(), INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
     const std::wstring wpath = wide(path);
     g.request = g.connect ? WinHttpOpenRequest(g.connect, body ? L"POST" : L"GET", wpath.c_str(), nullptr,
@@ -99,9 +99,17 @@ bool downloadFrom(const std::string& host, const std::string& path, const std::w
     // 3.0.11-beta.291: a passing failure (no answer, 5xx, 429, a broken connection) is tried again after 2, 4, 8 s -
     // raw.githubusercontent.com answers 503 now and then; the .part is continued
     int retries = 3;
+    uint64_t shown = 0, whole = 0;  // the last told to `progress`
     const auto again = [&]() {
         if (retries <= 0) return false;
-        Sleep(DWORD(2000) << (3 - retries));
+        const int parts = (2000 << (3 - retries)) / 100;
+        for (int i = 0; i < parts; ++i) {  // 3.0.28-beta.36: Cancel heard while it waits
+            if (!progress(shown, whole)) {
+                error = "stopped";
+                return false;
+            }
+            Sleep(100);
+        }
         --retries;
         return true;
     };
@@ -135,6 +143,7 @@ bool downloadFrom(const std::string& host, const std::string& path, const std::w
         SetFilePointerEx(f, end, nullptr, FILE_END);
         const uint64_t total = have + g.length;
         uint64_t done = have;
+        whole = total;
         bool ok = progress(done, total);
         DWORD n = 0;
         std::string buffer;
@@ -143,11 +152,13 @@ bool downloadFrom(const std::string& host, const std::string& path, const std::w
             DWORD read = 0, wrote = 0;
             if (!WinHttpReadData(g.request, &buffer[0], n, &read) || !read) break;
             if (!WriteFile(f, buffer.data(), read, &wrote, nullptr) || wrote != read) {
-                error = "cannot write " + utf8(part);
+                const DWORD e = GetLastError();
+                error = e == ERROR_DISK_FULL ? "the disk is full" : "cannot write " + utf8(part);
                 ok = false;
                 break;
             }
             done += read;
+            shown = done;
             ok = progress(done, total);
             if (!ok && error.empty()) error = "stopped";
         }

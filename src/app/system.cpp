@@ -296,6 +296,11 @@ bool hasXAudio2() {
            GetFileAttributesW((std::wstring(dir, n) + L"\\xaudio2_9.dll").c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
+long long diskFree(const std::wstring& dir) {
+    ULARGE_INTEGER free{};
+    return GetDiskFreeSpaceExW((dir + L"\\").c_str(), &free, nullptr, nullptr) ? (long long)free.QuadPart : -1;
+}
+
 void waitMs(unsigned ms) { Sleep(ms); }
 
 bool elevatedNow() { return runsElevated(); }

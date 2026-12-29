@@ -77,4 +77,25 @@ std::string relativeNow(const std::string& relative) {
     return relative;
 }
 
+bool programs(const std::string& given, bool folder) {
+    std::string name = given;
+    for (char& c : name)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    if (folder) {
+        for (const char* own : {"ai", "cache", "clientlibs", "defaults", "dgvoodoo", "dlss", "launcher", "licenses",
+                                "logs", "notes", "original", "pad", "portraits", "previous", "reference", "remix",
+                                "shortcuts", "update", "voice"})
+            if (name == own) return true;
+        return false;
+    }
+    for (const char* own : {"version.txt", "dlss-version.txt", "models-version.txt", "update.ini", "install-id.txt",
+                            "card-level.txt", "pack-status.txt", "map-entry.txt", "pad-seen.txt"})
+        if (name == own) return true;
+    const size_t dot = name.find_last_of('.');
+    const std::string end = dot == std::string::npos ? "" : name.substr(dot);
+    for (const char* own : {".exe", ".dll", ".bin", ".zip", ".grf", ".log", ".bmp", ".part", ".new", ".stop"})
+        if (end == own) return true;
+    return false;
+}
+
 }  // namespace uagfx::layout

@@ -176,6 +176,14 @@ std::vector<Archive> rollbackChoices(const Manifest& m, Channel channel, const s
     return out;
 }
 
+Archive repairArchive(const Manifest& m, const std::string& installed) {
+    const std::string mine = bare(installed);
+    if (m.package.version != mine)
+        for (const Archive& a : m.history)
+            if (a.version == mine) return a;
+    return m.package;
+}
+
 bool backToRelease(Channel channel, const std::string& offered, const std::string& installed) {
     const std::string mine = bare(installed);
     return channel == Channel::Release && preRelease(mine) && isVersion(offered) && !preRelease(offered) &&

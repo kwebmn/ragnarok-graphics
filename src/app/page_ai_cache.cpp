@@ -2,6 +2,8 @@
 
 #include "app/ai_cache.hpp"
 #include "app/page.hpp"
+#include "app/update_window.hpp"
+#include "core/update_words.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -100,7 +102,28 @@ public:
             }
             if (!host_.ask(tf(Text::AiCacheAskDelete, {num((long long)gone)}))) return;
             if (busy()) return;
-            const std::string error = rewritePack(path_, keep);
+            // 3.0.28-beta.36: on a thread under a window - a big pack froze this one; the disk looked at first
+            const std::set<std::string> kept(keep.begin(), keep.end());
+            uint64_t need = 16u << 20;
+            for (const ai::CacheEntry& e : file_.entries) need += kept.count(e.name) ? e.bytes : 0;
+            std::string error;
+            if (keep.empty() || roomFor(host_.model().paths().dir, need, error)) {
+                std::wstring why;
+                const auto work = [&](const Report& report, std::wstring& w) {
+                    w = wide(rewritePack(path_, keep, [&](size_t done, size_t total) {
+                        Step s;
+                        s.what = Step::Pack;
+                        s.done = done;
+                        s.total = total;
+                        report(s);
+                    }));
+                    return w.empty();
+                };
+                runWithProgress(GetAncestor(host_.window(), GA_ROOT), t(Text::PageAiCache), host_.lang(), false, work,
+                                why);
+                error = utf8(why);
+            }
+            error = update::words(host_.lang(), error);
             if (!error.empty())
                 host_.message(tf(Text::AiCacheError, {error}), true);
             else

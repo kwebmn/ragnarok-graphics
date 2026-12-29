@@ -25,6 +25,7 @@
 #include "app/update.hpp"
 #include "app/update_run.hpp"
 #include "app/update_window.hpp"
+#include "core/update_words.hpp"
 #include "core/graphics_test.hpp"
 #include "core/layout.hpp"
 #include "core/notify.hpp"
@@ -1060,7 +1061,7 @@ void MainWindow::doApply(bool play, bool test, bool noUpdate) {
                 reload();
                 return;
             }
-            if (!put) message(wtrf(lang_, Text::PatchFailed, {utf8(why)}), true);
+            if (!put) message(wtrf(lang_, Text::PatchFailed, {update::words(lang_, utf8(why))}), true);
             startClientPatchCheck(model_->paths().dir);
         }
         const UpdateState u = updateState();

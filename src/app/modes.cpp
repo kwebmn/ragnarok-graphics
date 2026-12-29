@@ -12,6 +12,7 @@
 #include "app/update_window.hpp"
 #include "core/layout.hpp"
 #include "core/settings/ini_edit.hpp"
+#include "core/update_words.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -55,7 +56,7 @@ void then(const std::wstring& dir, const Args& a) {
 }
 
 void failed(settings::Lang l, Text t, const std::wstring& error) {
-    if (error != L"stopped") tell(wtrf(l, t, {utf8(error)}), true);
+    if (error != L"stopped") tell(wtrf(l, t, {update::words(l, utf8(error))}), true);
 }
 
 // install.bat's (an older update.bat put the package's files into uaro-graphics\): the root's copies of ddraw.dll and
@@ -75,6 +76,7 @@ int install(const std::wstring& dir, const Args& a, settings::Lang l) {
     }
     const installer::Result put = installer::putPackage(dir, staged, true);
     removeTree(work);
+    updateLog(dir, "install " + installedVersion(dir) + (put.ok ? ": done" : ": failed: " + utf8(put.error)));
     if (!put.ok) {
         if (!a.quiet) failed(l, Text::UpdateNothingChanged, put.error);
         return 1;
@@ -89,44 +91,58 @@ int install(const std::wstring& dir, const Args& a, settings::Lang l) {
 
 int update(const std::wstring& dir, const Args& a, settings::Lang l) {
     const std::string by = processName(a.pid);  // 3.0.24-beta.45: the update's log
-    const bool gone = waitFor(a.pid);
     const bool repair = a.mode == Args::Mode::Repair;
-    CheckResult c = checkNow(dir);
-    std::wstring error = wide(c.error);
-    bool ok = false;
     const std::string from = installedVersion(dir);
-    bool back = c.back;
-    if (c.ok && !a.to.empty()) {  // 3.0.17-beta.1: a version of [history] - the rollback to a recent one
-        bool found = false;
-        for (const update::Archive& h : c.branch.history)
-            if (h.version == a.to) {
-                c.branch.package = h;
-                found = back = true;
+    std::wstring error;
+    // 3.0.28-beta.36: the window first - the app's close and the check were waited for with nothing on the screen
+    const auto work = [&](const Report& report, std::wstring& e) {
+        Step check;
+        check.what = Step::Check;
+        report(check);
+        const bool gone = waitFor(a.pid);
+        CheckResult c = checkNow(dir, false);
+        bool back = c.back;
+        if (c.ok && !a.to.empty()) {  // 3.0.17-beta.1: a version of [history] - the rollback to a recent one
+            bool found = false;
+            for (const update::Archive& h : c.branch.history)
+                if (h.version == a.to) {
+                    c.branch.package = h;
+                    found = back = true;
+                    break;
+                }
+            if (!found) {
+                c.ok = false;
+                c.error = "version " + utf8(wide(a.to)) + " is not in the update's history";
             }
-        if (!found) {
-            c.ok = false;
-            error = L"version " + wide(a.to) + L" is not in the update's history";
         }
-    }
-    // 3.0.24-beta.45: another update (one at a time: runMode) put this very version in while this one waited
-    const bool same = c.ok && !repair && a.to.empty() && update::bare(c.branch.package.version) == update::bare(from);
-    updateLog(dir, std::string(repair ? "repair" : "update") + " of " + from + " to " +
-                       (c.ok ? c.branch.package.version : "? (the check failed: " + c.error + ")") + " - " +
-                       askedBy(a, by, gone));
-    if (same) {
-        updateLog(dir, "already installed (another update put it in) - nothing to do");
-        ok = true;
-    } else if (c.ok) {
-        const std::wstring title = repair ? wtr(l, Text::Repairing)
-                                   : back ? wtrf(l, Text::RollingBack, {c.branch.package.version})  // 3.0.5-beta.1
-                                          : wtrf(l, Text::UpdatingTo, {c.branch.package.version});
-        ok = runWithProgress(nullptr, title, l, a.then == Args::Then::Game,
-                             [&](const Report& report, std::wstring& e) {
-                                 return runUpdate(dir, c.branch, repair, report, e);
-                             },
-                             error);
-        if (ok && !a.to.empty()) setSkipped(dir, update::bare(from));  // not offered again: it went wrong
-    }
+        // 3.0.28-beta.36: the version installed is repaired, not the newest put in its place
+        if (c.ok && repair) c.branch.package = update::repairArchive(c.branch, from);
+        // 3.0.24-beta.45: another update (one at a time: runMode) put this very version in while this one waited
+        const bool same =
+            c.ok && !repair && a.to.empty() && update::bare(c.branch.package.version) == update::bare(from);
+        updateLog(dir, std::string(repair ? "repair" : "update") + " of " + from + " to " +
+                           (c.ok ? c.branch.package.version : "? (the check failed: " + c.error + ")") + " - " +
+                           askedBy(a, by, gone));
+        if (same) {
+            updateLog(dir, "already installed (another update put it in) - nothing to do");
+            return true;
+        }
+        if (!c.ok) {
+            e = wide(c.error);
+            return false;
+        }
+        Step known;
+        known.title = repair ? wtr(l, Text::Repairing)
+                      : back ? wtrf(l, Text::RollingBack, {c.branch.package.version})  // 3.0.5-beta.1
+                             : wtrf(l, Text::UpdatingTo, {c.branch.package.version});
+        known.total = c.branch.package.size;
+        if (!report(known)) return false;
+        if (!runUpdate(dir, c.branch, repair, report, e)) return false;
+        if (!a.to.empty()) setSkipped(dir, update::bare(from));  // not offered again: it went wrong
+        return true;
+    };
+    const bool ok = runWithProgress(nullptr, repair ? wtr(l, Text::Repairing) : L"uaRO Graphics", l,
+                                    a.then == Args::Then::Game, work, error);
     updateLog(dir, ok ? "done: " + installedVersion(dir) + " installed" : "failed, nothing changed: " + utf8(error));
     if (!ok) failed(l, Text::UpdateNothingChanged, error);
     then(dir, a);
@@ -134,8 +150,10 @@ int update(const std::wstring& dir, const Args& a, settings::Lang l) {
 }
 
 int rollback(const std::wstring& dir, const Args& a, settings::Lang l) {
-    waitFor(a.pid);
+    const std::string by = processName(a.pid);
+    const bool gone = waitFor(a.pid);
     const std::string from = installedVersion(dir), to = installer::previousVersion(dir);
+    updateLog(dir, "rollback of " + from + " to " + to + " - " + askedBy(a, by, gone));  // 3.0.28-beta.36
     std::wstring error;
     const bool ok = runWithProgress(nullptr, wtrf(l, Text::RollingBack, {to}), l, false,
                                     [&](const Report& report, std::wstring& e) {
@@ -146,6 +164,7 @@ int rollback(const std::wstring& dir, const Args& a, settings::Lang l) {
                                         return r.ok;
                                     },
                                     error);
+    updateLog(dir, ok ? "done: back to " + installedVersion(dir) : "failed, nothing changed: " + utf8(error));
     if (!ok) failed(l, Text::UpdateNothingChanged, error);
     then(dir, a);
     return ok ? 0 : 1;
@@ -174,15 +193,25 @@ int uninstallAsk(const std::wstring& dir, settings::Lang l) {
 int uninstallRun(const std::wstring& dir, const Args& a, settings::Lang l) {
     waitFor(a.pid);
     std::wstring error;
+    installer::Result r;
     const bool ok = runWithProgress(nullptr, wtr(l, Text::Uninstalling), l, false,
                                     [&](const Report& report, std::wstring& e) {
                                         if (!waitForGame(dir, report, e)) return false;
-                                        const installer::Result r = installer::uninstall(dir, a.keep);
+                                        r = installer::uninstall(dir, a.keep);
                                         if (!r.ok) e = r.error;
                                         return r.ok;
                                     },
                                     error);
-    if (ok)
+    std::string log = nowStamp() + (ok ? " removed" : " not removed: " + utf8(error)) + "\r\n";
+    for (const std::string& line : r.log) log += line + "\r\n";
+    wchar_t temp[MAX_PATH] = {};  // 3.0.28-beta.36: beside this copy - the folder's own log goes with it
+    if (GetTempPathW(MAX_PATH, temp)) writeFileAtomic(std::wstring(temp) + L"uaro-graphics-uninstall.log", log);
+    std::string left;
+    for (size_t i = 0; i < r.left.size() && i < 4; ++i) left += (i ? ", " : "") + utf8(r.left[i]);
+    if (r.left.size() > 4) left += ", +" + std::to_string(r.left.size() - 4);
+    if (ok && !left.empty())
+        tell(wtrf(l, Text::UninstallLeft, {left}), true);
+    else if (ok)
         tell(wtr(l, Text::UninstallDone) + (a.keep ? L"\n" + wtr(l, Text::UninstallKept) : L""), false);
     else
         failed(l, Text::UninstallFailed, error);
@@ -286,6 +315,9 @@ int setup(const Args& a) {
                                         return runInstall(dir, std::move(zip), report, e);
                                     },
                                     error);
+    if (ok || dirExists(dir + L"\\" + wide(layout::kOurs)))
+        updateLog(dir, ok ? "setup: " + installedVersion(dir) + " installed"  // 3.0.28-beta.36
+                          : "setup: failed, nothing changed: " + utf8(error));
     if (!ok) {
         failed(l, Text::UpdateNothingChanged, error);
         return 1;
@@ -378,24 +410,24 @@ std::wstring getDlss(HWND owner, const std::wstring& dir, settings::Lang l) {
     std::wstring error;
     const bool ok = runWithProgress(owner, wtr(l, Text::DlssDownload), l, false,
                                     [&](const Report& report, std::wstring& e) {
-                                        const CheckResult c = checkNow(dir);
+                                        const CheckResult c = checkNow(dir, false);
                                         if (!c.ok) e = wide(c.error);
                                         return c.ok && runDlss(dir, c.branch, report, e);
                                     },
                                     error);
-    return ok ? L"" : error;
+    return ok || error == L"stopped" ? error : wide(update::words(l, utf8(error)));
 }
 
 std::wstring getModels(HWND owner, const std::wstring& dir, settings::Lang l) {
     std::wstring error;
     const bool ok = runWithProgress(owner, wtr(l, Text::AiGetModels), l, false,
                                     [&](const Report& report, std::wstring& e) {
-                                        const CheckResult c = checkNow(dir);
+                                        const CheckResult c = checkNow(dir, false);
                                         if (!c.ok) e = wide(c.error);
                                         return c.ok && runModels(dir, c.branch, report, e);
                                     },
                                     error);
-    return ok ? L"" : error;
+    return ok || error == L"stopped" ? error : wide(update::words(l, utf8(error)));
 }
 
 }  // namespace uagfx::app

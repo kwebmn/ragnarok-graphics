@@ -206,7 +206,14 @@ Result putPackage(const std::wstring& dir, const std::wstring& staged, bool repa
     Journal j;
     if (!fileExists(join(staged, L"uaro-graphics\\ddraw.dll")))
         return failed(j, L"the package has no uaro-graphics\\ddraw.dll");
-    for (const std::wstring& left : {previousNew, replaced, root}) removeTree(left);
+    // 3.0.28-beta.36: a «repair» with another version is an update - the version before it is kept, else a rollback
+    // later put files of an older one among the newer ones
+    if (repair) {
+        const std::string next = versionOf(staged), now = versionOf(dir);
+        repair = next.empty() || now.empty() || update::bare(next) == update::bare(now);
+    }
+    const std::wstring older = join(work, L"older");
+    for (const std::wstring& left : {previousNew, replaced, root, older}) removeTree(left);
     // The root's copies of ddraw.dll and uaro-graphics.exe, from the package's uaro-graphics\.
     std::vector<std::pair<std::wstring, std::wstring>> files;  // the staged file, where it goes (relative)
     for (const std::wstring& f : filesUnder(join(staged, L"uaro-graphics")))
@@ -240,8 +247,11 @@ Result putPackage(const std::wstring& dir, const std::wstring& staged, bool repa
     Result r;
     if (!filesUnder(previousNew).empty()) {
         const std::wstring previous = join(dir, wide(layout::kPrevious));
-        removeTree(previous);
-        if (!moveFile(previousNew, previous, false)) r.log.push_back("installer: the rollback point was not kept");
+        // 3.0.28-beta.36: moved whole before it goes - a file held in it left half a version to roll back to
+        const bool free = !dirExists(previous) || moveFile(previous, older, false);
+        if (!free || !moveFile(previousNew, previous, false))
+            r.log.push_back("installer: the rollback point was not kept");
+        removeTree(older);
     }
     removeTree(replaced);
     r.log.push_back("installer: " + std::to_string(put) + " file(s) put, " + std::to_string(kept) +
@@ -268,7 +278,7 @@ Result putFiles(const std::wstring& dir, const std::wstring& staged) {
     return r;
 }
 
-bool canRollBack(const std::wstring& dir) { return !filesUnder(join(dir, wide(layout::kPrevious))).empty(); }
+bool canRollBack(const std::wstring& dir) { return !previousVersion(dir).empty(); }
 
 std::string previousVersion(const std::wstring& dir) {
     std::string text;
@@ -515,23 +525,32 @@ Result uninstall(const std::wstring& dir, bool keep) {
         deleteFile(join(dg, L"dgVoodoo.conf"));
         removeEmptyFolder(dg);
     }
-    if (fileExists(join(dir, L"uaro-graphics.exe")) && !deleteFile(join(dir, L"uaro-graphics.exe")))
-        r.log.push_back("installer: self");
-    const std::wstring folder = join(dir, wide(layout::kOurs));
-    if (!keep) {
-        removeTree(folder);
-    } else {
-        const auto name = [](const char* place) { return wide(place).substr(std::string(layout::kOurs).size() + 1); };
-        const std::set<std::wstring> kept = {
-            name(layout::now(layout::File::Ini)), name(layout::now(layout::File::PadIni)),
-            name(layout::now(layout::File::PadBinds)), name(layout::now(layout::File::Backups)),
-            name(layout::kTextures)};
-        for (const std::wstring& f : listFolder(folder, false))
-            if (!kept.count(f)) deleteFile(join(folder, f));
-        for (const std::wstring& d : listFolder(folder, true))
-            if (!kept.count(d)) removeTree(join(folder, d));
+    const std::wstring self = join(dir, L"uaro-graphics.exe"), folder = join(dir, wide(layout::kOurs));
+    if (fileExists(self) && !deleteFile(self)) r.left.push_back(L"uaro-graphics.exe");
+    // 3.0.28-beta.36: the game's own library that could not go back stays kept - it was deleted with the folder
+    bool originals = false;
+    for (const client_libs::Lib& lib : client_libs::all()) {
+        const std::wstring name = wide(lib.file);
+        std::string now;
+        if (!fileExists(join(join(dir, wide(layout::kOriginals)), name))) continue;
+        originals = originals || !readFile(join(dir, name), now) || client_libs::ours(now);
     }
-    if (!keep && dirExists(folder)) r.log.push_back("installer: uaro-graphics\\ could not go whole");
+    const std::wstring original = nameOf(wide(layout::kOriginals));
+    const auto goes = [&](const std::wstring& name, bool isFolder) {
+        if (isFolder && name == original && originals) return false;
+        return !keep || layout::programs(utf8(name), isFolder);
+    };
+    for (const std::wstring& f : listFolder(folder, false))
+        if (goes(f, false) && !deleteFile(join(folder, f)))
+            r.left.push_back(wide(layout::kOurs) + L"\\" + f);
+    for (const std::wstring& d : listFolder(folder, true)) {
+        if (goes(d, true)) removeTree(join(folder, d));
+        if (goes(d, true) || d == original)
+            for (const std::wstring& f : filesUnder(join(folder, d)))
+                r.left.push_back(wide(layout::kOurs) + L"\\" + d + L"\\" + f);
+    }
+    removeEmptyFolder(folder);
+    for (const std::wstring& f : r.left) r.log.push_back("installer: could not go: " + utf8(f));
     removeOldScripts(dir);
     for (const AppsEntry& e : appsEntries())  // 3.0.1: only this folder's - the other client keeps its own
         if (samePath(e.dir, dir)) removeAppsEntry(e.name);

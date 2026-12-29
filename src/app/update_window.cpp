@@ -21,6 +21,7 @@ struct Shared {  // between the progress window and the work's thread
     std::atomic<bool> cancel{false};
     SRWLOCK lock = SRWLOCK_INIT;
     Step step;
+    std::wstring title;  // 3.0.28-beta.36: a new heading, once known
     bool ok = false;
     std::wstring error;
 };
@@ -31,7 +32,7 @@ struct Small {  // a window's state
     Shared* shared = nullptr;  // the progress window's
     settings::Lang lang = settings::Lang::En;
     bool thenGame = false;
-    HWND bar = nullptr, status = nullptr, cancel = nullptr;
+    HWND bar = nullptr, status = nullptr, cancel = nullptr, head = nullptr;
 };
 
 std::wstring megabytes(uint64_t bytes, settings::Lang l) {
@@ -47,11 +48,13 @@ void showStep(Small& s) {
     Step step;
     AcquireSRWLockShared(&s.shared->lock);
     step = s.shared->step;
+    const std::wstring title = s.shared->title;
     ReleaseSRWLockShared(&s.shared->lock);
     const settings::Lang l = s.lang;
     const auto mb = [&](uint64_t v) { return utf8(megabytes(v, l)); };
     std::wstring text;
     int permille = -1;
+    if (!title.empty()) SetWindowTextW(s.head, title.c_str());
     switch (step.what) {
         case Step::Download:
             text = wtrf(l, s.thenGame ? Text::UpdateLoadedGame : Text::UpdateLoadedApp,
@@ -63,12 +66,18 @@ void showStep(Small& s) {
         case Step::WaitApp: text = wtr(l, Text::UpdateWaitApp); break;  // 3.0.24-beta.45
         case Step::Install: text = wtr(l, Text::UpdateInstalling); permille = 1000; break;
         case Step::Done: permille = 1000; break;
+        case Step::Check: text = wtr(l, Text::UpdateChecking); break;
+        case Step::Pack:
+            text = wtrf(l, Text::PackRewriting, {num((long long)step.done), num((long long)step.total)});
+            break;
     }
-    if (step.what == Step::Download || step.what == Step::Dlss || step.what == Step::Models)
+    if (step.what == Step::Download || step.what == Step::Dlss || step.what == Step::Models ||
+        step.what == Step::Pack)
         permille = step.total ? int(step.done * 1000 / step.total) : 0;
     SetWindowTextW(s.status, text.c_str());
     if (permille >= 0) SendMessageW(s.bar, PBM_SETPOS, WPARAM(permille), 0);
-    EnableWindow(s.cancel, step.what != Step::Install && step.what != Step::Done && !s.shared->cancel);
+    EnableWindow(s.cancel, step.what != Step::Install && step.what != Step::Done &&
+                               step.what != Step::Pack && !s.shared->cancel);
 }
 
 LRESULT CALLBACK proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -192,6 +201,7 @@ DWORD WINAPI workThread(void* p) {
         if (permille != lastPermille || int(st.what) != lastWhat) {  // the window is told only what it shows
             AcquireSRWLockExclusive(&a.shared->lock);
             a.shared->step = st;
+            if (!st.title.empty()) a.shared->title = st.title;
             ReleaseSRWLockExclusive(&a.shared->lock);
             PostMessageW(a.win, kStepMessage, 0, 0);
             lastPermille = permille;
@@ -241,7 +251,7 @@ bool runWithProgress(HWND owner, const std::wstring& title, settings::Lang l, bo
         error = L"no window for it";
         return false;
     }
-    w.control(L"STATIC", title, SS_LEFT | SS_NOPREFIX, 0, 16, 14, 428, 28, true);
+    s.head = w.control(L"STATIC", title, SS_LEFT | SS_NOPREFIX, 0, 16, 14, 428, 28, true);
     s.bar = w.control(PROGRESS_CLASSW, L"", PBS_SMOOTH, 0, 16, 50, 428, 16);
     SendMessageW(s.bar, PBM_SETRANGE32, 0, 1000);
     s.status = w.control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0, 16, 74, 428, 36);

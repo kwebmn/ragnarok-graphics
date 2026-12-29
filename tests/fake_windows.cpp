@@ -115,13 +115,21 @@ bool makeFolder(const std::wstring& path) {
 
 bool removeTree(const std::wstring& path) {
     fake::Windows& w = windows();
-    for (auto it = w.files.begin(); it != w.files.end();) it = fake::under(it->first, path) ? w.files.erase(it) : ++it;
+    for (auto it = w.files.begin(); it != w.files.end();)
+        it = fake::under(it->first, path) && !w.locked.count(it->first) ? w.files.erase(it) : ++it;
+    const auto held = [&](const std::wstring& folder) {  // a file held in it keeps it
+        for (const auto& f : w.files)
+            if (fake::under(f.first, folder)) return true;
+        return false;
+    };
     for (auto it = w.folders.begin(); it != w.folders.end();)
-        it = fake::under(*it, path) ? w.folders.erase(it) : ++it;
-    return w.folders.erase(path) > 0;
+        it = fake::under(*it, path) && !held(*it) ? w.folders.erase(it) : ++it;
+    return !held(path) && w.folders.erase(path) > 0;
 }
 
-bool deleteFile(const std::wstring& path) { return windows().files.erase(path) > 0; }
+bool deleteFile(const std::wstring& path) {
+    return !windows().locked.count(path) && windows().files.erase(path) > 0;
+}
 
 bool moveFile(const std::wstring& from, const std::wstring& to, bool replace) {
     fake::Windows& w = windows();
@@ -259,6 +267,7 @@ void* oneRunBegin() { return nullptr; }
 void oneRunEnd(void*) {}
 int gameWindows(const std::wstring&) { return 0; }  // 3.0.18-beta.206
 bool hasXAudio2() { return windows().xaudio2; }
+long long diskFree(const std::wstring&) { return windows().diskFree; }
 
 // 3.0.1: this folder's game by the flag above, any program by the set (full paths, any case)
 bool running(const std::wstring& exe) {

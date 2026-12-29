@@ -9,6 +9,7 @@
 #include "app/setting_ids.hpp"
 #include "app/update.hpp"
 #include "app/update_run.hpp"
+#include "core/update_words.hpp"
 #include "core/graphics_test.hpp"
 #include "core/settings/presets.hpp"
 #include "core/updates.hpp"
@@ -187,7 +188,7 @@ public:
         if (u.kind == UpdateState::Checking)
             p.note(t(Text::UpdateChecking));
         else if (u.kind == UpdateState::Failed)
-            p.note(tf(Text::UpdateFailed, {u.error}), Tone::Bad);
+            p.note(tf(Text::UpdateFailed, {update::words(host_.lang(), u.error)}), Tone::Bad);
         else if (offered)
             p.note(tf(u.back ? Text::UpdateBackNote : Text::UpdateNewer, {u.offer, kVersion}), Tone::Warn);
         else if (u.kind == UpdateState::Done)
@@ -388,7 +389,13 @@ public:
             m.refreshRunning();
             host_.rebuild();
         } else if (id == kRepair) {
-            startAndClose(Args::Mode::Repair, t(Text::RepairAsk));
+            {  // 3.0.28-beta.36: the version installed (one out of the history: the newest)
+            const UpdateState u = updateState();
+            const std::string mine = installedVersion(m.paths().dir);
+            const std::string what =
+                u.kind == UpdateState::Done ? update::repairArchive(u.branch, mine).version : update::bare(mine);
+            startAndClose(Args::Mode::Repair, tf(Text::RepairAsk, {what}));
+        }
         } else if (id == kUninstall) {
             startAndClose(Args::Mode::Uninstall, L"");  // its own window asks
         } else if (id == kSafeToggle || id == kSwitchToggle) {
