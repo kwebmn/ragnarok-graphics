@@ -210,6 +210,7 @@ profile::Sample classify(Modules& mods, uint32_t at, const uint32_t* stack, size
         if (m < 0 || v < mods[m].codeBegin + 8 || v >= mods[m].codeEnd || !mods.afterCall(v)) continue;
         frames[n++] = v;
     }
+    std::copy_n(frames, std::min(n, s.chain.size()), s.chain.begin());  // 3.0.28-beta.43
     const int here = mods.at(at);
     if (here != mods.exe()) {
         for (size_t k = 0; k < n; ++k) {

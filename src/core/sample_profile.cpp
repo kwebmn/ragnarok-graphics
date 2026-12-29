@@ -85,7 +85,20 @@ void Tally::add(uint32_t at, uint32_t caller) {
 void Tally::add(const Sample& s) {
     ++samples_;
     const int m = moduleOf(s.at);
-    ++byWhere_[!s.where.empty() ? s.where : m >= 0 ? modules_[size_t(m)].name : std::string("(no module)")];
+    const std::string place =
+        !s.where.empty() ? s.where : m >= 0 ? modules_[size_t(m)].name : std::string("(no module)");
+    ++byWhere_[place];
+    {  // 3.0.28-beta.43
+        uint32_t own = 0;
+        if (s.own && self_ < modules_.size() && s.own - modules_[self_].base < modules_[self_].size) {
+            const pe::Function* f = pe::functionAt(ownFunctions_, s.own - modules_[self_].base);
+            own = f ? f->rva : 0;
+        }
+        std::pair<std::string, uint32_t> key{place, own};
+        run_ = run_ && key == runKey_ ? run_ + 1 : 1;
+        runKey_ = std::move(key);
+        if (run_ > longest_) longest_ = run_, longestSample_ = s;
+    }
     if (m >= 0 && size_t(m) == self_) {
         const uint32_t rva = s.at - modules_[size_t(m)].base;
         ++inSelf_[rva & ~63u];
@@ -212,8 +225,22 @@ std::vector<std::string> Tally::report(const std::string& prefix, const std::str
         }
         lines.push_back(l);
     }
+    if (longest_ >= 3 && longestSample_.chain[0]) {  // 3.0.28-beta.43
+        const auto named = [this](uint32_t at) {
+            const int m = moduleOf(at);
+            char b[24];
+            std::snprintf(b, sizeof b, "+0x%x", unsigned(m >= 0 ? at - modules_[size_t(m)].base : at));
+            return (m >= 0 ? modules_[size_t(m)].name : std::string("?")) + b;
+        };
+        l = prefix + ": the longest at one place - " + std::to_string(longest_) + " samples in a row: " +
+            named(longestSample_.at);
+        for (const uint32_t at : longestSample_.chain)
+            if (at) l += " < " + named(at);
+        lines.push_back(l);
+    }
     samples_ = 0;
     stepped_ = 0;
+    run_ = longest_ = 0;
     ownEntry_.clear();
     byWhere_.clear();
     inExe_.clear();

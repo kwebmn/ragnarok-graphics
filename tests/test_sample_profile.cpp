@@ -173,3 +173,31 @@ TEST(profile_where_tells_the_tallys_places_and_keeps_them) {
     CHECK_EQ(lines[0],
              std::string("the game's thread: stood still 9.0 s - MsgWaitForMultipleObjectsEx 75.0%, Sleep 25.0%"));
 }
+
+// 3.0.28-beta.43: a frame's one long call told whole - the most samples one after another at one place, with the
+// addresses it was called through
+TEST(profile_tells_the_longest_run_at_one_place_with_its_calls) {
+    profile::Tally t;
+    t.setModules({{"uaRO.exe", 0x400000, 0x300000},
+                  {"DDRAW.dll", 0x6a000000, 0x400000},
+                  {"ntdll.dll", 0x77000000, 0x100000}},
+                 0, 1);
+    const auto sample = [](uint32_t at, const char* where) {
+        profile::Sample s;
+        s.at = at;
+        s.where = where;
+        s.chain[0] = 0x6a012345;
+        s.chain[1] = 0x417620;
+        return s;
+    };
+    for (int k = 0; k < 2; ++k) t.add(sample(0x77000010, "free from DDRAW.dll"));
+    t.add(sample(0x6a000100, ""));
+    for (int k = 0; k < 4; ++k) t.add(sample(0x77000020, "free from DDRAW.dll"));
+    std::string line;
+    for (const std::string& l : t.report(1.0))
+        if (l.find("the longest at one place") != std::string::npos) line = l;
+    CHECK_EQ(line, std::string("profile: the longest at one place - 4 samples in a row: ntdll.dll+0x20 "
+                               "< DDRAW.dll+0x12345 < uaRO.exe+0x17620"));
+    for (int k = 0; k < 2; ++k) t.add(sample(0x77000010, "free from DDRAW.dll"));  // two: nothing long
+    for (const std::string& l : t.report(1.0)) CHECK(l.find("the longest at one place") == std::string::npos);
+}
