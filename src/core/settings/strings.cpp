@@ -12416,6 +12416,11 @@ constexpr Entry kTexts[] = {
      "The game measures the same names and lines on every frame; their sizes are remembered. Off: measured each time.",
      "Гра щокадру вимірює ті самі імена й рядки; їхні розміри запам'ятовуються. Вимкнено: вимірює щоразу.",
      "Игра каждый кадр измеряет одни и те же имена и строки; их размеры запоминаются. Выключено: измеряет каждый раз."},
+    {Text::DebugRecordEffects, "Record the skills' effects", "Записувати ефекти вмінь", "Записывать эффекты умений"},
+    {Text::DebugRecordEffectsHint,
+     "The first frames of each skill's effect go into uaro-effects.txt. Jerks at a skill's first cast while it is on.",
+     "Перші кадри ефекту кожного вміння йдуть у uaro-effects.txt. Поки ввімкнено, перше застосування дає ривки.",
+     "Первые кадры эффекта каждого умения идут в uaro-effects.txt. Пока включено, первое применение даёт рывки."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

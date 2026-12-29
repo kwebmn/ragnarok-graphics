@@ -84,6 +84,7 @@ struct DrawnFrame {
     uint32_t draws = 0;    // the game's draws in it
     double pace = 0.0;     // the frame limit's wait
     double present = 0.0;  // the swap chain's present and Reflex's wait
+    double reflex = 0.0;   // 3.0.28-beta.39: of it Reflex's
     const char* part = nullptr;  // the dearest part of its drawing in the frame
     double partMs = 0.0;
     // the rest: waiting for the game's next frame (and reading it)
@@ -92,6 +93,11 @@ struct DrawnFrame {
         return left > 0.0 ? left : 0.0;
     }
 };
+
+// 3.0.28-beta.39: a long frame of the renderer's by itself (core/jerk_log tells the game's side): "a jerk: 51.7 ms -
+// waiting for the game's frame 1.0, its drawing 2.0 (ran 1.9, the card's slot 0.0; the dearest x 1.2), the frame
+// limit's wait 16.0, the present 0.3, Reflex's wait 32.4; 354 draws"
+std::string jerkLine(const DrawnFrame& f);
 
 class DrawnTally {
 public:

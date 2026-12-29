@@ -1345,6 +1345,7 @@ enum class Text : uint16_t {
     WhyNoAnswer, WhyAnswered, WhyBroke, WhyDamaged, WhyDisk, WhyDiskFull, WhyAdmin, WhyGame, WhyStudio, WhyFile,
     UninstallLeft, PackRewriting,
     DebugTextSizes, DebugTextSizesHint,  // 3.0.28-beta.37
+    DebugRecordEffects, DebugRecordEffectsHint,  // 3.0.28-beta.39
     Count
 };
 

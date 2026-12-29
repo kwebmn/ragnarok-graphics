@@ -197,3 +197,20 @@ TEST(frame_pace_an_events_words) {
              std::string("in the 3.0 s round it 10 frames, the longest 85.0 ms - the game's own 70.0, ours 9.0, "
                          "the renderer's 6.0; no archive reads"));
 }
+
+TEST(frame_pace_a_jerk_of_the_renderers) {
+    framepace::DrawnFrame f;
+    f.ms = 51.7;
+    f.drawing = 2.0;
+    f.ran = 1.9;
+    f.pace = 16.0;
+    f.present = 32.7;
+    f.reflex = 32.4;
+    f.part = "the bloom";
+    f.partMs = 1.2;
+    f.draws = 354;
+    CHECK_EQ(framepace::jerkLine(f),
+             std::string("a jerk: 51.7 ms - waiting for the game's frame 1.0, its drawing 2.0 (ran 1.9, the card's "
+                         "slot 0.0; the dearest: the bloom 1.2), the frame limit's wait 16.0, the present 0.3, "
+                         "Reflex's wait 32.4; 354 draws"));
+}

@@ -107,7 +107,7 @@ private:
     modelfade::Focus hero_;
     afterimage::Tint tint_;
     bool tintTold_ = false;
-    // 3.0.15-beta.1: the skills' effects' draws written to uaro-effects.txt in betas (core/effect_capture.hpp)
+    // 3.0.15-beta.1: the skills' effects' draws written to uaro-effects.txt ([debug] record_effects)
     effect_capture::Recorder capture_;
     std::set<int> captureFirst_;  // 3.0.15-beta.10: the effects whose first line is written
     // 3.0.15-beta.2: [effects] new_casting (core/cast_look.hpp) - the casting's walls in a copy; the circle being drawn
@@ -115,7 +115,7 @@ private:
     std::vector<uint8_t> cast_;
     bool castCircleNext_ = false, castTold_ = false, stormTold_ = false;
     uint32_t captureFrame_ = 0;
-    int captureState_ = 0;  // 0 not asked, 1 writing, -1 not (a release, or the file would not open)
+    int captureState_ = 0;  // 0 not asked, 1 writing, -1 not (the file would not open)
     void captureEffect(const effect_exe::Tag& tag, const DrawSetup& setup, DWORD fvf, const void* vertices,
                        DWORD vertexCount, const WORD* indices, DWORD indexCount);
     bool overPortalTold_ = false;  // 3.0.13-beta.15: [effects] aura_portals - where the portals were drawn

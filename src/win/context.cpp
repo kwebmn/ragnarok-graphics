@@ -604,6 +604,8 @@ bool Context::open(std::string& error) {
     loginrefusal::install();           // 3.0.11-beta.172: the server's refusals of a login in words
     dmgnumwin::install();              // 3.0.27-beta.12 (RO Classic+ idea 15): the damage numbers' own ways
     installFastFtol(config.fastFtol);  // 2.5.20: float to integer without switching the x87
+    if (!config.recordEffects)  // 3.0.28-beta.39: an old record is not sent with the reports
+        DeleteFileA(layout::join(gameDir(), layout::kEffectCapture).c_str());
     installTextSizes();                // 3.0.28-beta.37: the game's words measured once
     installChatFix();                  // 2.6.12: Enter in the chat box while a map loads (R-PVF8AV)
     installShadowFix();                // 3.0.4-beta.9: a shadow drawn while a map loads (R-VBDSCP)

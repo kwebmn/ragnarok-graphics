@@ -11,7 +11,8 @@ namespace uagfx::effect_capture {
 // 3.0.15-beta.1 (the owner: «давай» - the skills' effects redrawn after nostalRE's recipes, the casting, Heal, Magnus
 // and Storm Gust first): the facts before any redraw (feedback: the game's real draws first, 2.7.53's portal record
 // its model) - each skill effect's draws the first time its number shows in a game, a few frames of its life, into
-// uaro-graphics\logs\uaro-effects.txt (sent with a report); its textures once, made small. Betas only, kMostBytes.
+// uaro-graphics\logs\uaro-effects.txt (sent with a report); its textures once, made small.
+// While [debug] record_effects is on, kMostBytes at most.
 // 3.0.15-beta.10 (the owner: all the mages' skills redrawn in one go - «сделай както так чтобы было удобно
 // переключать»): one record for them all - 64 effects, five frames each, textures at 32, its skill named
 constexpr int kFrames[] = {0, 6, 20, 45, 90};  // frames after its first draw that are kept

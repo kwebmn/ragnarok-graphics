@@ -1673,6 +1673,9 @@ struct Config {
     bool shaderVariants = true;
     // 3.0.17-beta.7: [debug] record_scene - the driver's messages to the renderer recorded (core/scene_record.hpp)
     bool recordScene = false;
+    // 3.0.28-beta.39: [debug] record_effects - the skills' effects' first frames into uaro-effects.txt. It was every
+    // beta's: the file written among the game's draws, 4-6 frames of 40-57 ms at the first cast of each skill
+    bool recordEffects = false;
     SoundSettings sound;  // 0.91
 };
 

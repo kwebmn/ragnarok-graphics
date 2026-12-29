@@ -420,17 +420,14 @@ void Device7::flushBatch() {
     }
 }
 
-// 3.0.15-beta.1: a skill effect's draw into uaro-graphics\logs\uaro-effects.txt (core/effect_capture.hpp) - betas
-// only, the file begun anew in each game
+// 3.0.15-beta.1: a skill effect's draw into uaro-graphics\logs\uaro-effects.txt (core/effect_capture.hpp)
+// while [debug] record_effects is on (3.0.28-beta.39: it was every beta's - the jerks of each skill's first cast),
+// the file begun anew in each game
 void Device7::captureEffect(const effect_exe::Tag& tag, const DrawSetup& setup, DWORD fvf, const void* vertices,
                             DWORD vertexCount, const WORD* indices, DWORD indexCount) {
     if (!capture_.take(int(tag.id), captureFrame_)) return;
     const std::string path = layout::join(win::gameDir(), layout::kEffectCapture);
     if (captureState_ == 0) {
-        if (!std::strstr(kVersion, "beta")) {
-            captureState_ = -1;
-            return;
-        }
         FILE* f = std::fopen(path.c_str(), "wb");
         if (!f) {
             captureState_ = -1;
@@ -659,7 +656,7 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
     cmd.effect = uint8_t(tag.kind);
     cmd.effectSeed = tag.seed;
     cmd.effectId = tag.id;  // 2.7.21: Ruwach's orbs light by it
-    if (tag.kind == effect_exe::Kind::Skill && captureState_ >= 0)  // 3.0.15-beta.1
+    if (tag.kind == effect_exe::Kind::Skill && captureState_ >= 0 && c.config.recordEffects)  // 3.0.15-beta.1
         captureEffect(tag, setup, fvf, vertices, vertexCount, indices, indexCount);
     const EffectSettings& fx = c.effects();  // 2.5.11: made once a change, not each draw
     // 0.37: the skills likewise, by their own slider. (2.7.37's night that made them softer still gone in 2.7.46 -
