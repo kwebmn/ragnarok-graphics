@@ -155,6 +155,7 @@ void readTallyFrame(uint32_t gameThread);
 // at their next ask; at its very start, so a minimised game (whose presents end early) still moves them on
 void actorIndexFrame();
 std::string takeReadTally();
+void warmReadTally();  // 3.0.28-beta.40: what it needs read ahead, on a thread of its own
 // 3.0.3-beta.2: the name of the character in the game (core/char_name), as the game spells it; "" at the login and the
 // character select, or in another build of the exe (GetCharName's bytes are checked once)
 std::string readOwnName();
