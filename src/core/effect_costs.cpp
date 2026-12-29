@@ -16,6 +16,7 @@ struct Costly {
 // The usually costliest first: what keep_fps turns off while nothing is measured yet.
 const Costly kCostly[] = {
     {"grass", "grass", &EffectSettings::grass},
+    {"anime", "anime", &EffectSettings::anime},  // 3.0.29-beta.4
     {"floor_reflections", "floor", &EffectSettings::floorReflections},
     {"ao", "ao", &EffectSettings::ao},
     {"shafts", "shafts", &EffectSettings::shafts},

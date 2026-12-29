@@ -452,6 +452,11 @@ struct EffectSettings {
     // «бери все», after players on Reddit called a remake's colours «eye-searing»): saturation and contrast start at
     // 100 % as the game - they were 115 and 108 (a file still holding both: app/installer's step grade_as_game).
     bool grade = false;
+    // 3.0.29-beta.4 (the owner 30.12: «сделай аниме, с возможностью включить и выключить»): the world as if drawn - its
+    // picture in clean patches, light in soft steps, thin outlines (anime_flat_ps, anime_ps); the characters, the
+    // monsters, the effects and the interface as they are. By hand only: in no set of the effects.
+    bool anime = false;
+    int animeLines = 60;        // %, 0-100: how dark the outlines are
     int gradeSaturation = 100;  // %, 0-200
     int gradeContrast = 100;    // %, 50-150
     int gradeBrightness = 100;  // %, 50-150

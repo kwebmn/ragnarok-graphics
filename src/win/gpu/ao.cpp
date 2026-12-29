@@ -228,6 +228,91 @@ bool Renderer::Impl::applyAo() {
     return worldPass(apply, w, h, c, aoSrv[0], false);
 }
 
+void Renderer::Impl::releaseAnime() {
+    Slot& s = slots[slot];  // what the open list recorded may still read them
+    for (ID3D12Resource*& r : animeTarget) {
+        if (r) s.garbage.push_back(r);
+        r = nullptr;
+    }
+    animeWidth = animeHeight = 0;
+}
+
+bool Renderer::Impl::ensureAnime(int w, int h) {
+    if (!animeFlatPipeline) {
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+            fullScreenPipeline(root, presentVs, animeFlatPs, DXGI_FORMAT_B8G8R8A8_UNORM, 1);
+        if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                       reinterpret_cast<void**>(&animeFlatPipeline)))) {
+            animeFlatPipeline = nullptr;
+            LOG_ERROR("the drawn world: its patches' pipeline failed: it stays off");
+            return false;
+        }
+    }
+    if (w == animeWidth && h == animeHeight) return !animeFailed;
+    releaseAnime();
+    animeWidth = w;
+    animeHeight = h;
+    animeFailed = true;
+    for (int i = 0; i < 2; ++i) {
+        animeTarget[i] = createTexture2D(device, w, h, 1, DXGI_FORMAT_B8G8R8A8_UNORM,
+                                         D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, D3D12_RESOURCE_STATE_RENDER_TARGET,
+                                         nullptr);
+        animeState[i] = D3D12_RESOURCE_STATE_RENDER_TARGET;
+        if (animeSrv[i] == kNoSrv) animeSrv[i] = allocSrv();
+        if (!animeTarget[i] || animeSrv[i] == kNoSrv) {
+            LOG_ERROR("the drawn world: no video memory at %dx%d: it stays off at this size", w, h);
+            releaseAnime();
+            animeWidth = w;  // remembered as failed
+            animeHeight = h;
+            return false;
+        }
+        device->CreateRenderTargetView(animeTarget[i], nullptr, rtvHandle(kRtvAnime + UINT(i)));
+        device->CreateShaderResourceView(animeTarget[i], nullptr, cpuSrvHandle(animeSrv[i]));
+    }
+    animeFailed = false;
+    LOG_INFO("the drawn world: %dx%d", w, h);
+    return true;
+}
+
+bool Renderer::Impl::applyAnime() {
+    animeDone = true;  // tried once a frame, whatever comes of it
+    EffectTime timing(*this, kTimeAnime);
+    const UINT n = upscale ? 1 : samples;
+    const UINT code = n >= 8 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0;
+    if (!ensureScene("the drawn world") || !ensureAnime(sceneWidth, sceneHeight)) return true;
+    if (!animePipelines[code]) {
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC p =
+            fullScreenPipeline(root, presentVs, animePs, DXGI_FORMAT_B8G8R8A8_UNORM, 1u << code);
+        p.BlendState.RenderTarget[0].RenderTargetWriteMask =
+            D3D12_COLOR_WRITE_ENABLE_RED | D3D12_COLOR_WRITE_ENABLE_GREEN | D3D12_COLOR_WRITE_ENABLE_BLUE;
+        if (FAILED(device->CreateGraphicsPipelineState(&p, __uuidof(ID3D12PipelineState),
+                                                       reinterpret_cast<void**>(&animePipelines[code])))) {
+            animePipelines[code] = nullptr;
+            LOG_ERROR("the drawn world: the pipeline onto %u samples failed", 1u << code);
+            return true;
+        }
+    }
+    if (!copySceneColor() || !copySceneDepth()) return false;
+    Constants c{};
+    const camera::Projection proj = camera::projectionFor(gameWidth, gameHeight);
+    const float pv[6] = {proj.f0, proj.f1, proj.cx, proj.cy, proj.nearZ, proj.farZ};
+    std::copy(pv, pv + 6, c.projection);
+    c.scale = float(upscale ? worldScale : scale);
+    c.uiPixels[0] = float(sceneWidth);
+    c.uiPixels[1] = float(sceneHeight);
+    c.sharpen = float(std::clamp(effects.animeLines, 0, 100)) / 100.0f;
+    c.twin[0] = std::clamp(float(sceneHeight) / 1264.0f, 0.5f, 2.5f);
+    const float reach[2] = {3.0f, 5.5f};  // the finer first, the lines' own; then the patches
+    for (int i = 0; i < 2; ++i) {
+        c.footprint = std::max(reach[i] * c.twin[0], 1.5f);
+        if (!effectPass(animeFlatPipeline, animeTarget[i], animeState[i], rtvHandle(kRtvAnime + UINT(i)), sceneWidth,
+                        sceneHeight, c, i ? animeSrv[0] : sceneColorSrv, false))
+            return false;
+        transition(animeTarget[i], animeState[i], D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+    }
+    return worldPass(animePipelines[code], sceneWidth, sceneHeight, c, animeSrv[1], true, animeSrv[0]);
+}
+
 // Into the target (its samples) or the world under DLSS (one sample), as it is: the colours are made in the shader.
 bool Renderer::Impl::applyGrade() {
     gradeDone = true;  // tried once a frame, whatever comes of it
@@ -1468,7 +1553,8 @@ bool Renderer::Impl::applyUnderBlended() {
     // a blade of grass against it stays over it
     if (skyFillDue() && !applySkyFill()) return false;
     if (grassDue() && !applyGrass()) return false;            // 0.81: the grass under the characters
-    return !grass3dDue() || applyGrass3d();                   // 3.0.19-beta.33: the 3D view's
+    if (grass3dDue() && !applyGrass3d()) return false;        // 3.0.19-beta.33: the 3D view's
+    return !animeDue() || applyAnime();                       // 3.0.29-beta.4: all of that as if drawn
 }
 
 bool Renderer::Impl::finishWorld() {

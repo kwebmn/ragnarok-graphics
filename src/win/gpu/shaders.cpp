@@ -2350,6 +2350,107 @@ float4 ao_apply_ps(PresentOut i) : SV_Target {
     return float4(f, f, f, 1.0);
 }
 
+// 3.0.29-beta.4 (the owner 30.12: «сделай аниме»), the world as if drawn. First its picture in clean patches: round a
+// pixel eight sectors, each its mean and spread - the evenest ones make the colour (a Kuwahara filter, eight sectors of
+// six taps). t0 the picture, footprint the sectors' length in pixels, uiPixels.xy the size.
+float4 anime_flat_ps(PresentOut i) : SV_Target {
+    float2 t = 1.0 / uiPixels.xy;
+    float3 middle = tex0.SampleLevel(samp0, i.pos.xy * t, 0).rgb;
+    float3 sum = float3(0.0, 0.0, 0.0);
+    float weights = 0.0;
+    [unroll] for (int k = 0; k < 8; ++k) {
+        float3 m = middle * 0.4, sq = middle * middle * 0.4;
+        float w = 0.4;
+        [unroll] for (int j = 0; j < 6; ++j) {
+            float ring = j == 0 ? 0.36 : j < 3 ? 0.68 : 1.0;
+            float turn = j == 0 ? 0.0 : j < 3 ? (float(j) - 1.5) * 0.44 : (float(j) - 4.0) * 0.34;
+            float a = float(k) * 0.7853982 + turn;
+            float3 s = tex0.SampleLevel(samp0, (i.pos.xy + float2(cos(a), sin(a)) * ring * footprint) * t, 0).rgb;
+            float g = exp(-1.4 * ring * ring);
+            m += s * g;
+            sq += s * s * g;
+            w += g;
+        }
+        m /= w;
+        float spread = dot(max(sq / w - m * m, 0.0), float3(1.0, 1.0, 1.0)) + 4e-5;
+        float even = 1.0 / (spread * spread * spread);
+        sum += m * even;
+        weights += even;
+    }
+    return float4(sum / weights, 1.0);
+}
+
+// The nearness (one over the distance: along a flat surface it changes evenly over the picture, so an edge or a corner
+// alone bends it) of the pixel `p`.
+float animeNear(int2 p) {
+    return 1.0 / bedDepth(sceneDepth.Load(int3(clamp(p, int2(0, 0), int2(uiPixels.xy) - 1), 0)).r);
+}
+float animeLight(float2 p) { return dot(tex1.SampleLevel(samp0, p / uiPixels.xy, 0).rgb, float3(0.299, 0.587, 0.114)); }
+
+// Then the drawing: t0 the picture in patches, t1 the same a step finer (the lines are looked for there), t3 the depth;
+// sharpen how dark the outlines are (0-1), twinX the lines' width - the picture's height by the 1264 it was tuned at.
+float4 anime_ps(PresentOut i) : SV_Target {
+    const float3 luma = float3(0.299, 0.587, 0.114);
+    int2 p = int2(i.pos.xy);
+    float2 t = 1.0 / uiPixels.xy;
+    float3 c = tex0.Load(int3(p, 0)).rgb;
+    float l = dot(c, luma);
+    // the light in soft steps: of what is round the pixel, its own difference from that kept
+    float wide = l;
+    [unroll] for (int k = 0; k < 16; ++k) {
+        float a = float(k) * 2.399963;
+        float off = (6.0 + 1.7 * float(k)) * twinX;
+        wide += dot(tex0.SampleLevel(samp0, (i.pos.xy + float2(cos(a), sin(a)) * off) * t, 0).rgb, luma);
+    }
+    wide /= 17.0;
+    float x = wide * 6.0, whole = floor(x);
+    float stepped = (whole + smoothstep(0.24, 0.76, x - whole)) / 6.0;
+    float l2 = saturate(l + (stepped - wide) * 0.5);
+    l2 = pow(max(l2, 1e-4), 0.86) * 0.97 + 0.02;
+    c *= l2 / max(l, 0.02);
+    c = lerp(float3(l2, l2, l2), c, 1.25);
+    c.b += 0.02 * saturate(1.0 - 2.5 * l2);  // the shade a little cool
+
+    // the lines of the drawing itself: darker than both sides, and so along a stretch - a texture's grain is not
+    float drawnLine = 0.0;
+    [unroll] for (int d = 0; d < 4; ++d) {
+        float a = float(d) * 0.7853982;
+        float2 along = float2(cos(a), sin(a)) * twinX, across = float2(-along.y, along.x) * 2.6;
+        float least = 1.0;
+        [unroll] for (int s = -1; s <= 1; ++s) {
+            float2 q = i.pos.xy + along * (4.5 * float(s));
+            least = min(least, min(animeLight(q + across), animeLight(q - across)) - animeLight(q));
+        }
+        drawnLine = max(drawnLine, least);
+    }
+    float ink = smoothstep(0.02, 0.075, drawnLine) * 0.9;
+
+    // the outlines by the depth: the near side of a jump, and a wall's corners; in a crown or a bush, where the depth
+    // jumps every way at once, only its own edge against what is far behind
+    float n0 = animeNear(p);
+    if (n0 > 1e-6) {
+        int w = max(int(1.4 * twinX + 0.5), 1), r = max(int(7.0 * twinX + 0.5), 3);
+        const int2 ways[4] = {int2(1, 0), int2(0, 1), int2(1, 1), int2(1, -1)};
+        float jump = 0.0, bend = 0.0, crowd = 0.0;
+        [unroll] for (int e = 0; e < 4; ++e) {
+            float a = animeNear(p + ways[e] * w), b = animeNear(p - ways[e] * w);
+            jump = max(jump, 1.0 - min(a, b) / n0 - max(max(a, b) / n0 - 1.0, 0.0));
+            bend = max(bend, (2.0 * n0 - a - b) / n0);
+            float ra = animeNear(p + ways[e] * r), rb = animeNear(p - ways[e] * r);
+            crowd += step(0.02, abs(ra + rb - 2.0 * n0) / n0);
+        }
+        crowd = smoothstep(1.5, 3.5, crowd);
+        float edge = smoothstep(lerp(0.035, 0.14, crowd), lerp(0.09, 0.3, crowd), min(jump, bend));
+        float corner = smoothstep(0.5, 1.1, bend * f0 * scale / float(w)) * (1.0 - crowd) * 0.6;
+        float away = 1.0 / n0;
+        ink = max(ink, max(edge, corner)) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, away));
+    } else {
+        ink = 0.0;
+    }
+    c *= lerp(float3(1.0, 1.0, 1.0), float3(0.30, 0.27, 0.36), saturate(ink * sharpen * 1.35));
+    return float4(saturate(c), 1.0);
+}
+
 // 0.21, the picture's colours (grade): from its copy (t2) into the picture, before the interface. sharpen the
 // saturation (0-2), footprint the contrast and twin.x the brightness (0.5-1.5), twin.y the warmth (-1 colder to 1
 // warmer), twin.z the vignette (0-1); uiPixels.xy the world's size.

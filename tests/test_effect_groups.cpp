@@ -215,6 +215,7 @@ TEST(effect_groups_fourteen_by_what_the_eye_is_on) {
         {"butterflies", Creatures}, {"night_fireflies", Creatures},
         {"wet_walls", Caves}, {"cave_drips", Caves}, {"lit_dust", Caves},
         {"motes", Sky}, {"shared_wind", Sky},
+        {"anime", Screen},  // 3.0.29-beta.4
         {"grade", Screen}, {"region_looks", Screen}, {"bloom", Screen},
         {"hallucination_wave", Screen},
         {"smooth_light", GameFixes}, {"soft_particles", GameFixes}, {"map_fade", GameFixes},

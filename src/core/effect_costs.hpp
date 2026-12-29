@@ -33,7 +33,9 @@ inline constexpr TimedPass kTimedPasses[] = {
     {"water_more", "water's later draws"},
     // 3.0.24-beta.53 (item 13: the dear effects with no timer): the living ground (ground_life_ps - a copy of the
     // picture and a pass over all of it): the sand, the wet walls, the year, the rain's wet
-    {"ground_life", "living ground"}};
+    {"ground_life", "living ground"},
+    {"anime", "drawn world"},  // 3.0.29-beta.4
+};
 // 3.0.24-beta.53: the timed pass a pass's time goes to - the water's later runs the water's, the rest their own
 size_t timedInto(size_t pass);
 

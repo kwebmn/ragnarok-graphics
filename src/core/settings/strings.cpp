@@ -12434,6 +12434,18 @@ constexpr Entry kTexts[] = {
      "Halohalo, зелья сопротивления, свитки меткости и подобное действуют, но в игре нет для них значка. Съеденное "
      "или выпитое стоит среди баффов со своей картинкой и оставшимся временем. Считается с момента использования: "
      "после выхода из игры и возвращения их не видно, хотя они ещё действуют."},
+    {Text::FxAnime, "Anime world", "Аніме-світ", "Аниме-мир"},  // 3.0.29-beta.4
+    {Text::FxAnimeHint,
+     "The world as if drawn by hand: clean patches of colour, soft steps of light, thin outlines. Characters, "
+     "monsters, skills and the interface stay as they are. Off by default, in no set of the effects.",
+     "Світ ніби намальований від руки: чисті плями кольору, м'які сходинки світла, тонкі контури. Персонажі, монстри, "
+     "уміння та інтерфейс лишаються як є. Типово вимкнено, до жодного набору ефектів не входить.",
+     "Мир будто нарисован от руки: чистые пятна цвета, мягкие ступени света, тонкие контуры. Персонажи, монстры, "
+     "умения и интерфейс остаются как есть. По умолчанию выключено, ни в один набор эффектов не входит."},
+    {Text::FxAnimeLines, "Outlines", "Контури", "Контуры"},
+    {Text::FxAnimeLinesHint, "How dark the outlines of houses, trees and rocks are; 0 % none.",
+     "Наскільки темні контури будинків, дерев і каменів; 0 % — без них.",
+     "Насколько тёмные контуры домов, деревьев и камней; 0 % — без них."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
