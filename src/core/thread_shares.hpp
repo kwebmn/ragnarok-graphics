@@ -19,6 +19,10 @@ struct Frame {
     double game = -1.0, own = 0.0;
     double probeUs = 0.0, probeUsual = 0.0;  // a fixed piece of work of the renderer's thread: now, as a rule
     double beatMs = -1.0;  // the longest silence of a thread that only wakes every ms or so; below 0 unknown
+    // 3.0.29-beta.3 (the renderer's thread held 45 ms over that piece of work, the waking thread silent for 2): the
+    // processor most taken by interrupts and their calls (DPC) in the frame, and whether the piece of work ran on it
+    double interruptMs = -1.0;  // below 0 unknown; the system counts by some 15.6 ms
+    int interruptOn = -1, probeOn = -1;  // the processors' numbers
     std::vector<Share> threads;              // this program's, in any order
 };
 

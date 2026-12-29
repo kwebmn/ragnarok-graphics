@@ -34,6 +34,7 @@ struct Watch {
     uint64_t tsc = 0;
     LONGLONG at = 0;
     ULONG64 own = 0, gameCycles = 0, idle = 0;
+    LONGLONG interrupts[64] = {};  // 3.0.29-beta.3: each processor's, at the last frame
     double usual = 0.0;
     int lines = 0, processors = 1;
     // the list of threads made on one of its own: some 80 ms of the system's a time (the whole computer's gone through)
@@ -191,6 +192,28 @@ ULONG64 idleCycles(int processors) {
     return sum;
 }
 
+// 3.0.29-beta.3: the most of the frame a processor gave to interrupts and their calls, ms; `was` moved on
+double interruptsMost(LONGLONG (&was)[64], int processors, int& on) {
+    struct Times {  // SYSTEM_PROCESSOR_PERFORMANCE_INFORMATION, 100 ns
+        LARGE_INTEGER idle, kernel, user, dpc, interrupt;
+        ULONG count;
+    } all[64] = {};
+    using Query = LONG(WINAPI*)(int, void*, ULONG, ULONG*);
+    static const Query query = reinterpret_cast<Query>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("ntdll.dll"), "NtQuerySystemInformation")));
+    constexpr int kProcessorTimes = 8;
+    const int n = std::min(processors, 64);
+    if (!query || query(kProcessorTimes, all, ULONG(sizeof all[0]) * ULONG(n), nullptr) != 0) return -1.0;
+    double most = -1.0;
+    for (int k = 0; k < n; ++k) {
+        const LONGLONG now = all[k].dpc.QuadPart + all[k].interrupt.QuadPart;
+        const double ms = double(now - was[k]) / 10000.0;
+        was[k] = now;
+        if (ms > most) most = ms, on = k;
+    }
+    return most;
+}
+
 double probe(double perMs) {  // some 20 us of sums that touch no memory
     LARGE_INTEGER a, b;
     QueryPerformanceCounter(&a);
@@ -223,6 +246,7 @@ void frame() {
     LARGE_INTEGER now, f;
     QueryPerformanceFrequency(&f);
     const double perMs = double(f.QuadPart) / 1000.0;
+    const int probeOn = int(GetCurrentProcessorNumber());
     const double probeUs = probe(perMs);
     QueryPerformanceCounter(&now);
     const uint64_t tsc = __rdtsc();
@@ -231,6 +255,8 @@ void frame() {
     out.ms = double(now.QuadPart - w.at) / perMs;
     out.processors = w.processors;
     out.probeUs = probeUs;
+    out.probeOn = probeOn;
+    out.interruptMs = interruptsMost(w.interrupts, w.processors, out.interruptOn);
     out.probeUsual = w.usual;
     const auto share = [span](ULONG64 later, ULONG64& before) {
         const double cores = later > before && span ? double(later - before) / double(span) : 0.0;
