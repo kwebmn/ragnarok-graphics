@@ -9,7 +9,7 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.28-beta.32 (core/light_mode, win/gpu/draw.cpp)
-        {"super_light_28b32", "3.0.28-beta.32", "quality.super_light",
+        {"super_light_28b32", "3.0.28-beta.33", "quality.super_light",
          {"Super-light mode lighter with Direct3D 12", "Супер-легкий режим ще легший на Direct3D 12",
           "Супер-лёгкий режим ещё легче на Direct3D 12"},
          {"Turn the mode on and walk through a town. The ground and houses get softer, the characters and the "

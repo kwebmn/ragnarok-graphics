@@ -30,6 +30,8 @@ Step lower(int worldScale, int drawn, bool can, double gpuMs, Cap& cap) {
     return Step::Lower;
 }
 
+double shareOn(double share, bool software) { return software ? 1.0 : share; }
+
 bool wanted(double share, bool upscaled, int samples, int width, int height) {
     if (upscaled || samples > 1) return false;
     const Size s = sizeOf(width, height, share);

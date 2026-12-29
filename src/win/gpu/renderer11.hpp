@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/small_world.hpp"
 #include "core/breath.hpp"
 #include "core/critters.hpp"
 #include "core/draw_batch.hpp"
@@ -106,7 +107,9 @@ public:
     bool setScale(double k, int targetWidth, int targetHeight);
     // 2.5.16: [quality] world_scale - the world drawn at this share (0.5-1) of the picture and made larger before the
     // interface, which stays at the picture's pixels (an HD 6570: the world was most of the frame)
-    void setWorldScale(double share) { worldScale_ = std::clamp(share, 0.5, 1.0); }
+    void setWorldScale(double share) {  // 3.0.28-beta.33: whole with no card (smallworld::shareOn)
+        worldScale_ = std::clamp(smallworld::shareOn(share, software_), 0.5, 1.0);
+    }
     void setLight(uint8_t flags) { lightWanted_ = flags; }  // 2.5.20: taken at the next frame's start
     void setProfile(bool on) { profileWanted_ = on; }  // 3.0.5-beta.2: [debug] profile, taken at a frame's start
     // 3.0.5-beta.6: the graphics test's window ends at the frame's end (frame_profile::Flush)

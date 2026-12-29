@@ -23,6 +23,7 @@
 #include "core/game_camera.hpp"
 #include "core/pipeline_key.hpp"
 #include "core/scale.hpp"
+#include "core/small_world.hpp"
 #include "core/window_plan.hpp"
 #include "win/gpu/adapters.hpp"
 #include "win/gpu/ai_textures.hpp"
@@ -2908,7 +2909,8 @@ void Renderer::setLight(uint8_t flags) {
 void Renderer::setWorldScale(double share) {
     if (d3d11_) return d3d11_->setWorldScale(share);
     if (remote_) return remote_->setWorldScale(share);
-    if (!remix_) impl_->worldShare = share;  // 3.0.27-beta.72: the ground and the houses alone (small_world.cpp)
+    // 3.0.27-beta.72: the ground and the houses alone (small_world.cpp)
+    if (!remix_) impl_->worldShare = smallworld::shareOn(share, impl_->software);
 }
 
 void Renderer::setFiner(bool on) {
@@ -3110,6 +3112,7 @@ bool Renderer::create(std::string& error) {
         {
             m.adapter = narrow(d.Description);
             m.adapterMb = uint64_t(d.DedicatedVideoMemory) >> 20;
+            m.software = (d.Flags & DXGI_ADAPTER_FLAG_SOFTWARE) != 0 || d.VendorId == 0x1414;
         }
     }
     releaseAdapters(adapters);

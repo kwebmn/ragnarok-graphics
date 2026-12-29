@@ -29,6 +29,11 @@ Step lower(int worldScale, int drawn, bool can, double gpuMs, Cap& cap);
 // 3.0.28-beta.1: with Direct3D 12 as well - it was the super-light mode's alone there
 double shareOf(int worldScale, const light::Overrides& o);
 
+// 3.0.28-beta.33 (a server's virtual machine 29.12): with no graphics card (Windows' software adapter) whole - making
+// the smaller world larger cost the processor more than drawing it smaller spared (Direct3D 12 10.3 ms for 8.1; with
+// Direct3D 11 27 frames a second for 28.7). A real card (an RTX 5060 Ti): 0.10 ms for 0.27
+double shareOn(double share, bool software);
+
 // Is it drawn smaller: not under DLSS or TAA (their world has a size of its own), nor with several samples a pixel, and
 // for a whole pixel less at least
 bool wanted(double share, bool upscaled, int samples, int width, int height);
