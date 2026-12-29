@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.33 — what's new · 2026-12-29
+
+- On a computer without a graphics card the super-light mode no longer draws the world at half size: enlarging the picture back cost the processor more than it saved. With a graphics card nothing changes.
+
 # uaRO Graphics 3.0.28-beta.32 — what's new · 2026-12-29
 
 - The super-light mode is lighter: the smaller world is enlarged to the window in a much simpler way. On a computer without a graphics card this step took longer than the world itself. Alt+O → «Speed and screen» → «Super-light mode».
