@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.46 — what's new · 2026-12-29
+
+- A smaller jerk when entering a map: the game no longer looks on the disk for each picture of its interface anew at every load. Skins work as before.
+
 # uaRO Graphics 3.0.28-beta.45 — what's new · 2026-12-29
 
 - Internal: the helper used for checks can read the debug recording of the first frames. Ordinary play is not touched.
