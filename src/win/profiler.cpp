@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "core/layout.hpp"
 #include "core/pe_exports.hpp"
 #include "core/sample_profile.hpp"
 #include "core/stall_watch.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
+#include "win/paths.hpp"
 #include "win/crash.hpp"
 #include "win/stall_watch.hpp"
 
@@ -194,6 +196,44 @@ private:
     std::unordered_map<uint32_t, bool> calls_;
     bool ownRead_ = false;
     std::vector<pe::Function> ownFunctions_;
+};
+
+// 3.0.28-beta.44: the functions classify() names below are guesses - a word left on the stack by a call long over
+// passes for a return address (a town's first frame was laid on GetAttachedSurface so). With [debug] profile the
+// frames right after a load keep their samples whole in logs/uaro-stacks.bin, to be unwound afterwards by the build's
+// own unwind table. Words: 0x4B415453, the load's number, how many of its frames are left, Eip, Esp, Ebp, how many
+// words of the stack follow, those; the modules' places are in the log. Written after the frames, not in them.
+class RawStacks {
+public:
+    void add(uint32_t load, uint32_t frame, const CONTEXT& c, const uint32_t* stack, size_t words) {
+        if (told_ + words_.size() * 4 + words * 4 > kMost) return;
+        const uint32_t head[] = {0x4B415453u, load,          frame, uint32_t(c.Eip), uint32_t(c.Esp),
+                                 uint32_t(c.Ebp), uint32_t(words)};
+        words_.insert(words_.end(), head, head + 7);
+        words_.insert(words_.end(), stack, stack + words);
+    }
+    void write(const Modules& mods) {
+        if (words_.empty()) return;
+        const std::string path = gameDir() + "\\" + layout::kLogs + "\\uaro-stacks.bin";
+        const HANDLE f = CreateFileA(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr,
+                                     told_ ? OPEN_ALWAYS : CREATE_ALWAYS, 0, nullptr);
+        if (f != INVALID_HANDLE_VALUE) {
+            SetFilePointer(f, 0, nullptr, FILE_END);
+            DWORD wrote = 0;
+            WriteFile(f, words_.data(), DWORD(words_.size() * 4), &wrote, nullptr);
+            CloseHandle(f);
+        }
+        if (!told_)
+            for (const profile::Module& m : mods.forTally())
+                LOG_INFO("stacks: %s at 0x%x, %u bytes", m.name.c_str(), unsigned(m.base), unsigned(m.size));
+        told_ += words_.size() * 4;
+        words_.clear();
+    }
+
+private:
+    static constexpr size_t kMost = size_t(6) << 20;
+    std::vector<uint32_t> words_;
+    size_t told_ = 0;
 };
 
 // What a sample is (3.0.2-beta.12): its return addresses on the stack's copy, innermost first; outside uaRO.exe the
@@ -394,6 +434,7 @@ void Profiler::sampleLoop() {
     // load sampled whole, each told - the first kFreshLoads loads of a game
     constexpr int kFreshFrames = 3, kFreshLoads = 20;
     int fresh = 0, freshLoads = 0;
+    RawStacks raw;  // 3.0.28-beta.44
     bool wasOn = false, windowLive = false, stillLive = false, hangTold = false;
     // 3.0.26-beta.26: a stall past the told ones sampled still, its words only shared (a drop's report); when shared
     bool stillQuiet = false;
@@ -570,7 +611,9 @@ void Profiler::sampleLoop() {
             if (open) (leaving_ ? before : window).add(s);
             if (stillLive) still.add(s);
             if (slowFrame.slow()) slow.add(s);
+            if (on && fresh > 0 && !open) raw.add(uint32_t(freshLoads), uint32_t(fresh), c, stack, words);
         }
+        if (fresh == 0) raw.write(mods);
         if (on) {
             const ULONGLONG now = GetTickCount64();
             if (now - since >= 10000) {
