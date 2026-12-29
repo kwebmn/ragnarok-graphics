@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.28-beta.43 — what's new · 2026-12-29
+
+- A smaller jerk when entering a map: the pictures in the game's windows (icons, backgrounds) are redrawn faster. They look the same, dot for dot.
+- The log: a long frame now tells through which calls its longest place was reached.
+
 # uaRO Graphics 3.0.28-beta.42 — what's new · 2026-12-29
 
 - Log: the first three frames after a map's load are now measured whole, and a jerk's line tells how much went to the renderer and whether the game waited for room. Needed to make entering a town smoother still.
