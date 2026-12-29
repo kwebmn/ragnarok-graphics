@@ -359,13 +359,14 @@ void fill(Model& m, const iw::Layout& L, const std::vector<iw::Item>& items, con
 
 bool refit(Rml::ElementDocument* doc, iw::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
-    const std::vector<Placed> cells = placesOf(doc, "cellbox");
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    const std::vector<Placed> cells = at.of("cellbox");
     const size_t count = size_t(std::max(1, L.columns) * std::max(1, L.rows));
     if (cells.size() != count) return false;
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
     const auto one = [&](const char* part, panel::Box& to) {
-        const std::vector<Placed> p = placesOf(doc, part);
+        const std::vector<Placed> p = at.of(part);
         to = p.empty() ? panel::Box{} : p.front().box;
     };
     L.glass = panel::Box{0, 0, size.x, size.y};
@@ -380,13 +381,13 @@ bool refit(Rml::ElementDocument* doc, iw::Layout& L) {
     one("footer", L.footer);
     one("bar", L.bar);
     one("picked", L.picked);  // 3.0.18-beta.155
-    const std::vector<Placed> tabs = placesOf(doc, "tab");
+    const std::vector<Placed> tabs = at.of("tab");
     L.tabs.clear();
     for (const Placed& t : tabs) L.tabs.push_back(t.box);
     L.cells.clear();
     for (const Placed& c : cells) L.cells.push_back(c.box);
     L.acts.clear();  // 3.0.24-beta.51: the window's own buttons
-    for (const Placed& a : placesOf(doc, "act")) L.acts.push_back(a.box);
+    for (const Placed& a : at.of("act")) L.acts.push_back(a.box);
     return true;
 }
 

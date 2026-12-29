@@ -402,18 +402,19 @@ void fill(Model& m, const kw::Layout& L, const kw::Data& d, const kw::Show& sh, 
 
 bool refit(Rml::ElementDocument* doc, kw::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
     // 3.0.24-beta.27: the side panel is the tree's alone (the narrow list has none) - the title tells it laid out
-    const std::vector<Placed> sides = placesOf(doc, "side");
-    if (placesOf(doc, "title").empty() || (L.tree && sides.empty())) return false;
+    const std::vector<Placed> sides = at.of("side");
+    if (at.of("title").empty() || (L.tree && sides.empty())) return false;
     const auto one = [&](const char* part, panel::Box& to) {
-        const std::vector<Placed> p = placesOf(doc, part);
+        const std::vector<Placed> p = at.of(part);
         to = p.empty() ? panel::Box{} : p.front().box;
     };
     const auto byIndex = [&](const char* part, std::vector<panel::Box>& to) {
         for (panel::Box& b : to) b = panel::Box{};
-        for (const Placed& p : placesOf(doc, part)) {
+        for (const Placed& p : at.of(part)) {
             const int i = p.index - L.first;
             if (i >= 0 && i < int(to.size())) to[size_t(i)] = p.box;
         }
@@ -433,9 +434,9 @@ bool refit(Rml::ElementDocument* doc, kw::Layout& L) {
     one("reset", L.reset);
     L.side = sides.empty() ? panel::Box{} : sides.front().box;
     L.tabs.clear();
-    for (const Placed& p : placesOf(doc, "tab")) L.tabs.push_back(p.box);
+    for (const Placed& p : at.of("tab")) L.tabs.push_back(p.box);
     L.choices.clear();
-    for (const Placed& p : placesOf(doc, "choice")) L.choices.push_back(p.box);
+    for (const Placed& p : at.of("choice")) L.choices.push_back(p.box);
     if (L.tree) {  // the diagram moved as its view moved
         panel::Box view;
         one("view", view);

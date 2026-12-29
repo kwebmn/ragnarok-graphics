@@ -166,6 +166,36 @@ std::string iconOf(const std::string& aegis, int side, float& w) {
 
 }  // namespace
 
+// 3.0.28-beta.34: the one walk finds what a search for each part finds - on every tab, the hidden parts left out
+TEST(uikit_guild_places_in_one_walk_as_by_a_search_each) {
+    static gl::Model m;
+    size_t all = 0;
+    for (const gc::Tab tab : {gc::Tab::Info, gc::Tab::Members, gc::Tab::Positions, gc::Tab::Skills,
+                              gc::Tab::Expelled, gc::Tab::Notice}) {
+        gl::fill(m, frameOf(tab, 1, 5), iconOf, [](int) { return std::string("pic:emblem"); }, nullptr);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        const uagfx::uikit::Places at(d);
+        for (const char* part : {"title", "close", "tab", "skill", "plus", "use", "raise", "member", "head", "search",
+                                 "action", "position", "edit", "expelled", "field", "save", "cancel", "allmembers",
+                                 "mbar", "pickbox", "pick", "askfield", "askyes", "askno", "toggle", "step", "unfold",
+                                 "ally", "enemy", "emblem", "emblemfile", "emblemdir", "nosuch"}) {
+            const std::vector<uagfx::uikit::Placed> one = uagfx::uikit::placesOf(d, part), walk = at.of(part);
+            CHECK_EQ(walk.size(), one.size());
+            for (size_t i = 0; i < one.size() && i < walk.size(); ++i) {
+                CHECK_EQ(walk[i].index, one[i].index);
+                CHECK(walk[i].box.x == one[i].box.x && walk[i].box.y == one[i].box.y);
+                CHECK(walk[i].box.w == one[i].box.w && walk[i].box.h == one[i].box.h);
+            }
+            all += one.size();
+        }
+    }
+    std::printf("  %zu places on the six tabs\n", all);
+    CHECK(all > 40);
+}
+
 TEST(uikit_guild_skills_tab_laid_out_with_every_part_pressable) {
     static gl::Model m;
     gl::fill(m, frameOf(gc::Tab::Skills, 1, 5), iconOf, [](int) { return std::string("pic:emblem"); }, nullptr);

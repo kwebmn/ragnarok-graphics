@@ -159,14 +159,15 @@ void fill(Model& m, const tw::Side& me, const tw::Side& them, const tw::Show& sh
 
 bool refit(Rml::ElementDocument* doc, tw::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
-    const std::vector<Placed> cells = placesOf(doc, "cellbox"), buttons = placesOf(doc, "button"),
-                              heads = placesOf(doc, "sidehead"), zrows = placesOf(doc, "zrow");
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    const std::vector<Placed> cells = at.of("cellbox"), buttons = at.of("button"),
+                              heads = at.of("sidehead"), zrows = at.of("zrow");
     if (cells.size() != size_t(2 * tw::kSlots) || buttons.size() != 3 || heads.size() != 2 || zrows.size() != 2)
         return false;
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
     const auto one = [&](const char* part, panel::Box& to) {
-        const std::vector<Placed> p = placesOf(doc, part);
+        const std::vector<Placed> p = at.of(part);
         to = p.empty() ? panel::Box{} : p.front().box;
     };
     L.glass = panel::Box{0, 0, size.x, size.y};

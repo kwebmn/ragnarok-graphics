@@ -151,11 +151,12 @@ void fill(Model& m, const sw::Layout& L, const sw::Data& d, const sw::Show& sh, 
 
 bool refit(Rml::ElementDocument* doc, sw::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
-    const std::vector<Placed> tabs = placesOf(doc, "tab");
+    const std::vector<Placed> tabs = at.of("tab");
     if (size.x <= 0 || size.y <= 0 || tabs.size() != size_t(sw::kTabs)) return false;
     float dx = 0, dy = 0;
-    if (!layered::bodyShift(doc, panel::Box{0, L.title.y + L.title.h, 0, 0}, dx, dy)) return false;
+    if (!layered::bodyShift(at, panel::Box{0, L.title.y + L.title.h, 0, 0}, dx, dy)) return false;
     const auto shift = [&](panel::Box& b) {
         if (b.w > 0) b.x += dx, b.y += dy;
     };
@@ -166,8 +167,8 @@ bool refit(Rml::ElementDocument* doc, sw::Layout& L) {
     for (panel::Box& b : L.buffChips) shift(b);
     for (auto* list : {&L.rows, &L.pluses, &L.battleRows, &L.planRowsBoxes, &L.planMinus, &L.planPlus})
         for (panel::Box& b : *list) shift(b);
-    const std::vector<Placed> close = placesOf(doc, "close"), chip = placesOf(doc, "chip"),
-                              head = placesOf(doc, "title");
+    const std::vector<Placed> close = at.of("close"), chip = at.of("chip"),
+                              head = at.of("title");
     if (!close.empty()) L.close = close.front().box;
     if (!chip.empty()) L.freeChip = chip.front().box;
     for (int i = 0; i < sw::kTabs; ++i) L.tabs[i] = tabs[size_t(i)].box;

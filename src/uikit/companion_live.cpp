@@ -54,15 +54,15 @@ void common(Model& m, const std::string& name, int level, const std::string& lev
     m.level = lv;
 }
 
-panel::Box one(Rml::ElementDocument* doc, const char* part) {
-    const std::vector<Placed> p = placesOf(doc, part);
+panel::Box one(const Places& at, const char* part) {
+    const std::vector<Placed> p = at.of(part);
     return p.empty() ? panel::Box{} : p.front().box;
 }
 
 // The skills' boxes by row: every vector as long as `rows` (its core one's), w 0 where nothing is shown
-void rowsOf(Rml::ElementDocument* doc, const char* part, std::vector<panel::Box>& to) {
+void rowsOf(const Places& at, const char* part, std::vector<panel::Box>& to) {
     for (panel::Box& b : to) b = panel::Box{};
-    for (const Placed& p : placesOf(doc, part))
+    for (const Placed& p : at.of(part))
         if (p.index >= 0 && p.index < int(to.size())) to[size_t(p.index)] = p.box;
 }
 
@@ -225,29 +225,31 @@ void fillMerc(Model& m, const mc::Info& i, const mc::Show& sh, const mc::Texts& 
 
 bool refitHomun(Rml::ElementDocument* doc, hc::Layout& L) {
     if (!sized(doc, L.glass, L.w, L.h)) return false;
-    L.title = one(doc, "title");
-    L.close = one(doc, "close");
-    L.buttons[0] = one(doc, "feed");
-    L.skillsHead = one(doc, "skillshead");
-    L.remove = one(doc, "remove");
-    rowsOf(doc, "skill", L.skillRows);
-    rowsOf(doc, "plus", L.skillPlus);
-    rowsOf(doc, "less", L.skillLess);
-    rowsOf(doc, "more", L.skillMore);
-    rowsOf(doc, "level", L.skillLevel);
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    L.title = one(at, "title");
+    L.close = one(at, "close");
+    L.buttons[0] = one(at, "feed");
+    L.skillsHead = one(at, "skillshead");
+    L.remove = one(at, "remove");
+    rowsOf(at, "skill", L.skillRows);
+    rowsOf(at, "plus", L.skillPlus);
+    rowsOf(at, "less", L.skillLess);
+    rowsOf(at, "more", L.skillMore);
+    rowsOf(at, "level", L.skillLevel);
     return true;
 }
 
 bool refitMerc(Rml::ElementDocument* doc, mc::Layout& L) {
     if (!sized(doc, L.glass, L.w, L.h)) return false;
-    L.title = one(doc, "title");
-    L.close = one(doc, "close");
-    L.skills = one(doc, "skillshead");
-    L.dismiss = one(doc, "remove");
-    rowsOf(doc, "skill", L.skillRows);
-    rowsOf(doc, "less", L.skillLess);
-    rowsOf(doc, "more", L.skillMore);
-    rowsOf(doc, "level", L.skillLevel);
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
+    L.title = one(at, "title");
+    L.close = one(at, "close");
+    L.skills = one(at, "skillshead");
+    L.dismiss = one(at, "remove");
+    rowsOf(at, "skill", L.skillRows);
+    rowsOf(at, "less", L.skillLess);
+    rowsOf(at, "more", L.skillMore);
+    rowsOf(at, "level", L.skillLevel);
     return true;
 }
 

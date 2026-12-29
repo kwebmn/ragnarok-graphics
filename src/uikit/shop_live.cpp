@@ -78,8 +78,8 @@ std::string filled(std::string form, const std::string& value) {
     return form;
 }
 
-panel::Box one(Rml::ElementDocument* doc, const char* part) {
-    const std::vector<Placed> p = placesOf(doc, part);
+panel::Box one(const Places& at, const char* part) {
+    const std::vector<Placed> p = at.of(part);
     return p.empty() ? panel::Box{} : p.front().box;
 }
 
@@ -294,27 +294,28 @@ void fill(Model& m, const sw::Data& d, const std::vector<int>& shown, const sw::
 
 bool refit(Rml::ElementDocument* doc, sw::Layout& L) {
     if (!doc || !doc->IsVisible()) return false;
+    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
     const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
     if (size.x <= 0 || size.y <= 0) return false;
-    const std::vector<Placed> tabs = placesOf(doc, "tab");
+    const std::vector<Placed> tabs = at.of("tab");
     if (tabs.size() != 2) return false;
     L.glass = panel::Box{0, 0, size.x, size.y};
     L.w = int(std::ceil(size.x));
     L.h = int(std::ceil(size.y));
-    L.title = one(doc, "title");
+    L.title = one(at, "title");
     L.title = panel::Box{0, 0, size.x, L.title.y + L.title.h};
-    L.close = one(doc, "close");
+    L.close = one(at, "close");
     L.tabs = {tabs[0].box, tabs[1].box};
-    L.searchBox = one(doc, "search");
-    L.list = one(doc, "list");
-    L.cart = one(doc, "cart");
-    L.confirm = one(doc, "confirm");
-    L.clear = one(doc, "clear");
-    L.etc = one(doc, "etc");  // 3.0.24-beta.21: none while hidden
-    L.footer = one(doc, "footer");
+    L.searchBox = one(at, "search");
+    L.list = one(at, "list");
+    L.cart = one(at, "cart");
+    L.confirm = one(at, "confirm");
+    L.clear = one(at, "clear");
+    L.etc = one(at, "etc");  // 3.0.24-beta.21: none while hidden
+    L.footer = one(at, "footer");
     const auto rows = [&](const char* part, int first, std::vector<panel::Box>& to) {
         for (panel::Box& b : to) b = panel::Box{};
-        for (const Placed& p : placesOf(doc, part)) {
+        for (const Placed& p : at.of(part)) {
             const int i = p.index - first;
             if (i >= 0 && i < int(to.size())) to[size_t(i)] = p.box;
         }
