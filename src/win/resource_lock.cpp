@@ -32,6 +32,8 @@ SRWLOCK g_tallyLock = SRWLOCK_INIT;
 std::atomic<uint32_t> g_tallyLoader{0};  // the tally's loader: seen as it is with no lock taken
 reslock::Tally g_tally;
 uint32_t g_waits = 0, g_skips = 0, g_loadWaits = 0, g_loadSkips = 0;
+SRWLOCK g_gateLock = SRWLOCK_INIT;
+reslock::Gate g_gate;  // 3.0.28-beta.41
 double g_waitMs = 0, g_longestMs = 0, g_loadMs = 0, g_loadLongestMs = 0;
 
 // The loader seen now (its handle; 0: none) - a load gone by told in one line when anything waited in it
@@ -40,8 +42,9 @@ void noteLoader(uint32_t loader) {
     AcquireSRWLockExclusive(&g_tallyLock);
     if (reslock::seen(g_tally, loader) && (g_loadWaits || g_loadSkips)) {
         LOG_INFO("resources: a map's model load gone by - the game's thread waited for its loader %u times, %.1f ms in "
-                 "all, the longest %.2f ms; %u calls inside a DirectDraw call left as the game does",
-                 g_loadWaits, g_loadMs, g_loadLongestMs, g_loadSkips);
+                 "all, the longest %.2f ms; %u calls inside a DirectDraw call left as the game does; the loader held "
+                 "back %.0f ms for the game's frames",
+                 g_loadWaits, g_loadMs, g_loadLongestMs, g_loadSkips, g_gate.heldMs());
         g_loadWaits = g_loadSkips = 0;
         g_loadMs = g_loadLongestMs = 0;
     }
@@ -78,6 +81,37 @@ Turn turn(uint32_t loader, size_t i, bool waited, double ms) {
     return t;
 }
 
+// 3.0.28-beta.41: the loader stands before its next file while the game's thread makes its frame (core/res_lock Gate)
+uintptr_t g_get = 0;
+std::atomic<uint32_t> g_gameThread{0};  // of the frames' end: none known, nothing held
+std::atomic<bool> g_held{false};
+HANDLE g_open = nullptr;  // set: the loader goes on
+
+double nowMs();
+
+// The game's thread is to wait for the loader now
+void holdLoader(uint32_t loader) {
+    if (!g_open || GetCurrentThreadId() != g_gameThread.load(std::memory_order_relaxed)) return;
+    AcquireSRWLockExclusive(&g_gateLock);
+    if (g_gate.asked(loader, nowMs())) {
+        ResetEvent(g_open);
+        g_held.store(true, std::memory_order_release);
+    }
+    ReleaseSRWLockExclusive(&g_gateLock);
+}
+
+// The loader's thread before a file: holds none of the game's locks here (one taken - inside another file's reading)
+void standHere(const CRITICAL_SECTION* lock) {
+    const DWORD self = GetCurrentThreadId();
+    if (self == g_gameThread.load(std::memory_order_relaxed) || uintptr_t(lock->OwningThread) == self ||
+        Context::get().heldHere())
+        return;
+    AcquireSRWLockShared(&g_gateLock);
+    const double left = g_gate.left(nowMs());
+    ReleaseSRWLockShared(&g_gateLock);
+    if (left > 0) WaitForSingleObject(g_open, DWORD(left) + 1);
+}
+
 double msSince(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
     static const double hz = [] {
         LARGE_INTEGER f{};
@@ -85,6 +119,17 @@ double msSince(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
         return f.QuadPart > 0 ? double(f.QuadPart) : 1.0;
     }();
     return double(b.QuadPart - a.QuadPart) * 1000.0 / hz;
+}
+
+double nowMs() {
+    static const LARGE_INTEGER from = [] {
+        LARGE_INTEGER t{};
+        QueryPerformanceCounter(&t);
+        return t;
+    }();
+    LARGE_INTEGER t{};
+    QueryPerformanceCounter(&t);
+    return msSince(from, t);
 }
 
 // The game's lock for the call's time, as core/res_lock tells
@@ -111,6 +156,7 @@ public:
                          "as the game does (its %u in this load; %u since the start)", g_what[i], t.n, t.all);
             return;
         }
+        holdLoader(loaderNow);
         LARGE_INTEGER a{}, b{};
         QueryPerformanceCounter(&a);
         EnterCriticalSection(lock);
@@ -144,6 +190,22 @@ uint32_t __attribute__((thiscall)) none(uint32_t self) {
     return reinterpret_cast<NoneFn>(g_fn[I])(self);
 }
 
+// Get 0x5131F0: the game's own, with its own lock - the loader's stands before it while held; the game's thread finding
+// the lock busy holds the loader back too
+uint32_t __attribute__((thiscall)) getOne(uint32_t self, uint32_t arg) {
+    if (self == kResMgr) {
+        CRITICAL_SECTION* const lock = reinterpret_cast<CRITICAL_SECTION*>(uintptr_t(self + kLock));
+        if (g_held.load(std::memory_order_acquire)) {
+            standHere(lock);
+        } else if (const uint32_t loader = *reinterpret_cast<volatile uint32_t*>(uintptr_t(kLoader));
+                   loader && GetCurrentThreadId() == g_gameThread.load(std::memory_order_relaxed)) {
+            if (TryEnterCriticalSection(lock)) LeaveCriticalSection(lock);
+            else holdLoader(loader);
+        }
+    }
+    return reinterpret_cast<OneFn>(g_get)(self, arg);
+}
+
 const void* const kOne[kMost] = {
     reinterpret_cast<const void*>(&one<0>), reinterpret_cast<const void*>(&one<1>),
     reinterpret_cast<const void*>(&one<2>), reinterpret_cast<const void*>(&one<3>),
@@ -168,8 +230,27 @@ void install() {
         if (g_fn[i]) ++caught;
         else LOG_INFO("resources: %s (0x%X) not caught - another build of uaRO.exe", fns[i].what, fns[i].at);
     }
+    const reslock::Fn& get = reslock::getter();
+    g_open = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+    if (g_open) g_get = codedetour::detour(get.at, get.code, get.size, reinterpret_cast<const void*>(&getOne));
+    LOG_INFO("resources: the map's model loader %s",
+             g_get ? "stands back while the game's thread makes a frame that waited for it"
+                   : "not held back - another build of uaRO.exe");
     LOG_INFO("resources: %u of the game's %u cache functions with no lock take its lock while a map's models load",
              unsigned(caught), unsigned(count));
+}
+
+void frameEnd() {
+    g_gameThread.store(GetCurrentThreadId(), std::memory_order_relaxed);
+    if (!g_get) return;
+    const bool gone = *reinterpret_cast<volatile uint32_t*>(uintptr_t(kLoader)) == 0;
+    if (gone && g_tallyLoader.load(std::memory_order_relaxed)) noteLoader(0);
+    if (!gone && !g_held.load(std::memory_order_relaxed)) return;
+    AcquireSRWLockExclusive(&g_gateLock);
+    g_gate.frameEnd(nowMs());
+    if (gone) g_gate.gone();
+    if (g_held.exchange(false, std::memory_order_release)) SetEvent(g_open);
+    ReleaseSRWLockExclusive(&g_gateLock);
 }
 
 }  // namespace uagfx::win::resourcelock

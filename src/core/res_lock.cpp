@@ -1,5 +1,7 @@
 #include "core/res_lock.hpp"
 
+#include <algorithm>
+
 namespace uagfx::reslock {
 namespace {
 
@@ -18,7 +20,12 @@ const Fn kFns[] = {
     {0x513940, kOld, sizeof kOld, 0, "the old files' clean-up"},     // the world's clean-up, the game's end
 };
 
+const uint8_t kGet[] = {0x55, 0x8B, 0xEC, 0x81, 0xEC, 0xA4, 0x02, 0x00, 0x00};
+const Fn kGetter = {0x5131F0, kGet, sizeof kGet, 1, "a file's taking"};
+
 }  // namespace
+
+const Fn& getter() { return kGetter; }
 
 Take take(bool loader, bool made, bool inCall) {
     if (!loader || !made) return Take::No;
@@ -43,5 +50,36 @@ uint32_t count(Tally& t, uint32_t loader, size_t fn) {
     seen(t, loader);
     return fn < kFunctions ? ++t.n[fn] : 0;
 }
+
+void Gate::end(double nowMs) {
+    if (!closed_) return;
+    closed_ = false;
+    heldMs_ += std::max(0.0, std::min(nowMs, until_) - since_);
+}
+
+bool Gate::asked(uint32_t loader, double nowMs) {
+    if (!loader) return false;
+    if (closed_ && nowMs >= until_) end(nowMs);
+    if (loader != loader_) {
+        end(nowMs);
+        loader_ = loader;
+        heldMs_ = 0;
+    }
+    if (closed_ || heldMs_ >= kMostLoadMs) return closed_;
+    closed_ = true;
+    since_ = nowMs;
+    until_ = nowMs + std::min(kMostHeldMs, kMostLoadMs - heldMs_);
+    return true;
+}
+
+bool Gate::frameEnd(double nowMs) {
+    const bool was = closed_;
+    end(nowMs);
+    return was;
+}
+
+void Gate::gone() { *this = Gate{}; }
+
+double Gate::left(double nowMs) const { return closed_ ? std::max(0.0, until_ - nowMs) : 0.0; }
 
 }  // namespace uagfx::reslock

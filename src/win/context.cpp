@@ -1106,6 +1106,7 @@ void Context::toggleCompare() {
 }
 
 void Context::present(const Rect& source, bool waitForVblank) {
+    resourcelock::frameEnd();  // 3.0.28-beta.41: a map's model loader held back goes on
     dx7::flushGroundBatch();  // 3.0.19-beta.50: the gathered ground cells into the frame before it goes
     dx7::setGroundBatch(config.batchGround);  // [quality] batch_ground, for the next frame
     // 3.0.20-beta.4: [view3d] own_models, for the next frame; 3.0.22-beta.18: none while the compare key shows the
