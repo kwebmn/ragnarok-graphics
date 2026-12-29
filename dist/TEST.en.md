@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.45 — what's new · 2026-12-29
+
+- Internal: the helper used for checks can read the debug recording of the first frames. Ordinary play is not touched.
+
 # uaRO Graphics 3.0.28-beta.44 — what's new · 2026-12-29
 
 - Internal: with the debug recording on, the first frames after a map loads are kept in more detail. Ordinary play is not touched.
