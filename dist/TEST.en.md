@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.30 — what's new · 2026-12-29
+
+- Winter: the grassy banks of the ground Payon's houses stand on are under the snow too - they were bare green slabs.
+
 # uaRO Graphics 3.0.28-beta.29 — what's new · 2026-12-29
 
 - Winter: the grassy banks of the ground Payon's houses stand on are under the snow too - they were bare green slabs.
