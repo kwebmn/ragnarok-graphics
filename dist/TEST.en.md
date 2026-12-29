@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.28-beta.39 — what's new · 2026-12-29
+
+- The jerks at a skill's first cast are gone. Every beta wrote the first frames of each new effect into uaro-effects.txt in the middle of the fight: four to six frames of 40-57 ms for each skill in a game. That record is now off; the ordinary versions never had it.
+- To turn the record on for debugging: `[debug] record_effects = 1` in uaro-graphics.ini («Record the skills' effects»), applied at once.
+- The log: the drawing now has a line of its own for each jerk of 30 ms and more too.
+
 # uaRO Graphics 3.0.28-beta.38 — what's new · 2026-12-29
 
 - The log tells more about jerks. Only a frame of 50 ms and more was taken apart before, now one of 30 ms (on a slow PC - 1.8 of its usual frame). Each jerk has a line of its own: how much the game itself took, how much we did, how much the drawing, and what the server had sent in the second and a half before it - a skill, a monster, an effect.
