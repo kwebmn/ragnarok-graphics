@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.28-beta.31 — what's new · 2026-12-29
+
+- Items' descriptions in Russian and Ukrainian, by the interface's language: on the item's card and in the reference. Names of items and classes stay in English; some 300 items keep their English words for now. Alt+O -> Interface -> Main -> "Item descriptions in the interface's language" turns it off.
+
 # uaRO Graphics 3.0.28-beta.30 — what's new · 2026-12-29
 
 - Winter: the grassy banks of the ground Payon's houses stand on are under the snow too - they were bare green slabs.
