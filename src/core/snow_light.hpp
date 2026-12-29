@@ -24,8 +24,9 @@ float frostOf(float up, float green, float high);
 float roofHoldOf(float up, float round, float ragged);
 
 // 3.0.28-beta.29: how much of a turfed bank's snow lies (0-1): a low mound or a house's grassy base stood bare green in
-// the white. red, green, blue its picture's colour, up as above, over how far it is above the ground it stands on (the
-// world's units). Wood, thatch and stone keep their own rule, as does the ground itself and what stands higher.
+// the white. red, green, blue its picture's colour, up as above, over how far it is above the ground drawn under it
+// (the world's units; 3.0.28-beta.30: not above the cells walked on, they are the turf's own top). Wood, thatch and
+// stone keep their own rule, as does the ground itself and what stands higher.
 float turfOf(float red, float green, float blue, float up, float over);
 
 }  // namespace uagfx::snowlight
