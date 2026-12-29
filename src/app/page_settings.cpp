@@ -623,19 +623,10 @@ private:
     // 2.4.2: DLSS's own size shows under Own size, its model with DLSS on
     bool shown(const IniSetting& s) const {
         const std::string k = sectionKey(s);
-        if (k == "quality.world_scale") {  // 2.5.16: Direct3D 11's alone - chosen, or "auto" without Direct3D 12
-            const SystemInfo& sys = host_.model().system();
-            const std::string api = host_.model().token(*findSetting("renderer.api"));
-            return api == "d3d11" || (api == "auto" && !(sys.d3d12Probed && sys.d3d12.ok));
-        }
-        if (k == "frames.battery_fps")  // 2.5.20: with the battery saver on
-            return host_.model().token(*findSetting("frames.battery_saver")) == "1";
         if (k == "sound.output") return false;  // 3.0.4-beta.1: its own list (buildOutput)
-        if (k == "sound.ambience_volume")      // 3.0.4-beta.7: with the world's sounds on
-            return host_.model().token(*findSetting("sound.ambience")) == "1";
-        if (k.compare(0, 13, "quality.dlss_") != 0) return true;
-        const std::string dlss = host_.model().token(*findSetting("quality.dlss"));
-        return k == "quality.dlss_model" ? dlss != "off" : dlss == "custom";
+        const Model& m = host_.model();
+        const auto token = [&m](const std::string& key) { return m.token(*findSetting(key)); };
+        return hiddenUnder(k, token, !(m.system().d3d12Probed && m.system().d3d12.ok)).key.empty();
     }
 
     // 2.4.2: the picture DLSS enlarges the world to - the game's size times the screen's scale (render_scale is not

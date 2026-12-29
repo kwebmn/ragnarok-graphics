@@ -79,7 +79,22 @@ public:
             if (!place.empty()) p.note(tf(Text::SearchInGame, {place}), Tone::Normal);
             return;
         }
+        if (h.kind == HitKind::Ini) under(p, sectionKey(iniSettings()[h.index]));
         p.buttons({{kGoFirst + int(n), whereOf(h)}});
+    }
+
+    // 3.0.28-beta.36: DLSS's own size found with DLSS off - its page has no such row yet, and what brings it
+    void under(Panel& p, const std::string& key) {
+        const Model& m = host_.model();
+        const auto token = [&m](const std::string& k) { return m.token(*findSetting(k)); };
+        const SystemInfo& sys = m.system();
+        const Under u = hiddenUnder(key, token, !(sys.d3d12Probed && sys.d3d12.ok));
+        if (u.key.empty()) return;
+        const IniSetting& by = *findSetting(u.key);
+        const std::string name = utf8(t(by.label));
+        for (size_t i = 0; i < by.choices.size() && i < by.tokens.size(); ++i)
+            if (u.want == by.tokens[i]) return void(p.note(tf(Text::SearchUnder, {name, utf8(t(by.choices[i]))})));
+        p.note(tf(Text::SearchUnderOn, {name}));
     }
 
     // 3.0.17-beta.6 (the concept «простой старт»: «Нові можливості», «Лише змінені»): the rows new to the player, or

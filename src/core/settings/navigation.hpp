@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <optional>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -68,6 +69,14 @@ bool resettable(View v, int tab);
 bool fitsMachine(const std::string& sectionKey, const Machine& m);
 // 3.0.28-beta.35: a row «Нові можливості» and «Лише змінені» may show - the count on the button by the same rule
 bool inLists(const IniSetting& s, const Machine& m);
+// 3.0.28-beta.36: a row its page shows only with another setting so - DLSS's own size, the battery's frames. The
+// setting and the word it waits for ("" - any but off); `key` "" when the page shows the row now. `token`: a
+// setting's value as the page has it; `noD3d12`: this computer draws "auto" on Direct3D 11.
+struct Under {
+    std::string key, want;
+};
+Under hiddenUnder(const std::string& sectionKey, const std::function<std::string(const std::string&)>& token,
+                  bool noD3d12);
 
 // 3.0.11-beta.302 (the review «Ревизия конфигуратора», C: 109 rows in the order the betas added them): «Інтерфейс»
 // in sections, each with its heading and its rows in order; `folded` - shown behind a button (the 35 windows). The
