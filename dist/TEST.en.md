@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.28-beta.47 — what's new · 2026-12-29
+
+- Six seconds or so after entering a town the picture no longer makes one little jump: with Reflex on the game now goes back to following the monitor gradually instead of standing for three frames at once.
+- The first seconds in a new town are smoother: taking in the map's 3D world is spread over neighbouring frames instead of one long one.
+- The log tells more about a long frame of the renderer: how much of it there was simply nothing to draw.
+
 # uaRO Graphics 3.0.28-beta.46 — what's new · 2026-12-29
 
 - A smaller jerk when entering a map: the game no longer looks on the disk for each picture of its interface anew at every load. Skins work as before.
