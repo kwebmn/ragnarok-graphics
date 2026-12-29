@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.28-beta.32 — what's new · 2026-12-29
+
+- The super-light mode is lighter: the smaller world is enlarged to the window in a much simpler way. On a computer without a graphics card this step took longer than the world itself. Alt+O → «Speed and screen» → «Super-light mode».
+- The picture goes into the window in a simpler and faster way while sharpening is off.
+- DLSS no longer runs in the super-light mode, and Direct3D 12 simplifies the map's textures too where the game's mipmaps are on, as Direct3D 11 did before.
+- A computer without a graphics card can try Direct3D 12 on the processor: set gpu = Microsoft Basic Render Driver and api = d3d12 in uaro-graphics.ini.
+
 # uaRO Graphics 3.0.28-beta.31 — what's new · 2026-12-29
 
 - Items' descriptions in Russian and Ukrainian, by the interface's language: on the item's card and in the reference. Names of items and classes stay in English; some 300 items keep their English words for now. Alt+O -> Interface -> Main -> "Item descriptions in the interface's language" turns it off.
