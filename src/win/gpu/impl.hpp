@@ -1323,6 +1323,7 @@ struct Renderer::Impl {
                                      uint64_t* keyOut = nullptr);
     bool createUpscalePipelines();  // the motion pass and the layer composite
     ID3D12PipelineState* pipelineForKey(uint64_t key);  // null when it cannot be built; remembered either way
+    unsigned makePipelines(const std::vector<uint64_t>& keys);  // several at once, by as many threads as it returns
     // 3.0.5-beta.3: a key's pipeline as made - with `ps` in place of its own draw shader when given (variants12.cpp);
     // false when a shader it needs did not compile. Read-only: the variants' thread describes them too.
     bool describePipeline(const PipelineKey& k, D3D12_GRAPHICS_PIPELINE_STATE_DESC& p,
