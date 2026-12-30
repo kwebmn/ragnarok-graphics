@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.14 — what's new · 2026-12-30
+
+- Anime world: grass, earth and sand are drawn anew - grass in three tones with blades and tufts, sand in long strokes with a pebble here and there; the pattern does not repeat and the squares of the ground no longer show. The switch «Ground laid anew» holds it together with the paving.
+- Anime world: the new paving covers the squares of Geffen, Aldebaran, Juno and Lighthalzen without gaps; stray strokes on bare walls and dark lines between the squares of the ground are gone.
+
 # uaRO Graphics 3.0.29-beta.13 — what's new · 2026-12-30
 
 - Anime world (Alt+O → «Picture» → «Whole screen» → «Anime world»): new «Drawn by hand» - houses, walls and the ground get a pen's lines, as wide near and far, with paint lying in stains. The card makes it from the game's own textures, no files needed. Has its own switch.
