@@ -525,6 +525,8 @@ void writeEffects(WireWriter& w, const EffectSettings& e) {
     w.u8(e.pollen ? 1 : 0);
     w.u8(e.indoorDust ? 1 : 0);
     w.u8(e.rainSplashes ? 1 : 0);
+    w.u8(e.overcast ? 1 : 0);  // 3.0.29-beta.18
+    w.u8(e.thinDungeonFog ? 1 : 0);
     w.u8(e.desertHeat ? 1 : 0);
     w.u8(e.skyRays ? 1 : 0);
     w.u8(e.treeSeasons ? 1 : 0);
@@ -716,6 +718,8 @@ bool readEffects(WireReader& rd, EffectSettings& e) {
     e.pollen = rd.u8() != 0;
     e.indoorDust = rd.u8() != 0;
     e.rainSplashes = rd.u8() != 0;
+    e.overcast = rd.u8() != 0;  // 3.0.29-beta.18
+    e.thinDungeonFog = rd.u8() != 0;
     e.desertHeat = rd.u8() != 0;
     e.skyRays = rd.u8() != 0;
     e.treeSeasons = rd.u8() != 0;

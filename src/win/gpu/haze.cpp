@@ -91,12 +91,14 @@ int Renderer::Impl::skyPartsNow() const {
     const OwnGround* g = mapWorld.ownGround();
     const bool hung = view3d::hungMap(mapName) || (g && g->outskirts.chunks.empty());
     const bool sea = g && !g->seaFrame.empty();
+    const float grey = overcastNow();  // 3.0.29-beta.18: a rain's clouds - no first star through them
     return view3d::skyParts(effects.skyStars, effects.skyMoon, effects.skyDawn,
                             view3d::rangesFor(effects.skyRanges, mapOutdoors, hung, sea, mapPlace.sand,
                                               mapPlace.snow),
                             effects.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
            view3d::winterPart(winterSky()) |    // 3.0.25-beta.5: the winter's sky and land
-           firstStarPartNow() |                 // 3.0.25-beta.46: the first star on its evening
+           // 3.0.25-beta.46: the first star on its evening
+           (grey > 0.0f ? view3d::overcastPart(grey) : firstStarPartNow()) |
            (effects.anime ? view3d::kAnimeSkyPart : 0);
 }
 
@@ -147,7 +149,7 @@ bool Renderer::Impl::skyPass(bool fill) {
     c.uiPixels[2] = float(skyPartsNow());  // 3.0.20-beta.72: and the far ranges along the horizon
     const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
     const bool vault = !mapOutdoors;
-    const view3d::Sky sky = view3d::skyOf(night, vault);  // the horizon's colour, the haze's reach
+    const view3d::Sky sky = view3d::skyOf(night, vault, overcastNow(), weather::gloomy(mapName));  // its reach too
     std::copy(sky.horizon, sky.horizon + 3, c.sourceRect);
     c.sourceRect[3] = view3d::hazeReach(sky.reach, camera::sightNow());  // 3.0.19-beta.24: whole at the sight
     // 3.0.24-beta.61 (the near ring): whole where the neighbours' ground ends, not at the sight; 3.0.24-beta.156: or
@@ -167,7 +169,8 @@ bool Renderer::Impl::skyPass(bool fill) {
     float toSun[3] = {0.0f, 0.0f, 0.0f};
     if (!vault && skySun(toSun)) std::copy(toSun, toSun + 3, c.sourceClamp);  // 3.0.22-beta.15: by the clock
     if (!vault && frameFogSeen) {  // 3.0.22-beta.19 (R-QB3SBW): the game's fog over the horizon (fogColor free here)
-        std::copy(frameFog, frameFog + 3, c.fogColor);
+        for (int k = 0; k < 3; ++k)  // 3.0.29-beta.18: under a rain's clouds most of it their grey
+            c.fogColor[k] = frameFog[k] + (sky.horizon[k] - frameFog[k]) * 0.65f * overcastNow();
         c.fogColor[3] = 1.0f;
     }
     c.twin[0] = night;
@@ -565,7 +568,8 @@ bool Renderer::Impl::applyShafts() {
     c.uiPixels[1] = float(h);
     c.footprint = float(shaftLights);
     c.twin[0] = 0.22f * user * (1.0f + 0.6f * night);  // the glow shows more in the dark
-    c.twin[1] = mapOutdoors && effects.skyRays ? 0.5f * user * (1.0f - night) : 0.0f;  // 2.4: a box of their own
+    c.twin[1] = mapOutdoors && effects.skyRays  // 2.4: a box of their own
+                    ? 0.5f * user * (1.0f - night) * (1.0f - overcastNow()) : 0.0f;
     // The sun up and to the left past the screen - against the way the characters' shadows fall (actor_shadows.cpp)
     float sun[2];
     sunOnScreen(sun);

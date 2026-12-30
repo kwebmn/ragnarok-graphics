@@ -233,7 +233,7 @@ bool Renderer::Impl::drawWaterSky() {
     }
     Constants c{};
     const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
-    const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors);
+    const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors, overcastNow(), weather::gloomy(mapName));
     std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
     c.fogColor[3] = 2.0f;
     c.hole[0] = night;

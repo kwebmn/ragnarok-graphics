@@ -258,6 +258,7 @@ EffectSettings effectsOff() {
     e.seasonRoadRipples = false;  // 3.0.25-beta.44
     e.seasonGrass = e.pollen = e.indoorDust = e.rainSplashes = e.desertHeat = e.sandstorm = false;
     e.moonLight = e.firefliesLight = e.moonBeams = e.lightOrbs = false;  // 2.7.18; 2.7.20; 2.7.25
+    e.overcast = e.thinDungeonFog = false;  // 3.0.29-beta.18
     e.portalNew = false;  // 2.7.48
     e.mapGlowOrbs = false;  // 3.0.7-beta.1
     e.fireflyDots = false;  // 3.0.7-beta.3

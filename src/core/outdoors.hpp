@@ -18,6 +18,13 @@ bool fieldMap(const std::string& map);
 inline bool gameFogDrawn(bool stateFog, bool noGameFog, bool openSky, bool view3d = false) {
     return stateFog && !((noGameFog || view3d) && openSky);
 }
+// 3.0.29-beta.18 (the survey 30.12, 2: Geffen's, Payon's, Izlude's dungeons and the sewers from above one violet, blue
+// or green colour, hardly a floor to be seen): how much of the game's fog is laid in a dungeon seen from above
+// ([effects] thin_dungeon_fog) - made for a camera that came no farther than the game's own
+constexpr float kThinFog = 0.45f;
+inline float gameFogShare(bool thin, bool openSky, bool view3d) {
+    return thin && !openSky && !view3d ? kThinFog : 1.0f;
+}
 // 0.35: the desert - Morroc, its fields and its ruins (not the pyramids inside) - shimmers far off in the heat.
 bool desert(const std::string& map);
 // 2.5.17: how much a map's floor under a roof reflects what stands on it (the floor reflections), 0-1: smooth floors

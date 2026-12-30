@@ -12504,6 +12504,18 @@ constexpr Entry kTexts[] = {
     {Text::LookStyleAnime, "Anime", "Аніме", "Аниме"},
     {Text::LookStyleHeavy, "Heavy for your graphics card", "Заважкий для вашої відеокарти",
      "Тяжеловат для вашей видеокарты"},
+    // 3.0.29-beta.18
+    {Text::FxOvercast, "Overcast sky in the rain", "Похмуре небо в дощ", "Пасмурное небо в дождь"},
+    {Text::FxOvercastHint,
+     "While it rains the 3D view's sky is covered with grey clouds, the sun does not show and its shadows are soft.",
+     "Поки йде дощ, небо в 3D-режимі затягнуте сірими хмарами, сонця не видно, а тіні від нього м'які.",
+     "Пока идёт дождь, небо в 3D-режиме затянуто серыми тучами, солнца не видно, а тени от него мягкие."},
+    {Text::FxThinDungeonFog, "Thinner fog in the dungeons", "Легший туман у підземеллях",
+     "Тоньше туман в подземельях"},
+    {Text::FxThinDungeonFogHint,
+     "Seen from above, a dungeon's coloured fog is less than half as thick: the floor and the walls show through it.",
+     "Якщо дивитися згори, кольоровий туман підземелля вдвічі рідший: крізь нього видно підлогу й стіни.",
+     "При взгляде сверху цветной туман подземелья вдвое реже: сквозь него видны пол и стены."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -384,7 +384,8 @@ struct RaysFade {
 };
 RaysFade raysFade(float horizon);
 float raysShare(float distance, const RaysFade& f);
-Sky skyOf(float night, bool vault);
+// 3.0.29-beta.18: `overcast` a rain's clouds (weather::overcast, 0-1), `gloomy` theirs over Niflheim, darker
+Sky skyOf(float night, bool vault, float overcast = 0.0f, bool gloomy = false);
 // 3.0.20-beta.49: the open sky's parts as one number for the shaders (skyAlong): 1 the stars, 2 the moon, 4 the
 // dawn's and the dusk's glow ([view3d] stars, moon, dawn)
 // 3.0.20-beta.72 (the owner's check list, 5: «горизонт есть, но сделать бы его красивее», then «да, нужны
@@ -420,6 +421,8 @@ constexpr int kAnimeSkyPart = 1 << 22;  // 3.0.29-beta.6: the anime world's day 
 // 15 steps above every other part: the sky paler, its clouds greyer and more, the dusk pink, the panorama's land white
 constexpr int kWinterShift = 9;
 int winterPart(float winter);
+// 3.0.29-beta.18: a rain's overcast sky, 0-1, in the first star's bits (14-21) without its own (shaders skyOvercast)
+int overcastPart(float overcast);
 // 3.0.25-beta.46 (the owner 12.12 «делай 1,4,5,6» - the Christmas ideas' 5; [effects] holiday_star): the first star
 // of the Holy Supper - kFirstStarPart over the winter's bits, its place round the horizon in 256 steps from
 // kFirstStarShift up (the shader's skyAlong puts it 14 degrees high): 20 degrees on from where the sun sets - by the

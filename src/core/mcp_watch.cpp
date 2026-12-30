@@ -75,6 +75,14 @@ std::string check(const std::string& tool, const json::Value& args) {
         const std::string a = args["action"].asString();
         if (a == "backup" || a == "restore") return "";  // 3.0.24-beta.57: the full check's copy - no key
         if (a != "get" && a != "set") return "action: get, set, backup or restore";
+        // 3.0.29-beta.18: the window's mode (no setting of the schema's - the launcher keeps it): a check runs the game
+        // in a window
+        if (args["key"].asString() == "display.mode") {
+            const std::string m = args["value"].asString();
+            return a == "get" || m == "auto" || m == "window" || m == "borderless"
+                       ? ""
+                       : "value: auto, window or borderless";
+        }
         const settings::IniSetting* s = settings::findSetting(args["key"].asString());
         if (!s) return "key: a setting's «section.name» (the game's settings tool lists them)";
         const json::Value& v = args["value"];

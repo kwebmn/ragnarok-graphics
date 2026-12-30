@@ -829,7 +829,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     c.fogColor[0] = float((s.fogColor >> 16) & 255) / 255.0f;
     c.fogColor[1] = float((s.fogColor >> 8) & 255) / 255.0f;
     c.fogColor[2] = float(s.fogColor & 255) / 255.0f;
-    c.fogColor[3] = 1.0f;
+    c.fogColor[3] = gameFogShare(effects.thinDungeonFog, mapOutdoors, camera::wideView());  // 3.0.29-beta.18
     if (c.fogEnable == 1 && !s.ui) {  // 3.0.22-beta.19: the world's fog, for the 3D sky's horizon
         frameFogSeen = true;
         std::copy(c.fogColor, c.fogColor + 3, frameFog);
@@ -936,7 +936,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         if (waterSkyReady && waterSkySrv != kNoSrv) c.stage0[1] |= 1u << 30;  // 3.0.24-beta.129: its sky map (t1)
         if (camera::wideView() && c.fogEnable == 0) {  // 3.0.19-beta.41: the 3D view's horizon its sky (water_ps)
             const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
-            const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors);
+            const view3d::Sky sky = view3d::skyOf(night, !mapOutdoors, overcastNow(), weather::gloomy(mapName));
             std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
             c.fogColor[3] = 2.0f;
             // 3.0.20-beta.32: the sky it reflects (skyAlong) - the night, open, the way to the sun (holeZ 0: no hole)

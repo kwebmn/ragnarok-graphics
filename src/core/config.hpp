@@ -799,6 +799,8 @@ struct EffectSettings {
     bool pollen = true;         // motes: under the open sky
     bool indoorDust = true;     // motes: in the dungeons and the houses
     bool rainSplashes = true;   // weather: the rain's rings on the ground
+    bool overcast = true;       // 3.0.29-beta.18: weather: the 3D view's sky grey while it rains, no hard sun
+    bool thinDungeonFog = true;  // 3.0.29-beta.18: no_game_fog: a dungeon's fog from above thinner
     bool sandstorm = false;     // 3.0.22-beta.23 (the owner 19.11 «возьми»): weather: the sand's storm now and then
     bool desertHeat = true;     // heat: far off in the desert
     bool skyRays = true;        // shafts: the rays from the sky over the fields

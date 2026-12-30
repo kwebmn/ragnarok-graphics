@@ -3193,7 +3193,14 @@ bool fileIs(const std::string& name, std::string_view file) {
 }
 }  // namespace
 
-bool fillerTexture(const std::string& name) { return fileIs(name, "backside.bmp") || fileIs(name, "black.bmp"); }
+bool fillerTexture(const std::string& name) {
+    // 3.0.29-beta.18 (the survey 30.12, 4: a black void round the ceilings of prt_in and prt_church): Prontera's own
+    // black ones - 21 maps' (gef_tower, geffen_in, morocc_in, moc_castle ...); by the pictures of all the grounds'
+    // textures no other is black
+    for (const char* f : {"backside.bmp", "black.bmp", "sgid2-side2.bmp", "sgid3-side1.bmp"})
+        if (fileIs(name, f)) return true;
+    return false;
+}
 
 size_t nameFiller(gnd::Ground& g) {
     std::vector<uint8_t> dungeon(g.textures.size(), 0);

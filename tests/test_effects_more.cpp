@@ -259,3 +259,10 @@ TEST(debug_seams_view_off_by_default_applied_at_once) {
     CHECK(appliesNow("debug.seams_view"));
     CHECK_EQ(liveUpdate(parseConfig(""), two).next.seamsView, 2);
 }
+
+// 3.0.29-beta.18 (the survey 30.12, 2): a dungeon's fog thinner from above alone
+TEST(dungeon_fog_thinner_from_above) {
+    CHECK(gameFogShare(true, false, false) == kThinFog);
+    CHECK(gameFogShare(true, false, true) == 1.0f && gameFogShare(true, true, false) == 1.0f);
+    CHECK(gameFogShare(false, false, false) == 1.0f);
+}

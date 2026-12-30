@@ -1834,7 +1834,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     c.fogColor[0] = float((s.fogColor >> 16) & 255) / 255.0f;
     c.fogColor[1] = float((s.fogColor >> 8) & 255) / 255.0f;
     c.fogColor[2] = float(s.fogColor & 255) / 255.0f;
-    c.fogColor[3] = 1.0f;
+    c.fogColor[3] = gameFogShare(effects_.thinDungeonFog, outdoors_, camera::wideView());  // 3.0.29-beta.18
     if (c.fogEnable == 1 && !s.ui) {  // 3.0.22-beta.19: the world's fog, for the 3D sky's horizon
         frameFogSeen_ = true;
         std::copy(c.fogColor, c.fogColor + 3, frameFog_);
@@ -1925,7 +1925,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         if (waterSkyReady_ && waterSky_.srv) c.stage0[1] |= 1u << 30;  // 3.0.24-beta.129: its sky map (t1)
         if (camera::wideView() && c.fogEnable == 0) {  // 3.0.19-beta.41: the 3D view's horizon its sky (water_ps)
             const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
-            const view3d::Sky sky = view3d::skyOf(night, !outdoors_);
+            const view3d::Sky sky = view3d::skyOf(night, !outdoors_, overcastNow(), weather::gloomy(map_));
             std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
             c.fogColor[3] = 2.0f;
             // 3.0.20-beta.32: the sky it reflects (draw.cpp's)
@@ -2443,7 +2443,7 @@ bool Renderer11::drawWaterSky() {
     }
     Constants c{};
     const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
-    const view3d::Sky sky = view3d::skyOf(night, !outdoors_);
+    const view3d::Sky sky = view3d::skyOf(night, !outdoors_, overcastNow(), weather::gloomy(map_));
     std::copy(sky.horizon, sky.horizon + 3, c.fogColor);
     c.fogColor[3] = 2.0f;
     c.hole[0] = night;
@@ -4832,7 +4832,7 @@ void Renderer11::applyShafts() {
     c.uiPixels[1] = float(h);
     c.footprint = float(shaftLights_);
     c.twin[0] = 0.22f * user * (1.0f + 0.6f * night);  // the glow shows more in the dark
-    c.twin[1] = outdoors_ && effects_.skyRays ? 0.5f * user * (1.0f - night) : 0.0f;
+    c.twin[1] = outdoors_ && effects_.skyRays ? 0.5f * user * (1.0f - night) * (1.0f - overcastNow()) : 0.0f;
     float sun[2];
     sunOnScreen(sun);
     c.sourceRect[0] = float(w) * (0.5f - sun[0] * 1.6f);
@@ -4955,6 +4955,7 @@ void Renderer11::applyAnime() {
         maskPass(animeFlatPs_, anime_[i & 1], c, i ? anime_[1 - (i & 1)].srv : scene_.srv, depthSrv_);
     }
     c.twin[1] = outdoors_ ? 1.0f : 0.0f;
+    c.hole[2] = overcastNow();  // 3.0.29-beta.18
     if (!animeLogged_) LOG_INFO("the anime world: %dx%d (Direct3D 11)", w, h);
     animeLogged_ = true;
     worldPass(animePs_, c, 2, 0, depthSrv_, anime_[0].srv);
@@ -5063,12 +5064,14 @@ bool Renderer11::skySun(float toSun[3]) const {
 
 int Renderer11::skyPartsNow() const {
     // 3.0.20-beta.72: no ground's file read here - a map hung in the sky by its name, no sea known
+    const float grey = overcastNow();  // 3.0.29-beta.18: a rain's clouds - no first star through them
     return view3d::skyParts(effects_.skyStars, effects_.skyMoon, effects_.skyDawn,
                             view3d::rangesFor(effects_.skyRanges, outdoors_, view3d::hungMap(map_), false,
                                               place_.sand, place_.snow),
                             effects_.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
            view3d::winterPart(winterSky()) |     // 3.0.25-beta.5: the winter's sky and land
-           firstStarPartNow() |                  // 3.0.25-beta.46: the first star on its evening
+           // 3.0.25-beta.46: the first star on its evening
+           (grey > 0.0f ? view3d::overcastPart(grey) : firstStarPartNow()) |
            (effects_.anime ? view3d::kAnimeSkyPart : 0);
 }
 
@@ -5101,7 +5104,7 @@ void Renderer11::skyPass(bool fill) {
     c.uiPixels[2] = float(skyPartsNow());  // 3.0.20-beta.72: and the far ranges
     const float night = float(std::clamp(effects_.nightNow, 0, 100)) / 100.0f;
     const bool vault = !outdoors_;
-    const view3d::Sky sky = view3d::skyOf(night, vault);
+    const view3d::Sky sky = view3d::skyOf(night, vault, overcastNow(), weather::gloomy(map_));
     std::copy(sky.horizon, sky.horizon + 3, c.sourceRect);
     c.sourceRect[3] = view3d::hazeReach(sky.reach, camera::sightNow());  // 3.0.19-beta.24: whole at the sight
     if (const float storm = vault ? 0.0f : sandStormNow(); storm > 0.0f) {  // 3.0.22-beta.23: a sandstorm's air
@@ -5117,7 +5120,8 @@ void Renderer11::skyPass(bool fill) {
     float toSun[3] = {0.0f, 0.0f, 0.0f};
     if (!vault && skySun(toSun)) std::copy(toSun, toSun + 3, c.sourceClamp);  // 3.0.22-beta.15: by the clock
     if (!vault && frameFogSeen_) {  // 3.0.22-beta.19 (R-QB3SBW): the game's fog over the horizon
-        std::copy(frameFog_, frameFog_ + 3, c.fogColor);
+        for (int k = 0; k < 3; ++k)  // 3.0.29-beta.18: under a rain's clouds most of it their grey
+            c.fogColor[k] = frameFog_[k] + (sky.horizon[k] - frameFog_[k]) * 0.65f * overcastNow();
         c.fogColor[3] = 1.0f;
     }
     c.twin[0] = night;
@@ -5425,6 +5429,11 @@ ID3D11ShaderResourceView* Renderer11::vaultTexture() {
 
 // 2.5: the weather (weather_ps) as Direct3D 12's weather.cpp - the map's snow, rain, leaves or sand in three layers,
 // or the motes (the pollen outdoors, the dust indoors); the shared wind and the lit dust stay Direct3D 12's.
+float Renderer11::overcastNow() const {  // 3.0.29-beta.18 (Direct3D 12's)
+    const bool wanted = effects_.overcast && effects_.weather && effects_.weatherAmount > 0 && outdoors_;
+    return weather::overcast(wanted, weather_);
+}
+
 float Renderer11::sandStormNow() const {  // 3.0.22-beta.23 (Direct3D 12's)
     if (!effects_.sandstorm || !effects_.weather || effects_.weatherAmount <= 0 || weather_ != weather::Kind::Sand)
         return 0.0f;

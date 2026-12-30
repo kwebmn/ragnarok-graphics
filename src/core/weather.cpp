@@ -124,6 +124,10 @@ float flurryFor(climate::Winter land, double unixSeconds) {
     }
 }
 
+float overcast(bool wanted, Kind sky) { return wanted && sky == Kind::Rain ? 1.0f : 0.0f; }
+
+bool gloomy(const std::string& map) { return map == "niflheim" || starts(map, "nif_fild"); }
+
 float stormAt(double unixSeconds) { return burstAt(unixSeconds, kStormEvery, kStormRise, kStormHold, 0u); }
 
 }  // namespace uagfx::weather

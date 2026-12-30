@@ -15,13 +15,14 @@ const EffectLayout kEffects[] = {
     {"effects.fire_light", {"effects.skill_colours", "effects.light_orbs"}, {"effects.fire_light_strength"}, {}, 0},
     {"effects.actor_shadows", {"effects.actor_shadows_spot"}, {"effects.actor_shadows_strength"}, {}, 0},
     {"effects.heat", {"effects.desert_heat"}, {"effects.heat_strength"}, {}, 0},
-    {"effects.weather", {"effects.rain_splashes", "effects.sandstorm"}, {"effects.weather_amount"}, {}, 0},
+    {"effects.weather", {"effects.rain_splashes", "effects.overcast", "effects.sandstorm"},
+     {"effects.weather_amount"}, {}, 0},
     {"effects.footprints", {"effects.step_dust", "effects.footprints_by_gait"}, {}, {}, 0},  // 0.80; 3.0.25-beta.42
     {"effects.storms", {}, {}, {}, 0},      // 0.80
     {"effects.grass", {}, {"effects.grass_amount"}, {}, 0},  // 0.81
     {"effects.skill_sparks", {}, {"effects.skill_sparks_amount"}, {}, 0},  // 0.82
     {"effects.map_fade", {}, {}, {}, 0},                                // 0.83
-    {"effects.no_game_fog", {}, {}, {}, 0},                             // 2.6.10
+    {"effects.no_game_fog", {"effects.thin_dungeon_fog"}, {}, {}, 0},   // 2.6.10; 3.0.29-beta.18
     {"effects.no_server_night", {}, {}, {}, 0},                         // 2.6.13
     {"effects.fix_negative", {}, {}, {}, 0},                            // 3.0.18-beta.229
     {"effects.fix_glow_square", {}, {}, {}, 0},                         // 3.0.24-beta.146

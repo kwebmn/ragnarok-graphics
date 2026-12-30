@@ -71,6 +71,11 @@ TEST(mcp_watch_catalog) {
     i.set("key", "renderer.api");
     i.set("value", "d3d11");
     CHECK(w.check("ini", i).empty());
+    i.set("key", "display.mode");  // 3.0.29-beta.18
+    i.set("value", "window");
+    CHECK(w.check("ini", i).empty());
+    i.set("value", "fullscreen");
+    CHECK(!w.check("ini", i).empty());
     json::Value noValue = json::Value::object();
     noValue.set("action", "set");
     noValue.set("key", "renderer.api");

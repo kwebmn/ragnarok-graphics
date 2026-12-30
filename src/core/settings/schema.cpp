@@ -1541,6 +1541,10 @@ const std::vector<IniSetting>& iniSettings() {
          Text::FxIndoorDustHint, "", &E::indoorDust},
         {"effects", "rain_splashes", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRainSplashes,
          Text::FxRainSplashesHint, "", &E::rainSplashes},
+        {"effects", "overcast", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxOvercast,
+         Text::FxOvercastHint, "", &E::overcast},  // 3.0.29-beta.18
+        {"effects", "thin_dungeon_fog", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::FxThinDungeonFog, Text::FxThinDungeonFogHint, "", &E::thinDungeonFog},  // 3.0.29-beta.18
         {"effects", "sandstorm", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxSandstorm,  // .23
          Text::FxSandstormHint, "", &E::sandstorm},
         {"effects", "desert_heat", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxDesertHeat,

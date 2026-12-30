@@ -1557,6 +1557,7 @@ struct Renderer::Impl {
     // 3.0.22-beta.23 (the owner 19.11 «возьми»): how much of a sandstorm now - the sand's weather drawn, [effects]
     // sandstorm on (core weather::stormAt by the wall clock); 0 else
     float sandStormNow() const;
+    float overcastNow() const;  // 3.0.29-beta.18: how much of a rain's overcast sky, 0-1 ([effects] overcast)
     bool stormTold = false;
     float sunHeight() const;  // 2.1.3: the sun above the horizon (radians) - the day's, or the map's without the cycle
     bool heatWanted() const { return effects.heat && effects.heatStrength > 0 && heatPs; }
