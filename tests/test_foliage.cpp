@@ -220,3 +220,21 @@ TEST(foliage_crowns_by_their_outline) {
     CHECK(!foliage::crownPicture(whole.data(), 128, 128));
     CHECK(!foliage::crownPicture(whole.data(), 16, 16));
 }
+
+// 3.0.29-beta.22 (the survey 30.12, 25): one green leaf is no crown, a picture of many small ones is
+TEST(foliage_one_big_leaf_is_no_crown) {
+    std::vector<uint32_t> one(128 * 128, 0u), many(128 * 128, 0u);
+    for (int y = 0; y < 128; ++y)
+        for (int x = 0; x < 128; ++x) {
+            const int dx = x - 64, dy = y - 64;
+            if (dx * dx + dy * dy < 50 * 50) one[size_t(y * 128 + x)] = 0xFF60A030u;
+            if ((x / 8 + y / 8) % 2) many[size_t(y * 128 + x)] = 0xFF60A030u;
+        }
+    CHECK(foliage::leafy(one.data(), 128, 128));
+    CHECK(foliage::leafy(many.data(), 128, 128));
+    CHECK(foliage::outlineOf(one.data(), 128, 128) < 6.0f);
+    CHECK(!foliage::animeLeaves(one.data(), 128, 128, true, false));
+    CHECK(foliage::animeLeaves(many.data(), 128, 128, true, false));
+    CHECK(!foliage::animeLeaves(many.data(), 128, 128, true, true));
+    CHECK(foliage::outlineOf(nullptr, 8, 8) == 0.0f);
+}

@@ -13,6 +13,13 @@ bool leafyTexture(const uint32_t* argb, int width, int height, bool spriteCache)
 // 3.0.29-beta.19 (the survey 30.12, 13 and 14): a crown leafy() does not know by its colour - palms, cherries, autumn
 // and snowed trees - by its picture's outline. The anime world alone draws them as leaves
 bool crownPicture(const uint32_t* argb, int width, int height);
+// 3.0.29-beta.22 (the survey 30.12, 25: Splendide's pods, Eclage's leaves as large as houses painted as whole crowns):
+// one leaf or a few, by how long its outline is for its size - under kBigLeaf a leaf (4-10), a crown's 12 and more (the
+// 72 green pictures of 54 maps' models looked at)
+constexpr float kBigLeaf = 11.0f;
+float outlineOf(const uint32_t* argb, int width, int height);
+// Whether the anime world draws a picture as leaves: a crown by its green or by its outline, no single leaf
+bool animeLeaves(const uint32_t* argb, int width, int height, bool leafy, bool spriteCache);
 // 3.0.20-beta.61: how much of a picture is holes (alpha under a half), in percent - the models' dump tells it of a
 // texture whose face is not in the picture (a place on a hole is no proof of a face not drawn)
 int holesPercent(const uint32_t* argb, int width, int height);

@@ -1278,7 +1278,7 @@ void Renderer::Impl::looksOf(Texture& t, const UploadCmd& u, const uint32_t* px,
     t.fire = effect_light::fireOf(px, t.width, t.height, t.fireColour);
     t.light = effect_light::lightOf(px, t.width, t.height, t.lightColour);
     t.leafy = foliage::leafyTexture(px, t.width, t.height, spriteCache);
-    t.crown = !t.leafy && !spriteCache && foliage::crownPicture(px, t.width, t.height);
+    t.crown = foliage::animeLeaves(px, t.width, t.height, t.leafy, spriteCache);
     t.holes = uint8_t(foliage::holesPercent(px, t.width, t.height));  // 3.0.20-beta.61
     (void)u;
 }
