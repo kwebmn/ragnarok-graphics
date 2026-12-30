@@ -12516,6 +12516,28 @@ constexpr Entry kTexts[] = {
      "Seen from above, a dungeon's coloured fog is less than half as thick: the floor and the walls show through it.",
      "Якщо дивитися згори, кольоровий туман підземелля вдвічі рідший: крізь нього видно підлогу й стіни.",
      "При взгляде сверху цветной туман подземелья вдвое реже: сквозь него видны пол и стены."},
+    // 3.0.29-beta.29 (the owner 31.12, the launcher's window size: «непонятно выбирать»): how much of the screen first
+    {Text::WindowShare, "{1} % of the screen's width · {2}×{3}{4}", "{1} % ширини екрана · {2}×{3}{4}",
+     "{1} % ширины экрана · {2}×{3}{4}"},
+    {Text::WindowShareLargest, " · the largest", " · найбільше", " · самое большое"},
+    {Text::WindowOwnSize, "A size of my own…", "Свій розмір…", "Свой размер…"},
+    {Text::WindowOwnSizeFields, "Width × height", "Ширина × висота", "Ширина × высота"},
+    {Text::UiItem, "{1} % · the game as at {2}×{3}", "{1} % · гра як при {2}×{3}", "{1} % · игра как при {2}×{3}"},
+    {Text::UiItemWindows, " · as Windows has it", " · як у Windows", " · как в Windows"},
+    {Text::UiOwn, "My own…", "Свій…", "Свой…"},
+    {Text::ScreenResultWindow,
+     "The window takes {1} % of the screen's width. The world is seen in it as at {2}×{3}, the interface ×{4}.",
+     "Вікно займе {1} % ширини екрана. Світу в ньому видно, як при {2}×{3}, інтерфейс ×{4}.",
+     "Окно займёт {1} % ширины экрана. Мира в нём видно, как при {2}×{3}, интерфейс ×{4}."},
+    {Text::ScreenPictureDesk, "your screen {1}×{2}", "ваш екран {1}×{2}", "ваш экран {1}×{2}"},
+    {Text::ScreenSettledWindow,
+     "The game would not start with that; the nearest that works is taken: a window of {1}×{2}, the interface {3} %.",
+     "З таким вибором гра не запустилася б, тому взято найближче, що працює: вікно {1}×{2}, інтерфейс {3} %.",
+     "С таким выбором игра не запустилась бы, поэтому взято ближайшее рабочее: окно {1}×{2}, интерфейс {3} %."},
+    {Text::ScreenSettledFull,
+     "The game would not start with that, so the nearest that works is taken: the full screen, the interface {1} %.",
+     "З таким вибором гра не запустилася б, тому взято найближче, що працює: повний екран, інтерфейс {1} %.",
+     "С таким выбором игра не запустилась бы, поэтому взято ближайшее рабочее: полный экран, интерфейс {1} %."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

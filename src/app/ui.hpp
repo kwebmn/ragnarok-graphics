@@ -3,6 +3,7 @@
 
 #include <commctrl.h>
 
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -88,6 +89,8 @@ public:
     // 1.6: pictures side by side across the page (BMP files, each scaled into a square), a caption under each;
     // 1.6.1: zoom 2, 4, 8 - each picture's middle that much larger, pixel by pixel, perRow to a row.
     void images(const std::vector<std::pair<std::wstring, std::wstring>>& files, int zoom = 1, int perRow = 0);
+    // 3.0.29-beta.29: a picture w by h (96 dpi) in the control column, drawn once by `draw`
+    HWND picture(int w96, int h96, const std::function<void(HDC, SIZE, HFONT)>& draw);
     // checkboxes: a check box before every row (LVS_EX_CHECKBOXES).
     HWND listView(int id, const std::vector<std::pair<std::wstring, int>>& columns, int rows, bool checkboxes = false);
     void gap(int at96 = 8);

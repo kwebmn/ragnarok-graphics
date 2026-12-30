@@ -163,6 +163,75 @@ ScreenNow currentScreen(bool regFullscreen, Size regSize, const Config& ini, con
 
 bool integerScale(double s) { return s >= 1.999 && std::fabs(s - std::round(s)) < 0.001; }
 
+int widthShare(Size window, const MonitorInfo& m) {
+    return m.pixels.width > 0 && window.width > 0 ? std::max(1, scaled(window.width, 100, m.pixels.width)) : 0;
+}
+
+std::vector<int> uiChoices(const ScreenChoice& c, const std::vector<MonitorInfo>& monitors, const RoextWindow& roext,
+                           const Frame& frame) {
+    std::vector<int> all = uiSteps(), out;
+    if (monitors.empty()) return all;
+    const MonitorInfo& m = monitors[c.monitor >= 0 && size_t(c.monitor) < monitors.size() ? size_t(c.monitor) : 0];
+    all.push_back(m.scale);
+    std::sort(all.begin(), all.end());
+    all.erase(std::unique(all.begin(), all.end()), all.end());
+    for (const int u : all) {
+        ScreenChoice one = c;
+        one.ui = u;
+        if (planScreen(one, monitors, roext, frame).problem == ScreenProblem::None) out.push_back(u);
+    }
+    return out;
+}
+
+ScreenChoice settled(ScreenChoice c, const std::vector<MonitorInfo>& monitors, const RoextWindow& roext,
+                     const Frame& frame) {
+    if (monitors.empty()) return c;
+    if (c.monitor < 0 || size_t(c.monitor) >= monitors.size()) c.monitor = 0;
+    const MonitorInfo& m = monitors[size_t(c.monitor)];
+    c.ui = std::clamp(c.ui, kUiMin, kUiMax);
+    if (c.show == Show::Window) {
+        if (c.window.width <= 0 || c.window.height <= 0) c.window = defaultWindow(m, frame);
+        c.window.width = std::max(c.window.width, kGameMin.width);
+        c.window.height = std::max(c.window.height, kGameMin.height);
+        const Size room{m.work.width - scaled(frame.width, m.scale, 100),
+                        m.work.height - scaled(frame.height, m.scale, 100)};
+        if (!windowFits(c.window, m, frame)) {  // smaller in its own proportions; where that is too small, cut
+            const double k = std::min(double(room.width) / c.window.width, double(room.height) / c.window.height);
+            c.window.width = std::min(room.width, std::max(kGameMin.width, int(c.window.width * k)));
+            c.window.height = std::min(room.height, std::max(kGameMin.height, int(c.window.height * k)));
+        }
+    }
+    const auto works = [&](const ScreenChoice& x) {
+        return planScreen(x, monitors, roext, frame).problem == ScreenProblem::None;
+    };
+    const auto nearest = [&](ScreenChoice x) {
+        if (works(x)) return x;
+        const int wanted = x.ui;
+        x.ui = 0;
+        for (const int u : uiChoices(x, monitors, roext, frame))  // one of the list's before an odd number
+            if (!x.ui || std::abs(u - wanted) < std::abs(x.ui - wanted)) x.ui = u;
+        if (x.ui) return x;
+        for (int d = 0; d <= kUiMax - kUiMin; ++d)
+            for (const int u : {wanted - d, wanted + d}) {
+                if (u < kUiMin || u > kUiMax) continue;
+                x.ui = u;
+                if (works(x)) return x;
+            }
+        x.ui = 0;  // none
+        return x;
+    };
+    ScreenChoice found = nearest(c);
+    if (!found.ui && c.show == Show::Window) {  // a strip no interface suits: a window still, the usual one
+        c.window = defaultWindow(m, frame);
+        found = nearest(c);
+    }
+    if (!found.ui && c.show == Show::Window) {
+        c.show = Show::Fullscreen;
+        found = nearest(c);
+    }
+    return found.ui ? found : c;
+}
+
 Size gameSize(Size window, int ui) { return scaled(window, 100, ui); }
 
 }  // namespace uagfx::settings

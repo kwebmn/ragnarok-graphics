@@ -91,6 +91,16 @@ ScreenNow currentScreen(bool regFullscreen, Size regSize, const Config& ini, con
                         const std::vector<MonitorInfo>& monitors);
 
 bool integerScale(double s);  // ×2, ×3...: the crispest interface
+// 3.0.29-beta.29: how much of the monitor's width a window takes, % (1-100 and more when it is wider)
+int widthShare(Size window, const MonitorInfo& m);
+// The interface sizes offered for a choice: uiSteps and Windows' own scaling, those alone the game starts with
+std::vector<int> uiChoices(const ScreenChoice& c, const std::vector<MonitorInfo>& monitors, const RoextWindow& roext,
+                           const Frame& frame);
+// 3.0.29-beta.29 (the owner 31.12: «бывает не запускает игру если что-то не то выберешь»): the nearest choice the game
+// starts with - the window made to fit, the interface the nearest that leaves the game its 640x480 and its window the
+// room it needs; the full screen where no window can be
+ScreenChoice settled(ScreenChoice c, const std::vector<MonitorInfo>& monitors, const RoextWindow& roext,
+                     const Frame& frame);
 // The game's size L in a window of W real pixels with the interface at u %: W·100/u, rounded (spec §5.3).
 Size gameSize(Size window, int ui);
 
