@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.22 — what's new · 2026-12-30
+
+- Anime world: the border between grass and earth no longer goes in squares along the map's cells.
+- Anime world: foam lies only by a shore. The shallow water of Prontera's sewers is no longer all white, and the rim along Comodo's shore is softer. The far sea in the 3D view is drawn in strokes.
+- Anime world: awnings, domes and Comodo's big palm keep their own colour, and Veins' cliffs have fewer short dashes.
+- Anime world: the large leaves of Eclage and Splendide are no longer painted as whole crowns, and the coat of arms on Moscovia's square is seen in full.
+- Anime world: light windows, walls and floors indoors no longer burn out, and the dark past a dungeon's edge is black again.
+
 # uaRO Graphics 3.0.29-beta.21 — what's new · 2026-12-30
 
 - The anime world is lighter on the graphics card: the drawing of the ground, paving and rocks is worked out faster. It shows most on older cards and with the render scale over 100 %.
