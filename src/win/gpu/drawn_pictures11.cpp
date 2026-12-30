@@ -235,8 +235,8 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
         ctx_->OMSetRenderTargets(0, nullptr, nullptr);
         drop(rtv);
     };
-    const auto part = [&](float what, Made& into, ID3D11ShaderResourceView* from) {
-        pass(what, into, 0, from, from);
+    const auto part = [&](float what, Made& into, ID3D11ShaderResourceView* from, ID3D11ShaderResourceView* with) {
+        pass(what, into, 0, from, with);
         for (int level = 1; whole && level < plan.levels; ++level) {
             D3D11_SHADER_RESOURCE_VIEW_DESC vd{};
             vd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
@@ -258,11 +258,11 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
     pass(3.0f, work[1], 0, from, work[0].srv);         // the lines across it
     pass(4.0f, work[2], 0, work[1].srv, work[0].srv);  // gathered along it
     pass(5.0f, work[1], 0, work[2].srv, work[0].srv);  // their middles
-    part(6.0f, made[1], work[1].srv);                  // how far from one
+    part(6.0f, made[1], work[1].srv, work[1].srv);     // how far from one
     pass(7.0f, work[1], 0, from, work[2].srv);         // the colours without them
     pass(8.0f, work[0], 0, work[1].srv, work[1].srv);
     pass(8.0f, work[1], 0, work[0].srv, work[0].srv);
-    part(9.0f, made[0], work[1].srv);
+    part(9.0f, made[0], work[1].srv, from);  // graded, the game's own strokes put back
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
     for (Made& m : work) {
         drop(m.srv);

@@ -9,16 +9,16 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.29-beta.13 (shaders.cpp handAt, handDrawn, handPaving; the water, the crowns since .10)
-        {"anime_world_29b13", "3.0.29-beta.14", "effects.anime",
+        {"anime_world_29b15", "3.0.29-beta.15", "effects.anime",
          {"The anime world drawn by hand", "Аніме-світ, намальований від руки", "Аниме-мир, нарисованный от руки"},
          {"Turn it on and walk a town and a field, from above and in the 3D view: houses with a pen's lines, light "
-          "paving that never repeats, clean crowns, turquoise water. A problem - lines flicker or crawl as you walk, a "
+          "paving that never repeats, tufted crowns, stone cliffs. A problem - lines flicker or crawl as you walk, a "
           "wall is a mess of strokes, a sign cannot be read, a floor became stones, or the frame rate drops.",
           "Увімкніть і пройдіться містом та полем, згори й у 3D-режимі: будинки з лініями пера, світла бруківка без "
-          "повторів, чисті крони, бірюзова вода. Проблема - лінії миготять чи повзуть під час ходьби, стіна суцільно "
+          "повторів, крони пучками, кам'яні скелі. Проблема - лінії миготять чи повзуть під час ходьби, стіна суцільно "
           "в рисках, вивіску не прочитати, підлога стала камінням або падає частота кадрів.",
           "Включите и пройдитесь по городу и полю, сверху и в 3D-режиме: дома с линиями пера, светлая мостовая без "
-          "повторов, чистые кроны, бирюзовая вода. Проблема - линии мигают или ползут при ходьбе, стена вся в "
+          "повторов, кроны пучками, скалы из камня. Проблема - линии мигают или ползут при ходьбе, стена вся в "
           "чёрточках, вывеску не прочитать, пол стал камнями или падает частота кадров."}},
         // 3.0.29-beta.1 (core/buff_timers used, win/buff_column)
         {"food_buffs_29b1", "3.0.29-beta.1", "buffs.eaten",
