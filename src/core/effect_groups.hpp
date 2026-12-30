@@ -40,12 +40,16 @@ bool hasStrength(int g);  // false: no slider (the creatures, the caves... have 
 struct Member {
     const char* key;  // without "effects."
     int group;
-    int level;  // the weakest set it is in: 1 weak, 2 medium, 3 strong; 0 none (by hand only)
+    int level;  // the weakest set it is in: 1 weak, 2 medium, 3 strong; 0 none (by hand only); kStyle: see below
     bool EffectSettings::*on;
 };
+// 3.0.29-beta.17 (the launcher's «Стиль світу»): a look over any set - as written whatever the set is, no set turns it
+// on or off, switching it leaves the set as it is; its group's box and the light modes (atMost) still turn it off
+constexpr int kStyle = -1;
 const Member* members();
 int memberCount();
 const Member* memberOf(const std::string& key);  // "effects.x" or "x"; nullptr: not an effect's switch
+bool bySet(const std::string& key);  // 3.0.29-beta.17: an effect's switch that the sets decide (not a kStyle one)
 
 // 2.6.22: an old file's groups (the ten before) - any off or not at 100 %. effective() and shown() hold them by the
 // old grouping; settleLegacy() gives the lines that write them into the effects themselves - the set made the

@@ -44,6 +44,7 @@ struct LauncherData {
     Look looks[settings::presets::kChoices];
     settings::presets::Suggestion card;
     std::wstring cardName;  // the adapter, "" not known
+    bool styleHeavy = false;  // 3.0.29-beta.17: the anime world is much for this card - said on its picture
     bool fitsCard = false;  // «Картинка» and «Текстури» are the card's
     bool undoable = false;  // a pick of the last 5 s: «Змінено · Скасувати»
     std::string seen;       // 3.0.18-beta.195: the version the player last saw the news of ("" none)
@@ -220,9 +221,10 @@ private:
     launcherpick::PickHit pickHover_, pickPressed_;
     int pickFocus_ = -1;
     bool looksRead_ = false;
-    launcherart::Image looks_[3];
-    std::vector<uint32_t> lookPx_[3];
-    int lookW_ = 0, lookH_ = 0;
+    static constexpr int kLookPictures = 5;  // «Картинка»'s three, 3.0.29-beta.17: «Стиль світу»'s two
+    launcherart::Image looks_[kLookPictures];
+    std::vector<uint32_t> lookPx_[kLookPictures];
+    int lookW_[kLookPictures] = {}, lookH_[kLookPictures] = {};
     // «Журнал змін»: shown, its versions (the host's, as opened), the filter, the scrolls, the chosen version, its
     // points laid out at the page's width
     bool logging_ = false;

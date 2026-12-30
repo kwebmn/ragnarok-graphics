@@ -33,7 +33,7 @@ Line row(Kind kind, const std::string& key, int group, int entry, settings::Text
     return l;
 }
 
-// The first entry's rows: the three choices, then the game's own four - its music and sounds (0, 1) stand under
+// The first entry's rows: the choices, then the game's own four - its music and sounds (0, 1) stand under
 // «Звук і сповіщення» (3.0.24-beta.138, the owner on 2.12: «куда пропала настройка звука и музыки в игре?», «делай»)
 constexpr int kGameSounds = 2;
 std::vector<Line> firstLines() {
@@ -174,7 +174,7 @@ Config defaults(int cardLevel) {
 bool changed(const std::string& key, const Config& shown, const Config& defaults) {
     const settings::IniSetting* s = settings::findSetting(key);
     if (!s) return false;
-    if (effect_groups::memberOf(key) && setDecides(shown)) return false;
+    if (effect_groups::bySet(key) && setDecides(shown)) return false;
     return settings::tokenOf(*s, shown) != settings::tokenOf(*s, defaults);
 }
 
@@ -235,7 +235,7 @@ std::vector<Line> simpleLines() {
     };
     static const Item kItems[] = {
         {Text::LookHead, "picture.0", Text::Count}, {Text::LookHead, "picture.1", Text::Count},
-        {Text::LookHead, "picture.2", Text::Count},
+        {Text::LookHead, "picture.2", Text::Count}, {Text::LookHead, "picture.3", Text::Count},
         {Text::SimpleWorld, "effects.group_time", Text::SimpleTime},
         {Text::SimpleWorld, "effects.group_weather", Text::SimpleWeather},
         {Text::SimpleWorld, "effects.group_waters", Text::SimpleWater},

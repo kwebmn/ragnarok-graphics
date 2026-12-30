@@ -8,6 +8,7 @@ namespace {
 // At scale 1
 constexpr float kCardW = 520, kPad = 18, kTitleH = 24, kAutoH = 52, kHeadH = 22, kGap = 10, kRowGap = 12;
 constexpr float kTextOptionH = 40, kPictureName = 26, kFootH = 34, kCloseW = 28, kMargin = 8;
+constexpr float kStyleW = 154, kStyleGap = 18;  // 3.0.29-beta.17: «Стиль світу»'s column, no taller than the rows
 
 }  // namespace
 
@@ -17,8 +18,8 @@ Picker layoutFor(const launcherview::Layout& L) {
     const float s = L.s > 0 ? L.s : 1.0f;
     p.s = s;
     const float W = float(std::max(L.w, 1)), H = float(std::max(L.h, 1));
-    const float w = std::min(kCardW * s, W - 2 * kMargin * s);
-    const float inner = w - 2 * kPad * s;
+    const float w = std::min((kCardW + kStyleGap + kStyleW) * s, W - 2 * kMargin * s);
+    const float whole = w - 2 * kPad * s, inner = whole - (kStyleGap + kStyleW) * s;
     const float pictureW = (inner - 3 * kGap * s) / 4;  // «Картинка»: four with pictures (16:9) and their names
     const float pictureH = pictureW * 9.0f / 16.0f + kPictureName * s;
     const float h = kPad * s + kTitleH * s + kGap * s + kAutoH * s + 3 * (kRowGap * s + kHeadH * s) + pictureH +
@@ -32,13 +33,24 @@ Picker layoutFor(const launcherview::Layout& L) {
     p.card = Box{x, y, w, h};
     const float left = x + kPad * s;
     float at = y + kPad * s;
-    p.title = Box{left, at, inner - kCloseW * s - kGap * s, kTitleH * s};
+    p.title = Box{left, at, whole - kCloseW * s - kGap * s, kTitleH * s};
     p.close = Box{x + w - kPad * s - kCloseW * s, at - 2 * s, kCloseW * s, kCloseW * s};
     at += kTitleH * s + kGap * s;
-    p.autoRow = Box{left, at, inner, kAutoH * s};
+    p.autoRow = Box{left, at, whole, kAutoH * s};
     at += kAutoH * s;
+    const float rows = at;
     for (int c = 0; c < presets::kChoices; ++c) {
         const auto choice = presets::Choice(c);
+        if (choice == presets::Choice::Style) {  // the column at the rows' right
+            const float sx = left + inner + kStyleGap * s, sw = kStyleW * s;
+            const float sh = sw * 9.0f / 16.0f + kPictureName * s;
+            float sy = rows + kRowGap * s;
+            p.heads[c] = Box{sx, sy, sw, kHeadH * s};
+            sy += kHeadH * s;
+            for (int v = 0; v < presets::variants(choice); ++v)
+                p.options.push_back(Option{choice, v, Box{sx, sy + float(v) * (sh + kGap * s), sw, sh}});
+            continue;
+        }
         at += kRowGap * s;
         p.heads[c] = Box{left, at, inner, kHeadH * s};
         at += kHeadH * s;
@@ -51,7 +63,7 @@ Picker layoutFor(const launcherview::Layout& L) {
     }
     at += 16 * s;
     // 3.0.28-beta.35: the card's check the widest («Проверить видеока…» in a third)
-    const float foot = inner - 2 * kGap * s, testW = foot * 0.40f, undoW = foot * 0.32f;
+    const float foot = whole - 2 * kGap * s, testW = foot * 0.40f, undoW = foot * 0.32f;
     p.test = Box{left, at, testW, kFootH * s};
     p.undo = Box{left + testW + kGap * s, at, undoW, kFootH * s};
     p.all = Box{left + testW + undoW + 2 * kGap * s, at, foot - testW - undoW, kFootH * s};

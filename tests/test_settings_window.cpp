@@ -38,7 +38,7 @@ TEST(settings_window_lists_the_areas_that_live_in_the_game) {
     if (nav.size() != 9) return;
     CHECK(nav[8].name == settings::Text::SettingsChanged && nav[8].area == settingswin::kChangedArea);
     CHECK(settingswin::lines(8).empty());  // its lines are changedLines(): they go by the settings
-    CHECK(nav[0].name == settings::Text::LookHead && nav[0].area == -1 && nav[0].rows == 7);
+    CHECK(nav[0].name == settings::Text::LookHead && nav[0].area == -1 && nav[0].rows == 8);
     const settings::Text names[7] = {settings::Text::LookPicture, settings::Text::View3dHeading,
                                      settings::Text::ViewInterface, settings::Text::CatControls,
                                      settings::Text::CatSound,     settings::Text::CatSpeed,
@@ -64,12 +64,13 @@ TEST(settings_window_lists_the_areas_that_live_in_the_game) {
 // сповіщення» now)
 TEST(settings_window_first_entry_keeps_the_game_s_own) {
     const std::vector<settingswin::Line> first = settingswin::lines(0);
-    CHECK_EQ(int(first.size()), 7);
-    if (first.size() != 7) return;
+    CHECK_EQ(int(first.size()), 8);  // 3.0.29-beta.17: «Стиль світу» the fourth
+    if (first.size() != 8) return;
     CHECK(first[0].kind == settingswin::Kind::Picture && first[0].key == "picture.0" && first[0].heads);
     CHECK(first[0].groupName == settings::Text::LookHead && !first[1].heads && !first[2].heads);
-    CHECK(first[3].kind == settingswin::Kind::Game && first[3].key == "game.2" && first[3].heads);
-    CHECK(first[3].groupName == settings::Text::OptionsTitle && first[6].key == "game.5");
+    CHECK(first[3].kind == settingswin::Kind::Picture && first[3].key == "picture.3" && !first[3].heads);
+    CHECK(first[4].kind == settingswin::Kind::Game && first[4].key == "game.2" && first[4].heads);
+    CHECK(first[4].groupName == settings::Text::OptionsTitle && first[7].key == "game.5");
     for (const settingswin::Line& l : first) CHECK(l.what == settingswin::Line::What::Row);
     CHECK(settingswin::lines(-1).empty() && settingswin::lines(99).empty());
 }
@@ -311,7 +312,7 @@ TEST(settings_window_simple_page_of_possibilities) {
     using namespace uagfx::settingswin;
     namespace cat = uagfx::settings::catalogue;
     const std::vector<Line> s = simpleLines();
-    CHECK_EQ(s.size(), size_t(38));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
+    CHECK_EQ(s.size(), size_t(39));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
     const auto theme = std::find_if(s.begin(), s.end(), [](const Line& l) { return l.key == "interface.theme"; });
     CHECK(theme != s.end() && !theme->card && theme->heads);
     CHECK(s[0].key == "picture.0" && s[0].heads && s[0].kind == Kind::Picture);

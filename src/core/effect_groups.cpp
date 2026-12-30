@@ -112,7 +112,7 @@ const Member kMembers[] = {
     {"motes", Sky, 2, &E::motes},
     {"shared_wind", Sky, 3, &E::sharedWind},
 
-    {"anime", Screen, 0, &E::anime},  // 3.0.29-beta.4: by hand only
+    {"anime", Screen, kStyle, &E::anime},  // 3.0.29-beta.4: by hand only; .17: over any set
     {"grade", Screen, 1, &E::grade},
     {"region_looks", Screen, 2, &E::regionLooks},
     {"bloom", Screen, 3, &E::bloom},
@@ -245,6 +245,11 @@ const Member* memberOf(const std::string& key) {
     return nullptr;
 }
 
+bool bySet(const std::string& key) {
+    const Member* m = memberOf(key);
+    return m && m->level != kStyle;
+}
+
 bool hasStrength(int g) {
     for (const Strength& s : kStrengths)
         if (s.group == g) return true;
@@ -272,7 +277,8 @@ EffectSettings effective(const EffectSettings& in, int card) {
     EffectSettings e = in;
     const int level = setLevel(in.preset, card);
     if (level >= 0) {
-        for (const Member& m : kMembers) e.*m.on = m.level > 0 && m.level <= level;
+        for (const Member& m : kMembers)
+            if (m.level != kStyle) e.*m.on = m.level > 0 && m.level <= level;
         e.tier = level >= 3 ? 2 : 1;
     }
     if (level == 0) e.nightStrength = 0;  // 2.6.19: the effects off - the clock's night too, the game's own picture
@@ -377,7 +383,7 @@ std::vector<std::pair<std::string, std::string>> materialize(const EffectSetting
     if (setLevel(e.preset, card) < 0) return out;
     const EffectSettings s = shown(e, card);
     for (const Member& m : kMembers)
-        if (except != m.key) out.emplace_back(m.key, s.*m.on ? "1" : "0");
+        if (except != m.key && m.level != kStyle) out.emplace_back(m.key, s.*m.on ? "1" : "0");
     if (except != "tier") out.emplace_back("tier", s.tier == 2 ? "remaster" : "classic");
     if (except != "preset") out.emplace_back("preset", "custom");
     return out;

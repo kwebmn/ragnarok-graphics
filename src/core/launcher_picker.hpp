@@ -9,7 +9,8 @@ namespace uagfx::launcherpick {
 
 // 3.0.18-beta.194 (docs/superpowers/specs/2026-11-12-launcher-design.md «The look picker»): the launcher's card for
 // how the game looks, opened by the look line - «Авто для вашої відеокарти» on top, then «Картинка» (with pictures),
-// «Інтерфейс», «Текстури» (every variant of core/settings/choice_presets), «Перевірити відеокарту», «Скасувати» (a
+// «Інтерфейс», «Текстури», at their right «Стиль світу» with two pictures (3.0.29-beta.17;
+// every variant of core/settings/choice_presets), «Перевірити відеокарту», «Скасувати» (a
 // pick's 5 s), «Усі налаштування ›». Over the play column, its right edge on the column's, above the look line.
 
 using launcherview::Box;

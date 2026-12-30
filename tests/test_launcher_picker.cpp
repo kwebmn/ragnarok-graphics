@@ -30,13 +30,13 @@ TEST(launcher_picker_rows) {
     for (const Size z : sizes) {
         const launcherview::Layout L = launcherview::layoutFor(z.w, z.h, z.s, 3, false);
         const launcherpick::Picker p = launcherpick::layoutFor(L);
-        // every variant of each choice: «Картинка» 4, «Інтерфейс» 3, «Текстури» 3, in the choices' order
-        CHECK_EQ(p.options.size(), size_t(10));
+        // every variant of each choice: «Картинка» 4, «Інтерфейс» 3, «Текстури» 3, «Стиль світу» 2, in their order
+        CHECK_EQ(p.options.size(), size_t(12));
         int perChoice[presets::kChoices] = {};
         for (const launcherpick::Option& o : p.options) ++perChoice[int(o.choice)];
         for (int c = 0; c < presets::kChoices; ++c) CHECK_EQ(perChoice[c], presets::variants(presets::Choice(c)));
         CHECK(p.options.front().choice == presets::Choice::Picture && p.options.front().variant == 0);
-        CHECK(p.options.back().choice == presets::Choice::Textures && p.options.back().variant == 2);
+        CHECK(p.options.back().choice == presets::Choice::Style && p.options.back().variant == 1);
         // the card in the window under the top bar; its parts in it
         const launcherview::Box client{0, 0, float(z.w), float(z.h)};
         CHECK(inside(client, p.card));
@@ -52,6 +52,11 @@ TEST(launcher_picker_rows) {
         // the rows apart: a picture's option above the interface's, the interface's above the textures'
         CHECK(p.options[0].box.y + p.options[0].box.h <= p.options[4].box.y);
         CHECK(p.options[4].box.y + p.options[4].box.h <= p.options[7].box.y);
+        // «Стиль світу» at the rows' right, one picture under the other, over the card's bottom row
+        const launcherview::Box &usual = p.options[10].box, &anime = p.options[11].box;
+        CHECK(p.options[3].box.x + p.options[3].box.w < usual.x && p.options[9].box.x + p.options[9].box.w < usual.x);
+        CHECK(usual.x == anime.x && usual.y + usual.h < anime.y && anime.y + anime.h < p.test.y);
+        CHECK(p.heads[3].y == p.heads[0].y && p.heads[3].x == usual.x);
     }
 }
 
