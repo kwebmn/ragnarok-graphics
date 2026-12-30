@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.21 — what's new · 2026-12-30
+
+- The anime world is lighter on the graphics card: the drawing of the ground, paving and rocks is worked out faster. It shows most on older cards and with the render scale over 100 %.
+- Anime world: no more bricks on Aldebaran's lawns, Morroc's brick paving is laid more evenly.
+- The buttons of the character's block no longer stand past its edge, even when there are ten of them.
+
 # uaRO Graphics 3.0.29-beta.20 — what's new · 2026-12-30
 
 - The anime world comes on with the group of effects "Whole screen" off too. Choosing "Anime" in the launcher changed nothing then.
