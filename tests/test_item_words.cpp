@@ -79,3 +79,24 @@ TEST(config_item_words) {
     const LiveUpdate u = liveUpdate(parseConfig(""), parseConfig("[interface]\nitem_words = 0\n"));
     CHECK(u.applied.size() == 1 && u.applied[0] == "item_words 1 -> 0" && !u.next.itemWords);
 }
+
+// 3.0.29-beta.15 (the owner 30.12: «надо сделать»): the 321 left out, and the facts' figures the server's
+TEST(item_words_the_figures_are_the_servers) {
+    for (const char* entry : {"ru.txt", "uk.txt"}) {
+        const itemwords::Book b = bookOf(entry);
+        CHECK(b.size() == 7626);  // every item of the server
+        const auto fact = [&](int item, itemdesc::Key key) {
+            std::vector<std::string> l;
+            std::string out;
+            if (b.lines(item, l))
+                for (const itemdesc::Fact& f : itemdesc::read(l).facts)
+                    if (itemdesc::keyOf(f.key) == key) out += "[" + f.value + "]";
+            return out;
+        };
+        CHECK_EQ(fact(656, itemdesc::Key::RequiredLevel), std::string("[40]"));  // the tables forgot it
+        CHECK_EQ(fact(13254, itemdesc::Key::RequiredLevel), std::string("[80]"));
+        CHECK_EQ(fact(1242, itemdesc::Key::Attack), std::string("[140]"));  // 75 in the English table
+        CHECK_EQ(fact(15014, itemdesc::Key::Defense), std::string("[9]"));  // 93 of another server
+        CHECK_EQ(fact(7349, itemdesc::Key::Weight), std::string("[0]"));    // told twice
+    }
+}

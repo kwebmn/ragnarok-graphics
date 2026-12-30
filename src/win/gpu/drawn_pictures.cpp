@@ -270,7 +270,7 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
         step(7.0f, work[1], from, work[2].srv);         // the colours without them
         step(8.0f, work[0], work[1].srv, work[1].srv);
         step(8.0f, work[1], work[0].srv, work[0].srv);
-        part(9.0f, made[0], work[1].srv, work[1].srv);
+        part(9.0f, made[0], work[1].srv, from);         // graded, the game's own strokes put back
     }
     for (Made& m : work) let(m);
     if (levelSrv != kNoSrv) freeSrv.push_back(levelSrv);

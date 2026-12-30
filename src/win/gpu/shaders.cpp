@@ -639,42 +639,93 @@ float leafNoise(float2 p) { return mnoise(p); }
 // 3.0.29-beta.11 ([effects] anime_leaves; beta.10 evened them on the picture: a halo, no change inside):
 // the leaves' own picture gathered into clean patches - its colours over a few leaves (the holes left out), then a
 // dark, a middle and a light tone against the whole crown's; the draw's light kept. It lies on the leaves: no ripple
-float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c, out float tone) {
+// 3.0.29-beta.15 (the owner 30.12: «берись сразу» - the firs, bushes and crowns looked photographed): drawn in tufts
+// of leaves, as a painter lays them - each a scalloped shape over the one above it, lit on its top and dark under it,
+// in four clean tones by the whole crown's light. leafTuft: the nearest tuft's own place (x across, y up the screen),
+// z how far its edge is.
+float3 leafTuft(float2 p, float2 up, float seed, out float id) {
+    float2 b = floor(p), at = float2(0.0, 0.0);
+    float best = 9.0, edge = 9.0;
+    id = 0.0;
+    [unroll] for (int k = 0; k < 9; ++k) {
+        float2 cell = b + float2(float(k % 3) - 1.0, float(k / 3) - 1.0);
+        float2 o = p - cell - 0.18 - 0.64 * float2(mhash(cell + seed), mhash(cell + seed + 17.0));
+        float2 l = float2(dot(o, float2(up.y, -up.x)), dot(o, up));
+        float lobes = abs(frac(atan2(l.x, l.y + 0.0001) * 1.4324 + mhash(cell + 5.0 + seed) * 3.0) - 0.5);
+        float d = length(l * float2(0.88, 1.05)) * (1.0 + 0.52 * lobes) - l.y * 0.42;
+        if (d < best) {
+            edge = best;
+            best = d;
+            at = l;
+            id = mhash(cell + seed + 41.0);
+        } else {
+            edge = min(edge, d);
+        }
+    }
+    return float3(at, edge - best);
+}
+
+// q the place in the crown's box, sun the way to it, both on the screen; cover how full of leaves the place is
+float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c, float2 q, float2 sun, float seed, out float tone,
+                   out float cover) {
     const float3 lw = float3(0.299, 0.587, 0.114);
     float3 raw = tex0.SampleGrad(samp0, uv, du, dv).rgb;
-    float fine = max(1.0 / 110.0, max(length(du), length(dv)));
+    float px = max(max(length(du), length(dv)), 1e-6), fine = max(1.0 / 110.0, px);
     float4 even = float4(raw, 1.0) * 0.15, whole = float4(0.0, 0.0, 0.0, 0.0);
+    cover = 0.0;
     [unroll] for (int k = 0; k < 9; ++k) {
-        float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 9.0) * 0.040;
+        float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 9.0) * 0.034;
         float4 s = tex0.SampleGrad(samp0, uv + float2(cos(a), sin(a)) * off, float2(fine, 0.0), float2(0.0, fine));
-        float w = smoothstep(0.35, 0.9, s.a);
-        even += float4(s.rgb, 1.0) * w;
+        even += float4(s.rgb, 1.0) * smoothstep(0.35, 0.9, s.a);
+        cover += s.a / 9.0;
     }
     [unroll] for (int m = 0; m < 6; ++m) {
         float2 at = float2(0.25 + 0.25 * float(m % 3), 0.35 + 0.3 * float(m / 3));
         float4 s = tex0.SampleGrad(samp0, at, float2(0.1, 0.0), float2(0.0, 0.1));
-        float w = smoothstep(0.2, 0.9, s.a) + 0.01;
-        whole += float4(s.rgb, 1.0) * w;
+        whole += float4(s.rgb, 1.0) * (smoothstep(0.2, 0.9, s.a) + 0.01);
     }
     even.rgb /= even.a;
     whole.rgb /= whole.a;
-    float ratio = dot(even.rgb, lw) / max(dot(whole.rgb, lw), 0.04);
-    tone = lerp(0.66, 0.98, smoothstep(0.80, 0.90, ratio));
-    tone = lerp(tone, 1.26, smoothstep(1.10, 1.20, ratio));
-    float3 made = lerp(whole.rgb, even.rgb * dot(whole.rgb, lw) / max(dot(even.rgb, lw), 0.04), 0.5) * tone;
-    made = max(made + max(raw - even.rgb, -0.08) * 0.22, 0.0);  // a little of the leaves left
-    float light = clamp((dot(c, lw) + 0.08) / (dot(raw, lw) + 0.08), 0.0, 2.0);
-    return made * light;
+    float mid = max(dot(whole.rgb, lw), 0.04), own = max(dot(even.rgb, lw), 0.04);
+    float2 up = dot(dv, dv) > 1e-12 ? -normalize(dv) : float2(0.0, -1.0);
+    const float many = 6.0;  // tufts across the picture
+    float cell = 1.0 / (many * px), close_ = smoothstep(5.0, 14.0, cell);  // a tuft's pixels
+    float id = 0.5, leafy = 0.0;
+    float3 t = float3(0.0, 0.0, 1.0);
+    [branch] if (close_ > 0.0) {
+        t = leafTuft(uv * many + (leafNoise(uv * many * 2.3) - 0.5) * 0.35, up, seed, id);
+        float2 lp = float2(dot(uv, float2(up.y, -up.x)), dot(uv, up)) * many;  // the tones' borders in small leaves
+        leafy = (leafNoise(lp * float2(6.5, 3.6) + seed) - 0.5) * 0.42 * smoothstep(12.0, 34.0, cell);
+    }
+    float ball = dot(normalize(float3(q, sqrt(saturate(1.0 - dot(q, q) * 0.85)) + 0.25)),
+                     normalize(float3(sun, 0.75)));
+    float light = 0.50 * ball + 0.34 * (0.12 - q.y * 0.5) + 0.22 * (own / mid - 1.0) +
+                  close_ * (t.y * 0.62 + t.x * sun.x * 0.25 + (id - 0.5) * 0.22 + leafy);
+    float w = lerp(0.16, clamp(1.6 / cell, 0.02, 0.16), close_);
+    tone = lerp(0.56, 0.78, smoothstep(0.02 - w, 0.02 + w, light));
+    tone = lerp(tone, 1.02, smoothstep(0.27 - w, 0.27 + w, light));
+    tone = lerp(tone, 1.30, smoothstep(0.60 - w, 0.60 + w, light));
+    float ink = (1.0 - smoothstep(0.0, 0.05 + 2.0 / cell, t.z)) * close_ * smoothstep(-0.05, -0.25, t.y);
+    float3 hue = lerp(whole.rgb, even.rgb * mid / own, 0.45);
+    float most = max(hue.r, max(hue.g, hue.b));
+    float coloured = smoothstep(0.08, 0.35, (most - min(hue.r, min(hue.g, hue.b))) / max(most, 1e-3));
+    float3 grey = lerp(float3(0.90, 0.97, 1.10), float3(1.0, 1.0, 1.0), smoothstep(0.55, 1.0, tone));
+    float3 leaf = lerp(float3(0.80, 0.94, 1.20), float3(1.07, 1.03, 0.80), smoothstep(0.55, 1.2, tone));
+    float3 made = hue * tone * lerp(grey, leaf, coloured) * (1.0 - 0.30 * ink);
+    made = max(made + (raw - even.rgb) * 0.10, 0.0);
+    return made * clamp((dot(c, lw) + 0.08) / (dot(raw, lw) + 0.08), 0.0, 2.0);
 }
 
-float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
+// cover: how full of leaves the place is, the drawn crown's outline by it (none: under 0)
+float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out float cover) {
     bool patches = sourceClamp.w > 0.5;
     float tone = 1.0;
-    [branch] if (patches) c = leafPatches(uv, du, dv, c, tone);
     float2 lo = sourceRect.xy * scale + 0.5 + float2(jitterX, jitterY);
     float2 hi = sourceRect.zw * scale + 0.5 + float2(jitterX, jitterY);
     float2 q = clamp((pos - (lo + hi) * 0.5) / max((hi - lo) * 0.5, 1.0), -1.0, 1.0);
     float2 sun = uiPixels.xy;
+    cover = -1.0;
+    [branch] if (patches) c = leafPatches(uv, du, dv, c, q, sun, floor(sourceClamp.r * 370.0), tone, cover);
     float luma = dot(c, float3(0.299, 0.587, 0.114));
     c *= sourceClamp.rgb;
     // 1.24: clumps of the crown each a little their own - lighter and yellower, deeper and bluer - the tree's own
@@ -684,7 +735,7 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
     float2 seed = sourceClamp.rg * 37.0;
     float2 onLeaf = uv * 2.0 - 1.0;
     float clump = leafNoise(onLeaf * 3.2 + seed) * 0.65 + leafNoise(onLeaf * 7.5 + seed * 1.7) * 0.35;
-    c *= lerp(float3(0.86, 0.9, 0.98), float3(1.1, 1.08, 0.94), clump);
+    c *= lerp(float3(0.86, 0.9, 0.98), float3(1.1, 1.08, 0.94), patches ? 0.5 : clump);  // .15: the tones clean
     // 1.8.2: golden, not brown; 1.24: in patches - some of the crown still green - and by the leaf's own light
     // (luma times the colour: the shade between the leaves stays, the crown is no flat orange)
     if (r3 > 0.0) {
@@ -731,7 +782,7 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
                              dot(tex0.SampleGrad(samp0, uv + float2(0.0, o.y), du, dv).rgb, lw) -
                                  dot(tex0.SampleGrad(samp0, uv - float2(0.0, o.y), du, dv).rgb, lw));
         float2 gs = float2(dot(grad, du * float2(tw, th)), dot(grad, dv * float2(tw, th)));
-        c *= clamp(1.0 + dot(gs, sun) * (patches ? 0.3 : 1.4) * uiPixels.z, 0.75, 1.25);
+        c *= clamp(1.0 + dot(gs, sun) * (patches ? 0.0 : 1.4) * uiPixels.z, 0.75, 1.25);
         float3 n = normalize(float3(q, sqrt(saturate(1.0 - dot(q, q) * 0.85)) + 0.3));
         float lit = dot(n, normalize(float3(sun, 0.8)));
         float hollow = 1.0 - 0.16 * saturate(1.0 - length(q)) * saturate(0.6 + q.y);
@@ -739,7 +790,8 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
         // ones, darker and cooler; the top in the sky's light
         float under = saturate(q.y * 0.5 + 0.5);
         float3 depth = lerp(float3(1.08, 1.06, 1.0), float3(0.68, 0.74, 0.82), under * under);
-        c *= lerp(float3(1.0, 1.0, 1.0), (0.93 + 0.27 * lit) * hollow * depth, uiPixels.z);
+        c *= lerp(float3(1.0, 1.0, 1.0), (0.93 + 0.27 * lit) * hollow * depth,
+                  patches ? uiPixels.z * 0.25 : uiPixels.z);  // .15: the tufts' own light has it
     }
     if (r4 > 0.0) {
         float2 o = (du * sun.x + dv * sun.y) * 4.0 * scale;
@@ -1122,7 +1174,7 @@ float handTufts(float2 w, float2 up, float size, float many, float px, out float
     [unroll] for (int k = 0; k < 6; ++k) {  // its own cell and those beside and below: a tuft reaches up and sideways
         float2 cell = c + float2(float(k % 3) - 1.0, -float(k / 3));
         float2 at = q - cell - float2(0.25 + 0.5 * mhash(cell + 11.0), 0.05 + 0.4 * mhash(cell + 57.0));
-        float here = step(mhash(cell + 203.0), many * smoothstep(0.30, 0.62, mnoise(cell * 0.23 + 60.0)));
+        float here = step(mhash(cell + 203.0), many * smoothstep(0.46, 0.66, mnoise(cell * 0.31 + 60.0)));
         float tall = 0.42 + 0.33 * mhash(cell + 91.0);
         float h = at.y / tall;
         float turn = mhash(cell + 77.0) - 0.5;
@@ -1132,7 +1184,7 @@ float handTufts(float2 w, float2 up, float size, float many, float px, out float
             float x = at.x - (float(b) - 1.5) * 0.045 - lean * h * h;
             float wide = 0.040 * (1.0 - h / reach) + 0.004;
             float in_ = 1.0 - smoothstep(wide - 0.4 * px / size, wide + 0.6 * px / size, abs(x));
-            in_ *= here * step(0.0, h) * step(h, reach);
+            in_ *= here * smoothstep(0.0, 0.30, h) * step(h, reach);  // it grows out of the grass, no foot of its own
             tip = in_ > got ? h : tip;
             got = max(got, in_);
         }
@@ -1171,10 +1223,10 @@ float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
     g *= 1.0 + (mnoise(float2(s.x * 0.10, s.y * 0.28) + 31.0) - 0.5) * 0.09;  // the brush
     float some = smoothstep(0.42, 0.60, handFbm(w * 0.045 + 60.0));
     float tip, tip2;
-    float tuft = handTufts(w, up, 6.4, 0.70, px, tip) * close_;
+    float tuft = handTufts(w, up, 6.4, 0.85, px, tip) * close_;
     float fine = handTufts(w + 40.0, up, 3.7, 0.60, px, tip2) * close_;
     g = lerp(g, lerp(mid * float3(0.60, 0.74, 0.72), mid * float3(0.96, 1.02, 0.80), tip2), fine * 0.55);
-    float3 blade = lerp(mid * float3(0.46, 0.62, 0.62), mid * float3(1.24, 1.18, 0.86), smoothstep(0.05, 0.75, tip));
+    float3 blade = lerp(mid * float3(0.58, 0.72, 0.68), mid * float3(1.24, 1.18, 0.86), smoothstep(0.05, 0.75, tip));
     g = lerp(g, blade, tuft * 0.85);
     // earth and sand
     float2 b = s + (float2(handFbm(s * 0.06), handFbm(s * 0.06 + 20.0)) - 0.5) * 9.0;
@@ -1197,6 +1249,73 @@ float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
     e = lerp(e, lerp(low * 0.94, min(low * 1.14 + 0.03, 1.0), smoothstep(-0.02, 0.03, dot(pq, up))),
              (1.0 - smoothstep(big - 0.026, big - 0.026 + a, r)) * there);
     return float4(saturate(lerp(e, g, green)), soil);
+}
+// 3.0.29-beta.15: a cliff's rock by its place in the world: stones cut in facets, each lit by
+// its own lean in clean tones, dark cracks between them, their upper edges light; the colour from the picture there.
+// .a how much of it is rock
+float4 handRock(float2 uv, float3 w, float3 n, float px) {
+    float tw, th;
+    tex0.GetDimensions(tw, th);
+    float top = log2(max(tw, th));
+    float3 part = tex0.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rgb;
+    float3 near_ = tex0.SampleLevel(samp0, uv, max(top - 5.0, 0.0)).rgb;
+    float slope = 1.0 - smoothstep(0.84, 0.93, abs(n.y));
+    float2 k_ = sceneColor.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rg;
+    float most = max(part.r, max(part.g, part.b)), hue = most - min(part.r, min(part.g, part.b));
+    float sat = hue / max(most, 0.05);  // grass is green and clear of colour, the green stone of Prontera's hills grey
+    float green = smoothstep(0.34, 0.46, sat) * smoothstep(-0.06, -0.01, part.g - max(part.r, part.b));
+    float plain = smoothstep(0.70, 0.80, min(k_.r, k_.g) + 0.5 * (hue - 0.25));  // sand, snow: no lines in it
+    float edge = (mnoise(float2(w.x + w.z, w.y) * 0.22) - 0.5) * 0.7;
+    edge *= step(0.01, slope) * step(slope, 0.99);
+    float rock = smoothstep(0.42, 0.58, (1.0 - max(plain, green)) * slope + edge);
+    [branch] if (rock < 0.01) return float4(part, 0.0);
+    float close_ = smoothstep(1.1, 0.35, px);
+    float3 p = w * float3(0.088, 0.062, 0.088);
+    p += (float3(mnoise(w.yz * 0.09), mnoise(w.zx * 0.09 + 7.0), mnoise(w.xy * 0.09 + 13.0)) - 0.5) * 1.3;
+    float3 b = floor(p - 0.5);
+    float best = 9.0, second = 9.0;
+    float3 at = float3(0.0, 0.0, 0.0);
+    float2 id = float2(0.0, 0.0);
+    [unroll] for (int k = 0; k < 8; ++k) {
+        float3 cell = b + float3(float(k % 2), float((k / 2) % 2), float(k / 4));
+        float2 h = float2(cell.x + cell.y * 37.0, cell.z + cell.y * 59.0);
+        float3 o = p - cell - 0.5 - 0.62 * (float3(mhash(h + 3.0), mhash(h + 21.0), mhash(h + 47.0)) - 0.5);
+        float d = abs(o.x) * 0.55 + abs(o.y) * 0.62 + abs(o.z) * 0.55 + length(o) * 0.55;
+        if (d < best) {
+            second = best;
+            best = d;
+            at = o;
+            id = float2(mhash(h + 71.0), mhash(h + 97.0));
+        } else {
+            second = min(second, d);
+        }
+    }
+    float gap = second - best;
+    float3 lean = normalize(n + float3(id.x - 0.5, (id.y - 0.4) * 0.7, frac(id.x * 7.0) - 0.5) * 1.5 + at * 0.45);
+    float light = dot(lean, normalize(float3(-0.45, 0.75, -0.35)));
+    // strokes of the brush down the stone, and the ragged borders of the tones
+    float along = mnoise(float2((w.x + w.z) * 0.55, w.y * 0.16) + id * 30.0) - 0.5;
+    light += along * 0.46 + (mnoise(float2(w.x - w.z, w.y) * 0.8) - 0.5) * 0.14 * close_;
+    // smaller chips on the stone: slanting planes
+    float2 chip = float2((w.x + w.z) * 0.20 + w.y * 0.07, w.y * 0.13 - (w.x - w.z) * 0.05) + id * 9.0;
+    float2 cc = floor(chip), cf = chip - cc;
+    light += (mhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.34;
+    float s = 0.02 + 0.10 * saturate(px);
+    float tone = lerp(0.68, 0.87, smoothstep(0.22 - s, 0.22 + s, light));
+    tone = lerp(tone, 1.03, smoothstep(0.50 - s, 0.50 + s, light));
+    tone = lerp(tone, 1.18, smoothstep(0.76 - s, 0.76 + s, light));
+    float3 low = lerp(part, near_, 0.35);
+    float lum = dot(low, float3(0.3, 0.59, 0.11));
+    float3 c = lerp(float3(lum, lum, lum), low, 0.85) * lerp(1.16, 0.88, smoothstep(0.25, 0.7, lum)) + 0.02;
+    c = c * tone * lerp(float3(0.86, 0.92, 1.14), float3(1.05, 1.02, 0.92), smoothstep(0.62, 1.1, tone));
+    // here a crack, there none
+    float some = smoothstep(0.38, 0.66, mnoise(float2(w.x + w.z * 0.7, w.y * 0.6) * 0.17 + 3.0));
+    float wide = 0.02 + 0.10 * some;
+    float crack = 1.0 - smoothstep(wide * 0.45, wide * 0.45 + 0.02 + 0.09 * px, gap);
+    float rim = (1.0 - smoothstep(wide + 0.05, wide + 0.08 + 0.09 * px, gap)) * (1.0 - crack) * step(0.02, at.y);
+    c = lerp(c, min(c * 1.16 + 0.03, 1.0), rim * close_ * 0.8 * (0.3 + 0.7 * some));
+    c = lerp(c, lum * float3(0.34, 0.29, 0.33), crack * lerp(0.35, 0.85, close_) * (0.12 + 0.88 * some));
+    return float4(saturate(c), rock);
 }
 #endif
 
@@ -1284,21 +1403,38 @@ float4 shade(PsIn i) {
         float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
                    float3(r9, r10, r11);
         float4 laid = float4(0.0, 0.0, 0.0, 0.0);
-        [branch] if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across)) {
+        float steep = abs(up) / max(length(across), 1e-12);  // 1 flat, 0 upright
+        [branch] if (((stage1.y >> 29) & 1) != 0 && steep > 0.05) {
             float px = sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8);
-            laid = handPaving(uv0, w.xz, px);
+            [branch] if (steep > 0.6) laid = handPaving(uv0, w.xz, px);
             [branch] if (laid.a < 0.996) {
                 float2 ahead = float2(r6, r8);  // up the screen on the ground
                 ahead = dot(ahead, ahead) > 1e-4 ? normalize(ahead) : float2(0.0, 1.0);
                 float stand = smoothstep(0.22, 0.45, abs(dot(across, normalize(P))) / max(length(across), 1e-12));
-                float4 soil = handSoil(uv0, w.xz, ahead, px, stand);
+                float4 soil = float4(0.0, 0.0, 0.0, 0.0);
+                // 3.0.29-beta.15: up a slope the place goes on by its height; the rock over the grass
+                [branch] if (steep > 0.12) soil = handSoil(uv0, w.xz + w.y * 0.7, ahead, px, stand);
+                [branch] if (steep < 0.93) {
+                    float3 n = across / max(length(across), 1e-12);
+                    n = float3(n.x * r0 + n.y * r3 + n.z * r6, n.x * r1 + n.y * r4 + n.z * r7,
+                               n.x * r2 + n.y * r5 + n.z * r8);
+                    float4 rock = handRock(uv0, w, n.y < 0.0 ? -n : n, px);
+                    float both = 1.0 - (1.0 - rock.a) * (1.0 - soil.a);
+                    soil = float4(lerp(soil.rgb, rock.rgb, rock.a / max(both, 1e-3)), both);
+                }
                 float all = 1.0 - (1.0 - laid.a) * (1.0 - soil.a);
                 laid = float4(lerp(soil.rgb, laid.rgb, laid.a / max(all, 1e-3)), all);
             }
         }
-        float flat_ = floor_ * smoothstep(0.35, 0.6, abs(up) / max(length(across), 1e-12));  // a cliff: whole lines
+        float flat_ = floor_ * smoothstep(0.35, 0.6, steep);  // a cliff: whole lines
         [branch] if (laid.a < 0.996)  // the paving over all of it: the picture's own is not drawn
-            laid.rgb = lerp(handDrawn(uv0, du, dv, t0.rgb, floor_, flat_, (w.xz + w.y * 0.7) * 0.64), laid.rgb, laid.a);
+{
+            // 3.0.29-beta.15: a pale step's top (Geffen's stairs): a scrap of a wall's picture, its lines cut short
+            if (floor_ < 0.5) flat_ = 1.6 * smoothstep(0.88, 0.95, steep) *
+                                      smoothstep(0.66, 0.74, dot(t0.rgb, float3(0.3, 0.59, 0.11)));
+            laid.rgb = lerp(handDrawn(uv0, du, dv, t0.rgb, floor_, flat_, (w.xz + w.y * 0.7) * 0.64),
+                            laid.rgb, laid.a);
+        }
         t0.rgb = laid.rgb;
     }
 #else
@@ -1322,7 +1458,12 @@ float4 shade(PsIn i) {
         if ((stage1.x & 255) != 1) c = stage(stage1, i.diffuse, i.specular, c, t1);
     }
 #if !defined(UAGFX_SAFE) && !defined(UAGFX_LEAN)
-    if (((stage1.y >> 27) & 1) != 0) c.rgb = leafLight(i.pos.xy, uv0, du, dv, c.rgb);  // 1.7: the trees
+    if (((stage1.y >> 27) & 1) != 0) {  // 1.7: the trees
+        float cover;
+        c.rgb = leafLight(i.pos.xy, uv0, du, dv, c.rgb, cover);
+        // 3.0.29-beta.15: a drawn crown's edge is one shape, its pinholes closed
+        if (cover >= 0.0) c.a = saturate((lerp(t0.a, cover, 0.65) - 0.44) * 6.0 + 0.5) * i.diffuse.a;
+    }
     if (((stage0.y >> 28) & 1) != 0) c.rgb = spriteLight(uv0, du, dv, c.rgb);  // 1.17: the characters
     if (material) {
         c.rgb = materialLight(c.rgb, m, P, N, T, B, seen);  // 1.8: the materials
@@ -6533,6 +6674,39 @@ float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colou
     if (house > 0.5 && chroma > 38.0) lab.yz *= (38.0 + (chroma - 38.0) * 0.35) / chroma;
     return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz)), a);
 }
+float drawnGrey(float2 uv) { return dot(tex1.SampleLevel(samp1, uv, 0.0).rgb, float3(0.30, 0.59, 0.11)); }
+// 3.0.29-beta.15: straw, bark, planks - a picture of fine strokes one way (tex1, the game's own) keeps them as a
+// brush's: long, of three tones; plaster, stone, a tile's border none
+float handFibre(float2 uv) {
+    float2 p = uiPixels.xy;
+    float gx = 0.0, gy = 0.0, most = 0.0;
+    [loop] for (int y = -3; y <= 3; ++y) {
+        [loop] for (int x = -4; x <= 4; ++x) {
+            float2 at = uv + float2(float(x), float(y)) * p * 1.5;
+            float here = drawnGrey(at);
+            float a = abs(drawnGrey(at + float2(p.x, 0.0)) - here), b = abs(drawnGrey(at + float2(0.0, p.y)) - here);
+            gx += min(a, 0.12);
+            gy += min(b, 0.12);
+            most = max(most, max(a, b));
+        }
+    }
+    float way = (gx - gy) / max(gx + gy, 1e-4);  // 1: strokes down the picture, -1: across it
+    float sure = smoothstep(0.16, 0.34, abs(way)) * smoothstep(0.010, 0.025, max(gx, gy) / 63.0);
+    [branch] if (sure < 0.01) return 0.0;
+    float2 along = way > 0.0 ? float2(0.0, p.y) : float2(p.x, 0.0);
+    float2 side = way > 0.0 ? float2(p.x, 0.0) : float2(0.0, p.y);
+    float line_ = 0.0, field = 0.0;
+    [loop] for (int k = -5; k <= 5; ++k) {
+        float2 at = uv + along * float(k) * 1.1;
+        line_ += drawnGrey(at) + 0.5 * (drawnGrey(at + side * 0.6) + drawnGrey(at - side * 0.6));
+        field += drawnGrey(at + side * 3.0) + drawnGrey(at - side * 3.0) + drawnGrey(at + side * 5.0) +
+                 drawnGrey(at - side * 5.0);
+    }
+    float d = line_ / 22.0 - field / 44.0;
+    float tone = smoothstep(0.013, 0.027, d) * 0.8 + smoothstep(0.035, 0.05, d) * 0.4 -
+                 smoothstep(-0.013, -0.027, d) - smoothstep(-0.035, -0.05, d) * 0.6;
+    return tone * sure;
+}
 float4 handAt(float2 uv, float pass_, float kind) {
     [branch] if (pass_ < 1.75) {  // the larger picture shrunk to the game's own size: a share of its texels each
         float4 sum = float4(0.0, 0.0, 0.0, 0.0);
@@ -6554,7 +6728,10 @@ float4 handAt(float2 uv, float pass_, float kind) {
     [branch] if (pass_ < 7.5) return handFill(uv);
     float4 c = handEven(uv);
     if (pass_ < 8.5) return c;
-    return handGrade(c.rgb, c.a, kind);
+    c = handGrade(c.rgb, c.a, kind);
+    float strokes = kind < 0.5 ? handFibre(uv) : 0.0;
+    c.rgb = saturate(c.rgb * (1.0 + strokes * (strokes < 0.0 ? 0.20 : 0.14)));
+    return c;
 }
 
 // A level of it: footprint 0 the first, from the picture (t0; uiPixels.xy the filter's step, .z its level, .w the
