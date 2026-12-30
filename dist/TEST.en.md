@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.13 — what's new · 2026-12-30
+
+- Anime world (Alt+O → «Picture» → «Whole screen» → «Anime world»): new «Drawn by hand» - houses, walls and the ground get a pen's lines, as wide near and far, with paint lying in stains. The card makes it from the game's own textures, no files needed. Has its own switch.
+- Anime world: new «Paving laid anew» - the light stones of town squares are drawn by the place on the map, so the pattern never repeats. Has its own switch.
+
 # uaRO Graphics 3.0.29-beta.12 — what's new · 2026-12-30
 
 - Anime world in winter: the snow lies on the trees in caps with blue shade and green showing between them, not one solid white; the dark dots round the gaps in the leaves are gone in any season.
