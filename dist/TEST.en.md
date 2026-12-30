@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.17 — what's new · 2026-12-30
+
+- The launcher: a new choice, «World style» - «Usual» or «Anime», with two pictures of one place. Press the line with the game's look above the play button; one press brings the usual world back.
+- The same choice is in the game: Alt+O, the first section «How the game looks».
+- The anime world now works over any «Picture» - «Auto», «Improved», «Remaster». Before, a set of effects turned it off, and turning it on made the set «Custom».
+- Fixed: in the anime world the ground's drawing (grass, strokes, pebbles) moved with the turning camera. It now lies still.
+
 # uaRO Graphics 3.0.29-beta.16 — what's new · 2026-12-30
 
 - The first start after an update: the shaders are prepared by several threads, and the game waits for them. In 3.0.29-beta.15 the preparation could take over ten seconds, and the game then closed at the start.
