@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.11 — what's new · 2026-12-30
+
+- Anime world: tree crowns now really are in clean patches of light and shade, the snow lies on them in whole caps; the light lines on the water come and go instead of an even net; no white foam on reeds; the 3D grass has its strands back.
+
 # uaRO Graphics 3.0.29-beta.10 — what's new · 2026-12-30
 
 - Anime world: the water is drawn too - turquoise by the shore, blue where it is deep, with light lines drifting over it and white foam at the edge. Its own switch: "Drawn water".
