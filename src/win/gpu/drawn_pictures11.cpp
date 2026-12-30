@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include "core/d3d7.hpp"
+#include "core/anime_paving.hpp"
 #include "core/drawn_picture.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
@@ -74,7 +75,7 @@ bool Renderer11::ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool 
     source->GetResource(&res);
     if (!res) return false;
     res->Release();  // the picture's texture stays alive while its view does: only compared and read here
-    if (t.drawn && !t.lines && t.drawnFor == res && t.drawnLeaves == t.leafy) return true;
+    if (t.drawn && !t.lines && t.drawnFor == res && t.drawnLeaves == leavesOf(t)) return true;
     ID3D11Texture2D* picture = nullptr;
     if (FAILED(res->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&picture))) || !picture)
         return false;
@@ -133,7 +134,7 @@ bool Renderer11::ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool 
             c.uiPixels[1] = plan.step / float(sd.Height);
             c.uiPixels[2] = plan.stepLevel;
             c.uiPixels[3] = plan.ownLevel + float(level);
-            c.sharpen = t.leafy ? 2.0f : ground ? 1.0f : 0.0f;
+            c.sharpen = leavesOf(t) ? 2.0f : ground ? 1.0f : 0.0f;
             c.footprint = level ? 1.0f : 0.0f;
             setConstants(c);
             ID3D11ShaderResourceView* read[2] = {level ? before : source, source};
@@ -150,7 +151,7 @@ bool Renderer11::ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool 
         return false;
     }
     t.drawnFor = res;
-    t.drawnLeaves = t.leafy;
+    t.drawnLeaves = leavesOf(t);
     return true;
 }
 
@@ -288,7 +289,8 @@ void Renderer11::handConstants(bool ground, Constants& c) const {  // as Direct3
     c.stage0[1] |= 1u << 31;
     c.stage1[1] &= ~(1u << 26);
     if (ground) c.stage1[1] |= 1u << 30;
-    if (ground && effects_.animePaving && outdoors_ && cameraValid_) c.stage1[1] |= 1u << 29;
+    if (ground && effects_.animePaving && outdoors_ && cameraValid_)
+        c.stage1[1] |= 1u << 29 | animepaving::kindOf(map_) << animepaving::kBit;
     const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
     const float proj[6] = {p.f0, p.f1, p.cx, p.cy, p.nearZ, p.farZ};
     std::memcpy(c.projection, proj, sizeof proj);

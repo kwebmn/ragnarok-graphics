@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.19 (the survey 30.12, 11-18: foliage::crownPicture, animepaving)
+        {"anime_survey_29b19", "3.0.29-beta.19", "effects.anime",
+         {"Anime world: trees and paving", "Аніме-світ: дерева й бруківка", "Аниме-мир: деревья и мостовая"},
+         {"Morroc's palms, Prontera's cherries, Yuno's autumn trees - drawn, not photographed; each town has a paving "
+          "of its own. A problem - a fence or a garland sways like leaves, sand or grass is laid with stones, the "
+          "paving blinks as you walk.",
+          "Пальми Морроку, вишні Пронтери, осінні дерева Юно - намальовані, не фото; у кожного міста своя бруківка. "
+          "Проблема - паркан чи гірлянда гойдається, як листя, пісок або трава вкриті камінням, бруківка блимає "
+          "під час ходьби.",
+          "Пальмы Моррока, вишни Пронтеры, осенние деревья Юно - нарисованы, не фото; у каждого города своя мостовая. "
+          "Проблема - забор или гирлянда качается, как листва, песок или трава выложены камнем, мостовая мигает "
+          "при ходьбе."}},
         // 3.0.29-beta.18 (the survey 30.12: view3d::overcastPart, gameFogShare, night_look::shownAmount)
         {"survey_fixes_29b18", "3.0.29-beta.18", "effects.overcast",
          {"Rain, night and dungeons after the survey", "Дощ, ніч і підземелля після огляду",

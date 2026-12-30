@@ -218,6 +218,7 @@ struct Texture {
     int levels = 1;
     UINT srv = 0;  // index in the CPU SRV heap
     bool leafy = false;  // 0.64: leaves (core/foliage.hpp): swayed in the world
+    bool crown = false;  // 3.0.29-beta.19: a crown by its outline (foliage::crownPicture) - leaves in the anime world
     bool transparent = false;  // 3.0.28-beta.32: a texel of its level 0 not opaque (light::flatLevel)
     uint8_t holes = 0;   // 3.0.20-beta.61: its see-through share, percent (foliage::holesPercent) - the models' dump's
     D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
@@ -2617,11 +2618,13 @@ struct Renderer::Impl {
     // trees while any look of the leaves is on - a draw a node's leafy texture, placed by the processor, through the
     // world's path (the wind's sway, the crowns' volume, the light through, the tints; the casters as the game's)
     bool leavesOwnWay() const {
-        return effects.foliage || effects.treeVolume || effects.leafLight || effects.treeTints;
+        return effects.foliage || effects.treeVolume || effects.leafLight || effects.treeTints ||
+               (effects.anime && effects.animeLeaves);
     }
+    bool leavesOf(const Texture& t) const { return t.leafy || (t.crown && effects.anime && effects.animeLeaves); }
     bool leafyTexture(uint32_t id) const {
         const auto it = textures.find(id);
-        return it != textures.end() && it->second.leafy;
+        return it != textures.end() && leavesOf(it->second);
     }
     void drawGameLeaves(const own_ground::Shading& fog);
     FrameRecord leafRec;

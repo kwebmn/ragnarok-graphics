@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/anime_paving.hpp"
 #include "core/drawn_picture.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
@@ -66,7 +67,7 @@ bool Renderer::Impl::drawnReady() {
 bool Renderer::Impl::ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool ground) {
     ID3D12Resource* source = fromAi ? t.ai : t.resource;
     if (!source) return false;
-    if (t.drawn && !t.lines && t.drawnFor == source && t.drawnLeaves == t.leafy) return true;
+    if (t.drawn && !t.lines && t.drawnFor == source && t.drawnLeaves == leavesOf(t)) return true;
     const bool large = adapterMb >= 7000;  // a card with room for them at full size
     const D3D12_RESOURCE_DESC sd = source->GetDesc();
     const drawnpic::Plan plan = drawnpic::planFor(int(sd.Width), int(sd.Height), large ? 1024 : 512);
@@ -92,7 +93,7 @@ bool Renderer::Impl::ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool grou
     t.drawn = made;
     t.drawnRoom = place;
     t.drawnSrv = srvIndex;
-    t.drawnLeaves = t.leafy;
+    t.drawnLeaves = leavesOf(t);
     const UINT sourceSrv = fromAi ? t.aiSrv : t.srv;
     if (fromAi)
         transition(t.ai, t.aiState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
@@ -126,7 +127,7 @@ bool Renderer::Impl::ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool grou
         c.uiPixels[1] = plan.step / float(sd.Height);
         c.uiPixels[2] = plan.stepLevel;
         c.uiPixels[3] = plan.ownLevel + float(level);
-        c.sharpen = t.leafy ? 2.0f : ground ? 1.0f : 0.0f;
+        c.sharpen = leavesOf(t) ? 2.0f : ground ? 1.0f : 0.0f;
         c.footprint = level ? 1.0f : 0.0f;
         if (level) {
             D3D12_SHADER_RESOURCE_VIEW_DESC vd{};
@@ -296,7 +297,8 @@ void Renderer::Impl::handConstants(bool ground, Constants& c) const {
     c.stage0[1] |= 1u << 31;
     c.stage1[1] &= ~(1u << 26);  // no relief from the picture's grain
     if (ground) c.stage1[1] |= 1u << 30;
-    if (ground && effects.animePaving && mapOutdoors && viewToWorldValid) c.stage1[1] |= 1u << 29;
+    if (ground && effects.animePaving && mapOutdoors && viewToWorldValid)
+        c.stage1[1] |= 1u << 29 | animepaving::kindOf(mapName) << animepaving::kBit;
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const float proj[6] = {p.f0, p.f1, p.cx, p.cy, p.nearZ, p.farZ};
     std::memcpy(c.projection, proj, sizeof proj);

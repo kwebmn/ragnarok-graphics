@@ -22,12 +22,13 @@ void lookAt(Job&& j, bool aiKey, Looks& out) {
     const uint32_t* px = out.pixels.data();
     if (out.pixels.size() < size_t(out.width) * size_t(out.height) || !out.width || !out.height) {
         out.fire = out.light = 0.0f;
-        out.leafy = false;
+        out.leafy = out.crown = false;
         return;
     }
     out.fire = effect_light::fireOf(px, out.width, out.height, out.fireColour);
     out.light = effect_light::lightOf(px, out.width, out.height, out.lightColour);
     out.leafy = foliage::leafyTexture(px, out.width, out.height, out.spriteCache);
+    out.crown = !out.leafy && !out.spriteCache && foliage::crownPicture(px, out.width, out.height);
     out.holes = foliage::holesPercent(px, out.width, out.height);  // 3.0.20-beta.61
     if (!aiKey) return;
     const uint32_t* texels = full_colour::aiTexels(out.upload, px, out.game);

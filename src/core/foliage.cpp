@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace uagfx::foliage {
 
@@ -28,6 +29,57 @@ bool leafy(const uint32_t* argb, int width, int height) {
     // - Prontera's wrought bench (외부소품\pron-bench1-3.bmp: R 20-28, B 32-44) is painted a blue green; the client's
     // 45 leaves' textures have blue at most 2 over red (867 of its trees' and props' textures looked at)
     return hole > 0.12 && hole < 0.85 && mg > mr * 1.08 && mg > mb * 1.15 && mg > 40.0 && mb <= mr + 8.0;
+}
+
+namespace {
+// By 8 x 8 parts of the picture, a digit each (0-15) how full it is; the maps' trees' pictures (3.0.29-beta.19: the 871
+// models' pictures with holes of 54 maps looked at; the nearest other one is 77 from any of these)
+constexpr uint64_t kCrowns[][4] = {
+    {0x00044000003bb300ull, 0x007cc70002cdcc30ull, 0x05bddb4003aeea30ull, 0x004cc40000064000ull},  // palm frond
+    {0x00044000006cc600ull, 0x029cc92004beee91ull, 0x28beed914aeffdb0ull, 0x3befeb40136c9200ull},  // palm crown
+    {0x05110000194c5340ull, 0x0779a580049ca710ull, 0x009a69a2068bba60ull, 0x1954851000000000ull},  // cherry
+    {0x0242000003e99470ull, 0x07a9ee6106fcdec4ull, 0x5fcdfed81beffb40ull, 0x06bbcfa000026340ull},  // autumn oak
+    {0x000100000394b559ull, 0x3bada8842aebff93ull, 0x588dfdc35abdc7a0ull, 0x029a991000011400ull},  // autumn maple
+    {0x002600200469a690ull, 0x1bdfefc429bffeb2ull, 0xaecefd735ccddd50ull, 0x1c7daa2001153100ull},  // red maple
+    {0x00011000001be6d4ull, 0x7c9feff539decee6ull, 0x06dbdef309effc10ull, 0x06bcd60000003500ull},  // grey maple
+    {0x029650000ad969b1ull, 0x0bfeddd739dfffd8ull, 0x5eeffed08deeed80ull, 0x028db91000039700ull},  // dry bush
+    {0x029650000ad76940ull, 0x0becda30056cde91ull, 0x7dceaaa027bda140ull, 0x006ca60000039500ull},  // dry bush, thin
+    {0x00370040168cb9b4ull, 0x1cdfefc42acefeb2ull, 0xafcefd524dcddd60ull, 0x1c8dbc3001043100ull},  // mountain bush
+    {0x005bc70002cfdfb2ull, 0x02dedfe303eedfe3ull, 0x07ffdfe41dfeefe3ull, 0x7ffdfff601245430ull},  // fern
+    {0x00000000002bc600ull, 0x05ffff600dffefd1ull, 0x2beffec008fceb50ull, 0x0121310000000000ull},  // round bush
+    {0x00129720006eeef5ull, 0x00ceeee5007edee3ull, 0x014dfeb23e655330ull, 0x9eb000b447200075ull},  // fir, snowed
+    {0x00029710006eeee5ull, 0x00cdeee5007edde2ull, 0x014ddec32e656330ull, 0x9dc000b447200075ull},  // fir, snowed 2
+    {0x0053100000dd5100ull, 0x4aeff6003bfffa00ull, 0x5effea0018e67100ull, 0x0050000000000000ull},  // fir's tip
+    {0x00012100009ade20ull, 0x008ffb004efffec3ull, 0x1bffffa106cfff80ull, 0x003fae2000140300ull},  // fir's top
+    {0x0330400008cca292ull, 0x05cfeee804dfffb3ull, 0x3aeefe504dbdfc80ull, 0x06169a9200041020ull},  // coral cherry
+    {0x0006d400000bfc00ull, 0x009fe20000dfc000ull, 0x01dfe100004ff700ull, 0x0008ff1000008810ull},  // long frond
+    {0x00054000006fe300ull, 0x03effd200bffff90ull, 0x0effffd00dffffd1ull, 0x0affff50019dd700ull},  // broad leaf
+    {0x05a2a8000aeffdb2ull, 0x4dfeffb58fffffe9ull, 0x4efffff57effffd6ull, 0x59ceeba201147140ull},  // dark rosette
+    {0x00790300029e8a40ull, 0x09bae9410ccece70ull, 0x15ffce4009ac7a10ull, 0x2e86ff5001017430ull},  // autumn rosette
+    {0x00270030058ba7a4ull, 0x1cdfefc42aceeec2ull, 0x9ecefe635dcddd60ull, 0x1c9dcb4001054200ull},  // wine bush
+    {0x0022510007adfc70ull, 0x1ceeeea14eeffec2ull, 0x3ebffff30aecdd71ull, 0x05bdb83000132000ull},  // brown rosette
+    {0x222440524698b791ull, 0x29eeee605befffb4ull, 0x6eefeea58ebddf93ull, 0x2266cc6000122120ull},  // vine
+    {0x0015430000085651ull, 0x1569ba81168ac7b5ull, 0x169dc97126897980ull, 0x0398870000125000ull},  // wine leaves
+    {0x00124100059cec70ull, 0x1bdede913eeffec3ull, 0x3ebffff40aecdc81ull, 0x05bdb94000143100ull},  // frosted bush
+    {0x000000001d9c2b70ull, 0x0effeea0088feb80ull, 0x0cefdc3008eeffb0ull, 0x04ddbdc000000000ull},  // yellow roses
+};
+constexpr int kCrownsOff = 34;  // the digits' differences together: another size of the same picture
+}  // namespace
+
+bool crownPicture(const uint32_t* argb, int width, int height) {
+    if (!argb || width < 32 || height < 32) return false;
+    int full[64] = {};
+    for (int y = 0; y < 128; ++y) {
+        const uint32_t* line = argb + size_t((y * 2 + 1) * height / 256) * size_t(width);
+        for (int x = 0; x < 128; ++x) full[y / 16 * 8 + x / 16] += (line[(x * 2 + 1) * width / 256] >> 24) >= 128;
+    }
+    for (const auto& c : kCrowns) {
+        int off = 0;
+        for (int i = 0; i < 64 && off <= kCrownsOff; ++i)
+            off += std::abs(std::min(15, (full[i] + 8) / 17) - int(c[i / 16] >> (60 - i % 16 * 4) & 15u));
+        if (off <= kCrownsOff) return true;
+    }
+    return false;
 }
 
 int holesPercent(const uint32_t* argb, int width, int height) {

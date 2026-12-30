@@ -579,7 +579,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (drawnWanted() && !(modelProbe.flags & 1) && !s.ui && !water && !smoke && !lava && !ray && !soft && !quad &&
         !adds && !d.twin && !artDrawn && (s.zWrite || seamPass || softLand) && d.texture[0] && d.texture[0] != white) {
         const auto it = textures.find(d.texture[0]);
-        if (it != textures.end() && it->second.spriteCells.empty() && handWanted() && !it->second.leafy) {
+        if (it != textures.end() && it->second.spriteCells.empty() && handWanted() && !leavesOf(it->second)) {
             if (ensureHand(it->first, it->second, d.fvf == d3d7::FVF_TL2)) {  // 3.0.29-beta.13
                 drawnTex = &it->second;
                 if (!cardLeavesDraw) handTex = drawnTex;  // theirs: r6-r11 a crown's copy's turn

@@ -1083,7 +1083,11 @@ float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, floa
     float thin = lerp(1.0, 0.62, smoothstep(1.2, 4.0, away)) * big;
     float mains = handPen(k.g, per, 1.55 * thin, at, 0.16) * lerp(0.45, 1.0, smoothstep(7.0, 2.5, away));
     float fine = smoothstep(3.6, 1.5, away);
-    float small_ = handPen(k.r, per, 1.0 * thin, at + 50.0, lerp(0.66, 0.38, some)) * 0.66 * fine;
+    // 3.0.29-beta.19 (the survey 30.12, 17 and 18: walls and roofs all in scraps of lines): where a picture is crowded
+    // with small lines few of them are drawn, and a line that is drawn goes on for longer
+    float crowd = smoothstep(0.46, 0.24, sceneColor.SampleLevel(samp0, uv, max(log2(max(tw, th)) - 4.0, 0.0)).r);
+    float small_ = handPen(k.r, per, 1.0 * thin, at * 0.6 + 50.0, lerp(0.60, 0.34, some)) * 0.66 * fine;
+    small_ *= 1.0 - 0.72 * crowd;
     float ink = max(mains, small_) * (1.0 - 0.45 * soft);
     if (ground > 0.5) {  // grass: its blades are no lines of a drawing (rows of the same strokes on a field)
         float3 low = tex0.SampleLevel(samp0, uv, max(log2(max(tw, th)) - 4.0, 0.0)).rgb;
@@ -1121,7 +1125,10 @@ float4 handStones(float2 p) {
     }
     return float4(b - a, mhash(id + 303.0), mhash(id + 808.0), a);
 }
-float4 handPaving(float2 uv, float2 w, float px) {
+// 3.0.29-beta.19 (the survey 30.12, 11: every town's paving the same large slabs, empty in the 3D view): a town's own
+// laying (core/anime_paving kindOf): 0 round stones and slabs, 1 small setts in rows, 2 square flags, 3 bricks,
+// 4 small round stones
+float4 handPaving(float2 uv, float2 w, float px, uint kind) {
     float tw, th;
     tex0.GetDimensions(tw, th);
     float level = max(log2(max(tw, th)) - 3.0, 0.0);
@@ -1129,25 +1136,33 @@ float4 handPaving(float2 uv, float2 w, float px) {
     float2 k = sceneColor.SampleLevel(samp0, uv, level + 2.0).rg;  // the whole picture's, not a stone's
     float lum = dot(low, float3(0.3, 0.59, 0.11));
     float hue = max(low.r, max(low.g, low.b)) - min(low.r, min(low.g, low.b));
-    float laid = smoothstep(0.20, 0.165, hue) * smoothstep(0.54, 0.62, lum) * smoothstep(0.78, 0.70, min(k.r, k.g)) *
+    float sandy = kind == 3u ? 1.0 : 0.0;  // Morroc's bricks are the sand's colour (12: its paving in scraps)
+    float laid = smoothstep(lerp(0.20, 0.56, sandy), lerp(0.165, 0.48, sandy), hue) *
+                 smoothstep(lerp(0.54, 0.40, sandy), lerp(0.62, 0.48, sandy), lum) *
+                 smoothstep(0.78, 0.70, min(k.r, k.g)) *
                  smoothstep(0.045, 0.030, low.g - max(low.r, low.b));
     [branch] if (laid < 0.01) return float4(low, 0.0);
-    float2 q = w + (float2(handFbm(w * 0.05), handFbm(w * 0.05 + 20.0)) - 0.5) * 7.0;
+    float2 q = w + (float2(handFbm(w * 0.05), handFbm(w * 0.05 + 20.0)) - 0.5) * (kind == 0u || kind == 4u ? 7.0 : 1.6);
     float pale = smoothstep(-0.05, 0.05, lum - 0.765 + (handFbm(w * 0.11) - 0.5) * 0.05);
     float wash = handFbm(w * 0.013) * 0.8 + handFbm(w * 0.045 + 7.0) * 0.2;
-    float4 stone = handStones(q * 0.155);
-    float2 slab = float2(q.x * 0.9239 - q.y * 0.3827, q.x * 0.3827 + q.y * 0.9239) * float2(0.085, 0.17);
-    slab.x += mhash(float2(floor(slab.y), 4.0));
+    float many = kind == 4u ? 0.27 : 0.19;  // stones a unit
+    float4 stone = handStones(q * many);
+    float2 per = kind == 1u ? float2(0.24, 0.32) : kind == 2u ? float2(0.13, 0.13) : kind == 3u ? float2(0.13, 0.30)
+                                                                                                : float2(0.115, 0.23);
+    float2 slab = kind == 0u ? float2(q.x * 0.9239 - q.y * 0.3827, q.x * 0.3827 + q.y * 0.9239) * per : q * per;
+    slab.x += kind == 2u ? 0.0 : kind == 3u ? 0.5 * floor(slab.y) : mhash(float2(floor(slab.y), 4.0));
     float2 id = floor(slab), f = slab - id;
-    float edge = min(min(f.x, 1.0 - f.x) * 2.0, min(f.y, 1.0 - f.y));
-    float4 s = pale > 0.5 ? stone : float4(edge * 1.3, mhash(id + 303.0), mhash(id + 808.0), 0.0);
+    float edge = min(min(f.x, 1.0 - f.x) * (per.y / per.x), min(f.y, 1.0 - f.y));
+    bool round_ = kind == 4u || (kind == 0u && pale > 0.5);
+    many = round_ ? many : per.y;
+    float4 s = round_ ? stone : float4(edge * 1.3, mhash(id + 303.0), mhash(id + 808.0), 0.0);
     float3 even = lerp(low, float3(lum, lum, lum), 0.25);
     float3 c = lerp(even * float3(0.90, 0.89, 0.93), even * float3(1.0, 0.965, 0.90),
                     smoothstep(0.30, 0.62, wash) * 0.6 + 0.4);
-    float some = smoothstep(0.40, 0.56, handFbm(w * 0.034 + 31.0));
+    float some = lerp(0.35, 1.0, smoothstep(0.40, 0.56, handFbm(w * 0.034 + 31.0)));
     c *= 1.0 + (floor(s.y * 3.0) / 2.0 - 0.5) * 0.085 * lerp(0.35, 1.0, some);
     c = lerp(c, c * float3(1.05, 1.0, 0.93), step(0.80, s.z) * 0.8 * some);
-    float aa = 0.012 + px * 0.16, close_ = smoothstep(1.3, 0.35, px);
+    float aa = 0.012 + px * many, close_ = smoothstep(0.21, 0.056, px * many);
     float breaks = smoothstep(0.30, 0.52, mnoise(q * 0.23 + s.y * 3.0));
     float ink = (1.0 - smoothstep(0.050, 0.050 + aa, s.x)) * lerp(0.16, 0.85, some) * breaks * close_;
     c = lerp(c, c * float3(0.62, 0.545, 0.55), ink);
@@ -1200,9 +1215,12 @@ float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
     float2 k = sceneColor.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rg;
     float3 low = lerp(whole, part, smoothstep(0.07, 0.16, length(part - whole)));
     float green = smoothstep(0.015, 0.055, low.g - max(low.r, low.b)) +
-                  smoothstep(0.02, 0.08, low.g - low.b) * smoothstep(-0.080, -0.035, low.g - low.r);
+                  smoothstep(0.02, 0.08, low.g - low.b) * smoothstep(-0.062, -0.022, low.g - low.r);
     green = saturate(green);
     float hue = max(low.r, max(low.g, low.b)) - min(low.r, min(low.g, low.b));
+    // 3.0.29-beta.19 (the survey 30.12, 15 and 20): stones with moss - a picture of lines whose green is faint - are no
+    // grass: prt_fild05's banks, the blots on Prontera's side streets
+    green *= lerp(1.0, smoothstep(0.10, 0.18, hue), smoothstep(0.74, 0.64, min(k.r, k.g)));
     float soil = max(green, smoothstep(0.70, 0.80, min(k.r, k.g) + 0.5 * (hue - 0.25)));  // not Morroc's brick
     [branch] if (soil < 0.01) return float4(low, 0.0);
     float close_ = smoothstep(0.55, 0.16, px) * stand;  // stand: 0 where the ground is seen along it
@@ -1299,15 +1317,16 @@ float4 handRock(float2 uv, float3 w, float3 n, float px) {
     // smaller chips on the stone: slanting planes
     float2 chip = float2((w.x + w.z) * 0.20 + w.y * 0.07, w.y * 0.13 - (w.x - w.z) * 0.05) + id * 9.0;
     float2 cc = floor(chip), cf = chip - cc;
-    light += (mhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.34;
+    light += (mhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.20;
     float s = 0.02 + 0.10 * saturate(px);
-    float tone = lerp(0.68, 0.87, smoothstep(0.22 - s, 0.22 + s, light));
-    tone = lerp(tone, 1.03, smoothstep(0.50 - s, 0.50 + s, light));
-    tone = lerp(tone, 1.18, smoothstep(0.76 - s, 0.76 + s, light));
-    float3 low = lerp(part, near_, 0.35);
+    // 3.0.29-beta.19 (the survey 30.12, 16: mjolnir_01's rocks a camouflage): the tones closer, the colour evener
+    float tone = lerp(0.76, 0.90, smoothstep(0.22 - s, 0.22 + s, light));
+    tone = lerp(tone, 1.02, smoothstep(0.50 - s, 0.50 + s, light));
+    tone = lerp(tone, 1.12, smoothstep(0.76 - s, 0.76 + s, light));
+    float3 low = lerp(part, near_, 0.10);
     float lum = dot(low, float3(0.3, 0.59, 0.11));
     float3 c = lerp(float3(lum, lum, lum), low, 0.85) * lerp(1.16, 0.88, smoothstep(0.25, 0.7, lum)) + 0.02;
-    c = c * tone * lerp(float3(0.86, 0.92, 1.14), float3(1.05, 1.02, 0.92), smoothstep(0.62, 1.1, tone));
+    c = c * tone * lerp(float3(0.93, 0.96, 1.06), float3(1.03, 1.01, 0.95), smoothstep(0.7, 1.08, tone));
     // here a crack, there none
     float some = smoothstep(0.38, 0.66, mnoise(float2(w.x + w.z * 0.7, w.y * 0.6) * 0.17 + 3.0));
     float wide = 0.02 + 0.10 * some;
@@ -1414,7 +1433,7 @@ float4 shade(PsIn i) {
         float steep = abs(up) / max(length(across), 1e-12);  // 1 flat, 0 upright
         [branch] if (((stage1.y >> 29) & 1) != 0 && steep > 0.05) {
             float px = sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8);
-            [branch] if (steep > 0.6) laid = handPaving(uv0, w.xz, px);
+            [branch] if (steep > 0.6) laid = handPaving(uv0, w.xz, px, (stage1.y >> 19) & 7u);
             [branch] if (laid.a < 0.996) {
                 // 3.0.29-beta.17 (the owner 30.12: «кручу камеру, текстуры двигаются с камерой»): the map's north, not
                 // up the screen - by the view the whole drawing swung round the map's corner as the camera turned
@@ -3167,6 +3186,8 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
+    // 3.0.29-beta.19 (17: Aldebaran's tower burnt white): a white wall in the sun keeps a tone for its drawing
+    if (n0 > 0.0 && 1.0 / n0 < 6000.0) l2 *= 1.0 - 0.08 * smoothstep(0.80, 1.0, l) * (1.0 - shade);
     // 3.0.29-beta.9: wood and tiles stay warm - the violet of the shade over them came out pink
     float warm = smoothstep(12.0, 26.0, length(lab.yz)) * smoothstep(0.0, 6.0, lab.y) * smoothstep(0.0, 8.0, lab.z);
     float2 lit = float2(lab.y * lerp(1.34, 1.12, warm) - 7.0 * kind.x,
