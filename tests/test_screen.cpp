@@ -135,6 +135,50 @@ TEST(screen_offers_window_sizes_that_fit) {
     for (Size s : small) CHECK(s != (Size{1920, 1080}));
 }
 
+// 3.0.29-beta.29 (the owner 31.12: the window's size «непонятно выбирать»): how much of the screen a window takes, and
+// only the interface sizes the window has the room for
+TEST(screen_window_share_and_interface_sizes) {
+    CHECK_EQ(widthShare({2240, 1260}, fourK()), 58);
+    CHECK_EQ(widthShare({3840, 2160}, fourK()), 100);
+    CHECK_EQ(widthShare({0, 0}, fourK()), 0);
+    const auto ui = [](Size w, const MonitorInfo& m) {
+        ScreenChoice c;
+        c.window = w;
+        return uiChoices(c, {m}, {}, {});
+    };
+    // 100 %: a game of 2240x1260 in Windows' own 2194x1193 - it did not start; 300 %: 747x420 under the least
+    CHECK(ui({2240, 1260}, fourK()) == (std::vector<int>{125, 150, 175, 200, 250}));
+    CHECK(ui({640, 480}, fullHd()) == std::vector<int>{100});
+}
+
+// 3.0.29-beta.29: whatever is picked or typed, the game starts with what comes of it
+TEST(screen_settled_always_starts) {
+    const std::vector<std::vector<MonitorInfo>> all{{fourK()}, {fullHd()}, {fourK(), fullHd()}, {fullHd(), fourK()}};
+    for (const std::vector<MonitorInfo>& monitors : all)
+        for (const Show show : {Show::Window, Show::Fullscreen})
+            for (const int w : {0, 1, 640, 1000, 1920, 2560, 3840, 90000})
+                for (const int h : {0, 5, 480, 1080, 2160, 90000})
+                    for (const int u : {0, 100, 130, 175, 300, 400, 9999})
+                        for (int at = -1; at < 3; ++at) {
+                            ScreenChoice c;
+                            c.show = show, c.monitor = at, c.ui = u, c.window = {w, h};
+                            const ScreenChoice s = settled(c, monitors, {}, {});
+                            CHECK(planScreen(s, monitors, {}, {}).problem == ScreenProblem::None);
+                            CHECK(settled(s, monitors, {}, {}) == s);
+                        }
+    ScreenChoice good;
+    good.window = {2240, 1260}, good.ui = 175;
+    CHECK(settled(good, {fourK()}, {}, {}) == good);  // what works stays
+    good.ui = 100;
+    const ScreenChoice s = settled(good, {fourK()}, {}, {});
+    CHECK(s.window == good.window && s.ui == 125);
+    MonitorInfo tiny = fullHd();
+    good.window = {1000, 90000};  // a strip no interface suits: a window all the same
+    CHECK(settled(good, {fourK()}, {}, {}).show == Show::Window);
+    tiny.work = {600, 400};  // no window has room
+    CHECK(settled(good, {tiny}, {}, {}).show == Show::Fullscreen);
+}
+
 TEST(screen_first_run_takes_the_largest_standard_window) {
     CHECK(defaultWindow(fourK(), {}) == (Size{3360, 1890}));  // 1920x1080 at 175 %
     CHECK(defaultWindow(fullHd(), {}) == (Size{1600, 900}));  // 1920x1080 does not fit above the task bar

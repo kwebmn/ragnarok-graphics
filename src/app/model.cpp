@@ -459,8 +459,10 @@ std::wstring Model::apply(Lang l) {
     bool waits = false;  // the screen needs ROExt's ini, written only while the game is closed (spec §4.1)
     ScreenChoice chosen;
     if (screen || firstRun) {
-        chosen = screenChoice();
-        const ScreenPlan p = screenPlan();
+        // 3.0.29-beta.29 (the owner 31.12: «бывает не запускает игру если что-то не то выберешь»): a window and an
+        // interface that do not go together stopped «ГРАТИ» with a message - the nearest that works is written now
+        chosen = settled(screenChoice(), system_.monitors, now_.roext, system_.frame);
+        const ScreenPlan p = planScreen(chosen, system_.monitors, now_.roext, system_.frame);
         if (p.problem != ScreenProblem::None) return wtrf(l, Text::ErrScreen, {utf8(wtr(l, problemText(p.problem)))});
         waits = p.writesRoext && (now_.roextModule >= 0 || now_.roextInDriver) && now_.gameRunning;
         // A first run's key goes even then: the game waits for it in its setup.exe loop (spec §4.3; 0.6.1 review I1).

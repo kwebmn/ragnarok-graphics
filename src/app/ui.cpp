@@ -433,6 +433,23 @@ void Panel::images(const std::vector<std::pair<std::wstring, std::wstring>>& fil
     y_ += rows * (side + at(2) + captionH + at(kGap));
 }
 
+HWND Panel::picture(int w96, int h96, const std::function<void(HDC, SIZE, HFONT)>& draw) {
+    const SIZE size{at(w96), at(h96)};
+    HDC screen = GetDC(owner_), to = CreateCompatibleDC(screen);
+    HBITMAP b = CreateCompatibleBitmap(screen, size.cx, size.cy);
+    ReleaseDC(owner_, screen);
+    HGDIOBJ old = SelectObject(to, b), oldFont = SelectObject(to, font_);
+    draw(to, size, font_);
+    SelectObject(to, oldFont);
+    SelectObject(to, old);
+    DeleteDC(to);
+    HWND c = make(L"STATIC", L"", SS_BITMAP, area_.left + at(kLabel), y_, size.cx, size.cy, 0, 0, false);
+    bitmaps_.push_back(b);
+    SendMessageW(c, STM_SETIMAGE, IMAGE_BITMAP, reinterpret_cast<LPARAM>(b));
+    y_ += size.cy + at(kGap);
+    return c;
+}
+
 HWND Panel::listBox(int id, int rows) {
     const int h = at(rows * 20 + 8);
     HWND c = make(L"LISTBOX", L"", LBS_NOTIFY | WS_VSCROLL | WS_TABSTOP | LBS_NOINTEGRALHEIGHT, area_.left, y_,
