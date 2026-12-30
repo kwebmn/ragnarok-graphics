@@ -6844,7 +6844,9 @@ float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colou
     lab.yz += float2(1.5, 7.0) * red * house + float2(4.0, 10.0) * wood + float2(0.8, 5.5) * plaster;
     lab.x += 8.0 * plaster;
     chroma = length(lab.yz);
-    if (house > 0.5 && chroma > 38.0) lab.yz *= (38.0 + (chroma - 38.0) * 0.35) / chroma;
+    // .25: a leaf's own green stays (22: Comodo's great palm by the stage was cut to beige in its rose light)
+    float most = lerp(38.0, 64.0, leafy);
+    if (house > 0.5 && chroma > most) lab.yz *= (most + (chroma - most) * 0.35) / chroma;
     return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz)), a);
 }
 float drawnGrey(float2 uv) { return dot(tex1.SampleLevel(samp1, uv, 0.0).rgb, float3(0.30, 0.59, 0.11)); }
@@ -6904,7 +6906,10 @@ float4 handAt(float2 uv, float pass_, float kind) {
     [branch] if (kind < 0.5) {
         // 3.0.29-beta.24 (Jawaii's sign, its rose letters run together): flat tones, but the picture's own colour
         float3 lab = drawnLab(c.rgb), own = drawnLab(tex1.SampleLevel(samp1, uv, 0.0).rgb);
-        lab.yz = lerp(lab.yz, own.yz, smoothstep(5.0, 13.0, length(own.yz - lab.yz)) * smoothstep(8.0, 20.0, own.x));
+        float left = smoothstep(4.0, 10.0, length(own.yz - lab.yz)) * smoothstep(8.0, 20.0, own.x);
+        // .25: the light and dark of a painted rose letter too - its colour alone left it in a smear
+        float painted = smoothstep(12.0, 20.0, own.y) * smoothstep(0.8, 0.4, abs(atan2(own.z, own.y)));
+        lab = float3(lerp(lab.x, own.x, max(left * 0.6, painted)), lerp(lab.yz, own.yz, max(left, painted)));
         c.rgb = drawnRgb(lab);
     }
     c = handGrade(c.rgb, c.a, kind);
