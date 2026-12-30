@@ -130,6 +130,14 @@ TEST(screen_offers_window_sizes_that_fit) {
         CHECK(s.width + 28 <= 3840 && s.height + 68 <= 2088);
     }
     CHECK(users);
+    for (const Size s : {Size{2560, 1440}, Size{1920, 1080}, Size{1366, 768}, Size{1280, 720}}) {
+        CHECK(std::find(sizes.begin(), sizes.end(), s) != sizes.end());
+        // kept in Windows' points and read back as picked
+        ScreenChoice c;
+        c.window = s, c.ui = 125;
+        const ScreenPlan p = planScreen(c, {fourK()}, {}, {});
+        CHECK(pixelsOf(p.iniWindow, 175) == s);
+    }
     const std::vector<Size> small = windowSizes(fullHd(), {});
     CHECK(small[0] == (Size{1780, 1001}));  // 1040 - 39 high, 16:9
     for (Size s : small) CHECK(s != (Size{1920, 1080}));

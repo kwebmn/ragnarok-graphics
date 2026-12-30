@@ -9,6 +9,7 @@
 #include "core/dpi_aware.hpp"
 #include "core/layout.hpp"
 #include "core/roext.hpp"
+#include "core/settings/screen.hpp"
 #include "core/window_plan.hpp"
 #include "win/dpi.hpp"
 #include "win/game_screen_hook.hpp"
@@ -69,6 +70,66 @@ const char* actionName(WindowAction a) {
     return "left as the game made it";
 }
 
+using MonitorDpiFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);  // shcore's GetDpiForMonitor
+using SystemDpiFn = UINT(WINAPI*)();
+using FrameForDpiFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+using WindowContextFn = DPI_AWARENESS_CONTEXT(WINAPI*)(HWND);
+using AwarenessFn = DPI_AWARENESS(WINAPI*)(DPI_AWARENESS_CONTEXT);
+
+template <typename Fn>
+Fn user32(const char* name) {
+    return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("user32.dll"), name)));
+}
+
+// The monitor's real pixels and its effective DPI, measured per-monitor aware (an unaware thread is told 96)
+UINT monitorDpi(int monitor, RECT& mon) {
+    RealPixels real;
+    mon = monitorRect(monitor);
+    UINT dpi = 0, dpiY = 0;
+    static const HMODULE shcore = LoadLibraryA("shcore.dll");
+    static const MonitorDpiFn ofMonitor =
+        shcore ? reinterpret_cast<MonitorDpiFn>(reinterpret_cast<void*>(GetProcAddress(shcore, "GetDpiForMonitor")))
+               : nullptr;
+    if (ofMonitor && FAILED(ofMonitor(MonitorFromRect(&mon, MONITOR_DEFAULTTOPRIMARY), 0, &dpi, &dpiY))) dpi = 0;
+    if (!dpi)
+        if (const SystemDpiFn system = user32<SystemDpiFn>("GetDpiForSystem")) dpi = system();
+    return dpi;
+}
+
+// 3.0.29-beta.30: a window's outer size in real pixels for a client of w x h points, its frame as that DPI draws it
+bool outerPixels(int w, int h, DWORD style, DWORD ex, UINT dpi, SIZE& out) {
+    static const FrameForDpiFn frame = user32<FrameForDpiFn>("AdjustWindowRectExForDpi");
+    const settings::Size px = settings::pixelsOf({w, h}, MulDiv(int(dpi), 100, 96));
+    RECT r{0, 0, px.width, px.height};
+    if (!frame || !dpi || !frame(&r, style, FALSE, ex, dpi)) return false;
+    out = SIZE{r.right - r.left, r.bottom - r.top};
+    return true;
+}
+
+bool perMonitorAware(HWND hwnd) {
+    static const WindowContextFn of = user32<WindowContextFn>("GetWindowDpiAwarenessContext");
+    static const AwarenessFn awareness = user32<AwarenessFn>("GetAwarenessFromDpiAwarenessContext");
+    return of && awareness && awareness(of(hwnd)) == DPI_AWARENESS_PER_MONITOR_AWARE;
+}
+
+// 3.0.29-beta.30: the aware window's client to the pixel (by points its frame, rounded, left it 4 too large)
+bool placeAware(HWND hwnd, const Config& config, int w, int h, DWORD style, DWORD ex) {
+    if (!perMonitorAware(hwnd)) return false;
+    RECT mon{};
+    const UINT dpi = monitorDpi(config.monitor, mon);
+    RealPixels real;
+    SIZE outer{};
+    if (!real.active() || !outerPixels(w, h, style, ex, dpi, outer)) return false;
+    SetWindowPos(hwnd, HWND_NOTOPMOST, mon.left + (mon.right - mon.left - outer.cx) / 2,
+                 mon.top + (mon.bottom - mon.top - outer.cy) / 2, outer.cx, outer.cy,
+                 SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    RECT c{};
+    GetClientRect(hwnd, &c);
+    LOG_INFO("window: a normal window (mode = %s), its picture %ldx%ld real pixels for %dx%d points at %u dpi",
+             displayModeToken(config.mode), c.right, c.bottom, w, h, dpi);
+    return true;
+}
+
 }  // namespace
 
 void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int gameWidth, int gameHeight) {
@@ -106,6 +167,7 @@ void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int g
         const int h = config.windowHeight ? config.windowHeight : gameHeight;
         const LONG ws = LONG(WS_OVERLAPPEDWINDOW) | visible;
         SetWindowLongA(hwnd, GWL_STYLE, ws);
+        if (placeAware(hwnd, config, w, h, DWORD(ws), DWORD(ex))) return;
         RECT r{0, 0, w, h};
         AdjustWindowRectEx(&r, DWORD(ws), FALSE, DWORD(ex));
         const int ow = r.right - r.left;
@@ -197,48 +259,19 @@ BOOL WINAPI moveWindow(HWND w, int x, int y, int cx, int cy, BOOL repaint) {
 
 namespace {
 
-using WindowContextFn = DPI_AWARENESS_CONTEXT(WINAPI*)(HWND);
-using AwarenessFn = DPI_AWARENESS(WINAPI*)(DPI_AWARENESS_CONTEXT);
-
-template <typename Fn>
-Fn user32(const char* name) {
-    return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("user32.dll"), name)));
-}
-
-}  // namespace
-
-namespace {
-
 using CreateFn = HWND(WINAPI*)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID);
 using SetContextFn = DPI_AWARENESS_CONTEXT(WINAPI*)(DPI_AWARENESS_CONTEXT);
-using MonitorDpiFn = HRESULT(WINAPI*)(HMONITOR, int, UINT*, UINT*);  // shcore's GetDpiForMonitor
-using SystemDpiFn = UINT(WINAPI*)();
 CreateFn g_create = nullptr;
 SetContextFn g_setContext = nullptr;
 DpiAware g_dpiMode = DpiAware::Auto;
 int g_dpiMonitor = 0;
-
-// The monitor's real pixels and its effective DPI, measured per-monitor aware (an unaware thread is told 96)
-UINT monitorDpi(RECT& mon) {
-    RealPixels real;
-    mon = monitorRect(g_dpiMonitor);
-    UINT dpi = 0, dpiY = 0;
-    static const HMODULE shcore = LoadLibraryA("shcore.dll");
-    static const MonitorDpiFn ofMonitor =
-        shcore ? reinterpret_cast<MonitorDpiFn>(reinterpret_cast<void*>(GetProcAddress(shcore, "GetDpiForMonitor")))
-               : nullptr;
-    if (ofMonitor && FAILED(ofMonitor(MonitorFromRect(&mon, MONITOR_DEFAULTTOPRIMARY), 0, &dpi, &dpiY))) dpi = 0;
-    if (!dpi)
-        if (const SystemDpiFn system = user32<SystemDpiFn>("GetDpiForSystem")) dpi = system();
-    return dpi;
-}
 
 HWND WINAPI createAware(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
                         HMENU menu, HINSTANCE inst, LPVOID param) {
     if (!roext::isGameWindow(ex, style, parent != nullptr, menu != nullptr, param != nullptr))
         return g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
     RECT mon{};
-    const UINT dpi = monitorDpi(mon);
+    const UINT dpi = monitorDpi(g_dpiMonitor, mon);
     const int full = gameFullScreen(), mw = int(mon.right - mon.left), mh = int(mon.bottom - mon.top);
     const bool aware = dpiaware::wanted(g_dpiMode, full, mw, mh, dpi);
     LOG_INFO("window: [display] dpi_aware = %s - %s, the monitor %dx%d at %u dpi%s: the game's window %s",
@@ -246,6 +279,17 @@ HWND WINAPI createAware(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, i
              mw, mh, dpi, dpiaware::inexact(mw, mh, dpi) ? " (not whole points)" : "",
              aware ? "made per-monitor DPI aware" : "as Windows scales it");
     if (!aware) return g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
+    if (full == 0 && dpi > 96) {  // 3.0.29-beta.30: asked in points, made in pixels - the game reads the points back
+        RECT frame{0, 0, 0, 0};
+        AdjustWindowRectEx(&frame, style, FALSE, ex);
+        SIZE outer{};
+        if (outerPixels(w - (frame.right - frame.left), h - (frame.bottom - frame.top), style, ex, dpi, outer)) {
+            LOG_INFO("window: %dx%d points with its frame made %ldx%ld real pixels", w, h, outer.cx, outer.cy);
+            w = outer.cx, h = outer.cy;
+            if (x != CW_USEDEFAULT) x = dpiaware::toPixels(x, dpi);
+            if (y != CW_USEDEFAULT) y = dpiaware::toPixels(y, dpi);
+        }
+    }
     const DPI_AWARENESS_CONTEXT old = g_setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const HWND made = g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
     if (old) g_setContext(old);

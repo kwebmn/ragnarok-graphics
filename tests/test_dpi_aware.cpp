@@ -27,6 +27,15 @@ TEST(dpi_aware_wanted_by_its_mode) {
     CHECK(!dpiaware::wanted(DpiAware::Off, 1, 3840, 2160, 168));
 }
 
+// 3.0.29-beta.30: the owner's window - 1024 x 768 points at 175 % are 1792 x 1344 pixels, not 1796 x 1348
+TEST(dpi_aware_points_to_pixels) {
+    CHECK_EQ(dpiaware::toPixels(1024, 168), 1792);
+    CHECK_EQ(dpiaware::toPixels(768, 168), 1344);
+    CHECK_EQ(dpiaware::toPixels(2194, 168), 3840);
+    CHECK_EQ(dpiaware::toPixels(-8, 168), -14);
+    CHECK_EQ(dpiaware::toPixels(1024, 96), 1024);
+}
+
 TEST(dpi_aware_its_key) {
     CHECK(parseConfig("").dpiAware == DpiAware::Auto);
     CHECK(parseConfig("[display]\ndpi_aware = 1\n").dpiAware == DpiAware::On);  // the 3.0.11-beta.292 trial's on

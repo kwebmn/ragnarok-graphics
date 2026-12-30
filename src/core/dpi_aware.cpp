@@ -13,4 +13,10 @@ bool wanted(DpiAware mode, int fullScreen, int width, int height, unsigned dpi) 
     return fullScreen == 1 && inexact(width, height, dpi);
 }
 
+int toPixels(int points, unsigned dpi) {
+    if (dpi <= 96) return points;
+    const long long twice = (long long)points * dpi * 2;
+    return int((twice + (points < 0 ? -96 : 96)) / 192);
+}
+
 }  // namespace uagfx::dpiaware

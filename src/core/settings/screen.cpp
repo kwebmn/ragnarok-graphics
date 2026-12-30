@@ -91,7 +91,10 @@ const std::vector<int>& uiSteps() {
 // 3.0.13-beta.6 (the owner's pick 19 of «50 идей»: «Любое разрешение окна ... для игры в несколько окон»): smaller
 // windows down to the game's least (kGameMin) - several games side by side; offered, never taken by themselves
 const Size kStandard[] = {{1920, 1080}, {1600, 900}, {1366, 768}, {1280, 720}, {1024, 768}};
-const Size kSmall[] = {{960, 540}, {800, 600}, {640, 480}};
+// 3.0.29-beta.30: the usual monitors' resolutions, down to the game's least
+const Size kUsual[] = {{3840, 2160}, {3440, 1440}, {2560, 1600}, {2560, 1440}, {2560, 1080}, {1920, 1200},
+                       {1920, 1080}, {1680, 1050}, {1600, 900},  {1440, 900},  {1366, 768},  {1280, 1024},
+                       {1280, 800},  {1280, 720},  {1024, 768},  {960, 540},   {800, 600},   {640, 480}};
 
 std::vector<Size> windowSizes(const MonitorInfo& m, const Frame& frame) {
     std::vector<Size> out;
@@ -99,8 +102,8 @@ std::vector<Size> windowSizes(const MonitorInfo& m, const Frame& frame) {
         if (w.width > 0 && w.height > 0 && windowFits(w, m, frame) && std::find(out.begin(), out.end(), w) == out.end())
             out.push_back(w);
     };
-    for (Size game : kStandard) add(scaled(game, m.scale, 100));
-    for (Size game : kSmall) add(scaled(game, m.scale, 100));  // 3.0.13-beta.6
+    for (Size s : kUsual) add(s);
+    add(defaultWindow(m, frame));
     if (m.pixels.width > 0 && m.pixels.height > 0) {  // the largest with the monitor's proportions
         Size w;
         w.height = m.work.height - scaled(frame.height, m.scale, 100);
@@ -123,6 +126,12 @@ Size defaultWindow(const MonitorInfo& m, const Frame& frame) {
         if (windowFits(w, m, frame)) return w;
     }
     return Size{};
+}
+
+Size pixelsOf(Size points, int scale) {
+    for (Size s : kUsual)
+        if (scaled(s, 100, scale) == points) return s;
+    return scaled(points, scale, 100);
 }
 
 ScreenNow currentScreen(bool regFullscreen, Size regSize, const Config& ini, const RoextWindow& roext,
@@ -152,10 +161,10 @@ ScreenNow currentScreen(bool regFullscreen, Size regSize, const Config& ini, con
         n.choice.monitor = index;
         const Size logical{ini.windowWidth > 0 ? ini.windowWidth : n.game.width,
                            ini.windowHeight > 0 ? ini.windowHeight : n.game.height};
-        n.choice.window = scaled(logical, m.scale, 100);
+        n.choice.window = pixelsOf(logical, m.scale);
     } else {
         n.choice.monitor = 0;
-        n.choice.window = scaled(n.game, primary.scale, 100);
+        n.choice.window = pixelsOf(n.game, primary.scale);
     }
     n.choice.ui = n.game.width > 0 ? scaled(n.choice.window.width, 100, n.game.width) : 100;
     return n;

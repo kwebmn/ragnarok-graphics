@@ -96,7 +96,7 @@ public:
         const Lang l = host_.lang();
         if (c.show == Show::Window) {  // 3.0.29-beta.29: the window first, by how much of the screen it takes
             sizes_ = windowSizes(mon, m.system().frame);
-            const Size largest = sizes_.empty() ? Size{} : sizes_.front();
+            const Size usual = defaultWindow(mon, m.system().frame);
             if (c.window.width > 0 && std::find(sizes_.begin(), sizes_.end(), c.window) == sizes_.end())
                 sizes_.push_back(c.window);
             std::sort(sizes_.begin(), sizes_.end(), [](Size x, Size y) {
@@ -109,12 +109,14 @@ public:
                 const std::string more = s.height * 4 == s.width * 3 ? " · 4:3" : std::string();
                 items.push_back(
                     tf(Text::WindowShare, {num(widthShare(s, mon)), num(s.width), num(s.height), more}) +
-                    (s == largest ? t(Text::WindowShareLargest) : L""));
+                    (s == usual ? t(Text::WindowShareUsual) : L""));
                 if (s == c.window) selected = int(i);
             }
             items.push_back(t(Text::WindowOwnSize));
             if (ownSize()) selected = int(sizes_.size());
             p.choice(kSize, t(Text::ScreenWindowSize), items, selected, t(Text::ScreenWindowSizeHint), open);
+            if (std::find(sizes_.begin(), sizes_.end(), mon.pixels) == sizes_.end())
+                p.note(tf(Text::WindowWholeScreen, {num(mon.pixels.width), num(mon.pixels.height)}), Tone::Normal);
             if (ownSize())
                 p.pair(kWidth, t(Text::WindowOwnSizeFields), c.window.width, c.window.height,
                        t(Text::ScreenWindowSizeHint), open);
