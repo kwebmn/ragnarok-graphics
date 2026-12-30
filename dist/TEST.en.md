@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.10 — what's new · 2026-12-30
+
+- Anime world: the water is drawn too - turquoise by the shore, blue where it is deep, with light lines drifting over it and white foam at the edge. Its own switch: "Drawn water".
+- Anime world: tree crowns in clean patches of light and shade instead of a ripple of small leaves, under the snow too; the grass goes from a deep root to a light tip. Switch: "Drawn trees and grass".
+- Anime world: no more thin dark line along the crest of a green hill in the 3D view.
+
 # uaRO Graphics 3.0.29-beta.9 — what's new · 2026-12-30
 
 - "Anime world": wood and roof tiles are warm terracotta instead of pinkish; the greens of grass and trees are calmer.
