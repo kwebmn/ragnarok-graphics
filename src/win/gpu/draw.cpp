@@ -1106,11 +1106,11 @@ float Renderer::Impl::waterLife() const {
     // light on the bed
     // 3.0.24-beta.43: 64 a weak card's - the reflections in fewer, longer steps (EffectSettings::lean)
     // 3.0.25-beta.5 (the seasons page's 12, 14): bits 7-10 the lakes' and rivers' ice, 11-14 the sea's winter (15
-    // steps each)
+    // steps each). 3.0.29-beta.10: 15 the anime world's drawn water, 16 outdoors
     const int ice = int(std::lround(iceNow() * 15.0f)), sea = int(std::lround(winterSeaNow() * 15.0f));
     return float((effects.swamp && mapPlace.swamp ? 2 : 0) + (effects.waterFoam ? 8 : 0) +
                  (effects.waterGlints ? 16 : 0) + (effects.caustics ? 32 : 0) + (effects.lean ? 64 : 0) + (ice << 7) +
-                 (sea << 11));
+                 (sea << 11) + (effects.anime && effects.animeWater ? 1 << 15 : 0) + (mapOutdoors ? 1 << 16 : 0));
 }
 
 // 1.7: the water's level in the world (its first corner) - the mirror's plane, the creatures' water. 2.7.3: and the

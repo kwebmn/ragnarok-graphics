@@ -8,19 +8,19 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.8 (gpu drawn_pictures, anime_ps)
-        {"anime_world_29b8", "3.0.29-beta.8", "effects.anime",
-         {"The anime world: houses and ground drawn anew", "Аніме-світ: намальовані будинки й земля",
-          "Аниме-мир: нарисованные дома и земля"},
-         {"Turn it on and walk through a town and a field, from above and in the 3D view: walls and roofs in clean "
-          "warm colours, windows and beams crisp. A problem - houses change before your eyes long after entering, a "
-          "wall is smeared or of a wrong colour, or the frame rate drops a lot.",
-          "Увімкніть і пройдіться містом та полем, згори й у 3D-режимі: стіни й дахи чистих теплих кольорів, вікна та "
-          "балки чіткі. Проблема - будинки змінюються на очах ще довго після входу, стіна розмазана чи не того "
-          "кольору або сильно падає частота кадрів.",
-          "Включите и пройдитесь по городу и полю, сверху и в 3D-режиме: стены и крыши чистых тёплых цветов, окна и "
-          "балки чёткие. Проблема - дома меняются на глазах ещё долго после входа, стена размазана или не того цвета "
-          "либо сильно падает частота кадров."}},
+        // 3.0.29-beta.10 (shaders.cpp animeWaterBody, anime_ps, meadow_ps)
+        {"anime_world_29b10", "3.0.29-beta.10", "effects.anime",
+         {"The anime world: drawn water, trees and grass", "Аніме-світ: намальовані вода, крони й трава",
+          "Аниме-мир: нарисованные вода, кроны и трава"},
+         {"Turn it on and stand by the sea, a river and a pond, then walk a field, from above and in the 3D view: the "
+          "water turquoise by the shore and blue farther out, white foam at the edge, the crowns in clean patches. A "
+          "problem - the water flickers, foam where there is no shore, a crown is smeared, or the frame rate drops.",
+          "Увімкніть і постійте біля моря, річки та ставка, потім пройдіться полем, згори й у 3D-режимі: вода бірюзова "
+          "біля берега й синя далі, край у білій піні, крони чистими плямами. Проблема - вода миготить, піна там, де "
+          "берега немає, крона розмазана або падає частота кадрів.",
+          "Включите и постойте у моря, реки и пруда, потом пройдитесь по полю, сверху и в 3D-режиме: вода бирюзовая у "
+          "берега и синяя дальше, край в белой пене, кроны чистыми пятнами. Проблема - вода мигает, пена там, где "
+          "берега нет, крона размазана или падает частота кадров."}},
         // 3.0.29-beta.1 (core/buff_timers used, win/buff_column)
         {"food_buffs_29b1", "3.0.29-beta.1", "buffs.eaten",
          {"Food eaten shown among the buffs", "З'їдена їжа серед баффів", "Съеденная еда среди баффов"},

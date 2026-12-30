@@ -313,6 +313,7 @@ bool Renderer::Impl::applyAnime() {
         }
     }
     c.hole[0] = waterTime();
+    c.hole[1] = effects.animeLeaves ? 1.0f : 0.0f;  // 3.0.29-beta.10
     const int w = (sceneWidth + 3) / 4, h = (sceneHeight + 3) / 4;
     for (int i = 0; i < 3; ++i) {  // sun or shade: the picture's light, its means, the light a place needs
         c.twin[1] = float(i);
@@ -554,6 +555,7 @@ bool Renderer::Impl::applyGrass3d() {
         c.fogColor[2] = 1.0f / trample.cell;
         c.fogColor[3] = float(trample::Grid::kSide);
     }
+    c.fogEnable = effects.anime && effects.animeLeaves ? 1u : 0u;  // 3.0.29-beta.10: grass_ps, meadow_ps
     c.twin[0] = float(grid.side);
     c.twin[1] = grid.step;
     // 3.0.20-beta.27 (the owner: «и трава не такая как вид сверху»): grass_ps's flowers - their share of the roots
@@ -898,6 +900,7 @@ bool Renderer::Impl::applyGrass() {
     // 1.16.1: Classic+ (the weaker cards) at most 16 pixels a blade - the cost goes with it (28: 1.7 times)
     c.twin[0] = std::clamp(std::round(1.6f * proj.f0 * k / 350.0f), 4.0f, remaster() ? 28.0f : 16.0f);
     c.twin[1] = 0.65f * float(std::clamp(effects.grassAmount, 0, 100)) / 100.0f;
+    c.fogEnable = effects.anime && effects.animeLeaves ? 1u : 0u;  // 3.0.29-beta.10: grass_ps, meadow_ps
     c.sharpen = waterTime();
     // 1.7: flowers among the blades, dew on their tips in the morning
     if (effects.flowers && mapPlace.flowers >= 0) {

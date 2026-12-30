@@ -12458,6 +12458,22 @@ constexpr Entry kTexts[] = {
      "Видеокарта заново рисует картинки домов, земли и деревьев, когда вы входите на карту: чистые цвета, чёткие "
      "границы, без грязи и зернистости. Файлы не меняются; выключите - и сразу вернутся обычные. Занимает "
      "видеопамять."},
+    {Text::FxAnimeWater, "Drawn water", "Намальована вода", "Нарисованная вода"},
+    {Text::FxAnimeWaterHint,
+     "Clear turquoise by the shore and blue where it is deep, light lines drifting over it and white foam at the edge. "
+     "Off - the usual water. The foam, the glints and the reflections go by the water's own settings.",
+     "Прозора бірюза біля берега й синява на глибині, світлі лінії на поверхні та біла піна край берега. Вимкніть - і "
+     "вода звичайна. Піна, відблиски й відбиття слухаються власних налаштувань води.",
+     "Прозрачная бирюза у берега и синева на глубине, светлые линии на поверхности и белая пена у края. Выключите - и "
+     "вода обычная. Пена, блики и отражения слушаются собственных настроек воды."},
+    {Text::FxAnimeLeaves, "Drawn trees and grass", "Намальовані крони й трава", "Нарисованные кроны и трава"},
+    {Text::FxAnimeLeavesHint,
+     "The crowns in clean patches of light and shade instead of a ripple of small leaves, under the snow too; the "
+     "grass goes from a deep root to a light tip.",
+     "Крони чистими плямами світла й тіні замість ряботіння дрібного листя, у снігу теж; трава переходить від темного "
+     "кореня до світлого кінчика.",
+     "Кроны чистыми пятнами света и тени вместо ряби мелких листьев, в снегу тоже; трава переходит от тёмного корня к "
+     "светлому кончику."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

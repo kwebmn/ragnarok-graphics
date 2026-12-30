@@ -2464,7 +2464,8 @@ float Renderer11::waterLife() const {
     return float((effects_.swamp && place_.swamp ? 2 : 0) + (effects_.waterFoam ? 8 : 0) +
                  (effects_.waterGlints ? 16 : 0) + (effects_.caustics ? 32 : 0) +
                  (effects_.lean ? 64 : 0) +  // 3.0.24-beta.43: a weak card's reflections in fewer steps
-                 (ice << 7) + (sea << 11));
+                 (ice << 7) + (sea << 11) +
+                 (effects_.anime && effects_.animeWater ? 1 << 15 : 0) + (outdoors_ ? 1 << 16 : 0));  // .29-beta.10
 }
 
 // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, items 5, 12-19): as Direct3D 12's
@@ -4070,6 +4071,7 @@ void Renderer11::applyGrass3d() {
         c.fogColor[2] = 1.0f / trample_.cell;
         c.fogColor[3] = float(trample::Grid::kSide);
     }
+    c.fogEnable = effects_.anime && effects_.animeLeaves ? 1u : 0u;  // 3.0.29-beta.10: grass_ps, meadow_ps
     c.twin[0] = float(grid.side);
     c.twin[1] = grid.step;
     // 3.0.20-beta.27: grass_ps's flowers (as Direct3D 12's applyGrass3d); 3.0.20-beta.29 every half unit's root
@@ -4335,6 +4337,7 @@ void Renderer11::applyGrass() {
     c.uiPixels[3] = waterLevelKnown_ ? waterTop_ + 0.05f : 1e9f;  // 2.7.2: no blades under the water (grass_ps)
     c.twin[0] = std::clamp(std::round(1.6f * proj.f0 * k / 350.0f), 4.0f, 16.0f);  // Classic+'s longest blade
     c.twin[1] = 0.65f * float(std::clamp(effects_.grassAmount, 0, 100)) / 100.0f;
+    c.fogEnable = effects_.anime && effects_.animeLeaves ? 1u : 0u;  // 3.0.29-beta.10: grass_ps, meadow_ps
     c.sharpen = waterTime();
     if (effects_.flowers && place_.flowers >= 0) {  // flowers among the blades, in the patches only
         c.twin[2] = 0.12f;
@@ -4934,6 +4937,7 @@ void Renderer11::applyAnime() {
         }
     }
     c.hole[0] = waterTime();
+    c.hole[1] = effects_.animeLeaves ? 1.0f : 0.0f;  // 3.0.29-beta.10
     for (int i = 0; i < 3; ++i) {
         c.twin[1] = float(i);
         c.targetSize[0] = float(qw);
