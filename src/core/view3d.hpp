@@ -415,6 +415,7 @@ void skySun(int minute, const float mapWay[3], float out[3]);
 void lightWay(const float sun[3], float out[3]);
 // 256 - the sun moves by the clock: the shader's moon opposite the sun (skyAlong; till then both at the map's way)
 constexpr int kSunMovesPart = 256;
+constexpr int kAnimeSkyPart = 1 << 22;  // 3.0.29-beta.6: the anime world's day sky (a float holds it whole)
 // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, item 17): the winter in the sky's parts - its amount in
 // 15 steps above every other part: the sky paler, its clouds greyer and more, the dusk pink, the panorama's land white
 constexpr int kWinterShift = 9;

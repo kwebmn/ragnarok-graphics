@@ -172,7 +172,7 @@ const ShaderRow kEffects[] = {
     {"plain_ps", "ps_5_0", &Impl::plainPs},  // 3.0.28-beta.32
     {"snow_light_down_ps", "ps_5_0", &Impl::snowLightDownPs},  // 3.0.28-beta.1: the picture's light for the snow
     {"snow_light_wide_ps", "ps_5_0", &Impl::snowLightWidePs}, {"snow_light_ps", "ps_5_0", &Impl::snowLightPs},
-    {"anime_flat_ps", "ps_5_0", &Impl::animeFlatPs}, {"anime_ps", "ps_5_0", &Impl::animePs},  // 3.0.29-beta.4
+    {"anime_light_ps", "ps_5_0", &Impl::animeFlatPs}, {"anime_ps", "ps_5_0", &Impl::animePs},  // 3.0.29-beta.4
 };
 
 ShaderWant wantOf(const ShaderRow& r) { return {r.entry, r.profile, shaderSource(), r.lean}; }

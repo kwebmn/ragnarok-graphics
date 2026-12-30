@@ -185,7 +185,7 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"snow_light_down_ps", ps, text}, true},  // 3.0.28-beta.1: the picture's light for the snow
         {{"snow_light_wide_ps", ps, text}, true}, {{"snow_light_ps", ps, text}, true},
         {{"plain_ps", ps, text}, true},  // 3.0.28-beta.32: a copy of one tap
-        {{"anime_flat_ps", ps, text}, true}, {{"anime_ps", ps, text}, true},  // 3.0.29-beta.4
+        {{"anime_light_ps", ps, text}, true}, {{"anime_ps", ps, text}, true},  // 3.0.29-beta.4
     };
 }
 
@@ -4885,11 +4885,12 @@ void Renderer11::applyAnime() {
     animeDone_ = true;
     if (!target_.texture || !depthViews()) return;
     const int w = target_.width, h = target_.height;
+    const int qw = (w + 3) / 4, qh = (h + 3) / 4;
     for (Target& t : anime_)
-        if (t.width != w || t.height != h) {
+        if (t.width != qw || t.height != qh) {
             dropTarget(t);
-            if (!makeTarget(t, w, h)) {
-                LOG_ERROR("the drawn world: no video memory at %dx%d (Direct3D 11): it stays off", w, h);
+            if (!makeTarget(t, qw, qh, DXGI_FORMAT_R16G16B16A16_FLOAT)) {
+                LOG_ERROR("the anime world: no video memory at %dx%d (Direct3D 11): it stays off", w, h);
                 animePs_ = nullptr;  // not tried again (the object stays until the end)
                 return;
             }
@@ -4904,14 +4905,27 @@ void Renderer11::applyAnime() {
     c.uiPixels[1] = float(h);
     c.sharpen = float(std::clamp(effects_.animeLines, 0, 100)) / 100.0f;
     c.twin[0] = std::clamp(float(h) / 1264.0f, 0.5f, 2.5f);
-    const float reach[2] = {3.0f, 5.5f};
-    for (int i = 0; i < 2; ++i) {
-        c.footprint = std::max(reach[i] * c.twin[0], 1.5f);
-        maskPass(animeFlatPs_, anime_[i], c, i ? anime_[0].srv : scene_.srv, nullptr);
+    c.twin[2] = camera::wideView() ? 1.0f : 0.0f;
+    if (cameraValid_) {
+        std::copy(viewToWorld_, viewToWorld_ + 12, c.reproject);
+        float toSun[3];
+        if (mapSun(toSun)) {
+            const float len = std::sqrt(toSun[0] * toSun[0] + toSun[1] * toSun[1] + toSun[2] * toSun[2]);
+            for (int k = 0; k < 3; ++k) c.sourceClamp[k] = toSun[k] / std::max(len, 1e-4f);
+            c.sourceClamp[3] = 1.0f;
+        }
     }
-    if (!animeLogged_) LOG_INFO("the drawn world: %dx%d (Direct3D 11)", w, h);
+    c.hole[0] = waterTime();
+    for (int i = 0; i < 3; ++i) {
+        c.twin[1] = float(i);
+        c.targetSize[0] = float(qw);
+        c.targetSize[1] = float(qh);
+        maskPass(animeFlatPs_, anime_[i & 1], c, i ? anime_[1 - (i & 1)].srv : scene_.srv, depthSrv_);
+    }
+    c.twin[1] = outdoors_ ? 1.0f : 0.0f;
+    if (!animeLogged_) LOG_INFO("the anime world: %dx%d (Direct3D 11)", w, h);
     animeLogged_ = true;
-    worldPass(animePs_, c, 0, 0, depthSrv_, anime_[1].srv, anime_[0].srv);
+    worldPass(animePs_, c, 2, 0, depthSrv_, anime_[0].srv);
 }
 
 // 2.5.1: the soft shadows (ao_ps, ao_blur_ps, ao_apply_ps) as Direct3D 12's ao.cpp draws them - a mask at a half
@@ -5022,7 +5036,8 @@ int Renderer11::skyPartsNow() const {
                                               place_.sand, place_.snow),
                             effects_.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
            view3d::winterPart(winterSky()) |     // 3.0.25-beta.5: the winter's sky and land
-           firstStarPartNow();                   // 3.0.25-beta.46: the first star on its evening
+           firstStarPartNow() |                  // 3.0.25-beta.46: the first star on its evening
+           (effects_.anime ? view3d::kAnimeSkyPart : 0);
 }
 
 int Renderer11::waterSkyParts() const {  // 3.0.27-beta.59 (haze.cpp's): what the water mirrors of it

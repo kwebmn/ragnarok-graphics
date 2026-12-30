@@ -8,18 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.4 (gpu anime_flat_ps, anime_ps)
-        {"anime_world_29b4", "3.0.29-beta.4", "effects.anime",
-         {"The anime world", "Аніме-світ", "Аниме-мир"},
-         {"Turn it on, walk through a town and a field, from above and in the 3D view: the world looks drawn, the "
-          "characters and the interface as before. A problem - lines shimmer as the camera moves, something is hard "
-          "to make out, or the frame rate drops a lot.",
-          "Увімкніть і пройдіться містом та полем, згори й у 3D-режимі: світ ніби намальований, персонажі та інтерфейс "
-          "як були. Проблема - лінії мерехтять, коли камера рухається, щось важко розгледіти або сильно падає частота "
-          "кадрів.",
-          "Включите и пройдитесь по городу и полю, сверху и в 3D-режиме: мир будто нарисован, персонажи и интерфейс "
-          "как были. Проблема - линии мерцают, когда камера движется, что-то трудно разглядеть или сильно падает "
-          "частота кадров."}},
+        // 3.0.29-beta.6 (gpu anime_light_ps, anime_ps, animeSky)
+        {"anime_world_29b6", "3.0.29-beta.6", "effects.anime",
+         {"The anime world: new light and sky", "Аніме-світ: нове світло й небо", "Аниме-мир: новый свет и небо"},
+         {"Turn it on, walk through a town and a field by day, from above and in the 3D view: violet shadows, bright "
+          "edges, big painted clouds, everything as sharp as before. A problem - the light flickers as the camera "
+          "moves, something is hard to make out, or the frame rate drops a lot.",
+          "Увімкніть і пройдіться містом та полем удень, згори й у 3D-режимі: тіні бузкові, краї світлі, великі "
+          "намальовані хмари, усе таке ж чітке. Проблема - світло блимає, коли камера рухається, щось важко "
+          "розгледіти або сильно падає частота кадрів.",
+          "Включите и пройдитесь по городу и полю днём, сверху и в 3D-режиме: тени сиреневые, края светлые, большие "
+          "нарисованные облака, всё такое же чёткое. Проблема - свет мигает, когда камера движется, что-то трудно "
+          "разглядеть или сильно падает частота кадров."}},
         // 3.0.29-beta.1 (core/buff_timers used, win/buff_column)
         {"food_buffs_29b1", "3.0.29-beta.1", "buffs.eaten",
          {"Food eaten shown among the buffs", "З'їдена їжа серед баффів", "Съеденная еда среди баффов"},

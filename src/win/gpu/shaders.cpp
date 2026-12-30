@@ -1801,6 +1801,78 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     return lerp(sky, shown, cover * fade);
 }
 
+// 3.0.29-beta.6 (the owner on beta.5: «качество уменьшилось, а вау эффекта не стало», then «делай» on the pictures of
+// a new light and sky; core view3d::kAnimeSkyPart): the anime world's day sky - a deep blue down to a pale horizon,
+// heaps of cumulus standing round it on flat feet in three clean tones, lit from the sun's side. Tried out in
+// /root/uagfx-tools/audit/anime-doc/shader_sim.py, the same numbers. az about the horizon, el up, both in radians.
+// One heap: .x how far it covers, .y how lit it is
+float2 animeHeap(float az, float el, float cell, float stride, float seed, float foot, float wide, float tall,
+                 float sunSide) {
+    float high = tall * (0.55 + 0.75 * hash12(float2(cell + seed, 3.0 + seed * 0.37)));
+    float base = foot * (1.0 + 0.8 * (hash12(float2(cell + seed, 4.0 + seed * 0.37)) - 0.5));
+    float across = wide * (0.75 + 0.5 * hash12(float2(cell + seed, 2.0 + seed * 0.37)));
+    float x = az - (cell + 0.5 + (hash12(float2(cell + seed, 1.0 + seed * 0.37)) - 0.5) * 0.5) * stride;
+    float y = el - base;
+    float2 made = float2(0.0, 0.0);
+    [branch] if (y > -0.03 && y < high * 1.35 && abs(x) < across * 0.5 + high * 0.4 &&
+                 hash12(float2(cell + seed, 5.0 + seed * 0.37)) > 0.22) {
+        float2 at = float2(x + cell * 1.7, el);
+        float wobble = (valueNoise(at * 26.0 + seed) - 0.5) * 0.045 + (valueNoise(at * 80.0 + 7.0) - 0.5) * 0.016;
+        float cover = 0.0, light = 0.0, sum = 1e-6;
+        [loop] for (int k = 0; k < 22; ++k) {
+            float a = hash12(float2(cell * 7.3 + float(k) * 1.7, seed + 3.1));
+            float b = hash12(float2(cell * 3.9 + float(k) * 2.3, seed + 9.7));
+            float s = hash12(float2(cell * 5.1 + float(k) * 3.1, seed + 1.3));
+            float u = (float(k) + a) / 11.0 - 1.0;
+            float outline = max((1.0 - pow(abs(u), 1.7)) * (0.68 + 0.32 * sin(u * 5.0 + cell * 2.4)), 0.1);
+            float ball = high * (0.31 - 0.16 * abs(u)) * (0.6 + 0.55 * s);
+            float up = pow(b, 0.7) * outline * (high - ball * 0.6) + ball * 0.3;
+            float2 d = float2(x - u * 0.5 * across + wobble, y - up + wobble * 0.6);
+            float inside = smoothstep(0.0, 0.0022, ball - length(d));
+            float face = sqrt(max(1.0 - dot(d, d) / (ball * ball), 0.0));
+            float w = inside * exp((face * ball / high + b * 0.12) * 26.0);
+            cover = max(cover, inside);
+            light += w * (sunSide * d.x / ball * 0.42 + d.y / ball * 0.72 + face * 0.42);
+            sum += w;
+        }
+        made = float2(cover * smoothstep(-0.004, 0.012, y + wobble * 0.4),
+                      light / sum + clamp(y / high, 0.0, 1.2) * 0.5 - 0.22);
+    }
+    return made;
+}
+float3 animeHeaps(float3 sky, float az, float el, float sunAz, float count, float seed, float foot, float wide,
+                  float tall, float pale, float3 tint) {
+    float stride = 6.2831853 / count, on = az / stride, cell = floor(on);
+    float aside = frac(on) > 0.5 ? 1.0 : -1.0;
+    float sunSide = clamp(sin(sunAz) * 1.5, -1.0, 1.0);
+    [unroll] for (int k = 0; k < 2; ++k) {  // the nearer neighbour behind its own
+        float c = cell + (k == 0 ? aside : 0.0);
+        float own = c - floor(c / count) * count;
+        float2 heap = animeHeap(az - (c - own) * stride, el, own, stride, seed, foot, wide, tall, sunSide);
+        float3 col = lerp(float3(0.66, 0.77, 0.915), float3(0.84, 0.90, 0.98), smoothstep(0.08, 0.13, heap.y));
+        float white = smoothstep(0.45, 0.50, heap.y);
+        col = lerp(col, float3(1.0, 0.995, 1.0), white) * tint;
+        sky = lerp(sky, lerp(col, float3(0.80, 0.91, 0.98) * tint, pale * (1.0 - 0.5 * white)), heap.x);
+    }
+    return sky;
+}
+float3 animeSky(float3 dir, float3 horizon, float3 sunWay, float t, float winter, float glow, bool heaps) {
+    float el = asin(clamp(-dir.y, 0.0, 1.0));
+    float3 deep = lerp(float3(0.086, 0.384, 0.839), float3(0.22, 0.46, 0.80), winter);
+    float3 mid = lerp(float3(0.290, 0.690, 0.965), float3(0.45, 0.72, 0.93), winter);
+    float3 low = lerp(horizon, float3(0.77, 0.92, 0.98), smoothstep(0.0, 0.06, el));
+    float3 sky = el > 0.26 ? lerp(mid, deep, pow(saturate((el - 0.26) / 0.55), 0.9)) : lerp(low, mid, el / 0.26);
+    float3 warm = lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.80, 0.68), glow * 0.8);
+    sky = lerp(sky, float3(1.0, 0.62, 0.38), glow * exp(-el * 4.0) * 0.7);
+    [branch] if (heaps && el > 0.0 && el < 1.0) {
+        float az = atan2(dir.z, dir.x) + 3.14159265 + t * (6.2831853 / 3600.0);  // once round in an hour
+        float sunAz = atan2(sunWay.z, sunWay.x) - atan2(dir.z, dir.x);
+        sky = animeHeaps(sky, az, el, sunAz, 14.0, 3.0, 0.035, 0.30, 0.17, 0.45, warm);
+        sky = animeHeaps(sky, az, el, sunAz, 7.0, 11.0, 0.055, 0.66, 0.50, 0.0, warm);
+    }
+    return sky;
+}
+
 // The open sky along dir: its colours, the glow, the clouds, the stars, the sun and the moon - without what stands
 // along the horizon (skyOver)
 float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, uint has) {
@@ -1835,7 +1907,8 @@ float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, u
     // 3.0.20-beta.62: the clouds and the veil worked out over the horizon alone (none under it: their share is 0
     // there) - the haze's pass asks the sky's colour for every far pixel of the ground too (sky3d_haze_ps)
     float puff = 0.0, cover = 0.0, veil = 0.0;
-    [branch] if (rise > 0.0) {
+    bool drawn = (has & 4194304u) != 0u && night < 0.6;  // 3.0.29-beta.6: the anime world's, by day
+    [branch] if (rise > 0.0 && !(drawn && night <= 0.0)) {
         float2 flow = float2(t * 0.006, t * 0.003);
         float2 across = dir.xz / lift * 0.8 + flow;
         puff = fbm4(across) * 0.65 + fbm4(across * 2.7 + 5.1) * 0.35;
@@ -1905,7 +1978,13 @@ float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, u
     cloud = lerp(cloud, horizon * 0.45, night * 0.85);
     // the moon's rim
     if ((has & 2u) != 0u && sunKnown) cloud += float3(0.16, 0.18, 0.26) * (pow(moonUp, 10.0) * night);
-    return lerp(sky, cloud, cover * 0.85);
+    float3 seen = lerp(sky, cloud, cover * 0.85);
+    [branch] if (drawn) {
+        float3 day = animeSky(dir, horizon, sunWay, t, winter, glow, (has & 8u) == 0u);
+        day += sunLight * (((has & 8u) != 0u ? 0.0 : pow(sunUp, 900.0) * 5.0) + pow(sunUp, 40.0) * 0.30);
+        seen = lerp(day, seen, smoothstep(0.0, 0.6, night));
+    }
+    return seen;
 }
 
 // `whole`, the open sky along dir, behind the ranges or the land painted on the horizon; `mirrored`, `seaShare`:
@@ -2350,34 +2429,71 @@ float4 ao_apply_ps(PresentOut i) : SV_Target {
     return float4(f, f, f, 1.0);
 }
 
-// 3.0.29-beta.4 (the owner 30.12: «сделай аниме»), the world as if drawn. First its picture in clean patches: round a
-// pixel eight sectors, each its mean and spread - the evenest ones make the colour (a Kuwahara filter, eight sectors of
-// six taps). t0 the picture, footprint the sectors' length in pixels, uiPixels.xy the size.
-float4 anime_flat_ps(PresentOut i) : SV_Target {
-    float2 t = 1.0 / uiPixels.xy;
-    float3 middle = tex0.SampleLevel(samp0, i.pos.xy * t, 0).rgb;
-    float3 sum = float3(0.0, 0.0, 0.0);
-    float weights = 0.0;
-    [unroll] for (int k = 0; k < 8; ++k) {
-        float3 m = middle * 0.4, sq = middle * middle * 0.4;
-        float w = 0.4;
-        [unroll] for (int j = 0; j < 6; ++j) {
-            float ring = j == 0 ? 0.36 : j < 3 ? 0.68 : 1.0;
-            float turn = j == 0 ? 0.0 : j < 3 ? (float(j) - 1.5) * 0.44 : (float(j) - 4.0) * 0.34;
-            float a = float(k) * 0.7853982 + turn;
-            float3 s = tex0.SampleLevel(samp0, (i.pos.xy + float2(cos(a), sin(a)) * ring * footprint) * t, 0).rgb;
-            float g = exp(-1.4 * ring * ring);
-            m += s * g;
-            sq += s * s * g;
-            w += g;
+// 3.0.29-beta.6 ([effects] anime; the owner on .4/.5: «качество уменьшилось»): the anime world - its textures as sharp
+// as they are, the light and the colours an anime's. First what is sun and what is shade, at a quarter of the size
+// in three steps (twinY 0-2): the light of the picture (its L, L squared, how much of it is green, no sky); their means
+// round the pixel turned to a guided filter's two numbers; those smoothed and the light a place needs to stand in the
+// sun - half of what is usual round it, half of the whole picture's.
+float3 animeLab(float3 c) {
+    c = c <= 0.04045 ? c / 12.92 : pow((max(c, 0.0) + 0.055) / 1.055, 2.4);
+    float3 q = float3(dot(c, float3(0.4124, 0.3576, 0.1805)) / 0.9505, dot(c, float3(0.2126, 0.7152, 0.0722)),
+                      dot(c, float3(0.0193, 0.1192, 0.9505)) / 1.089);
+    q = q > 0.008856 ? pow(max(q, 1e-6), 1.0 / 3.0) : 7.787 * q + 16.0 / 116.0;
+    return float3(1.16 * q.y - 0.16, 500.0 * (q.x - q.y), 200.0 * (q.y - q.z));  // L 0-1
+}
+float3 animeRgb(float3 lab) {
+    float y = (lab.x + 0.16) / 1.16;
+    float3 q = float3(y + lab.y / 500.0, y, y - lab.z / 200.0);
+    q = q > 0.206893 ? q * q * q : (q - 16.0 / 116.0) / 7.787;
+    q *= float3(0.9505, 1.0, 1.089);
+    float3 c = float3(dot(q, float3(3.2406, -1.5372, -0.4986)), dot(q, float3(-0.9689, 1.8758, 0.0415)),
+                      dot(q, float3(0.0557, -0.2040, 1.0570)));
+    c = saturate(c);
+    return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055;
+}
+float2 animeKind(float3 c) {  // .x a plant's green, .y how full the colour is
+    float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), span = most - least;
+    float full = span / max(most, 1e-3);
+    float hue = span < 1e-4 ? 0.0 : c.r >= most ? 60.0 * (c.g - c.b) / span
+              : c.g >= most ? 120.0 + 60.0 * (c.b - c.r) / span : 240.0 + 60.0 * (c.r - c.g) / span;
+    return float2(smoothstep(48.0, 66.0, hue) * (1.0 - smoothstep(150.0, 175.0, hue)) * smoothstep(0.2, 0.38, full),
+                  full);
+}
+float4 anime_light_ps(PresentOut i) : SV_Target {
+    float2 t = 1.0 / targetSize.xy;
+    float2 uv = i.pos.xy * t;
+    float4 made = float4(0.0, 0.0, 0.0, 0.0);
+    [branch] if (twinY < 0.5) {
+        [unroll] for (int k = 0; k < 4; ++k) {
+            float2 at = uv + (float2(float(k & 1), float(k >> 1)) - 0.5) * 0.5 * t;
+            float3 c = tex0.SampleLevel(samp0, at, 0).rgb;
+            float l = animeLab(c).x;
+            float there = sceneDepth.Load(int3(int2(at * uiPixels.xy), 0)).r < 0.99999 ? 0.25 : 0.0;
+            made += float4(l, l * l, animeKind(c).x, 1.0) * there;
         }
-        m /= w;
-        float spread = dot(max(sq / w - m * m, 0.0), float3(1.0, 1.0, 1.0)) + 4e-5;
-        float even = 1.0 / (spread * spread * spread);
-        sum += m * even;
-        weights += even;
+    } else if (twinY < 1.5) {
+        float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+        [unroll] for (int y = -2; y <= 2; ++y)
+            [unroll] for (int x = -2; x <= 2; ++x)
+                sum += tex0.SampleLevel(samp0, uv + float2(float(x), float(y)) * 3.0 * twinX * t, 0);
+        float3 mean = sum.rgb / max(sum.a, 1e-3);
+        float spread = max(mean.y - mean.x * mean.x, 0.0);
+        float a = spread / (spread + 0.006);
+        made = sum.a < 0.2 ? float4(0.0, 0.45, 0.0, 0.45) : float4(a, mean.x * (1.0 - a), mean.z, mean.x);
+    } else {
+        [unroll] for (int y = -1; y <= 1; ++y)
+            [unroll] for (int x = -1; x <= 1; ++x)
+                made.rgb += tex0.SampleLevel(samp0, uv + float2(float(x), float(y)) * 4.0 * twinX * t, 0).rgb / 9.0;
+        float nearBy = 0.0, whole = 0.0;
+        [unroll] for (int k = 0; k < 24; ++k) {
+            float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 24.0) * 62.0 * twinX;
+            nearBy += tex0.SampleLevel(samp0, uv + float2(cos(a), sin(a)) * off * t, 0).a / 24.0;
+            float2 over = float2((float(k % 6) + 0.5) / 6.0, (float(k / 6) + 0.5) / 4.0);
+            whole += tex0.SampleLevel(samp0, over, 0).a / 24.0;
+        }
+        made.a = 0.5 * nearBy + 0.46 * whole;
     }
-    return float4(sum / weights, 1.0);
+    return made;
 }
 
 // The nearness (one over the distance: along a flat surface it changes evenly over the picture, so an edge or a corner
@@ -2392,54 +2508,41 @@ float3 animeFacing(float2 p, float n, float right, float down) {
     float2 v = float2((p.x / scale - cx) / f0, (p.y / scale - cy) / f1);
     return normalize(float3(a, b, n - a * v.x - b * v.y));
 }
-float animeLight(float2 p) { return dot(tex1.SampleLevel(samp0, p / uiPixels.xy, 0).rgb, float3(0.299, 0.587, 0.114)); }
 
-// Then the drawing: t0 the picture in patches, t1 the same a step finer (the lines are looked for there), t3 the depth;
-// sharpen how dark the outlines are (0-1), twinX the lines' width - the picture's height by the 1264 it was tuned at.
+// Then the light itself: t0 what anime_light_ps found, t2 the picture, t3 the depth; sharpen how dark the outlines are
+// (0-1), twinX the picture's height by the 1264 lines it was tuned at, twinY 1 outdoors, twinW 1 in the 3D view;
+// sourceClamp the way to the sun (.w 1: known, and the view's turn in r0-r11), holeX the time.
 float4 anime_ps(PresentOut i) : SV_Target {
-    const float3 luma = float3(0.299, 0.587, 0.114);
     int2 p = int2(i.pos.xy);
     float2 t = 1.0 / uiPixels.xy;
-    float3 c = tex0.Load(int3(p, 0)).rgb;
-    float l = dot(c, luma);
-    // the light in soft steps: of what is round the pixel, its own difference from that kept
-    float wide = l;
-    [unroll] for (int k = 0; k < 16; ++k) {
-        float a = float(k) * 2.399963;
-        float off = (6.0 + 1.7 * float(k)) * twinX;
-        wide += dot(tex0.SampleLevel(samp0, (i.pos.xy + float2(cos(a), sin(a)) * off) * t, 0).rgb, luma);
-    }
-    wide /= 17.0;
-    float x = wide * 6.0, whole = floor(x);
-    float stepped = (whole + smoothstep(0.24, 0.76, x - whole)) / 6.0;
-    float l2 = saturate(l + (stepped - wide) * 0.5);
-    l2 = pow(max(l2, 1e-4), 0.86) * 0.97 + 0.02;
-    c *= l2 / max(l, 0.02);
-    c = lerp(float3(l2, l2, l2), c, 1.25);
-    c.b += 0.02 * saturate(1.0 - 2.5 * l2);  // the shade a little cool
-
-    // the lines of the drawing itself: darker than both sides, and so along a stretch - a texture's grain is not
-    float drawnLine = 0.0;
-    [unroll] for (int d = 0; d < 4; ++d) {
-        float a = float(d) * 0.7853982;
-        float2 along = float2(cos(a), sin(a)) * twinX, across = float2(-along.y, along.x) * 2.6;
-        float least = 1.0;
-        [unroll] for (int s = -1; s <= 1; ++s) {
-            float2 q = i.pos.xy + along * (4.5 * float(s));
-            least = min(least, min(animeLight(q + across), animeLight(q - across)) - animeLight(q));
-        }
-        drawnLine = max(drawnLine, least);
-    }
-    float ink = smoothstep(0.02, 0.075, drawnLine) * 0.9;
+    float3 was = sceneColor.Load(int3(p, 0)).rgb, c = was;
+    float ink = 0.0, rim = 0.0, crowd = 0.0;
+    float n0 = animeNear(p);
+    bool sky = sceneDepth.Load(int3(p, 0)).r >= 0.99999;
+    if (sky) return float4(was, 1.0);
+    // a touch sharper, no blur anywhere
+    float3 around = (sceneColor.SampleLevel(samp0, (i.pos.xy + float2(1.4, 0.5) * twinX) * t, 0).rgb +
+                     sceneColor.SampleLevel(samp0, (i.pos.xy + float2(-0.5, 1.4) * twinX) * t, 0).rgb +
+                     sceneColor.SampleLevel(samp0, (i.pos.xy + float2(-1.4, -0.5) * twinX) * t, 0).rgb +
+                     sceneColor.SampleLevel(samp0, (i.pos.xy + float2(0.5, -1.4) * twinX) * t, 0).rgb) * 0.25;
+    c = saturate(c + clamp(c - around, -0.12, 0.12) * 0.35);
+    float3 lab = animeLab(c);
+    float2 kind = animeKind(c);
+    float4 found = tex0.SampleLevel(samp0, i.pos.xy * t, 0);
+    float smoothLight = found.x * lab.x + found.y;
+    float sun = smoothstep(-0.035, 0.035, smoothLight - found.w + 0.13 * found.z);
+    // dark planks and tiles are dark by themselves, in the sun too
+    sun = max(sun, smoothstep(0.30, 0.5, kind.y) * (1.0 - kind.x) * smoothstep(0.5, 0.2, lab.x) * 0.8);
+    float3 facing = float3(0.0, 0.0, -1.0), world = float3(0.0, 0.0, 0.0);
+    float flatHere = 0.0;
 
     // the outlines by the depth: the near side of a jump, and a wall's corners; in a crown or a bush, where the depth
     // jumps every way at once, only its own edge against what is far behind
-    float n0 = animeNear(p);
-    if (n0 > 1e-6) {
+    {
         int w = max(int(1.4 * twinX + 0.5), 1), r = max(int(7.0 * twinX + 0.5), 3);
         const int2 ways[4] = {int2(1, 0), int2(0, 1), int2(1, 1), int2(1, -1)};
-        float jump = 0.0, bend = 0.0, crowd = 0.0;
-        float side[4];  // the nearness right, down, left, up
+        float jump = 0.0, bend = 0.0;
+        float side[4], broad[4];  // the nearness right, down, left, up; the same farther off
         [unroll] for (int e = 0; e < 4; ++e) {
             float a = animeNear(p + ways[e] * w), b = animeNear(p - ways[e] * w);
             if (e < 2) {
@@ -2450,6 +2553,10 @@ float4 anime_ps(PresentOut i) : SV_Target {
             bend = max(bend, (2.0 * n0 - a - b) / n0);
             float ra = animeNear(p + ways[e] * r), rb = animeNear(p - ways[e] * r);
             crowd += step(0.02, abs(ra + rb - 2.0 * n0) / n0);
+            if (e < 2) {
+                broad[e] = ra;
+                broad[e + 2] = rb;
+            }
         }
         crowd = smoothstep(1.5, 3.5, crowd);
         float edge = smoothstep(lerp(0.035, 0.14, crowd), lerp(0.09, 0.3, crowd), min(jump, bend));
@@ -2464,12 +2571,46 @@ float4 anime_ps(PresentOut i) : SV_Target {
         edge *= max(smoothstep(0.06, 0.2, turned), smoothstep(0.15, 0.3, jump));
         edge *= lerp(1.0, 0.5, crowd);  // a crown's many leaves: softer, or it is all lines
         float corner = smoothstep(0.18, 0.4, turned) * step(0.0, bend) * (1.0 - crowd) * 0.6;
-        float away = 1.0 / n0;
-        ink = max(ink, max(edge, corner)) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, away));
-    } else {
-        ink = 0.0;
+        ink = max(edge, corner) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, 1.0 / n0));
+        [branch] if (sourceClamp.w > 0.5) {
+            // which way the surface looks, over a stretch of it (a nearness' slope points into it)
+            float bent = max(abs(broad[0] + broad[2] - 2.0 * n0), abs(broad[1] + broad[3] - 2.0 * n0)) / n0;
+            flatHere = smoothstep(0.03, 0.01, bent) * (1.0 - crowd);
+            float3 f = -animeFacing(q, n0, (broad[0] - broad[2]) / float(2 * r), (broad[1] - broad[3]) / float(2 * r));
+            facing = f.x * float3(r0, r1, r2) + f.y * float3(r3, r4, r5) + f.z * float3(r6, r7, r8);
+            float3 v = float3((q.x / scale - cx) / f0, (q.y / scale - cy) / f1, 1.0) / n0;
+            world = v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) +
+                    float3(r9, r10, r11);
+            // the walls and roofs turned from the sun
+            sun *= lerp(1.0, smoothstep(-0.08, 0.12, dot(facing, sourceClamp.xyz)), 0.75 * flatHere * twinY);
+        }
+        // the sun's rim: what is far behind it on the sun's side of the picture
+        float2 toward = float2(dot(sourceClamp.xyz, float3(r0, r1, r2)), dot(sourceClamp.xyz, float3(r3, r4, r5)));
+        toward = sourceClamp.w > 0.5 && length(toward) > 0.25 ? normalize(toward) : float2(-0.62, -0.78);
+        toward.y = min(toward.y, -0.35);
+        float behind = animeNear(p + int2(toward * 5.5 * twinX + (toward < 0.0 ? -0.5 : 0.5)));
+        rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
     }
-    c *= lerp(float3(1.0, 1.0, 1.0), float3(0.30, 0.27, 0.36), saturate(ink * sharpen * 1.35));
+    float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.45);
+    float green = found.z * kind.x, l = saturate(lab.x);
+    float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
+    float2 lit = float2(lab.y * 1.34 - 7.0 * kind.x, lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
+    float2 dim = float2(lab.y * 1.05 + 6.5 - 5.0 * green - 5.0 * kind.x, lab.z * 0.76 - 15.0 + 5.0 * green);
+    float2 ab = lerp(lit, dim, shade);
+    // the wind over the grass: light waves going across the meadow
+    [branch] if (twinY > 0.5 && sourceClamp.w > 0.5 && kind.x > 0.05) {
+        float waves = sin(world.x * 0.075 + world.z * 0.045 + valueNoise(world.xz * 0.02) * 7.0 - holeX * 1.1);
+        float band = smoothstep(0.62, 0.95, waves * 0.5 + 0.5) *
+                     smoothstep(0.42, 0.62, valueNoise(world.xz * 0.013 - holeX * 0.05));
+        band *= kind.x * smoothstep(0.55, 0.8, -facing.y) * lerp(0.35, 1.0, flatHere);
+        l2 = saturate(l2 + band * 0.10 * (1.0 - 0.5 * shade));
+        ab += float2(-4.0, 11.0) * band;
+    }
+    c = animeRgb(float3(l2, ab));
+    c *= lerp(float3(1.0, 1.0, 1.0), float3(0.34, 0.28, 0.42), saturate(ink * sharpen));
+    c += float3(0.80, 0.66, 0.42) * rim;
+    // clean blue air far off in the 3D view
+    c = lerp(c, float3(0.68, 0.86, 0.97), 0.28 * twinW * twinY * smoothstep(700.0, 2600.0, 1.0 / n0));
     return float4(saturate(c), 1.0);
 }
 
@@ -3706,7 +3847,7 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
     [branch] if (!vault) {
         float3 way = normalize(seen.x * float3(r0, r1, r2) + seen.y * float3(r3, r4, r5) + seen.z * float3(r6, r7, r8));
         float night = saturate(twinX);
-        float soft = float((uint(uiPixels.z + 0.5) & 4u) | 8u);  // the dawn's glow; no stars, moon, sun's disc
+        float soft = float((uint(uiPixels.z + 0.5) & 4194308u) | 8u);  // the dawn's glow; no stars, moon, sun's disc
         // 3.0.22-beta.21 (the owner's R-CRTNNN, payon: «какие-то квадраты, не поля»): the air's colour - the sky's
         // along the way, a shade darker and bluer under the horizon (core horizon::airOf, the panorama's own haze)
         tone = skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft, 0.0, 0.0) *

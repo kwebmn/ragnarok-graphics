@@ -96,7 +96,8 @@ int Renderer::Impl::skyPartsNow() const {
                                               mapPlace.snow),
                             effects.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
            view3d::winterPart(winterSky()) |    // 3.0.25-beta.5: the winter's sky and land
-           firstStarPartNow();                  // 3.0.25-beta.46: the first star on its evening
+           firstStarPartNow() |                 // 3.0.25-beta.46: the first star on its evening
+           (effects.anime ? view3d::kAnimeSkyPart : 0);
 }
 
 // 3.0.27-beta.59 (F135): the parts the water mirrors - no ranges once the land painted on the horizon stands in their
