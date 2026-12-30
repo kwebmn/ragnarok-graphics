@@ -102,7 +102,8 @@ float outlineOf(const uint32_t* argb, int width, int height) {
 
 bool animeLeaves(const uint32_t* argb, int width, int height, bool leafy, bool spriteCache) {
     if (spriteCache) return false;
-    return leafy ? outlineOf(argb, width, height) >= kBigLeaf : crownPicture(argb, width, height);
+    return leafy ? outlineOf(argb, width, height) >= kBigLeaf && holesPercent(argb, width, height) >= kCrownHoles
+                 : crownPicture(argb, width, height);
 }
 
 int holesPercent(const uint32_t* argb, int width, int height) {
