@@ -47,6 +47,13 @@ TEST(hand_plan_takes_the_games_own_size) {
     const drawnpic::HandPlan plain = drawnpic::handPlanFor(256, 256, 1024, false);
     CHECK_EQ(plain.baseWidth, 256);
     CHECK(!plain.shrunk);
-    CHECK_EQ(drawnpic::handPlanFor(256, 256, 256, false).plan.width, 256);  // a weak card: half of it
+    CHECK(!hd.halved);
+    CHECK_EQ(hd.cost, hd.plan.texels);
+    const drawnpic::HandPlan weak = drawnpic::handPlanFor(1024, 512, 256, true);  // a weak card: parts of half of it,
+    CHECK_EQ(weak.plan.width, 256);
+    CHECK_EQ(weak.baseWidth, 256);
+    CHECK_EQ(weak.fullWidth, 512);  // ... the lines looked for as on any (3.0.29-beta.26)
+    CHECK(weak.halved);
+    CHECK_EQ(weak.cost, weak.plan.texels * 2);
     CHECK_EQ(drawnpic::handPlanFor(0, 0, 512, true).plan.width, 2);
 }

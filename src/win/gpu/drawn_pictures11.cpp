@@ -173,15 +173,15 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
     hdPictures_ = hdPictures_ || std::max(sd.Width, sd.Height) >= 1024;
     const drawnpic::HandPlan hand = drawnpic::handPlanFor(int(sd.Width), int(sd.Height), 256, hdPictures_);
     const drawnpic::Plan& plan = hand.plan;
-    if (!drawnCount_.room(plan.texels, kHandShare11)) return false;  // the rest in the next frames
-    drawnCount_.take(plan);
+    if (!drawnCount_.room(hand.cost, kHandShare11)) return false;  // the rest in the next frames
+    drawnCount_.take(plan, hand.cost);
     dropDrawn(t);
     struct Made {
         ID3D11Texture2D* res = nullptr;
         ID3D11ShaderResourceView* srv = nullptr;
         int width = 0, height = 0;
     };
-    Made work[4], made[2];
+    Made work[5], made[2];
     const auto make = [&](Made& m, int w, int h, int levels) {
         D3D11_TEXTURE2D_DESC md{};
         md.Width = UINT(w);
@@ -199,7 +199,10 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
     };
     bool whole = true;
     for (int k = 0; k < 2; ++k) whole = whole && make(made[k], plan.width, plan.height, plan.levels);
-    for (int k = 0; k < 3; ++k) whole = whole && make(work[k], plan.width, plan.height, 1);
+    whole = whole && make(work[0], plan.width, plan.height, 1);  // as Direct3D 12's (.26)
+    for (int k = 1; k < 3; ++k) whole = whole && make(work[k], hand.fullWidth, hand.fullHeight, 1);
+    if (hand.halved) whole = whole && make(work[4], plan.width, plan.height, 1);
+    Made& fill = work[hand.halved ? 4 : 1];
     if (hand.shrunk) whole = whole && make(work[3], hand.baseWidth, hand.baseHeight, 1);
     drawnState();
     ID3D11ShaderResourceView* none[2] = {nullptr, nullptr};
@@ -225,6 +228,7 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
         c.sourceRect[2] = c.sourceRect[3] = 1.0f;
         c.uiPixels[0] = 1.0f / float(hand.baseWidth);
         c.uiPixels[1] = 1.0f / float(hand.baseHeight);
+        c.uiPixels[2] = hand.halved ? 1.0f : 0.0f;
         c.uiPixels[3] = float(level) + std::log2(float(sd.Width) / float(plan.width));
         c.sharpen = ground ? 1.0f : t.leafy ? 2.0f : 0.0f;  // 2 a large leaf (3.0.29-beta.23)
         c.footprint = what;
@@ -260,10 +264,10 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
     pass(4.0f, work[2], 0, work[1].srv, work[0].srv);  // gathered along it
     pass(5.0f, work[1], 0, work[2].srv, work[0].srv);  // their middles
     part(6.0f, made[1], work[1].srv, work[1].srv);     // how far from one
-    pass(7.0f, work[1], 0, from, work[2].srv);         // the colours without them
-    pass(8.0f, work[0], 0, work[1].srv, work[1].srv);
-    pass(8.0f, work[1], 0, work[0].srv, work[0].srv);
-    part(9.0f, made[0], work[1].srv, from);  // graded, the game's own strokes put back
+    pass(7.0f, fill, 0, from, work[2].srv);            // the colours without them
+    pass(8.0f, work[0], 0, fill.srv, fill.srv);
+    pass(8.0f, fill, 0, work[0].srv, work[0].srv);
+    part(9.0f, made[0], fill.srv, from);  // graded, the game's own strokes put back
     ctx_->OMSetRenderTargets(0, nullptr, nullptr);
     for (Made& m : work) {
         drop(m.srv);
