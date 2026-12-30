@@ -639,7 +639,7 @@ float leafNoise(float2 p) { return mnoise(p); }
 // 3.0.29-beta.11 ([effects] anime_leaves; beta.10 evened them on the picture: a halo, no change inside):
 // the leaves' own picture gathered into clean patches - its colours over a few leaves (the holes left out), then a
 // dark, a middle and a light tone against the whole crown's; the draw's light kept. It lies on the leaves: no ripple
-float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c) {
+float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c, out float tone) {
     const float3 lw = float3(0.299, 0.587, 0.114);
     float3 raw = tex0.SampleGrad(samp0, uv, du, dv).rgb;
     float fine = max(1.0 / 110.0, max(length(du), length(dv)));
@@ -659,17 +659,18 @@ float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c) {
     even.rgb /= even.a;
     whole.rgb /= whole.a;
     float ratio = dot(even.rgb, lw) / max(dot(whole.rgb, lw), 0.04);
-    float tone = lerp(0.66, 0.98, smoothstep(0.80, 0.90, ratio));
+    tone = lerp(0.66, 0.98, smoothstep(0.80, 0.90, ratio));
     tone = lerp(tone, 1.26, smoothstep(1.10, 1.20, ratio));
     float3 made = lerp(whole.rgb, even.rgb * dot(whole.rgb, lw) / max(dot(even.rgb, lw), 0.04), 0.5) * tone;
-    made = max(made + (raw - even.rgb) * 0.22, 0.0);  // a little of the leaves left
-    float light = clamp(dot(c, lw) / max(dot(raw, lw), 0.06), 0.0, 2.0);
+    made = max(made + max(raw - even.rgb, -0.08) * 0.22, 0.0);  // a little of the leaves left
+    float light = clamp((dot(c, lw) + 0.08) / (dot(raw, lw) + 0.08), 0.0, 2.0);
     return made * light;
 }
 
 float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
     bool patches = sourceClamp.w > 0.5;
-    [branch] if (patches) c = leafPatches(uv, du, dv, c);
+    float tone = 1.0;
+    [branch] if (patches) c = leafPatches(uv, du, dv, c, tone);
     float2 lo = sourceRect.xy * scale + 0.5 + float2(jitterX, jitterY);
     float2 hi = sourceRect.zw * scale + 0.5 + float2(jitterX, jitterY);
     float2 q = clamp((pos - (lo + hi) * 0.5) / max((hi - lo) * 0.5, 1.0), -1.0, 1.0);
@@ -711,9 +712,12 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
         float lying = saturate(open * 1.4) * lumps * saturate(0.75 - q.y * 0.45) * (capSteps / 32.0);
         if (patches) {  // 3.0.29-beta.11: whole caps, not a speck a leaf
             float cap = leafNoise(onLeaf * 4.5 + seed * 1.3 + 2.7) * 0.7 + leafNoise(onLeaf * 10.0 + seed) * 0.3;
-            lying = smoothstep(0.42, 0.52, cap + 0.10 - q.y * 0.28) * min(capSteps / 16.0, 1.0);
+            lying = smoothstep(0.50, 0.57, cap + 0.04 - q.y * 0.32) * min(capSteps / 16.0, 1.0);
         }
         float3 snowLit = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), saturate(luma * 2.4));
+        // 3.0.29-beta.12: the snow in the leaves' own three tones, its shade a clear blue
+        if (patches)
+            snowLit = lerp(float3(0.60, 0.68, 0.84), float3(0.93, 0.945, 0.958), smoothstep(0.7, 1.05, tone));
         c = lerp(c, snowLit, lying * 0.9);
     }
     if (uiPixels.z > 0.0) {
@@ -2738,7 +2742,9 @@ float4 anime_ps(PresentOut i) : SV_Target {
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
         rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
     }
-    ink *= 1.0 - 0.75 * holeY * crowd * kind.x;  // 3.0.29-beta.11: hardly a line inside a crown (anime_leaves)
+    // 3.0.29-beta.11 (anime_leaves): hardly a line inside a crown; .12: nor round its small gaps, and under the snow
+    float snowy = smoothstep(0.20, 0.10, kind.y) * smoothstep(0.4, 0.55, lab.x);
+    ink *= 1.0 - 0.9 * holeY * twinY * saturate(crowd * 2.0) * max(smoothstep(0.1, 0.5, kind.x), snowy);
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
