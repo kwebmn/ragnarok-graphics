@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.27 — what's new · 2026-12-30
+
+- Direct3D 11: in the 3D view the world goes on past the map's edge - the next maps with their houses and trees, the land and the sea to the horizon, as with Direct3D 12. Until now the map ended in a dark strip.
+- The game reads the next maps only when it has enough memory free; with less it draws the land and the sea alone. The log says which.
+- The switches are the same ones: «3D view» in Alt+O, «Neighbouring maps up close» and the rows under it now work with Direct3D 11 as well.
+
 # uaRO Graphics 3.0.29-beta.26 — what's new · 2026-12-30
 
 - Anime world on Direct3D 11 and on weak cards: roofs, bark and bricks have the drawing's thin lines again.
