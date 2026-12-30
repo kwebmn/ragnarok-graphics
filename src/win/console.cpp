@@ -750,7 +750,8 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 // 2.6.8: an effect on under a group that is off draws nothing (effect_groups::effective) - grey, with
                 // its group named off, not green as if it worked
                 const effect_groups::Member* member = effect_groups::memberOf(r.key);
-                const bool muted = on && member && !config.effects.groups[member->group];
+                const bool muted = on && member && member->level != effect_groups::kStyle &&
+                                   !config.effects.groups[member->group];
                 const bool lit = on && !muted;
                 text(x, y, on ? L"\x2022" : L"\x00B7", lit ? RGB(143, 194, 122) : RGB(150, 150, 150));
                 std::wstring label = wide(tr(lang_, s->label));

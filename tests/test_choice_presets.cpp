@@ -44,11 +44,12 @@ TEST(choice_presets_style_stands_over_any_picture) {
         }
     }
     CHECK(!effect_groups::effective(parseConfig("[effects]\npreset = strong\n").effects, 3).anime);
-    // the group's box and the light modes still turn it off
+    // the light modes still turn it off; the group's box does not (3.0.29-beta.20)
     EffectSettings e = parseConfig("[effects]\npreset = strong\nanime = 1\n").effects;
     CHECK(!effect_groups::atMost(e, 2).anime);
     for (bool& g : e.groups) g = false;
-    CHECK(!effect_groups::effective(e, 3).anime);
+    CHECK(effect_groups::effective(e, 3).anime);
+    CHECK(!effect_groups::effective(e, 3).bloom);
     // switched in Alt+O under a set: one line, the set stays; an effect's own switch still makes the set the player's
     const Config strong = parseConfig("[effects]\npreset = strong\n");
     std::vector<IniEdit> edits;
