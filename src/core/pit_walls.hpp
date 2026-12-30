@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "core/gnd.hpp"
 #include "core/terrain.hpp"
@@ -29,7 +30,10 @@ constexpr float kLeastDepth = 8.0f;
 // depth - a room floating in the void, its sides open for the camera from above
 bool wallsFor(const std::string& map);
 // The walls' mesh in chunks of terrain::kChunk cells; empty where the map has no such pits
-terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, float height);
+// fromAbove (roomblocks::Done's; may be empty): a dressed block's top is no floor (3.0.29-beta.19: walls stood on the
+// blocks beside prt_in's and prt_church's rooms, black, up to the ceiling)
+terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, float height,
+                    const std::vector<int>& fromAbove = {});
 // Their tops `height` over their floor (the room's ceiling: the models' walls' height, told after the ground is read)
 void raise(terrain::Mesh& m, float height);
 

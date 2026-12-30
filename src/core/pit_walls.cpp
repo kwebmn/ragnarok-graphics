@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/outskirts.hpp"
+#include "core/room_blocks.hpp"
 
 namespace uagfx::pitwalls {
 namespace {
@@ -25,6 +26,11 @@ bool fillerOf(const gnd::Ground& g, int texture) {
 bool pit(const gnd::Ground& g, const gnd::Cell& c) {
     if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return true;
     return fillerOf(g, g.surfaces[size_t(c.top)].texture);
+}
+
+// a face core/room_blocks gave the room's picture: the ground's textures past the maps' own
+bool dressed(const std::vector<int>& fromAbove, int texture) {
+    return texture >= 0 && size_t(texture) < fromAbove.size() && fromAbove[size_t(texture)] != roomblocks::kAsItIs;
 }
 
 const gnd::Surface* surfaceAt(const gnd::Ground& g, int index) {
@@ -56,14 +62,17 @@ constexpr Side kSides[4] = {
 
 bool wallsFor(const std::string& map) { return !map.empty() && !outdoors(map); }
 
-terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, float height) {
+terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const terrain::Sun& sun, float height,
+                    const std::vector<int>& fromAbove) {
     terrain::Mesh m;
     if (g.width <= 0 || g.height <= 0 || g.cells.size() < size_t(g.width) * size_t(g.height)) return m;
     // the map's commonest side picture (not the filler's)
     std::map<int, size_t> sides;
     for (const gnd::Cell& c : g.cells)
         for (const int s : {c.front, c.right})
-            if (const gnd::Surface* sf = surfaceAt(g, s); sf && !fillerOf(g, sf->texture)) ++sides[sf->texture];
+            if (const gnd::Surface* sf = surfaceAt(g, s);
+                sf && !fillerOf(g, sf->texture) && !dressed(fromAbove, sf->texture))
+                ++sides[sf->texture];
     int commonest = -1;
     size_t most = 0;
     for (const auto& [texture, count] : sides)
@@ -88,6 +97,7 @@ terrain::Mesh build(const gnd::Ground& g, const terrain::Atlas& atlas, const ter
                     const gnd::Cell& c = cellAt(x, y);
                     if (pit(g, c)) continue;  // a floor's edges alone
                     const gnd::Surface* top = surfaceAt(g, c.top);
+                    if (top && dressed(fromAbove, top->texture)) continue;  // a block's top (room_blocks)
                     for (const Side& sd : kSides) {
                         const int nx = x + sd.dx, ny = y + sd.dy;
                         if (nx < 0 || ny < 0 || nx >= g.width || ny >= g.height) continue;

@@ -141,3 +141,17 @@ TEST(pit_walls_close_a_room_floating_in_the_void) {
     cellAt(g, 1, 0).right = surfaceOf(g, kStone);  // a side between them: the makers' step, no wall
     CHECK_EQ(quadsOf(pitwalls::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, 40.0f)), size_t(0));
 }
+
+// 3.0.29-beta.19: a block beside a room given the room's picture (core/room_blocks: a copy of the texture, by
+// fromAbove) is no floor - a black wall stood on it up to the ceiling, prt_in's
+TEST(pit_walls_none_on_a_dressed_block) {
+    gnd::Ground g = maze();
+    const size_t before = quadsOf(pitwalls::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, 30.0f));
+    g.textures.push_back("wall.bmp");
+    for (int x = 0; x < 6; ++x) cellAt(g, x, 0).top = surfaceOf(g, 3);
+    const auto count = [&](const std::vector<int>& fromAbove) {
+        return quadsOf(pitwalls::build(g, terrain::lightmapAtlas(g), terrain::Sun{}, 30.0f, fromAbove));
+    };
+    CHECK_EQ(count({}), before);
+    CHECK(count({-1, -1, -1, 0}) < before && count({-1, -1, -1, 0}) > size_t(0));  // the other walkway keeps its
+}
