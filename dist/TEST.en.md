@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.28 — what's new · 2026-12-31
+
+- 3D view: islands and other maps with no neighbours (Jawaii) have the sea and the land past their edge too - with Direct3D 11, and with Direct3D 12 when «Our own ground» is off.
+- Direct3D 11: the sea no longer disappears when the reflections of the world in the water are off.
+- Direct3D 11: turning to the 3D view under the open sky no longer reads the whole map again.
+- Water: no black dashes on the crests of the waves. Sky: no grain by the sides of the picture where the sun's rays end.
+
 # uaRO Graphics 3.0.29-beta.27 — what's new · 2026-12-30
 
 - Direct3D 11: in the 3D view the world goes on past the map's edge - the next maps with their houses and trees, the land and the sea to the horizon, as with Direct3D 12. Until now the map ended in a dark strip.
