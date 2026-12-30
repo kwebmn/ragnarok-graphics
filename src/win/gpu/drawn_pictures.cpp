@@ -169,19 +169,20 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
     const drawnpic::HandPlan hand =
         drawnpic::handPlanFor(int(sd.Width), int(sd.Height), large ? 1024 : small_ ? 256 : 512, hdPictures);
     const drawnpic::Plan& plan = hand.plan;
-    if (!drawnCount.room(plan.texels, large ? kHandShare : kHandShareSmall)) return false;
+    if (!drawnCount.room(hand.cost, large ? kHandShare : kHandShareSmall)) return false;
     if (!drawnReady()) return false;
-    drawnCount.take(plan);
+    drawnCount.take(plan, hand.cost);
     crumb("hand-drawn pictures");
     dropDrawn(t);
     // work[0], [1], [2] of the parts' size, [3] the picture at the game's own size; made[0] the colours, [1] the lines
+    // 3.0.29-beta.26: [1], [2] of the lines' full size - on a weak card twice its parts', [4] then in [1]'s place after
     struct Made {
         ID3D12Resource* res = nullptr;
         Place place;
         UINT srv = kNoSrv;
         D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_RENDER_TARGET;
     };
-    Made work[4], made[2];
+    Made work[5], made[2];
     const auto make = [&](Made& m, int w, int h, int levels) {
         m.res = pictureTexture(kRowReliefs, texture2D(w, h, levels, DXGI_FORMAT_R8G8B8A8_UNORM,
                                                       D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET, 1),
@@ -197,7 +198,10 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
     };
     bool whole = true;
     for (int k = 0; k < 2; ++k) whole = whole && make(made[k], plan.width, plan.height, plan.levels);
-    for (int k = 0; k < 3; ++k) whole = whole && make(work[k], plan.width, plan.height, 1);
+    whole = whole && make(work[0], plan.width, plan.height, 1);
+    for (int k = 1; k < 3; ++k) whole = whole && make(work[k], hand.fullWidth, hand.fullHeight, 1);
+    if (hand.halved) whole = whole && make(work[4], plan.width, plan.height, 1);
+    Made& fill = work[hand.halved ? 4 : 1];
     if (hand.shrunk) whole = whole && make(work[3], hand.baseWidth, hand.baseHeight, 1);
     const UINT levelSrv = whole ? allocSrv() : kNoSrv;
     whole = whole && levelSrv != kNoSrv;
@@ -216,6 +220,7 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
         c.sourceRect[2] = c.sourceRect[3] = 1.0f;
         c.uiPixels[0] = 1.0f / float(hand.baseWidth);
         c.uiPixels[1] = 1.0f / float(hand.baseHeight);
+        c.uiPixels[2] = hand.halved ? 1.0f : 0.0f;
         c.uiPixels[3] = ownLevel;
         c.sharpen = ground ? 1.0f : t.leafy ? 2.0f : 0.0f;  // 2 a large leaf (3.0.29-beta.23)
         c.footprint = what;
@@ -268,10 +273,10 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
         step(4.0f, work[2], work[1].srv, work[0].srv);  // gathered along it
         step(5.0f, work[1], work[2].srv, work[0].srv);  // their middles
         part(6.0f, made[1], work[1].srv, work[1].srv);  // how far from one
-        step(7.0f, work[1], from, work[2].srv);         // the colours without them
-        step(8.0f, work[0], work[1].srv, work[1].srv);
-        step(8.0f, work[1], work[0].srv, work[0].srv);
-        part(9.0f, made[0], work[1].srv, from);         // graded, the game's own strokes put back
+        step(7.0f, fill, from, work[2].srv);            // the colours without them
+        step(8.0f, work[0], fill.srv, fill.srv);
+        step(8.0f, fill, work[0].srv, work[0].srv);
+        part(9.0f, made[0], fill.srv, from);            // graded, the game's own strokes put back
     }
     for (Made& m : work) let(m);
     if (levelSrv != kNoSrv) freeSrv.push_back(levelSrv);

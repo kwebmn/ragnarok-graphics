@@ -1082,7 +1082,8 @@ float handPen(float d, float per, float wide, float2 at, float gap) {
 float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, float soft, float2 place) {
     float tw, th;
     tex0.GetDimensions(tw, th);
-    float2 size = float2(tw, th), gx = du * size, gy = dv * size;
+    // .26: a weak card's parts are half the size their distances are told in (handFar's .a): counted as the others'
+    float2 size = float2(tw, th) / max(sceneColor.Load(int3(0, 0, 0)).a, 0.25), gx = du * size, gy = dv * size;
     // the ground by its place in the world: a picture lies in pieces there, a cell another one than the next
     float2 at = ground > 0.5 ? place : uv * size * 0.1;
     float per = max(sqrt(abs(gx.x * gy.y - gx.y * gy.x)), 0.35 * max(length(gx), length(gy)));
@@ -6760,9 +6761,10 @@ float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highes
 }
 float4 handFar(float2 uv) {  // tex0 the middles; how far (8 pixels to 1): small lines, main ones, light ones
     float3 d = float3(64.0, 64.0, 64.0);
+    float mid = uiPixels.z * 0.5;  // .26: a part of half the size - its pixel's middle lies between four of these
     [loop] for (int y = -8; y <= 8; ++y) {
         [loop] for (int x = -8; x <= 8; ++x) {
-            float2 o = float2(float(x), float(y));
+            float2 o = float2(float(x), float(y)) + mid;
             float4 s = tex0.SampleLevel(samp1, uv + o * uiPixels.xy * 0.5, 0.0);
             float2 p = o + s.gb * 2.0 - 1.0;
             float l = dot(p, p);
@@ -6771,7 +6773,7 @@ float4 handFar(float2 uv) {  // tex0 the middles; how far (8 pixels to 1): small
             if (s.a > 0.5) d.z = min(d.z, dot(o, o));
         }
     }
-    return float4(sqrt(d) / 8.0, 1.0);
+    return float4(sqrt(d) / 8.0, 1.0 - mid);
 }
 float4 handFill(float2 uv) {  // tex0 the picture, tex1 followed (its a: a line's groove): the evenest of eight sides
     float4 own = tex0.SampleLevel(samp1, uv, 0.0);
