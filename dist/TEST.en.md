@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.9 — what's new · 2026-12-30
+
+- "Anime world": wood and roof tiles are warm terracotta instead of pinkish; the greens of grass and trees are calmer.
+
 # uaRO Graphics 3.0.29-beta.8 — what's new · 2026-12-30
 
 - "Anime world": the video card now draws the pictures of houses, ground and trees anew as you enter a map: clean warm colours, crisp borders, no dirt or grain. No game or texture file is changed.
