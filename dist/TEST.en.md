@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.26 — what's new · 2026-12-30
+
+- Anime world on Direct3D 11 and on weak cards: roofs, bark and bricks have the drawing's thin lines again.
+
 # uaRO Graphics 3.0.29-beta.25 — what's new · 2026-12-30
 
 - Anime world: the letters on painted signs can be read (Jawaii).
