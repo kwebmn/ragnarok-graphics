@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.15 — what's new · 2026-12-30
+
+- Anime world: trees, firs and bushes are drawn in tufts of leaves in clean tones - they no longer look like a photograph. The switch is «Drawn trees and grass».
+- Anime world: the cliffs of the fields are drawn as rock with facets, cracks and light edges. They come with «Ground laid anew».
+- Anime world: thatched roofs, planks, doors and bark keep their straw and grain as strokes of a brush; the steps of Geffen's stairs are calm, without scraps of lines.
+- Item descriptions: 321 items were read through. The English table no longer lacks lines, and weight, defense, attack and required level are now those of our server.
+- Anime world: tufts of grass stand in groups and grow softly out of it, no longer an even row of dots.
+
 # uaRO Graphics 3.0.29-beta.14 — what's new · 2026-12-30
 
 - Anime world: grass, earth and sand are drawn anew - grass in three tones with blades and tufts, sand in long strokes with a pebble here and there; the pattern does not repeat and the squares of the ground no longer show. The switch «Ground laid anew» holds it together with the paving.
