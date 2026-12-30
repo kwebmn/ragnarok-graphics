@@ -3538,6 +3538,8 @@ void Renderer::Impl::retireDying() {
             s.garbage.push_back(it->second.mat);
             freeSrv.push_back(it->second.matSrv);
         }
+        for (ID3D12Resource* part : {it->second.drawn, it->second.lines})  // 3.0.29-beta.14: counted out too
+            if (part) drawnCount.gone(uint64_t(part->GetDesc().Width) * part->GetDesc().Height * 16 / 3);
         if (it->second.drawn) {  // 3.0.29-beta.8
             s.garbage.push_back(it->second.drawn);
             freeSrv.push_back(it->second.drawnSrv);

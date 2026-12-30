@@ -1010,14 +1010,20 @@ float handPen(float d, float per, float wide, float2 at, float gap) {
     return (1.0 - smoothstep(w - 0.5, w + 0.5, d * 8.0 / max(per, 1e-3))) *
            smoothstep(gap - 0.06, gap + 0.06, m * 0.6 + n * 0.4);
 }
-float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground) {
+float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, float2 place) {
     float tw, th;
     tex0.GetDimensions(tw, th);
-    float2 size = float2(tw, th), gx = du * size, gy = dv * size, at = uv * size * 0.1;
+    float2 size = float2(tw, th), gx = du * size, gy = dv * size;
+    // the ground by its place in the world: a picture lies in pieces there, a cell another one than the next
+    float2 at = ground > 0.5 ? place : uv * size * 0.1;
     float per = max(sqrt(abs(gx.x * gy.y - gx.y * gy.x)), 0.35 * max(length(gx), length(gy)));
     float big = max(targetSize.y / 900.0, 0.8);
     float away = per * big;  // as the trial pictures' 900 lines
     float2 bend = handBend(at * 0.10, 0.35) * 2.5, slip = handBend(at * 0.055 + 90.0, 0.2) * 4.5;
+    if (ground > 0.5) {
+        bend *= 0.0;  // the pieces' edges would show
+        slip *= 0.0;
+    }
     float4 c4 = tex0.SampleGrad(samp0, uv + slip / size, du, dv);
     float3 c = c4.a > 0.5 ? c4.rgb : raw;
     float3 k = sceneColor.SampleGrad(samp0, uv + bend / size, du, dv).rgb;
@@ -1027,6 +1033,11 @@ float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground) {
     float fine = smoothstep(3.6, 1.5, away);
     float small_ = handPen(k.r, per, 1.0 * thin, at + 50.0, lerp(0.66, 0.38, some)) * 0.66 * fine;
     float ink = max(mains, small_) * (1.0 - 0.45 * ground);
+    if (ground > 0.5) {  // grass: its blades are no lines of a drawing (rows of the same strokes on a field)
+        float3 low = tex0.SampleLevel(samp0, uv, max(log2(max(tw, th)) - 4.0, 0.0)).rgb;
+        ink *= smoothstep(0.050, 0.020, low.g - max(low.r, low.b)) *
+               smoothstep(0.30, 0.12, low.g - low.b + 0.5 * (low.g - low.r));
+    }
     float shine = handPen(k.b, per, 1.3 * big, at + 90.0, 0.42) * fine * (1.0 - ground);
     // the paint: wide stains of a brush, darker where one dried
     float stain = handFbm(at * 0.035 + 4.0), fibre = handFbm(at * float2(0.16, 0.05) + 20.0);
@@ -1061,11 +1072,11 @@ float4 handPaving(float2 uv, float2 w, float px) {
     tex0.GetDimensions(tw, th);
     float level = max(log2(max(tw, th)) - 3.0, 0.0);
     float3 low = tex0.SampleLevel(samp0, uv, level).rgb;
-    float2 k = sceneColor.SampleLevel(samp0, uv, level).rg;
+    float2 k = sceneColor.SampleLevel(samp0, uv, level + 2.0).rg;  // the whole picture's, not a stone's
     float lum = dot(low, float3(0.3, 0.59, 0.11));
     float hue = max(low.r, max(low.g, low.b)) - min(low.r, min(low.g, low.b));
-    float laid = smoothstep(0.17, 0.13, hue) * smoothstep(0.54, 0.62, lum) * smoothstep(0.78, 0.70, min(k.r, k.g)) *
-                 smoothstep(0.02, -0.01, low.g - max(low.r, low.b));
+    float laid = smoothstep(0.20, 0.165, hue) * smoothstep(0.54, 0.62, lum) * smoothstep(0.78, 0.70, min(k.r, k.g)) *
+                 smoothstep(0.045, 0.030, low.g - max(low.r, low.b));
     [branch] if (laid < 0.01) return float4(low, 0.0);
     float2 q = w + (float2(handFbm(w * 0.05), handFbm(w * 0.05 + 20.0)) - 0.5) * 7.0;
     float pale = smoothstep(-0.05, 0.05, lum - 0.765 + (handFbm(w * 0.11) - 0.5) * 0.05);
@@ -1179,13 +1190,14 @@ float4 shade(PsIn i) {
         float3 across = cross(dp1, dp2);
         float up = across.x * r1 + across.y * r4 + across.z * r7;
         float floor_ = ((stage1.y >> 30) & 1) != 0 ? 1.0 : 0.0;
-        t0.rgb = handDrawn(uv0, du, dv, t0.rgb, floor_);
-        if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across)) {
-            float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
-                       float3(r9, r10, r11);
-            float4 laid = handPaving(uv0, w.xz, sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8));
-            t0.rgb = lerp(t0.rgb, laid.rgb, laid.a);
-        }
+        float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
+                   float3(r9, r10, r11);
+        float4 laid = float4(0.0, 0.0, 0.0, 0.0);
+        [branch] if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across))
+            laid = handPaving(uv0, w.xz, sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8));
+        [branch] if (laid.a < 0.996)  // the paving over all of it: the picture's own is not drawn
+            laid.rgb = lerp(handDrawn(uv0, du, dv, t0.rgb, floor_, (w.xz + w.y * 0.7) * 0.64), laid.rgb, laid.a);
+        t0.rgb = laid.rgb;
     }
 #else
     float4 t0 = ((stage0.y >> 29) & 1) != 0 ? tex0.SampleGrad(samp0, sharpTexel(uv0, du, dv), du, dv)

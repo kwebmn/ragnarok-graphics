@@ -9,7 +9,7 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.29-beta.13 (shaders.cpp handAt, handDrawn, handPaving; the water, the crowns since .10)
-        {"anime_world_29b13", "3.0.29-beta.13", "effects.anime",
+        {"anime_world_29b13", "3.0.29-beta.14", "effects.anime",
          {"The anime world drawn by hand", "Аніме-світ, намальований від руки", "Аниме-мир, нарисованный от руки"},
          {"Turn it on and walk a town and a field, from above and in the 3D view: houses with a pen's lines, light "
           "paving that never repeats, clean crowns, turquoise water. A problem - lines flicker or crawl as you walk, a "
