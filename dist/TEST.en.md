@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.25 — what's new · 2026-12-30
+
+- Anime world: the letters on painted signs can be read (Jawaii).
+- Anime world: the great palm by Comodo's stage is yellow-green again.
+
 # uaRO Graphics 3.0.29-beta.24 — what's new · 2026-12-30
 
 - Anime world: Morroc's paving is laid in even bricks, without torn dashes.
