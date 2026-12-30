@@ -47,7 +47,7 @@ const EffectLayout kEffects[] = {
      {"effects.water_waves", "effects.water_reflections", "effects.water_clarity"},
      {},
      0},
-    {"effects.anime", {}, {"effects.anime_lines"}, {}, 0},  // 3.0.29-beta.4
+    {"effects.anime", {}, {"effects.anime_drawn", "effects.anime_lines"}, {}, 0},  // 3.0.29-beta.4, .8
     {"effects.grade",
      {},
      {"effects.grade_saturation", "effects.grade_contrast", "effects.grade_brightness", "effects.grade_warmth",

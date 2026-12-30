@@ -573,6 +573,17 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         if (it != textures.end() && !it->second.leafy && ensureMaterial(it->first, it->second, aiDrawn[0]))
             matTex = &it->second;
     }
+    // 3.0.29-beta.8: the anime world - the ground's, a model's, a tree's picture as drawn anew by the card
+    Texture* drawnTex = nullptr;
+    if (drawnWanted() && !(modelProbe.flags & 1) && !s.ui && !water && !smoke && !lava && !ray && !soft && !quad &&
+        !adds && !d.twin && !artDrawn && (s.zWrite || seamPass || softLand) && d.texture[0] && d.texture[0] != white) {
+        const auto it = textures.find(d.texture[0]);
+        if (it != textures.end() && it->second.spriteCells.empty() &&
+            ensureDrawn(it->first, it->second, aiDrawn[0], d.fvf == d3d7::FVF_TL2)) {
+            drawnTex = &it->second;
+            sampled[0].mipFilter = d3d7::TFP_LINEAR;
+        }
+    }
     // 1.15: smooth hills - a draw of the ground (its own or a seam's strip) reads the corners' normals (t3).
     // 3.0.4-beta.26: not the own ground's - its light is baked into its colours (drawOwnGround)
     bool hilly = hillsWanted() && !s.ui && d.fvf == d3d7::FVF_TL2 && !water && !d.twin && (s.zWrite || seamPass) &&
@@ -586,8 +597,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         for (StageSetup& st : sampled)
             if (st.mipFilter == d3d7::TFP_LINEAR) st.mipFilter = d3d7::TFP_POINT;
     int flat = 0;
-    if ((lightFlags & light::kFlatWorld) && !s.ui && !d.twin && d.texture[0] && d.texture[0] != white && !aiDrawn[0] &&
-        !artDrawn) {
+    if ((lightFlags & light::kFlatWorld) && !drawnTex && !s.ui && !d.twin && d.texture[0] && d.texture[0] != white &&
+        !aiDrawn[0] && !artDrawn) {
         ai::DrawFacts world;
         world.uvSets = d.fvf == d3d7::FVF_TL2 ? 2 : 1;
         world.additive = s.blend && s.dstBlend == d3d7::BLEND_ONE;
@@ -642,7 +653,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         } else if (ai && s.ui && !twin && i == 0 && id && id != white && aiInterfaceAt(scale)) {
             ai->noteUiUse(id);
         }
-        if (aiDrawn[i]) {
+        if (i == 0 && drawnTex) {
+            srv[i] = drawnTex->drawnSrv;
+        } else if (aiDrawn[i]) {
             transition(t[i]->ai, t[i]->aiState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
             srv[i] = t[i]->aiSrv;
         } else if (i == 0 && artDrawn) {  // 3.0.20-beta.68: the painted picture's copy

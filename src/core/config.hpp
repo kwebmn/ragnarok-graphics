@@ -457,6 +457,9 @@ struct EffectSettings {
     // monsters, the effects and the interface as they are. By hand only: in no set of the effects.
     bool anime = false;
     int animeLines = 60;        // %, 0-100: how dark the outlines are
+    // 3.0.29-beta.8 (the owner: drawn by the card, no picture's file remade): the pictures of the ground, the houses
+    // and the trees drawn anew too (gpu/drawn_pictures.cpp); part of anime
+    bool animeDrawn = true;
     int gradeSaturation = 100;  // %, 0-200
     int gradeContrast = 100;    // %, 50-150
     int gradeBrightness = 100;  // %, 50-150

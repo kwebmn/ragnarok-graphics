@@ -5857,6 +5857,124 @@ float4 material_ps(PresentOut i) : SV_Target {
     return float4(n.xy * 0.5 + 0.5, saturate(0.5 + h / weights * 1.6 * sourceClamp.z), gloss);
 }
 
+// 3.0.29-beta.8 (the owner 30.12: drawn by the card, no file remade, a modern look): a picture of the world's ground,
+// houses and trees drawn anew once (drawn_pictures.cpp), as a modern anime game's - clean fills with crisp borders (a
+// Kuwahara filter of eight sectors), a thin line where the picture has a dark one, its strongest strokes kept, cleaned
+// warm colours. kind: 0 a model's, 1 the ground's, 2 leaves.
+float3 drawnLab(float3 c) {
+    c = max(c, 0.0);
+    c = lerp(pow((c + 0.055) / 1.055, float3(2.4, 2.4, 2.4)), c / 12.92, step(c, float3(0.04045, 0.04045, 0.04045)));
+    float3 q = float3(dot(c, float3(0.4339, 0.3762, 0.1899)), dot(c, float3(0.2126, 0.7152, 0.0722)),
+                      dot(c, float3(0.0178, 0.1095, 0.8730)));
+    q = lerp(7.787 * q + 16.0 / 116.0, pow(max(q, 1e-6), float3(0.33333, 0.33333, 0.33333)),
+             step(float3(0.008856, 0.008856, 0.008856), q));
+    return float3(116.0 * q.y - 16.0, 500.0 * (q.x - q.y), 200.0 * (q.y - q.z));
+}
+float3 drawnRgb(float3 lab) {
+    float y = (lab.x + 16.0) / 116.0;
+    float3 q = float3(y + lab.y / 500.0, y, y - lab.z / 200.0);
+    q = lerp((q - 16.0 / 116.0) / 7.787, q * q * q, step(float3(0.206893, 0.206893, 0.206893), q));
+    float3 c = float3(dot(q, float3(3.0799, -1.5372, -0.5428)), dot(q, float3(-0.9213, 1.8760, 0.0453)),
+                      dot(q, float3(0.0529, -0.2040, 1.1511)));
+    c = max(c, 0.0);
+    return saturate(lerp(1.055 * pow(max(c, 1e-6), float3(0.41667, 0.41667, 0.41667)) - 0.055, c * 12.92,
+                         step(c, float3(0.0031308, 0.0031308, 0.0031308))));
+}
+float drawnLight(float3 c) { return dot(c, float3(0.30, 0.59, 0.11)); }
+float4 drawnAt(float2 uv, float2 texel, float level, float ownLevel, float kind) {
+    float4 own = tex0.SampleLevel(samp1, uv, ownLevel);
+    float3 mean[8];
+    float3 square[8];
+    float weight[8];
+    float3 near4 = float3(0.0, 0.0, 0.0);
+    float near4Sum = 0.0;
+    [unroll] for (int k = 0; k < 8; ++k) {
+        mean[k] = float3(0.0, 0.0, 0.0);
+        square[k] = float3(0.0, 0.0, 0.0);
+        weight[k] = 1e-5;
+    }
+    [loop] for (int y = -5; y <= 5; ++y) {
+        [loop] for (int x = -5; x <= 5; ++x) {
+            float2 v = float2(float(x), float(y)) / 5.0;
+            float far2 = dot(v, v);
+            if (far2 <= 1.05) {
+                float4 c = tex0.SampleLevel(samp1, uv + float2(float(x), float(y)) * texel, level);
+                float w[8];
+                float2 a = 0.34 - 3.0 * v * v;
+                w[0] = max(0.0, v.y + a.x);
+                w[2] = max(0.0, -v.x + a.y);
+                w[4] = max(0.0, -v.y + a.x);
+                w[6] = max(0.0, v.x + a.y);
+                float2 d = 0.70711 * float2(v.x - v.y, v.x + v.y);
+                a = 0.34 - 3.0 * d * d;
+                w[1] = max(0.0, d.y + a.x);
+                w[3] = max(0.0, -d.x + a.y);
+                w[5] = max(0.0, -d.y + a.x);
+                w[7] = max(0.0, d.x + a.y);
+                float g = exp(-2.2 * far2) * (c.a > 0.5 ? 1.0 : 0.02);
+                [unroll] for (int n = 0; n < 8; ++n) {
+                    float s = w[n] * w[n] * g;
+                    mean[n] += c.rgb * s;
+                    square[n] += c.rgb * c.rgb * s;
+                    weight[n] += s;
+                }
+                float m = exp(-9.0 * far2) * (c.a > 0.5 ? 1.0 : 0.02);
+                near4 += c.rgb * m;
+                near4Sum += m;
+            }
+        }
+    }
+    near4 /= max(near4Sum, 1e-5);
+    float3 fill = float3(0.0, 0.0, 0.0);
+    float sum = 0.0;
+    float light[8];
+    [unroll] for (int p = 0; p < 8; ++p) {
+        float3 m = mean[p] / weight[p];
+        float3 s = abs(square[p] / weight[p] - m * m);
+        light[p] = drawnLight(m);
+        float q = 1.0 / (1.0 + pow(900.0 * (s.r + s.g + s.b), 3.0));
+        fill += m * q;
+        sum += q;
+    }
+    fill /= max(sum, 1e-5);
+    // the line: darker than both sides across it
+    float here = drawnLight(own.rgb) * 0.6 + drawnLight(near4) * 0.4;
+    float ridge = 0.0;
+    [unroll] for (int e = 0; e < 4; ++e) ridge = max(ridge, min(light[e], light[e + 4]) - here);
+    float ink = smoothstep(0.06, 0.16, ridge);
+    float3 lab = drawnLab(fill);
+    float stroke = (drawnLight(own.rgb) - drawnLight(near4)) * 100.0;
+    float leaf = kind > 1.5 ? 1.0 : 0.0, ground = kind > 0.5 && kind < 1.5 ? 1.0 : 0.0, house = 1.0 - leaf - ground;
+    lab.x += stroke * smoothstep(1.5, 6.0, abs(stroke)) * (0.55 + 0.25 * leaf);
+    float up = (here - light[4]) * 100.0;  // lighter than what is over it: an upper edge, the sun on it
+    lab.x += clamp(up, 0.0, 14.0) * 0.45 * house * smoothstep(12.0, 40.0, lab.x);
+    float chroma = length(lab.yz);
+    float hue = atan2(lab.z, lab.y);
+    // lighter, the darkest kept; the greys of old plaster cream, the browns chestnut, the tiles red
+    lab.x = 100.0 * pow(saturate(lab.x / 100.0), lerp(0.84, 0.70, house));
+    float warm = smoothstep(3.0, 13.0, chroma) * smoothstep(0.2, 0.4, hue) * smoothstep(1.85, 1.65, hue);
+    float red = smoothstep(1.35, 0.95, hue) * warm;
+    float green = smoothstep(6.0, 16.0, chroma) * smoothstep(1.6, 1.85, hue) * smoothstep(3.0, 2.7, hue);
+    float wood = smoothstep(50.0, 36.0, lab.x) * smoothstep(12.0, 20.0, lab.x) * smoothstep(16.0, 7.0, chroma) * house;
+    float plaster = smoothstep(52.0, 68.0, lab.x) * smoothstep(26.0, 14.0, chroma) * house;
+    lab.yz *= 1.0 + (0.55 * house + 0.12 * ground + 0.30 * leaf) * warm + 0.45 * red * house + 0.35 * green;
+    lab.yz += float2(5.0, 1.5) * red * house + float2(5.5, 9.0) * wood + float2(0.8, 5.0) * plaster;
+    lab.yz += float2(-3.0, 3.0) * green;
+    lab.x += 7.0 * plaster + 4.0 * leaf * smoothstep(20.0, 50.0, lab.x);
+    // the line in the fill's own darker colour, not black
+    float drawnInk = ink * (0.80 * house + 0.38 * ground + 0.25 * leaf);
+    lab = lerp(lab, float3(lab.x * 0.34 + 3.0, lab.y * 0.7 + 3.0, lab.z * 0.55 - 1.0), drawnInk);
+    return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz)), own.a);
+}
+
+// A level of it: footprint 0 the first, from the picture (t0; uiPixels.xy the filter's step, .z its level, .w the
+// finest one's, sharpen the kind); 1 a smaller one, half the level before it (t0), the holes the picture's own (t1)
+float4 drawn_ps(PresentOut i) : SV_Target {
+    if (footprint > 0.5)
+        return float4(tex0.SampleLevel(samp0, i.uv, 0).rgb, tex1.SampleLevel(samp1, i.uv, uiPixels.w).a);
+    return drawnAt(i.uv, uiPixels.xy, uiPixels.z, uiPixels.w, sharpen);
+}
+
 #ifndef UAGFX_SAFE
 // 1.16, the world mirrored under the water (mirror.cpp): the last frame's opaque world (the sun map's casters, x y z
 // u v and the game's colour) turned over the water's level twinX (up is -y) and drawn by the game's camera -

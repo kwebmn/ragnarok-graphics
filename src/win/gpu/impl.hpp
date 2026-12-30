@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/drawn_picture.hpp"
 #include "core/airships.hpp"
 #include "core/sleigh.hpp"
 #include "core/breath.hpp"
@@ -247,6 +248,12 @@ struct Texture {
     D3D12_RESOURCE_STATES matState = D3D12_RESOURCE_STATE_RENDER_TARGET;
     UINT matSrv = 0;
     const void* matFor = nullptr;
+    // 3.0.29-beta.8: its picture drawn anew for the anime world (drawn_pictures.cpp), from the picture drawnFor
+    ID3D12Resource* drawn = nullptr;
+    Place drawnRoom;
+    UINT drawnSrv = 0;
+    const void* drawnFor = nullptr;
+    bool drawnLeaves = false;  // as leaves
 };
 
 // 0.26: a draw of a fire-coloured effect this frame: its middle in the view, how much it lights, its colour.
@@ -1772,6 +1779,7 @@ struct Renderer::Impl {
         holidayDone = false;  // 3.0.25-beta.6
         breathNoted = false;  // 3.0.25-beta.13
         materialsMade = 0;  // 1.8
+        drawnPicturesFrame();  // 3.0.29-beta.8
         // 1.15 smooth hills, 2.2.1 the grass's ground, 1.16 the mirror's casters: the last frame's for this one, built
         // at the present. 2.7.1: a frame's first clear (the game clears all of the picture as it starts a frame,
         // uaRO.exe 0x559750 -> 0x40d8c0) comes here too, with none of them - they are kept, not built of nothing (until
@@ -1889,6 +1897,14 @@ struct Renderer::Impl {
     ID3D12PipelineState* materialPipeline();
     bool ensureMaterial(uint32_t id, Texture& t, bool fromAi);  // false: not ready yet
     void dropMaterial(Texture& t);
+    // 3.0.29-beta.8 ([effects] anime_drawn; drawn_pictures.cpp): the world's pictures drawn anew on the card
+    ID3DBlob* drawnPs = nullptr;
+    ID3D12PipelineState* drawnPso = nullptr;
+    drawnpic::Counter drawnCount;
+    bool drawnWanted() const { return effects.anime && effects.animeDrawn && drawnPs; }
+    void drawnPicturesFrame();
+    bool ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool ground);  // false: not ready yet
+    void dropDrawn(Texture& t);
     bool materialsWanted() const { return effects.materials && effects.materialsStrength > 0 && materialPs; }
     void materialConstants(bool ground, Constants& c) const;  // a draw with its material
     // 1.9: the ground's seams (seams.cpp) - the frame's ground cells in the world, then strips across their edges

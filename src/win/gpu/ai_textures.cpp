@@ -1673,6 +1673,7 @@ void AiTextures::dropAi(uint32_t id) {
     }
     const auto it = m_.textures.find(id);
     if (it == m_.textures.end() || !it->second.ai) return;
+    if (it->second.drawnFor == it->second.ai) m_.dropDrawn(it->second);  // 3.0.29-beta.8
     m_.discard(it->second.ai, it->second.aiRoom);
     it->second.aiRoom = Place{};
     m_.freeSrv.push_back(it->second.aiSrv);

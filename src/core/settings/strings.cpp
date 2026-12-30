@@ -12437,18 +12437,27 @@ constexpr Entry kTexts[] = {
     {Text::FxAnime, "Anime world", "Аніме-світ", "Аниме-мир"},  // 3.0.29-beta.4
     {Text::FxAnimeHint,
      "The light and colours of an anime: sun and shade parted, violet shadows, bright edges of roofs and trees, waves "
-     "of wind over the grass; in the 3D view a deep blue sky with big painted clouds by day. The textures stay sharp; "
-     "characters, monsters, skills and the interface stay as they are. Off by default, in no set of the effects.",
+     "of wind over the grass; in the 3D view a deep blue sky with big painted clouds by day. "
+     "Characters, monsters, skills and the interface stay as they are. Off by default, in no set of the effects.",
      "Світло й кольори аніме: сонце й тінь розділені, тіні бузкові, краї дахів і дерев підсвічені, по траві біжать "
-     "хвилі вітру; у 3D-режимі вдень глибоке синє небо з великими намальованими хмарами. Текстури лишаються чіткими; "
-     "персонажі, монстри, уміння та інтерфейс - як є. Типово вимкнено, до жодного набору ефектів не входить.",
+     "хвилі вітру; у 3D-режимі вдень глибоке синє небо з великими намальованими хмарами. "
+     "Персонажі, монстри, уміння та інтерфейс - як є. Типово вимкнено, до жодного набору ефектів не входить.",
      "Свет и цвета аниме: солнце и тень разделены, тени сиреневые, края крыш и деревьев подсвечены, по траве бегут "
-     "волны ветра; в 3D-режиме днём глубокое синее небо с большими нарисованными облаками. Текстуры остаются чёткими; "
-     "персонажи, монстры, умения и интерфейс - как есть. По умолчанию выключено, ни в один набор эффектов не входит."},
+     "волны ветра; в 3D-режиме днём глубокое синее небо с большими нарисованными облаками. "
+     "Персонажи, монстры, умения и интерфейс - как есть. По умолчанию выключено, ни в один набор эффектов не входит."},
     {Text::FxAnimeLines, "Outlines", "Контури", "Контуры"},
     {Text::FxAnimeLinesHint, "How dark the outlines of houses, trees and rocks are; 0 % none.",
      "Наскільки темні контури будинків, дерев і каменів; 0 % — без них.",
      "Насколько тёмные контуры домов, деревьев и камней; 0 % — без них."},
+    {Text::FxAnimeDrawn, "Houses and ground drawn anew", "Намальовані будинки й земля", "Нарисованные дома и земля"},
+    {Text::FxAnimeDrawnHint,
+     "The video card draws the pictures of houses, ground and trees anew as a map is entered: clean colours, crisp "
+     "borders, no dirt or grain. No file is changed; off brings the usual ones back at once. Takes video memory.",
+     "Відеокарта наново малює картинки будинків, землі й дерев, коли ви заходите на карту: чисті кольори, чіткі межі, "
+     "без бруду й зернистості. Файли не змінюються; вимкніть - і одразу повернуться звичайні. Займає відеопам'ять.",
+     "Видеокарта заново рисует картинки домов, земли и деревьев, когда вы входите на карту: чистые цвета, чёткие "
+     "границы, без грязи и зернистости. Файлы не меняются; выключите - и сразу вернутся обычные. Занимает "
+     "видеопамять."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
