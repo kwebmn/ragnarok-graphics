@@ -448,7 +448,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
       data-event-mouseout="unhover()">
   <img data-attr-src="b"/></div>
  <div class="button own" style="width: 2.285714rem; height: 1.857143rem;" data-for="b, i : own"
-   data-style-left="(12 + i * 38) / 14 + 'rem'"
+   data-style-left="(12 + i * own_step) / 14 + 'rem'"
       data-style-top="(h - 38) / 14 + 'rem'" data-class-lit="b.lit" data-event-click="own(i)"
         data-event-mouseover="hover(5, i)"
       data-event-mouseout="unhover()"><img data-attr-src="b.icon"/></div>
@@ -537,6 +537,7 @@ struct Ui {
     };
     std::vector<OwnV> own;
     std::vector<closedwin::Own> ownKinds;
+    float ownStep = 38;  // 3.0.29-beta.21 (R-2DEG8V: the tenth of our buttons stood past the full block's edge)
     float gameRow = 38;  // the game's row's top from the block's foot (72 over the second row)
     // 3.0.18-beta.128 (item 7): the small views' «…» right of the block, our windows' row beside it when open; the
     // body that much wider (its blocker takes their clicks)
@@ -724,6 +725,7 @@ bool uiMake() {
         m.RegisterArray<std::vector<Ui::OwnV>>();
         m.Bind("own", &u.own);
         m.Bind("game_row", &u.gameRow);
+        m.Bind("own_step", &u.ownStep);
         m.Bind("own_open", &u.ownOpen);
         m.Bind("extra_w", &u.extraW);
         m.BindEventCallback("own_more", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
@@ -907,6 +909,9 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
             u.own = std::move(own);
             u.doc.dirty("own");
             u.doc.dirty("game_row");
+            // all in one row inside the block (372 wide, 12 from its edges, a button 32)
+            u.ownStep = kinds.size() < 2 ? 38.0f : std::min(38.0f, (372.0f - 24 - 32) / float(kinds.size() - 1));
+            u.doc.dirty("own_step");
         }
     }
     // the low HP warning slides in and out by the theme
