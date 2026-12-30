@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.8 — what's new · 2026-12-30
+
+- "Anime world": the video card now draws the pictures of houses, ground and trees anew as you enter a map: clean warm colours, crisp borders, no dirt or grain. No game or texture file is changed.
+- A switch of its own, "Houses and ground drawn anew": Alt+O → "Picture" → "Whole screen" → "Anime world". The mode itself is off by default.
+
 # uaRO Graphics 3.0.29-beta.7 — what's new · 2026-12-30
 
 - **The anime world:** no bright line along the grass of a hill; wood keeps more of its own brown in the shade; dungeons are not violet any more.
