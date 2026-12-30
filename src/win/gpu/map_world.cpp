@@ -3029,7 +3029,8 @@ void MapWorld::loop() {
                         // ceiling's, set once the models tell it (below)
                         // 3.0.22-beta.47 (the owner: «да, для всех»): every map under a roof (pitwalls::wallsFor)
                         if (roomWalls && pitwalls::wallsFor(name)) {
-                            terrain::Mesh raised = pitwalls::build(full, own->atlas, sun, cave_vault::kCeilingFlat);
+                            terrain::Mesh raised = pitwalls::build(full, own->atlas, sun, cave_vault::kCeilingFlat,
+                                                                   own->fromAbove);
                             if (!raised.chunks.empty()) {
                                 own->outskirts = std::move(raised);
                                 own->seaFrame.clear();

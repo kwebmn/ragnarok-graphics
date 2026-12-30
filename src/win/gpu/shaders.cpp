@@ -1320,8 +1320,16 @@ float4 handRock(float2 uv, float3 w, float3 n, float px) {
 #endif
 
 float4 shade(PsIn i) {
-    if (((alphaTest >> 29) & 1) != 0) nearFade(i.pos);
     float2 uv0 = ((stage0.y >> 16) & 7) == 1 ? i.uv1 : i.uv0;
+    if (((alphaTest >> 29) & 1) != 0) {
+#if !defined(UAGFX_SAFE) && !defined(UAGFX_LEAN)
+        // 3.0.29-beta.19 (the survey 30.12, 6): a crown's leaves right by the eye go tuft by tuft, no screen's dots
+        if (((stage1.y >> 27) & 1) != 0) {
+            if ((i.pos.w - 16.0) / 34.0 <= mnoise(uv0 * 14.0) * 0.65 + mnoise(uv0 * 43.0 + 7.0) * 0.35) discard;
+        } else
+#endif
+            nearFade(i.pos);
+    }
     float2 du = ddx(uv0);  // outside any branch; the interface path only uses explicit gradients
     float2 dv = ddy(uv0);
 #if !defined(UAGFX_SAFE) && !defined(UAGFX_LEAN)
@@ -1464,14 +1472,11 @@ float4 shade(PsIn i) {
         c.rgb = leafLight(i.pos.xy, uv0, du, dv, c.rgb, cover);
         // 3.0.29-beta.15: a drawn crown's edge is one shape, its pinholes closed
         if (cover >= 0.0) c.a = saturate((lerp(t0.a, cover, 0.65) - 0.44) * 6.0 + 0.5) * i.diffuse.a;
-        // 3.0.29-beta.18 (the survey 30.12, 6: prt_fild05, a crown by the camera all long smears): a leaf face close by
-        // and seen nearly along itself is a stretched smear of a few texels - it thins out; far off all as before
-        float2 texels;
-        tex0.GetDimensions(texels.x, texels.y);
-        float2 ax = du * texels, ay = dv * texels;
-        float longest = max(max(length(ax), length(ay)), 1e-5), area = abs(ax.x * ay.y - ax.y * ay.x);
-        float closeUp = smoothstep(1.1, 0.5, area / longest);
-        c.a *= lerp(1.0, smoothstep(0.07, 0.22, area / (longest * longest)), closeUp);
+        // 3.0.29-beta.19 (the survey 30.12, 6: prt_fild05, a crown by the camera all long smears; .18's measure was by
+        // the texture's size - none with the HD pack's): a leaf face close by and seen nearly along itself thins out
+        float3 leafFace = cross(dp1, dp2);
+        float facing = abs(dot(leafFace, normalize(P))) / max(length(leafFace), 1e-12);
+        c.a *= lerp(1.0, smoothstep(0.10, 0.32, facing), smoothstep(420.0, 180.0, pz));
     }
     if (((stage0.y >> 28) & 1) != 0) c.rgb = spriteLight(uv0, du, dv, c.rgb);  // 1.17: the characters
     if (material) {
@@ -3194,7 +3199,9 @@ float3 gradeColour(float3 c, float2 pos, float2 size, float saturation, float co
                    float warmth, float vignette) {
     c = pow(max(c, 0.0), 1.0 / brightness);  // brighter middle tones, the white stays white
     float k = contrast;
-    c = k >= 1.0 ? lerp(c, c * c * (3.0 - 2.0 * c), saturate((k - 1.0) * 2.0))  // an S curve: nothing clips
+    // 3.0.29-beta.19 (the survey 30.12, 10: pay_fild08 under its trees): the dark parts darkened by a third of it
+    float dark = lerp(0.35, 1.0, smoothstep(0.05, 0.45, dot(c, float3(0.2126, 0.7152, 0.0722))));
+    c = k >= 1.0 ? lerp(c, c * c * (3.0 - 2.0 * c), saturate((k - 1.0) * 2.0) * dark)  // an S curve: nothing clips
                  : lerp(float3(0.5, 0.5, 0.5), c, k);
     float l = dot(c, float3(0.2126, 0.7152, 0.0722));
     c = lerp(float3(l, l, l), c, saturation);
@@ -4029,7 +4036,7 @@ float foldAt(float2 xz) {
     float2 p = xz * 0.016 + 1.6 * float2(sin(xz.y * 0.011 + 1.3), sin(xz.x * 0.009 + 0.7));
     // 3.0.29-beta.18 (the survey 30.12, 5: thin arcs over a black vault): a rib's crest round, not an edge
     float s1 = sin(p.x * 2.6 + p.y * 1.1), s2 = sin(p.y * 2.1 - p.x * 0.8 + 1.7);
-    float r1 = 1.12 - sqrt(s1 * s1 + 0.06), r2 = 1.12 - sqrt(s2 * s2 + 0.06);
+    float r1 = 1.0 - s1 * s1, r2 = 1.0 - s2 * s2;  // .19: rounder still
     return saturate(r1 * r1 * r1 * 0.7 + r2 * r2 * r2 * 0.45);
 }
 // A stalactite hanging there (units down): 3.0.24-beta.13 in clusters along the folds' crests (cells of 6 units, most
@@ -7108,14 +7115,24 @@ float4 shafts_ps(PresentOut i) : SV_Target {
     if (twinY > 0.0) {
         float2 toSun = sourceRect.xy - float2(wp);
         float2 stride = toSun / max(length(toSun), 1.0) * min(length(toSun), 0.45 * length(uiPixels.xy)) / 24.0;
+        // 3.0.29-beta.19 (the survey 30.12, 7: Yuno, a level line over the sky by the sun's row): each pixel's way
+        // a few degrees its own, and only what lies in the picture counts - past its edge every step read the one
+        // outermost column, a tower's edge there drawn out across the whole sky
+        float turn = (hash12(float2(wp) + 19.0) - 0.5) * 0.14;
+        stride += float2(-stride.y, stride.x) * turn;
         float2 q = float2(wp) + stride * hash12(float2(wp));  // dithered: no bands
-        float rays = 0.0, decay = 1.0;
+        float rays = 0.0, decay = 1.0, within = 0.0, all_ = 0.0;
         [loop] for (int s = 0; s < 24; ++s) {
             q += stride;
-            // 3.0.29-beta.18: two pixels within the picture - past its edge the outermost row told of no sky
-            rays += (sceneDepth.Load(int3(clamp(int2(q), int2(2, 2), last - 2), 0)) >= 0.99999 ? 1.0 : 0.0) * decay;
+            // two pixels within the picture: its outermost row may tell of no sky
+            if (q.x >= 2.0 && q.y >= 2.0 && q.x < float(last.x - 1) && q.y < float(last.y - 1)) {
+                rays += (sceneDepth.Load(int3(int2(q), 0)) >= 0.99999 ? 1.0 : 0.0) * decay;
+                within += decay;
+            }
+            all_ += decay;
             decay *= 0.94;
         }
+        rays *= all_ / max(within, 1.0);
         // 3.0.27-beta.52 (core view3d::raysShare): in the 3D view (holeY over 0) ever less of them before what is far,
         // by the land's horizon as little as before the sky - the sea past its bed's horizon has nothing drawn under it
         // and stood a third as light as the sea before it, a line across the sea
