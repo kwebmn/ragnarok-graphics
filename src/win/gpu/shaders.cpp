@@ -2435,21 +2435,21 @@ float4 ao_apply_ps(PresentOut i) : SV_Target {
 // round the pixel turned to a guided filter's two numbers; those smoothed and the light a place needs to stand in the
 // sun - half of what is usual round it, half of the whole picture's.
 float3 animeLab(float3 c) {
-    c = c <= 0.04045 ? c / 12.92 : pow((max(c, 0.0) + 0.055) / 1.055, 2.4);
+    c = lerp(pow((max(c, 0.0) + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045));
     float3 q = float3(dot(c, float3(0.4124, 0.3576, 0.1805)) / 0.9505, dot(c, float3(0.2126, 0.7152, 0.0722)),
                       dot(c, float3(0.0193, 0.1192, 0.9505)) / 1.089);
-    q = q > 0.008856 ? pow(max(q, 1e-6), 1.0 / 3.0) : 7.787 * q + 16.0 / 116.0;
+    q = lerp(7.787 * q + 16.0 / 116.0, pow(max(q, 1e-6), 1.0 / 3.0), step(0.008856, q));
     return float3(1.16 * q.y - 0.16, 500.0 * (q.x - q.y), 200.0 * (q.y - q.z));  // L 0-1
 }
 float3 animeRgb(float3 lab) {
     float y = (lab.x + 0.16) / 1.16;
     float3 q = float3(y + lab.y / 500.0, y, y - lab.z / 200.0);
-    q = q > 0.206893 ? q * q * q : (q - 16.0 / 116.0) / 7.787;
+    q = lerp((q - 16.0 / 116.0) / 7.787, q * q * q, step(0.206893, q));
     q *= float3(0.9505, 1.0, 1.089);
     float3 c = float3(dot(q, float3(3.2406, -1.5372, -0.4986)), dot(q, float3(-0.9689, 1.8758, 0.0415)),
                       dot(q, float3(0.0557, -0.2040, 1.0570)));
     c = saturate(c);
-    return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055;
+    return lerp(1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055, c * 12.92, step(c, 0.0031308));
 }
 float2 animeKind(float3 c) {  // .x a plant's green, .y how full the colour is
     float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), span = most - least;
@@ -2588,7 +2588,7 @@ float4 anime_ps(PresentOut i) : SV_Target {
         float2 toward = float2(dot(sourceClamp.xyz, float3(r0, r1, r2)), dot(sourceClamp.xyz, float3(r3, r4, r5)));
         toward = sourceClamp.w > 0.5 && length(toward) > 0.25 ? normalize(toward) : float2(-0.62, -0.78);
         toward.y = min(toward.y, -0.35);
-        float behind = animeNear(p + int2(toward * 5.5 * twinX + (toward < 0.0 ? -0.5 : 0.5)));
+        float behind = animeNear(p + int2(floor(toward * 5.5 * twinX + 0.5)));
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
     }
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.45);
