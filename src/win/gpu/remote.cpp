@@ -23,6 +23,10 @@ constexpr uint32_t kRingHeader = uint32_t(sizeof(bridge::RingHeader));
 constexpr uint32_t kToHostBytes = (32u << 20) + kRingHeader;   // frame records; larger ones go in chunks
 constexpr uint32_t kToClientBytes = (8u << 20) + kRingHeader;  // log lines and the frame read back, in chunks
 constexpr DWORD kAnswerMs = 10000;            // a renderer that does not answer for this long is taken as hung
+// 3.0.29-beta.16: before its first picture - the first start after an update makes every pipeline anew in the card's
+// driver, over ten seconds on the owner's PC with 3.0.29-beta.15: the game gave up («the render target could not be
+// created»). One that has gone is seen at once all the same
+constexpr DWORD kStartAnswerMs = 120000;
 
 }  // namespace
 
@@ -335,7 +339,7 @@ bool Remote::setTarget(int width, int height) {
         if (!m.send(Msg::SetTarget)) return false;
     }
     std::vector<uint8_t> reply;
-    if (!await(Msg::TargetSet, reply, kAnswerMs)) return false;
+    if (!await(Msg::TargetSet, reply, presentsSent_ ? kAnswerMs : kStartAnswerMs)) return false;
     samples_ = 1;
     return !reply.empty() && reply[0] != 0;
 }
@@ -352,7 +356,7 @@ bool Remote::setScale(double k, int width, int height, int samples, bool upscale
         if (!m.send(Msg::SetScale)) return false;
     }
     std::vector<uint8_t> reply;
-    if (!await(Msg::ScaleSet, reply, kAnswerMs)) return false;
+    if (!await(Msg::ScaleSet, reply, presentsSent_ ? kAnswerMs : kStartAnswerMs)) return false;
     WireReader rd(reply.data(), reply.size());
     const bool ok = rd.u8() != 0;
     const int made = rd.i32();

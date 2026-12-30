@@ -712,6 +712,65 @@ bool Renderer::Impl::describePipeline(const PipelineKey& k, D3D12_GRAPHICS_PIPEL
     return true;
 }
 
+// 3.0.29-beta.16: the saved ones by several threads - the card's driver compiles the draw shader for each of some two
+// hundred, one after another over ten seconds on the owner's PC (the device makes them from any thread). One that does
+// not build is left for pipelineForKey, which tells it.
+namespace {
+struct PipelineJob {
+    uint64_t key = 0;
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC desc{};
+    D3D12_INPUT_ELEMENT_DESC layout[5]{};
+    ID3D12PipelineState* made = nullptr;
+};
+struct PipelineJobs {
+    ID3D12Device* device = nullptr;
+    std::vector<PipelineJob> all;
+    volatile LONG next = 0;
+};
+DWORD WINAPI makeJobs(void* p) {
+    auto& jobs = *static_cast<PipelineJobs*>(p);
+    for (;;) {
+        const LONG i = InterlockedIncrement(&jobs.next) - 1;
+        if (i >= LONG(jobs.all.size())) return 0;
+        PipelineJob& j = jobs.all[size_t(i)];
+        if (FAILED(jobs.device->CreateGraphicsPipelineState(&j.desc, __uuidof(ID3D12PipelineState),
+                                                            reinterpret_cast<void**>(&j.made))))
+            j.made = nullptr;
+    }
+}
+}  // namespace
+
+unsigned Renderer::Impl::makePipelines(const std::vector<uint64_t>& keys) {
+    PipelineJobs jobs;
+    jobs.device = device;
+    jobs.all.reserve(keys.size());  // a description points into its own job: they do not move
+    for (const uint64_t key : keys) {
+        if (pipelines.count(key)) continue;
+        jobs.all.emplace_back();
+        PipelineJob& j = jobs.all.back();
+        j.key = key;
+        if (!describePipeline(unpackPipelineKey(key), j.desc, j.layout)) jobs.all.pop_back();
+    }
+    SYSTEM_INFO si{};
+    GetSystemInfo(&si);
+    const int cores = int(si.dwNumberOfProcessors);
+    // one core left for the game and Windows; each compiler takes tens of megabytes
+    const int wanted = std::min(std::min(cores - 1, 8), int(jobs.all.size() / 4));
+    HANDLE others[8] = {};
+    DWORD count = 0;
+    constexpr SIZE_T kStack = 8u << 20;  // the driver's compiler goes deep in the large draw shader
+    for (int k = 1; k < wanted; ++k) {
+        const HANDLE t = CreateThread(nullptr, kStack, &makeJobs, &jobs, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+        if (t) others[count++] = t;
+    }
+    makeJobs(&jobs);
+    if (count) WaitForMultipleObjects(count, others, TRUE, INFINITE);
+    for (DWORD k = 0; k < count; ++k) CloseHandle(others[k]);
+    for (const PipelineJob& j : jobs.all)
+        if (j.made) pipelines.emplace(j.key, j.made);
+    return unsigned(count) + 1;
+}
+
 ID3D12PipelineState* Renderer::Impl::pipelineForKey(uint64_t key) {
     auto it = pipelines.find(key);
     if (it != pipelines.end()) return it->second;
