@@ -188,7 +188,7 @@ EffectSettings effectsOff() {
     e.litDust = false;
     e.mageCasting = e.mageFire = e.mageWater = e.mageWind = e.mageEarth = e.mageSpirit = false;  // 3.0.15-beta.11
     e.sharedWind = false;
-    e.anime = e.animeDrawn = false;  // 3.0.29-beta.4, .8
+    e.anime = e.animeDrawn = e.animeWater = e.animeLeaves = false;  // 3.0.29-beta.4, .8, .10
     e.nightWindows = false;
     e.rainWet = false;
     e.seasons = false;

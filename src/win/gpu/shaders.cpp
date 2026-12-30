@@ -2113,6 +2113,89 @@ float iceCracks(float2 p, float blur) {
     return (1.0 - smoothstep(0.0, 0.04 + blur, second - first)) * (1.0 - smoothstep(0.12, 0.35, blur));
 }
 
+// 3.0.29-beta.6: a colour's L (0-1), a and b, and back
+float3 animeLab(float3 c) {
+    c = lerp(pow((max(c, 0.0) + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045));
+    float3 q = float3(dot(c, float3(0.4124, 0.3576, 0.1805)) / 0.9505, dot(c, float3(0.2126, 0.7152, 0.0722)),
+                      dot(c, float3(0.0193, 0.1192, 0.9505)) / 1.089);
+    q = lerp(7.787 * q + 16.0 / 116.0, pow(max(q, 1e-6), 1.0 / 3.0), step(0.008856, q));
+    return float3(1.16 * q.y - 0.16, 500.0 * (q.x - q.y), 200.0 * (q.y - q.z));  // L 0-1
+}
+float3 animeRgb(float3 lab) {
+    float y = (lab.x + 0.16) / 1.16;
+    float3 q = float3(y + lab.y / 500.0, y, y - lab.z / 200.0);
+    q = lerp((q - 16.0 / 116.0) / 7.787, q * q * q, step(0.206893, q));
+    q *= float3(0.9505, 1.0, 1.089);
+    float3 c = float3(dot(q, float3(3.2406, -1.5372, -0.4986)), dot(q, float3(-0.9689, 1.8758, 0.0415)),
+                      dot(q, float3(0.0557, -0.2040, 1.0570)));
+    c = saturate(c);
+    return lerp(1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055, c * 12.92, step(c, 0.0031308));
+}
+
+// 3.0.29-beta.10 ([effects] anime_water; the owner on beta.9: «неплохо смотрится», then «давай» to a drawn water): the
+// anime world's water - clear turquoise by the shore down to a clean blue where it is deep, by the depth under it; a
+// net of light lines drifting over it, crisp glints, a white rim of foam with a second line coming in, foam round what
+// stands in it. Water of another colour (a swamp's, a poison's) keeps its own, cleaned.
+// The net: the borders of moving cells, `blur` a pixel's size in cells - fading out before a cell is a few pixels
+float animeNet(float2 p, float t, float wide, float blur) {
+    p += 0.32 * float2(sin(p.y * 1.7 + t * 0.6), cos(p.x * 1.5 - t * 0.5));
+    float2 cell = floor(p);
+    float first = 8.0, second = 8.0;
+    [unroll] for (int y = -1; y <= 1; ++y)
+        [unroll] for (int x = -1; x <= 1; ++x) {
+            float2 k = cell + float2(x, y);
+            float2 own = float2(hash12(k + 1.7), hash12(k + 9.1));
+            float d = length(p - (k + 0.5 + 0.38 * sin(t * (0.5 + 0.5 * own.yx) + own * 6.2831853)));
+            second = d < first ? first : min(second, d);
+            first = min(first, d);
+        }
+    return (1.0 - smoothstep(wide, wide + 0.05 + 1.5 * blur, second - first)) * (1.0 - smoothstep(0.10, 0.30, blur));
+}
+// its colours, a shore's to the deep's: the sea's where the map's water is blue, else the water's own hue made clean
+void animeWaterColours(float3 own, out float3 shallow, out float3 middle, out float3 deepest) {
+    float3 lab = animeLab(saturate(own));
+    float2 hue = lab.yz * (30.0 / max(length(lab.yz), 8.0));
+    float blue = smoothstep(-0.02, 0.05, own.b - own.r) * smoothstep(-0.10, 0.0, own.b - own.g);
+    shallow = lerp(animeRgb(float3(0.76, hue * 0.8)), float3(0.47, 0.88, 0.86), blue);
+    middle = lerp(animeRgb(float3(0.56, hue * 1.1)), float3(0.13, 0.63, 0.80), blue);
+    deepest = lerp(animeRgb(float3(0.36, hue)), float3(0.07, 0.38, 0.68), blue);
+}
+// The body and the foam: `down` how deep it is there straight down (units), `near` 0-1 what stands in it beside the
+// pixel, `light` the place's; .a how much of it is foam (no sky in that)
+float4 animeWaterBody(float3 bed, float down, float beside, float2 xz, float t, float fw, float3 own, float light,
+                      float clarity, float waves, bool foam) {
+    float3 shallow, middle, deepest;
+    animeWaterColours(own, shallow, middle, deepest);
+    float2 fp = float2(dot(xz, float2(0.8, 0.6)), dot(xz, float2(-0.6, 0.8)));
+    float broad = valueNoise(fp * 0.022 + t * 0.02) - 0.5;  // wide patches: a deep sea is no single flat colour
+    float3 c = lerp(shallow, middle, smoothstep(1.0, 11.0, down + broad * 3.0));
+    c = lerp(c, deepest, smoothstep(8.0, 36.0, down + broad * 22.0));
+    float net = max(animeNet(fp * 0.075, t * 0.55, 0.035, fw * 0.075),
+                    0.55 * animeNet(fp * 0.021 + 3.1, t * 0.35, 0.03, fw * 0.021) * smoothstep(0.6, 2.4, fw));
+    float where = smoothstep(0.34, 0.62, valueNoise(fp * 0.035 - t * 0.03));
+    c += (0.35 * shallow + 0.06) * net * (0.25 + 0.75 * where) * (0.25 + waves) *
+         lerp(1.0, 0.45, smoothstep(6.0, 30.0, down));
+    c *= light;
+    float seen = exp(-down * lerp(0.55, 0.10, clarity));
+    c = lerp(c, bed * lerp(float3(1.0, 1.0, 1.0), shallow * 1.15, saturate(down * 0.5)), seen * 0.85);
+    float white = 0.0;
+    [branch] if (foam) {
+        float ragged = (valueNoise(fp * 0.32 + t * 0.12) - 0.5) * 1.1 + (valueNoise(fp * 0.95 - t * 0.17) - 0.5) * 0.5;
+        float breath = 0.35 * sin(t * 0.7 + valueNoise(fp * 0.03) * 9.0);
+        float soft = 0.16 + 0.2 * fw;
+        float at = down + ragged;
+        white = 1.0 - smoothstep(0.75 + breath, 0.75 + breath + soft, at);
+        // the line coming in to the shore and gone as it comes
+        float come = frac(t * 0.11 + valueNoise(fp * 0.02) * 2.0);
+        float line2 = abs(at - lerp(4.2, 1.2, come));
+        white = max(white, (1.0 - smoothstep(0.13, 0.13 + soft, line2)) * 0.75 * smoothstep(0.0, 0.25, come) *
+                               smoothstep(1.0, 0.7, come));
+        white = max(white, smoothstep(0.35, 0.6, beside + ragged * 0.35) * 0.9);
+        c = lerp(c, float3(0.96, 0.99, 1.0) * light, white);
+    }
+    return float4(c, white);
+}
+
 float4 water(WaterIn i) {
     int2 px = int2(i.pos.xy);
     float t = sharpen;
@@ -2161,6 +2244,8 @@ float4 water(WaterIn i) {
     float2 dz = float2(ddx(waterZ), ddy(waterZ));  // the water's depth from pixel to pixel (outside any branch)
     float thick = max(bedDepth(sceneDepth.Load(int3(px, 0))) - waterZ, 0.0);
     float kAbsorb = lerp(0.22, 0.012, twinY);
+    // 3.0.29-beta.10: life's bit 15 the anime world's water, 16 outdoors - its colours by the depth, no dark sea
+    bool drawn = (life & 32768) != 0;
     // 3.0.24-beta.129 (core water::bedShows): where the bed comes through a fiftieth at most (deep water) none of its
     // shifted reads and no light on it - the open sea read the picture and its depth there for nothing
     float3 bed;
@@ -2206,7 +2291,8 @@ float4 water(WaterIn i) {
     float3 body = lerp(bed * lerp(float3(1.0, 1.0, 1.0), tint * 1.3, 0.3), tint * 0.45, absorb);
     body = lerp(body, tint, 0.1);
     // The place's light, from the bed's brightness: night, dungeons.
-    float light = clamp(dot(bed, float3(0.299, 0.587, 0.114)) * 2.2, 0.25, 1.0);
+    float light = drawn ? ((life & 65536) != 0 ? 1.0 : 0.62)
+                        : clamp(dot(bed, float3(0.299, 0.587, 0.114)) * 2.2, 0.25, 1.0);
     float3 sky = (fogEnable != 0 ? fogColor.rgb : float3(0.62, 0.74, 0.88)) * light;
     // 3.0.19-beta.41 (item 6 of the owner's «делаем все по порядку»): in the 3D view, no fog, the sky the 3D sky's
     // horizon (fogColor's alpha 2: sky3d_ps's, day, night, a vault) - from the eyes the water at a grazing angle
@@ -2252,41 +2338,71 @@ float4 water(WaterIn i) {
     }
 #endif
     float3 reflection = lerp(sky, seen, hit);
-    float f0r = lerp(0.02, 0.3, twinX);
-    float fresnel = f0r + (1.0 - f0r) * pow(1.0 - ndv, 5.0);
-    float3 c = lerp(body, reflection, fresnel);
-    // The sun's glints.
-    float3 h = normalize(normalize(float3(-0.45, -0.8, 0.4)) + toEye);
-    float ndh = saturate(dot(n, h));
-    float sun = fogEnable != 0 ? 0.25 : 1.0;  // in a fog (dungeons, caves) hardly any sun
-    // 2.7.34 (the tester in Alberta: «нравятся, но слишком шумно»): the sharp glints half as bright and in patches
-    // that drift with the waves - all over the water they were a field of noise
-    float patch = smoothstep(0.42, 0.62, valueNoise(fp * 0.06 + t * float2(0.03, -0.02)));
-    if ((life & 16) != 0)
-        c += (pow(ndh, 600.0) * 1.5 * patch + pow(ndh, 60.0) * 0.12) * light * (0.25 + 0.75 * waves) * sun;
-    // 0.22.2: foam where the water meets the shore - near a pixel whose ground stands at or above the water there
-    // (the water's own depth carried over by its slope on the screen), not over the whole of shallow water -
-    // broken by noise that drifts with the waves.
-    [branch] if ((life & 8) != 0 && thick < 3.0) {  // 3.0.24-beta.129: none past 3 deep (its share by 1 - thick / 3)
-        float shore = 0.0;
-        float reach = 5.0 * scale;
-        [unroll] for (int k = 0; k < 4; ++k) {
-            float2 o = k == 0 ? float2(reach, 0.0) : k == 1 ? float2(-reach, 0.0) : k == 2 ? float2(0.0, reach)
-                                                                                        : float2(0.0, -reach);
-            int2 q = clamp(int2(i.pos.xy + o), int2(0, 0), int2(targetSize) - 1);
-            float above = viewDepth(sceneDepth.Load(int3(q, 0))) - (waterZ + dot(o, dz));
-            shore = max(shore, saturate(1.0 - above / 0.6));
+    float3 c = body;
+    [branch] if (drawn) {
+        float3 ray = -toEye;  // straight down is +y
+        float down = path / max(dot(ray, float3(r6, r7, r8)), 0.05) * max(ray.y, 0.0);
+        // what stands in the water by the pixel: another depth there close to the water's own
+        float beside = 0.0, reach = clamp(1.1 * f0 / waterZ * scale, 1.5, 12.0);
+        [branch] if ((life & 8) != 0) {
+            [unroll] for (int k = 0; k < 8; ++k) {
+                float a = float(k) * 0.7853982;
+                float2 o = float2(cos(a), sin(a)) * reach * (k % 2 == 0 ? 1.0 : 0.55);
+                int2 q = clamp(int2(i.pos.xy + o), int2(0, 0), int2(targetSize) - 1);
+                float above = viewDepth(sceneDepth.Load(int3(q, 0))) - (waterZ + dot(o, dz));
+                beside += saturate(1.4 - abs(above + 0.4)) * 0.25;
+            }
         }
-        shore *= saturate(1.0 - thick / 3.0);
-        // 1.25: lines of foam along the shore (the water's depth's lines) rolling in and broken by noise, a thin rim
-        // at the edge - the blobs of noise before lay as a row of white dabs
-        float broken =
-            smoothstep(0.3, 0.7, valueNoise(fp * 0.9 + t * 0.2) * 0.7 + valueNoise(fp * 2.3 - t * 0.3) * 0.3);
-        float rim = smoothstep(0.35, 0.05, thick);
-        float roll = frac(thick * 1.3 - t * 0.22);
-        float swell = exp(-pow((roll - 0.5) * 9.0, 2.0)) * saturate(1.0 - thick / 2.5);
-        float froth = saturate(rim * (0.5 + 0.5 * broken) + swell * broken * 0.7);
-        c = lerp(c, float3(0.92, 0.95, 0.97) * light, saturate(shore * 2.0) * froth * 0.55);
+        // the map's water's colour: its picture's own mean (eight of its texels)
+        float3 own = float3(0.0, 0.0, 0.0);
+        [unroll] for (int e = 0; e < 8; ++e)
+            own += tex0.SampleLevel(samp0, float2(frac(0.13 + float(e) * 0.618), (float(e) + 0.5) / 8.0), 0).rgb / 8.0;
+        float4 made = animeWaterBody(bed, down, saturate(beside), i.world.xz, t, fw, own * i.diffuse.rgb, light,
+                                     twinY, waves, (life & 8) != 0);
+        float fresnel = 0.02 + 0.10 * twinX + 0.80 * pow(1.0 - ndv, 4.0);
+        c = lerp(made.rgb, reflection, fresnel * (1.0 - made.a));
+        // the sun's glints: small and crisp, in drifting patches
+        float3 h = normalize(normalize(float3(-0.45, -0.8, 0.4)) + toEye);
+        float patch = smoothstep(0.45, 0.65, valueNoise(fp * 0.06 + t * float2(0.03, -0.02)));
+        if ((life & 16) != 0)
+            c += smoothstep(0.35, 0.6, pow(saturate(dot(n, h)), 260.0)) * 0.55 * patch * light * (1.0 - made.a);
+    } else {
+        float f0r = lerp(0.02, 0.3, twinX);
+        float fresnel = f0r + (1.0 - f0r) * pow(1.0 - ndv, 5.0);
+        c = lerp(body, reflection, fresnel);
+        // The sun's glints.
+        float3 h = normalize(normalize(float3(-0.45, -0.8, 0.4)) + toEye);
+        float ndh = saturate(dot(n, h));
+        float sun = fogEnable != 0 ? 0.25 : 1.0;  // in a fog (dungeons, caves) hardly any sun
+        // 2.7.34 (the tester in Alberta: «нравятся, но слишком шумно»): the sharp glints half as bright and in patches
+        // that drift with the waves - all over the water they were a field of noise
+        float patch = smoothstep(0.42, 0.62, valueNoise(fp * 0.06 + t * float2(0.03, -0.02)));
+        if ((life & 16) != 0)
+            c += (pow(ndh, 600.0) * 1.5 * patch + pow(ndh, 60.0) * 0.12) * light * (0.25 + 0.75 * waves) * sun;
+        // 0.22.2: foam where the water meets the shore - near a pixel whose ground stands at or above the water there
+        // (the water's own depth carried over by its slope on the screen), not over the whole of shallow water -
+        // broken by noise that drifts with the waves.
+        [branch] if ((life & 8) != 0 && thick < 3.0) {  // 3.0.24-beta.129: none deeper (1 - thick / 3)
+            float shore = 0.0;
+            float reach = 5.0 * scale;
+            [unroll] for (int k = 0; k < 4; ++k) {
+                float2 o = k == 0 ? float2(reach, 0.0) : k == 1 ? float2(-reach, 0.0) : k == 2 ? float2(0.0, reach)
+                                                                                            : float2(0.0, -reach);
+                int2 q = clamp(int2(i.pos.xy + o), int2(0, 0), int2(targetSize) - 1);
+                float above = viewDepth(sceneDepth.Load(int3(q, 0))) - (waterZ + dot(o, dz));
+                shore = max(shore, saturate(1.0 - above / 0.6));
+            }
+            shore *= saturate(1.0 - thick / 3.0);
+            // 1.25: lines of foam along the shore (its depth's lines) rolling in and broken by noise, a thin rim
+            // at the edge - the blobs of noise before lay as a row of white dabs
+            float broken =
+                smoothstep(0.3, 0.7, valueNoise(fp * 0.9 + t * 0.2) * 0.7 + valueNoise(fp * 2.3 - t * 0.3) * 0.3);
+            float rim = smoothstep(0.35, 0.05, thick);
+            float roll = frac(thick * 1.3 - t * 0.22);
+            float swell = exp(-pow((roll - 0.5) * 9.0, 2.0)) * saturate(1.0 - thick / 2.5);
+            float froth = saturate(rim * (0.5 + 0.5 * broken) + swell * broken * 0.7);
+            c = lerp(c, float3(0.92, 0.95, 0.97) * light, saturate(shore * 2.0) * froth * 0.55);
+        }
     }
     c = waterLife(c, life, i.world.xz, t, light);
     // 3.0.25-beta.5: the winter's sea greyer, slush along its shore
@@ -2298,7 +2414,7 @@ float4 water(WaterIn i) {
         c = lerp(c, float3(0.82, 0.86, 0.88) * lit, saturate(1.0 - thick / 2.2) * lumps * 0.7 * wintry);
     }
     // the ice: light and matte with a little of the sky in it, cracked, the snow on it by the banks and in drifts
-    float shown = saturate(thick / 0.8);  // the shore line fades in, no hard edge
+    float shown = saturate(thick / (drawn ? 0.3 : 0.8));  // the shore line fades in, no hard edge
     [branch] if (ice > 0.0) {
         float3 iceColour = lerp(float3(0.70, 0.79, 0.85), float3(0.86, 0.91, 0.95), valueNoise(fp * 0.03)) * lit;
         iceColour = lerp(iceColour, reflection, 0.12) * (1.0 - 0.22 * iceCracks(fp * 0.035, fw * 0.05));
@@ -2434,23 +2550,6 @@ float4 ao_apply_ps(PresentOut i) : SV_Target {
 // in three steps (twinY 0-2): the light of the picture (its L, L squared, how much of it is green, no sky); their means
 // round the pixel turned to a guided filter's two numbers; those smoothed and the light a place needs to stand in the
 // sun - half of what is usual round it, half of the whole picture's.
-float3 animeLab(float3 c) {
-    c = lerp(pow((max(c, 0.0) + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045));
-    float3 q = float3(dot(c, float3(0.4124, 0.3576, 0.1805)) / 0.9505, dot(c, float3(0.2126, 0.7152, 0.0722)),
-                      dot(c, float3(0.0193, 0.1192, 0.9505)) / 1.089);
-    q = lerp(7.787 * q + 16.0 / 116.0, pow(max(q, 1e-6), 1.0 / 3.0), step(0.008856, q));
-    return float3(1.16 * q.y - 0.16, 500.0 * (q.x - q.y), 200.0 * (q.y - q.z));  // L 0-1
-}
-float3 animeRgb(float3 lab) {
-    float y = (lab.x + 0.16) / 1.16;
-    float3 q = float3(y + lab.y / 500.0, y, y - lab.z / 200.0);
-    q = lerp((q - 16.0 / 116.0) / 7.787, q * q * q, step(0.206893, q));
-    q *= float3(0.9505, 1.0, 1.089);
-    float3 c = float3(dot(q, float3(3.2406, -1.5372, -0.4986)), dot(q, float3(-0.9689, 1.8758, 0.0415)),
-                      dot(q, float3(0.0557, -0.2040, 1.0570)));
-    c = saturate(c);
-    return lerp(1.055 * pow(max(c, 1e-6), 1.0 / 2.4) - 0.055, c * 12.92, step(c, 0.0031308));
-}
 float2 animeKind(float3 c) {  // .x a plant's green, .y how full the colour is
     float most = max(c.r, max(c.g, c.b)), least = min(c.r, min(c.g, c.b)), span = most - least;
     float full = span / max(most, 1e-3);
@@ -2572,6 +2671,10 @@ float4 anime_ps(PresentOut i) : SV_Target {
         edge *= max(smoothstep(0.06, 0.2, turned), smoothstep(0.15, 0.3, jump));
         edge *= lerp(1.0, 0.5, crowd);  // a crown's many leaves: softer, or it is all lines
         float corner = smoothstep(0.18, 0.4, turned) * step(0.0, bend) * (1.0 - crowd) * 0.6;
+        // 3.0.29-beta.10: no line along a meadow's own crest - the green ground looking up on this side of the jump
+        float3 low = -animeFacing(q, n0, (side[0] - side[2]) / float(2 * w), (side[1] - n0) / float(w));
+        float up = dot(low, float3(r1, r4, r7));
+        edge *= 1.0 - 0.9 * kind.x * (1.0 - crowd) * smoothstep(-0.45, -0.7, up) * step(0.5, sourceClamp.w);
         ink = max(edge, corner) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, 1.0 / n0));
         [branch] if (sourceClamp.w > 0.5) {
             // which way the surface looks, over a stretch of it (a nearness' slope points into it)
@@ -2592,6 +2695,30 @@ float4 anime_ps(PresentOut i) : SV_Target {
         float behind = animeNear(p + int2(floor(toward * 5.5 * twinX + 0.5)));
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
         rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
+    }
+    // 3.0.29-beta.10 ([effects] anime_leaves: holeY): a crown's leaves gathered into clean patches - its colours evened
+    // over a few leaves (its own depth's alone), then a dark, a middle and a light tone; under the snow alike
+    float leaves = 0.0;
+    [branch] if (holeY > 0.5 && twinY > 0.5) {
+        float snowy = smoothstep(0.16, 0.08, kind.y) * smoothstep(0.45, 0.6, lab.x);
+        leaves = smoothstep(0.35, 0.85, crowd) * max(kind.x, 0.7 * snowy);
+        [branch] if (leaves > 0.02) {
+            float3 sum = lab;
+            float weight = 1.0;
+            [unroll] for (int k = 0; k < 14; ++k) {
+                float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 14.0) * 8.5 * twinX;
+                int2 q = p + int2(floor(float2(cos(a), sin(a)) * off + 0.5));
+                float w = 1.0 - smoothstep(0.03, 0.10, abs(animeNear(q) / n0 - 1.0));
+                sum += animeLab(sceneColor.Load(int3(clamp(q, int2(0, 0), int2(uiPixels.xy) - 1), 0)).rgb) * w;
+                weight += w;
+            }
+            float3 even = sum / weight;
+            float off = even.x - found.w;
+            float tone = even.x - 0.05 * smoothstep(-0.02, -0.07, off) + 0.07 * smoothstep(0.04, 0.09, off);
+            lab = lerp(lab, float3(tone + 0.22 * (lab.x - even.x), even.yz * 1.06), leaves);
+            sun = lerp(sun, smoothstep(-0.07, 0.0, off + 0.13 * found.z), leaves);
+            ink *= 1.0 - 0.55 * leaves;
+        }
     }
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
@@ -4157,7 +4284,9 @@ float4 grass_ps(PresentOut i) : SV_Target {
         if (g.near > (head ? 0.2 : 0.05)) continue;
         float height = g.height * trod;  // trodden down
         if (up > height) continue;
-        float3 colour = g.rc * lerp(0.65, 1.25, up / max(height, 1e-3));
+        // 3.0.29-beta.10: fogEnable 1 the anime world's - an even blade, no dark specks over the meadow
+        float3 colour = g.rc * (fogEnable != 0 ? lerp(0.88, 1.16, up / max(height, 1e-3))
+                                               : lerp(0.65, 1.25, up / max(height, 1e-3)));
         if (head) colour = flowerColour(hash12(g.id + 17.9), int(sourceRect.y + 0.5)) * (0.75 + 0.4 * g.rc.g);
         if (twinH > 0.0 && up > height * 0.85) {  // a dew drop on the tip, now and then catching the sun
             float seed = hash12(g.id + 43.1);
@@ -4695,6 +4824,11 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     // is there) - the cards' overlaps no longer by the order they are drawn in
     if (holeZ > 0.5 && i.viewZ > mirrorTex.Load(int3(int2(i.pos.xy), 0)).r + 0.05) discard;
     float3 c = i.colour * (0.25 + 0.95 * card.g) * (0.94 + 0.10 * i.tip);
+    // 3.0.29-beta.10: fogEnable 1 the anime world's - from a deep root to a light yellow tip, their own shade soft
+    if (fogEnable != 0) {
+        float tip = smoothstep(0.05, 0.95, 1.0 - i.uv.y);
+        c = i.colour * lerp(float3(0.70, 0.80, 0.76), float3(1.24, 1.20, 0.96), tip) * (0.86 + 0.24 * card.g);
+    }
     if (heads > 0.0) {  // by how much of the pixel each has: far off the flowers melt into the grass, none blinks
         float3 heart = float3(0.86, 0.60, 0.14) * (0.75 + 0.4 * i.colour.g);
         c = (c * card.a * (1.0 - heads) + i.head.rgb * (card.r - card.b) + heart * card.b) / covered;
