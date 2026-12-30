@@ -35,6 +35,30 @@ inline Plan planFor(int width, int height, int most) {
     return p;
 }
 
+// 3.0.29-beta.13, [effects] anime_hand: a picture taken apart into clean colours and lines - first at the game's own
+// size (an HD client's are four times larger: `hd` once one of them was seen), its two parts twice that.
+struct HandPlan {
+    int baseWidth = 0, baseHeight = 0;  // the game's own size
+    bool shrunk = false;                // smaller than the picture
+    Plan plan;                          // each part's size and levels; texels: of both
+};
+inline HandPlan handPlanFor(int width, int height, int most, bool hd) {
+    HandPlan h;
+    width = std::max(1, width);
+    height = std::max(1, height);
+    const int side = std::max(width, height);
+    int shift = side >= 1024 ? 2 : side >= 512 ? (hd ? 2 : 1) : side >= 256 && hd ? 1 : 0;
+    while ((side >> shift) * 2 > most) ++shift;
+    h.baseWidth = std::max(1, width >> shift);
+    h.baseHeight = std::max(1, height >> shift);
+    h.shrunk = shift > 0;
+    h.plan.width = h.baseWidth * 2;
+    h.plan.height = h.baseHeight * 2;
+    while ((h.plan.width >> h.plan.levels) >= 1 || (h.plan.height >> h.plan.levels) >= 1) ++h.plan.levels;
+    h.plan.texels = uint64_t(h.plan.width) * uint64_t(h.plan.height) * 2;
+    return h;
+}
+
 // A share of the frame: one is always let through, then until its texels are spent.
 struct Counter {
     uint64_t frame = 0;  // texels this frame

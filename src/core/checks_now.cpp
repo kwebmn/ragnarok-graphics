@@ -8,19 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.10 (shaders.cpp animeWaterBody, anime_ps, meadow_ps)
-        {"anime_world_29b10", "3.0.29-beta.10", "effects.anime",
-         {"The anime world: drawn water, trees and grass", "Аніме-світ: намальовані вода, крони й трава",
-          "Аниме-мир: нарисованные вода, кроны и трава"},
-         {"Turn it on and stand by the sea, a river and a pond, then walk a field, from above and in the 3D view: the "
-          "water turquoise by the shore and blue farther out, white foam at the edge, the crowns in clean patches. A "
-          "problem - the water flickers, foam where there is no shore, a crown is smeared, or the frame rate drops.",
-          "Увімкніть і постійте біля моря, річки та ставка, потім пройдіться полем, згори й у 3D-режимі: вода бірюзова "
-          "біля берега й синя далі, край у білій піні, крони чистими плямами. Проблема - вода миготить, піна там, де "
-          "берега немає, крона розмазана або падає частота кадрів.",
-          "Включите и постойте у моря, реки и пруда, потом пройдитесь по полю, сверху и в 3D-режиме: вода бирюзовая у "
-          "берега и синяя дальше, край в белой пене, кроны чистыми пятнами. Проблема - вода мигает, пена там, где "
-          "берега нет, крона размазана или падает частота кадров."}},
+        // 3.0.29-beta.13 (shaders.cpp handAt, handDrawn, handPaving; the water, the crowns since .10)
+        {"anime_world_29b13", "3.0.29-beta.13", "effects.anime",
+         {"The anime world drawn by hand", "Аніме-світ, намальований від руки", "Аниме-мир, нарисованный от руки"},
+         {"Turn it on and walk a town and a field, from above and in the 3D view: houses with a pen's lines, light "
+          "paving that never repeats, clean crowns, turquoise water. A problem - lines flicker or crawl as you walk, a "
+          "wall is a mess of strokes, a sign cannot be read, a floor became stones, or the frame rate drops.",
+          "Увімкніть і пройдіться містом та полем, згори й у 3D-режимі: будинки з лініями пера, світла бруківка без "
+          "повторів, чисті крони, бірюзова вода. Проблема - лінії миготять чи повзуть під час ходьби, стіна суцільно "
+          "в рисках, вивіску не прочитати, підлога стала камінням або падає частота кадрів.",
+          "Включите и пройдитесь по городу и полю, сверху и в 3D-режиме: дома с линиями пера, светлая мостовая без "
+          "повторов, чистые кроны, бирюзовая вода. Проблема - линии мигают или ползут при ходьбе, стена вся в "
+          "чёрточках, вывеску не прочитать, пол стал камнями или падает частота кадров."}},
         // 3.0.29-beta.1 (core/buff_timers used, win/buff_column)
         {"food_buffs_29b1", "3.0.29-beta.1", "buffs.eaten",
          {"Food eaten shown among the buffs", "З'їдена їжа серед баффів", "Съеденная еда среди баффов"},

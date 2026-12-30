@@ -48,7 +48,8 @@ const EffectLayout kEffects[] = {
      {},
      0},
     {"effects.anime", {}, 
-     {"effects.anime_drawn", "effects.anime_water", "effects.anime_leaves", "effects.anime_lines"},
+     {"effects.anime_drawn", "effects.anime_hand", "effects.anime_paving", "effects.anime_water",
+      "effects.anime_leaves", "effects.anime_lines"},
      {},
      0},  // 3.0.29-beta.4, .8, .10
     {"effects.grade",

@@ -2080,7 +2080,8 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 1.14, the materials (as draw.cpp): a draw of the ground or a model (it writes depth, not a sprite, not leaves,
     // not an effect) - its texture's material made first (materials11.cpp), then read with it (t2).
     ID3D11ShaderResourceView* mat = nullptr;
-    if (materialsWanted() && !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
+    if (materialsWanted() && !handWanted() &&
+        !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
         (s.zWrite || seamPass_) && t[0] != &white_ &&
         !t[0]->leafy && c.uiMode == 0 &&
         !(d.vertexCount == 4 &&
@@ -2096,7 +2097,16 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         !(d.vertexCount == 4 &&
           ai::flatQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount))) {
         Texture& own = textures_.find(d.texture[0])->second;
-        if (ensureDrawn(own, srvs[0], d.fvf == d3d7::FVF_TL2)) {
+        if (handWanted() && !own.leafy) {  // 3.0.29-beta.13: always from the game's own picture
+            if (ensureHand(own, own.srv, d.fvf == d3d7::FVF_TL2)) {
+                srvs[0] = own.drawnSrv;
+                if (!leafPass_) {  // theirs: r6-r11 a crown's copy's turn
+                    mat = own.linesSrv;  // t2
+                    handConstants(d.fvf == d3d7::FVF_TL2, c);
+                }
+                sampled[0].mipFilter = d3d7::TFP_LINEAR;
+            }
+        } else if (ensureDrawn(own, srvs[0], d.fvf == d3d7::FVF_TL2)) {
             srvs[0] = own.drawnSrv;
             sampled[0].mipFilter = d3d7::TFP_LINEAR;
         }
@@ -2209,7 +2219,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 2.5: a draw whose constants carry none of the world's extras takes the lean shader (as draw.cpp)
     const bool lean = !water && !smoke && !lava && !ray && !warpDrawn &&
                       (c.stage1[1] & (1u << 26 | 1u << 27 | 1u << 28 | 1u << 30 | 1u << 31)) == 0 &&
-                      (c.stage0[1] & (1u << 26 | 1u << 28)) == 0 && (c.alphaTest & 1u << 20) == 0;
+                      (c.stage0[1] & (1u << 26 | 1u << 28 | 1u << 31)) == 0 && (c.alphaTest & 1u << 20) == 0;
     is.ps = water    ? (toGlow ? waterGlowPs_ : waterPs_)
             : smoke  ? (toGlow ? smokeGlowPs_ : smokePs_)  // 2.5.2
             : lava   ? (toGlow ? lavaGlowPs_ : lavaPs_)

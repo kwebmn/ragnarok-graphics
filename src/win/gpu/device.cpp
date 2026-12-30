@@ -3526,7 +3526,8 @@ void Renderer::Impl::retireDying() {
         auto it = textures.find(id);
         if (it == textures.end()) continue;
         s.garbage.push_back(it->second.resource);
-        for (const Place& p : {it->second.room, it->second.aiRoom, it->second.matRoom, it->second.drawnRoom})
+        for (const Place& p : {it->second.room, it->second.aiRoom, it->second.matRoom, it->second.drawnRoom,
+                               it->second.linesRoom})
             if (p) s.rooms.push_back(p);
         freeSrv.push_back(it->second.srv);
         if (it->second.ai) {
@@ -3540,6 +3541,10 @@ void Renderer::Impl::retireDying() {
         if (it->second.drawn) {  // 3.0.29-beta.8
             s.garbage.push_back(it->second.drawn);
             freeSrv.push_back(it->second.drawnSrv);
+        }
+        if (it->second.lines) {  // 3.0.29-beta.13
+            s.garbage.push_back(it->second.lines);
+            freeSrv.push_back(it->second.linesSrv);
         }
         if (ai) ai->forget(id);
         laterLooks.drop(id);  // 3.0.20-beta.20

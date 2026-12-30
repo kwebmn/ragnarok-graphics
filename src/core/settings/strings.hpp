@@ -1350,6 +1350,7 @@ enum class Text : uint16_t {
     FxAnime, FxAnimeHint, FxAnimeLines, FxAnimeLinesHint,  // 3.0.29-beta.4
     FxAnimeDrawn, FxAnimeDrawnHint,  // 3.0.29-beta.8
     FxAnimeWater, FxAnimeWaterHint, FxAnimeLeaves, FxAnimeLeavesHint,  // 3.0.29-beta.10
+    FxAnimeHand, FxAnimeHandHint, FxAnimePaving, FxAnimePavingHint,  // 3.0.29-beta.13
     Count
 };
 

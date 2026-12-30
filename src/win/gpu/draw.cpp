@@ -566,7 +566,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 1.8, the materials: a draw of the ground or a model (it writes depth, not a sprite, not leaves) - its texture's
     // material made first, in a pass of its own, then read with it (t2).
     Texture* matTex = nullptr;
-    if (materialsWanted() && !(modelProbe.flags & 2) && !s.ui && !water && !smoke && !lava && !ray && !soft &&
+    if (materialsWanted() && !handWanted() &&
+        !(modelProbe.flags & 2) && !s.ui && !water && !smoke && !lava && !ray && !soft &&
         !quad && !adds && !d.twin &&
         (s.zWrite || seamPass || softLand) && d.texture[0] && d.texture[0] != white) {  // .27-beta.46: soft land
         const auto it = textures.find(d.texture[0]);
@@ -574,12 +575,18 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
             matTex = &it->second;
     }
     // 3.0.29-beta.8: the anime world - the ground's, a model's, a tree's picture as drawn anew by the card
-    Texture* drawnTex = nullptr;
+    Texture *drawnTex = nullptr, *handTex = nullptr;
     if (drawnWanted() && !(modelProbe.flags & 1) && !s.ui && !water && !smoke && !lava && !ray && !soft && !quad &&
         !adds && !d.twin && !artDrawn && (s.zWrite || seamPass || softLand) && d.texture[0] && d.texture[0] != white) {
         const auto it = textures.find(d.texture[0]);
-        if (it != textures.end() && it->second.spriteCells.empty() &&
-            ensureDrawn(it->first, it->second, aiDrawn[0], d.fvf == d3d7::FVF_TL2)) {
+        if (it != textures.end() && it->second.spriteCells.empty() && handWanted() && !it->second.leafy) {
+            if (ensureHand(it->first, it->second, d.fvf == d3d7::FVF_TL2)) {  // 3.0.29-beta.13
+                drawnTex = &it->second;
+                if (!cardLeavesDraw) handTex = drawnTex;  // theirs: r6-r11 a crown's copy's turn
+                sampled[0].mipFilter = d3d7::TFP_LINEAR;
+            }
+        } else if (it != textures.end() && it->second.spriteCells.empty() &&
+                   ensureDrawn(it->first, it->second, aiDrawn[0], d.fvf == d3d7::FVF_TL2)) {
             drawnTex = &it->second;
             sampled[0].mipFilter = d3d7::TFP_LINEAR;
         }
@@ -612,7 +619,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
             flat = light::flatLevel(it->second.width, it->second.height, it->second.levels, it->second.transparent);
     }
     if (!makeRoom(sampled[0], sampled[1], aniso,
-                  water || soft || matTex || hilly || cardModelsDraw || cardGroundDraw ? 5 : 2, mipBias, true, flat))
+                  water || soft || matTex || handTex || hilly ||
+                          cardModelsDraw || cardGroundDraw ? 5 : 2, mipBias, true, flat))
         return;
     if (geometryList != listSerial) {  // also after a list that failed to close: its slot is used again (0.4.1 review)
         flushDraws();  // 2.5: the draws gathered so far are of the vertices uploaded before these
@@ -714,6 +722,8 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     } else if (matTex) {  // 1.8: its material (t2); 1.15 the hills' normals (t3)
         transition(matTex->mat, matTex->matState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
         sceneOf(matTex->matSrv, hilly ? hillsDataSrv : matTex->matSrv, kNoSrv);
+    } else if (handTex) {  // 3.0.29-beta.13: how far from its lines (t2)
+        sceneOf(handTex->linesSrv, hilly ? hillsDataSrv : handTex->linesSrv, kNoSrv);
     } else if (hilly) {  // 1.15: the hills' normals (t3)
         sceneOf(hillsDataSrv, hillsDataSrv, kNoSrv);
     } else if (soft) {  // the depth behind the effect (t3)
@@ -894,6 +904,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         c.stage1[1] |= l.stage1[1] & (1u << 27);
     }
     if (matTex) materialConstants(d.fvf == d3d7::FVF_TL2, c);  // 1.8
+    if (handTex) handConstants(d.fvf == d3d7::FVF_TL2, c);  // 3.0.29-beta.13
     if (hilly) hillsConstants(c);  // 1.15
     if (sprite && !matTex && c.uiMode == 0) spriteConstants(c, t[0] ? t[0]->width : 0);  // 1.17
     // 3.0.16-beta.29: [effects] sharp_sprites - a character's sprite sampled as squares of its pixels (sharpTexel)
@@ -989,7 +1000,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // pipeline is chosen here, once the constants are known, and set before the draw
     const bool lean = shader == DrawShader::Game && !water &&
                       (c.stage1[1] & (1u << 26 | 1u << 27 | 1u << 28 | 1u << 30 | 1u << 31)) == 0 &&
-                      (c.stage0[1] & (1u << 26 | 1u << 28)) == 0 && (c.alphaTest & 1u << 20) == 0;
+                      (c.stage0[1] & (1u << 26 | 1u << 28 | 1u << 31)) == 0 && (c.alphaTest & 1u << 20) == 0;
     if (lean) {
         uint64_t leanKey = 0;
         ID3D12PipelineState* leanPso =

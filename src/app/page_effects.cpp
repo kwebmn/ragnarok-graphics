@@ -148,7 +148,7 @@ public:
                     const IniSetting& c = setting(fx.checks[k]);
                     p.check(checkId(e, k), t(c.label), isOn(fx.checks[k]), t(c.hint), live && fxOn, true);
                 }
-                for (int k = 0; k < 5 && fx.sliders[k]; ++k)
+                for (int k = 0; k < settings::kLayoutSliders && fx.sliders[k]; ++k)
                     slider(p, sliderId(e, k), fx.sliders[k], live && fxOn && (!fx.needs[k] || isOn(fx.needs[k])));
             }
         }
@@ -316,7 +316,7 @@ private:
         for (int g = 0; g < kEffectGroups; ++g)
             if (id == groupSlider(g)) return groupKey(g) + "_strength";
         for (int e = 0; e < kEffectCount; ++e)
-            for (int k = 0; k < 5 && kEffects[e].sliders[k]; ++k)
+            for (int k = 0; k < settings::kLayoutSliders && kEffects[e].sliders[k]; ++k)
                 if (id == sliderId(e, k)) return kEffects[e].sliders[k];
         return {};
     }

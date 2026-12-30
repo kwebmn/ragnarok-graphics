@@ -292,6 +292,9 @@ TEST(config_effects_shadows_and_light) {
     CHECK(drawn.animeWater && drawn.animeLeaves);  // 3.0.29-beta.10
     const EffectSettings plain = parseConfig("[effects]\nanime = 1\nanime_water = 0\nanime_leaves = 0\n").effects;
     CHECK(plain.anime && !plain.animeWater && !plain.animeLeaves);
+    CHECK(drawn.animeHand && drawn.animePaving);  // 3.0.29-beta.13
+    const EffectSettings even = parseConfig("[effects]\nanime = 1\nanime_hand = 0\nanime_paving = 0\n").effects;
+    CHECK(even.anime && even.animeDrawn && !even.animeHand && !even.animePaving);
 }
 
 // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the paths

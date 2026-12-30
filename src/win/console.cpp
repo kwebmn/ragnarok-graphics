@@ -165,7 +165,7 @@ void Console::build(Lang lang, const Config& config) {
         rows_.push_back(Row{Kind::Box, e.box, depth});
         for (int k = 0; k < kLayoutChecks && e.checks[k]; ++k)
             if (settingOf(e.checks[k])) rows_.push_back(Row{Kind::Check, e.checks[k], depth + 1});
-        for (int k = 0; k < 5 && e.sliders[k]; ++k)
+        for (int k = 0; k < settings::kLayoutSliders && e.sliders[k]; ++k)
             if (settingOf(e.sliders[k])) rows_.push_back(Row{Kind::Slider, e.sliders[k], depth + 1});
     };
     const std::vector<const catalogue::Row*> diagnostics = catalogue::liveDiagnostics();

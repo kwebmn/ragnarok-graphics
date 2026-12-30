@@ -253,6 +253,8 @@ private:
         ID3D11ShaderResourceView* drawnSrv = nullptr;
         const void* drawnFor = nullptr;
         bool drawnLeaves = false;
+        ID3D11Texture2D* lines = nullptr;  // 3.0.29-beta.13: how far each point is from a line of the drawing
+        ID3D11ShaderResourceView* linesSrv = nullptr;
         // 2.5.20: super-light - a view of its last level (or the last of 16 a side: transparent), and its level
         ID3D11ShaderResourceView* flat = nullptr;
         int flatLevel = 0;
@@ -315,6 +317,11 @@ private:
     ID3D11PixelShader* drawnPs_ = nullptr;  // 3.0.29-beta.8
     drawnpic::Counter drawnCount_;
     bool drawnWanted() const { return effects_.anime && effects_.animeDrawn && drawnPs_; }
+    bool handWanted() const { return drawnWanted() && effects_.animeHand; }  // 3.0.29-beta.13
+    bool hdPictures_ = false;
+    bool ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool ground);
+    void handConstants(bool ground, Constants& c) const;
+    void drawnState();  // what each of drawn_ps's passes stands on
     void drawnPicturesFrame();
     bool ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool ground);
     static void dropDrawn(Texture& t);

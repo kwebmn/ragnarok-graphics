@@ -993,6 +993,111 @@ void nearFade(float4 pos) {
     if (whole < 1.0 && whole <= bar) discard;
 }
 
+#if !defined(UAGFX_SAFE) && !defined(UAGFX_LEAN)
+// 3.0.29-beta.13 ([effects] anime_hand): the world as if drawn by hand. t0 a picture's clean colours, t2 how far from
+// a line of the drawing (drawn_ps, footprint 6; 1 = eight of its texels): small lines, main ones, light strokes. A line
+// is as wide on the screen near and far, breathes and breaks; the colour and the line are bent apart; small lines only
+// here and there. at: the place on the wall (ten texels a unit); per: texels a screen pixel; big: the screen's
+// height / 900.
+float2 handBend(float2 p, float k) {
+    return float2(mnoise(p), mnoise(p + 37.0)) - 0.5 +
+           k * (float2(mnoise(p * 3.1 + 5.0), mnoise(p * 3.1 + 71.0)) - 0.5);
+}
+float handFbm(float2 p) { return mnoise(p) * 0.55 + mnoise(p * 2.1 + 3.0) * 0.3 + mnoise(p * 4.3 + 9.0) * 0.15; }
+float handPen(float d, float per, float wide, float2 at, float gap) {
+    float n = mnoise(at * 0.16), m = mnoise(at * 0.55 + 11.0);
+    float w = wide * (0.62 + 0.8 * n);
+    return (1.0 - smoothstep(w - 0.5, w + 0.5, d * 8.0 / max(per, 1e-3))) *
+           smoothstep(gap - 0.06, gap + 0.06, m * 0.6 + n * 0.4);
+}
+float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground) {
+    float tw, th;
+    tex0.GetDimensions(tw, th);
+    float2 size = float2(tw, th), gx = du * size, gy = dv * size, at = uv * size * 0.1;
+    float per = max(sqrt(abs(gx.x * gy.y - gx.y * gy.x)), 0.35 * max(length(gx), length(gy)));
+    float big = max(targetSize.y / 900.0, 0.8);
+    float away = per * big;  // as the trial pictures' 900 lines
+    float2 bend = handBend(at * 0.10, 0.35) * 2.5, slip = handBend(at * 0.055 + 90.0, 0.2) * 4.5;
+    float4 c4 = tex0.SampleGrad(samp0, uv + slip / size, du, dv);
+    float3 c = c4.a > 0.5 ? c4.rgb : raw;
+    float3 k = sceneColor.SampleGrad(samp0, uv + bend / size, du, dv).rgb;
+    float some = smoothstep(0.40, 0.60, handFbm(at * 0.030 + 13.0));
+    float thin = lerp(1.0, 0.62, smoothstep(1.2, 4.0, away)) * big;
+    float mains = handPen(k.g, per, 1.55 * thin, at, 0.16) * lerp(0.45, 1.0, smoothstep(7.0, 2.5, away));
+    float fine = smoothstep(3.6, 1.5, away);
+    float small_ = handPen(k.r, per, 1.0 * thin, at + 50.0, lerp(0.66, 0.38, some)) * 0.66 * fine;
+    float ink = max(mains, small_) * (1.0 - 0.45 * ground);
+    float shine = handPen(k.b, per, 1.3 * big, at + 90.0, 0.42) * fine * (1.0 - ground);
+    // the paint: wide stains of a brush, darker where one dried
+    float stain = handFbm(at * 0.035 + 4.0), fibre = handFbm(at * float2(0.16, 0.05) + 20.0);
+    c *= 1.0 + (smoothstep(0.35, 0.65, stain) - 0.5) * 0.13 + (fibre - 0.5) * 0.09;
+    c = lerp(c, c * float3(1.05, 0.98, 0.90), smoothstep(0.5, 0.7, fibre) * 0.6 * (1.0 - ground));
+    c *= 1.0 - 0.07 * (1.0 - smoothstep(0.0, 0.018, abs(stain - 0.52)));
+    c = lerp(c, min(c * 1.22 + float3(0.06, 0.05, 0.02), 1.0), shine * 0.5);
+    return saturate(lerp(c, c * float3(0.30, 0.20, 0.24) + float3(0.035, 0.018, 0.03), ink * 0.88));
+}
+// The paving laid anew by the place in the world ([effects] anime_paving): round stones where the picture is pale, long
+// slabs where it is darker, drawn stone by stone only here and there - its colour the picture's, its pattern never
+// repeating. .a how much it is a paving at all: a pale quiet colour, joints close together.
+float4 handStones(float2 p) {
+    float2 c = floor(p), id = c;
+    float a = 9.0, b = 9.0;
+    [unroll] for (int k = 0; k < 9; ++k) {
+        float2 cell = c + float2(float(k % 3), float(k / 3)) - 1.0;
+        float2 o = 0.5 + (float2(mhash(cell + 101.0), mhash(cell + 907.0)) - 0.5) * 0.85;
+        float d = length(p - cell - o);
+        if (d < a) {
+            b = a;
+            a = d;
+            id = cell;
+        } else {
+            b = min(b, d);
+        }
+    }
+    return float4(b - a, mhash(id + 303.0), mhash(id + 808.0), a);
+}
+float4 handPaving(float2 uv, float2 w, float px) {
+    float tw, th;
+    tex0.GetDimensions(tw, th);
+    float level = max(log2(max(tw, th)) - 3.0, 0.0);
+    float3 low = tex0.SampleLevel(samp0, uv, level).rgb;
+    float2 k = sceneColor.SampleLevel(samp0, uv, level).rg;
+    float lum = dot(low, float3(0.3, 0.59, 0.11));
+    float hue = max(low.r, max(low.g, low.b)) - min(low.r, min(low.g, low.b));
+    float laid = smoothstep(0.17, 0.13, hue) * smoothstep(0.54, 0.62, lum) * smoothstep(0.78, 0.70, min(k.r, k.g)) *
+                 smoothstep(0.02, -0.01, low.g - max(low.r, low.b));
+    [branch] if (laid < 0.01) return float4(low, 0.0);
+    float2 q = w + (float2(handFbm(w * 0.05), handFbm(w * 0.05 + 20.0)) - 0.5) * 7.0;
+    float pale = smoothstep(-0.05, 0.05, lum - 0.765 + (handFbm(w * 0.11) - 0.5) * 0.05);
+    float wash = handFbm(w * 0.013) * 0.8 + handFbm(w * 0.045 + 7.0) * 0.2;
+    float4 stone = handStones(q * 0.155);
+    float2 slab = float2(q.x * 0.9239 - q.y * 0.3827, q.x * 0.3827 + q.y * 0.9239) * float2(0.085, 0.17);
+    slab.x += mhash(float2(floor(slab.y), 4.0));
+    float2 id = floor(slab), f = slab - id;
+    float edge = min(min(f.x, 1.0 - f.x) * 2.0, min(f.y, 1.0 - f.y));
+    float4 s = pale > 0.5 ? stone : float4(edge * 1.3, mhash(id + 303.0), mhash(id + 808.0), 0.0);
+    float3 even = lerp(low, float3(lum, lum, lum), 0.25);
+    float3 c = lerp(even * float3(0.90, 0.89, 0.93), even * float3(1.0, 0.965, 0.90),
+                    smoothstep(0.30, 0.62, wash) * 0.6 + 0.4);
+    float some = smoothstep(0.40, 0.56, handFbm(w * 0.034 + 31.0));
+    c *= 1.0 + (floor(s.y * 3.0) / 2.0 - 0.5) * 0.085 * lerp(0.35, 1.0, some);
+    c = lerp(c, c * float3(1.05, 1.0, 0.93), step(0.80, s.z) * 0.8 * some);
+    float aa = 0.012 + px * 0.16, close_ = smoothstep(1.3, 0.35, px);
+    float breaks = smoothstep(0.30, 0.52, mnoise(q * 0.23 + s.y * 3.0));
+    float ink = (1.0 - smoothstep(0.050, 0.050 + aa, s.x)) * lerp(0.16, 0.85, some) * breaks * close_;
+    c = lerp(c, c * float3(0.62, 0.545, 0.55), ink);
+    c += 0.030 * (1.0 - smoothstep(0.05, 0.10 + aa, abs(s.x - 0.12))) * some * breaks * close_;
+    // the brush, two ways by the place
+    float2 u = float2(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8);
+    float2 v = float2(q.x * 0.35 + q.y * 0.94, q.y * 0.35 - q.x * 0.94);
+    float one = mnoise(u * float2(0.09, 0.36)) * 0.6 + mnoise(u * float2(0.2, 0.95) + 5.0) * 0.4;
+    float two = mnoise(v * float2(0.09, 0.36) + 40.0) * 0.6 + mnoise(v * float2(0.2, 0.95) + 15.0) * 0.4;
+    float brush = lerp(one, two, smoothstep(0.44, 0.54, handFbm(w * 0.028 + 60.0)));
+    c *= 1.0 + (smoothstep(0.3, 0.7, brush) - 0.5) * 0.085;
+    return float4(saturate(c), laid);
+}
+#endif
+
 float4 shade(PsIn i) {
     if (((alphaTest >> 29) & 1) != 0) nearFade(i.pos);
     float2 uv0 = ((stage0.y >> 16) & 7) == 1 ? i.uv1 : i.uv0;
@@ -1070,6 +1175,18 @@ float4 shade(PsIn i) {
     float2 uvSharp = ((stage0.y >> 29) & 1) != 0 ? sharpTexel(uv0, du, dv) : uv0;
     float4 t0 = tex0.SampleGrad(samp0, uvSharp, du, dv);
     if (((stage1.y >> 26) & 1) != 0) t0.rgb *= relief(uv0, du, dv, seen);  // 0.71: the ground
+    if (((stage0.y >> 31) & 1) != 0) {  // 3.0.29-beta.13: [effects] anime_hand, anime_paving (stage1's bit 29)
+        float3 across = cross(dp1, dp2);
+        float up = across.x * r1 + across.y * r4 + across.z * r7;
+        float floor_ = ((stage1.y >> 30) & 1) != 0 ? 1.0 : 0.0;
+        t0.rgb = handDrawn(uv0, du, dv, t0.rgb, floor_);
+        if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across)) {
+            float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
+                       float3(r9, r10, r11);
+            float4 laid = handPaving(uv0, w.xz, sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8));
+            t0.rgb = lerp(t0.rgb, laid.rgb, laid.a);
+        }
+    }
 #else
     float4 t0 = ((stage0.y >> 29) & 1) != 0 ? tex0.SampleGrad(samp0, sharpTexel(uv0, du, dv), du, dv)
                                              : tex0.Sample(samp0, uv0);  // 3.0.16-beta.29: sharp_sprites
@@ -1120,7 +1237,7 @@ float4 shade(PsIn i) {
         }
     }
     if (((stage0.y >> 26) & 1) != 0) c.rgb *= hillLight(P);  // 1.15: smooth hills
-    if (((stage1.y >> 30) & 1) != 0) {  // 1.8: the ground's large patches
+    if (((stage1.y >> 30) & 1) != 0 && ((stage0.y >> 31) & 1) == 0) {  // 1.8: the ground's large patches
         float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
                    float3(r9, r10, r11);
         float warm = (mnoise(w.xz * 0.03 + 17.0) - 0.5) * 0.35;
@@ -6130,9 +6247,205 @@ float4 drawnAt(float2 uv, float2 texel, float level, float ownLevel, float kind)
     return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz)), own.a);
 }
 
+// 3.0.29-beta.13 ([effects] anime_hand; the owner 30.12: «надо так чтобы оно было какбуто рисованое», on the trial
+// pictures «давай»): a wall's picture taken apart by the card, once - its colours clean, without a line in them, and
+// how far each point is from a line of the drawing; shade()'s handDrawn then draws the lines at the screen's size.
+// The passes (footprint): 1.5 the picture at the game's own size, 2 its way, 3 its lines across it, 4 gathered along
+// it, 5 their middles, 6 how far each point is from one; 7 the colours without them, 8 evened, 9 evened and graded.
+// uiPixels.xy a texel of the game's own picture. The numbers tried on /root/uagfx-tools/audit/anime-houses (hand.hlsl).
+float handL(float2 uv) {
+    float2 p = uiPixels.xy * 0.45;
+    float3 c = tex0.SampleLevel(samp1, uv, 0.0).rgb * 2.0 +
+               tex0.SampleLevel(samp1, uv + float2(p.x, 0.0), 0.0).rgb +
+               tex0.SampleLevel(samp1, uv - float2(p.x, 0.0), 0.0).rgb +
+               tex0.SampleLevel(samp1, uv + float2(0.0, p.y), 0.0).rgb +
+               tex0.SampleLevel(samp1, uv - float2(0.0, p.y), 0.0).rgb;
+    return pow(max(dot(c, float3(0.30, 0.59, 0.11)) / 6.0, 1e-5), 0.75);
+}
+float4 handWay(float2 uv) {
+    float3 t = float3(0.0, 0.0, 0.0);
+    [loop] for (int y = -3; y <= 3; ++y) {
+        [loop] for (int x = -3; x <= 3; ++x) {
+            float2 at = uv + float2(float(x), float(y)) * uiPixels.xy * 0.9;
+            float gx = handL(at + float2(uiPixels.x, 0.0)) - handL(at - float2(uiPixels.x, 0.0));
+            float gy = handL(at + float2(0.0, uiPixels.y)) - handL(at - float2(0.0, uiPixels.y));
+            t += float3(gx * gx, gy * gy, gx * gy) * exp(-float(x * x + y * y) / 7.0);
+        }
+    }
+    float2 d = float2(t.x - t.y, 2.0 * t.z);
+    d /= max(length(d), 1e-7);
+    return float4(d * 0.5 + 0.5, saturate(sqrt(t.x + t.y) * 1.5), 1.0);
+}
+// the way along the lines at a point (the picture's way: tex1), as the one before it goes
+float2 handAlong(float2 uv, float2 before) {
+    float2 d = tex1.SampleLevel(samp1, uv, 0.0).xy * 2.0 - 1.0;
+    float a = 0.5 * atan2(d.y, d.x) + 1.5708;
+    float2 w = float2(cos(a), sin(a));
+    return dot(w, before) < 0.0 ? -w : w;
+}
+float4 handAcross(float2 uv) {  // tex0 the picture, tex1 its way
+    float2 along = handAlong(uv, float2(1.0, 0.0));
+    float2 n = float2(-along.y, along.x) * uiPixels.xy;
+    float here = handL(uv);
+    float2 most = float2(here, here), least = float2(here, here);
+    [unroll] for (int k = 1; k <= 4; ++k) {
+        float o = float(k) * 0.6;
+        float a = handL(uv + n * o), b = handL(uv - n * o);
+        most = max(most, float2(a, b));
+        least = min(least, float2(a, b));
+    }
+    float dark = min(most.x, most.y) - here;
+    float light = here - max(least.x, least.y);
+    // two colours meeting: the steepest place between them
+    float3 a1 = tex0.SampleLevel(samp1, uv + n * 0.7, 0.0).rgb;
+    float3 b1 = tex0.SampleLevel(samp1, uv - n * 0.7, 0.0).rgb;
+    float3 a2 = tex0.SampleLevel(samp1, uv + n * 2.4, 0.0).rgb;
+    float3 b2 = tex0.SampleLevel(samp1, uv - n * 2.4, 0.0).rgb;
+    float whole = length(a2 - b2), steep = length(a1 - b1);
+    float edge = smoothstep(0.14, 0.34, whole) * smoothstep(0.42, 0.62, steep / max(whole, 0.02));
+    // a window's bar, a letter: too thin for a border on each side
+    float3 a4 = tex0.SampleLevel(samp1, uv + n * 5.0, 0.0).rgb;
+    float3 b4 = tex0.SampleLevel(samp1, uv - n * 5.0, 0.0).rgb;
+    edge *= smoothstep(0.75, 0.45, max(length(a4 - a2), length(b4 - b2)) / max(whole, 0.02));
+    float cut = tex0.SampleLevel(samp1, uv, 0.0).a;
+    return float4(saturate(dark * 4.4), saturate(light * 4.0), edge * 0.8, cut);
+}
+float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
+    float4 own = tex0.SampleLevel(samp1, uv, 0.0);
+    float3 sum = own.rgb;
+    float far = max(own.r, own.b), farSum = 1.0, sumW = 1.0;
+    float2 first = handAlong(uv, float2(1.0, 0.0));
+    [loop] for (int side = 0; side < 2; ++side) {
+        float2 at = uv, way = side == 0 ? first : -first;
+        [loop] for (int k = 1; k <= 18; ++k) {
+            at += way * uiPixels.xy * 0.8;
+            way = handAlong(at, way);
+            float3 s = tex0.SampleLevel(samp1, at, 0.0).rgb;
+            float w = exp(-float(k * k) / 22.0);
+            sum += s * w;
+            sumW += w;
+            far += max(s.r, s.b);
+            farSum += 1.0;
+        }
+    }
+    sum /= sumW;
+    return float4(max(sum.r, sum.b), far / farSum, sum.g, saturate(sum.r * 1.6));
+}
+float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highest across stays
+    float2 along = handAlong(uv, float2(1.0, 0.0));
+    float2 n = float2(-along.y, along.x) * uiPixels.xy * 0.5;
+    float4 c = tex0.SampleLevel(samp1, uv, 0.0);
+    float4 a = tex0.SampleLevel(samp1, uv + n, 0.0), b = tex0.SampleLevel(samp1, uv - n, 0.0);
+    float top = step(a.r, c.r) * step(b.r, c.r + 0.002) * step(0.23, c.r);
+    float light = step(a.b, c.b) * step(b.b, c.b + 0.002) * step(0.46, c.b);
+    // where between the pixels its middle lies, in halves of a texel
+    float off = clamp(0.5 * (a.r - b.r) / max(2.0 * c.r - a.r - b.r, 1e-3), -0.5, 0.5);
+    float2 o = float2(-along.y, along.x) * off;
+    return float4(top * lerp(0.5, 1.0, step(0.33, c.g)), o * 0.5 + 0.5, light);
+}
+float4 handFar(float2 uv) {  // tex0 the middles; how far (8 pixels to 1): small lines, main ones, light ones
+    float3 d = float3(64.0, 64.0, 64.0);
+    [loop] for (int y = -8; y <= 8; ++y) {
+        [loop] for (int x = -8; x <= 8; ++x) {
+            float2 o = float2(float(x), float(y));
+            float4 s = tex0.SampleLevel(samp1, uv + o * uiPixels.xy * 0.5, 0.0);
+            float2 p = o + s.gb * 2.0 - 1.0;
+            float l = dot(p, p);
+            if (s.r > 0.75) d.y = min(d.y, l);
+            else if (s.r > 0.25) d.x = min(d.x, l);
+            if (s.a > 0.5) d.z = min(d.z, dot(o, o));
+        }
+    }
+    return float4(sqrt(d) / 8.0, 1.0);
+}
+float4 handFill(float2 uv) {  // tex0 the picture, tex1 followed (its a: a line's groove): the evenest of eight sides
+    float4 own = tex0.SampleLevel(samp1, uv, 0.0);
+    float3 fill = float3(0.0, 0.0, 0.0), around = own.rgb * 0.01;
+    float sum = 0.0, anyW = 0.01;
+    [loop] for (int s = 0; s < 8; ++s) {
+        float a = float(s) * 0.7854;
+        float2 w = float2(cos(a), sin(a)), side = float2(-w.y, w.x);
+        float3 m = float3(0.0, 0.0, 0.0), q = float3(0.0, 0.0, 0.0);
+        float n = 1e-4;
+        [loop] for (int k = 0; k < 12; ++k) {
+            float r = 0.4 + 0.95 * float(k / 3), across = (float(k % 3) - 1.0) * (0.25 + 0.33 * r);
+            float2 at = uv + (w * r + side * across) * uiPixels.xy;
+            float4 c = tex0.SampleLevel(samp1, at, 0.0);
+            float g = (c.a > 0.5 ? 1.0 : 0.02) * (1.02 - smoothstep(0.25, 0.6, tex1.SampleLevel(samp1, at, 0.0).a));
+            m += c.rgb * g;
+            q += c.rgb * c.rgb * g;
+            n += g;
+        }
+        around += m;
+        anyW += n;
+        m /= n;
+        float3 v = abs(q / n - m * m);
+        float good = smoothstep(0.6, 4.0, n) / (0.0004 + pow(v.r + v.g + v.b, 1.5));
+        fill += m * good;
+        sum += good;
+    }
+    fill = sum > 1e-4 ? fill / sum : around / anyW;
+    return float4(fill, own.a);
+}
+float4 handEven(float2 uv) {  // the colours near its own gathered: flat fields with a crisp border
+    float4 own = tex0.SampleLevel(samp1, uv, 0.0);
+    float3 sum = own.rgb;
+    float n = 1.0;
+    [loop] for (int y = -5; y <= 5; ++y) {
+        [loop] for (int x = -5; x <= 5; ++x) {
+            float4 c = tex0.SampleLevel(samp1, uv + float2(float(x), float(y)) * uiPixels.xy * 0.75, 0.0);
+            float3 d = c.rgb - own.rgb;
+            float w = exp(-dot(d, d) * 120.0 - float(x * x + y * y) / 30.0) * (c.a > 0.5 ? 1.0 : 0.02);
+            sum += c.rgb * w;
+            n += w;
+        }
+    }
+    return float4(sum / n, own.a);
+}
+float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colours (as drawnAt's)
+    float3 lab = drawnLab(fill);
+    float ground = kind > 0.5 ? 1.0 : 0.0, house = 1.0 - ground;
+    float chroma = length(lab.yz), hue = atan2(lab.z, lab.y);
+    lab.x = 100.0 * pow(saturate(lab.x / 100.0), lerp(0.84, 0.70, house));
+    float warm = smoothstep(3.0, 13.0, chroma) * smoothstep(0.2, 0.4, hue) * smoothstep(1.85, 1.65, hue);
+    float red = smoothstep(1.35, 0.95, hue) * warm;
+    float wood = smoothstep(54.0, 40.0, lab.x) * smoothstep(5.0, 14.0, lab.x) * smoothstep(18.0, 8.0, chroma) * house;
+    float plaster = smoothstep(55.0, 70.0, lab.x) * smoothstep(28.0, 14.0, chroma) * house;
+    lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house;
+    lab.yz += float2(1.5, 7.0) * red * house + float2(4.0, 10.0) * wood + float2(0.8, 5.5) * plaster;
+    lab.x += 8.0 * plaster;
+    chroma = length(lab.yz);
+    if (house > 0.5 && chroma > 38.0) lab.yz *= (38.0 + (chroma - 38.0) * 0.35) / chroma;
+    return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz)), a);
+}
+float4 handAt(float2 uv, float pass_, float kind) {
+    [branch] if (pass_ < 1.75) {  // the larger picture shrunk to the game's own size: a share of its texels each
+        float4 sum = float4(0.0, 0.0, 0.0, 0.0);
+        float most = 1e-4;
+        [loop] for (int k = 0; k < 16; ++k) {
+            float2 o = (float2(float(k % 4), float(k / 4)) - 1.5) * 0.25;
+            float4 c = tex0.SampleLevel(samp1, uv + o * uiPixels.xy, 0.0);
+            float w = c.a > 0.5 ? 1.0 : 0.02;
+            sum += float4(c.rgb * w, c.a);
+            most += w;
+        }
+        return float4(sum.rgb / most, sum.a / 16.0);
+    }
+    [branch] if (pass_ < 2.5) return handWay(uv);
+    [branch] if (pass_ < 3.5) return handAcross(uv);
+    [branch] if (pass_ < 4.5) return handFollow(uv);
+    [branch] if (pass_ < 5.5) return handMiddles(uv);
+    [branch] if (pass_ < 6.5) return handFar(uv);
+    [branch] if (pass_ < 7.5) return handFill(uv);
+    float4 c = handEven(uv);
+    if (pass_ < 8.5) return c;
+    return handGrade(c.rgb, c.a, kind);
+}
+
 // A level of it: footprint 0 the first, from the picture (t0; uiPixels.xy the filter's step, .z its level, .w the
 // finest one's, sharpen the kind); 1 a smaller one, half the level before it (t0), the holes the picture's own (t1)
 float4 drawn_ps(PresentOut i) : SV_Target {
+    [branch] if (footprint > 1.25) return handAt(i.uv, footprint, sharpen);  // 3.0.29-beta.13
     if (footprint > 0.5)
         return float4(tex0.SampleLevel(samp0, i.uv, 0).rgb, tex1.SampleLevel(samp1, i.uv, uiPixels.w).a);
     return drawnAt(i.uv, uiPixels.xy, uiPixels.z, uiPixels.w, sharpen);
