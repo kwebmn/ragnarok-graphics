@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.12 — what's new · 2026-12-30
+
+- Anime world in winter: the snow lies on the trees in caps with blue shade and green showing between them, not one solid white; the dark dots round the gaps in the leaves are gone in any season.
+
 # uaRO Graphics 3.0.29-beta.11 — what's new · 2026-12-30
 
 - Anime world: tree crowns now really are in clean patches of light and shade, the snow lies on them in whole caps; the light lines on the water come and go instead of an even net; no white foam on reeds; the 3D grass has its strands back.
