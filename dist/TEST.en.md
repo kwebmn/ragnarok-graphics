@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.29 — what's new · 2026-12-31
+
+- The launcher, "Screen and renderer": the window's size comes first, as the share of the screen's width it takes. A picture under the lists shows your monitor and the game's window on it, to scale.
+- The fields for numbers of your own show only after "A size of my own…" or "My own…".
+- "Interface size" says what the game will be like, and offers only what the game starts with in the chosen window.
+- A window and an interface that did not go together used to stop PLAY with an error. The nearest choice that works is taken now, and the launcher says which.
+
 # uaRO Graphics 3.0.29-beta.28 — what's new · 2026-12-31
 
 - 3D view: islands and other maps with no neighbours (Jawaii) have the sea and the land past their edge too - with Direct3D 11, and with Direct3D 12 when «Our own ground» is off.
