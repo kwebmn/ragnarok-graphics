@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.7 — what's new · 2026-12-30
+
+- **The anime world:** no bright line along the grass of a hill; wood keeps more of its own brown in the shade; dungeons are not violet any more.
+
 # uaRO Graphics 3.0.29-beta.6 — what's new · 2026-12-30
 
 - **The anime world is made anew** (Alt+O → Picture → Whole screen → «Anime world», off by default): the textures are no longer smoothed, everything stays sharp. The light and colours are an anime’s now: violet shadows, bright edges of roofs and trees, waves of wind over the grass; in the 3D view by day a deep blue sky with big painted clouds.
