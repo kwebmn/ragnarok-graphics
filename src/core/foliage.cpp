@@ -82,6 +82,29 @@ bool crownPicture(const uint32_t* argb, int width, int height) {
     return false;
 }
 
+float outlineOf(const uint32_t* argb, int width, int height) {
+    if (!argb || width <= 0 || height <= 0) return 0.0f;
+    constexpr int kSide = 64;
+    uint8_t above[kSide] = {};
+    int solid = 0, border = 0;
+    for (int y = 0; y < kSide; ++y) {
+        const uint32_t* line = argb + size_t((y * 2 + 1) * height / (kSide * 2)) * size_t(width);
+        uint8_t left = 0;
+        for (int x = 0; x < kSide; ++x) {
+            const uint8_t here = (line[(x * 2 + 1) * width / (kSide * 2)] >> 24) >= 128;
+            solid += here;
+            border += (x && here != left) + (y && here != above[x]);
+            left = above[x] = here;
+        }
+    }
+    return solid ? float(border) / std::sqrt(float(solid)) : 0.0f;
+}
+
+bool animeLeaves(const uint32_t* argb, int width, int height, bool leafy, bool spriteCache) {
+    if (spriteCache) return false;
+    return leafy ? outlineOf(argb, width, height) >= kBigLeaf : crownPicture(argb, width, height);
+}
+
 int holesPercent(const uint32_t* argb, int width, int height) {
     if (!argb || width <= 0 || height <= 0) return 0;
     const size_t n = size_t(width) * size_t(height);

@@ -1393,8 +1393,8 @@ void Renderer11::upload(const FrameRecord& rec, const UploadCmd& u) {
     if (whole && !u.own && !later) {  // 3.0.18-beta.178: a number's sharp copy - no fire, light or leaves
         it->second.leafy = foliage::leafyTexture(rec.pixels().data() + u.pixels, t.width, t.height,  // 0.64
                                                  spriteCache);  // 2.6.19
-        it->second.crown = !it->second.leafy && !spriteCache &&
-                           foliage::crownPicture(rec.pixels().data() + u.pixels, t.width, t.height);
+        it->second.crown = foliage::animeLeaves(rec.pixels().data() + u.pixels, t.width, t.height,
+                                                it->second.leafy, spriteCache);
         // 2.5.1: a whole picture - how much it looks like fire, or lights in its own colour (as device.cpp upload)
         it->second.fire = effect_light::fireOf(rec.pixels().data() + u.pixels, t.width, t.height,
                                                it->second.fireColour);
@@ -1428,7 +1428,7 @@ void Renderer11::workLater11(double budgetMs) {
             Texture& t = it->second;
             const uint32_t* px = j.pixels.data();
             t.leafy = foliage::leafyTexture(px, t.width, t.height, j.spriteCache);
-            t.crown = !t.leafy && !j.spriteCache && foliage::crownPicture(px, t.width, t.height);
+            t.crown = foliage::animeLeaves(px, t.width, t.height, t.leafy, j.spriteCache);
             t.fire = effect_light::fireOf(px, t.width, t.height, t.fireColour);
             t.light = effect_light::lightOf(px, t.width, t.height, t.lightColour);
             if (ai_) {

@@ -8,6 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.22 (the survey 30.12, 18-26: handSoil, animeWaterBody, foliage::animeLeaves)
+        {"anime_survey_29b22", "3.0.29-beta.22", "effects.anime",
+         {"Anime world: shores, meadows, cloth", "Аніме-світ: береги, луки, тканини", "Аниме-мир: берега, луга, ткани"},
+         {"Grass goes over into earth without squares, foam lies by the shore alone, Rachel's awnings keep their "
+          "colours. A problem - a canal all white, no foam by a sea, a large leaf in patches.",
+          "Трава переходить у землю без квадратів, піна лише біля берега, навіси Рахеля мають свій колір. Проблема - "
+          "канал увесь білий, біля моря немає піни, великий листок у клаптях.",
+          "Трава переходит в землю без квадратов, пена только у берега, навесы Рахеля своего цвета. Проблема - "
+          "канал весь белый, у моря нет пены, крупный лист в лоскутах."}},
         // 3.0.29-beta.19 (the survey 30.12, 11-18: foliage::crownPicture, animepaving)
         {"anime_survey_29b19", "3.0.29-beta.19", "effects.anime",
          {"Anime world: trees and paving", "Аніме-світ: дерева й бруківка", "Аниме-мир: деревья и мостовая"},

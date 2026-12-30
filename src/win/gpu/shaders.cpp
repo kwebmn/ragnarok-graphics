@@ -1235,10 +1235,18 @@ float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
     float tw, th;
     tex0.GetDimensions(tw, th);
     float top = log2(max(tw, th));
-    float3 part = tex0.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rgb;
-    float3 whole = tex0.SampleLevel(samp0, uv, max(top - 1.0, 0.0)).rgb;
     float2 k = sceneColor.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rg;
-    float3 low = lerp(whole, part, smoothstep(0.07, 0.16, length(part - whole)));
+    // 3.0.29-beta.22 (the survey, 19: square borders between the grass and the earth, each cell its own colour):
+    // the colour round the place, never over the picture's edge - the next picture goes on from there
+    float paint = 0.0;  // a clear blue is a painting on the ground (the arms on Moscovia's square), no earth nor grass
+    float3 low = float3(0.0, 0.0, 0.0);
+    [unroll] for (int t_ = 0; t_ < 9; ++t_) {
+        float turn = float(t_) * 0.7853982;
+        float2 o = t_ == 8 ? float2(0.0, 0.0) : float2(cos(turn), sin(turn)) * (t_ % 2 == 0 ? 0.16 : 0.09);
+        float3 one = tex0.SampleLevel(samp0, clamp(uv + o, 0.032, 0.968), max(top - 4.0, 0.0)).rgb;
+        low += one / 9.0;
+        paint = max(paint, smoothstep(0.16, 0.28, one.b - one.r));
+    }
     float green = smoothstep(0.015, 0.055, low.g - max(low.r, low.b)) +
                   smoothstep(0.02, 0.08, low.g - low.b) * smoothstep(-0.062, -0.022, low.g - low.r);
     green = saturate(green);
@@ -1247,6 +1255,7 @@ float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
     // grass: prt_fild05's banks, the blots on Prontera's side streets
     green *= lerp(1.0, smoothstep(0.10, 0.18, hue), smoothstep(0.74, 0.64, min(k.r, k.g)));
     float soil = max(green, smoothstep(0.70, 0.80, min(k.r, k.g) + 0.5 * (hue - 0.25)));  // not Morroc's brick
+    soil *= 1.0 - paint;
     [branch] if (soil < 0.01) return float4(low, 0.0);
     float close_ = smoothstep(0.55, 0.16, px) * stand;  // stand: 0 where the ground is seen along it
     float2 side = float2(up.y, -up.x);
@@ -1350,16 +1359,16 @@ float4 handRock(float2 uv, float3 w, float3 n, float px) {
     float light = dot(lean, normalize(float3(-0.45, 0.75, -0.35)));
     // strokes of the brush down the stone, and the ragged borders of the tones
     float along = hnoise(float2((w.x + w.z) * 0.55, w.y * 0.16) + id * 30.0) - 0.5;
-    light += along * 0.46 + (hnoise(float2(w.x - w.z, w.y) * 0.8) - 0.5) * 0.14 * close_;
+    light += along * 0.34 + (hnoise(float2(w.x - w.z, w.y) * 0.8) - 0.5) * 0.14 * close_;
     // smaller chips on the stone: slanting planes
     float2 chip = float2((w.x + w.z) * 0.20 + w.y * 0.07, w.y * 0.13 - (w.x - w.z) * 0.05) + id * 9.0;
     float2 cc = floor(chip), cf = chip - cc;
     light += (hhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.20;
     float s = 0.02 + 0.10 * saturate(px);
     // 3.0.29-beta.19 (the survey 30.12, 16: mjolnir_01's rocks a camouflage): the tones closer, the colour evener
-    float tone = lerp(0.76, 0.90, smoothstep(0.22 - s, 0.22 + s, light));
+    float tone = lerp(0.82, 0.92, smoothstep(0.22 - s, 0.22 + s, light));
     tone = lerp(tone, 1.02, smoothstep(0.50 - s, 0.50 + s, light));
-    tone = lerp(tone, 1.12, smoothstep(0.76 - s, 0.76 + s, light));
+    tone = lerp(tone, 1.09, smoothstep(0.76 - s, 0.76 + s, light));
     float3 low = lerp(part, near_, 0.10);
     float lum = dot(low, float3(0.3, 0.59, 0.11));
     float3 c = lerp(float3(lum, lum, lum), low, 0.85) * lerp(1.16, 0.88, smoothstep(0.25, 0.7, lum)) + 0.02;
@@ -2676,7 +2685,7 @@ void animeWaterColours(float3 own, out float3 shallow, out float3 middle, out fl
 // The body and the foam: `down` how deep it is there straight down (units), `beside` 0-1 what stands in it by the
 // pixel, `shoal` 1 by a shore, `light` the place's; .a how much of it is foam (no sky in that)
 float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 xz, float t, float fw,
-                      float3 own, float light, float clarity, float waves, bool foam) {
+                      float3 own, float light, float clarity, float waves, bool foam, float bank) {
     float3 shallow, middle, deepest;
     animeWaterColours(own, shallow, middle, deepest);
     float2 fp = float2(dot(xz, float2(0.8, 0.6)), dot(xz, float2(-0.6, 0.8)));
@@ -2690,6 +2699,17 @@ float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 
                     0.55 * animeNet(fp * 0.021 + 3.1, t * 0.35, 0.03 * where, fw * 0.021) * smoothstep(0.6, 2.4, fw));
     c += (0.35 * shallow + 0.06) * net * where * (0.25 + waves) *
          lerp(1.0, 0.45, smoothstep(6.0, 30.0, down));
+    // far off in the 3D view, where the net is too fine to be seen: long strokes of a brush, as wide on the screen
+    [branch] if (fw > 0.5) {
+        float lod = log2(fw * 7.0), whole_ = floor(lod), between = lod - whole_;
+        float s0 = exp2(-whole_), s1 = s0 * 0.5;
+        float2 go = float2(t * 0.6, t * 0.35);
+        float one = valueNoise((xz + go) * s0), two = valueNoise((xz + go) * s1 + 17.0);
+        float strokes = lerp(one, two, between);
+        float far_ = smoothstep(0.5, 1.6, fw);
+        c += (0.30 * shallow + 0.05) * smoothstep(0.62, 0.70, strokes) * far_ * (0.35 + waves * 0.65);
+        c *= 1.0 - 0.12 * smoothstep(0.36, 0.28, strokes) * far_;
+    }
     c *= light;
     float seen = exp(-down * lerp(0.55, 0.10, clarity));
     c = lerp(c, bed * lerp(float3(1.0, 1.0, 1.0), shallow * 1.15, saturate(down * 0.5)), seen * 0.85);
@@ -2698,7 +2718,8 @@ float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 
         float ragged = (valueNoise(fp * 0.32 + t * 0.12) - 0.5) * 1.1 + (valueNoise(fp * 0.95 - t * 0.17) - 0.5) * 0.5;
         float breath = 0.35 * sin(t * 0.7 + valueNoise(fp * 0.03) * 9.0);
         float soft = 0.16 + 0.2 * fw;
-        float at = down + ragged * 1.3;
+        // 3.0.29-beta.22 (the survey 30.12, 23): a shallow canal is no shore (the sewers all in froth) - foam by a bank
+        float at = down + ragged * 1.3 + (1.0 - bank) * 3.0;
         white = 1.0 - smoothstep(0.75 + breath, 0.75 + breath + soft, at);
         // the line coming in to the shore and gone as it comes
         float come = frac(t * 0.11 + valueNoise(fp * 0.02) * 2.0);
@@ -2706,6 +2727,7 @@ float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 
         white = max(white, (1.0 - smoothstep(0.13, 0.13 + soft, line2)) * 0.75 * smoothstep(0.0, 0.25, come) *
                                smoothstep(1.0, 0.7, come));
         white = max(white, smoothstep(0.45, 0.7, beside + ragged * 0.55) * 0.9) * shoal;
+        white *= lerp(0.45, 1.0, smoothstep(0.45, 0.95, light));  // a dark place's (Comodo): no bright rim
         c = lerp(c, float3(0.96, 0.99, 1.0) * light, white);
     }
     return float4(c, white);
@@ -2858,7 +2880,7 @@ float4 water(WaterIn i) {
         float3 ray = -toEye;  // straight down is +y
         float down = path / max(dot(ray, float3(r6, r7, r8)), 0.05) * max(ray.y, 0.0);
         // what stands in the water by the pixel: another depth there close to the water's own
-        float beside = 0.0, shoal = 1.0, reach = clamp(1.1 * f0 / waterZ * scale, 1.5, 12.0);
+        float beside = 0.0, shoal = 1.0, bank = 0.0, reach = clamp(1.1 * f0 / waterZ * scale, 1.5, 12.0);
         [branch] if ((life & 8) != 0) {
             [unroll] for (int k = 0; k < 8; ++k) {
                 float a = float(k) * 0.7853982;
@@ -2867,7 +2889,14 @@ float4 water(WaterIn i) {
                 float above = viewDepth(sceneDepth.Load(int3(q, 0))) - (waterZ + dot(o, dz));
                 beside += saturate(1.4 - abs(above + 0.4)) * 0.25;
                 shoal += above < 5.0 ? 0.0 : -0.125;
+                // the ground at the water's own height within four units, within nine
+                float far_ = (k % 2 == 0 ? 9.0 : 4.0) * f0 / waterZ * scale;
+                float2 o2 = float2(cos(a), sin(a)) * clamp(far_, 2.0, 160.0);
+                int2 q2 = clamp(int2(i.pos.xy + o2), int2(0, 0), int2(targetSize) - 1);
+                float there = viewDepth(sceneDepth.Load(int3(q2, 0))) - (waterZ + dot(o2, dz));
+                bank += smoothstep(0.35, -0.10, there) * (k % 2 == 0 ? 0.35 : 0.8);
             }
+            bank = saturate(bank);
             // 3.0.29-beta.11: deep water by it on most sides - a reed, a weed, a rope: none of a shore's foam
             shoal = smoothstep(0.45, 0.7, shoal);
         }
@@ -2876,7 +2905,7 @@ float4 water(WaterIn i) {
         [unroll] for (int e = 0; e < 8; ++e)
             own += tex0.SampleLevel(samp0, float2(frac(0.13 + float(e) * 0.618), (float(e) + 0.5) / 8.0), 0).rgb / 8.0;
         float4 made = animeWaterBody(bed, down, saturate(beside), shoal, i.world.xz, t, fw, own * i.diffuse.rgb, light,
-                                     twinY, waves, (life & 8) != 0);
+                                     twinY, waves, (life & 8) != 0, bank);
         float fresnel = 0.02 + 0.10 * twinX + 0.80 * pow(1.0 - ndv, 4.0);
         c = lerp(made.rgb, reflection, fresnel * (1.0 - made.a));
         // the sun's glints: small and crisp, in drifting patches
@@ -2932,7 +2961,7 @@ float4 water(WaterIn i) {
         c = lerp(c, float3(0.82, 0.86, 0.88) * lit, saturate(1.0 - thick / 2.2) * lumps * 0.7 * wintry);
     }
     // the ice: light and matte with a little of the sky in it, cracked, the snow on it by the banks and in drifts
-    float shown = saturate(thick / (drawn ? 0.3 : 0.8));  // the shore line fades in, no hard edge
+    float shown = saturate(thick / (drawn ? 0.55 : 0.8));  // the shore line fades in, no hard edge
     [branch] if (ice > 0.0) {
         float3 iceColour = lerp(float3(0.70, 0.79, 0.85), float3(0.86, 0.91, 0.95), valueNoise(fp * 0.03)) * lit;
         iceColour = lerp(iceColour, reflection, 0.12) * (1.0 - 0.22 * iceCracks(fp * 0.035, fw * 0.05));
@@ -3225,13 +3254,19 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
     // 3.0.29-beta.19 (17: Aldebaran's tower burnt white): a white wall in the sun keeps a tone for its drawing
     if (n0 > 0.0 && 1.0 / n0 < 6000.0) l2 *= 1.0 - 0.08 * smoothstep(0.80, 1.0, l) * (1.0 - shade);
+    // 3.0.29-beta.22 (24: the church's windows and floor burnt): under a roof what is light gets no lighter
+    if (sourceClamp.w < 0.5) l2 = lerp(l2, l, 0.6 * smoothstep(0.45, 0.80, l));
+    // 3.0.29-beta.22 (the survey 30.12, 26: past a dungeon's floor not black but nearly): what is black stays so
+    float some_ = smoothstep(0.02, 0.24, l);
+    l2 = lerp(l, l2, some_);
     // 3.0.29-beta.9: wood and tiles stay warm - the violet of the shade over them came out pink
     float warm = smoothstep(12.0, 26.0, length(lab.yz)) * smoothstep(0.0, 6.0, lab.y) * smoothstep(0.0, 8.0, lab.z);
     float2 lit = float2(lab.y * lerp(1.34, 1.12, warm) - 7.0 * kind.x,
                         lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
     float2 dim = float2(lab.y * 1.05 + 6.5 * (1.0 - 0.85 * warm) - 5.0 * green - 5.0 * kind.x,
                         lab.z * lerp(0.76, 0.92, warm) - 15.0 * (1.0 - 0.75 * warm) + 5.0 * green);
-    float2 ab = lerp(lit, dim, shade);
+    lit.y -= 3.0 * twinY * smoothstep(1.0, -4.0, lab.z);  // a blue cloth in the sun stays blue
+    float2 ab = lerp(lab.yz, lerp(lit, dim, shade), some_);
     // the wind over the grass: light waves going across the meadow
     [branch] if (twinY > 0.5 && sourceClamp.w > 0.5 && kind.x > 0.05) {
         float waves = sin(world.x * 0.075 + world.z * 0.045 + valueNoise(world.xz * 0.02) * 7.0 - holeX * 1.1);
@@ -6687,8 +6722,10 @@ float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
     float3 sum = own.rgb;
     float far = max(own.r, own.b), farSum = 1.0, sumW = 1.0;
     float2 first = handAlong(uv, float2(1.0, 0.0));
+    float2 sides = float2(0.0, 0.0);  // 3.0.29-beta.22 (18: Veins' cliffs all in short worms): a line goes on both ways
     [loop] for (int side = 0; side < 2; ++side) {
         float2 at = uv, way = side == 0 ? first : -first;
+        float mine = 0.0;
         [loop] for (int k = 1; k <= 18; ++k) {
             at += way * uiPixels.xy * 0.8;
             way = handAlong(at, way);
@@ -6697,10 +6734,13 @@ float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
             sum += s * w;
             sumW += w;
             far += max(s.r, s.b);
+            mine += max(s.r, s.b) / 18.0;
             farSum += 1.0;
         }
+        sides = side == 0 ? float2(mine, sides.y) : float2(sides.x, mine);
     }
     sum /= sumW;
+    far = lerp(far, min(sides.x, sides.y) * farSum, 0.5);
     return float4(max(sum.r, sum.b), far / farSum, sum.g, saturate(sum.r * 1.6));
 }
 float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highest across stays
@@ -6779,12 +6819,21 @@ float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colou
     float3 lab = drawnLab(fill);
     float ground = kind > 0.5 ? 1.0 : 0.0, house = 1.0 - ground;
     float chroma = length(lab.yz), hue = atan2(lab.z, lab.y);
-    lab.x = 100.0 * pow(saturate(lab.x / 100.0), lerp(0.84, 0.70, house));
+    // 3.0.29-beta.22 (the survey 30.12, 21 and 22): the blue and rose awnings of Rachel, the domes and Comodo's palm
+    // keep a colour of their own - no old plaster's cream, no wood's brown over them
+    float cool = smoothstep(1.5, 5.0, chroma) * smoothstep(0.5, -2.5, lab.z) * house;
+    float rose = smoothstep(4.0, 8.0, lab.y) * smoothstep(1.0, 0.6, abs(hue)) * house;
+    float leafy = smoothstep(4.0, 9.0, chroma) * smoothstep(1.62, 1.80, hue) * smoothstep(3.0, 2.7, hue) * house;
+    lab.x = 100.0 * pow(saturate(lab.x / 100.0),
+                        lerp(0.84, lerp(0.70, 0.80, smoothstep(45.0, 75.0, lab.x)), house));
     float warm = smoothstep(3.0, 13.0, chroma) * smoothstep(0.2, 0.4, hue) * smoothstep(1.85, 1.65, hue);
     float red = smoothstep(1.35, 0.95, hue) * warm;
     float wood = smoothstep(54.0, 40.0, lab.x) * smoothstep(5.0, 14.0, lab.x) * smoothstep(18.0, 8.0, chroma) * house;
     float plaster = smoothstep(55.0, 70.0, lab.x) * smoothstep(28.0, 14.0, chroma) * house;
-    lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house;
+    wood *= (1.0 - leafy) * (1.0 - cool);
+    plaster *= (1.0 - cool) * (1.0 - rose);
+    lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house + 0.80 * cool + 0.45 * rose;
+    lab.yz += float2(-3.0, 4.0) * leafy;
     lab.yz += float2(1.5, 7.0) * red * house + float2(4.0, 10.0) * wood + float2(0.8, 5.5) * plaster;
     lab.x += 8.0 * plaster;
     chroma = length(lab.yz);
