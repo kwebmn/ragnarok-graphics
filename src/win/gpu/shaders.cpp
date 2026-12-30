@@ -2596,8 +2596,12 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
-    float2 lit = float2(lab.y * 1.34 - 7.0 * kind.x, lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
-    float2 dim = float2(lab.y * 1.05 + 6.5 - 5.0 * green - 5.0 * kind.x, lab.z * 0.76 - 15.0 + 5.0 * green);
+    // 3.0.29-beta.9: wood and tiles stay warm - the violet of the shade over them came out pink
+    float warm = smoothstep(12.0, 26.0, length(lab.yz)) * smoothstep(0.0, 6.0, lab.y) * smoothstep(0.0, 8.0, lab.z);
+    float2 lit = float2(lab.y * lerp(1.34, 1.12, warm) - 7.0 * kind.x,
+                        lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
+    float2 dim = float2(lab.y * 1.05 + 6.5 * (1.0 - 0.85 * warm) - 5.0 * green - 5.0 * kind.x,
+                        lab.z * lerp(0.76, 0.92, warm) - 15.0 * (1.0 - 0.75 * warm) + 5.0 * green);
     float2 ab = lerp(lit, dim, shade);
     // the wind over the grass: light waves going across the meadow
     [branch] if (twinY > 0.5 && sourceClamp.w > 0.5 && kind.x > 0.05) {
@@ -5955,12 +5959,12 @@ float4 drawnAt(float2 uv, float2 texel, float level, float ownLevel, float kind)
     float warm = smoothstep(3.0, 13.0, chroma) * smoothstep(0.2, 0.4, hue) * smoothstep(1.85, 1.65, hue);
     float red = smoothstep(1.35, 0.95, hue) * warm;
     float green = smoothstep(6.0, 16.0, chroma) * smoothstep(1.6, 1.85, hue) * smoothstep(3.0, 2.7, hue);
-    float wood = smoothstep(50.0, 36.0, lab.x) * smoothstep(12.0, 20.0, lab.x) * smoothstep(16.0, 7.0, chroma) * house;
+    float wood = smoothstep(50.0, 36.0, lab.x) * smoothstep(5.0, 12.0, lab.x) * smoothstep(16.0, 7.0, chroma) * house;
     float plaster = smoothstep(52.0, 68.0, lab.x) * smoothstep(26.0, 14.0, chroma) * house;
-    lab.yz *= 1.0 + (0.55 * house + 0.12 * ground + 0.30 * leaf) * warm + 0.45 * red * house + 0.35 * green;
-    lab.yz += float2(5.0, 1.5) * red * house + float2(5.5, 9.0) * wood + float2(0.8, 5.0) * plaster;
-    lab.yz += float2(-3.0, 3.0) * green;
-    lab.x += 7.0 * plaster + 4.0 * leaf * smoothstep(20.0, 50.0, lab.x);
+    lab.yz *= 1.0 + (0.50 * house + 0.12 * ground + 0.20 * leaf) * warm + 0.10 * red * house + 0.08 * green * leaf;
+    lab.yz += float2(1.0, 8.0) * red * house + float2(3.5, 10.0) * wood + float2(0.8, 5.0) * plaster;
+    lab.yz += float2(-1.0, 2.0) * green * leaf;
+    lab.x += 7.0 * plaster + 2.0 * leaf * smoothstep(20.0, 50.0, lab.x);
     // the line in the fill's own darker colour, not black
     float drawnInk = ink * (0.80 * house + 0.38 * ground + 0.25 * leaf);
     lab = lerp(lab, float3(lab.x * 0.34 + 3.0, lab.y * 0.7 + 3.0, lab.z * 0.55 - 1.0), drawnInk);
