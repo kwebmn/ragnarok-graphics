@@ -33,7 +33,7 @@ Outcome edits(const Config& c, int cardLevel, const std::string& key, const std:
         for (const settings::IniEdit& e : effect_groups::settleLegacy(c.effects, cardLevel)) out.push_back(e);
     // 2.2: an effect's own switch or the mode while a set decides them - the set made the player's own first; 2.2.2:
     // custom chosen here as well, as on the Effects page
-    const effect_groups::Member* member = effect_groups::memberOf(key);
+    const effect_groups::Member* member = effect_groups::bySet(key) ? effect_groups::memberOf(key) : nullptr;
     if (member || key == "effects.tier" || (key == "effects.preset" && token == "custom")) {
         const std::string except = member ? member->key : key.substr(8);
         for (const auto& [k, v] : effect_groups::materialize(c.effects, cardLevel, except))

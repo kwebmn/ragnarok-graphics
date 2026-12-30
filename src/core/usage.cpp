@@ -39,13 +39,14 @@ std::vector<std::string> changes(const EffectSettings& was, const EffectSettings
     std::vector<std::string> out;
     for (const std::string& line : applied) {
         const std::string key = line.substr(0, line.find(' '));
-        if (!effect_groups::memberOf(key) && key != "tier") out.push_back(line);
+        if (!effect_groups::bySet(key) && key != "tier") out.push_back(line);
     }
     if (now.preset != EffectPreset::Custom) return out;
     const EffectSettings a = effect_groups::shown(was, card), b = effect_groups::shown(now, card);
     for (int i = 0; i < effect_groups::memberCount(); ++i) {
         const effect_groups::Member& m = effect_groups::members()[i];
-        if (a.*m.on != b.*m.on) out.push_back(std::string(m.key) + (a.*m.on ? " 1 -> 0" : " 0 -> 1"));
+        if (m.level != effect_groups::kStyle && a.*m.on != b.*m.on)
+            out.push_back(std::string(m.key) + (a.*m.on ? " 1 -> 0" : " 0 -> 1"));
     }
     static const char* const kTiers[] = {"auto", "classic", "remaster"};
     if (a.tier != b.tier)

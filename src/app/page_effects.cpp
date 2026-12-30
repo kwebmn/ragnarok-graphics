@@ -233,7 +233,7 @@ public:
             const bool checked = SendMessageW(GetDlgItem(host_.window(), id), BM_GETCHECK, 0, 0) == BST_CHECKED;
             const char* token = checked ? "1" : "0";
             // 2.2: a switch of its own under a set - the set made the player's, with it, in one write
-            if (!effect_groups::memberOf(key) || !makeCustom(key, token)) set(setting(key), token, true);
+            if (!effect_groups::bySet(key) || !makeCustom(key, token)) set(setting(key), token, true);
             host_.rebuild();  // what is under it follows the box
             return;
         }
@@ -277,7 +277,7 @@ private:
         const char* token = SendMessageW(ctl, BM_GETCHECK, 0, 0) == BST_CHECKED ? "1" : "0";
         // a group's box as its own; a switch of its own under a set makes the set the player's (2.2)
         const bool group = key.compare(0, 14, "effects.group_") == 0;
-        if (group || !effect_groups::memberOf(key) || !makeCustom(key.c_str(), token)) set(s, token, true);
+        if (group || !effect_groups::bySet(key) || !makeCustom(key.c_str(), token)) set(s, token, true);
         host_.rebuild();
     }
 

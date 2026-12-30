@@ -33,7 +33,8 @@ EXPECTED = {"install.bat",  # 2.10: the only .bat - for an older update.bat, whi
             "uaro-graphics/launcher/art-dawn.jpg", "uaro-graphics/launcher/art-day.jpg",
             "uaro-graphics/launcher/art-sunset.jpg", "uaro-graphics/launcher/art-winter.jpg",
             "uaro-graphics/launcher/look-classic.jpg", "uaro-graphics/launcher/look-remaster.jpg",
-            "uaro-graphics/launcher/look-better.jpg", "uaro-graphics/launcher/logo.webp",
+            "uaro-graphics/launcher/look-better.jpg", "uaro-graphics/launcher/look-usual.jpg",
+            "uaro-graphics/launcher/look-anime.jpg", "uaro-graphics/launcher/logo.webp",
             "uaro-graphics/licenses/exo2-ofl.txt", "uaro-graphics/licenses/cinzel-ofl.txt",
             # 3.0.26-beta.16: the chat's microphone (Whisper on the PC) and its licences - whisper.cpp in it, the
             # models it downloads

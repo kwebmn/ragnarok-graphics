@@ -1170,14 +1170,16 @@ void LauncherView::tick() {
 void LauncherView::openPicker() {
     if (!looksRead_) {  // «Як у грі», «Покращена», «Ремастер»'s pictures; «Авто» shows the improved one darker
         looksRead_ = true;
-        static const wchar_t* const kFiles[3] = {L"look-classic.jpg", L"look-better.jpg", L"look-remaster.jpg"};
+        static const wchar_t* const kFiles[kLookPictures] = {L"look-classic.jpg", L"look-better.jpg",
+                                                             L"look-remaster.jpg", L"look-usual.jpg",
+                                                             L"look-anime.jpg"};
         std::string bytes;
-        for (int i = 0; i < 3; ++i) {
+        for (int i = 0; i < kLookPictures; ++i) {
             bytes.clear();
             looks_[i] =
                 readFile(artDir_ + L"\\" + kFiles[i], bytes) ? launcherart::decode(bytes) : launcherart::Image{};
+            lookW_[i] = lookH_[i] = 0;
         }
-        lookW_ = lookH_ = 0;
     }
     picking_ = true;
     hover_ = pressed_ = Hit{};
@@ -1286,17 +1288,22 @@ void LauncherView::composePicker() {
         const bool hot = on(PickPart::Option, int(i));
         panel::roundRect(pic_, pb(o.box), 8 * s, kRaise, hot ? 1.0f : 0.86f, current || hot ? kGold : kLine,
                          current ? 1.0f : hot ? 0.6f : 1.0f, current ? 2 * s : edge);
-        if (o.choice != presets::Choice::Picture) continue;
+        const bool style = o.choice == presets::Choice::Style;
+        if (o.choice != presets::Choice::Picture && !style) continue;
         const int w = int(o.box.w - 10 * s), h = int(float(w) * 9.0f / 16.0f);
         if (w <= 0 || h <= 0) continue;
-        if (w != lookW_ || h != lookH_) {
-            for (int k = 0; k < 3; ++k) shrink(looks_[k], w, h, lookPx_[k]);
-            lookW_ = w;
-            lookH_ = h;
+        // «Авто» (0) the improved picture darker, «Як у грі» (1), «Покращена» (2), «Ремастер» (3); the style's own two
+        const bool dark = !style && o.variant == 0;
+        const int k = style ? 3 + std::clamp(o.variant, 0, 1) : dark ? 1 : std::clamp(o.variant - 1, 0, 2);
+        if (w != lookW_[k] || h != lookH_[k]) {
+            shrink(looks_[k], w, h, lookPx_[k]);
+            lookW_[k] = w;
+            lookH_[k] = h;
         }
-        // «Авто» (0) the improved picture darker, «Як у грі» (1), «Покращена» (2), «Ремастер» (3)
-        const int k = o.variant == 0 ? 1 : std::clamp(o.variant - 1, 0, 2);
-        blitRounded(pic_, o.box.x + 5 * s, o.box.y + 5 * s, 6 * s, lookPx_[k], w, h, o.variant == 0 ? 0.45f : 1.0f);
+        blitRounded(pic_, o.box.x + 5 * s, o.box.y + 5 * s, 6 * s, lookPx_[k], w, h, dark ? 0.45f : 1.0f);
+        if (style && o.variant == 1 && data_.styleHeavy)  // the ground of its words (wordsPicker)
+            panel::roundRect(pic_, pb(Box{o.box.x + 5 * s, o.box.y + 5 * s + float(h) - 34 * s, float(w), 34 * s}),
+                             6 * s, 0x000000, 0.66f);
     }
     // its bottom row: the test, undo (while a pick may be undone), all the settings
     panel::roundRect(pic_, pb(P.test), 8 * s, kRaise, 0.9f, kGold, on(PickPart::Test) ? 0.9f : 0.45f, edge);
@@ -1361,7 +1368,18 @@ void LauncherView::wordsPicker(HDC dc) {
         const Style st{Face::SemiBold, 12.5f, current ? kGoldHi : on(PickPart::Option, int(i)) ? kWhite : kText};
         const std::wstring full = t(presets::nameOf(o.choice, o.variant));
         const float cx = o.box.x + o.box.w / 2, width = o.box.w - 10 * s;
-        if (o.choice == presets::Choice::Picture) {
+        if (o.choice == presets::Choice::Style) {
+            line(dc, st, fit(dc, st, full, int(width)), cx, o.box.y + o.box.h - 9 * s, 0);
+            if (o.variant != 1 || !data_.styleHeavy) continue;
+            const Style small{Face::SemiBold, 11, kWhite};
+            const std::vector<std::wstring> lines = wrap(dc, small, t(Text::LookStyleHeavy), int(width - 8 * s), 2);
+            const float imageH = width * 9.0f / 16.0f;
+            float y = o.box.y + 5 * s + imageH - (lines.size() > 1 ? 20 : 13) * s;
+            for (const std::wstring& l : lines) {
+                line(dc, small, l, cx, y, 0);
+                y += 14 * s;
+            }
+        } else if (o.choice == presets::Choice::Picture) {
             const size_t open = full.find(L" (");
             const std::wstring name = open == std::wstring::npos ? full : full.substr(0, open);
             line(dc, st, fit(dc, st, name, int(width)), cx, o.box.y + o.box.h - 9 * s, 0);

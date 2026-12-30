@@ -4,6 +4,8 @@
 #include <string>
 
 #include "core/config.hpp"
+#include "core/effect_groups.hpp"
+#include "core/setting_change.hpp"
 #include "core/settings/choice_presets.hpp"
 #include "core/settings/schema.hpp"
 #include "test.hpp"
@@ -24,6 +26,38 @@ TEST(choice_presets_choices_own_their_keys) {
                     seen.insert(key);
                 }
             }
+}
+
+// 3.0.29-beta.17: «Стиль світу» - its own one key, over any «Картинка»: neither changes the other
+TEST(choice_presets_style_stands_over_any_picture) {
+    using presets::Choice;
+    CHECK_EQ(presets::variants(Choice::Style), 2);
+    CHECK(presets::headOf(Choice::Style) == Text::LookStyle);
+    CHECK(presets::nameOf(Choice::Style, 1) == Text::LookStyleAnime);
+    CHECK_EQ(presets::match(Choice::Style, parseConfig("")).variant, int(presets::Style::Usual));  // off by default
+    for (const char* set : {"off", "auto", "medium", "strong", "custom"}) {
+        const Config c = parseConfig(std::string("[effects]\npreset = ") + set + "\nanime = 1\n");
+        CHECK_EQ(presets::match(Choice::Style, c).variant, int(presets::Style::Anime));
+        for (int card = 1; card <= 3; ++card) {
+            CHECK(effect_groups::effective(c.effects, card).anime);  // drawn, whatever the set
+            CHECK(effect_groups::shown(c.effects, card).anime);
+        }
+    }
+    CHECK(!effect_groups::effective(parseConfig("[effects]\npreset = strong\n").effects, 3).anime);
+    // the group's box and the light modes still turn it off
+    EffectSettings e = parseConfig("[effects]\npreset = strong\nanime = 1\n").effects;
+    CHECK(!effect_groups::atMost(e, 2).anime);
+    for (bool& g : e.groups) g = false;
+    CHECK(!effect_groups::effective(e, 3).anime);
+    // switched in Alt+O under a set: one line, the set stays; an effect's own switch still makes the set the player's
+    const Config strong = parseConfig("[effects]\npreset = strong\n");
+    std::vector<IniEdit> edits;
+    CHECK(settingchange::edits(strong, 3, "effects.anime", "1", edits) == settingchange::Outcome::Edits);
+    CHECK_EQ(edits.size(), size_t(1));
+    edits.clear();
+    settingchange::edits(strong, 3, "effects.grass", "0", edits);
+    CHECK(edits.size() > 1);
+    for (const IniEdit& l : edits) CHECK(l.key != "anime");  // the set written out says nothing of the style
 }
 
 // 3.0.21-beta.7: «Налаштування» is not a part of the interface's look - no look turns the player's own place off (the

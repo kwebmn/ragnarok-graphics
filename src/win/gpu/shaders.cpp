@@ -1163,7 +1163,7 @@ float4 handPaving(float2 uv, float2 w, float px) {
 }
 // 3.0.29-beta.15 (the owner 30.12: «земля, трава какая-то не очень»): grass, earth and sand drawn by the place in the
 // world, no tile of the picture's in it - its colour from the whole picture (a part of it where two meet), grass in
-// three tones whose borders are blades, tufts of a few strokes standing up the screen (up: that way on the ground),
+// three tones whose borders are blades, tufts of a few strokes standing to the map's north (up),
 // earth in long strokes with a pebble here and there. .a how much it is such ground: green, or a picture without lines.
 float handTufts(float2 w, float2 up, float size, float many, float px, out float tip) {
     float2 side = float2(up.y, -up.x);
@@ -1408,8 +1408,9 @@ float4 shade(PsIn i) {
             float px = sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8);
             [branch] if (steep > 0.6) laid = handPaving(uv0, w.xz, px);
             [branch] if (laid.a < 0.996) {
-                float2 ahead = float2(r6, r8);  // up the screen on the ground
-                ahead = dot(ahead, ahead) > 1e-4 ? normalize(ahead) : float2(0.0, 1.0);
+                // 3.0.29-beta.17 (the owner 30.12: «кручу камеру, текстуры двигаются с камерой»): the map's north, not
+                // up the screen - by the view the whole drawing swung round the map's corner as the camera turned
+                const float2 ahead = float2(0.0, 1.0);
                 float stand = smoothstep(0.22, 0.45, abs(dot(across, normalize(P))) / max(length(across), 1e-12));
                 float4 soil = float4(0.0, 0.0, 0.0, 0.0);
                 // 3.0.29-beta.15: up a slope the place goes on by its height; the rock over the grass

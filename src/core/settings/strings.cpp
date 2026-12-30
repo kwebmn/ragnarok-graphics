@@ -4092,9 +4092,11 @@ constexpr Entry kTexts[] = {
     // 2.6: the Main page
     {Text::LookHead, "How the game looks", "Як виглядає гра", "Как выглядит игра"},
     {Text::LookNote,
-     "Three choices, each on its own: the picture, the interface, the textures. Every setting stays on its page.",
-     "Три окремі вибори: картинка, інтерфейс, текстури. Кожне налаштування й далі на своїй сторінці.",
-     "Три отдельных выбора: картинка, интерфейс, текстуры. Каждая настройка по-прежнему на своей странице."},
+     "Four choices, each on its own: the picture, the interface, the textures, the world's style. Every "
+     "setting stays on its page.",
+     "Чотири окремі вибори: картинка, інтерфейс, текстури, стиль світу. Кожне налаштування й далі на своїй сторінці.",
+     "Четыре отдельных выбора: картинка, интерфейс, текстуры, стиль мира. Каждая "
+     "настройка по-прежнему на своей странице."},
     {Text::LookPicture, "Picture", "Картинка", "Картинка"},
     {Text::LookAuto, "Auto (by the card's speed)", "Авто (за швидкістю відеокарти)", "Авто (по скорости видеокарты)"},
     {Text::LookGame, "As in the game", "Як у грі", "Как в игре"},
@@ -12496,6 +12498,12 @@ constexpr Entry kTexts[] = {
      "Под открытым небом трава, земля и светлая городская мостовая рисуются по месту на карте: пучки и травинки, "
      "длинные мазки, камни - узор не повторяется. Выключите - и останется узор игры, нарисованный от руки. Часть "
      "«Рисунка от руки»."},
+    // 3.0.29-beta.17: the launcher's fourth choice
+    {Text::LookStyle, "World style", "Стиль світу", "Стиль мира"},
+    {Text::LookStyleUsual, "Usual", "Звичайний", "Обычный"},
+    {Text::LookStyleAnime, "Anime", "Аніме", "Аниме"},
+    {Text::LookStyleHeavy, "Heavy for your graphics card", "Заважкий для вашої відеокарти",
+     "Тяжеловат для вашей видеокарты"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

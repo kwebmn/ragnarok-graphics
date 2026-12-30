@@ -63,18 +63,21 @@ Text kindName(Kind k) {
 }
 
 Text headOf(Choice c) {
-    return c == Choice::Picture ? Text::LookPicture : c == Choice::Interface ? Text::LookUi : Text::LookTextures;
+    static const Text heads[kChoices] = {Text::LookPicture, Text::LookUi, Text::LookTextures, Text::LookStyle};
+    return heads[int(c)];
 }
 
 Text nameOf(Choice c, int variant) {
     static const Text picture[] = {Text::LookAuto, Text::LookGame, Text::LookBetter, Text::LookRemaster};
     static const Text ui[] = {Text::LookUiNew, Text::LookUiScreen, Text::LookUiClassic};
     static const Text textures[] = {Text::LookTexHd, Text::LookTexLight, Text::LookTexOriginal};
+    static const Text style[] = {Text::LookStyleUsual, Text::LookStyleAnime};
+    static const Text* const names[kChoices] = {picture, ui, textures, style};
     if (variant < 0 || variant >= variants(c)) return Text::LookAuto;
-    return c == Choice::Picture ? picture[variant] : c == Choice::Interface ? ui[variant] : textures[variant];
+    return names[int(c)][variant];
 }
 
-int variants(Choice c) { return c == Choice::Picture ? 4 : 3; }
+int variants(Choice c) { return c == Choice::Picture ? 4 : c == Choice::Style ? 2 : 3; }
 
 std::vector<std::pair<std::string, std::string>> keysOf(Choice c, int variant) {
     switch (c) {
@@ -93,6 +96,10 @@ std::vector<std::pair<std::string, std::string>> keysOf(Choice c, int variant) {
                 case Textures::HdLight: return {{"ai.enabled", "1"}, {"ai.scale", "2"}, {"ai.compress", "on"}};
                 case Textures::Original: return {{"ai.enabled", "0"}};
             }
+            return {};
+        case Choice::Style:
+            if (variant < 0 || variant >= 2) return {};
+            return {{"effects.anime", Style(variant) == Style::Anime ? "1" : "0"}};
     }
     return {};
 }

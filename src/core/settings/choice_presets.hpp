@@ -14,11 +14,14 @@ namespace uagfx::settings::presets {
 // «Текстури» (the HD texture pack, lighter, or the game's pictures). A choice writes only its keys; what the player
 // changed by hand shows as «змінено N».
 
-enum class Choice : int { Picture, Interface, Textures };
-constexpr int kChoices = 3;
+// 3.0.29-beta.17 (the owner 30.12, «ввести аниме режим в лаунчере для выбора?», «да, делать»): «Стиль світу» - a look
+// over any «Картинка», not a fifth of them
+enum class Choice : int { Picture, Interface, Textures, Style };
+constexpr int kChoices = 4;
 enum class Picture : int { Auto, Game, Better, Remaster };  // «Авто», «Як у грі», «Покращена», «Ремастер»
 enum class Ui : int { New, NewScreen, Classic };            // «Новий», «Новий екран, вікна гри», «Класичний»
 enum class Textures : int { Hd, HdLight, Original };        // «HD», «HD економно», «Оригінальні»
+enum class Style : int { Usual, Anime };                    // «Звичайний», «Аніме»
 
 int variants(Choice c);
 // The variant's keys: "section.key" -> the token it writes
@@ -51,7 +54,7 @@ Persona persona(Kind k, const Suggestion& card);  // the new look takes the card
 Kind suggestedKind(int cardLevel, unsigned long long vramMb, bool integrated);
 Text kindName(Kind k);  // «Хочу все нове», ...
 
-Text headOf(Choice c);             // «Картинка», «Інтерфейс», «Текстури»
+Text headOf(Choice c);             // «Картинка», «Інтерфейс», «Текстури», «Стиль світу»
 Text nameOf(Choice c, int variant);  // the variant's words
 
 }  // namespace uagfx::settings::presets

@@ -1586,6 +1586,8 @@ void MainWindow::refreshLauncher() {
         const presets::Match now = presets::match(choice, c);
         d.looks[k].variant = now.variant;
         d.looks[k].changed = now.changed;
+        // 3.0.29-beta.17: «Стиль світу» in the line only when it is the anime's - the line is long as it is
+        if (choice == presets::Choice::Style && now.variant == int(presets::Style::Usual)) continue;
         if (!d.look.empty()) d.look += L" \x00B7 ";
         // 3.0.28-beta.35: without what is in brackets - «Авто (по скорости видеокарты)…» hid the other two choices
         const std::wstring name = wtr(lang_, presets::nameOf(choice, now.variant));
@@ -1599,6 +1601,7 @@ void MainWindow::refreshLauncher() {
     d.card = card;
     d.cardName = wide(machine.adapter);
     d.fitsCard = fits && !machine.adapter.empty();
+    d.styleHeavy = m.cardLevel() < 2;  // 3.0.29-beta.17
     d.undoable = !lookUndo_.empty();
     d.seen = seen_;  // 3.0.18-beta.195: «Журнал змін»'s «нове»
     d.cardCheck = cardCheck_;  // 3.0.18-beta.198

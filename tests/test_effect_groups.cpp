@@ -40,7 +40,7 @@ TEST(effect_groups_sets_grow_from_weak_to_strong) {
         CHECK(!(off.*x.on));
         CHECK(!(weak.*x.on) || (medium.*x.on));
         CHECK(!(medium.*x.on) || (strong.*x.on));
-        CHECK((strong.*x.on) == (x.level > 0));
+        CHECK((strong.*x.on) == (x.level > 0));  // the style's (kStyle) as written: off here
     }
     CHECK(weak.torch && !weak.grass && medium.grass && !medium.materials && strong.materials);
     CHECK(weak.tier == 1 && strong.tier == 2);
@@ -137,7 +137,8 @@ TEST(effect_groups_materialize_writes_the_set_then_custom) {
     e.preset = EffectPreset::Medium;
     e.groups[Plants] = false;  // the group stays the group's: the switches are the set's
     const auto lines = materialize(e, 3, "grass");
-    CHECK_EQ(lines.size(), size_t(memberCount()) - 1 + 2);  // every switch but the one left out, tier, preset
+    // every switch but the one left out and the style's (3.0.29-beta.17: kStyle), then tier, preset
+    CHECK_EQ(lines.size(), size_t(memberCount()) - 2 + 2);
     CHECK(lines.back().first == "preset" && lines.back().second == "custom");
     bool grass = false, torch = false, materials = false, tier = false;
     for (const auto& [key, value] : lines) {
