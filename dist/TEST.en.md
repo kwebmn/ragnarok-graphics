@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.20 — what's new · 2026-12-30
+
+- The anime world comes on with the group of effects "Whole screen" off too. Choosing "Anime" in the launcher changed nothing then.
+- The button "A problem - report" in the list of checks sends its report again. The site used to refuse it.
+
 # uaRO Graphics 3.0.29-beta.19 — what's new · 2026-12-30
 
 - Houses and the church in the 3D view: no black walls over the rooms any more - the driver itself stood them on the blocks beside.
