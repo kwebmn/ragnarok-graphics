@@ -461,7 +461,8 @@ int sendCheckReport(const std::wstring& file, int logSlot) {
     if (!readFile(file, note) || note.empty()) return 1;
     if (note.size() > report::kMostComment) note.resize(report::kMostComment);
     Model m;
-    const NewReport r = sendNew(m.paths().dir, makeUpload(m, "check", false, note, {}, logSlot));
+    // 3.0.29-beta.20: "manual" - the site knows no reason "check" and refused every one of them (422), the note lost
+    const NewReport r = sendNew(m.paths().dir, makeUpload(m, "manual", false, note, {}, logSlot));
     return r.code.empty() && !r.queued ? 1 : 0;
 }
 

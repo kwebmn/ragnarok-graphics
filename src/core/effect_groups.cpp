@@ -285,7 +285,9 @@ EffectSettings effective(const EffectSettings& in, int card) {
     for (const OldMember& o : kOldMembers)  // 2.6.22: an old file's groups, as they were grouped then
         if (!in.legacyGroups[o.group]) e.*o.on = false;
     for (const Member& m : kMembers)
-        if (!in.groups[m.group]) e.*m.on = false;
+        // 3.0.29-beta.20 (a player's anime world chosen in the launcher did not come on: «Весь экран» off by hand long
+        // before): a style is chosen by itself, no group's box turns it off
+        if (!in.groups[m.group] && m.level != kStyle) e.*m.on = false;
     for (const Strength& s : kOldStrengths) scale(e, s, in.legacyStrength[s.group]);
     for (const Strength& s : kStrengths) scale(e, s, in.groupStrength[s.group]);
     return e;
