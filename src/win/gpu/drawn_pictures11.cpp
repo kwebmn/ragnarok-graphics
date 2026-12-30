@@ -226,7 +226,7 @@ bool Renderer11::ensureHand(Texture& t, ID3D11ShaderResourceView* source, bool g
         c.uiPixels[0] = 1.0f / float(hand.baseWidth);
         c.uiPixels[1] = 1.0f / float(hand.baseHeight);
         c.uiPixels[3] = float(level) + std::log2(float(sd.Width) / float(plan.width));
-        c.sharpen = ground ? 1.0f : 0.0f;
+        c.sharpen = ground ? 1.0f : t.leafy ? 2.0f : 0.0f;  // 2 a large leaf (3.0.29-beta.23)
         c.footprint = what;
         setConstants(c);
         ID3D11ShaderResourceView* read[2] = {from, with};

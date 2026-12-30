@@ -217,7 +217,7 @@ bool Renderer::Impl::ensureHand(uint32_t id, Texture& t, bool ground) {
         c.uiPixels[0] = 1.0f / float(hand.baseWidth);
         c.uiPixels[1] = 1.0f / float(hand.baseHeight);
         c.uiPixels[3] = ownLevel;
-        c.sharpen = ground ? 1.0f : 0.0f;
+        c.sharpen = ground ? 1.0f : t.leafy ? 2.0f : 0.0f;  // 2 a large leaf (3.0.29-beta.23)
         c.footprint = what;
         const D3D12_RESOURCE_DESC d = into.res->GetDesc();
         D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_RENDER_TARGET;

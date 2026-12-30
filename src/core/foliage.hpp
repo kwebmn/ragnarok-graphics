@@ -14,9 +14,10 @@ bool leafyTexture(const uint32_t* argb, int width, int height, bool spriteCache)
 // and snowed trees - by its picture's outline. The anime world alone draws them as leaves
 bool crownPicture(const uint32_t* argb, int width, int height);
 // 3.0.29-beta.22 (the survey 30.12, 25: Splendide's pods, Eclage's leaves as large as houses painted as whole crowns):
-// one leaf or a few, by how long its outline is for its size - under kBigLeaf a leaf (4-10), a crown's 12 and more (the
-// 72 green pictures of 54 maps' models looked at)
-constexpr float kBigLeaf = 11.0f;
+// one leaf or a few, by how long its outline is for its size - under kBigLeaf a leaf, a crown's 12.4 and more (the 72
+// green pictures of 54 maps' models looked at)
+constexpr float kBigLeaf = 12.2f;
+constexpr int kCrownHoles = 24;  // per cent of holes at the least: under it a page of planks and leaves (Eclage)
 float outlineOf(const uint32_t* argb, int width, int height);
 // Whether the anime world draws a picture as leaves: a crown by its green or by its outline, no single leaf
 bool animeLeaves(const uint32_t* argb, int width, int height, bool leafy, bool spriteCache);

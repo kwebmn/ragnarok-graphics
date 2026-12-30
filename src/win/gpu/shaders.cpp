@@ -1363,7 +1363,7 @@ float4 handRock(float2 uv, float3 w, float3 n, float px) {
     // smaller chips on the stone: slanting planes
     float2 chip = float2((w.x + w.z) * 0.20 + w.y * 0.07, w.y * 0.13 - (w.x - w.z) * 0.05) + id * 9.0;
     float2 cc = floor(chip), cf = chip - cc;
-    light += (hhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.20;
+    light += (hhash(cc + step(cf.y, cf.x) * 31.0) - 0.5) * 0.10;
     float s = 0.02 + 0.10 * saturate(px);
     // 3.0.29-beta.19 (the survey 30.12, 16: mjolnir_01's rocks a camouflage): the tones closer, the colour evener
     float tone = lerp(0.82, 0.92, smoothstep(0.22 - s, 0.22 + s, light));
@@ -3255,7 +3255,7 @@ float4 anime_ps(PresentOut i) : SV_Target {
     // 3.0.29-beta.19 (17: Aldebaran's tower burnt white): a white wall in the sun keeps a tone for its drawing
     if (n0 > 0.0 && 1.0 / n0 < 6000.0) l2 *= 1.0 - 0.08 * smoothstep(0.80, 1.0, l) * (1.0 - shade);
     // 3.0.29-beta.22 (24: the church's windows and floor burnt): under a roof what is light gets no lighter
-    if (sourceClamp.w < 0.5) l2 = lerp(l2, l, 0.6 * smoothstep(0.45, 0.80, l));
+    if (twinY < 0.5) l2 = lerp(l2, l * 0.97, 0.9 * smoothstep(0.45, 0.80, l));
     // 3.0.29-beta.22 (the survey 30.12, 26: past a dungeon's floor not black but nearly): what is black stays so
     float some_ = smoothstep(0.02, 0.24, l);
     l2 = lerp(l, l2, some_);
@@ -6740,7 +6740,7 @@ float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
         sides = side == 0 ? float2(mine, sides.y) : float2(sides.x, mine);
     }
     sum /= sumW;
-    far = lerp(far, min(sides.x, sides.y) * farSum, 0.5);
+    far = lerp(far, min(sides.x, sides.y) * farSum, 0.8);
     return float4(max(sum.r, sum.b), far / farSum, sum.g, saturate(sum.r * 1.6));
 }
 float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highest across stays
@@ -6817,12 +6817,17 @@ float4 handEven(float2 uv) {  // the colours near its own gathered: flat fields 
 }
 float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colours (as drawnAt's)
     float3 lab = drawnLab(fill);
+    // 3.0.29-beta.23: a large leaf (kind 2) keeps its green - paled as a wall, Comodo's palms were grey in its light
+    [branch] if (kind > 1.5) {
+        lab.x = 100.0 * pow(saturate(lab.x / 100.0), 0.86);
+        return float4(drawnRgb(float3(clamp(lab.x, 0.0, 98.0), lab.yz * 1.30 + float2(-1.0, 2.0))), a);
+    }
     float ground = kind > 0.5 ? 1.0 : 0.0, house = 1.0 - ground;
     float chroma = length(lab.yz), hue = atan2(lab.z, lab.y);
     // 3.0.29-beta.22 (the survey 30.12, 21 and 22): the blue and rose awnings of Rachel, the domes and Comodo's palm
     // keep a colour of their own - no old plaster's cream, no wood's brown over them
     float cool = smoothstep(1.5, 5.0, chroma) * smoothstep(0.5, -2.5, lab.z) * house;
-    float rose = smoothstep(4.0, 8.0, lab.y) * smoothstep(1.0, 0.6, abs(hue)) * house;
+    float rose = smoothstep(8.0, 16.0, lab.y) * smoothstep(0.8, 0.4, abs(hue)) * house;
     float leafy = smoothstep(4.0, 9.0, chroma) * smoothstep(1.62, 1.80, hue) * smoothstep(3.0, 2.7, hue) * house;
     lab.x = 100.0 * pow(saturate(lab.x / 100.0),
                         lerp(0.84, lerp(0.70, 0.80, smoothstep(45.0, 75.0, lab.x)), house));
@@ -6832,7 +6837,7 @@ float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colou
     float plaster = smoothstep(55.0, 70.0, lab.x) * smoothstep(28.0, 14.0, chroma) * house;
     wood *= (1.0 - leafy) * (1.0 - cool);
     plaster *= (1.0 - cool) * (1.0 - rose);
-    lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house + 0.80 * cool + 0.45 * rose;
+    lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house + 0.40 * cool + 0.25 * rose;
     lab.yz += float2(-3.0, 4.0) * leafy;
     lab.yz += float2(1.5, 7.0) * red * house + float2(4.0, 10.0) * wood + float2(0.8, 5.5) * plaster;
     lab.x += 8.0 * plaster;
