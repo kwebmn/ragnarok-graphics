@@ -636,7 +636,40 @@ float mnoise(float2 p) {
 // 3.0.4-beta.31: the ground's (mnoise), its hash in integers - the sine's broke it along its lattice here too
 float leafNoise(float2 p) { return mnoise(p); }
 
+// 3.0.29-beta.11 ([effects] anime_leaves; beta.10 evened them on the picture: a halo, no change inside):
+// the leaves' own picture gathered into clean patches - its colours over a few leaves (the holes left out), then a
+// dark, a middle and a light tone against the whole crown's; the draw's light kept. It lies on the leaves: no ripple
+float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c) {
+    const float3 lw = float3(0.299, 0.587, 0.114);
+    float3 raw = tex0.SampleGrad(samp0, uv, du, dv).rgb;
+    float fine = max(1.0 / 110.0, max(length(du), length(dv)));
+    float4 even = float4(raw, 1.0) * 0.15, whole = float4(0.0, 0.0, 0.0, 0.0);
+    [unroll] for (int k = 0; k < 9; ++k) {
+        float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 9.0) * 0.040;
+        float4 s = tex0.SampleGrad(samp0, uv + float2(cos(a), sin(a)) * off, float2(fine, 0.0), float2(0.0, fine));
+        float w = smoothstep(0.35, 0.9, s.a);
+        even += float4(s.rgb, 1.0) * w;
+    }
+    [unroll] for (int m = 0; m < 6; ++m) {
+        float2 at = float2(0.25 + 0.25 * float(m % 3), 0.35 + 0.3 * float(m / 3));
+        float4 s = tex0.SampleGrad(samp0, at, float2(0.1, 0.0), float2(0.0, 0.1));
+        float w = smoothstep(0.2, 0.9, s.a) + 0.01;
+        whole += float4(s.rgb, 1.0) * w;
+    }
+    even.rgb /= even.a;
+    whole.rgb /= whole.a;
+    float ratio = dot(even.rgb, lw) / max(dot(whole.rgb, lw), 0.04);
+    float tone = lerp(0.66, 0.98, smoothstep(0.80, 0.90, ratio));
+    tone = lerp(tone, 1.26, smoothstep(1.10, 1.20, ratio));
+    float3 made = lerp(whole.rgb, even.rgb * dot(whole.rgb, lw) / max(dot(even.rgb, lw), 0.04), 0.5) * tone;
+    made = max(made + (raw - even.rgb) * 0.22, 0.0);  // a little of the leaves left
+    float light = clamp(dot(c, lw) / max(dot(raw, lw), 0.06), 0.0, 2.0);
+    return made * light;
+}
+
 float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
+    bool patches = sourceClamp.w > 0.5;
+    [branch] if (patches) c = leafPatches(uv, du, dv, c);
     float2 lo = sourceRect.xy * scale + 0.5 + float2(jitterX, jitterY);
     float2 hi = sourceRect.zw * scale + 0.5 + float2(jitterX, jitterY);
     float2 q = clamp((pos - (lo + hi) * 0.5) / max((hi - lo) * 0.5, 1.0), -1.0, 1.0);
@@ -676,6 +709,10 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
                      (1.0 - tex0.SampleGrad(samp0, uv + up * 2.0, du, dv).a) * 0.35;
         float lumps = smoothstep(0.3, 0.6, leafNoise(onLeaf * 6.0 + seed * 1.3 + 2.7) + 0.25);
         float lying = saturate(open * 1.4) * lumps * saturate(0.75 - q.y * 0.45) * (capSteps / 32.0);
+        if (patches) {  // 3.0.29-beta.11: whole caps, not a speck a leaf
+            float cap = leafNoise(onLeaf * 4.5 + seed * 1.3 + 2.7) * 0.7 + leafNoise(onLeaf * 10.0 + seed) * 0.3;
+            lying = smoothstep(0.42, 0.52, cap + 0.10 - q.y * 0.28) * min(capSteps / 16.0, 1.0);
+        }
         float3 snowLit = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), saturate(luma * 2.4));
         c = lerp(c, snowLit, lying * 0.9);
     }
@@ -690,7 +727,7 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c) {
                              dot(tex0.SampleGrad(samp0, uv + float2(0.0, o.y), du, dv).rgb, lw) -
                                  dot(tex0.SampleGrad(samp0, uv - float2(0.0, o.y), du, dv).rgb, lw));
         float2 gs = float2(dot(grad, du * float2(tw, th)), dot(grad, dv * float2(tw, th)));
-        c *= clamp(1.0 + dot(gs, sun) * 1.4 * uiPixels.z, 0.75, 1.25);
+        c *= clamp(1.0 + dot(gs, sun) * (patches ? 0.3 : 1.4) * uiPixels.z, 0.75, 1.25);
         float3 n = normalize(float3(q, sqrt(saturate(1.0 - dot(q, q) * 0.85)) + 0.3));
         float lit = dot(n, normalize(float3(sun, 0.8)));
         float hollow = 1.0 - 0.16 * saturate(1.0 - length(q)) * saturate(0.6 + q.y);
@@ -2160,20 +2197,22 @@ void animeWaterColours(float3 own, out float3 shallow, out float3 middle, out fl
     middle = lerp(animeRgb(float3(0.56, hue * 1.1)), float3(0.13, 0.63, 0.80), blue);
     deepest = lerp(animeRgb(float3(0.36, hue)), float3(0.07, 0.38, 0.68), blue);
 }
-// The body and the foam: `down` how deep it is there straight down (units), `near` 0-1 what stands in it beside the
-// pixel, `light` the place's; .a how much of it is foam (no sky in that)
-float4 animeWaterBody(float3 bed, float down, float beside, float2 xz, float t, float fw, float3 own, float light,
-                      float clarity, float waves, bool foam) {
+// The body and the foam: `down` how deep it is there straight down (units), `beside` 0-1 what stands in it by the
+// pixel, `shoal` 1 by a shore, `light` the place's; .a how much of it is foam (no sky in that)
+float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 xz, float t, float fw,
+                      float3 own, float light, float clarity, float waves, bool foam) {
     float3 shallow, middle, deepest;
     animeWaterColours(own, shallow, middle, deepest);
     float2 fp = float2(dot(xz, float2(0.8, 0.6)), dot(xz, float2(-0.6, 0.8)));
     float broad = valueNoise(fp * 0.022 + t * 0.02) - 0.5;  // wide patches: a deep sea is no single flat colour
     float3 c = lerp(shallow, middle, smoothstep(1.0, 11.0, down + broad * 3.0));
     c = lerp(c, deepest, smoothstep(8.0, 36.0, down + broad * 22.0));
-    float net = max(animeNet(fp * 0.075, t * 0.55, 0.035, fw * 0.075),
-                    0.55 * animeNet(fp * 0.021 + 3.1, t * 0.35, 0.03, fw * 0.021) * smoothstep(0.6, 2.4, fw));
-    float where = smoothstep(0.34, 0.62, valueNoise(fp * 0.035 - t * 0.03));
-    c += (0.35 * shallow + 0.06) * net * (0.25 + 0.75 * where) * (0.25 + waves) *
+    // the net in drifting patches, a line now wide, now gone: whole and even it was a swimming pool's (beta.10)
+    float where = smoothstep(0.40, 0.66, valueNoise(fp * 0.028 - t * 0.03) * 0.72 +
+                                             valueNoise(fp * 0.16 + t * 0.05) * 0.28);
+    float net = max(animeNet(fp * 0.062, t * 0.55, 0.045 * where, fw * 0.062),
+                    0.55 * animeNet(fp * 0.021 + 3.1, t * 0.35, 0.03 * where, fw * 0.021) * smoothstep(0.6, 2.4, fw));
+    c += (0.35 * shallow + 0.06) * net * where * (0.25 + waves) *
          lerp(1.0, 0.45, smoothstep(6.0, 30.0, down));
     c *= light;
     float seen = exp(-down * lerp(0.55, 0.10, clarity));
@@ -2183,14 +2222,14 @@ float4 animeWaterBody(float3 bed, float down, float beside, float2 xz, float t, 
         float ragged = (valueNoise(fp * 0.32 + t * 0.12) - 0.5) * 1.1 + (valueNoise(fp * 0.95 - t * 0.17) - 0.5) * 0.5;
         float breath = 0.35 * sin(t * 0.7 + valueNoise(fp * 0.03) * 9.0);
         float soft = 0.16 + 0.2 * fw;
-        float at = down + ragged;
+        float at = down + ragged * 1.3;
         white = 1.0 - smoothstep(0.75 + breath, 0.75 + breath + soft, at);
         // the line coming in to the shore and gone as it comes
         float come = frac(t * 0.11 + valueNoise(fp * 0.02) * 2.0);
         float line2 = abs(at - lerp(4.2, 1.2, come));
         white = max(white, (1.0 - smoothstep(0.13, 0.13 + soft, line2)) * 0.75 * smoothstep(0.0, 0.25, come) *
                                smoothstep(1.0, 0.7, come));
-        white = max(white, smoothstep(0.35, 0.6, beside + ragged * 0.35) * 0.9);
+        white = max(white, smoothstep(0.45, 0.7, beside + ragged * 0.55) * 0.9) * shoal;
         c = lerp(c, float3(0.96, 0.99, 1.0) * light, white);
     }
     return float4(c, white);
@@ -2343,7 +2382,7 @@ float4 water(WaterIn i) {
         float3 ray = -toEye;  // straight down is +y
         float down = path / max(dot(ray, float3(r6, r7, r8)), 0.05) * max(ray.y, 0.0);
         // what stands in the water by the pixel: another depth there close to the water's own
-        float beside = 0.0, reach = clamp(1.1 * f0 / waterZ * scale, 1.5, 12.0);
+        float beside = 0.0, shoal = 1.0, reach = clamp(1.1 * f0 / waterZ * scale, 1.5, 12.0);
         [branch] if ((life & 8) != 0) {
             [unroll] for (int k = 0; k < 8; ++k) {
                 float a = float(k) * 0.7853982;
@@ -2351,13 +2390,16 @@ float4 water(WaterIn i) {
                 int2 q = clamp(int2(i.pos.xy + o), int2(0, 0), int2(targetSize) - 1);
                 float above = viewDepth(sceneDepth.Load(int3(q, 0))) - (waterZ + dot(o, dz));
                 beside += saturate(1.4 - abs(above + 0.4)) * 0.25;
+                shoal += above < 5.0 ? 0.0 : -0.125;
             }
+            // 3.0.29-beta.11: deep water by it on most sides - a reed, a weed, a rope: none of a shore's foam
+            shoal = smoothstep(0.45, 0.7, shoal);
         }
         // the map's water's colour: its picture's own mean (eight of its texels)
         float3 own = float3(0.0, 0.0, 0.0);
         [unroll] for (int e = 0; e < 8; ++e)
             own += tex0.SampleLevel(samp0, float2(frac(0.13 + float(e) * 0.618), (float(e) + 0.5) / 8.0), 0).rgb / 8.0;
-        float4 made = animeWaterBody(bed, down, saturate(beside), i.world.xz, t, fw, own * i.diffuse.rgb, light,
+        float4 made = animeWaterBody(bed, down, saturate(beside), shoal, i.world.xz, t, fw, own * i.diffuse.rgb, light,
                                      twinY, waves, (life & 8) != 0);
         float fresnel = 0.02 + 0.10 * twinX + 0.80 * pow(1.0 - ndv, 4.0);
         c = lerp(made.rgb, reflection, fresnel * (1.0 - made.a));
@@ -2696,30 +2738,7 @@ float4 anime_ps(PresentOut i) : SV_Target {
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
         rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
     }
-    // 3.0.29-beta.10 ([effects] anime_leaves: holeY): a crown's leaves gathered into clean patches - its colours evened
-    // over a few leaves (its own depth's alone), then a dark, a middle and a light tone; under the snow alike
-    float leaves = 0.0;
-    [branch] if (holeY > 0.5 && twinY > 0.5) {
-        float snowy = smoothstep(0.16, 0.08, kind.y) * smoothstep(0.45, 0.6, lab.x);
-        leaves = smoothstep(0.35, 0.85, crowd) * max(kind.x, 0.7 * snowy);
-        [branch] if (leaves > 0.02) {
-            float3 sum = lab;
-            float weight = 1.0;
-            [unroll] for (int k = 0; k < 14; ++k) {
-                float a = float(k) * 2.399963, off = sqrt((float(k) + 0.5) / 14.0) * 8.5 * twinX;
-                int2 q = p + int2(floor(float2(cos(a), sin(a)) * off + 0.5));
-                float w = 1.0 - smoothstep(0.03, 0.10, abs(animeNear(q) / n0 - 1.0));
-                sum += animeLab(sceneColor.Load(int3(clamp(q, int2(0, 0), int2(uiPixels.xy) - 1), 0)).rgb) * w;
-                weight += w;
-            }
-            float3 even = sum / weight;
-            float off = even.x - found.w;
-            float tone = even.x - 0.05 * smoothstep(-0.02, -0.07, off) + 0.07 * smoothstep(0.04, 0.09, off);
-            lab = lerp(lab, float3(tone + 0.22 * (lab.x - even.x), even.yz * 1.06), leaves);
-            sun = lerp(sun, smoothstep(-0.07, 0.0, off + 0.13 * found.z), leaves);
-            ink *= 1.0 - 0.55 * leaves;
-        }
-    }
+    ink *= 1.0 - 0.75 * holeY * crowd * kind.x;  // 3.0.29-beta.11: hardly a line inside a crown (anime_leaves)
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
@@ -4827,7 +4846,7 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     // 3.0.29-beta.10: fogEnable 1 the anime world's - from a deep root to a light yellow tip, their own shade soft
     if (fogEnable != 0) {
         float tip = smoothstep(0.05, 0.95, 1.0 - i.uv.y);
-        c = i.colour * lerp(float3(0.70, 0.80, 0.76), float3(1.24, 1.20, 0.96), tip) * (0.86 + 0.24 * card.g);
+        c = i.colour * lerp(float3(0.52, 0.66, 0.62), float3(1.26, 1.22, 0.92), tip) * (0.55 + 0.62 * card.g);
     }
     if (heads > 0.0) {  // by how much of the pixel each has: far off the flowers melt into the grass, none blinks
         float3 heart = float3(0.86, 0.60, 0.14) * (0.75 + 0.4 * i.colour.g);
