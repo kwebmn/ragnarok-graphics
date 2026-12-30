@@ -12436,12 +12436,15 @@ constexpr Entry kTexts[] = {
      "после выхода из игры и возвращения их не видно, хотя они ещё действуют."},
     {Text::FxAnime, "Anime world", "Аніме-світ", "Аниме-мир"},  // 3.0.29-beta.4
     {Text::FxAnimeHint,
-     "The world as if drawn by hand: clean patches of colour, soft steps of light, thin outlines. Characters, "
-     "monsters, skills and the interface stay as they are. Off by default, in no set of the effects.",
-     "Світ ніби намальований від руки: чисті плями кольору, м'які сходинки світла, тонкі контури. Персонажі, монстри, "
-     "уміння та інтерфейс лишаються як є. Типово вимкнено, до жодного набору ефектів не входить.",
-     "Мир будто нарисован от руки: чистые пятна цвета, мягкие ступени света, тонкие контуры. Персонажи, монстры, "
-     "умения и интерфейс остаются как есть. По умолчанию выключено, ни в один набор эффектов не входит."},
+     "The light and colours of an anime: sun and shade parted, violet shadows, bright edges of roofs and trees, waves "
+     "of wind over the grass; in the 3D view a deep blue sky with big painted clouds by day. The textures stay sharp; "
+     "characters, monsters, skills and the interface stay as they are. Off by default, in no set of the effects.",
+     "Світло й кольори аніме: сонце й тінь розділені, тіні бузкові, краї дахів і дерев підсвічені, по траві біжать "
+     "хвилі вітру; у 3D-режимі вдень глибоке синє небо з великими намальованими хмарами. Текстури лишаються чіткими; "
+     "персонажі, монстри, уміння та інтерфейс - як є. Типово вимкнено, до жодного набору ефектів не входить.",
+     "Свет и цвета аниме: солнце и тень разделены, тени сиреневые, края крыш и деревьев подсвечены, по траве бегут "
+     "волны ветра; в 3D-режиме днём глубокое синее небо с большими нарисованными облаками. Текстуры остаются чёткими; "
+     "персонажи, монстры, умения и интерфейс - как есть. По умолчанию выключено, ни в один набор эффектов не входит."},
     {Text::FxAnimeLines, "Outlines", "Контури", "Контуры"},
     {Text::FxAnimeLinesHint, "How dark the outlines of houses, trees and rocks are; 0 % none.",
      "Наскільки темні контури будинків, дерев і каменів; 0 % — без них.",

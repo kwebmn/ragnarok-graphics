@@ -866,6 +866,11 @@ TEST(config_view3d_sky_parts_on_by_default_and_live) {
     const EffectSettings e = parseConfig("").effects;
     CHECK(e.skyStars && e.skyMoon && e.skyDawn);
     CHECK_EQ(view3d::skyParts(true, true, true), 7);
+    // 3.0.29-beta.6: the anime world's sky takes a bit none of the others has, and a float keeps all of them
+    const int others = view3d::skyParts(true, true, true, view3d::Ranges::Low, true) | view3d::kPanoramaPart |
+                       view3d::winterPart(1.0f) | view3d::kFirstStarPart | (255 << view3d::kFirstStarShift);
+    CHECK_EQ(others & view3d::kAnimeSkyPart, 0);
+    CHECK_EQ(int(float(others | view3d::kAnimeSkyPart)), others | view3d::kAnimeSkyPart);
     CHECK_EQ(view3d::skyParts(false, true, true), 6);
     CHECK_EQ(view3d::skyParts(true, false, false), 1);
     CHECK_EQ(view3d::skyParts(false, false, false), 0);
