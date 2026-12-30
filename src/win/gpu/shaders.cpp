@@ -1010,7 +1010,7 @@ float handPen(float d, float per, float wide, float2 at, float gap) {
     return (1.0 - smoothstep(w - 0.5, w + 0.5, d * 8.0 / max(per, 1e-3))) *
            smoothstep(gap - 0.06, gap + 0.06, m * 0.6 + n * 0.4);
 }
-float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, float2 place) {
+float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, float soft, float2 place) {
     float tw, th;
     tex0.GetDimensions(tw, th);
     float2 size = float2(tw, th), gx = du * size, gy = dv * size;
@@ -1032,9 +1032,11 @@ float3 handDrawn(float2 uv, float2 du, float2 dv, float3 raw, float ground, floa
     float mains = handPen(k.g, per, 1.55 * thin, at, 0.16) * lerp(0.45, 1.0, smoothstep(7.0, 2.5, away));
     float fine = smoothstep(3.6, 1.5, away);
     float small_ = handPen(k.r, per, 1.0 * thin, at + 50.0, lerp(0.66, 0.38, some)) * 0.66 * fine;
-    float ink = max(mains, small_) * (1.0 - 0.45 * ground);
+    float ink = max(mains, small_) * (1.0 - 0.45 * soft);
     if (ground > 0.5) {  // grass: its blades are no lines of a drawing (rows of the same strokes on a field)
         float3 low = tex0.SampleLevel(samp0, uv, max(log2(max(tw, th)) - 4.0, 0.0)).rgb;
+        float2 edge = min(frac(uv), 1.0 - frac(uv)) * size;  // where the picture meets itself: no line of its own
+        ink *= smoothstep(1.0, 5.0, min(edge.x, edge.y));
         ink *= smoothstep(0.050, 0.020, low.g - max(low.r, low.b)) *
                smoothstep(0.30, 0.12, low.g - low.b + 0.5 * (low.g - low.r));
     }
@@ -1105,7 +1107,96 @@ float4 handPaving(float2 uv, float2 w, float px) {
     float two = mnoise(v * float2(0.09, 0.36) + 40.0) * 0.6 + mnoise(v * float2(0.2, 0.95) + 15.0) * 0.4;
     float brush = lerp(one, two, smoothstep(0.44, 0.54, handFbm(w * 0.028 + 60.0)));
     c *= 1.0 + (smoothstep(0.3, 0.7, brush) - 0.5) * 0.085;
-    return float4(saturate(c), laid);
+    return float4(saturate(c), smoothstep(0.30, 0.62, laid));  // the two layings do not mix
+}
+// 3.0.29-beta.15 (the owner 30.12: «земля, трава какая-то не очень»): grass, earth and sand drawn by the place in the
+// world, no tile of the picture's in it - its colour from the whole picture (a part of it where two meet), grass in
+// three tones whose borders are blades, tufts of a few strokes standing up the screen (up: that way on the ground),
+// earth in long strokes with a pebble here and there. .a how much it is such ground: green, or a picture without lines.
+float handTufts(float2 w, float2 up, float size, float many, float px, out float tip) {
+    float2 side = float2(up.y, -up.x);
+    float2 q = float2(dot(w, side), dot(w, up)) / size;
+    float2 c = floor(q);
+    float got = 0.0;
+    tip = 0.0;
+    [unroll] for (int k = 0; k < 6; ++k) {  // its own cell and those beside and below: a tuft reaches up and sideways
+        float2 cell = c + float2(float(k % 3) - 1.0, -float(k / 3));
+        float2 at = q - cell - float2(0.25 + 0.5 * mhash(cell + 11.0), 0.05 + 0.4 * mhash(cell + 57.0));
+        float here = step(mhash(cell + 203.0), many * smoothstep(0.30, 0.62, mnoise(cell * 0.23 + 60.0)));
+        float tall = 0.42 + 0.33 * mhash(cell + 91.0);
+        float h = at.y / tall;
+        float turn = mhash(cell + 77.0) - 0.5;
+        [unroll] for (int b = 0; b < 4; ++b) {
+            float lean = (float(b) - 1.5) * 0.20 + turn * 0.16;
+            float reach = 1.0 - 0.22 * abs(float(b) - 1.5 - turn);
+            float x = at.x - (float(b) - 1.5) * 0.045 - lean * h * h;
+            float wide = 0.040 * (1.0 - h / reach) + 0.004;
+            float in_ = 1.0 - smoothstep(wide - 0.4 * px / size, wide + 0.6 * px / size, abs(x));
+            in_ *= here * step(0.0, h) * step(h, reach);
+            tip = in_ > got ? h : tip;
+            got = max(got, in_);
+        }
+    }
+    return got;
+}
+float4 handSoil(float2 uv, float2 w, float2 up, float px, float stand) {
+    float tw, th;
+    tex0.GetDimensions(tw, th);
+    float top = log2(max(tw, th));
+    float3 part = tex0.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rgb;
+    float3 whole = tex0.SampleLevel(samp0, uv, max(top - 1.0, 0.0)).rgb;
+    float2 k = sceneColor.SampleLevel(samp0, uv, max(top - 3.0, 0.0)).rg;
+    float3 low = lerp(whole, part, smoothstep(0.07, 0.16, length(part - whole)));
+    float green = smoothstep(0.015, 0.055, low.g - max(low.r, low.b)) +
+                  smoothstep(0.02, 0.08, low.g - low.b) * smoothstep(-0.080, -0.035, low.g - low.r);
+    green = saturate(green);
+    float hue = max(low.r, max(low.g, low.b)) - min(low.r, min(low.g, low.b));
+    float soil = max(green, smoothstep(0.70, 0.80, min(k.r, k.g) + 0.5 * (hue - 0.25)));  // not Morroc's brick
+    [branch] if (soil < 0.01) return float4(low, 0.0);
+    float close_ = smoothstep(0.55, 0.16, px) * stand;  // stand: 0 where the ground is seen along it
+    float2 side = float2(up.y, -up.x);
+    float2 s = float2(dot(w, side), dot(w, up));
+    float lum = dot(low, float3(0.3, 0.59, 0.11));
+    // grass
+    float3 mid = lerp(float3(lum, lum, lum), low, 1.05);
+    mid = lerp(mid, float3(lum * 0.92, lum * 1.12, lum * 0.50), 0.35);
+    float blades = (mnoise(float2(s.x * 1.9, s.y * 0.45)) - 0.5) * 0.10 +
+                   (mnoise(float2(s.x * 0.8 + 9.0, s.y * 0.3)) - 0.5) * 0.08;
+    float wide = handFbm(w * 0.048 + 3.0) + blades * (0.35 + 0.65 * close_);
+    float soft = 0.010 + 0.05 * px;
+    float deep = 1.0 - smoothstep(0.42 - soft, 0.42 + soft, wide), lit = smoothstep(0.575 - soft, 0.575 + soft, wide);
+    float3 g = mid;
+    g = lerp(g, mid * float3(0.85, 0.93, 0.91), deep);
+    g = lerp(g, mid * float3(1.10, 1.07, 0.97) + float3(0.02, 0.02, 0.0), lit);
+    g *= 1.0 + (mnoise(float2(s.x * 0.10, s.y * 0.28) + 31.0) - 0.5) * 0.09;  // the brush
+    float some = smoothstep(0.42, 0.60, handFbm(w * 0.045 + 60.0));
+    float tip, tip2;
+    float tuft = handTufts(w, up, 6.4, 0.70, px, tip) * close_;
+    float fine = handTufts(w + 40.0, up, 3.7, 0.60, px, tip2) * close_;
+    g = lerp(g, lerp(mid * float3(0.60, 0.74, 0.72), mid * float3(0.96, 1.02, 0.80), tip2), fine * 0.55);
+    float3 blade = lerp(mid * float3(0.46, 0.62, 0.62), mid * float3(1.24, 1.18, 0.86), smoothstep(0.05, 0.75, tip));
+    g = lerp(g, blade, tuft * 0.85);
+    // earth and sand
+    float2 b = s + (float2(handFbm(s * 0.06), handFbm(s * 0.06 + 20.0)) - 0.5) * 9.0;
+    float drift = handFbm(float2(b.x * 0.028, b.y * 0.075) + 5.0);
+    float strokes = mnoise(float2(b.x * 0.10, b.y * 0.55) + 40.0) * 0.6 +
+                    mnoise(float2(b.x * 0.22, b.y * 1.2) + 8.0) * 0.4;
+    drift += (strokes - 0.5) * 0.16;
+    float3 e = low;
+    e = lerp(e, low * float3(0.93, 0.90, 0.90), 1.0 - smoothstep(0.42 - soft, 0.42 + soft * 2.0, drift));
+    e = lerp(e, min(low * float3(1.06, 1.06, 1.03) + 0.015, 1.0), smoothstep(0.57 - soft, 0.57 + soft * 2.0, drift));
+    float rim = (1.0 - smoothstep(0.0, 0.012 + 0.03 * px, abs(drift - 0.42))) *
+                smoothstep(0.45, 0.6, mnoise(b * 0.12 + 70.0));
+    e = lerp(e, low * float3(0.74, 0.66, 0.66), rim * 0.55 * close_);
+    float2 pc = floor(w / 4.6), pq = w / 4.6 - pc - 0.2 - 0.6 * float2(mhash(pc + 7.0), mhash(pc + 19.0));
+    float r = length(pq * float2(1.0, 1.35)) + (mnoise(pq * 9.0 + pc) - 0.5) * 0.03;
+    float big = 0.045 + 0.075 * mhash(pc + 33.0);
+    float there = step(mhash(pc + 5.0), 0.05 + 0.22 * some) * close_;
+    float a = 0.012 + 0.3 * px / 4.6;
+    e = lerp(e, low * float3(0.52, 0.45, 0.48), (1.0 - smoothstep(big, big + a, r)) * there);
+    e = lerp(e, lerp(low * 0.94, min(low * 1.14 + 0.03, 1.0), smoothstep(-0.02, 0.03, dot(pq, up))),
+             (1.0 - smoothstep(big - 0.026, big - 0.026 + a, r)) * there);
+    return float4(saturate(lerp(e, g, green)), soil);
 }
 #endif
 
@@ -1193,10 +1284,21 @@ float4 shade(PsIn i) {
         float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
                    float3(r9, r10, r11);
         float4 laid = float4(0.0, 0.0, 0.0, 0.0);
-        [branch] if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across))
-            laid = handPaving(uv0, w.xz, sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8));
+        [branch] if (((stage1.y >> 29) & 1) != 0 && abs(up) > 0.6 * length(across)) {
+            float px = sqrt(length(across)) * 0.9 * max(targetSize.y / 900.0, 0.8);
+            laid = handPaving(uv0, w.xz, px);
+            [branch] if (laid.a < 0.996) {
+                float2 ahead = float2(r6, r8);  // up the screen on the ground
+                ahead = dot(ahead, ahead) > 1e-4 ? normalize(ahead) : float2(0.0, 1.0);
+                float stand = smoothstep(0.22, 0.45, abs(dot(across, normalize(P))) / max(length(across), 1e-12));
+                float4 soil = handSoil(uv0, w.xz, ahead, px, stand);
+                float all = 1.0 - (1.0 - laid.a) * (1.0 - soil.a);
+                laid = float4(lerp(soil.rgb, laid.rgb, laid.a / max(all, 1e-3)), all);
+            }
+        }
+        float flat_ = floor_ * smoothstep(0.35, 0.6, abs(up) / max(length(across), 1e-12));  // a cliff: whole lines
         [branch] if (laid.a < 0.996)  // the paving over all of it: the picture's own is not drawn
-            laid.rgb = lerp(handDrawn(uv0, du, dv, t0.rgb, floor_, (w.xz + w.y * 0.7) * 0.64), laid.rgb, laid.a);
+            laid.rgb = lerp(handDrawn(uv0, du, dv, t0.rgb, floor_, flat_, (w.xz + w.y * 0.7) * 0.64), laid.rgb, laid.a);
         t0.rgb = laid.rgb;
     }
 #else
@@ -6353,6 +6455,7 @@ float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highes
     // where between the pixels its middle lies, in halves of a texel
     float off = clamp(0.5 * (a.r - b.r) / max(2.0 * c.r - a.r - b.r, 1e-3), -0.5, 0.5);
     float2 o = float2(-along.y, along.x) * off;
+    top *= step(0.17, c.g);  // a stroke alone on a bare wall is no line
     return float4(top * lerp(0.5, 1.0, step(0.33, c.g)), o * 0.5 + 0.5, light);
 }
 float4 handFar(float2 uv) {  // tex0 the middles; how far (8 pixels to 1): small lines, main ones, light ones
