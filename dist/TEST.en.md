@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.24 — what's new · 2026-12-30
+
+- Anime world: Morroc's paving is laid in even bricks, without torn dashes.
+- Anime world: the joints of Ayothaya's tiles are back, Comodo's palms are green all over.
+- Anime world: the lettering on signs is clearer, the pictures' colours are closer to the game's.
+
 # uaRO Graphics 3.0.29-beta.23 — what's new · 2026-12-30
 
 - Anime world: Comodo's palms are green again, the large leaves of Eclage and Splendide are richer, Eclage's bridges have no patches.
