@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.23 — what's new · 2026-12-30
+
+- Anime world: Comodo's palms are green again, the large leaves of Eclage and Splendide are richer, Eclage's bridges have no patches.
+- Anime world: light floors, walls and windows indoors no longer burn out.
+- Anime world: the water of Rachel's fountain and the lamps are calmer in colour, cliffs have fewer blots and short dashes.
+
 # uaRO Graphics 3.0.29-beta.22 — what's new · 2026-12-30
 
 - Anime world: the border between grass and earth no longer goes in squares along the map's cells.
