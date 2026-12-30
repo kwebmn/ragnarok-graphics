@@ -34,11 +34,14 @@ struct Settings {
     // 3.0.27-beta.69: what the real shadows need of the ground and its models worked out with them (OwnGround's
     // sunMade) - no read is made again for it, the renderer works it out where it is not there
     bool sunShadows = false;
+    // 3.0.29-beta.27 (the owner: «переноси»): the neighbours read in the game's own process too - Direct3D 11's 3D view
+    // draws them there; how much of them its memory has room for the reading thread sees (own_ground::ringRoom)
+    bool inGame = false;
     bool same(const Settings& o) const;  // but for sunShadows
 };
 
 // What the settings mean on a map: under the open sky (outdoors) the land past its edges - with its neighbours where
-// they can be read at all (the 64-bit renderer: their ~100 MB have no room in the game's own process); under a roof
+// they can be read at all (the 64-bit renderer; in the game's own process with Settings::inGame); under a roof
 // its rooms' walls
 struct Kind {
     bool outdoors = false;

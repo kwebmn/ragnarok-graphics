@@ -1,6 +1,7 @@
 // 3.0.27-beta.77 (core/map_wishes, F185): what of a map's own ground is read by the settings, and which of their
 // changes ask for the map shown once more
 #include "core/map_wishes.hpp"
+#include "core/own_ground.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -123,7 +124,7 @@ TEST(map_wishes_the_same_but_for_the_shadows) {
         &Settings::ownGround,       &Settings::roomWalls, &Settings::walls,          &Settings::flatWalls,
         &Settings::outskirtsRelief, &Settings::nearRing,  &Settings::easeSeams,      &Settings::realTowns,
         &Settings::seamsByPortals,  &Settings::farMaps,   &Settings::worldSea,       &Settings::farTextures,
-        &Settings::landPast};
+        &Settings::landPast,        &Settings::inGame};
     for (bool Settings::*const f : kAll) {
         Settings s = whole();
         s.*f = !(s.*f);
@@ -132,4 +133,33 @@ TEST(map_wishes_the_same_but_for_the_shadows) {
     Settings s = whole();
     s.sunShadows = true;
     CHECK(s.same(whole()) && !groundAgain(whole(), s, kField));
+}
+
+// 3.0.29-beta.27 (the owner 30.12: «переноси»): Direct3D 11's 3D view asks for the maps round it in the game's own
+// process - read there only while it does, by the room its memory has
+TEST(map_wishes_the_neighbours_in_the_games_own_process) {
+    Settings s;
+    s.nearRing = s.landPast = true;
+    CHECK(partOf(s, kFieldInTheGame) == Part::None);
+    Settings in = s;
+    in.inGame = true;
+    CHECK(partOf(in, kFieldInTheGame) == Part::Ring && partOf(in, {false, false}) == Part::None);
+    CHECK(groundAgain(s, in, kFieldInTheGame) && !groundAgain(in, s, kFieldInTheGame));
+    Settings land = in;
+    land.nearRing = false;
+    CHECK(partOf(land, kFieldInTheGame) == Part::Ring);
+    CHECK(groundAgain(in, land, kFieldInTheGame) && groundAgain(land, in, kFieldInTheGame));
+    Settings towns = in;
+    towns.realTowns = !towns.realTowns;
+    CHECK(groundAgain(in, towns, kFieldInTheGame));
+    CHECK(partOf(in, kField) == Part::Ring && !groundAgain(s, in, kField));  // the 64-bit renderer: as before
+}
+
+TEST(own_ground_ring_room_by_the_memory_left) {
+    using own_ground::RingRoom;
+    using own_ground::ringRoom;
+    const auto mb = [](uint64_t n) { return n << 20; };
+    CHECK(ringRoom(mb(2700)) == RingRoom::Ring && ringRoom(mb(1200)) == RingRoom::Ring);
+    CHECK(ringRoom(mb(1199)) == RingRoom::Land && ringRoom(mb(700)) == RingRoom::Land);
+    CHECK(ringRoom(mb(699)) == RingRoom::None && ringRoom(mb(270)) == RingRoom::None);
 }

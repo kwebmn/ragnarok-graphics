@@ -44,6 +44,8 @@
 #include "win/gpu/sharp_art_stats.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/own_sea.hpp"
+#include "core/own_ground_card.hpp"
 #include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "core/frame.hpp"
@@ -224,6 +226,10 @@ public:
     void setAiShown(uint8_t kinds, uint8_t sprites);
     void requestIcon(uint64_t key, int width, int height, const uint32_t* argb);
     void setIconSink(Renderer::IconSink sink, void* context);
+    void setLeftOutSink(Renderer::LeftOutSink sink, void* context) {  // 3.0.29-beta.27
+        leftOutSink_ = sink;
+        leftOutContext_ = context;
+    }
     void setGameTexels(Renderer::GameTexels source, void* context) {  // 3.0.20-beta.82
         gameTexels_ = source;
         gameTexelsContext_ = context;
@@ -691,6 +697,98 @@ private:
     ID3D11Buffer* wallVertices_ = nullptr;
     UINT wallVertexBytes_ = 0;
     std::string wallsTold_;
+    // 3.0.29-beta.27 (own_world11.cpp; the owner: «переноси»): what lies past the map's edges in the 3D view, as
+    // Direct3D 12 draws it, «Своя земля» off - the neighbours' ground, models, the land and the sea past them, our own
+    // ground past the game's sight. Read in the game's own process where it has the room (own_ground::ringRoom); its
+    // pictures and its two meshes kept on the card (own_ground_card), a picture sends its chunks' vertices' numbers
+    struct GroundDraw11 {  // a draw of the ground's or the models' buffer: its indices, ground_vs's bits
+        uint32_t first = 0, count = 0, bits = 0;
+        bool models = false;
+    };
+    struct CardMesh11 {  // a mesh's buffer on the card and how much of it is up
+        ID3D11Buffer* buffer = nullptr;
+        ID3D11ShaderResourceView* srv = nullptr;
+        own_ground::card::Layout layout;
+        uint32_t up = 0;
+    };
+    struct OwnWorld11 {
+        uint32_t serial = 0;
+        bool groundUp = false, up = false, modelsReady = false;
+        std::vector<uint32_t> ids, modelIds, waterIds;
+        uint32_t atlas = 0;
+        int part = 0, atlasRow = 0;  // what goes up now: its pictures, lightmaps, vertices, the models'...
+        size_t picture = 0, level = 0;
+        uint64_t bytes = 0, from = 0;
+        int pictures = 0;
+        double ms = 0.0, most = 0.0;
+        own_ground::Shading shading;
+        std::vector<uint32_t> colours[3];
+        std::vector<uint8_t> fresh[3];
+        float factors[3] = {-1.0f, -1.0f, -1.0f};
+        ownsea::Light light;
+        std::vector<float> cornerLight;
+        CardMesh11 ground, models;
+        own_ground::card::Lists groundLists, modelLists;
+        own_models::Learning learning;
+        uint32_t modelColours = 0;  // so many of the models' vertices have their colours up
+        uint64_t modelTints = ~0ull;
+        // this picture's
+        own_ground::Bend bend;
+        bool drawn = false, ringDrawn = false, waterDrawn = false, oneSea = false, seaPast = false;
+        float morph[2] = {0.0f, 0.0f}, modelsFrom = 0.0f;
+        uint32_t modelsOurs = 0;
+        FrameRecord rec, waterRec;
+        std::vector<GroundDraw11> draws;
+        std::vector<uint8_t> layers;  // each draw's (terrain::), 255 the models'
+        std::vector<uint32_t> indices;
+        ownsea::Making making;
+        // the water: the game's of this picture, else the map's own
+        uint32_t waterTexture = 0, waterColour = 0;
+        bool waterGame = false, waterLikeKnown = false, phaseKnown = false;
+        DrawSetup waterLike, like;
+        bool likeKnown = false;
+        int phase = 0;
+        uint64_t phaseAt = 0;
+        own_ground::SeaRim seaRim;
+        uint32_t seaRimOf = 0;
+        std::vector<uint32_t> bandFaces;
+        uint64_t frames = 0, triangles = 0, sentChunks = 0;
+    };
+    OwnWorld11 own_;
+    std::string ownFailedMap_;  // the card had no memory for this one's
+    uint64_t ownWantedAt_ = 0;  // the 3D view last seen: the world past the edges kept a while after it
+    uint32_t ownNextId_ = 0xF0000000u;
+    ID3D11VertexShader* groundVs_ = nullptr;
+    ID3D11Buffer* ownIndices_ = nullptr;
+    ID3D11Buffer* ownVertices_ = nullptr;
+    ID3D11Buffer* ownWaterIndices_ = nullptr;
+    UINT ownIndexBytes_ = 0, ownVertexBytes_ = 0, ownWaterIndexBytes_ = 0;
+    GroundDraw11 groundDraw_;                      // the one draw() issues now; count 0: the game's vertices
+    bool ownPass_ = false, ownSoft_ = false;       // draw() draws ours: no notes, no passes
+    int ownWater_ = 0;                             // 1 our water, 2 our lava
+    std::vector<uint8_t> bandVertices_;            // the record's with the faces over the edge band left out
+    Renderer::LeftOutSink leftOutSink_ = nullptr;  // the game's models left out (MapWorld's leftOutOwn)
+    void* leftOutContext_ = nullptr;
+    uint32_t leftOutTold_ = 0;
+    bool ownWorldAsked() const;                    // by the settings and the view
+    void ownWorldFrame();                          // present(): the settings told, the read one taken, put up
+    void dropOwnWorld();
+    void putUpOwnWorld(const OwnGround& g);
+    bool putOwnLevel(const OwnGround::Picture& p, uint32_t& id, size_t level, bool looks);
+    bool makeCardMesh(CardMesh11& m, const own_ground::card::Meshes& meshes, const char* what);
+    bool putCardMesh(CardMesh11& m, const own_ground::card::Meshes& meshes, uint32_t most);
+    void sendColours(CardMesh11& m, uint32_t first, uint32_t count, const uint32_t* colours);
+    void putModelColours(const OwnGround& g);
+    const OwnGround* ownShown() const;             // up on the card and wanted now; null: none
+    float ownMostDepth() const;
+    own_ground::Bend farBendNow() const;
+    void seaLevelsTo(float out[3]) const;
+    void drawOwnWorld11();                         // the ground and the models, with the world's opaque draws
+    void drawOwnWater11(const FrameRecord& rec, size_t from);
+    bool noteOwnWater11(const OwnGround& g, const FrameRecord& rec, const DrawCmd& d);
+    void groundConstants11(Constants& c) const;
+    const std::vector<uint8_t>& withoutBand(const FrameRecord& rec);
+    void tellLeftOut();
     struct SeamBatch11 {    // applySeams' batch: the groups giving its state and textures, its pieces of each size
         uint32_t in = 0, shows = 0;
         std::vector<uint32_t> pieces[2];  // seamStore_.shown()'s
@@ -1424,6 +1522,7 @@ private:
         uint32_t primitive = 0, firstIndex = 0, indexCount = 0;  // a draw by itself: its own
         SeamDraw11 seam;  // 3.0.5-beta.13: the seams' pieces on the card (count 0: none)
         ModelDraw11 model;  // 3.0.20-beta.10: the game's still models' faces on the card (count 0: none)
+        GroundDraw11 ground;  // 3.0.29-beta.27: the world past the map's edges (count 0: none)
         bool sameState(const Issue& o) const;
     };
     void flushBatch();     // the gathered draw call to the driver (3.0.5-beta.2: timed under [debug] profile)

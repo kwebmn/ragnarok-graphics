@@ -210,7 +210,7 @@ TEST(edge_walk_gives_up_when_no_nearer) {
     CHECK(!q.stuck(8, 2 * edgewalk::kStuckMs - 20));  // nearer each time: never
 }
 
-// Their switches: off as shipped, at once; idea 21's needs the near ring, Direct3D 12's
+// Their switches: off as shipped, at once; idea 21's needs the near ring
 TEST(edge_walk_and_near_maps_normal_rows) {
     const Config c = parseConfig("");
     CHECK(!c.edgeWalk && !c.effects.nearMapsNormal);
@@ -234,7 +234,7 @@ TEST(edge_walk_and_near_maps_normal_rows) {
         d3d12 = d3d12 || n.kind == settings::catalogue::NeedKind::Direct3D12;
         view3d = view3d || n.kind == settings::catalogue::NeedKind::View3d;
     }
-    CHECK(ring && d3d12);
+    CHECK(ring && !d3d12);  // 3.0.29-beta.27: Direct3D 11's too
     CHECK(!view3d);  // the game's own view's: no 3D view needed
     CHECK(settings::catalogue::find("interface.edge_walk") != nullptr);
 }
