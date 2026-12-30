@@ -186,6 +186,7 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"snow_light_wide_ps", ps, text}, true}, {{"snow_light_ps", ps, text}, true},
         {{"plain_ps", ps, text}, true},  // 3.0.28-beta.32: a copy of one tap
         {{"anime_light_ps", ps, text}, true}, {{"anime_ps", ps, text}, true},  // 3.0.29-beta.4
+        {{"drawn_ps", ps, text}, true},  // 3.0.29-beta.8
     };
 }
 
@@ -224,6 +225,7 @@ Renderer11::~Renderer11() {
     releaseSwapChain();
     for (auto& t : textures_) {
         dropMaterial(t.second);  // 1.14
+        dropDrawn(t.second);     // 3.0.29-beta.8
         drop(t.second.flat);     // 2.5.20
         drop(t.second.srv);
         drop(t.second.texture);
@@ -422,6 +424,7 @@ Renderer11::~Renderer11() {
     drop(plainPs_);  // 3.0.28-beta.32
     drop(animeFlatPs_);  // 3.0.29-beta.4
     drop(animePs_);
+    drop(drawnPs_);  // 3.0.29-beta.8
     for (Target& t : anime_) dropTarget(t);
     drop(torchLightPs_);
     drop(nightPs_);
@@ -782,6 +785,7 @@ bool Renderer11::compileShaders(const std::string& cacheFile, const std::string&
     if (wants[82].code.empty() || !psOf(wants[82], plainPs_)) plainPs_ = nullptr;  // 3.0.28-beta.32
     if (wants[83].code.empty() || !psOf(wants[83], animeFlatPs_)) animeFlatPs_ = nullptr;  // 3.0.29-beta.4
     if (wants[84].code.empty() || !psOf(wants[84], animePs_)) animePs_ = nullptr;
+    if (wants[85].code.empty() || !psOf(wants[85], drawnPs_)) drawnPs_ = nullptr;  // 3.0.29-beta.8
     for (int k = 0; k < 3; ++k)  // 3.0.28-beta.1
         if (wants[79 + k].code.empty() || !psOf(wants[79 + k], snowLightPs_[k])) snowLightPs_[k] = nullptr;
     if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
@@ -1065,6 +1069,7 @@ void Renderer11::releaseTexture(uint32_t id) {  // Direct3D 11 keeps it while qu
     // 0.89: a small one kept for the game's next of its size (32 MB of them at most) - a new surface's levels are
     // uploaded whole before it is first drawn (TextureLevels starts with all of them to upload), the old picture gone
     dropMaterial(it->second);  // 1.14
+    dropDrawn(it->second);     // 3.0.29-beta.8
     drop(it->second.flat);     // 2.5.20
     const Texture& t = it->second;
     const size_t bytes = textureBytes(t.width, t.height, t.levels);
@@ -2085,6 +2090,18 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         bindTarget();  // a material made just now bound its own
     }
     if (mat) materialConstants(d.fvf == d3d7::FVF_TL2, c);
+    // 3.0.29-beta.8 (draw.cpp): the anime world - the picture as drawn anew by the card
+    if (drawnWanted() && !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
+        !artDrawn && (s.zWrite || seamPass_) && t[0] != &white_ && t[0]->cells.empty() && c.uiMode == 0 &&
+        !(d.vertexCount == 4 &&
+          ai::flatQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount))) {
+        Texture& own = textures_.find(d.texture[0])->second;
+        if (ensureDrawn(own, srvs[0], d.fvf == d3d7::FVF_TL2)) {
+            srvs[0] = own.drawnSrv;
+            sampled[0].mipFilter = d3d7::TFP_LINEAR;
+        }
+        bindTarget();  // one made just now bound its own
+    }
     // 2.5.5 (draw.cpp 1.17): a sprite of the game's sprite cache (a character, a monster) facing the screen, blended
     // over - lit by the sun from its silhouette's sides
     if (!mat && effects_.spriteLight && effects_.spriteLightStrength > 0 && !s.ui && !water && !smoke && !lava &&
@@ -3114,6 +3131,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     waterSkyReady_ = false;  // 3.0.24-beta.129
     waterMore_ = false;                  // 3.0.24-beta.53
     materialsMade_ = 0;  // 1.14
+    drawnPicturesFrame();  // 3.0.29-beta.8
     flames_.clear();
     timeEnd();
     ProfileFrame* closed = profileClose();  // 3.0.5-beta.2: the frame closed now - its waits come below

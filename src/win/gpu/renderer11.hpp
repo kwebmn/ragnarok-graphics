@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/drawn_picture.hpp"
 #include "core/small_world.hpp"
 #include "core/breath.hpp"
 #include "core/critters.hpp"
@@ -247,6 +248,11 @@ private:
         ID3D11Texture2D* mat = nullptr;
         ID3D11ShaderResourceView* matSrv = nullptr;
         const void* matFor = nullptr;
+        // 3.0.29-beta.8: drawn anew for the anime world (drawn_pictures11.cpp), from the picture drawnFor
+        ID3D11Texture2D* drawn = nullptr;
+        ID3D11ShaderResourceView* drawnSrv = nullptr;
+        const void* drawnFor = nullptr;
+        bool drawnLeaves = false;
         // 2.5.20: super-light - a view of its last level (or the last of 16 a side: transparent), and its level
         ID3D11ShaderResourceView* flat = nullptr;
         int flatLevel = 0;
@@ -306,6 +312,12 @@ private:
     bool materialsWanted() const { return effects_.materials && effects_.materialsStrength > 0 && materialPs_; }
     bool ensureMaterial(Texture& t, ID3D11ShaderResourceView* source);
     static void dropMaterial(Texture& t);
+    ID3D11PixelShader* drawnPs_ = nullptr;  // 3.0.29-beta.8
+    drawnpic::Counter drawnCount_;
+    bool drawnWanted() const { return effects_.anime && effects_.animeDrawn && drawnPs_; }
+    void drawnPicturesFrame();
+    bool ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool ground);
+    static void dropDrawn(Texture& t);
     void materialConstants(bool ground, Constants& c) const;
     bool firefliesWanted() const { return effects_.fireflies && effects_.firefliesBrightness > 0 && fireflyPs_; }
     bool takeFirefly(const FrameRecord& rec, const DrawCmd& d);

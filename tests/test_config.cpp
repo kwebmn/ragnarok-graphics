@@ -287,6 +287,8 @@ TEST(config_effects_shadows_and_light) {
     CHECK(!d.anime && d.animeLines == 60);  // 3.0.29-beta.4
     const EffectSettings drawn = parseConfig("[effects]\nanime = 1\nanime_lines = 30\n").effects;
     CHECK(drawn.anime && drawn.animeLines == 30 && drawnByRenderer(drawn));
+    CHECK(drawn.animeDrawn);  // 3.0.29-beta.8
+    CHECK(!parseConfig("[effects]\nanime = 1\nanime_drawn = 0\n").effects.animeDrawn);
 }
 
 // 3.0.25-beta.3 (Reddit 9.12, a player's remake: paths between the map's portals; the owner «бери все»): the paths

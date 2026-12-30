@@ -1348,6 +1348,7 @@ enum class Text : uint16_t {
     DebugRecordEffects, DebugRecordEffectsHint,  // 3.0.28-beta.39
     BuffEaten, BuffEatenHint,  // 3.0.29-beta.1
     FxAnime, FxAnimeHint, FxAnimeLines, FxAnimeLinesHint,  // 3.0.29-beta.4
+    FxAnimeDrawn, FxAnimeDrawnHint,  // 3.0.29-beta.8
     Count
 };
 

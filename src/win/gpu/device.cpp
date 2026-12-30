@@ -1372,6 +1372,7 @@ void Renderer::Impl::upload(const UploadCmd& u, const uint32_t* px, const Sprite
     const D3D12_TEXTURE_COPY_LOCATION src = stage(*this, px, UINT(u.rect.width()), UINT(u.rect.height()));
     if (!src.pResource) return;
     if (u.level == 0 && t.mat && t.matFor == t.resource) dropMaterial(t);  // 1.8: new pixels, a new material
+    if (u.level == 0 && t.drawnFor == t.resource) dropDrawn(t);  // 3.0.29-beta.8
     transition(t.resource, t.state, D3D12_RESOURCE_STATE_COPY_DEST);
     D3D12_TEXTURE_COPY_LOCATION dst{};
     dst.pResource = t.resource;
@@ -2156,6 +2157,7 @@ void Renderer::Impl::destroy() {
         releaseCom(t.second.resource);
         releaseCom(t.second.ai);
         releaseCom(t.second.mat);  // 1.8
+        releaseCom(t.second.drawn);  // 3.0.29-beta.8
     }
     textures.clear();
     for (auto& p : pipelines) releaseCom(p.second);
@@ -2361,6 +2363,8 @@ void Renderer::Impl::destroy() {
     releaseCom(groundLifePs);
     releaseSnowLight();  // 3.0.28-beta.1
     releaseAnime();      // 3.0.29-beta.4
+    releaseCom(drawnPso);  // 3.0.29-beta.8
+    releaseCom(drawnPs);
     releaseCom(animeFlatPipeline);
     for (ID3D12PipelineState*& p : animePipelines) releaseCom(p);
     releaseCom(animeFlatPs);
@@ -3522,7 +3526,7 @@ void Renderer::Impl::retireDying() {
         auto it = textures.find(id);
         if (it == textures.end()) continue;
         s.garbage.push_back(it->second.resource);
-        for (const Place& p : {it->second.room, it->second.aiRoom, it->second.matRoom})  // 3.0.27-beta.73, .74
+        for (const Place& p : {it->second.room, it->second.aiRoom, it->second.matRoom, it->second.drawnRoom})
             if (p) s.rooms.push_back(p);
         freeSrv.push_back(it->second.srv);
         if (it->second.ai) {
@@ -3532,6 +3536,10 @@ void Renderer::Impl::retireDying() {
         if (it->second.mat) {  // 1.8
             s.garbage.push_back(it->second.mat);
             freeSrv.push_back(it->second.matSrv);
+        }
+        if (it->second.drawn) {  // 3.0.29-beta.8
+            s.garbage.push_back(it->second.drawn);
+            freeSrv.push_back(it->second.drawnSrv);
         }
         if (ai) ai->forget(id);
         laterLooks.drop(id);  // 3.0.20-beta.20
