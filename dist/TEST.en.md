@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.29-beta.18 — what's new · 2026-12-30
+
+- Rain falls out of clouds: in the 3D view the sky over Einbroch, Niflheim and any map in the rain turns grey, the sun does not show, the shadows are soft. To turn it off: Alt+O → "Picture", under "Precipitation" - "Overcast sky in the rain".
+- Dungeons seen from above no longer drown in one colour: the fog is half as thick, the floor and the walls show. To turn it off: "Thinner fog in the dungeons" under "No game fog under the open sky".
+- Night: a town darkens along with its sky, the moon's shadows are softer than the day's.
+- Prontera's houses and church, Geffen's tower, Morroc's houses and 17 more maps: no black void round the ceiling in the 3D view.
+- The caves' vaults are calmer - less like scales; the ribs of Comodo's vault are rounded.
+- A tree crown right by the camera no longer smears into long streaks.
+- Fixed: straight lines no longer cut the clouds (Yuno, Rachel).
+
 # uaRO Graphics 3.0.29-beta.17 — what's new · 2026-12-30
 
 - The launcher: a new choice, «World style» - «Usual» or «Anime», with two pictures of one place. Press the line with the game's look above the play button; one press brings the usual world back.
