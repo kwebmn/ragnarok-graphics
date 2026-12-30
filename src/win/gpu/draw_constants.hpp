@@ -210,6 +210,7 @@ inline float firstDepth(const FrameRecord& rec, const DrawCmd& d) {
 // fall on the screen (core/daylight.hpp).
 struct LeafLook {
     bool volume = false, through = false, tints = false;
+    bool patches = false;  // 3.0.29-beta.11: [effects] anime_leaves - the leaves in clean patches
     float sun[2] = {0.83f, 0.56f};
     float throughLight = 0.0f;  // trees::throughLight
     trees::Season season = trees::Season::Green;
@@ -223,7 +224,7 @@ struct LeafLook {
 // vertices, the card's leaves' from their node's box
 inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* crown, const LeafLook& look,
                           Constants& c) {
-    if (!look.volume && !look.through && !look.tints && look.snowCaps <= 0.0f) return;
+    if (!look.volume && !look.through && !look.tints && !look.patches && look.snowCaps <= 0.0f) return;
     if (x1 - x0 < 2.0f || y1 - y0 < 2.0f) return;
     c.stage1[1] |= 1u << 27;
     c.sourceRect[0] = x0;
@@ -236,6 +237,7 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
     c.uiPixels[2] = look.volume ? 1.0f : 0.0f;
     c.reproject[4] = look.through ? look.throughLight : 0.0f;
     c.sourceClamp[0] = c.sourceClamp[1] = c.sourceClamp[2] = 1.0f;
+    c.sourceClamp[3] = look.patches ? 1.0f : 0.0f;
     c.reproject[5] = trees::packRimeAndCaps(0.0f, look.snowCaps);  // 3.0.25-beta.4: r5 - the tiers' snow, the rime
     if (!look.tints || !crown) return;
     const trees::Shade sh = trees::shadeAt(crown[0], crown[1], look.season);
@@ -312,7 +314,7 @@ inline bool cardTreeLook(const std::vector<gamemodels::CardRun>& runs, const Lea
 }
 
 inline void leafShading(const FrameRecord& rec, const DrawCmd& d, const LeafLook& look, Constants& c) {
-    if (!look.volume && !look.through && !look.tints && look.snowCaps <= 0.0f) return;
+    if (!look.volume && !look.through && !look.tints && !look.patches && look.snowCaps <= 0.0f) return;
     const std::vector<uint8_t>& v = rec.vertexBytes();
     const size_t stride = FrameRecord::stride(d.fvf);
     float x0 = FLT_MAX, y0 = FLT_MAX, x1 = -FLT_MAX, y1 = -FLT_MAX, rhw = 0.0f;

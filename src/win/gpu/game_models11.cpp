@@ -376,6 +376,7 @@ LeafLook Renderer11::leafLookNow() const {
     l.volume = effects_.treeVolume;
     l.through = effects_.leafLight;
     l.tints = effects_.treeTints;
+    l.patches = effects_.anime && effects_.animeLeaves && outdoors_;
     const daylight::Light sun = daylight::at(effects_.dayCycle ? effects_.dayNow : -1);
     l.sun[0] = sun.shadow[0];
     l.sun[1] = sun.shadow[1];
