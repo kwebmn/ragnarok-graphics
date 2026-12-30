@@ -179,6 +179,15 @@ float loneReach(int width, int height, float zoom);
 // horizon 6 units past where it begins, and the sea's tiles (outskirts::kSeaTile) sank under their bed by it
 float aloneReach(int width, int height, float zoom);
 
+// 3.0.29-beta.27: how much of what lies past a map's edges is read in the game's own process (Direct3D 11) - `free` its
+// address space then: the neighbours with it (eight maps' files, their pictures and meshes at once), the land and the
+// sea alone, nothing. A client not made large-aware has some 270 MB (core/exe_laa: 2.7 GB with the launcher's mark)
+enum class RingRoom { Ring, Land, None };
+constexpr uint64_t kRingRoom = uint64_t(1200) << 20, kLandRoom = uint64_t(700) << 20;
+inline RingRoom ringRoom(uint64_t free) {
+    return free >= kRingRoom ? RingRoom::Ring : free >= kLandRoom ? RingRoom::Land : RingRoom::None;
+}
+
 // A vertex of the own ground at its place in the map's file (the axes make it the world's) as the game would put it on
 // the screen - its colours and texture coordinates left; false behind the near plane
 bool place(const View& v, const camera::Projection& p, const map::Axes& axes, const float file[3], Tl2& out);

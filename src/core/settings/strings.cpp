@@ -9758,11 +9758,11 @@ constexpr Entry kTexts[] = {
     // 3.0.24-beta.62 (the owner 29.11: «Вариант 1: соседи в 3D вплотную», «всем»)
     {Text::View3dNearMaps, "Neighbouring maps up close", "Сусідні карти поруч", "Соседние карты рядом"},
     {Text::View3dNearMapsHint,
-     "In the 3D view the neighbouring maps' real land, trees and houses right past the map's edge, as one world "
-     "(Direct3D 12). Off: a plain made-up land past the edge, the neighbours as a far picture alone.",
-     "У 3D-режимі одразу за краєм карти справжня земля, дерева й будинки сусідніх карт, як один світ (Direct3D 12). "
+     "In the 3D view the neighbouring maps' real land, trees and houses right past the map's edge, as one world"
+     ". Off: a plain made-up land past the edge, the neighbours as a far picture alone.",
+     "У 3D-режимі одразу за краєм карти справжня земля, дерева й будинки сусідніх карт, як один світ. "
      "Вимкнено - за краєм пласка вигадана земля, сусіди лише далекою картинкою.",
-     "В 3D-режиме сразу за краем карты настоящая земля, деревья и дома соседних карт, как один мир (Direct3D 12). "
+     "В 3D-режиме сразу за краем карты настоящая земля, деревья и дома соседних карт, как один мир. "
      "Выключено - за краем плоская выдуманная земля, соседи только дальней картинкой."},
     // 3.0.24-beta.74 (the owner 29.11: «сделай просто дерижабли и чтобы их было видно на каждой карте и они двигались
     // в небе»)
@@ -9800,13 +9800,13 @@ constexpr Entry kTexts[] = {
     {Text::View3dWorldBend, "Land beyond the horizon", "Земля за обрій", "Земля за горизонт"},  // 3.0.24-beta.78
     {Text::View3dWorldBendHint,
      "In the 3D view the far land past the game's own sight bends down a little, as on a round world: where the "
-     "world ends stays behind the horizon, no haze is needed to hide it (Direct3D 12). Off: the land flat to its end, "
+     "world ends stays behind the horizon, no haze is needed to hide it. Off: the land flat to its end, "
      "the haze over the far land again.",
      "У 3D-режимі далека земля за межею, до якої малює сама гра, трохи вигинається вниз, як на круглому світі: край "
-     "світу лишається за обрієм, серпанок, щоб його сховати, не потрібен (Direct3D 12). Вимкнено - земля рівна до "
+     "світу лишається за обрієм, серпанок, щоб його сховати, не потрібен. Вимкнено - земля рівна до "
      "самого краю, над далекою землею знову серпанок.",
      "В 3D-режиме дальняя земля за границей, до которой рисует сама игра, немного изгибается вниз, как на круглом "
-     "мире: край мира остаётся за горизонтом, дымка, чтобы его спрятать, не нужна (Direct3D 12). Выключено - земля "
+     "мире: край мира остаётся за горизонтом, дымка, чтобы его спрятать, не нужна. Выключено - земля "
      "ровная до самого края, над дальней землёй снова дымка."},
     {Text::View3dHaze, "Haze over the far land", "Серпанок над далекою землею", "Дымка над дальней землёй"},
     {Text::View3dHazeHint,
@@ -9825,31 +9825,31 @@ constexpr Entry kTexts[] = {
      "In the 3D view with «Neighbouring maps up close» the neighbouring maps' edges no one walks on - the makers' ledges, "
      "trenches and ridges by the seams - become slopes to the ground across, their trees with them; where two "
      "neighbouring maps meet, both ease to the middle of them (by a sea or a lake, to its shore), and the next maps "
-     "far off to their edge (Direct3D 12; the map is drawn again at once). Off: the edges as the maps have them.",
+     "far off to their edge (the map is drawn again at once). Off: the edges as the maps have them.",
      "У 3D-режимі з «Сусідні карти поруч» краї сусідніх карт, якими ніхто не ходить, - уступи, рови й гребені біля "
      "швів - стають схилами до землі по той бік, разом із деревами на них; де сходяться дві сусідні карти, обидві "
      "плавно сходяться до середини (біля моря чи озера - до його берега), а наступні карти вдалині - до їхнього "
-     "краю (Direct3D 12; карта перебудовується одразу). Вимкнено - краї такі, як у картах.",
+     "краю (карта перебудовується одразу). Вимкнено - краї такі, як у картах.",
      "В 3D-режиме с «Соседние карты рядом» края соседних карт, по которым никто не ходит, - уступы, рвы и гребни у "
      "швов - становятся склонами к земле по ту сторону, вместе с деревьями на них; где сходятся две соседние карты, "
      "обе плавно сводятся к середине (у моря или озера - к его берегу), а следующие карты вдали - к их краю "
-     "(Direct3D 12; карта перестраивается сразу). Выключено - края такие, как в картах."},
+     "(карта перестраивается сразу). Выключено - края такие, как в картах."},
     // 3.0.27-beta.8 (the owner 16.12 «а»: RO Classic+'s seam table - ours stood 20-102 cells too far)
     {Text::View3dSeamsByPortals, "Map seams at the portals", "Стики карт по порталах", "Стыки карт по порталам"},
     {Text::View3dSeamsByPortalsHint,
      "In the 3D view with «Neighbouring maps up close» each neighbouring map stands so that the place its portal "
      "lands you lies on our portal, and at the height where the ground and the water on both sides of the seams meet: "
      "roads, rivers, bridges and walls go on across the seam, the maps' painted edges past the portals lie under ours "
-     "(Direct3D 12; the map is drawn again at once). Off: the maps' edges touch, as before 3.0.27-beta.8 - the "
+     "(the map is drawn again at once). Off: the maps' edges touch, as before 3.0.27-beta.8 - the "
      "neighbour 20-100 cells further, a painted edge of each between them.",
      "У 3D-режимі з «Сусідні карти поруч» кожна сусідня карта стоїть так, що місце, куди веде її портал, лягає на наш "
      "портал, і на такій висоті, щоб земля й вода по обидва боки стиків сходилися: дороги, річки, мости й стіни йдуть "
-     "далі через стик, намальовані краї карт за порталами лягають під нашу (Direct3D 12; карта перебудовується "
+     "далі через стик, намальовані краї карт за порталами лягають під нашу (карта перебудовується "
      "одразу). Вимкнено: краї карт стикаються, як до 3.0.27-beta.8 - сусідня на 20-100 клітинок далі, між ними "
      "намальований край кожної.",
      "В 3D-режиме с «Соседние карты рядом» каждая соседняя карта стоит так, что место, куда ведёт её портал, ложится "
      "на наш портал, и на такой высоте, чтобы земля и вода по обе стороны стыков сходились: дороги, реки, мосты и "
-     "стены идут дальше через стык, нарисованные края карт за порталами ложатся под нашу (Direct3D 12; карта "
+     "стены идут дальше через стык, нарисованные края карт за порталами ложатся под нашу (карта "
      "перестраивается сразу). Выключено: края карт стыкуются, как до 3.0.27-beta.8 - соседняя на 20-100 клеток "
      "дальше, между ними нарисованный край каждой."},
     {Text::View3dRealTowns, "Real town instead of its copy", "Справжнє місто замість копії",
@@ -9858,47 +9858,47 @@ constexpr Entry kTexts[] = {
      "In the 3D view with «Neighbouring maps up close» a field keeps by its edge a painted copy of the town beside "
      "it - walls, towers and houses the makers put there to be seen from the field. On: the copy is hidden and the "
      "real town drawn - with «Map seams at the portals» set right onto the copy, on its floor; without, past the "
-     "seam, the sunken floor under the copy levelled with the field (Direct3D 12; the map is drawn again at once). "
+     "seam, the sunken floor under the copy levelled with the field (the map is drawn again at once). "
      "Off: the copy stays, the town's own walls by the seam are left out.",
      "У 3D-режимі з «Сусідні карти поруч» поле біля свого краю має намальовану копію сусіднього міста - стіни, вежі й "
      "будинки, які автори карти поставили, щоб їх було видно з поля. Увімкнено - копію сховано й видно справжнє "
      "місто: з «Стики карт по порталах» - точно на місці копії, на її підлозі; без них - за швом, а запалу підлогу "
-     "під копією вирівняно з полем (Direct3D 12; карта перебудовується одразу). Вимкнено - копія лишається, а стіни "
+     "під копією вирівняно з полем (карта перебудовується одразу). Вимкнено - копія лишається, а стіни "
      "самого міста біля шва не показуються.",
      "В 3D-режиме с «Соседние карты рядом» поле у своего края держит нарисованную копию соседнего города - стены, "
      "башни и дома, которые авторы карты поставили, чтобы их было видно с поля. Включено - копия спрятана и виден "
      "настоящий город: со «Стыки карт по порталам» - точно на месте копии, на её полу; без них - за швом, а "
-     "утопленный пол под копией выровнен с полем (Direct3D 12; карта перестраивается сразу). Выключено - копия "
+     "утопленный пол под копией выровнен с полем (карта перестраивается сразу). Выключено - копия "
      "остаётся, а стены самого города у шва не показываются."},
     {Text::View3dFarMaps, "The next maps far off", "Наступні карти вдалині", "Следующие карты вдали"},
     {Text::View3dFarMapsHint,
      "In the 3D view with «Neighbouring maps up close» past them the next maps' real land - their hills, valleys, "
-     "woods and water - in place of a flat made-up plain (Direct3D 12; the map is drawn again at once). Off: the "
+     "woods and water - in place of a flat made-up plain (the map is drawn again at once). Off: the "
      "plain.",
      "У 3D-режимі з «Сусідні карти поруч» за ними справжня земля наступних карт - їхні пагорби, долини, ліси й вода - "
-     "замість пласкої вигаданої рівнини (Direct3D 12; карта перебудовується одразу). Вимкнено - рівнина.",
+     "замість пласкої вигаданої рівнини (карта перебудовується одразу). Вимкнено - рівнина.",
      "В 3D-режиме с «Соседние карты рядом» за ними настоящая земля следующих карт - их холмы, долины, леса и вода - "
-     "вместо плоской выдуманной равнины (Direct3D 12; карта перестраивается сразу). Выключено - равнина."},
+     "вместо плоской выдуманной равнины (карта перестраивается сразу). Выключено - равнина."},
     {Text::View3dWorldSea, "The sea of the world map", "Море з карти світу", "Море с карты мира"},
     {Text::View3dWorldSeaHint,
      "In the 3D view with «Neighbouring maps up close» on a map with water, past a coast the open sea where the "
-     "world map shows it - the land made up there sinks under it; along the horizon too (Direct3D 12; the map is "
+     "world map shows it - the land made up there sinks under it; along the horizon too (the map is "
      "drawn again at once). Off: the land.",
      "У 3D-режимі з «Сусідні карти поруч» на карті з водою за узбережжям відкрите море там, де його показує карта "
-     "світу, - вигадана земля там іде під воду; так само й на обрії (Direct3D 12; карта перебудовується одразу). "
+     "світу, - вигадана земля там іде під воду; так само й на обрії (карта перебудовується одразу). "
      "Вимкнено - земля.",
      "В 3D-режиме с «Соседние карты рядом» на карте с водой за побережьем открытое море там, где его показывает карта "
-     "мира, - выдуманная земля там уходит под воду; так же и на горизонте (Direct3D 12; карта перестраивается "
+     "мира, - выдуманная земля там уходит под воду; так же и на горизонте (карта перестраивается "
      "сразу). Выключено - земля."},
     {Text::View3dFarTextures, "The next maps' textures", "Текстури наступних карт", "Текстуры следующих карт"},
     {Text::View3dFarTexturesHint,
      "In the 3D view with «The next maps far off» their land in their own textures, made small - hills and "
-     "mountains far off no longer in plain colours (Direct3D 12; the map is drawn again at once). Off: their plain "
+     "mountains far off no longer in plain colours (the map is drawn again at once). Off: their plain "
      "colours.",
      "У 3D-режимі з «Наступні карти вдалині» їхня земля у їхніх власних текстурах, зменшених, - пагорби й гори "
-     "вдалині вже не однотонні (Direct3D 12; карта перебудовується одразу). Вимкнено - їхні однотонні кольори.",
+     "вдалині вже не однотонні (карта перебудовується одразу). Вимкнено - їхні однотонні кольори.",
      "В 3D-режиме с «Следующие карты вдали» их земля в их собственных текстурах, уменьшенных, - холмы и горы "
-     "вдали уже не однотонные (Direct3D 12; карта перестраивается сразу). Выключено - их однотонные цвета."},
+     "вдали уже не однотонные (карта перестраивается сразу). Выключено - их однотонные цвета."},
     // 3.0.24-beta.129
     {Text::View3dOneSea, "One sea", "Одне море", "Одно море"},
     {Text::View3dOneSeaHint,
@@ -11872,12 +11872,12 @@ constexpr Entry kTexts[] = {
      "Соседние карты и в обычном виде"},
     {Text::View3dNearMapsNormalHint,
      "The neighbouring maps' land, trees and houses past the map's edge in the game's own view as well, not in the 3D "
-     "view alone - where the game shows black (Direct3D 12, with «Neighbouring maps up close» on). Off: black past the "
+     "view alone - where the game shows black (with «Neighbouring maps up close» on). Off: black past the "
      "edge, as in the game.",
      "Земля, дерева й будинки сусідніх карт за краєм карти й у звичайному виді гри, не лише в 3D-режимі — там, де гра "
-     "показує чорне (Direct3D 12, з увімкненими «Сусідні карти поруч»). Вимкнено: за краєм чорне, як у грі.",
+     "показує чорне (з увімкненими «Сусідні карти поруч»). Вимкнено: за краєм чорне, як у грі.",
      "Земля, деревья и дома соседних карт за краем карты и в обычном виде игры, не только в 3D-режиме — там, где игра "
-     "показывает чёрное (Direct3D 12, со включёнными «Соседние карты рядом»). Выключено: за краем чёрное, как в игре."},
+     "показывает чёрное (со включёнными «Соседние карты рядом»). Выключено: за краем чёрное, как в игре."},
     {Text::WhyNearMapsNormal, "Off until you choose: black past the edge in the game's view, as in the game",
      "Вимкнено, доки не оберете: у звичайному виді за краєм чорне, як у грі",
      "Выключено, пока не выберете: в обычном виде за краем чёрное, как в игре"},

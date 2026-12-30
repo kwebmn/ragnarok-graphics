@@ -828,7 +828,22 @@ void MapWorld::loop() {
             wished.settings = lookAt(mapreads::Look::Ground).settings;
             const bool roomWalls = wished.settings.roomWalls;  // 3.0.20-beta.71
             const bool outskirtsRelief = wished.settings.outskirtsRelief;  // 3.0.22-beta.16
-            const bool nearRing = wished.settings.nearRing;  // 3.0.24-beta.61
+            // 3.0.29-beta.27: in the game's own process (Direct3D 11) by the room its memory has
+            const mapwishes::Part part = mapwishes::partOf(wished.settings, kindOf(name));
+            const bool inGame = sizeof(void*) == 4 && part == mapwishes::Part::Ring;
+            own_ground::RingRoom room4 = own_ground::RingRoom::Ring;
+            if (inGame) {
+                MEMORYSTATUSEX mem{};
+                mem.dwLength = sizeof mem;
+                const uint64_t freeBytes = GlobalMemoryStatusEx(&mem) ? mem.ullAvailVirtual : 0;
+                room4 = own_ground::ringRoom(freeBytes);
+                LOG_INFO("near ring: %s - %u MB of the game's memory free: %s", name.c_str(), unsigned(freeBytes >> 20),
+                         room4 == own_ground::RingRoom::Ring   ? "the maps round it read"
+                         : room4 == own_ground::RingRoom::Land ? "the plain land and the sea alone, no neighbours"
+                                                               : "nothing read past its edges (the launcher's "
+                                                                 "4 GB mark of uaRO.exe gives it room)");
+            }
+            const bool nearRing = wished.settings.nearRing && room4 == own_ground::RingRoom::Ring;  // 3.0.24-beta.61
             const bool easeSeams = wished.settings.easeSeams;  // 3.0.24-beta.79
             const bool realTowns = wished.settings.realTowns;  // 3.0.24-beta.159
             const bool seamsByPortals = wished.settings.seamsByPortals;  // 3.0.27-beta.8
@@ -841,8 +856,7 @@ void MapWorld::loop() {
             // 3.0.23-beta.6: or, «Своя земля» off, for the 3D view's walls of a map under a roof alone
             // 3.0.24-beta.62 (the owner: «всем»): «Своя земля» off, outdoors - read for the near ring alone: the
             // neighbours' ground, ours past the game's sight, the models and the water there (the game's ground kept)
-            const mapwishes::Part part = mapwishes::partOf(wished.settings, kindOf(name));
-            if (part != mapwishes::Part::None && !gfrom.empty()) try {
+            if (part != mapwishes::Part::None && room4 != own_ground::RingRoom::None && !gfrom.empty()) try {
                 own = std::make_unique<OwnGround>();
                 own->wallsOnly = part == mapwishes::Part::Walls;
                 own->nearOnly = part == mapwishes::Part::Ring;
@@ -1060,8 +1074,9 @@ void MapWorld::loop() {
                     // 3.0.27-beta.96 (F223): «Своя земля» and the neighbours off - a ring of none of them: the lids
                     // over the makers' black by our edge and the plain land past them (not in a map hung in the sky)
                     const bool landAlone = own->nearOnly && !nearRing && !view3d::hungMap(name);
-                    // .62: 64-bit alone
-                    if (sizeof(void*) == 8 && (nearRing || landAlone) && !own->wallsOnly && outdoors(name)) {
+                    // .62: 64-bit alone; 3.0.29-beta.27: or asked for in the game's process
+                    if ((sizeof(void*) == 8 || inGame) && (nearRing || landAlone) && !own->wallsOnly &&
+                        outdoors(name)) {
                         std::vector<uint8_t> sb;
                         worldmap::Sheet sheet;
                         std::vector<realhz::Neighbour> round, past;  // of them the next maps past those

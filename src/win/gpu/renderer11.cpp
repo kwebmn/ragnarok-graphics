@@ -187,6 +187,7 @@ std::vector<Want> wantsOf(const char* vs, const char* ps) {
         {{"plain_ps", ps, text}, true},  // 3.0.28-beta.32: a copy of one tap
         {{"anime_light_ps", ps, text}, true}, {{"anime_ps", ps, text}, true},  // 3.0.29-beta.4
         {{"drawn_ps", ps, text}, true},  // 3.0.29-beta.8
+        {{"ground_vs", vs, text}, true},  // 3.0.29-beta.27: the world past the map's edges (own_world11.cpp)
     };
 }
 
@@ -394,6 +395,15 @@ Renderer11::~Renderer11() {
     drop(modelInstances_);
     drop(leafVertices_);  // 3.0.20-beta.13
     drop(wallVertices_);  // 3.0.23-beta.8
+    for (CardMesh11* m : {&own_.ground, &own_.models}) {  // 3.0.29-beta.27
+        drop(m->srv);
+        drop(m->buffer);
+    }
+    own_ = OwnWorld11{};
+    drop(groundVs_);
+    drop(ownIndices_);
+    drop(ownVertices_);
+    drop(ownWaterIndices_);
     drop(mirrorVs_);
     drop(mirrorPs_);
     drop(mirrorLayout_);
@@ -786,6 +796,8 @@ bool Renderer11::compileShaders(const std::string& cacheFile, const std::string&
     if (wants[83].code.empty() || !psOf(wants[83], animeFlatPs_)) animeFlatPs_ = nullptr;  // 3.0.29-beta.4
     if (wants[84].code.empty() || !psOf(wants[84], animePs_)) animePs_ = nullptr;
     if (wants[85].code.empty() || !psOf(wants[85], drawnPs_)) drawnPs_ = nullptr;  // 3.0.29-beta.8
+    // 3.0.29-beta.27: its uint4 buffers and clip distances - level 11's
+    if (!sm5 || wants[86].code.empty() || !vsOf(wants[86], groundVs_)) groundVs_ = nullptr;
     for (int k = 0; k < 3; ++k)  // 3.0.28-beta.1
         if (wants[79 + k].code.empty() || !psOf(wants[79 + k], snowLightPs_[k])) snowLightPs_[k] = nullptr;
     if (!wants[1].safe && !wants[22].safe)  // 2.5.16: none where the player's compiler took the draw shader badly
@@ -1126,7 +1138,7 @@ bool Renderer11::fillBuffer(ID3D11Buffer*& buffer, UINT& capacity, UINT bind, co
 }
 
 bool Renderer11::uploadGeometry(const FrameRecord& rec) {
-    const std::vector<uint8_t>& v = rec.vertexBytes();
+    const std::vector<uint8_t>& v = withoutBand(rec);  // 3.0.29-beta.27: the ring's band drawn healed
     const std::vector<uint16_t>& i = rec.indices();
     return fillBuffer(vertices_, vertexBytes_, D3D11_BIND_VERTEX_BUFFER, v.data(), v.size(),
                       bgraVertices_ ? nullptr : &rec) &&
@@ -1510,7 +1522,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     const DrawSetup& s = rec.states()[d.state];
     // 3.0.16-beta.35: [effects] body_stamp (body_stamp11.cpp) - a character's sprite gathered for the depth; the
     // gathered ones put down at the next draw of something else
-    const bool innerPass = seamPass_ || darknessPass_ || silhouettePass_ || stampPass_ || modelPass_;
+    const bool innerPass = seamPass_ || darknessPass_ || silhouettePass_ || stampPass_ || modelPass_ || ownPass_;
     // 3.0.20-beta.59 (R-4Q8PHP; as Direct3D 12's draw.cpp): a blended draw of the game's in another room - not drawn
     if (!innerPass && !s.ui && s.blend && inAnotherRoom(rec, d)) return;
     // 3.0.20-beta.24 (R-UAEQ32: in the 3D view a character's parts against the sky not drawn): without it the
@@ -1540,12 +1552,21 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             modelLike_ = s;
             modelLikeKnown_ = modelLikeTaken_ = true;
         }
+        if (d.fvf == d3d7::FVF_TL2 && !own_.likeKnown) own_.like = s, own_.likeKnown = true;  // 3.0.29-beta.27
         if (d.fvf == d3d7::FVF_TL1 || d.fvf == d3d7::FVF_TL2) noteModelFog(rec, d);
     }
     if (!innerPass && !modelsDone_ && (s.ui || s.blend)) {
         flushBatch();
         drawGameModels11();
         drawFlatWalls11();  // 3.0.23-beta.8: the 3D view's room walls, with the world's opaque draws
+        drawOwnWorld11();   // 3.0.29-beta.27: and what lies past the map's edges
+    }
+    // 3.0.29-beta.27: its water with no blended draw of the world's before the interface - over the sky, which goes
+    // where nothing has a depth
+    if (!innerPass && s.ui && own_.drawn && !own_.waterDrawn) {
+        flushBatch();
+        if (!skyFillDone_ && sky3dPs_ && sky3dHazePs_ && camera::wideView() && cameraValid_) skyPass(true);
+        drawOwnWater11(rec, size_t(&d - rec.draws().data()));
     }
     timeDraws(s.ui, true);  // 2.5.15: the world's and the interface's spans on the card
     // 0.59: the colours over the world, before the interface's first draw (as Direct3D 12's applyGrade); 0.61: the
@@ -1632,12 +1653,12 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 0.60.1: the characters' shadows, before the first blended draw after the ground (as draw.cpp does)
     if (!s.ui && d.fvf == d3d7::FVF_TL2) groundDrawn_ = true;
     // 2.5.4: the grass's next cells; 2.5.9 the next frame's smooth hills, this frame's seams
-    if (!seamPass_ && !s.ui && d.fvf == d3d7::FVF_TL2 && s.zWrite &&
+    if (!seamPass_ && !ownPass_ && !s.ui && d.fvf == d3d7::FVF_TL2 && s.zWrite &&
         (grassWanted() || grass3dWanted() || hillsWanted() || seamsWanted()))  // 3.0.19-beta.37: the 3D grass's too
         noteGround(rec, d);
     // 2.5.9 (draw.cpp 1.16): an opaque draw of the world into the next frame's mirror
     // 3.0.16-beta.35: also the torches' shadows' casters (this frame's)
-    if (!seamPass_ && !modelPass_ && !s.ui && !s.blend && s.zEnable && s.zWrite &&
+    if (!seamPass_ && !modelPass_ && !ownPass_ && !s.ui && !s.blend && s.zEnable && s.zWrite &&
         (mirrorCollecting() || shadowCollecting()))
         noteCaster(rec, d, s);
     // 3.0.16-beta.35: a character standing, for the torches' shadows (torch_shadows11.cpp)
@@ -1645,13 +1666,13 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         noteStanding(rec, d);
     // 2.5.9 (draw.cpp 1.9): the seams' strips at the first blended draw of the world, before the soft shadows - drawn
     // by this function (seamPass_), which makes no notes and no passes for them
-    if (!seamPass_ && !s.ui && s.blend && !seamsDone_ && seamsWanted() && !groundTris_.empty()) {
+    if (!seamPass_ && !ownPass_ && !s.ui && s.blend && !seamsDone_ && seamsWanted() && !groundTris_.empty()) {
         flushBatch();
         pmark("ground seams' strips");  // 3.0.5-beta.13: [debug] profile's own span
         applySeams();
         pmark(effectName11(kTimeWorld11));
     }
-    const bool passes = !seamPass_ && !s.ui && s.blend && groundDrawn_;  // the passes before the characters
+    const bool passes = !seamPass_ && !ownPass_ && !s.ui && s.blend && groundDrawn_;  // before the characters
     if (passes && !aoDone_ && aoWanted()) {  // 2.5.1: before the characters (draw.cpp)
         flushBatch();
         applyAo();
@@ -1686,6 +1707,9 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (passes && !breathNoted_ && breathWanted()) noteBreath(rec, size_t(&d - rec.draws().data()));
     // 3.0.25-beta.42 ([effects] footprints_by_gait): the round shadows' gaits likewise, before the first one's foot
     if (passes && !gaitsNoted_ && gaitsWanted()) noteGaits(rec, size_t(&d - rec.draws().data()));
+    // 3.0.29-beta.27: the sea past the map's edges and the far water before the game's own sorted list (draw.cpp's)
+    if (!innerPass && !s.ui && s.blend && !s.zWrite && own_.drawn && !own_.waterDrawn)
+        drawOwnWater11(rec, size_t(&d - rec.draws().data()));
     bindTarget();
     // Stage 6: a window tile whose twin was made at this scale is drawn from the twin, a texel per target pixel.
     const bool twin = d.twin && s.ui && twinMatches(d.twinScale, scale_) && textures_.count(d.twin);
@@ -1705,7 +1729,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     bool aiDrawn[2] = {false, false};
     bool addedSprite = false;  // 3.0.19-beta.5: an actor's frame added as light - the game's own picture
     const bool aiHere = !s.ui || aiInterfaceAt(scale_);  // 0.89: not the interface at the game's own size
-    if (ai_ && aiHere) {
+    if (ai_ && aiHere && !ownPass_) {
         for (int i = 0; i < 2 && !(d.twin && s.ui); ++i) {
             // 2.2.2: a sprite cache's by the kind of the cell drawn
             const uint8_t source = t[i]->cells.empty() ? 0
@@ -1756,7 +1780,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 3.0.19-beta.43: the ground's first texture, for the log; 3.0.22-beta.10 (R-3SA4RB, core/ground_light.hpp): and
     // its light map (stage 1) - checked against the game's memory once a map and at a report
-    if (!s.ui && d.fvf == d3d7::FVF_TL2) {
+    if (!s.ui && !ownPass_ && d.fvf == d3d7::FVF_TL2) {
         const auto sourceOf = [&](int i) {
             return !d.texture[i]     ? groundlight::Source::None
                    : t[i] == &white_ ? groundlight::Source::Gone
@@ -1797,7 +1821,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     c.targetSize[1] = float(target_.height);
     packStage(s.stage[0], d.keyed[0], c.stage0);
     packStage(s.stage[1], d.keyed[1], c.stage1);
-    const bool own = !seamPass_ && !darknessPass_ && !silhouettePass_ && !stampPass_;
+    const bool own = !seamPass_ && !darknessPass_ && !silhouettePass_ && !stampPass_ && !ownPass_;
     if (own && (holeFlags_ & 2) && d.texture[0]) {  // 3.0.13-beta.30: [effects] silhouette (draw.cpp's)
         const auto st = textures_.find(d.texture[0]);
         if (ownSprite(rec, d, s, hole_, st != textures_.end() && !st->second.cells.empty())) noteSilhouette(rec, d, s);
@@ -1807,7 +1831,9 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 2.5.2: the ground's lightmap (its 256x256 atlas of 8x8 cells) sampled smoothly (as draw.cpp, 0.22.6) - the
     // weak set's own, never set here until now
-    if (effects_.smoothLight && !s.ui && d.fvf == d3d7::FVF_TL2 && t[1]->width == 256 && t[1]->height == 256)
+    if (effects_.smoothLight && !s.ui && d.fvf == d3d7::FVF_TL2 &&
+        ((t[1]->width == 256 && t[1]->height == 256) ||
+         (ownPass_ && d.texture[1] && d.texture[1] == own_.atlas)))
         c.stage1[1] |= 1u << 25;
     c.alphaTest = s.alphaTest ? uint32_t(s.alphaFunc) | uint32_t(s.alphaRef) << 8 | 1u << 16 : 0u;
     // 3.0.15-beta.4 (beta.2-.3 set these before the line above wrote alphaTest anew: the game's look stayed)
@@ -1873,7 +1899,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 2.6.19 (draw.cpp): leaves as the game draws a tree's - alpha-tested, not blended: never a sprite or an effect
     const bool leaves = !s.ui && !twin && c.uiMode == 0 && t[0] && t[0]->leafy && d.fvf != d3d7::FVF_TL2 && !s.blend &&
-                        !leafPass_;  // 3.0.20-beta.34: the card's leaves' look worked out from their box
+                        !ownPass_ && !leafPass_;  // 3.0.20-beta.34: the card's leaves' look worked out from their box
     float swayTop = 0.0f, swayBottom = 0.0f;  // 0.64: leaves in the wind (as draw.cpp)
     if (leaves && effects_.foliage && effects_.foliageStrength > 0 && yExtent(rec, d, swayTop, swayBottom)) {
         const unsigned long long now = GetTickCount64();
@@ -1895,20 +1921,24 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     // depth before the frame's first water; without them as the game draws it.
     bool water = false;
     // 3.0.24-beta.78: a run of cells gathered by the driver (core/quad_batch) alike
-    if (!s.ui && effects_.water && waterVs_ && waterPs_ && cameraValid_ && d.fvf == d3d7::FVF_TL1 &&
-        water::cellsShaped(d.vertexCount, d.indexCount) && s.blend &&
+    const bool newWater = effects_.water && waterVs_ && waterPs_;
+    if (!s.ui && (newWater || own_.oneSea) && cameraValid_ && d.fvf == d3d7::FVF_TL1 && ownWater_ != 2 &&
+        (ownWater_ == 1 || water::cellsShaped(d.vertexCount, d.indexCount)) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA &&
-        d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
-        water::isWaterCells(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
-                            d.primitive == d3d7::PT_TRIANGLESTRIP))
-        water = (!toGlow || waterGlowPs_) && copyForWater();  // 1.0: in the glow, its own glow shader
+        (ownWater_ == 1 ||
+         (d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
+          water::isWaterCells(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
+                              d.primitive == d3d7::PT_TRIANGLESTRIP)))) {
+        if (!ownWater_ && own_.oneSea) return;  // 3.0.29-beta.27: one sea with what lies past the edges - ours
+        water = newWater && (!toGlow || waterGlowPs_) && copyForWater();  // 1.0: in the glow, its own glow shader
+    }
     if (water && !waterTiming_) {  // 3.0.24-beta.53: a later run of the water's - timed with the water's
         flushBatch();
         if (!waterMore_) effectBegin(kTimeWaterMore11), waterMore_ = true;
         waterTiming_ = true;
     }
     if (waterTiming_ && !water) endWaterTiming();  // 3.0.24-beta.42: the water's own draws timed with its copies
-    if (water) noteWaterLevel(rec, d);  // 2.5.4: the creatures' water level; 2.7.2: the grass's
+    if (water && !ownWater_) noteWaterLevel(rec, d);  // 2.5.4: the creatures' water level; 2.7.2: the grass's
     if (water && !mirrorDone_ && waterLevelKnown_ && mirrorCollecting() && !mirrorCasters_.empty()) {
         applyMirror();  // 2.5.9 (draw.cpp 1.16): the world mirrored, before the frame's first water
         bindTarget();
@@ -1962,12 +1992,14 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (!s.ui && !water && smokeWanted() && d.vertexCount == 4 && !objectTextures_.empty() &&
         objectTextures_.of(d.texture[0]) == objects::Kind::Smoke)
         smoke = d.vertexOffset + 4 * stride <= rec.vertexBytes().size();
-    if (!s.ui && !water && !smoke && lavaWanted() && d.fvf == d3d7::FVF_TL1 && d.vertexCount == 4 && s.blend &&
+    if (!s.ui && !water && !smoke && lavaWanted() && d.fvf == d3d7::FVF_TL1 &&
+        (d.vertexCount == 4 || ownWater_ == 2) && s.blend &&
         s.srcBlend == d3d7::BLEND_SRCALPHA && s.dstBlend == d3d7::BLEND_INVSRCALPHA && lavaMap()) {
-        lava = d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
-               water::isLavaQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
-                                 d.primitive == d3d7::PT_TRIANGLESTRIP);
-        if (lava) noteLava(rec, d);
+        lava = ownWater_ == 2 ||
+               (d.vertexOffset + 4 * stride <= rec.vertexBytes().size() &&
+                water::isLavaQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount,
+                                  d.primitive == d3d7::PT_TRIANGLESTRIP));
+        if (lava && !ownWater_) noteLava(rec, d);
         if (lava && !lavaLogged_) LOG_INFO("lava: %s's drawn as living lava (Direct3D 11)", map_.c_str());
         lavaLogged_ = lavaLogged_ || lava;
     }
@@ -2086,7 +2118,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     ID3D11ShaderResourceView* mat = nullptr;
     if (materialsWanted() && !handWanted() &&
         !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
-        (s.zWrite || seamPass_) && t[0] != &white_ &&
+        (s.zWrite || seamPass_ || ownSoft_) && t[0] != &white_ &&
         !t[0]->leafy && c.uiMode == 0 &&
         !(d.vertexCount == 4 &&
           ai::flatQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount))) {
@@ -2097,7 +2129,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (mat) materialConstants(d.fvf == d3d7::FVF_TL2, c);
     // 3.0.29-beta.8 (draw.cpp): the anime world - the picture as drawn anew by the card
     if (drawnWanted() && !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
-        !artDrawn && (s.zWrite || seamPass_) && t[0] != &white_ && t[0]->cells.empty() && c.uiMode == 0 &&
+        !artDrawn && (s.zWrite || seamPass_ || ownSoft_) && t[0] != &white_ && t[0]->cells.empty() && c.uiMode == 0 &&
         !(d.vertexCount == 4 &&
           ai::flatQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount))) {
         Texture& own = textures_.find(d.texture[0])->second;
@@ -2143,7 +2175,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     // 2.5.9 (draw.cpp 1.15): smooth hills - a draw of the ground (its own or a seam's strip) reads the corners'
     // normals (t3)
-    const bool hilly = hillsWanted() && !s.ui && d.fvf == d3d7::FVF_TL2 && !water && !d.twin &&
+    const bool hilly = hillsWanted() && !ownPass_ && !s.ui && d.fvf == d3d7::FVF_TL2 && !water && !d.twin &&
                        (s.zWrite || seamPass_) && ensureHills();
     if (hilly) hillsConstants(c);
     if (modelPass_) {  // 3.0.20-beta.10: the game's still models on the card - the camera, the projection, the fog
@@ -2171,6 +2203,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
                               leafPass_ ? camera : 0.0f};  // holeZ 0
         std::memcpy(c.hole, fog, sizeof fog);
     }
+    if (groundDraw_.count) groundConstants11(c);  // 3.0.29-beta.27
     if (seamPass_) {  // 2.5.9 (draw.cpp 1.9): a strip across a seam - its alpha from the noise over the world
         c.stage1[1] |= 1u << 31;
         const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
@@ -2220,6 +2253,11 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         is.layout = modelLayout_;
         is.model = modelDraw_;
     }
+    if (groundDraw_.count) {  // 3.0.29-beta.27: the world past the map's edges - ground_vs reads its vertices
+        is.vs = groundVs_;
+        is.layout = nullptr;
+        is.ground = groundDraw_;
+    }
     // 2.5: a draw whose constants carry none of the world's extras takes the lean shader (as draw.cpp)
     const bool lean = !water && !smoke && !lava && !ray && !warpDrawn &&
                       (c.stage1[1] & (1u << 26 | 1u << 27 | 1u << 28 | 1u << 30 | 1u << 31)) == 0 &&
@@ -2244,7 +2282,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
                       uint32_t(stride)};
     // By itself as before: merging off, a soft particle (its depth bound for it alone), quads without the pattern.
     if (!mergeDraws_ || soft || (shape.kind == batch::Kind::Quads && !quadIndices_) || is.seam.count ||
-        is.model.count)
+        is.model.count || is.ground.count)
         shape.kind = batch::Kind::Single;
     ++stats_.draws;
     if (batch_.joins(shape) && is.sameState(issue_)) {
@@ -2347,6 +2385,8 @@ void Renderer11::flushGathered() {
         phase = 0;
         ctx_->VSSetShaderResources(6, 1, &modelFacesSrv_);
     }
+    if (is.ground.count)  // 3.0.29-beta.27: its own vertices or the models'
+        ctx_->VSSetShaderResources(6, 1, is.ground.models ? &own_.models.srv : &own_.ground.srv);
     if (need(all || vertices != bound_.vertexBuffer || strideBytes != bound_.stride || phase != bound_.phase))
         ctx_->IASetVertexBuffers(0, 1, &vertices, &strideBytes, &phase);
     ID3D11Buffer* indices = kind == batch::Kind::Quads ? quadIndices_
@@ -2356,6 +2396,11 @@ void Renderer11::flushGathered() {
         ctx_->DrawInstanced(is.seam.corners, is.seam.count, 0, is.seam.first);
     } else if (is.model.count) {
         ctx_->DrawInstanced(3, is.model.count, 0, is.model.first);
+    } else if (is.ground.count) {
+        if (need(all || ownIndices_ != bound_.indexBuffer))
+            ctx_->IASetIndexBuffer(ownIndices_, DXGI_FORMAT_R32_UINT, 0);
+        bound_.indexBuffer = ownIndices_;
+        ctx_->DrawIndexed(is.ground.count, is.ground.first, 0);
     } else if (indices) {
         if (need(all || indices != bound_.indexBuffer)) ctx_->IASetIndexBuffer(indices, DXGI_FORMAT_R16_UINT, 0);
         bound_.indexBuffer = indices;
@@ -2938,7 +2983,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     mapWorld_.setEaves(garlandsWanted() || iciclesWanted());  // 3.0.25-beta.6: a town's garlands (.13 icicles)
     mapWorld_.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
     mapWorld_.setSnowHold(snowHoldWanted());      // 3.0.27-beta.51
-    mapWorld_.poll();      // 2.5.1: the map's file read meanwhile
+    ownWorldFrame();       // 2.5.1: the map's file read meanwhile (poll); 3.0.29-beta.27: the maps round it
     trodden_.poll(troddenWanted(), mapWorld_);  // 3.0.25-beta.3: the map's trodden paths asked, taken
     if (!target_.texture || !window || source.empty()) return;
     // 3.0.28-beta.15 (the owner's machine with no card: 7 ms of a frame's 30 for the sharp picture into the window):
@@ -3111,6 +3156,8 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     groundCellsUp_ = false;
     hillsUp_ = hillsTried_ = seamsDone_ = false;
     modelsDone_ = modelLikeTaken_ = false;  // 3.0.20-beta.10: the next picture's
+    own_.drawn = own_.ringDrawn = own_.waterDrawn = own_.oneSea = own_.seaPast = false;  // 3.0.29-beta.27
+    own_.bend = {};
     modelFog_.beginFrame();
     modelFogVertices_ = 0;
     if (modelsNow_.frame().dump) {  // 3.0.20-beta.22: «Записати моделі навколо» - this frame's nodes near the player
@@ -3231,9 +3278,29 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     nightLook_ = c;
     // 3.0.20-beta.48: the 3D view's sky is in the picture already - night_ps leaves it (after the look is kept)
     const bool skyLaid = skyFillDone_ && camera::wideView() && depthViews();
+    // 3.0.29-beta.27 (as ao.cpp's): the sea past the last of its bed has nothing drawn under it, as the sky has -
+    // known by the eye's way, the night's
+    const bool farSea = skyLaid && cameraValid_ && waterLevelKnown_ && own_.waterDrawn && own_.seaPast;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;
     c.fogColor[1] = now.winterLight;  // 3.0.25-beta.15: Lutie's winter light
     std::copy(now.cool, now.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
+    if (farSea) {
+        const camera::Projection proj = camera::projectionFor(gameWidth_, gameHeight_);
+        const float pv[6] = {proj.f0, proj.f1, proj.cx, proj.cy, proj.nearZ, proj.farZ};
+        std::copy(pv, pv + 6, c.projection);
+        std::copy(viewToWorld_, viewToWorld_ + 12, c.reproject);
+        c.scale = float(scale_);
+        c.fogColor[2] = 1.0f;
+        float level[3];
+        seaLevelsTo(level);
+        c.hole[0] = level[0];
+        c.hole[1] = own_.seaRim.half[0];
+        c.hole[2] = own_.seaRim.half[1];
+        c.hole[3] = own_.bend.from;
+        c.hole[4] = own_.bend.k;
+        c.hole[5] = level[1];
+        c.hole[6] = level[2];
+    }
     worldPass(nightPs_, c, 2, 0, beams || skyLaid ? depthSrv_ : nullptr);  // the copy just made
 }
 
@@ -3849,6 +3916,10 @@ void Renderer11::applyGroundLife() {
     // 3.0.25-beta.11 (as ao.cpp's): no snow under the water - its line the grass's; .y set with the snow alone
     if (c.sourceRect[0] > 0.0f) {
         c.sourceRect[1] = water::snowWaterLine(waterLevelKnown_, waterTop_);
+        if (own_.bend.k > 0.0f) {  // 3.0.29-beta.27 (ao.cpp's): that line on the far land as it lies unbent
+            c.targetSize[0] = own_.bend.from;
+            c.targetSize[1] = own_.bend.k * float(mapWorld_.axes().known() ? mapWorld_.axes().y : 1);
+        }
         if (waterLevelKnown_ && snowLineToldFor_ != map_) {
             snowLineToldFor_ = map_;
             LOG_INFO("snow: none under %s's water - its line %.2f (up is -y, Direct3D 11)", map_.c_str(),
@@ -4844,8 +4915,9 @@ void Renderer11::applyShafts() {
     c.sourceRect[2] = 1.0f;
     c.twin[2] = float(skillAirFirst_);  // 2.7.36: the skills' lights, a third of the glow (haze.cpp)
     c.twin[3] = float(skillAirEnd_);
-    if (camera::wideView()) {  // 3.0.27-beta.52: less of the rays before what is far (as Direct3D 12's; no bend here)
-        const view3d::RaysFade fade = view3d::raysFade(camera::sightNow());
+    if (camera::wideView()) {  // 3.0.27-beta.52: less of the rays before what is far (as Direct3D 12's)
+        const float ends = std::max(camera::sightNow(), own_.ringDrawn ? ownMostDepth() : 0.0f);  // 3.0.29-beta.27
+        const view3d::RaysFade fade = view3d::raysFade(own_.bend.k > 0.0f ? own_.bend.horizon : ends);
         c.hole[0] = fade.from;
         c.hole[1] = fade.to;
     }
@@ -5050,6 +5122,10 @@ void Renderer11::applyMist() {
     }
     c.sourceClamp[2] = waterLevel_;  // 3.0.27-beta.44: over the water on its face, not on its bed
     c.sourceClamp[3] = waterLevelKnown_ ? 1.0f : 0.0f;
+    if (waterLevelKnown_ && own_.waterDrawn && own_.seaPast) {  // 3.0.29-beta.27 (haze.cpp's): over the sea past the
+        c.sourceClamp[3] = 2.0f;                                // edges, no bed under it, at its own level
+        seaLevelsTo(c.hole);
+    }
     c.sharpen = waterTime();
     if (!mistLogged_)
         LOG_INFO("mists: %s over %s (Direct3D 11)", swampy ? "a swamp's" : "the morning's", map_.c_str());
@@ -5067,10 +5143,12 @@ bool Renderer11::skySun(float toSun[3]) const {
 }
 
 int Renderer11::skyPartsNow() const {
-    // 3.0.20-beta.72: no ground's file read here - a map hung in the sky by its name, no sea known
+    // 3.0.20-beta.72: a map hung in the sky by its name; 3.0.29-beta.27: by its land, the sea past it, where read
+    const OwnGround* own = mapWorld_.ownGround();
+    const bool hung = view3d::hungMap(map_) || (own && own->outskirts.chunks.empty());
     const float grey = overcastNow();  // 3.0.29-beta.18: a rain's clouds - no first star through them
     return view3d::skyParts(effects_.skyStars, effects_.skyMoon, effects_.skyDawn,
-                            view3d::rangesFor(effects_.skyRanges, outdoors_, view3d::hungMap(map_), false,
+                            view3d::rangesFor(effects_.skyRanges, outdoors_, hung, own && !own->seaFrame.empty(),
                                               place_.sand, place_.snow),
                             effects_.dayCycle) |  // 3.0.22-beta.15: the moon opposite the moving sun
            view3d::winterPart(winterSky()) |     // 3.0.25-beta.5: the winter's sky and land
@@ -5111,6 +5189,8 @@ void Renderer11::skyPass(bool fill) {
     const view3d::Sky sky = view3d::skyOf(night, vault, overcastNow(), weather::gloomy(map_));
     std::copy(sky.horizon, sky.horizon + 3, c.sourceRect);
     c.sourceRect[3] = view3d::hazeReach(sky.reach, camera::sightNow());  // 3.0.19-beta.24: whole at the sight
+    if (own_.ringDrawn)  // 3.0.29-beta.27: at the end of what is drawn past it
+        c.sourceRect[3] = std::max(c.sourceRect[3], ownMostDepth() - view3d::kHazeWholePast);
     if (const float storm = vault ? 0.0f : sandStormNow(); storm > 0.0f) {  // 3.0.22-beta.23: a sandstorm's air
         c.sourceRect[3] *= 1.0f - 0.75f * storm;
         const float sand[3] = {0.70f, 0.56f, 0.38f};
@@ -5130,6 +5210,11 @@ void Renderer11::skyPass(bool fill) {
     }
     c.twin[0] = night;
     c.twin[1] = vault ? 1.0f : 0.0f;
+    if (!vault)  // 3.0.29-beta.27: no veil over the land where it bends under the horizon
+        c.twin[2] = own_.bend.k > 0.0f && !effects_.view3dHaze && sandStormNow() <= 0.0f &&
+                            weatherNow().blizzard <= 0.0f
+                        ? 1.0f
+                        : 0.0f;
     c.sharpen = waterTime();
     // 3.0.19-beta.32: as Direct3D 12's
     const int room = vault ? roomNow() : 0;  // 3.0.20-beta.57 (R-J3GKD9; as Direct3D 12's)
@@ -5209,6 +5294,7 @@ void Renderer11::skyPass(bool fill) {
         t0 = horizon_[1].srv;
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
         c.hole[0] = horizonFade_;
+        c.hole[1] = own_ground::bendDip(own_.bend);  // 3.0.29-beta.27: its feet on the bent land
         c.hole[7] = float(effects_.waterReflections) / 100.0f;  // 3.0.27-beta.59: its sea's mirror (haze.cpp)
         skyNightTo(c, nightLookNow());  // 3.0.27-beta.52: its land in the light of the time
     }
@@ -5238,13 +5324,19 @@ void Renderer11::horizonUploadRows() {
 void Renderer11::horizonFrame() {
     horizonShown_ = false;
     if (horizonFailed_) return;
-    if (!horizon::wanted(effects_.skyPanorama, camera::wideView(), outdoors_, view3d::hungMap(map_))) return;
+    const OwnGround* own = mapWorld_.ownGround();
+    const bool hung = view3d::hungMap(map_) || (own && own->outskirts.chunks.empty());
+    if (!horizon::wanted(effects_.skyPanorama, camera::wideView(), outdoors_, hung)) return;
     const ground_heights::Ground* g = mapWorld_.ground();
     if (!g || g->width <= 0 || g->height <= 0) return;  // the map's ground not read yet: its size not known
     const horizon::Level level = horizon::levelForCard(2);
+    // 3.0.29-beta.27: the strip leaves out what is drawn past the edges
+    const OwnGround* ring = ownShown();
+    const float nearCut =
+        ring ? std::max(0.0f, ring->nearReach - float(std::max(ring->width, ring->height)) * ring->zoom * 0.5f) : 0.0f;
     const HorizonBaker::Ask a =
         horizonAsk(map_, gameDir_, effects_.farLandmarks, effects_.worldSea, level, *g, mapWorld_.axes(),
-                   mapWorld_.world());
+                   mapWorld_.world(), nearCut, ring ? &ring->end : nullptr);
     horizonBaker_.ask(a);
     HorizonBaker::Result r;
     if (horizonBaker_.take(r)) {

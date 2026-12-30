@@ -83,6 +83,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/gpu/shaders.hpp"
 #include "win/gpu/map_world.hpp"
+#include "win/gpu/own_sea.hpp"
 #include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "win/gpu/upscaler.hpp"
@@ -2242,25 +2243,7 @@ struct Renderer::Impl {
         size_t waterPicture = 0, waterPictureLevel = 0;
         DrawSetup waterLike;
         FrameRecord waterRec;
-        std::vector<own_ground::Tl1> waterVerts;
-        std::vector<uint16_t> waterIdx;
-        // 3.0.24-beta.77 (R-EE2R7D: the own water 1.08 ms a picture): its chunks in view, then a thread's run of them
-        // (drawOwnWater) - pieces of 65535 corners at most, in their order
-        struct WaterSeen {
-            const terrain::Mesh* mesh = nullptr;  // 3.0.24-beta.129: ours joined (one sea) or the water's own
-            uint32_t chunk = 0;
-            bool theirs = false;
-            float start = 0.0f;
-            float cuts[own_ground::kMostDepthCuts] = {};
-            int cutCount = 0;
-        };
-        struct WaterJob {
-            std::vector<ModelPending> pieces;
-            size_t used = 0, triangles = 0;
-        };
-        std::vector<WaterSeen> waterInView;
-        std::vector<uint32_t> seaInView;  // 3.0.27-beta.58: of OwnGround::seaBlocks, the sea past the edges
-        std::vector<WaterJob> waterJobs;
+        ownsea::Making waterMaking;  // 3.0.29-beta.27: own_sea.cpp, both renderers'
         size_t waterTriangles = 0, waterMost = 0;  // past the far plane: the last picture, the most in one
         // 3.0.27-beta.74 (F179): what waterRec was made of, whether to its end, how many times in the log's minute
         MadeOf waterMade;

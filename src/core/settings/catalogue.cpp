@@ -520,18 +520,10 @@ std::vector<Group> build() {
         "effects.own_ground",     "effects.world_reflections",  "effects.season_falls",  // 3.0.25-beta.5
         // (3.0.25-beta.4: the seasons, the rain's wet and the footprints drawn by Direct3D 11 too - off the list)
         "effects.night_windows",  "effects.shared_wind",      "effects.lit_dust",      "effects.rain_splashes",
-        "effects.dragonflies",    "ai.generate",             "view3d.near_maps",  // .24-b68: the ring
+        "effects.dragonflies",    "ai.generate",
+        // (3.0.29-beta.27: the near ring, the land, the sea past the edges by Direct3D 11 too - off the list)
         "view3d.airships",  // 3.0.24-beta.74
         "view3d.sea_ships",  "view3d.lake_boats",  // 3.0.24-beta.131
-        "view3d.world_bend",  "view3d.haze",  // 3.0.24-beta.78
-        "view3d.ease_seams",  // 3.0.24-beta.79
-        "view3d.seams_by_portals",  // 3.0.27-beta.8
-        "view3d.real_towns",  // 3.0.24-beta.159
-        "view3d.far_maps",   "view3d.world_sea",  // 3.0.24-beta.80
-        "view3d.far_textures",  // 3.0.24-beta.155
-        "view3d.near_maps_normal",  // 3.0.27-beta.16
-        "view3d.near_maps_light",   // 3.0.27-beta.95
-        "view3d.edge_land",         // 3.0.27-beta.96
         "view3d.next_map_ahead"};  // 3.0.27-beta.69
     for (Group& g : out)
         for (Row& r : g.rows) {

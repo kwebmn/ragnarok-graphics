@@ -645,7 +645,7 @@ TEST(catalogue_remaster_only_rows_say_why) {
 
 // 3.0.24-beta.68 (the full check 29.11: on a weak card «auto» leaves the ground card off and the near ring needs it -
 // on the Radeon 610M it was not drawn at all; drawn by force 7-34 ms a picture; the owner: «сделай» - off there as
-// now, said plainly): «Сусідні карти поруч» says what it needs - the ground by the card, and Direct3D 12
+// now, said plainly): «Сусідні карти поруч» says what it needs - the ground by the card
 TEST(catalogue_near_maps_say_they_need_the_ground_card) {
     const auto why = [](const Config& c, bool d3d12) {
         const catalogue::Row* r = catalogue::find("view3d.near_maps");
@@ -654,7 +654,10 @@ TEST(catalogue_near_maps_say_they_need_the_ground_card) {
     CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 0\n"), true),
              std::string("Щоб працювало, увімкніть: «Своя земля швидше: рахує відеокарта»"));
     CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 1\n"), true), std::string());
-    CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 1\n"), false), std::string("Працює лише на Direct3D 12"));
+    // 3.0.29-beta.27 (the owner: «переноси»): by Direct3D 11 too, by the ground card there as well
+    CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 1\n"), false), std::string());
+    CHECK_EQ(why(parseConfig("[effects]\nown_ground_card = 0\n"), false),
+             std::string("Щоб працювало, увімкніть: «Своя земля швидше: рахує відеокарта»"));
 }
 
 // 3.0.26-beta.31 (the owner 15.12: «ок» on the trials' verdicts): the 3D view's shadows, fuller crowns and crowns with a

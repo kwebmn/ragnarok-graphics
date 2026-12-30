@@ -8,6 +8,16 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.27 (own_world11.cpp: the world past the map's edges by Direct3D 11)
+        {"edge_world_29b27", "3.0.29-beta.27", "view3d.near_maps",
+         {"Direct3D 11: the world past the map's edge", "Direct3D 11: світ за краєм карти",
+          "Direct3D 11: мир за краем карты"},
+         {"With Direct3D 11 in the 3D view the next maps, the land and the sea go on past the edge. A problem - a dark "
+          "strip or a hole at the edge, houses hanging in the air, the game short of memory.",
+          "З Direct3D 11 у 3D-режимі за краєм видно сусідні карти, землю й море. Проблема - темна смуга чи діра на "
+          "краю, будинки в повітрі, грі бракує пам'яті.",
+          "С Direct3D 11 в 3D-режиме за краем видны соседние карты, земля и море. Проблема - тёмная полоса или дыра "
+          "на краю, дома в воздухе, игре не хватает памяти."}},
         // 3.0.29-beta.22 (the survey 30.12, 18-26: handSoil, animeWaterBody, foliage::animeLeaves)
         {"anime_survey_29b22", "3.0.29-beta.22", "effects.anime",
          {"Anime world: shores, meadows, cloth", "Аніме-світ: береги, луки, тканини", "Аниме-мир: берега, луга, ткани"},

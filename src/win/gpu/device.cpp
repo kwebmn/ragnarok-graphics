@@ -2710,6 +2710,7 @@ void Renderer::setStartSink(StartSink sink, void* context) {
 void Renderer::setLeftOutSink(LeftOutSink sink, void* context) {  // 3.0.24-beta.159
     impl_->leftOutSink = sink;
     impl_->leftOutContext = context;
+    if (d3d11_) d3d11_->setLeftOutSink(sink, context);
     if (remote_) remote_->setLeftOutSink(sink, context);
 }
 
