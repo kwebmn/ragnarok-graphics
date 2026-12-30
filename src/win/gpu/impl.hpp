@@ -254,6 +254,10 @@ struct Texture {
     UINT drawnSrv = 0;
     const void* drawnFor = nullptr;
     bool drawnLeaves = false;  // as leaves
+    // 3.0.29-beta.13 ([effects] anime_hand): how far each point of it is from a line of the drawing
+    ID3D12Resource* lines = nullptr;
+    Place linesRoom;
+    UINT linesSrv = 0;
 };
 
 // 0.26: a draw of a fire-coloured effect this frame: its middle in the view, how much it lights, its colour.
@@ -1902,7 +1906,13 @@ struct Renderer::Impl {
     ID3D12PipelineState* drawnPso = nullptr;
     drawnpic::Counter drawnCount;
     bool drawnWanted() const { return effects.anime && effects.animeDrawn && drawnPs; }
+    // 3.0.29-beta.13: ... taken apart into clean colours and lines, drawn by shade()'s handDrawn
+    bool handWanted() const { return drawnWanted() && effects.animeHand; }
+    bool hdPictures = false;  // one of an HD client's pictures seen (drawnpic::handPlanFor)
+    bool ensureHand(uint32_t id, Texture& t, bool ground);  // false: not ready yet
+    void handConstants(bool ground, Constants& c) const;
     void drawnPicturesFrame();
+    bool drawnReady();  // its pipeline
     bool ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool ground);  // false: not ready yet
     void dropDrawn(Texture& t);
     bool materialsWanted() const { return effects.materials && effects.materialsStrength > 0 && materialPs; }

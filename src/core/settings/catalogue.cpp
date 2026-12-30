@@ -148,7 +148,7 @@ void effectGroups(std::vector<Group>& out) {
                 for (int k = 0; k < kLayoutChecks && fx[e].checks[k]; ++k)
                     if (findSetting(fx[e].checks[k]))
                         grp.rows.push_back(D(fx[e].checks[k], box).need(keep(switchKey)).need(keep(box)));
-                for (int k = 0; k < 5 && fx[e].sliders[k]; ++k) {
+                for (int k = 0; k < settings::kLayoutSliders && fx[e].sliders[k]; ++k) {
                     if (!findSetting(fx[e].sliders[k])) continue;
                     Said s = D(fx[e].sliders[k], box).need(keep(switchKey)).need(keep(box));
                     if (fx[e].needs[k]) s.needs.push_back(Need{NeedKind::Row, fx[e].needs[k]});

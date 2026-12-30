@@ -34,3 +34,19 @@ TEST(drawn_picture_share_of_a_frame) {
     CHECK_EQ(told, 1);  // the log's line once
     CHECK(c.room(p.texels, 1000));
 }
+
+// 3.0.29-beta.13: taken apart at the game's own size - an HD client's pictures are four times larger
+TEST(hand_plan_takes_the_games_own_size) {
+    const drawnpic::HandPlan hd = drawnpic::handPlanFor(1024, 512, 1024, true);
+    CHECK_EQ(hd.baseWidth, 256);
+    CHECK_EQ(hd.baseHeight, 128);
+    CHECK(hd.shrunk);
+    CHECK_EQ(hd.plan.width, 512);
+    CHECK_EQ(hd.plan.levels, 10);
+    CHECK_EQ(hd.plan.texels, uint64_t(512 * 256 * 2));
+    const drawnpic::HandPlan plain = drawnpic::handPlanFor(256, 256, 1024, false);
+    CHECK_EQ(plain.baseWidth, 256);
+    CHECK(!plain.shrunk);
+    CHECK_EQ(drawnpic::handPlanFor(256, 256, 256, false).plan.width, 256);  // a weak card: half of it
+    CHECK_EQ(drawnpic::handPlanFor(0, 0, 512, true).plan.width, 2);
+}

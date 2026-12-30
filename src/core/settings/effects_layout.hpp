@@ -12,11 +12,12 @@ constexpr int kLayoutChecks = 44;  // 3.0.25-beta.13: the seasons' 28; .14 29 (t
                                     // (the snowmen, Lutie's tune); .35 36 (the drifts); .44 37 (the ripples on the
                                     // roads); .46 43 (the tree in five more towns, the first star, the hats, the
                                     // sleigh, its trail and bells); 3.0.26-beta.19 44 (Assumptio in gold)
+constexpr int kLayoutSliders = 6;  // 3.0.29-beta.13: the anime world's
 struct EffectLayout {
     const char* box;
     const char* checks[kLayoutChecks];
-    const char* sliders[5];
-    const char* needs[5];  // the box under it each slider needs on, or none
+    const char* sliders[kLayoutSliders];
+    const char* needs[kLayoutSliders];  // the box under it each slider needs on, or none
     int block;
 };
 const EffectLayout* effectLayout();

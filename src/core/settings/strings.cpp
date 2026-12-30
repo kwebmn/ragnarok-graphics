@@ -12474,6 +12474,25 @@ constexpr Entry kTexts[] = {
      "кореня до світлого кінчика.",
      "Кроны чистыми пятнами света и тени вместо ряби мелких листьев, в снегу тоже; трава переходит от тёмного корня к "
      "светлому кончику."},
+    {Text::FxAnimeHand, "Drawn by hand", "Малюнок від руки", "Рисунок от руки"},
+    {Text::FxAnimeHandHint,
+     "Houses, walls and the ground as a drawing: a pen's line that is as wide near and far, wavers and breaks here and "
+     "there, the paint in stains a little off the line. Off - the houses drawn in the smoother way. Needs «Houses and "
+     "ground drawn anew».",
+     "Будинки, стіни й земля як малюнок: лінія пера однакової товщини зблизька й здалеку, трохи тремтить і подекуди "
+     "рветься, фарба лежить плямами й не зовсім збігається з контуром. Вимкніть - і будинки намальовані рівніше. "
+     "Потрібні «Намальовані будинки й земля».",
+     "Дома, стены и земля как рисунок: линия пера одной толщины вблизи и вдали, чуть дрожит и местами рвётся, краска "
+     "лежит пятнами и не совсем совпадает с контуром. Выключите - и дома нарисованы ровнее. Нужны «Нарисованные дома "
+     "и земля»."},
+    {Text::FxAnimePaving, "Paving laid anew", "Бруківка заново", "Мостовая заново"},
+    {Text::FxAnimePavingHint,
+     "The stones of light town paving are drawn by the place on the map, so the pattern never repeats. Off - the "
+     "game's own pattern, drawn by hand. Part of «Drawn by hand».",
+     "Камені світлої міської бруківки малюються за місцем на мапі, тож візерунок не повторюється. Вимкніть - і "
+     "залишиться візерунок гри, намальований від руки. Частина «Малюнка від руки».",
+     "Камни светлой городской мостовой рисуются по месту на карте, поэтому узор не повторяется. Выключите - и "
+     "останется узор игры, нарисованный от руки. Часть «Рисунка от руки»."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

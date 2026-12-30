@@ -1137,6 +1137,10 @@ const std::vector<IniSetting>& iniSettings() {
          "", &E::anime},  // 3.0.29-beta.4
         {"effects", "anime_drawn", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeDrawn,
          Text::FxAnimeDrawnHint, "", &E::animeDrawn},  // 3.0.29-beta.8
+        {"effects", "anime_hand", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeHand,
+         Text::FxAnimeHandHint, "", &E::animeHand},  // 3.0.29-beta.13
+        {"effects", "anime_paving", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimePaving,
+         Text::FxAnimePavingHint, "", &E::animePaving},
         {"effects", "anime_water", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeWater,
          Text::FxAnimeWaterHint, "", &E::animeWater},  // 3.0.29-beta.10
         {"effects", "anime_leaves", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeLeaves,

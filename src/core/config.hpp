@@ -462,6 +462,8 @@ struct EffectSettings {
     bool animeDrawn = true;
     // 3.0.29-beta.10: its water drawn (water()'s animeWaterBody) and its crowns and grass (anime_ps, meadow_ps)
     bool animeWater = true, animeLeaves = true;
+    // 3.0.29-beta.13: the houses' and the ground's lines drawn as by hand (shade()'s handDrawn), the paving laid anew
+    bool animeHand = true, animePaving = true;
     int gradeSaturation = 100;  // %, 0-200
     int gradeContrast = 100;    // %, 50-150
     int gradeBrightness = 100;  // %, 50-150
