@@ -2865,8 +2865,11 @@ float4 water(WaterIn i) {
     bool lean = (life & 64) != 0;
     float farOff = wide ? 1.0 - smoothstep(500.0, 700.0, length(i.view)) : 1.0;
     [branch] if (farOff > 0.0) {
-        seen = reflectionMarch(i.view, reflect(normalize(i.view), nv), targetSize, lean ? 10 : 28, lean ? 1.6 : 1.22,
-                               hit);
+        // 3.0.29-beta.28 (TestHD 30.12, Alberta: black dashes on the waves' crests): a steep ripple threw the way down
+        // under the water, onto its dark bed - level at the least, along the world
+        float3 back = reflect(normalize(i.view), nv), down3 = float3(r1, r4, r7);
+        back = normalize(back - down3 * max(dot(back, down3) + 0.02, 0.0));
+        seen = reflectionMarch(i.view, back, targetSize, lean ? 10 : 28, lean ? 1.6 : 1.22, hit);
         hit *= farOff;
     }
 #ifndef UAGFX_SAFE
@@ -7259,7 +7262,10 @@ float4 shafts_ps(PresentOut i) : SV_Target {
             all_ += decay;
             decay *= 0.94;
         }
-        rays *= all_ / max(within, 1.0);
+        // 3.0.29-beta.28 (TestHD 30.12, Alberta: grain in the sky by the picture's side): with no step of its way in
+        // the picture, or one, a pixel had none of the rays or all of them - the pixel's own sky told in their place
+        float few = max(1.5 - within, 0.0);
+        rays = (rays + (raw >= 0.99999 ? few : 0.0)) * all_ / (within + few);
         // 3.0.27-beta.52 (core view3d::raysShare): in the 3D view (holeY over 0) ever less of them before what is far,
         // by the land's horizon as little as before the sky - the sea past its bed's horizon has nothing drawn under it
         // and stood a third as light as the sea before it, a line across the sea
