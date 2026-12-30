@@ -12517,9 +12517,9 @@ constexpr Entry kTexts[] = {
      "Якщо дивитися згори, кольоровий туман підземелля вдвічі рідший: крізь нього видно підлогу й стіни.",
      "При взгляде сверху цветной туман подземелья вдвое реже: сквозь него видны пол и стены."},
     // 3.0.29-beta.29 (the owner 31.12, the launcher's window size: «непонятно выбирать»): how much of the screen first
-    {Text::WindowShare, "{1} % of the screen's width · {2}×{3}{4}", "{1} % ширини екрана · {2}×{3}{4}",
-     "{1} % ширины экрана · {2}×{3}{4}"},
-    {Text::WindowShareLargest, " · the largest", " · найбільше", " · самое большое"},
+    {Text::WindowShare, "{2}×{3}{4} · {1} % of the screen's width", "{2}×{3}{4} · {1} % ширини екрана",
+     "{2}×{3}{4} · {1} % ширины экрана"},
+    {Text::WindowShareUsual, " · recommended", " · рекомендовано", " · рекомендуется"},
     {Text::WindowOwnSize, "A size of my own…", "Свій розмір…", "Свой размер…"},
     {Text::WindowOwnSizeFields, "Width × height", "Ширина × висота", "Ширина × высота"},
     {Text::UiItem, "{1} % · the game as at {2}×{3}", "{1} % · гра як при {2}×{3}", "{1} % · игра как при {2}×{3}"},
@@ -12538,6 +12538,10 @@ constexpr Entry kTexts[] = {
      "The game would not start with that, so the nearest that works is taken: the full screen, the interface {1} %.",
      "З таким вибором гра не запустилася б, тому взято найближче, що працює: повний екран, інтерфейс {1} %.",
      "С таким выбором игра не запустилась бы, поэтому взято ближайшее рабочее: полный экран, интерфейс {1} %."},
+    {Text::WindowWholeScreen,  // 3.0.29-beta.30
+     "For the whole screen ({1}×{2}) choose “Full screen” above: a window with its frame has no room for it.",
+     "Для всього екрана ({1}×{2}) виберіть вище «На весь екран»: у вікно з рамкою він не вміщується.",
+     "Для всего экрана ({1}×{2}) выберите выше «Во весь экран»: в окно с рамкой он не помещается."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

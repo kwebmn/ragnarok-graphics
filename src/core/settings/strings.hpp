@@ -1353,8 +1353,8 @@ enum class Text : uint16_t {
     FxAnimeHand, FxAnimeHandHint, FxAnimePaving, FxAnimePavingHint,  // 3.0.29-beta.13
     LookStyle, LookStyleUsual, LookStyleAnime, LookStyleHeavy,  // 3.0.29-beta.17
     FxOvercast, FxOvercastHint, FxThinDungeonFog, FxThinDungeonFogHint,  // 3.0.29-beta.18
-    WindowShare, WindowShareLargest, WindowOwnSize, WindowOwnSizeFields, UiItem, UiItemWindows, UiOwn,  // .29-beta.29
-    ScreenResultWindow, ScreenPictureDesk, ScreenSettledWindow, ScreenSettledFull,
+    WindowShare, WindowShareUsual, WindowOwnSize, WindowOwnSizeFields, UiItem, UiItemWindows, UiOwn,  // .29-beta.29
+    ScreenResultWindow, ScreenPictureDesk, ScreenSettledWindow, ScreenSettledFull, WindowWholeScreen,
     Count
 };
 

@@ -74,7 +74,8 @@ ScreenPlan planScreen(const ScreenChoice& c, const std::vector<MonitorInfo>& mon
                       const Frame& frame);
 
 const std::vector<int>& uiSteps();  // 100, 125, 150, 175, 200, 250, 300 (spec §5.2)
-// The window sizes offered on a monitor (spec §5.2), largest first: the standard game sizes times d and the largest
+// The window sizes offered on a monitor, largest first: the usual monitors' resolutions in real pixels (3.0.29-beta.30,
+// the owner: «размеры в списке, типа разрешения популярные мониторов»), the first run's (defaultWindow) and the largest
 // one with the monitor's proportions - those that fit its work area with the frame.
 std::vector<Size> windowSizes(const MonitorInfo& m, const Frame& frame);
 // The window of a first run without setup.exe (spec §4.3): the largest standard game size times d that fits; 0x0
@@ -101,6 +102,9 @@ std::vector<int> uiChoices(const ScreenChoice& c, const std::vector<MonitorInfo>
 // room it needs; the full screen where no window can be
 ScreenChoice settled(ScreenChoice c, const std::vector<MonitorInfo>& monitors, const RoextWindow& roext,
                      const Frame& frame);
+// A window kept in Windows' points as the real pixels it was picked in: the usual resolution those points stand for
+// (1366 at 175 % is kept as 781, which is 1367 again), else the points times the scale
+Size pixelsOf(Size points, int scale);
 // The game's size L in a window of W real pixels with the interface at u %: W·100/u, rounded (spec §5.3).
 Size gameSize(Size window, int ui);
 

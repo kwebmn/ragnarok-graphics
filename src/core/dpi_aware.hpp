@@ -15,4 +15,9 @@ bool inexact(int width, int height, unsigned dpi);
 // size kept; -1 not known) on such a monitor
 bool wanted(DpiAware mode, int fullScreen, int width, int height, unsigned dpi);
 
+// 3.0.29-beta.30 (the owner's PC 31.12, dpi_aware = 1 in a window): Windows' points as the monitor's real pixels. The
+// aware window was made of as many PIXELS as the points asked, and the game, unaware, read them scaled down once more:
+// 1434 x 1075 asked, 820 x 614 drawn
+int toPixels(int points, unsigned dpi);
+
 }  // namespace uagfx::dpiaware
