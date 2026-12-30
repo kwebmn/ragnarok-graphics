@@ -435,7 +435,8 @@ bool Renderer::Impl::applySunShadows() {
     c.uiPixels[0] = float(w);
     c.uiPixels[1] = float(h);
     c.uiPixels[3] = float(side);
-    c.fogColor[3] = 1.0f;       // all of the map's own shade
+    // all of the map's own shade; 3.0.29-beta.18: softer by night and under a rain's clouds
+    c.fogColor[3] = sun_shadows::shadeShare(float(std::clamp(effects.nightNow, 0, 100)) / 100.0f, overcastNow());
     c.twin[3] = g->shade;       // as dark as its makers painted theirs
     for (int k = 0; k < 3; ++k) c.hole[k] = sign[k];
     c.hole[3] = farBend.from;  // 3.0.27-beta.60 (F147): the land as it lies, before its bend

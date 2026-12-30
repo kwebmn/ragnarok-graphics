@@ -1381,3 +1381,18 @@ TEST(view3d_end_turns_the_game_camera_back) {
     t = view3d::turnBack(std::nanf(""), "prontera", "prt_in", 45.0f);
     CHECK(t.yaw == 45.0f && t.why == Why::MapStart);
 }
+
+// 3.0.29-beta.18 (the survey 30.12, 1): the overcast sky's part and its horizon
+TEST(view3d_overcast_sky) {
+    CHECK(view3d::overcastPart(0.0f) == 0);
+    const int whole = view3d::overcastPart(1.0f);
+    CHECK_EQ(whole, 255 << 14);
+    CHECK((whole & (view3d::kFirstStarPart | view3d::kAnimeSkyPart)) == 0);
+    const int all = whole | view3d::kAnimeSkyPart | 8191;
+    CHECK(uint32_t(float(all) + 0.5f) == uint32_t(all));  // a float carries it whole
+    const view3d::Sky clear = view3d::skyOf(0.0f, false), rain = view3d::skyOf(0.0f, false, 1.0f);
+    const view3d::Sky nif = view3d::skyOf(0.0f, false, 1.0f, true), night = view3d::skyOf(1.0f, false, 1.0f);
+    CHECK(rain.horizon[2] - rain.horizon[0] < clear.horizon[2] - clear.horizon[0]);  // greyer
+    CHECK(rain.horizon[1] < clear.horizon[1] && nif.horizon[1] < rain.horizon[1] && night.horizon[1] < 0.11f);
+    CHECK(view3d::skyOf(0.0f, true, 1.0f).horizon[0] == view3d::skyOf(0.0f, true).horizon[0]);  // no rain in a cave
+}

@@ -49,6 +49,13 @@ void focusOf(const float eye[3], const float forward[3], float half, float out[3
 // kShadeMost; no shadow painted or nothing known: kShadeUsual
 constexpr float kShadeUsual = 0.6f, kShadeLeast = 0.35f, kShadeMost = 0.85f;
 float shadeOf(const gnd::Ground& g);
+// 3.0.29-beta.18 (the survey 30.12, 1 and 3: a noon's hard shadows by night and in the rain): how much of that shade
+// is laid - by night a little over half of it, under a rain's overcast sky a third
+constexpr float kNightShade = 0.55f, kRainShade = 0.35f;
+inline float shadeShare(float night, float overcast) {
+    const float n = night < 0.0f ? 0.0f : night > 1.0f ? 1.0f : night;
+    return (1.0f - (1.0f - kNightShade) * n) * (1.0f - (1.0f - kRainShade) * overcast);
+}
 // the ground's light without its painted shadows: the atlas again, its tops' lightmaps (and the mean cell after them
 // all, the land's past the edges) no darker than the level most of the ground lies at; their coloured light and the
 // walls' own lightmaps as they were. What a renderer keeps of the map for it: which lightmaps are tops' (one more at

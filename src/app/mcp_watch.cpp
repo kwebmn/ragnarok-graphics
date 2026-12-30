@@ -499,11 +499,12 @@ mcp::CallResult filesTool(const json::Value& args) {
 mcp::CallResult iniGet(const json::Value& args) {
     const std::string key = args["key"].asString();
     const settings::IniSetting* s = settings::findSetting(key);
-    if (!s) return said("no such setting", true);
+    const bool mode = key == "display.mode";  // 3.0.29-beta.18: not the schema's
+    if (!s && !mode) return said("no such setting", true);
     const Config c = parseConfig(readTail(g_ini, size_t(4) << 20));
     json::Value out = json::Value::object();
     out.set("key", key);
-    out.set("value", settings::tokenOf(*s, c));
+    out.set("value", mode ? std::string(displayModeToken(c.mode)) : settings::tokenOf(*s, c));
     return said(json::dump(out));
 }
 

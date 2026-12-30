@@ -717,6 +717,10 @@ void skySun(int minute, const float mapWay[3], float out[3]) {
     for (int k = 0; k < 3; ++k) out[k] = (c * r[k] + s * n[k]) * len;
 }
 
+int overcastPart(float overcast) {
+    return int(std::lround(std::clamp(overcast, 0.0f, 1.0f) * 255.0f)) << kFirstStarShift;
+}
+
 int firstStarPart(bool dayCycle, const float mapWay[3]) {
     float sun[3];
     skySun(dayCycle ? 20 * 60 : -1, mapWay, sun);
@@ -736,12 +740,20 @@ void lightWay(const float sun[3], float out[3]) {
     for (int k = 0; k < 3; ++k) out[k] = under ? -sun[k] : sun[k];
 }
 
-Sky skyOf(float night, bool vault) {
+Sky skyOf(float night, bool vault, float overcast, bool gloomy) {
     static const float kDay[3] = {0.76f, 0.83f, 0.90f}, kNight[3] = {0.09f, 0.11f, 0.17f};
     static const float kVault[3] = {0.075f, 0.068f, 0.062f};
     const float n = std::clamp(night, 0.0f, 1.0f);
     Sky s;
     for (int k = 0; k < 3; ++k) s.horizon[k] = vault ? kVault[k] : kDay[k] + (kNight[k] - kDay[k]) * n;
+    if (!vault && overcast > 0.0f) {  // 3.0.29-beta.18: the clouds' grey, by night the night's
+        static const float kGrey[3] = {0.60f, 0.64f, 0.68f}, kGloom[3] = {0.38f, 0.42f, 0.46f};
+        for (int k = 0; k < 3; ++k) {
+            const float day = gloomy ? kGloom[k] : kGrey[k];
+            const float to = day + (kNight[k] * 0.9f - day) * n;
+            s.horizon[k] += (to - s.horizon[k]) * std::min(overcast, 1.0f);
+        }
+    }
     s.reach = vault ? 650.0f : 1450.0f;
     return s;
 }

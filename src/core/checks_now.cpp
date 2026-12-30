@@ -8,6 +8,19 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.18 (the survey 30.12: view3d::overcastPart, gameFogShare, night_look::shownAmount)
+        {"survey_fixes_29b18", "3.0.29-beta.18", "effects.overcast",
+         {"Rain, night and dungeons after the survey", "Дощ, ніч і підземелля після огляду",
+          "Дождь, ночь и подземелья после осмотра"},
+         {"3D view: Einbroch or Niflheim in the rain - grey clouds, no blue sky. A dungeon from above - the floor is "
+          "seen through its fog. A town at night - dark as its sky. A problem - the sky blinks, lines cut the clouds, "
+          "a dungeon's edge shows, or the night is too dark to play.",
+          "3D-режим: Айнброк або Ніфльхейм у дощ - сірі хмари, без синього неба. Підземелля згори - підлогу видно "
+          "крізь туман. Місто вночі - темне, як і небо. Проблема - небо блимає, лінії ріжуть хмари, видно край "
+          "підземелля або вночі надто темно грати.",
+          "3D-режим: Айнброк или Нифльхейм в дождь - серые тучи, без синего неба. Подземелье сверху - пол виден "
+          "сквозь туман. Город ночью - тёмный, как и небо. Проблема - небо мигает, линии режут облака, виден край "
+          "подземелья или ночью слишком темно играть."}},
         // 3.0.29-beta.13 (shaders.cpp handAt, handDrawn, handPaving; the water, the crowns since .10)
         {"anime_world_29b15", "3.0.29-beta.15", "effects.anime",
          {"The anime world drawn by hand", "Аніме-світ, намальований від руки", "Аниме-мир, нарисованный от руки"},

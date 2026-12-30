@@ -71,6 +71,10 @@ float Renderer::Impl::sandStormNow() const {
     return weather::stormAt(wallSeconds());
 }
 
+float Renderer::Impl::overcastNow() const {
+    return weather::overcast(effects.overcast && mapWeatherWanted(), mapWeather);
+}
+
 // The world drawn and finished: the map's weather over it, in three layers from far to near - each moved by the
 // camera's own moves a little (the near one the most), so that it hangs in the air rather than on the screen.
 bool Renderer::Impl::applyWeather() {

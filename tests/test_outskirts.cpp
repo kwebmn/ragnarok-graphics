@@ -812,6 +812,7 @@ TEST(outskirts_base_hangs_smooth_from_the_grounds_edge) {
 TEST(outskirts_the_makers_filler_is_the_lands_own) {
     CHECK(outskirts::fillerTexture("BACKSIDE.BMP") && outskirts::fillerTexture("backside.bmp"));
     CHECK(outskirts::fillerTexture("BLACK.BMP") && outskirts::fillerTexture("folder\\Black.bmp"));
+    CHECK(outskirts::fillerTexture("inside\\sgid2-side2.bmp"));  // 3.0.29-beta.18: Prontera's own black one
     CHECK(!outskirts::fillerTexture("a.bmp") && !outskirts::fillerTexture("black_stone.bmp"));
     CHECK(!outskirts::fillerTexture("") && !outskirts::fillerTexture("backside2.bmp"));
     CHECK(outskirts::fillerTexture("folder/BackSide.BMP") && outskirts::fillerTexture("a\\b\\backside.bmp"));

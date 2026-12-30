@@ -19,6 +19,11 @@ struct Look {
     float amount = 0.0f;                 // of the night, 0-1
 };
 
+// 3.0.29-beta.18 (the survey 30.12, 3: Prontera's sky as dark as a night's, the town under it as by day): how much of
+// the night's light the world shows - ahead of the strength asked for (60 % shows 77 %), as the sky's stars and colours
+// are; none and all as they were
+float shownAmount(float night);
+
 // By the effects' clock and switches, the region's look, the winter's (seasons::coolOf, winterLightOf); as made it
 // changes nothing
 Look of(const EffectSettings& effects, const region_look::Look& region, const seasons::Cool& cool, float winterLight);

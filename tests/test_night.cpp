@@ -10,6 +10,7 @@
 #include "core/region_look.hpp"
 #include "core/seasons.hpp"
 #include "core/settings/schema.hpp"
+#include "core/sun_shadows.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -155,4 +156,13 @@ TEST(night_moon_beams_on_by_default) {
     CHECK(c.effects.moonBeams);
     CHECK(!parseConfig("[effects]\nmoon_beams = 0\n").effects.moonBeams);
     CHECK(!effectsOff().moonBeams);
+}
+
+// 3.0.29-beta.18 (the survey 30.12, 3): the world's night ahead of its strength, none and all as they were
+TEST(night_shown_amount) {
+    CHECK(night_look::shownAmount(0.0f) == 0.0f && night_look::shownAmount(1.0f) == 1.0f);
+    CHECK(std::fabs(night_look::shownAmount(0.6f) - 0.769f) < 0.002f);
+    CHECK(sun_shadows::shadeShare(0.0f, 0.0f) == 1.0f);
+    CHECK(std::fabs(sun_shadows::shadeShare(1.0f, 0.0f) - sun_shadows::kNightShade) < 1e-5f);
+    CHECK(std::fabs(sun_shadows::shadeShare(0.0f, 1.0f) - sun_shadows::kRainShade) < 1e-5f);
 }

@@ -324,6 +324,7 @@ bool Renderer::Impl::applyAnime() {
         transition(animeTarget[to], animeState[to], D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     }
     c.twin[1] = mapOutdoors ? 1.0f : 0.0f;
+    c.hole[2] = overcastNow();  // 3.0.29-beta.18
     return worldPass(animePipelines[code], sceneWidth, sceneHeight, c, animeSrv[0], true);
 }
 

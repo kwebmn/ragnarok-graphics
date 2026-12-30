@@ -104,3 +104,11 @@ TEST(weather_sandstorm_now_and_then) {
     CHECK(leap < 0.1f);                          // half a second: under a tenth
     CHECK(weather::stormAt(from + 1234.5) == weather::stormAt(from + 1234.5));
 }
+
+// 3.0.29-beta.18 (the survey 30.12, 1): a rain's overcast sky
+TEST(rain_overcast_sky) {
+    CHECK(weather::overcast(true, weather::Kind::Rain) == 1.0f);
+    CHECK(weather::overcast(false, weather::Kind::Rain) == 0.0f);
+    CHECK(weather::overcast(true, weather::Kind::Snow) == 0.0f && weather::overcast(true, weather::Kind::None) == 0.0f);
+    CHECK(weather::gloomy("niflheim") && weather::gloomy("nif_fild01") && !weather::gloomy("einbroch"));
+}

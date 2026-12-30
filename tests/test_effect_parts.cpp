@@ -44,7 +44,8 @@ TEST(effect_parts_have_their_own_boxes_under_the_effect) {
         {"effects.seasons", "effects.season_ui"},       {"effects.seasons", "effects.season_login"},
         {"effects.seasons", "effects.season_minimap"},
         {"effects.motes", "effects.pollen"},           {"effects.motes", "effects.indoor_dust"},
-        {"effects.weather", "effects.rain_splashes"},  {"effects.heat", "effects.desert_heat"},
+        {"effects.weather", "effects.rain_splashes"},  {"effects.weather", "effects.overcast"},
+        {"effects.no_game_fog", "effects.thin_dungeon_fog"}, {"effects.heat", "effects.desert_heat"},
         {"effects.shafts", "effects.sky_rays"},        {"effects.tree_tints", "effects.tree_seasons"},
         {"effects.butterflies", "effects.dragonflies"}, {"effects.night_fireflies", "effects.fireflies_light"},
         {"effects.moon_light", "effects.moon_beams"},  {"effects.fire_light", "effects.light_orbs"}};

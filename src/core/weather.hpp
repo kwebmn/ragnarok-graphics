@@ -33,6 +33,10 @@ bool hidesGameEffect(Kind sky, bool shown, int effectId);
 // sand, the sight cut short. How much of a storm at `unixSeconds` (the wall clock, 0-1, smooth)
 constexpr int kStormEvery = 40 * 60, kStormRise = 10, kStormHold = 30;  // seconds
 float stormAt(double unixSeconds);
+// 3.0.29-beta.18 (the survey 30.12, 1: rain out of a blue sky over Einbroch, Niflheim and Payon): how much of an
+// overcast sky the weather brings, 0-1 (`wanted`: [effects] overcast, the weather drawn here); and where it hangs dark
+float overcast(bool wanted, Kind sky);
+bool gloomy(const std::string& map);
 // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, item 15): a snowfall now and then where
 // the land's winter lays snow ([effects] season_snowfall): one in each kSnowEvery, at the same moment on every
 // computer by the clock, rising over kSnowRise, whole kSnowHold - twenty minutes in all. How much of it at

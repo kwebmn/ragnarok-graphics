@@ -79,7 +79,7 @@ bool Renderer::Impl::drawAirships() {
         for (int k = 0; k < 3; ++k) toLight[k] = -way[k];
     }
     const float night = float(std::clamp(effects.nightNow, 0, 100)) / 100.0f;
-    const view3d::Sky sky = view3d::skyOf(night, false);
+    const view3d::Sky sky = view3d::skyOf(night, false, overcastNow(), weather::gloomy(mapName));
     const float dim = 1.0f - 0.6f * night;
     const double seconds = double(GetTickCount64()) / 1000.0;
     const uint32_t seed = seedOf(mapName);

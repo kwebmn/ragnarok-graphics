@@ -1464,6 +1464,14 @@ float4 shade(PsIn i) {
         c.rgb = leafLight(i.pos.xy, uv0, du, dv, c.rgb, cover);
         // 3.0.29-beta.15: a drawn crown's edge is one shape, its pinholes closed
         if (cover >= 0.0) c.a = saturate((lerp(t0.a, cover, 0.65) - 0.44) * 6.0 + 0.5) * i.diffuse.a;
+        // 3.0.29-beta.18 (the survey 30.12, 6: prt_fild05, a crown by the camera all long smears): a leaf face close by
+        // and seen nearly along itself is a stretched smear of a few texels - it thins out; far off all as before
+        float2 texels;
+        tex0.GetDimensions(texels.x, texels.y);
+        float2 ax = du * texels, ay = dv * texels;
+        float longest = max(max(length(ax), length(ay)), 1e-5), area = abs(ax.x * ay.y - ax.y * ay.x);
+        float closeUp = smoothstep(1.1, 0.5, area / longest);
+        c.a *= lerp(1.0, smoothstep(0.07, 0.22, area / (longest * longest)), closeUp);
     }
     if (((stage0.y >> 28) & 1) != 0) c.rgb = spriteLight(uv0, du, dv, c.rgb);  // 1.17: the characters
     if (material) {
@@ -1522,7 +1530,8 @@ float4 shade(PsIn i) {
     else if (((alphaTest >> 28) & 1) != 0) c = mageLayer(c, true);
     else if (((alphaTest >> 27) & 1) != 0) c = mageSolid(i.pos, i.uv0, c);
     if (fogEnable == 2) c.rgb = lerp(c.rgb, fogColor.rgb, fogColor.a);  // 2.3: uaRO Studio's X-ray, the state's colour
-    else if (fogEnable != 0) c.rgb = lerp(fogColor.rgb, c.rgb, i.specular.a);
+    // 3.0.29-beta.18: fogColor.a how much of the game's fog (core outdoors gameFogShare)
+    else if (fogEnable != 0) c.rgb = lerp(c.rgb, fogColor.rgb, (1.0 - i.specular.a) * fogColor.a);
     float alphaStep = fwidth(c.a);  // outside any branch
     if (((alphaTest >> 17) & 1) != 0) {
         // Stage 4, alpha to coverage: the test's edge (alpha >= ref) as coverage over about one pixel, so the edge
@@ -1895,12 +1904,24 @@ float hash12(float2 p) {
     return frac((q.x + q.y) * q.z);
 }
 
+// 3.0.29-beta.18 (the survey 30.12, 7: the clouds cut along straight lines, Yuno, Rachel): a corner of the noise's grid
+// as each of the four cells round it reads it - hash12's numbers, worked out alike: the compiler folded the "+ 1" into
+// the product, its last bit differed, and now and then the hash's frac() went round to the other end
+float cornerHash(precise float2 p) {
+    precise float2 s = p * 0.1031;
+    precise float3 q = float3(s.x - floor(s.x), s.y - floor(s.y), s.x - floor(s.x));
+    precise float d = q.x * (q.y + 33.33) + q.y * (q.z + 33.33) + q.z * (q.x + 33.33);
+    precise float r = (q.x + d + q.y + d) * (q.z + d);
+    return r - floor(r);
+}
+
 float valueNoise(float2 p) {
-    float2 i = floor(p);
+    precise float2 i = floor(p);
+    precise float2 j = i + 1.0;
     float2 f = frac(p);
     float2 u = f * f * (3.0 - 2.0 * f);
-    float bottom = lerp(hash12(i), hash12(i + float2(1, 0)), u.x);
-    float top = lerp(hash12(i + float2(0, 1)), hash12(i + float2(1, 1)), u.x);
+    float bottom = lerp(cornerHash(i), cornerHash(float2(j.x, i.y)), u.x);
+    float top = lerp(cornerHash(float2(i.x, j.y)), cornerHash(j), u.x);
     return lerp(bottom, top, u.y);
 }
 
@@ -2287,6 +2308,12 @@ float3 animeSky(float3 dir, float3 horizon, float3 sunWay, float t, float winter
     return sky;
 }
 
+// 3.0.29-beta.18 (the survey 30.12, 1; view3d::overcastPart): how much of a rain's overcast sky, 0-1 - in the first
+// star's bits, while it does not shine (no star through a rain's clouds)
+float skyOvercast(uint has) { return (has & 8192u) == 0u ? float((has >> 14) & 255u) / 255.0 : 0.0; }
+// The colours of an overcast sky by height: the horizon's grey (the CPU's, view3d::skyOf), darker overhead
+float3 overcastTone(float3 horizon, float rise) { return horizon * lerp(1.0, 0.70, smoothstep(0.0, 0.6, rise)); }
+
 // The open sky along dir: its colours, the glow, the clouds, the stars, the sun and the moon - without what stands
 // along the horizon (skyOver)
 float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, uint has) {
@@ -2322,7 +2349,8 @@ float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, u
     // there) - the haze's pass asks the sky's colour for every far pixel of the ground too (sky3d_haze_ps)
     float puff = 0.0, cover = 0.0, veil = 0.0;
     bool drawn = (has & 4194304u) != 0u && night < 0.6;  // 3.0.29-beta.6: the anime world's, by day
-    [branch] if (rise > 0.0 && !(drawn && night <= 0.0)) {
+    float grey = skyOvercast(has);
+    [branch] if (rise > 0.0 && !(drawn && night <= 0.0 && grey <= 0.0)) {
         float2 flow = float2(t * 0.006, t * 0.003);
         float2 across = dir.xz / lift * 0.8 + flow;
         puff = fbm4(across) * 0.65 + fbm4(across * 2.7 + 5.1) * 0.35;
@@ -2398,6 +2426,14 @@ float3 skyOpen(float3 dir, float3 horizon, float night, float3 toSun, float t, u
         day += sunLight * (((has & 8u) != 0u ? 0.0 : pow(sunUp, 900.0) * 5.0) + pow(sunUp, 40.0) * 0.30);
         seen = lerp(day, seen, smoothstep(0.0, 0.6, night));
     }
+    // 3.0.29-beta.18: a rain's sky - one low cover of cloud, its heavy bellies darker, no sun, no moon through it; the
+    // anime world's in three soft tones
+    [branch] if (grey > 0.0) {
+        float belly = smoothstep(0.30, 0.68, puff);
+        if (drawn) belly = 0.5 * smoothstep(0.30, 0.36, belly) + 0.5 * smoothstep(0.66, 0.72, belly);
+        float3 low = overcastTone(horizon, rise) * lerp(1.0, lerp(1.10, 0.80, belly), smoothstep(0.0, 0.25, rise));
+        seen = lerp(seen, low, grey);
+    }
     return seen;
 }
 
@@ -2420,7 +2456,9 @@ float3 skyOver(float3 whole, float3 dir, float3 horizon, float night, float3 toS
 
 // 3.0.27-beta.59: the bare sky over the horizon as high as dir goes under it - no clouds (what far things fade into)
 float3 skyBare(float3 dir, float3 horizon, float night, uint has) {
-    return lerp(horizon, skyZenith(night, float((has >> 9) & 15u) / 15.0), smoothstep(-0.03, 0.55, saturate(dir.y)));
+    float3 clear = lerp(horizon, skyZenith(night, float((has >> 9) & 15u) / 15.0),
+                        smoothstep(-0.03, 0.55, saturate(dir.y)));
+    return lerp(clear, overcastTone(horizon, saturate(dir.y)), skyOvercast(has));
 }
 
 float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, float parts, float fade, float dip) {
@@ -3115,6 +3153,9 @@ float4 anime_ps(PresentOut i) : SV_Target {
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
         rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
     }
+    // 3.0.29-beta.18: under a rain's clouds (holeH how much) no sun - the light even, no rim
+    sun = lerp(sun, 0.62, 0.75 * holeH);
+    rim *= 1.0 - holeH;
     // 3.0.29-beta.11 (anime_leaves): hardly a line inside a crown; .12: nor round its small gaps, and under the snow
     float snowy = smoothstep(0.20, 0.10, kind.y) * smoothstep(0.4, 0.55, lab.x);
     ink *= 1.0 - 0.9 * holeY * twinY * saturate(crowd * 2.0) * max(smoothstep(0.1, 0.5, kind.x), snowy);
@@ -3836,7 +3877,7 @@ float3 lavaShade(PsIn i, out float glow) {
     float3 lit = tex.rgb * i.diffuse.rgb;
     float amount = saturate(footprint);
     float3 c = lerp(lit, ramp, 0.65 * amount) + ramp * emissive * 0.8 * footprint;
-    if (fogEnable != 0) c = lerp(fogColor.rgb, c, i.specular.a);
+    if (fogEnable != 0) c = lerp(c, fogColor.rgb, (1.0 - i.specular.a) * fogColor.a);
     glow = emissive * footprint;
     return c;
 }
@@ -3986,8 +4027,9 @@ float riftInside(float2 cell) {
 // No noise: the ray's march asks it some 80 times a pixel
 float foldAt(float2 xz) {
     float2 p = xz * 0.016 + 1.6 * float2(sin(xz.y * 0.011 + 1.3), sin(xz.x * 0.009 + 0.7));
-    float r1 = 1.0 - abs(sin(p.x * 2.6 + p.y * 1.1));
-    float r2 = 1.0 - abs(sin(p.y * 2.1 - p.x * 0.8 + 1.7));
+    // 3.0.29-beta.18 (the survey 30.12, 5: thin arcs over a black vault): a rib's crest round, not an edge
+    float s1 = sin(p.x * 2.6 + p.y * 1.1), s2 = sin(p.y * 2.1 - p.x * 0.8 + 1.7);
+    float r1 = 1.12 - sqrt(s1 * s1 + 0.06), r2 = 1.12 - sqrt(s2 * s2 + 0.06);
     return saturate(r1 * r1 * r1 * 0.7 + r2 * r2 * r2 * 0.45);
 }
 // A stalactite hanging there (units down): 3.0.24-beta.13 in clusters along the folds' crests (cells of 6 units, most
@@ -4273,7 +4315,14 @@ float4 vaultSeen(float3 eye, float3 dir, float3 dark) {
         float pixel = far0 / max(f0 * scale, 1e-3);
         float facing = max(abs(dot(dir, n)), 0.08);
         float lod = log2(max(holeUy * pixel / sqrt(facing), 1e-3));
-        stone = rockMosaic(at.xz, lod) * base * lit * (0.86 + 0.24 * fbm4(at.xz * 0.045));
+        // 3.0.29-beta.18 (the survey 30.12, 4: Geffen's, Payon's, the ice cave's vaults like scales, fir branches):
+        // the patch's picture calmer - under half its contrast, the more so far off - and the rock's own large and
+        // small unevenness over it
+        float calm = lerp(0.45, 0.2, smoothstep(60.0, 320.0, far0));
+        float3 patch0 = lerp(float3(holeX, holeY, holeH), rockMosaic(at.xz, lod), cave != 0u ? 1.0 : calm);
+        float uneven = cave != 0u ? 0.86 + 0.24 * fbm4(at.xz * 0.045)
+                                  : (0.62 + 0.72 * fbm4(at.xz * 0.028)) * (0.80 + 0.40 * fbm4(at.xz * 0.13 + 9.1));
+        stone = patch0 * base * lit * uneven;
     }
     [branch] if (cave != 0u) {  // 3.0.24-beta.11: Comodo's cave
         // 3.0.24-beta.13 (the sketch Б): the vault in folds. 3.0.24-beta.17 (the owner on R-BJAQSN: «такой блистящий
@@ -4378,7 +4427,9 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
     [branch] if (!vault) {
         float3 way = normalize(seen.x * float3(r0, r1, r2) + seen.y * float3(r3, r4, r5) + seen.z * float3(r6, r7, r8));
         float night = saturate(twinX);
-        float soft = float((uint(uiPixels.z + 0.5) & 4194308u) | 8u);  // the dawn's glow; no stars, moon, sun's disc
+        uint all = uint(uiPixels.z + 0.5);
+        // the dawn's glow, a rain's clouds (3.0.29-beta.18: bits 14-21 without 13); no stars, moon, sun's disc
+        float soft = float((all & 4194308u) | 8u | ((all & 8192u) == 0u ? all & 4177920u : 0u));
         // 3.0.22-beta.21 (the owner's R-CRTNNN, payon: «какие-то квадраты, не поля»): the air's colour - the sky's
         // along the way, a shade darker and bluer under the horizon (core horizon::airOf, the panorama's own haze)
         tone = skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft, 0.0, 0.0) *
@@ -7061,7 +7112,8 @@ float4 shafts_ps(PresentOut i) : SV_Target {
         float rays = 0.0, decay = 1.0;
         [loop] for (int s = 0; s < 24; ++s) {
             q += stride;
-            rays += (sceneDepth.Load(int3(clamp(int2(q), int2(0, 0), last), 0)) >= 0.99999 ? 1.0 : 0.0) * decay;
+            // 3.0.29-beta.18: two pixels within the picture - past its edge the outermost row told of no sky
+            rays += (sceneDepth.Load(int3(clamp(int2(q), int2(2, 2), last - 2), 0)) >= 0.99999 ? 1.0 : 0.0) * decay;
             decay *= 0.94;
         }
         // 3.0.27-beta.52 (core view3d::raysShare): in the 3D view (holeY over 0) ever less of them before what is far,
@@ -7069,6 +7121,8 @@ float4 shafts_ps(PresentOut i) : SV_Target {
         // and stood a third as light as the sea before it, a line across the sea
         float share = raw >= 0.99999 ? 0.3 : holeY > 0.0 ? lerp(1.0, 0.3, smoothstep(holeX, holeY, far)) : 1.0;
         sum += sourceRect.z * float3(1.0, 0.93, 0.78) * (rays / 24.0 * twinY * share);
+        // 3.0.29-beta.18 (the survey's 7): half a step of the eight bits at random - a level line over the clear sky
+        sum = max(sum + (hash12(float2(wp) + 0.5) - 0.5) / 255.0, 0.0);
     }
     if (dot(sum, sum) < 1e-6) discard;
     return float4(sum, 1.0);
