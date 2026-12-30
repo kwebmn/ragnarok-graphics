@@ -1157,7 +1157,8 @@ float4 handPaving(float2 uv, float2 w, float px, uint kind) {
     float sandy = kind == 5u ? 1.0 : 0.0;  // Morroc's bricks are the sand's colour (12: its paving in scraps)
     float laid = smoothstep(lerp(0.20, 0.56, sandy), lerp(0.165, 0.48, sandy), hue) *
                  smoothstep(lerp(0.54, 0.40, sandy), lerp(0.62, 0.48, sandy), lum) *
-                 smoothstep(0.78, 0.70, min(k.r, k.g)) *
+                 // .24: Morroc's picture has few clear lines and was taken for sand, its own scraps left
+                 smoothstep(lerp(0.78, 0.93, sandy), lerp(0.70, 0.85, sandy), min(k.r, k.g)) *
                  smoothstep(0.045, 0.030, low.g - max(low.r, low.b)) *
                  lerp(1.0, smoothstep(0.02, -0.02, low.g - low.r), sandy);  // sand, no lawn
     kind = kind == 5u ? 3u : kind;
@@ -6717,7 +6718,7 @@ float4 handAcross(float2 uv) {  // tex0 the picture, tex1 its way
     float cut = tex0.SampleLevel(samp1, uv, 0.0).a;
     return float4(saturate(dark * 4.4), saturate(light * 4.0), edge * 0.8, cut);
 }
-float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
+float4 handFollow(float2 uv, float kind) {  // tex0 what was found across, tex1 the way
     float4 own = tex0.SampleLevel(samp1, uv, 0.0);
     float3 sum = own.rgb;
     float far = max(own.r, own.b), farSum = 1.0, sumW = 1.0;
@@ -6740,7 +6741,8 @@ float4 handFollow(float2 uv) {  // tex0 what was found across, tex1 the way
         sides = side == 0 ? float2(mine, sides.y) : float2(sides.x, mine);
     }
     sum /= sumW;
-    far = lerp(far, min(sides.x, sides.y) * farSum, 0.8);
+    // the walls and rocks alone: a floor's joints end at its picture's edge (.24: Ayothaya's were gone)
+    if (kind < 0.5) far = lerp(far, min(sides.x, sides.y) * farSum, 0.8);
     return float4(max(sum.r, sum.b), far / farSum, sum.g, saturate(sum.r * 1.6));
 }
 float4 handMiddles(float2 uv) {  // tex0 followed, tex1 the way: only the highest across stays
@@ -6838,7 +6840,7 @@ float4 handGrade(float3 fill, float a, float kind) {  // the anime world's colou
     wood *= (1.0 - leafy) * (1.0 - cool);
     plaster *= (1.0 - cool) * (1.0 - rose);
     lab.yz *= 1.0 + (0.55 * house + 0.10 * ground) * warm + 0.15 * red * house + 0.40 * cool + 0.25 * rose;
-    lab.yz += float2(-3.0, 4.0) * leafy;
+    lab.yz = lab.yz * (1.0 + 0.25 * leafy) + float2(-2.0, 10.0) * leafy;
     lab.yz += float2(1.5, 7.0) * red * house + float2(4.0, 10.0) * wood + float2(0.8, 5.5) * plaster;
     lab.x += 8.0 * plaster;
     chroma = length(lab.yz);
@@ -6893,12 +6895,18 @@ float4 handAt(float2 uv, float pass_, float kind) {
     }
     [branch] if (pass_ < 2.5) return handWay(uv);
     [branch] if (pass_ < 3.5) return handAcross(uv);
-    [branch] if (pass_ < 4.5) return handFollow(uv);
+    [branch] if (pass_ < 4.5) return handFollow(uv, kind);
     [branch] if (pass_ < 5.5) return handMiddles(uv);
     [branch] if (pass_ < 6.5) return handFar(uv);
     [branch] if (pass_ < 7.5) return handFill(uv);
     float4 c = handEven(uv);
     if (pass_ < 8.5) return c;
+    [branch] if (kind < 0.5) {
+        // 3.0.29-beta.24 (Jawaii's sign, its rose letters run together): flat tones, but the picture's own colour
+        float3 lab = drawnLab(c.rgb), own = drawnLab(tex1.SampleLevel(samp1, uv, 0.0).rgb);
+        lab.yz = lerp(lab.yz, own.yz, smoothstep(5.0, 13.0, length(own.yz - lab.yz)) * smoothstep(8.0, 20.0, own.x));
+        c.rgb = drawnRgb(lab);
+    }
     c = handGrade(c.rgb, c.a, kind);
     float strokes = kind < 0.5 ? handFibre(uv) : 0.0;
     c.rgb = saturate(c.rgb * (1.0 + strokes * (strokes < 0.0 ? 0.20 : 0.14)));
