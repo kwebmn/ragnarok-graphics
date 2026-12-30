@@ -1,3 +1,14 @@
+# uaRO Graphics 3.0.29-beta.19 — what's new · 2026-12-30
+
+- Houses and the church in the 3D view: no black walls over the rooms any more - the driver itself stood them on the blocks beside.
+- A tree crown right by the camera: no screen of dots, fewer long streaks.
+- The sky: the straight line made by the sun's rays is gone (it showed in Yuno).
+- Dark places - the woods by Payon, thickets - are a little lighter: the colour grading no longer deepens the shadows.
+- Comodo: the vault's ribs are softer still.
+- Anime world: palms, cherries, autumn, dry and snowed trees are drawn the same way as the green crowns.
+- Anime world: towns have a paving of their own - bricks in Morroc and Aldebaran, small stones in Alberta and Hugel, flags in Yuno, setts in Izlude, Rachel and Geffen. Prontera's slabs are smaller.
+- Anime world: stone banks and moss on stones no longer turn into grass, the rocks are calmer, walls and roofs have fewer scraps of lines, Aldebaran's white tower is not burnt out.
+
 # uaRO Graphics 3.0.29-beta.18 — what's new · 2026-12-30
 
 - Rain falls out of clouds: in the 3D view the sky over Einbroch, Niflheim and any map in the rain turns grey, the sun does not show, the shadows are soft. To turn it off: Alt+O → "Picture", under "Precipitation" - "Overcast sky in the rain".
