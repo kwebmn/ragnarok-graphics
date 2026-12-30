@@ -2532,7 +2532,8 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float smoothLight = found.x * lab.x + found.y;
     float sun = smoothstep(-0.035, 0.035, smoothLight - found.w + 0.13 * found.z);
     // dark planks and tiles are dark by themselves, in the sun too
-    sun = max(sun, smoothstep(0.30, 0.5, kind.y) * (1.0 - kind.x) * smoothstep(0.5, 0.2, lab.x) * 0.8);
+    float wood = smoothstep(0.30, 0.5, kind.y) * (1.0 - kind.x) * smoothstep(0.5, 0.2, lab.x);
+    sun = max(sun, wood * 0.8);
     float3 facing = float3(0.0, 0.0, -1.0), world = float3(0.0, 0.0, 0.0);
     float flatHere = 0.0;
 
@@ -2590,8 +2591,9 @@ float4 anime_ps(PresentOut i) : SV_Target {
         toward.y = min(toward.y, -0.35);
         float behind = animeNear(p + int2(floor(toward * 5.5 * twinX + 0.5)));
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
+        rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
     }
-    float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.45);
+    float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
     float green = found.z * kind.x, l = saturate(lab.x);
     float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
     float2 lit = float2(lab.y * 1.34 - 7.0 * kind.x, lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
