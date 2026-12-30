@@ -326,7 +326,9 @@ void MapWorld::setFlatWalls(bool wanted) {
     if (wanted == wishes_.settings.flatWalls) return;
     wishes_.settings.flatWalls = wanted;
     tell();
-    if (wanted && read_.flatWalls.indices.empty()) askFor(mapreads::Look::FlatWalls);  // read again for them
+    // 3.0.29-beta.28: a room's alone - outdoors there are none, and each turn to the 3D view read the map again
+    if (wanted && read_.flatWalls.indices.empty() && pitwalls::wallsFor(shown_))
+        askFor(mapreads::Look::FlatWalls);  // read again for them
 }
 
 void MapWorld::ownPicturesUp() {
@@ -1073,7 +1075,9 @@ void MapWorld::loop() {
                     std::vector<uint8_t> ourGat;  // 3.0.24-beta.160: a field's .gat - its decks and its walk map
                     // 3.0.27-beta.96 (F223): «Своя земля» and the neighbours off - a ring of none of them: the lids
                     // over the makers' black by our edge and the plain land past them (not in a map hung in the sky)
-                    const bool landAlone = own->nearOnly && !nearRing && !view3d::hungMap(name);
+                    // 3.0.29-beta.28 (TestHD 30.12, jawaii): and with them on where the map has none beside it - it
+                    // had no ring at all then, its sea ending at the edge (nearRing counts only the maps read)
+                    const bool landAlone = own->nearOnly && wished.settings.landPast && !view3d::hungMap(name);
                     // .62: 64-bit alone; 3.0.29-beta.27: or asked for in the game's process
                     if ((sizeof(void*) == 8 || inGame) && (nearRing || landAlone) && !own->wallsOnly &&
                         outdoors(name)) {

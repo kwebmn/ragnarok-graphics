@@ -1938,6 +1938,9 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         waterTiming_ = true;
     }
     if (waterTiming_ && !water) endWaterTiming();  // 3.0.24-beta.42: the water's own draws timed with its copies
+    // 3.0.29-beta.28 (TestHD 30.12, Alberta with the world's reflections off: no sea at all): the water's sky map drawn
+    // into a target of its own (copyForWater) - the frame's first water went there with it
+    if (water) bindTarget();
     if (water && !ownWater_) noteWaterLevel(rec, d);  // 2.5.4: the creatures' water level; 2.7.2: the grass's
     if (water && !mirrorDone_ && waterLevelKnown_ && mirrorCollecting() && !mirrorCasters_.empty()) {
         applyMirror();  // 2.5.9 (draw.cpp 1.16): the world mirrored, before the frame's first water
