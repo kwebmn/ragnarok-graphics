@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.16 — what's new · 2026-12-30
+
+- The first start after an update: the shaders are prepared by several threads, and the game waits for them. In 3.0.29-beta.15 the preparation could take over ten seconds, and the game then closed at the start.
+
 # uaRO Graphics 3.0.29-beta.15 — what's new · 2026-12-30
 
 - Anime world: trees, firs and bushes are drawn in tufts of leaves in clean tones - they no longer look like a photograph. The switch is «Drawn trees and grass».
