@@ -196,3 +196,27 @@ TEST(foliage_only_a_trees_crown_is_stood_up) {
     CHECK(foliage::crownRaised(-46.0f, -40.0f));  // on a ledge 40 up, its crown 6 over its foot
     CHECK(foliage::kStoodLeastLift >= 4.0f && foliage::kStoodLeastLift <= 10.0f);
 }
+
+// 3.0.29-beta.19 (the survey 30.12, 13): the anime world's crowns by their outline - a cherry's (its table's row drawn
+// here at two sizes), not a fence's nor a whole picture
+TEST(foliage_crowns_by_their_outline) {
+    const uint64_t row[4] = {0x05110000194c5340ull, 0x0779a580049ca710ull, 0x009a69a2068bba60ull,
+                             0x1954851000000000ull};
+    for (const int size : {128, 512}) {
+        const int part = size / 8, dots = part / 4;  // each part's first rows filled as far as its digit tells
+        std::vector<uint32_t> px(size_t(size) * size_t(size), 0u);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x) {
+                const int i = y / part * 8 + x / part, digit = int(row[i / 16] >> (60 - i % 16 * 4) & 15u);
+                const int at = y % part / dots * 4 + x % part / dots;
+                if (at < (digit * 16 + 7) / 15) px[size_t(y) * size_t(size) + size_t(x)] = 0xFFF0C0D8u;
+            }
+        CHECK(foliage::crownPicture(px.data(), size, size));
+        CHECK(!foliage::leafy(px.data(), size, size));
+    }
+    std::vector<uint32_t> bars(128 * 128), whole(128 * 128, 0xFF806040u);
+    for (int i = 0; i < 128 * 128; ++i) bars[size_t(i)] = i % 16 < 4 ? 0xFF404040u : 0u;
+    CHECK(!foliage::crownPicture(bars.data(), 128, 128));
+    CHECK(!foliage::crownPicture(whole.data(), 128, 128));
+    CHECK(!foliage::crownPicture(whole.data(), 16, 16));
+}

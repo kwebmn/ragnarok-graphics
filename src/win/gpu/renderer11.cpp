@@ -1393,6 +1393,8 @@ void Renderer11::upload(const FrameRecord& rec, const UploadCmd& u) {
     if (whole && !u.own && !later) {  // 3.0.18-beta.178: a number's sharp copy - no fire, light or leaves
         it->second.leafy = foliage::leafyTexture(rec.pixels().data() + u.pixels, t.width, t.height,  // 0.64
                                                  spriteCache);  // 2.6.19
+        it->second.crown = !it->second.leafy && !spriteCache &&
+                           foliage::crownPicture(rec.pixels().data() + u.pixels, t.width, t.height);
         // 2.5.1: a whole picture - how much it looks like fire, or lights in its own colour (as device.cpp upload)
         it->second.fire = effect_light::fireOf(rec.pixels().data() + u.pixels, t.width, t.height,
                                                it->second.fireColour);
@@ -1426,6 +1428,7 @@ void Renderer11::workLater11(double budgetMs) {
             Texture& t = it->second;
             const uint32_t* px = j.pixels.data();
             t.leafy = foliage::leafyTexture(px, t.width, t.height, j.spriteCache);
+            t.crown = !t.leafy && !j.spriteCache && foliage::crownPicture(px, t.width, t.height);
             t.fire = effect_light::fireOf(px, t.width, t.height, t.fireColour);
             t.light = effect_light::lightOf(px, t.width, t.height, t.lightColour);
             if (ai_) {
@@ -1458,6 +1461,7 @@ void Renderer11::workLaterTaken11(double budgetMs) {
             it->second.width == l.width && it->second.height == l.height) {
             Texture& t = it->second;
             t.leafy = l.leafy;
+            t.crown = l.crown;
             t.fire = l.fire;
             t.light = l.light;
             std::copy(l.fireColour, l.fireColour + 3, t.fireColour);
@@ -2097,7 +2101,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         !(d.vertexCount == 4 &&
           ai::flatQuad(rec.vertexBytes().data() + d.vertexOffset, stride, d.vertexCount, d.indexCount))) {
         Texture& own = textures_.find(d.texture[0])->second;
-        if (handWanted() && !own.leafy) {  // 3.0.29-beta.13: always from the game's own picture
+        if (handWanted() && !leavesOf(own)) {  // 3.0.29-beta.13: always from the game's own picture
             if (ensureHand(own, own.srv, d.fvf == d3d7::FVF_TL2)) {
                 srvs[0] = own.drawnSrv;
                 if (!leafPass_) {  // theirs: r6-r11 a crown's copy's turn

@@ -239,6 +239,7 @@ private:
         int width = 0, height = 0, levels = 1;
         std::vector<SpriteCell> cells;  // 0.60.1: a sprite cache's cells and what each holds (the shadows)
         bool leafy = false;             // 0.64: leaves (core/foliage.hpp): swayed in the world
+        bool crown = false;             // 3.0.29-beta.19: a crown by its outline (foliage::crownPicture)
         // 2.5.1: how much its picture looks like fire and its colour, or lights in its own colour (core/effect_light)
         float fire = 0.0f, fireColour[3] = {0, 0, 0};
         float light = 0.0f, lightColour[3] = {0, 0, 0};
@@ -651,11 +652,13 @@ private:
     // 3.0.20-beta.13 (the owner: «не качаются деревья»): the game's still models' leaves drawn as the game's own trees
     // while any look of the leaves is on - a draw a node's leafy texture, placed by the processor, the world's path
     bool leavesOwnWay() const {
-        return effects_.foliage || effects_.treeVolume || effects_.leafLight || effects_.treeTints;
+        return effects_.foliage || effects_.treeVolume || effects_.leafLight || effects_.treeTints ||
+               (effects_.anime && effects_.animeLeaves);
     }
+    bool leavesOf(const Texture& t) const { return t.leafy || (t.crown && effects_.anime && effects_.animeLeaves); }
     bool leafyTexture(uint32_t id) const {
         const auto it = textures_.find(id);
-        return it != textures_.end() && it->second.leafy;
+        return it != textures_.end() && leavesOf(it->second);
     }
     void drawGameLeaves11();
     // 3.0.20-beta.34 (the owner's «6,7,8,9», 8 - as Direct3D 12's 3.0.20-beta.33): the leaves from the card while
