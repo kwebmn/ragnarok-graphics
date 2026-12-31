@@ -36,6 +36,7 @@
 #include "core/full_colour.hpp"
 #include "core/light_mode.hpp"
 #include "core/game_camera.hpp"
+#include "core/town_windows.hpp"
 #include "core/view3d.hpp"
 #include "core/pipeline_key.hpp"
 #include "core/png_write.hpp"
@@ -224,6 +225,7 @@ Renderer11::~Renderer11() {
     stopVariants();  // 2.5.16: its thread too
     if (ctx_) ctx_->ClearState();
     releaseSwapChain();
+    dropWindowPictures();  // 3.0.29-beta.36
     for (auto& t : textures_) {
         dropMaterial(t.second);  // 1.14
         dropDrawn(t.second);     // 3.0.29-beta.8
@@ -1407,6 +1409,8 @@ void Renderer11::upload(const FrameRecord& rec, const UploadCmd& u) {
                                                  spriteCache);  // 2.6.19
         it->second.crown = foliage::animeLeaves(rec.pixels().data() + u.pixels, t.width, t.height,
                                                 it->second.leafy, spriteCache);
+        it->second.windows = spriteCache ? townwin::kUnknown  // 3.0.29-beta.36
+                                         : townwin::ofUpload(u, rec.pixels().data() + u.pixels, t.width, t.height);
         // 2.5.1: a whole picture - how much it looks like fire, or lights in its own colour (as device.cpp upload)
         it->second.fire = effect_light::fireOf(rec.pixels().data() + u.pixels, t.width, t.height,
                                                it->second.fireColour);
@@ -1441,6 +1445,7 @@ void Renderer11::workLater11(double budgetMs) {
             const uint32_t* px = j.pixels.data();
             t.leafy = foliage::leafyTexture(px, t.width, t.height, j.spriteCache);
             t.crown = foliage::animeLeaves(px, t.width, t.height, t.leafy, j.spriteCache);
+            t.windows = townwin::ofUpload(j.upload, px, t.width, t.height);  // 3.0.29-beta.36
             t.fire = effect_light::fireOf(px, t.width, t.height, t.fireColour);
             t.light = effect_light::lightOf(px, t.width, t.height, t.lightColour);
             if (ai_) {
@@ -1474,6 +1479,7 @@ void Renderer11::workLaterTaken11(double budgetMs) {
             Texture& t = it->second;
             t.leafy = l.leafy;
             t.crown = l.crown;
+            t.windows = l.windows;  // 3.0.29-beta.36
             t.fire = l.fire;
             t.light = l.light;
             std::copy(l.fireColour, l.fireColour + 3, t.fireColour);
@@ -2135,6 +2141,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
         bindTarget();  // a material made just now bound its own
     }
     if (mat) materialConstants(d.fvf == d3d7::FVF_TL2, c);
+    ID3D11ShaderResourceView* panes = nullptr;  // 3.0.29-beta.36: a town's house - its marked windows (t5)
     // 3.0.29-beta.8 (draw.cpp): the anime world - the picture as drawn anew by the card
     if (drawnWanted() && !s.ui && !water && !smoke && !lava && !ray && !soft && !adds && !twin && !d.twin &&
         !artDrawn && (s.zWrite || seamPass_ || ownSoft_) && t[0] != &white_ && t[0]->cells.empty() && c.uiMode == 0 &&
@@ -2155,6 +2162,14 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             sampled[0].mipFilter = d3d7::TFP_LINEAR;
         }
         bindTarget();  // one made just now bound its own
+    }
+    if (mat && d.texture[0]) {  // its material or its drawing's lines: 1 its windows in t5, 2 known to have none lit
+        const auto walls = textures_.find(d.texture[0]);
+        if (walls != textures_.end() && walls->second.windows >= 0) {
+            panes = windowsOf(walls->second);
+            c.uiPixels[2] = windowsLit();
+            c.uiPixels[3] = panes ? 1.0f : 2.0f;
+        }
     }
     // 2.5.5 (draw.cpp 1.17): a sprite of the game's sprite cache (a character, a monster) facing the screen, blended
     // over - lit by the sun from its silhouette's sides
@@ -2249,6 +2264,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     is.srvs[1] = water && waterSkyReady_ && waterSky_.srv ? waterSky_.srv : srvs[1];  // 3.0.24-beta.129: its sky map
     is.srvs[2] = mat;
     is.srvs[3] = hilly ? hillsSrv_ : nullptr;  // 2.5.9
+    is.srvs[4] = panes;  // 3.0.29-beta.36
     is.layout = layout_[d.fvf == d3d7::FVF_TL2 ? 1 : 0];
     is.vs = water ? waterVs_ : drawVs_;
     if (seamPass_ && seamDraw_.count) {  // 3.0.5-beta.13: the seams' pieces on the card, an instance each
@@ -2320,7 +2336,7 @@ bool Renderer11::Issue::sameState(const Issue& o) const {
     return vs == o.vs && ps == o.ps && blend == o.blend && depth == o.depth && raster == o.raster &&
            samplers[0] == o.samplers[0] &&
            samplers[1] == o.samplers[1] && srvs[0] == o.srvs[0] && srvs[1] == o.srvs[1] && srvs[2] == o.srvs[2] &&
-           srvs[3] == o.srvs[3] && layout == o.layout &&
+           srvs[3] == o.srvs[3] && srvs[4] == o.srvs[4] && layout == o.layout &&
            std::memcmp(&c, &o.c, sizeof c) == 0;
 }
 
@@ -2362,6 +2378,7 @@ void Renderer11::flushGathered() {
     } else {
         if (is.srvs[2]) ctx_->PSSetShaderResources(2, 1, &is.srvs[2]);  // 1.14: the material (t2), with each call
         if (is.srvs[3]) ctx_->PSSetShaderResources(3, 1, &is.srvs[3]);  // 2.5.9: the hills' normals (t3)
+        if (is.srvs[4]) ctx_->PSSetShaderResources(5, 1, &is.srvs[4]);  // 3.0.29-beta.36: the wall's windows (t5)
     }
     if (need(all || is.vs != bound_.vs)) ctx_->VSSetShader(is.vs, nullptr, 0);  // 0.99: the water's, or the game's
     if (need(all || is.ps != bound_.ps)) ctx_->PSSetShader(is.ps, nullptr, 0);
@@ -3218,6 +3235,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     waterMore_ = false;                  // 3.0.24-beta.53
     materialsMade_ = 0;  // 1.14
     drawnPicturesFrame();  // 3.0.29-beta.8
+    windowPicturesFrame();  // 3.0.29-beta.36
     flames_.clear();
     timeEnd();
     ProfileFrame* closed = profileClose();  // 3.0.5-beta.2: the frame closed now - its waits come below

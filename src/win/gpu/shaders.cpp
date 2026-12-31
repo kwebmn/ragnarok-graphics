@@ -803,6 +803,21 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out floa
 }
 #endif
 
+// 3.0.29-beta.36: a marked town's wall (uiPixels.z how far the night has its windows lit): t5 red the glass, green its
+// light beside it, blue the tone, alpha the brightest of the window's own picture; `across` the face's normal in the
+// view, `drawn` the anime world's flatter light
+float3 townWindows(float2 uv, float2 du, float2 dv, float3 wall, float3 own, float3 across, bool drawn) {
+    float4 w = mirrorTex.SampleGrad(samp0, uv, du, dv);
+    float up = abs(across.x * r1 + across.y * r4 + across.z * r7) / max(length(across), 1e-12);
+    float lit = uiPixels.z * (1.0 - smoothstep(0.35, 0.6, up));  // an upright face's
+    float d = saturate((dot(own, float3(0.299, 0.587, 0.114)) / max(w.a, 0.1) - 0.3) / 0.6);
+    float v = drawn ? 0.84 + 0.18 * saturate((d - 0.3) * 4.0) : 0.68 + 0.38 * d;
+    float3 warm = lerp(float3(1.0, 0.745, 0.41), float3(1.0, 0.796, 0.39), w.b);
+    float3 glass = saturate(warm * v + max(v - 0.92, 0.0) * float3(0.0, 0.47, 1.0));
+    float3 beside = wall + float3(1.0, 0.77, 0.40) * w.g * 0.55 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
+    return lerp(beside, glass, w.r * lit);
+}
+
 #ifndef UAGFX_SAFE
 // 1.8, the materials (materials.cpp, effects.materials). A draw of the ground or a model with bit 28: its texture's
 // material in t2 (relief as a normal xy, height, gloss); the point and the surface from the game's projection
@@ -1556,7 +1571,7 @@ float4 shade(PsIn i) {
         float3 nw = N.x * float3(r0, r1, r2) + N.y * float3(r3, r4, r5) + N.z * float3(r6, r7, r8);
         float k = stretch * (1.0 - smoothstep(0.5, 0.8, abs(nw.y))) * twinH;
         // 1.21, windows at night (uiPixels.z how much): a pane on a wall glows warm, one window in three left dark
-        if (uiPixels.z > 0.0 && pane > 0.0) {
+        if (uiPixels.z > 0.0 && pane > 0.0 && uiPixels.w < 0.5) {  // .36: not on a marked town's walls
             float wall = 1.0 - smoothstep(0.35, 0.6, abs(nw.y));
             // 3.0.29-beta.35: by the window's number (paneAt): the lowest three dark - its blurred rim reads so too
             float on = step(3.5, paneNumber);
@@ -1572,6 +1587,10 @@ float4 shade(PsIn i) {
             c.rgb *= lerp(1.0, (0.78 + 0.42 * detail) * (1.0 - 0.35 * crack), saturate(k));
         }
     }
+    // 3.0.29-beta.36 (core/town_windows): a marked town's windows - the glass lit from inside with its bars, curtains
+    // and folds left readable, a weak light of it on the wall beside
+    [branch] if ((material || ((stage0.y >> 31) & 1) != 0) && uiPixels.z > 0.0 && abs(uiPixels.w - 1.0) < 0.5)
+        c.rgb = townWindows(uv0, du, dv, c.rgb, t0.rgb, cross(dp1, dp2), !material);
     if (((stage0.y >> 26) & 1) != 0) c.rgb *= hillLight(P);  // 1.15: smooth hills
     if (((stage1.y >> 30) & 1) != 0 && ((stage0.y >> 31) & 1) == 0) {  // 1.8: the ground's large patches
         float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +

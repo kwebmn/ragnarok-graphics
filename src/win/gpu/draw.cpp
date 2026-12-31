@@ -107,6 +107,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         logged = true;
         return;
     }
+    if (!windowsAsked.empty()) makeWindowPictures();  // 3.0.29-beta.36
     const DrawSetup& s = rec.states()[d.state];
     const char* const span = seamPass  ? "ground seams' strips"
                              : ownPass ? "the own ground"
@@ -707,6 +708,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     const UINT t6 = cardModelsDraw   ? gameFacesSrv
                     : cardGroundDraw ? ((cardGroundBits & 128u) != 0u ? modelsCardSrv : groundCardSrv)  // .24-b77
                                      : kNoSrv;
+    // 3.0.29-beta.36: a town's house - its marked windows (t5)
+    const Texture* walls = matTex ? matTex : handTex;
+    const UINT panes = walls ? windowsOf(*walls) : kNoSrv;
     const auto sceneOf = [&](UINT t2, UINT t3, UINT t5) {
         next.scene = sceneTable(t2, t3, t2, t5, t6);
         next.hasScene = true;
@@ -721,9 +725,9 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         if (!waterCells++) LOG_INFO("water: the map's water found, drawn anew");
     } else if (matTex) {  // 1.8: its material (t2); 1.15 the hills' normals (t3)
         transition(matTex->mat, matTex->matState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-        sceneOf(matTex->matSrv, hilly ? hillsDataSrv : matTex->matSrv, kNoSrv);
+        sceneOf(matTex->matSrv, hilly ? hillsDataSrv : matTex->matSrv, panes);
     } else if (handTex) {  // 3.0.29-beta.13: how far from its lines (t2)
-        sceneOf(handTex->linesSrv, hilly ? hillsDataSrv : handTex->linesSrv, kNoSrv);
+        sceneOf(handTex->linesSrv, hilly ? hillsDataSrv : handTex->linesSrv, panes);
     } else if (hilly) {  // 1.15: the hills' normals (t3)
         sceneOf(hillsDataSrv, hillsDataSrv, kNoSrv);
     } else if (soft) {  // the depth behind the effect (t3)
@@ -905,6 +909,10 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     }
     if (matTex) materialConstants(d.fvf == d3d7::FVF_TL2, c);  // 1.8
     if (handTex) handConstants(d.fvf == d3d7::FVF_TL2, c);  // 3.0.29-beta.13
+    if (walls && walls->windows >= 0) {  // 3.0.29-beta.36: 1 its windows in t5, 2 known to have none lit
+        c.uiPixels[2] = windowsLit();
+        c.uiPixels[3] = panes != kNoSrv ? 1.0f : 2.0f;
+    }
     if (hilly) hillsConstants(c);  // 1.15
     if (sprite && !matTex && c.uiMode == 0) spriteConstants(c, t[0] ? t[0]->width : 0);  // 1.17
     // 3.0.16-beta.29: [effects] sharp_sprites - a character's sprite sampled as squares of its pixels (sharpTexel)

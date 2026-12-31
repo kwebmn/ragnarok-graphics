@@ -24,6 +24,7 @@
 #include "core/pipeline_key.hpp"
 #include "core/scale.hpp"
 #include "core/small_world.hpp"
+#include "core/town_windows.hpp"
 #include "core/window_plan.hpp"
 #include "win/gpu/adapters.hpp"
 #include "win/gpu/ai_textures.hpp"
@@ -1256,6 +1257,7 @@ void Renderer::Impl::workLaterTaken(double budgetMs) {
             t.leafy = l.leafy;
             t.crown = l.crown;
             t.holes = uint8_t(l.holes);  // 3.0.20-beta.61
+            t.windows = int16_t(l.windows);  // 3.0.29-beta.36
             std::copy(l.fireColour, l.fireColour + 3, t.fireColour);
             std::copy(l.lightColour, l.lightColour + 3, t.lightColour);
             if (ai)  // its key worked out there (none: the pack came on since - here)
@@ -1280,7 +1282,7 @@ void Renderer::Impl::looksOf(Texture& t, const UploadCmd& u, const uint32_t* px,
     t.leafy = foliage::leafyTexture(px, t.width, t.height, spriteCache);
     t.crown = foliage::animeLeaves(px, t.width, t.height, t.leafy, spriteCache);
     t.holes = uint8_t(foliage::holesPercent(px, t.width, t.height));  // 3.0.20-beta.61
-    (void)u;
+    t.windows = int16_t(spriteCache ? townwin::kUnknown : townwin::ofUpload(u, px, t.width, t.height));  // .29-beta.36
 }
 
 // 3.0.20-beta.20: the whole textures' work kept from their uploads (laterLooks), the oldest first, `budgetMs` of it a

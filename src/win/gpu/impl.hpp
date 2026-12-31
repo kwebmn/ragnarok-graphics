@@ -221,6 +221,7 @@ struct Texture {
     bool leafy = false;  // 0.64: leaves (core/foliage.hpp): swayed in the world
     bool crown = false;  // 3.0.29-beta.19: the anime world's leaves (foliage::animeLeaves)
     bool transparent = false;  // 3.0.28-beta.32: a texel of its level 0 not opaque (light::flatLevel)
+    int16_t windows = -1;  // 3.0.29-beta.36: its marked windows (core/town_windows), -1 none known
     uint8_t holes = 0;   // 3.0.20-beta.61: its see-through share, percent (foliage::holesPercent) - the models' dump's
     D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_COPY_DEST;
     // AI textures (ai_textures.hpp): the network's version, drawn in the world instead while it is shown.
@@ -1788,6 +1789,7 @@ struct Renderer::Impl {
         breathNoted = false;  // 3.0.25-beta.13
         materialsMade = 0;  // 1.8
         drawnPicturesFrame();  // 3.0.29-beta.8
+        windowPicturesFrame();  // 3.0.29-beta.36
         // 1.15 smooth hills, 2.2.1 the grass's ground, 1.16 the mirror's casters: the last frame's for this one, built
         // at the present. 2.7.1: a frame's first clear (the game clears all of the picture as it starts a frame,
         // uaRO.exe 0x559750 -> 0x40d8c0) comes here too, with none of them - they are kept, not built of nothing (until
@@ -1916,6 +1918,16 @@ struct Renderer::Impl {
     bool ensureHand(uint32_t id, Texture& t, bool ground);  // false: not ready yet
     void handConstants(bool ground, Constants& c) const;
     void drawnPicturesFrame();
+    // 3.0.29-beta.36: the towns' marked windows (core/town_windows, town_windows.cpp): their pictures by the table's
+    // index, made as they are asked for, let go with the map and the night
+    std::unordered_map<int, uint32_t> windowPics;
+    std::vector<int> windowsAsked;
+    int windowsLeft = 0;  // to be made this frame yet
+    std::string windowsMap;
+    float windowsLit() const;
+    void windowPicturesFrame();
+    void makeWindowPictures();
+    UINT windowsOf(const Texture& t);  // its picture ready to be read (t5); kNoSrv: none
     bool drawnReady();  // its pipeline
     bool ensureDrawn(uint32_t id, Texture& t, bool fromAi, bool ground);  // false: not ready yet
     void dropDrawn(Texture& t);

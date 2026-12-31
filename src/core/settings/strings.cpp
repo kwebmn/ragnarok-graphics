@@ -2831,12 +2831,13 @@ constexpr Entry kTexts[] = {
      "них, и водой, стекающей по стенам. Нужны «Осадки»."},
     {Text::FxNightWindows, "Windows lit at night", "Вікна світяться вночі", "Окна светятся ночью"},
     {Text::FxNightWindowsHint,
-     "As the night comes the houses' windows light up warm, not all of them. The panes are found in the walls' "
-     "pictures by themselves; needs the Materials and the night (Direct3D 12).",
-     "З настанням ночі вікна будинків загоряються теплим світлом, не всі. Шибки знаходяться в картинках стін самі; "
-     "потрібні «Матеріали: камінь, цегла, кора» й ніч (Direct3D 12).",
-     "С наступлением ночи окна домов загораются тёплым светом, не все. Стёкла находятся в картинках стен сами; нужны "
-     "«Материалы: камень, кирпич, кора» и ночь (Direct3D 12)."},
+     "As the night comes the houses' windows light up warm, not all of them. In Prontera and Lighthalzen they are "
+     "marked by hand, elsewhere found in the walls' pictures; needs the Materials or the anime world, and the night.",
+     "З настанням ночі вікна будинків загоряються теплим світлом, не всі. У Пронтері й Лайтхальцені вони розмічені "
+     "вручну, деінде знаходяться в картинках стін; потрібні «Матеріали: камінь, цегла, кора» або аніме-світ, і ніч.",
+     "С наступлением ночи окна домов загораются тёплым светом, не все. В Пронтере и Лайтхальцене они размечены "
+     "вручную, в других местах находятся в картинках стен; нужны «Материалы: камень, кирпич, кора» или аниме-мир, и "
+     "ночь."},
     {Text::FxSharedWind, "One wind for everything",
      "Один вітер для всього",
      "Один ветер для всего"},
