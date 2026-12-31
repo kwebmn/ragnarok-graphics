@@ -77,6 +77,8 @@ private:
 
 // What an icon shows of the time left: "45" (seconds), "4:32" (under ten minutes), "29m"; "" none
 std::string label(uint32_t ms);
+// 3.0.29-beta.44: another number whenever that word is another (0 none): asked each frame of each icon
+uint32_t shown(uint32_t ms);
 
 // 3.0.7-beta.6 (the user's notification 5): the buffs about to end - each at most `withinMs` from its end told once
 // (cast again: a new end, told again); not those under kLeastMs long or not twice `withinMs` (a short one would be

@@ -165,16 +165,6 @@ bool read(Data& d, const uint8_t* p, size_t size) {
     return true;
 }
 
-std::string skillName(int id) {
-    static const char* const kNames[] = {"Official Guild Approval", "Kafra Contract",   "Guardian Research",
-                                         "Strengthen Guardians",    "Guild Extension",  "Guild's Glory",
-                                         "Great Leadership",        "Glorious Wounds",  "Cold Heart",
-                                         "Sharp Gaze",              "Battle Orders",    "Regeneration",
-                                         "Restoration",             "Urgent Call",      "Permanent Development"};
-    const int i = id - 10000;
-    return i >= 0 && i < int(sizeof kNames / sizeof kNames[0]) ? kNames[i] : "";
-}
-
 std::vector<uint8_t> rightsAsk() { return {0x4F, 0x01, 0x02, 0x00, 0x00, 0x00}; }
 
 std::vector<uint8_t> positionSet(uint32_t account, uint32_t character, int position) {

@@ -73,9 +73,6 @@ TEST(guild_tabs_skills_expelled_notice) {
         CHECK(d.skills[0].id == 10000 && d.skills[0].lv == 1 && !d.skills[0].up);
         CHECK(d.skills[1].id == 10004 && d.skills[1].lv == 2 && d.skills[1].up);
     }
-    CHECK_EQ(guildtabs::skillName(10004), std::string("Guild Extension"));
-    CHECK_EQ(guildtabs::skillName(10014), std::string("Permanent Development"));
-    CHECK(guildtabs::skillName(9999).empty());
     std::vector<uint8_t> ex(4 + 88, 0);
     w16(ex, 0, 0x163);
     w16(ex, 2, int(ex.size()));

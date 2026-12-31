@@ -219,7 +219,7 @@ bool fitsMachine(const std::string& k, const Machine& m) {
 
 // 3.0.21-beta.1 (the concept «Настройки uaRO Graphics», the owner: «Вариант 4»): read from the catalogue, no list of
 // its own - the groups that hold [interface] rows (those rows alone), in the catalogue's order; the controller's are
-// the Controller page's (padInterfaceKeys). A group of «Інтерфейс» with no basic row (each window's own switch) shows
+// the Controller page's. A group of «Інтерфейс» with no basic row (each window's own switch) shows
 // behind a button.
 const std::vector<InterfaceSection>& interfaceSections() {
     static const std::vector<InterfaceSection> list = [] {
@@ -263,19 +263,6 @@ std::string knownRowsText(const std::vector<std::string>& keysNow) {
     std::string out;
     for (const std::string& k : keysNow) out += k + "\n";
     return out;
-}
-
-const std::vector<const char*>& padInterfaceKeys() {
-    // 3.0.21-beta.1: the catalogue's «Контролер», its [interface] rows
-    static const std::vector<const char*> list = [] {
-        std::vector<const char*> out;
-        for (const catalogue::Group& g : catalogue::groups())
-            if (g.area == catalogue::Area::Controls && g.name == Text::PagePad)
-                for (const catalogue::Row& r : g.rows)
-                    if (r.key.compare(0, 10, "interface.") == 0) out.push_back(r.key.c_str());
-        return out;
-    }();
-    return list;
 }
 
 bool resettable(View v, int tab) {  // 3.0.21-beta.6: «Екран і рендер» holds «Графіка»'s rows

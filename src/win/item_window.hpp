@@ -70,9 +70,6 @@ void toggleStar(int id);
 bool open();
 // 3.0.18-beta.9: the bag as «Речі» last read it (while the game's items window was open) - uaUI's showcase (win/uaui)
 const std::vector<uagfx::itemwin::Item>& lastBag();
-// A drag of the game's (a storage thing's, type 6) given to the game's «Речі» window's drop, the window made first:
-// the thing into the bag (the game's count window for a stack); false: no window
-bool giveDrag(uint32_t drag);
 // 3.0.11-beta.121 (the concept's stage 5: the controller carries a thing between the windows): the controller's frame's
 // thing - its place, number, kind, where it is worn, count - its icon and its cell's middle on the target; false none
 bool padThing(uagfx::padcarry::Thing& t, float& x, float& y, const panel::Picture*& icon, std::string& name);

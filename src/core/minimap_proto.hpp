@@ -330,7 +330,6 @@ void panMapView(MapView& m, const MapSize& map, float dx, float dy);            
 void paintMapView(panel::Picture& out, const MapView& m, const Scene& sc);
 std::vector<Words> mapViewWords(const MapView& m, const Scene& sc);
 int mapViewMarkAt(const MapView& m, const Scene& sc, float x, float y);  // within 12 px of its middle, -1 none
-bool mapViewCellAt(const MapView& m, const Scene& sc, float x, float y, Cell& out);
 
 // 3.0.11-beta.71 (the owner: «иконка игрока не поворачивается в сторону куда идешь», «туда куда чар смотрит»): the
 // character's facing as uaRO.exe keeps it - its object + 0x38, degrees from the south toward the east: FUN_00544da0

@@ -1187,15 +1187,6 @@ bool open() {  // 3.0.11-beta.115: as the character block's button opens it
     return made;
 }
 
-bool giveDrag(uint32_t drag) {  // 3.0.11-beta.115
-    if (!open()) return false;
-    const uint32_t window = gameWindow();
-    if (!window || read32(read32(window) + kDropSlot) != kItemsDrop) return false;
-    reinterpret_cast<DropFn>(uintptr_t(kItemsDrop))(window, 0, 0, drag);
-    state().readAt = 0;
-    return true;
-}
-
 void drawToast(FrameRecord& record, gpu::Renderer& renderer) {
     (void)record;  // the old edition (its picture) gone: uaUI draws the toast (.158)
     (void)renderer;

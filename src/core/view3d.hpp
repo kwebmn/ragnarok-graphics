@@ -249,7 +249,7 @@ constexpr float kFreeSpeed = 40.0f, kFreeFast = 3.0f, kFreeReach = 1200.0f;
 bool freeEyeLost(bool otherMap, const float eye[3], const float feet[3]);
 // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera): the free camera glides - its speed eases
 // toward the keys' (kGlideEase seconds the time constant) so a flight starts and stops gently; scale: [view3d]
-// free_speed (1 the usual kFreeSpeed); smooth false: at once, flyStep's way. Kept within kFreeReach of the feet.
+// free_speed (1 the usual kFreeSpeed); smooth false: at once. Kept within kFreeReach of the feet.
 struct Glide {
     float v[3] = {0, 0, 0};  // units a second, the world's axes
 };
@@ -291,8 +291,6 @@ float flightSeconds(const std::vector<Waypoint>& points, float speed);
 FlightPose flightAt(const std::vector<Waypoint>& points, float seconds, float speed);
 // The view's forward (the flat way tilted by pitch, degrees) and its right on the screen, as place makes them
 void axesOf(const float flat[3], const float up[3], float pitch, float f[3], float right[3]);
-void flyStep(float eye[3], const float f[3], const float right[3], int ahead, int aside, int rise, float seconds,
-             bool fast, const float feet[3]);
 // 3.0.19-beta.41 (item 7 of the owner's «делаем все по порядку»: the free camera flew through the houses): its step
 // from `from` to `to` kept kFreeGap off the models' boxes (nearer, the game's near plane - 10 - cuts the wall open),
 // axis by axis (the world's x, y, z: along a wall it slides, up a wall and over the roof); out of a box it is in, and

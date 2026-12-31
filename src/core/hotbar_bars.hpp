@@ -28,10 +28,6 @@ Bars parseBars(const std::string& text);  // a line it cannot read skipped
 std::string barsText(const Bars& bars);
 // Its skills the character has not learned (`learned`: their AEGIS names) taken out; how many
 int dropUnlearned(Bar& bar, const std::set<std::string>& learned);
-// 3.0.11-beta.147 (the owner: a cell's icon dragged to another cell, off the bar to take it away): two slots swapped
-// with their levels (to an empty one: moved there); a slot emptied; a slot out of the bar changes nothing
-void swapSlots(Bar& bar, int a, int b);
-void emptySlot(Bar& bar, int slot);
 
 // 3.0.27-beta.15 (idea 12): the own cells (a bar of their own, [interface] hotbar_own) by the character's name and
 // its bar's profile («<name>#<n>», the first the name alone) - their values as the game's slots ("##AL_HEAL" a skill,

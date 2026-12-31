@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <regex>
 #include <utility>
 
 #include "pad/core/logic/pad.hpp"
@@ -613,6 +612,21 @@ bool cropOf(const json::Value& args, float& x, float& y, float& w, float& h) {
     return true;
 }
 
+bool keyStart(const std::string& s) {
+    return s.size() <= 40 && s.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") == std::string::npos;
+}
+
+bool clockTime(const std::string& s) {
+    static const char kPattern[] = "29:59:59.999";  // each figure at most, the marks as they are
+    const size_t n = s.size();
+    if (n != 5 && n != 8 && (n < 10 || n > 12)) return false;
+    for (size_t i = 0; i < n; ++i) {
+        const bool figure = kPattern[i] >= '0' && kPattern[i] <= '9';
+        if (figure ? s[i] < '0' || s[i] > kPattern[i] : s[i] != kPattern[i]) return false;
+    }
+    return true;
+}
+
 std::string checkArgs(const std::string& tool, const json::Value& args) {
     if (args.type() != json::Value::Object) return "the arguments must be an object";
     if (tool == "screenshot") {
@@ -647,8 +661,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
             return "distance: 50-1400";
     } else if (tool == "settings") {  // 3.0.24-beta.34
         const std::string p = args["prefix"].asString();
-        static const std::regex word("^[a-z0-9_.]{0,40}$");
-        if (args.has("prefix") && !std::regex_match(p, word)) return "prefix: a key's start, e.g. \"effects.\"";
+        if (args.has("prefix") && !keyStart(p)) return "prefix: a key's start, e.g. \"effects.\"";
     } else if (tool == "game") {  // 3.0.24-beta.34
         const std::string w = args["what"].asString();
         if (w != "character" && w != "items" && w != "chat") return "what: character, items or chat";
@@ -744,8 +757,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         if (args.has("file") && file != "graphics" && file != "render64" && file != "pad")
             return "file: graphics, render64 or pad";
         const std::string since = args["since"].asString();
-        static const std::regex time("^[0-2][0-9]:[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,3})?)?$");
-        if (args.has("since") && !std::regex_match(since, time)) return "since: hh:mm, hh:mm:ss or hh:mm:ss.mmm";
+        if (args.has("since") && !clockTime(since)) return "since: hh:mm, hh:mm:ss or hh:mm:ss.mmm";
         const json::Value& m = args["match"];
         if (args.has("match") && (m.type() != json::Value::String || m.asString().size() > 100 || !oneLine(m.asString())))
             return "match: one line of words, 100 at most";
@@ -753,8 +765,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         const std::string a = args["action"].asString();
         if (a != "start" && a != "status" && a != "stop" && a != "restart" && a != "verify")
             return "action: start, status, stop, restart or verify";
-        static const std::regex word("^[a-z0-9_.]{0,40}$");
-        if (args.has("prefix") && !std::regex_match(args["prefix"].asString(), word))
+        if (args.has("prefix") && !keyStart(args["prefix"].asString()))
             return "prefix: a key's start, e.g. \"effects.\"";
         if (args.has("keys")) {
             const json::Value& k = args["keys"];

@@ -74,7 +74,6 @@
 #include "win/merc_card.hpp"
 #include "win/vend_setup.hpp"
 #include "win/my_shop.hpp"
-#include "win/options_card.hpp"
 #include "win/server_card.hpp"
 #include "win/social_card.hpp"
 #include "win/pick_card.hpp"
@@ -998,21 +997,6 @@ bool walkPad(int kind, const PadState& pad, DWORD now) {
     return true;
 }
 
-// 3.0.11-beta.162: the game's options - up and down a row, left and right a volume (a switch flips), A flips, B closes
-bool optionsPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::optionscardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right},
-                                                    {kPadA, PadCommand::Press},   {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::optionscardwin::padCommand(command);
-    return true;
-}
-
 // 3.0.11-beta.163: the friends and the party - up and down a person, left and right a button, A presses it, LB / RB
 // the tabs, B closes
 bool socialPad(const PadState& pad, DWORD now) {
@@ -1532,8 +1516,6 @@ void tick() {
                   : drive && *top == Win::PartySetup               ? partySetupPad(winPad, now)  // .158
                   : drive && *top == Win::Homun                    ? homunPad(winPad, now)       // .160
                   : drive && *top == Win::Merc                     ? mercPad(winPad, now)        // .161
-                  // .162; 3.0.18-beta.124: «Налаштування» (live) walked by its own controls
-                  : drive && *top == Win::Options && !uagfx::win::uisheet::hasNav(int(*top)) ? optionsPad(winPad, now)
                   : drive && *top == Win::Social                   ? socialPad(winPad, now)      // .163
                   : drive && *top == Win::Servers                  ? serversPad(winPad, now)     // .164
                   : drive && *top == Win::Guild                    ? guildPad(winPad, now)       // .165

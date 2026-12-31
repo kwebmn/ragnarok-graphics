@@ -147,7 +147,6 @@ DWORD WINAPI run(void*) {
         close(s);
         return 0;
     }
-    std::vector<float> scratch;
     for (;;) {
         if (s.quit) {
             close(s);

@@ -1,7 +1,8 @@
 #include "core/mcp_watch.hpp"
 
+#include <cctype>
 #include <cstdlib>
-#include <regex>
+#include <cstring>
 #include <vector>
 
 #include "core/settings/schema.hpp"
@@ -68,8 +69,7 @@ std::string check(const std::string& tool, const json::Value& args) {
         if (a != "list" && !fileAllowed(args["name"].asString()))
             return "name: one of uaro-graphics\\'s files as list gives it (the ini, logs\\..., a dump)";
         if (args.has("lines") && !whole(args["lines"], 1, 500)) return "lines: 1-500";
-        static const std::regex time("^[0-2][0-9]:[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,3})?)?$");
-        if (args.has("since") && !std::regex_match(args["since"].asString(), time))
+        if (args.has("since") && !mcp::clockTime(args["since"].asString()))
             return "since: hh:mm, hh:mm:ss or hh:mm:ss.mmm";
     } else if (tool == "ini") {
         const std::string a = args["action"].asString();
@@ -147,12 +147,20 @@ bool fileAllowed(const std::string& raw) {
     if (parts.size() > 2 || (parts.size() == 2 && parts[0] != "logs")) return false;
     const std::string& file = parts.back();
     if (file.empty() || file == "." || file == ".." || file.find("..") != std::string::npos) return false;
-    static const std::regex kinds("^[A-Za-z0-9_.-]+\\.(ini|log|txt|dmp|json|csv)(-[0-9]+)?$");
-    // 3.0.24-beta.57: the full check's pictures (logs\check-<key>-before.png), in logs alone
-    static const std::regex pictures("^[A-Za-z0-9_.-]+\\.png$");
-    // 3.0.28-beta.45: the frames' stacks [debug] profile keeps (win/profiler) - of the kind the dumps already are
-    return std::regex_match(file, kinds) ||
-           (parts.size() == 2 && (std::regex_match(file, pictures) || file == "uaro-stacks.bin"));
+    for (const char c : file)
+        if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '.' && c != '-') return false;
+    const auto ends = [](const std::string& name, const char* kind) {  // «.log» after a name of a letter at least
+        const size_t n = std::strlen(kind);
+        return name.size() > n && name.compare(name.size() - n, n, kind) == 0;
+    };
+    std::string plain = file;  // «uaro-graphics.log-2»: without the number of a second game's file
+    const size_t digits = plain.find_last_not_of("0123456789");
+    if (digits != std::string::npos && digits + 1 < plain.size() && plain[digits] == '-') plain.resize(digits);
+    for (const char* kind : {".ini", ".log", ".txt", ".dmp", ".json", ".csv"})
+        if (ends(plain, kind)) return true;
+    // 3.0.24-beta.57: the full check's pictures (logs\check-<key>-before.png), in logs alone; 3.0.28-beta.45: the
+    // frames' stacks [debug] profile keeps (win/profiler) - of the kind the dumps already are
+    return parts.size() == 2 && (ends(file, ".png") || file == "uaro-stacks.bin");
 }
 
 json::Value nvidiaSmi(const std::string& line) {

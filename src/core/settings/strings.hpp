@@ -121,7 +121,7 @@ enum class Text : uint16_t {
     PackInterface, PackInterfaceHint, PackQuality, PackQualityHint, PackQualitySmall, PackQualityBalanced,
     PackQualityLossless, PackMake, PackStop, PackAnew, PackCopy, PackAskAnew, PackNoHost,
     PackNothing, PackStarting, PackReading, PackBuilding, PackBuildingNoEta, PackFile, PackDone,
-    PackStopped, PackFailed, PackGone, PackGameRunning, PackBackground, 
+    PackStopped, PackFailed, PackGone, PackGameRunning, PackBackground,
     TimeHoursMinutes, TimeMinutes, TimeSeconds,
     RenderApi, RenderApiHint, RenderApiD3d12, RenderApiD3d11, RenderApiAuto, RenderUseD3d11, DiagD3D11,
     DiagD3D11Ok, DiagD3D11Failed, AiD3d11Note,
@@ -384,12 +384,11 @@ enum class Text : uint16_t {
     // 3.0.17-beta.2 (the concept «простой старт»): the three choices
     LookHead, LookNote, LookPicture, LookAuto, LookGame, LookBetter, LookRemaster, LookUi, LookUiNew, LookUiScreen,
     LookUiClassic, LookTextures, LookTexHd, LookTexLight, LookTexOriginal, LookChanged, LookHint,
-    PlayAnotherWindow, PlayReport, PlayLookChange,  // 3.0.17-beta.3: the welcome screen
     NewListHead, NewListNone, NewListNote, ChangedListHead, ChangedListNone, ChangedListNote, PlayNewFeatures,
     PlayChangedOnly,  // 3.0.17-beta.6
-    KindAllNew, KindNewLookOldUi, KindWeakPc, KindClassic, KindHead, KindNote, KindSkip,  // 3.0.17-beta.10
-    SeenHead, SeenNote, SeenClose, PlayNewFeaturesShort, ConsoleHintLine,
-    CardSuggest, CardMemory, CardIntegrated, CardByGame, CardByMemory, CardApply, CardFits,  // 3.0.17-beta.9
+    KindAllNew, KindNewLookOldUi, KindWeakPc, KindClassic, KindHead, KindNote,  // 3.0.17-beta.10
+    ConsoleHintLine,
+    CardMemory, CardIntegrated,  // 3.0.17-beta.9
     // 3.0.17-beta.4: Alt+D's tabs (3.0.21-beta.7: «Швидко», «Усе», «Нове» and their words went with the tabs)
     ConsolePinned, ConsoleActions,
     MainIntro, MainPicture, MainQualityLow, MainQualityMedium, MainQualityHigh, MainQualitySuperLight, MainQualityOwn,
@@ -397,7 +396,6 @@ enum class Text : uint16_t {
     MainUpdateNone, MainUpdateNew, MainNoD3d, MainDlss, MainNoDlss, MainHd, MainPack, MainNoPack, MainMakePack,
     MainMore, NotesNone,
     SearchCue, SearchFound, SearchNothing, SearchMany, SearchHow,  // 2.6: the header's search
-    SearchOtherMode,  // 3.0.11-beta.301
     InterfaceSecMain, InterfaceSecPanels, InterfaceSecMinimap, InterfaceSecFight, InterfaceSecGround,  // .302
     InterfaceSecLogin, InterfaceSecHomun, InterfaceSecNet, InterfaceSecWindows, InterfaceWindowsShow,
     InterfaceWindowsHide, InterfacePadNote, DotHintReset, DotNew,  // .303
@@ -434,12 +432,11 @@ enum class Text : uint16_t {
     UninstallKeep, UninstallDo, Uninstalling, UninstallDone, UninstallKept, InstallDone, DlssDownload,  // 2.10
     UninstallFailed, SetupTitle, SetupChoose, SetupNoGame, SetupDamaged,  // 2.10
     ViewPlay, LauncherDirect, LauncherDirectHint,  // 2.11
-    PlayNews, PlayAsking, PlayNoSite, PlayNoNews, PlayPinned, PlayMore, PlayServer, PlayOnline, PlayUpdateLine,
-    PlayUpdateNote, PlayButton, PlayUpdateButton,  // 2.11
+    PlayPinned,
     AutoTierIntegratedWeak, AutoTierIntegratedStrong,  // 2.12
     RenderApiSystem,  // 2.12
     RenderSafeMode, RenderSafeModeHint,  // 2.12
-    AutoPicked, AutoPickedMore, MachineChanged, SafeModeAuto, SafeModeAsked, SafeModeOff, TroubleHeading,
+    MachineChanged, SafeModeOff, TroubleHeading,
     SwitchOff, SwitchOn, SwitchOffNote, SwitchedOff,  // 2.12
     StartRenderer, StartDlss, StartShadersLoad, StartShadersBuild, StartAiTextures, StartFirstHint,  // 2.12
     ReportsButton, ReportsButtonUnread, ReportsTitle, ReportsNew, ReportsRefresh, ReportsLoading,
@@ -454,7 +451,7 @@ enum class Text : uint16_t {
     ReportShotFailed, ReportNewHeading, ReportNoGameShots, ReportAddFile, ReportPasteNone, ReportTooMany,
     ReportMapLine, ReportNewSent, ReportNewRefused, ReportPictures, ReportDiscard, ReportsOpen,  // 2.13: «Звернення»
     StartReportHint,  // 2.13: the splash names «Звернення»'s key
-    PlayPatchLine, PlayPatchNote, PatchApplying, PatchFailed,  // 2.14: the client patch
+    PatchApplying, PatchFailed,  // 2.14: the client patch
     PackFromClient, CompareOffNote,  // 2.15: nothing extra
     ReportAutoAsk,  // 3.0.0-beta.1: the automatic reports asked about at the first start
     UpdateChannel, UpdateChannelRelease, UpdateChannelBeta, UpdateChannelHint,  // 3.0.0-beta.2: the channels
@@ -466,7 +463,7 @@ enum class Text : uint16_t {
     RoextMouse, RoextMouseHint, RoextAltF4, RoextAltF4Hint, RoextMinimize, RoextMinimizeHint, RoextFreeCpu,
     RoextFreeCpuHint, RoextCodePage, RoextCodePageHint, RoextWindowX, RoextWindowY,
     RoextWindowPlaceHint,  // 3.0.1-beta.8: ROExt's work in the driver
-    MainKeys, MainKeysList, PlayKeysLine,  // 3.0.2-beta.4 (the user): the game's keys of uaRO Graphics, for players
+    MainKeys, MainKeysList,  // 3.0.2-beta.4 (the user): the game's keys of uaRO Graphics, for players
     ServiceUpdates, ClientUpdates, ClientUpdatesHint, UpdatesNone, UpdatesSome,  // 3.0.2-beta.5: the updates folder
     ViewHelp, HelpIntro, HelpFeatures, HelpFeaturesList, HelpViewPlay, HelpViewMain, HelpViewGraphics, HelpViewScreen,
     HelpViewEffects, HelpViewAi, HelpViewSound, HelpViewPad, HelpViewGameChat, HelpViewService, HelpViewDebug,
@@ -515,15 +512,13 @@ enum class Text : uint16_t {
     CardRaisedNote,                // 3.0.4-beta.35: a weak card keeps up - the medium set on trial (3.0.11-beta.58)
     CardLoweredNote,               // 3.0.4-beta.35: the medium set too much for it - the weak set back (3.0.11-beta.58)
     CardSlowNote,                  // 3.0.11-beta.58: a card not judged yet holding the game back - a set lower
-    AutopilotNote, AutopilotChange,  // 3.0.11-beta.58: «Гра»'s line of the automatic set and its button
     FxOwnFarModels, FxOwnFarModelsHint,  // 3.0.4-beta.14: a part of the own ground
     FxOwnGroundCard, FxOwnGroundCardHint,  // 3.0.20-beta.23: a part of the own ground
     FxLeavesCard, FxLeavesCardHint,  // 3.0.20-beta.34: the leaves of the models by our renderer
     CameraZoomLimit, CameraZoomLimitHint,  // 3.0.4-beta.17: the camera no further out than the character is drawn
     // 3.0.5-beta.1: «Реліз» chosen over a beta - the release offered back (update::backToRelease)
-    UpdateBackNote, UpdateBackButton, PlayBackButton, MainUpdateBack, UpdateBackDo, UpdateBackOut, UpdateBackStay,
+    UpdateBackNote, UpdateBackButton, MainUpdateBack, UpdateBackDo, UpdateBackOut, UpdateBackStay,
     UpdateBackRestart,
-    ReportOriginalsSending, ReportOriginalsFailed,  // 3.0.5-beta.5: the report's shots in full, sent after it
     // 3.0.5-beta.6: «Тест графіки» (core/graphics_test) - the console's row, the frame counter's lines, the table,
     // the kind of its report in «Звернення»
     TestRow, TestRunning, TestNeedsMap, TestStopped, TestSending, TestSent, TestNotSent, TestNoApp, TestTitle,
@@ -602,10 +597,10 @@ enum class Text : uint16_t {
     SkillsGround, SkillsSelf, SkillsAlly, SkillsTrap, SkillsSp, SkillsRange, SkillsNeeds, SkillsUnlearned, SkillsPadUse,
     SkillsPadRaise, SkillsPadAssign, SkillsPadClose,  // 3.0.11-beta.96
     InterfaceEquip, InterfaceEquipHint, EquipTitle, EquipHeadMid, EquipHeadLow, EquipArmor, EquipGarment,
-    EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards, EquipDrag, EquipLevel,
+    EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards, EquipLevel,
     EquipPickNone, EquipTakenBy, EquipPadOff, EquipPadPut, EquipPadChange, EquipPadCard,  // .97
     EquipPadBack,
-    InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys, NpcServer, NpcChoose,  // 3.0.11-beta.98
+    InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys, NpcChoose,  // 3.0.11-beta.98
     InterfaceNpcRemember, InterfaceNpcRememberHint, NpcLastTime,  // 3.0.11-beta.255
     InterfacePortraits, InterfacePortraitsHint,  // 3.0.11-beta.273
     InterfaceCarousel, InterfaceCarouselHint,  // 3.0.11-beta.275
@@ -721,8 +716,8 @@ enum class Text : uint16_t {
     // 3.0.11-beta.164: the server select
     InterfaceServers, InterfaceServersHint, ServersTitle, ServersHint, ServersNext, ServersEmpty,
     // 3.0.11-beta.165: the guild
-    InterfaceGuild, InterfaceGuildHint, GuildTitle, GuildInfo, GuildMembers, GuildMaster, GuildLevel, GuildAverage,
-    GuildExp, GuildTax, GuildTerritory, GuildNone, GuildOnline,
+    InterfaceGuild, InterfaceGuildHint, GuildTitle, GuildInfo, GuildMembers, GuildMaster, GuildAverage,
+    GuildNone,
     // 3.0.11-beta.166: one's own open shop
     InterfaceMyShop, InterfaceMyShopHint, MyShopTitle, MyShopSign, MyShopLeft, MyShopWorth, MyShopClose, MyShopSold,
     // 3.0.16-beta.33: the shop's opening
@@ -843,12 +838,12 @@ enum class Text : uint16_t {
     MinimapRespawn, MinimapMore,
     MinimapNoReference, MinimapNoMonsters,
     // 3.0.11-beta.7: «Довідник» - its switch, the window's words, the cards' words
-    InterfaceReference, InterfaceReferenceHint, RefTitle, RefSearchHint, RefBack, RefFooter, RefNoData,
+    InterfaceReference, InterfaceReferenceHint, RefTitle, RefBack, RefFooter, RefNoData,
     RefSecMobs, RefSecMobsHint, RefSecBosses, RefSecBossesHint, RefSecItems, RefSecItemsHint, RefSecCards,
     RefSecMaps, RefSecMapsHint, RefSecShops, RefSecTeleports, RefSecPets, RefSecPetsHint, RefSecCraft, RefSecCraftHint,
     RefFoundMobs, RefFoundItems, RefFoundMaps, RefShownOf,
     RefWhere, RefDrops, RefDroppedBy, RefSoldAt, RefCraftOf, RefUsedIn, RefPet, RefWhoHere, RefExits, RefTeleports,
-    RefShopsHere, RefNpcs, RefShopItems, RefLevel, RefHp, RefExp, RefWeight, RefPrice, RefSlots, RefYouHere,
+    RefShopsHere, RefShopItems, RefLevel, RefYouHere,
     RefNowhere, RefNoDrops, RefMvpReward, RefZeny, RefPetLure, RefPetEgg, RefPetFood, RefPetEquip, RefBoss,
     RefItemsCount, RefMobKinds, RefType0, RefType2, RefType3, RefType4, RefType5, RefType6, RefType7,
     RefType8, RefType10, RefType11, RefType18, RefTypeOther, RefEle0, RefEle1, RefEle2, RefEle3, RefEle4, RefEle5,
@@ -879,7 +874,7 @@ enum class Text : uint16_t {
     RefRecent, RefFavourites,               // 3.0.11-beta.18: the first screen's recent and starred cards
     RefOnWorld, RefWorldOf, RefAlsoInside,  // 3.0.11-beta.19: a monster's maps on the world map
     RefDroppersHere,                        // 3.0.11-beta.20: an item's droppers there
-    RefSells, RefById,                      // 3.0.11-beta.22: an NPC buys it for; found by its number
+    RefById,                      // 3.0.11-beta.22: an NPC buys it for; found by its number
     // 3.0.11-beta.26: the concept's look - the header's search, the search's explanation, the first screen's new
     // sections, the keys and the data's chips at the bottom, the chips' kinds, «Обране» empty, the tables
     RefFind, RefSearchExplain, RefSecServices, RefSecServicesHint, RefSecTables, RefSecTablesHint, RefWorldHintN,
@@ -899,7 +894,7 @@ enum class Text : uint16_t {
     RefLegendRoute, RefLegendJump, RefLegendPlayers, RefTopPlayers, RefToDungeon, RefHereLabel, RefKeysWorld,
     RefMoreN,  // 3.0.11-beta.29: the rest of a panel's list (on the map, on the minimap)
     // 3.0.11-beta.32: the monsters' list in two (met on maps, never), the element table's line under it
-    RefMobsOnMaps, RefMobsNowhere, RefTableHelp, RefTowns, RefMapsWithMobs, RefCardsDropped, RefCardsOther,
+    RefTableHelp, RefTowns, RefMapsWithMobs, RefCardsDropped, RefCardsOther,
     RefCardsEnchants,
     // 3.0.11-beta.64: the world map's dungeon box, its counts
     RefDungeonOf, RefLocationsN, RefDungeonsN,
@@ -924,7 +919,7 @@ enum class Text : uint16_t {
     MercTile, MercLevelShort, MercLeftMinutes, MercLeftHours,  // 3.0.11-beta.216: the mercenary's block and tile
     MercDismissAsk,  // 3.0.11-beta.218: the game's Korean question on dismissing it
     GuildEdit, GuildNoticeSubject, GuildNoticeBody, GuildNoticeSave, GuildNoticeHint,  // .220, .271 the notice's
-    GuildPositionsHead, GuildRightInvite, GuildRightExpel, GuildSkillPoints,  // 3.0.11-beta.220
+    GuildRightInvite, GuildRightExpel, GuildSkillPoints,  // 3.0.11-beta.220
     HomunSkillsHead,  // 3.0.11-beta.221
     InterfaceMinimapClassic, InterfaceMinimapClassicHint,  // 3.0.11-beta.222
     SkillsQuest, SkillsWedding, SkillsSoulLink, SkillsEarlier, SkillsEarlierNotice, SkillsBasicNotice,  // .223
@@ -969,21 +964,20 @@ enum class Text : uint16_t {
     PadWheelTitle,  // 3.0.18-beta.132
     TileBarProfile,  // 3.0.18-beta.136: the pad's tile, {1} the profile now
     VendFree, VendCardTip, VendShortZeny, VendNoMore,  // 3.0.23-beta.1
-     // 3.0.18-beta.138: «Лавка» - free slots, a name's press
     SocialOnline, SocialNearCells, SocialNear, SocialDeadNow, SocialRoute, SocialAddFriend, SocialCopy,  // .141
     SocialExpEven, SocialExpEach, SocialNoPartyHint, SocialNoFriendsHint, SocialNameField, SocialAdd,
     SocialMouseHint, SocialPadHint,
     VendSetupAll, ThingCardTip,  // 3.0.18-beta.142: «Відкрити лавку» - all sold, a right click's card
     ThingForgedBy, ThingForged,  // 3.0.18-beta.142: a forged thing's maker
     VendPadCard,  // 3.0.18-beta.142: «картка» after the controller's button
-    MyShopSoldCount, MyShopEarned, MyShopSales, MyShopNoSales,  // 3.0.18-beta.143: «Моя лавка»'s sales
+    MyShopEarned, MyShopSales, MyShopNoSales,  // 3.0.18-beta.143: «Моя лавка»'s sales
     TrackerEmptyTitle, TrackerEmptyHint, TrackerEmptyTag,  // 3.0.18-beta.145: the tracker with nothing pinned
     ServersPlayers,  // 3.0.18-beta.153: a server's players now
     EquipSetsHint,   // 3.0.18-beta.154: the equipment sets
-    StorageTakePicked, PickedPut, PickedHint,  // 3.0.18-beta.155: things picked with Ctrl / Shift
+    StorageTakePicked, PickedPut,  // 3.0.18-beta.155: things picked with Ctrl / Shift
     StorageSort, StoragePutEtc, StorageTakeTab,  // 3.0.24-beta.51 (the audit 28.11, S1): «Склад»'s own buttons
     CountFits,  // 3.0.18-beta.156: «how many» - what the weight lets in
-    LauncherPlay, LauncherUpdate, LauncherUpdating, LauncherRunning, LauncherServer, LauncherServerDown,
+    LauncherPlay, LauncherUpdate, LauncherRunning, LauncherServer, LauncherServerDown,
     LauncherServerAsking, LauncherWhatsNew, LauncherUpdated, LauncherNewSince, LauncherLog, LauncherSettings,
     LauncherReports, LauncherSite, LauncherForum, LauncherAnother, LauncherSafe, LauncherNoUpdate,
     LauncherVersionLine, LauncherAuto, LauncherChange, LauncherBack, LauncherTagline, LauncherBeta,
@@ -1027,7 +1021,7 @@ enum class Text : uint16_t {
     RefNpcFerry, RefNpcByKind, RefLayerNpc, RefLayerWarps, RefLayerMobs, RefLayerHere,
     RefPadKeys, RefPadCrossKeys, RefPadWorldKeys,  // .241 (the reference's pad): the bottom line - {1} A .. {6} RB
     // .242 (the reference's cards): the own timers, what the player has, the craft's have and missing, «2 з 5»
-    RefTimersOwn, RefHaveBag, RefHaveCart, RefHaveStorage, RefCraftHave, RefCraftAll, RefCraftMissing, RefOfN,
+    RefTimersOwn, RefHaveBag, RefHaveCart, RefHaveStorage, RefCraftAll, RefCraftMissing, RefOfN,
     RefInReference,  // .242: the item card's link to its card in «Довідник»
     // .244 («Довідник» › «Навички»): the section, the jobs' groups, a skill's facts and parts, the search's group
     RefSecSkills, RefSecSkillsHint, RefJobsNovice, RefJobsFirst, RefJobsSecond, RefJobsTrans, RefJobsOther, RefSkillsN,
@@ -1037,7 +1031,7 @@ enum class Text : uint16_t {
     RefTypedUk, RefTypedRu, RefSearchAsTyped,  // .245: the search typed in a Cyrillic layout
     // .253 (the owner's review of the reference: lists and cards): the entries' figures' labels, an item's sources,
     // the craft's groups, the cards' facts, a monster's ways
-    RefCellMaps, RefCellWeight, RefCellShop, RefCellChance, RefCellNeed, RefCellHave, RefCellHere, RefCellGoods,
+    RefCellMaps, RefCellShop, RefCellChance, RefCellNeed, RefCellHave, RefCellGoods,
     RefCellPlayers, RefCellKinds, RefCellRespawn, RefCellWeaponLv, RefCellBookLv, RefDroppedFrom, RefFromCraft,
     RefForQuest, RefForPet, RefCraftCooking, RefCraftPotions, RefCraftWeapons, RefCraftMetals, RefCraftConverters,
     RefCraftOther, RefFactWeight, RefFactPrice, RefFactSells, RefFactSlots, RefFactClass, RefFactAttack,
@@ -1178,7 +1172,7 @@ enum class Text : uint16_t {
     GuildWReady, GuildWWait, GuildWUse, GuildWRaiseTo, GuildWPlaces, GuildWNeed, GuildWMemberFoot, GuildWSkillHints,
     GuildWWhoRaises, GuildWWhoRaisesText, GuildWCoolRow, GuildWLevelOf, GuildWAccount, GuildWReason, GuildWPreview,
     GuildWPreviewNote, GuildWNoticeEmpty, GuildWPadTabs, GuildWPadPick, GuildWPadRaise, GuildWPadAssign,
-    GuildWPadActions,
+
     // 3.0.22-beta.27: no guild - Alt+G tells how to join and to make one
     GuildWNoGuild, GuildWNoGuildSub, GuildWJoin, GuildWJoinText, GuildWMake, GuildWMakeText,
     // 3.0.27-beta.4: the member card on our own packets - one's own leaving, the foot's asking line
@@ -1280,7 +1274,7 @@ enum class Text : uint16_t {
     InterfaceNumberMotionHint, InterfaceNumberMotionGame, InterfaceNumberMotionUp, InterfaceNumberMotionSide,
     InterfaceNumberMotionScatter, WhyDamageNumbers,
     // 3.0.27-beta.13 (RO Classic+ idea 16): the party members' own frames
-    InterfacePartyFrames, InterfacePartyFramesHint, WhyPartyFrames, KeyHintPartyFrame, PartyFrameBack,
+    InterfacePartyFrames, InterfacePartyFramesHint, WhyPartyFrames, KeyHintPartyFrame,
     // 3.0.27-beta.13 (RO Classic+ idea 18): the gear's bonuses against the worn one's in the tip
     InterfaceGearBonuses, InterfaceGearBonusesHint, WhyGearBonuses, ItemsBonusBetter, ItemsBonusWorse,
     ItemsBonusPerfectDodge, ItemsBonusCritDamage, ItemsBonusRanged, ItemsBonusCast, ItemsBonusHeal, ItemsBonusHpRegen,

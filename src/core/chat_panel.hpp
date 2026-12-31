@@ -141,7 +141,6 @@ Fill roundButton(bool hover, bool open);
 // it
 constexpr uint32_t kPillRgb = 0x000000;
 constexpr float kPillAlpha = 0.3f;
-uint32_t pillGround();
 uint32_t readable(uint32_t rgb);
 // A line's source by where the game's push into its chat (FUN_004db310) returns to in uaRO.exe: the packets'
 // handlers; the rest the game's own lines (3.0.26-beta.2: from win/chat_window, the guild's words fixed)

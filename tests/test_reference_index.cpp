@@ -106,23 +106,24 @@ TEST(reference_index_map_words) {
     const std::map<std::string, std::string> names = refindex::mapNames(
         "pay_dun00.rsw#Payon Cave #\npay_dun03.rsw#Payon Cave #\nprt_fild08.rsw#Prontera Field #\n"
         "prt_fild10.rsw#Prontera Field #\nyuno_fild08.rsw#Kiel Hyre's Academy#\n");
-    CHECK(refindex::mapWords(names, "pay_dun03") == "Payon Cave 3");
-    CHECK(refindex::mapWords(names, "pay_dun00") == "Payon Cave 0");
-    CHECK(refindex::mapWords(names, "prt_fild08") == "Prontera Field 8");
-    CHECK(refindex::mapWords(names, "yuno_fild08") == "Kiel Hyre's Academy");  // the only one of its name
-    CHECK(refindex::mapWords(names, "new_map") == "new_map");
+    const refindex::MapWords words(names);
+    CHECK(words.of("pay_dun03") == "Payon Cave 3");
+    CHECK(words.of("pay_dun00") == "Payon Cave 0");
+    CHECK(words.of("prt_fild08") == "Prontera Field 8");
+    CHECK(words.of("yuno_fild08") == "Kiel Hyre's Academy");  // the only one of its name
+    CHECK(words.of("new_map") == "new_map");
 }
 
-// 3.0.19-beta.44 (R-XHRKGN: the party's panel 2.5 ms a frame - mapWords went through every map's name for each member
-// elsewhere, each frame): the names' counts made once, the words alike
+// 3.0.19-beta.44 (R-XHRKGN: the party's panel 2.5 ms a frame - every map's name gone through for each member elsewhere,
+// each frame): the names' counts made once
 TEST(reference_index_map_words_made_once) {
     const std::map<std::string, std::string> names = refindex::mapNames(
         "pay_dun00.rsw#Payon Cave #\npay_dun03.rsw#Payon Cave #\nprt_fild08.rsw#Prontera Field #\n"
         "prt_fild10.rsw#Prontera Field #\nyuno_fild08.rsw#Kiel Hyre's Academy#\n"
         "prontera.rsw#Prontera City, Capitol of Rune-Midgard#\n");
     const refindex::MapWords words(names);
-    for (const char* code : {"pay_dun03", "pay_dun00", "prt_fild08", "yuno_fild08", "new_map", "prontera", ""})
-        CHECK_EQ(words.of(code), refindex::mapWords(names, code));
+    CHECK_EQ(words.of("prontera"), std::string("Prontera City"));
+    CHECK_EQ(words.of(""), std::string());
     CHECK_EQ(words.of("prt_fild10"), std::string("Prontera Field 10"));
     const refindex::MapWords none;
     CHECK_EQ(none.of("pay_dun03"), std::string("pay_dun03"));  // no names: the code

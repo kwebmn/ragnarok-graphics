@@ -52,38 +52,10 @@ struct Texts {
 };
 enum class Part : uint8_t { None, Name, HairBefore, HairAfter, ColourBefore, ColourAfter, PairLeft, PairRight, Make,
                             Cancel };
-struct Show {
-    Part hover = Part::None;
-    int hoverIndex = -1;
-    int focusRow = -1;  // the controller's row: 0 the hair, 1 its colour, 2-4 the pairs
-};
 constexpr int kRows = 5;  // the controller's: the hair, its colour, the three pairs
 // 3.0.18-beta.228 (the keyboard concept, stage 5): the rows by the arrows - ↑ ↓ round the name (-1: its field's caret
 // takes ← →) and the kRows; ← → change a row (not the name's)
 int keyRow(int row, bool down);
 bool keySides(int row);
-struct Layout {
-    float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;
-    panel::Box glass, title, face, hairLabel, hairBefore, hairValue, hairAfter, colourLabel, colourBefore,
-        colourValue, colourAfter, nameLabel, name, pairsHint, make, cancel;
-    panel::Box pairs[3], pairLeft[3], pairRight[3], pairBar[3], leftWords[3], rightWords[3];
-};
-Layout layout(int targetW, int targetH, float scale);
-struct Hit {
-    Part part = Part::None;
-    int index = -1;
-};
-Hit hitTest(const Layout& L, float x, float y);
 
-
-enum class Align : uint8_t { Left, Right, Center };
-struct Words {
-    panel::Box box;
-    std::string text;  // UTF-8
-    uint32_t rgb = 0xEEF2F8;
-    float px = 12;
-    bool bold = false;
-    Align align = Align::Left;
-};
 }  // namespace uagfx::charmake

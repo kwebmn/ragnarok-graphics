@@ -36,9 +36,6 @@ bool box(Kind kind, int& x, int& y, int& w, int& h);
 // 3.0.11-beta.230 («Навички»' side panel): a skill's description as the game's table has it, UTF-8 without its colour
 // marks and without its first line when that is the name again; empty when the table has none
 std::vector<std::string> skillDescription(const std::string& aegis, const std::string& name);
-// 3.0.18-beta.242 (the reference's cards): an item's description as the game's table has it (the bag's card's), UTF-8
-// without its colour marks; empty when the table has none
-std::vector<std::string> itemDescription(int id);
 // 3.0.18-beta.253 (R-WP985Q): the same with its colour marks (^RRGGBB) - «Weight: ^77777750^000000» tells a fact's
 // value (core/item_desc reads it)
 std::vector<std::string> itemDescriptionMarked(int id);

@@ -1,5 +1,6 @@
 // 3.0.22-beta.32 (the owner 20.11: «мсп сервер, через который можно было бы управлять клиентом и записывать видео»,
 // «пускай будет мсп у всех»): the client's MCP server - its HTTP, its checks against web pages, its JSON-RPC, its tools
+#include <regex>
 #include <string>
 
 #include "core/json.hpp"
@@ -420,4 +421,25 @@ TEST(mcp_a_screenshot_of_a_window_behind) {
     CHECK(mcp::shotRefused(Shot::Minimised).find("minimised") != std::string::npos);
     CHECK(mcp::shotRefused(Shot::Behind).find("behind") != std::string::npos);
     CHECK(mcp::shotRefused(Shot::Behind).find("minimised") == std::string::npos);
+}
+
+// 3.0.29-beta.44 (the audit, task 19): the arguments' checks by hand - as the regular expressions they were
+TEST(mcp_a_keys_start_and_a_clocks_time) {
+    const std::regex key("^[a-z0-9_.]{0,40}$"), time("^[0-2][0-9]:[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,3})?)?$");
+    uint32_t seed = 19;
+    const auto random = [&seed](uint32_t n) { return ((seed = seed * 1664525u + 1013904223u) >> 8) % n; };
+    const std::string keys = "abz019_.AZ-\n ", times = "0123456789:.:.x";
+    int fit = 0;
+    for (int i = 0; i < 20000; ++i) {
+        std::string k, t = "23:59:59.999";
+        for (uint32_t n = random(43); n; --n) k += keys[random(i % 4 ? 8 : uint32_t(keys.size()))];
+        t.resize(random(uint32_t(t.size()) + 1));
+        for (uint32_t n = random(3); n && !t.empty(); --n)
+            t[random(uint32_t(t.size()))] = times[random(uint32_t(times.size()))];
+        if (i % 9 == 0) t += times[random(uint32_t(times.size()))];
+        CHECK_EQ(mcp::keyStart(k), std::regex_match(k, key));
+        CHECK_EQ(mcp::clockTime(t), std::regex_match(t, time));
+        fit += mcp::keyStart(k) && mcp::clockTime(t);
+    }
+    CHECK(fit > 500 && fit < 19000);
 }

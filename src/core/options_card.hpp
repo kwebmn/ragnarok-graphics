@@ -1,9 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
 #include <string>
-#include <vector>
-
-#include "core/window_panel.hpp"
 
 namespace uagfx::optionscard {
 
@@ -19,8 +17,10 @@ constexpr int kCheckMsg = 0x93, kStepMsg = 8, kCloseButton = 0x87, kVolumeMost =
 struct Values {
     bool on[6] = {false, false, false, false, false, false};  // music, sounds, attack / skill / item snap, opaque
     int volume[2] = {0, 0};                                   // the music's, the sounds' (0-127)
+    bool operator==(const Values& o) const {
+        return std::equal(on, on + 6, o.on) && std::equal(volume, volume + 2, o.volume);
+    }
 };
-  // a slider's place to its volume
 // 3.0.11-beta.200 (the tester: «непрозорі вікна - тогл не працює ... не повертає прозорі»): uaRO.exe only keeps its
 // «opaque» (m_isOpaque, the session's + 0x814: the registry's, its checkbox's) - nothing draws by it; the interface's
 // windows whole by it, else at «Прозорість вікон»
@@ -31,37 +31,6 @@ struct Texts {
     std::string title, snapHint;
     std::string toggles[6];
 };
-struct Show {
-    int hoverToggle = -1, hoverSlider = -1;
-    bool hoverClose = false;
-    int focus = -1;  // the controller's row: 0-1 the volumes, 2-5 the other switches
-};
-struct Layout {
-    float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;
-    panel::Box glass, title, close, hint;
-    panel::Box labels[6], toggles[6];  // a row's words and its switch
-    panel::Box sliders[2], shares[2];  // the volumes' bars and their per cent
-};
-Layout layout(int targetW, int targetH, float scale);
-enum class Part : uint8_t { None, Toggle, Slider, Close };
-struct Hit {
-    Part part = Part::None;
-    int index = -1;
-};
-Hit hitTest(const Layout& L, float x, float y);
-
-
-enum class Align : uint8_t { Left, Right, Center };
-struct Words {
-    panel::Box box;
-    std::string text;  // UTF-8
-    uint32_t rgb = 0xEEF2F8;
-    float px = 12;
-    bool bold = false;
-    Align align = Align::Left;
-};
-
 // 3.0.24-beta.50 (the audit 28.11, item 11: «Музика» on with its slider at 0 - on and silent): a sound's switch and
 // its slider as one - the slider to 0 switches it off, up from 0 on; switched on at 0, the slider goes half way
 constexpr int kVolumeOnAgain = kVolumeMost / 2;
@@ -71,4 +40,5 @@ struct SoundStep {
 };
 SoundStep afterSlider(bool on, int volume);    // the slider just set to `volume`, the switch `on`
 SoundStep afterSwitch(bool nowOn, int volume);  // the switch just turned to `nowOn`, the slider at `volume`
+
 }  // namespace uagfx::optionscard

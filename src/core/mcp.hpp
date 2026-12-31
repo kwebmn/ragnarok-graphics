@@ -42,6 +42,8 @@ struct Tool {
 const std::vector<Tool>& tools();
 // The arguments' check before the game is asked: "" right, else what is wrong
 std::string checkArgs(const std::string& tool, const json::Value& args);
+bool keyStart(const std::string& s);   // a settings key's start: a-z, 0-9, «_», «.», 40 letters at most, none too
+bool clockTime(const std::string& s);  // «hh:mm», «hh:mm:ss», «hh:mm:ss.m» to «.mmm»
 // 3.0.24-beta.104 (the owner: «когда двигаешься то трава мигает»): the `frames` tool's n-th frame (1 first), the
 // game folder's uaro-graphics\ inside - logs\frames-NN.png
 std::string framesFile(int n);

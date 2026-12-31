@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "core/settings/catalogue.hpp"
 #include "core/settings/search.hpp"
 #include "test.hpp"
 
@@ -127,7 +128,10 @@ TEST(interface_sections_hold_every_row) {
     std::vector<std::string> seen;
     for (const InterfaceSection& s : interfaceSections())
         for (const char* k : s.keys) seen.push_back(k);
-    for (const char* k : padInterfaceKeys()) seen.push_back(k);
+    for (const catalogue::Group& g : catalogue::groups())
+        if (g.area == catalogue::Area::Controls && g.name == Text::PagePad)
+            for (const catalogue::Row& r : g.rows)
+                if (r.key.compare(0, 10, "interface.") == 0) seen.push_back(r.key);
     for (const IniSetting& s : iniSettings()) {
         if (s.page != Page::Interface) continue;
         const std::string key = sectionKey(s);

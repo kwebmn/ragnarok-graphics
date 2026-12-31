@@ -56,13 +56,6 @@ const char* kind(int id) {
     return e ? e->kind : "";
 }
 
-int idOf(const char* aegis) {
-    if (!aegis || !*aegis) return 0;
-    for (const Info& e : kInfo)
-        if (std::strcmp(e.aegis, aegis) == 0) return int(e.id);
-    return 0;
-}
-
 std::vector<int> all() {
     std::vector<int> out;
     for (const Info& e : kInfo) out.push_back(int(e.id));

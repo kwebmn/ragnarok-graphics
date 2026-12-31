@@ -101,26 +101,17 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
             const bool valid = rd.u8() != 0;
             float view[12];
             for (float& v : view) v = rd.f32();
-            const float targetZ = rd.left() >= 4 ? rd.f32() : 0.0f;  // 1.4.2: the character's depth
+            const float targetZ = rd.f32();  // 1.4.2: the character's depth
             // 3.0.19-beta.6: the field of view the game draws with (the 3D view widens it) - every projection here
-            const float fov = rd.left() >= 4 ? rd.f32() : camera::kFov;
-            const float sight = rd.left() >= 4 ? rd.f32() : camera::kFar;  // 3.0.19-beta.24
-            float factors[3] = {1.0f, 1.0f, 1.0f};  // 3.0.20-beta.80: the game's ground factors
-            if (rd.left() >= 12)
-                for (float& f : factors) f = rd.f32();
-            bool grass = false;  // 3.0.24-beta.127: where the 3D grass counts its rings from
-            float gx = 0.0f, gz = 0.0f;
-            if (rd.left() >= 9) {
-                grass = rd.u8() != 0;
-                gx = rd.f32();
-                gz = rd.f32();
-            }
-            bool stands = false;  // 3.0.27-beta.45: where the character stands
-            float at[3] = {0.0f, 0.0f, 0.0f};
-            if (rd.left() >= 13) {
-                stands = rd.u8() != 0;
-                for (float& f : at) f = rd.f32();
-            }
+            const float fov = rd.f32();
+            const float sight = rd.f32();  // 3.0.19-beta.24
+            float factors[3];  // 3.0.20-beta.80: the game's ground factors
+            for (float& f : factors) f = rd.f32();
+            const bool grass = rd.u8() != 0;  // 3.0.24-beta.127: where the 3D grass counts its rings from
+            const float gx = rd.f32(), gz = rd.f32();
+            const bool stands = rd.u8() != 0;  // 3.0.27-beta.45: where the character stands
+            float at[3];
+            for (float& f : at) f = rd.f32();
             if (rd.ok()) {
                 camera::setFov(fov);
                 camera::setSight(sight);
@@ -151,7 +142,7 @@ bool Server::dispatch(Msg type, const uint8_t* data, uint32_t size) {
         case Msg::SeeThrough: {  // 3.0.13-beta.26
             float hole[8];
             for (float& v : hole) v = rd.f32();
-            const uint8_t flags = rd.left() >= 1 ? rd.u8() : uint8_t(1);  // .30
+            const uint8_t flags = rd.u8();  // .30
             if (rd.ok()) renderer_.setSeeThrough(hole, flags);
             break;
         }
@@ -228,11 +219,11 @@ bool Server::readPresent(const uint8_t* data, uint32_t size, Present& out) {
     out.options.hdr = rd.u8() != 0;     // 0.65
     out.options.pacerSleeps = rd.u8() != 0;  // 2.5.20
     out.options.screenshotWhole = rd.u8() != 0;  // 3.0.13-beta.16
-    out.options.crossPresent = rd.left() >= 1 && rd.u8() != 0;  // 3.0.19-beta.9
-    out.options.loading = rd.left() >= 1 && rd.u8() != 0;       // 3.0.19-beta.51
-    out.options.hdrHighlights = rd.left() >= 1 ? std::min<int>(rd.u8(), 100) : 100;  // 3.0.26-beta.20
-    out.options.gpuPriority = rd.left() >= 1 && rd.u8() != 0;                         // 3.0.27-beta.9 (#290)
-    out.options.thirdList = rd.left() >= 1 && rd.u8() != 0;                           // 3.0.28-beta.23
+    out.options.crossPresent = rd.u8() != 0;  // 3.0.19-beta.9
+    out.options.loading = rd.u8() != 0;       // 3.0.19-beta.51
+    out.options.hdrHighlights = std::min<int>(rd.u8(), 100);  // 3.0.26-beta.20
+    out.options.gpuPriority = rd.u8() != 0;                   // 3.0.27-beta.9 (#290)
+    out.options.thirdList = rd.u8() != 0;                     // 3.0.28-beta.23
     return rd.ok();
 }
 

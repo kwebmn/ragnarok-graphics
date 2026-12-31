@@ -455,7 +455,12 @@ TEST(chat_panel_game_colours_readable_on_its_ground) {
 // pill as the chat's own colours on its ground (3.8:1, kRed's)
 TEST(chat_panel_repeat_pill_reads) {
     using namespace uagfx::chatpanel;
-    CHECK(contrastOn(kMuted, pillGround()) >= 3.8);
+    uint32_t pill = 0;  // the pill's ground over the chat's
+    for (int shift = 0; shift < 24; shift += 8) {
+        const float under = float((kGround >> shift) & 255), over = float((kPillRgb >> shift) & 255);
+        pill |= uint32_t(std::lround(under + (over - under) * kPillAlpha)) << shift;
+    }
+    CHECK(contrastOn(kMuted, pill) >= 3.8);
     CHECK(contrastOn(kMuted, kGround) == contrastOnGround(kMuted));
 }
 

@@ -605,13 +605,6 @@ bool away(const Layout& L, float x, float y) {
     return x < g.x - m || y < g.y - m || x > g.x + g.w + m || y > g.y + g.h + m;
 }
 
-Release letGo(const Layout& L, int lifted, float x, float y) {
-    if (lifted < 0 || lifted >= int(L.cells.size())) return Release{};
-    const Hit h = hitTest(L, x, y);
-    if (h.part == Part::Cell) return h.cell == lifted ? Release{} : Release{Let::Swap, h.cell};
-    return away(L, x, y) ? Release{Let::Empty, lifted} : Release{};
-}
-
 int liftedSide(Mode mode, float scale) { return int(std::lround(cellSide(mode) * (scale > 0 ? scale : 1.0f))); }
 
 void paintLifted(panel::Picture& out, const panel::Picture* icon, bool far, float scale) {

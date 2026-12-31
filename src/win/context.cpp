@@ -1763,8 +1763,8 @@ void Context::present(const Rect& source, bool waitForVblank) {
     }
     // 3.0.18-beta.122: «Налаштування»; 3.0.18-beta.172 (R-2CKVU6: 0.11 ms a frame closed - ourFile looked
     // for the file on the disk each frame) the path watchSettings found
-    optionscardwin::setSettings(&config, iniPath());
-    optionscardwin::frame(window, ui.optionsWindow, gameCodePage(config), pk, pw, ph);    // 3.0.11-beta.162
+    optionscardwin::setSettings(&config, iniPath(), settingsReads_);
+    optionscardwin::frame(window, ui.optionsWindow, pk, pw, ph);                          // 3.0.11-beta.162
     g_parts.mark("optionscardwin", nowMs());
     socialcardwin::frame(window, ui.socialWindow, gameCodePage(config), pk, pw, ph);      // 3.0.11-beta.163
     g_parts.mark("socialcardwin", nowMs());
@@ -2666,6 +2666,7 @@ void Context::watchSettings() {
     settingsKnown_ = true;
     settingsTime_ = a.ftLastWriteTime;
     settingsSize_ = size;
+    ++settingsReads_;
     const LiveUpdate u = liveUpdate(config, parseConfig(text));
     config.written = u.next.written;  // 3.0.27-beta.73: what the settings' windows show - a value put back too
     if (u.applied.empty() && u.waiting.empty()) return;

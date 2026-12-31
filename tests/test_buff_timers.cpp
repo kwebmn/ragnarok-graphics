@@ -243,3 +243,21 @@ TEST(buff_food_about_to_end_told_once) {
     CHECK_EQ(e.due(t, 595000, 10000).size(), size_t(1));
     CHECK(e.due(t, 596000, 10000).empty());
 }
+
+// 3.0.29-beta.44 (the audit, task 5): the words were made of every icon in every frame to see whether any had changed
+TEST(buff_timers_a_number_for_each_word_shown) {
+    std::string was = buffs::label(1);
+    uint32_t number = buffs::shown(1);
+    for (uint32_t ms = 1; ms < 2 * 3600 * 1000; ms += 250) {
+        const std::string now = buffs::label(ms);
+        const uint32_t n = buffs::shown(ms);
+        if ((now != was) != (n != number)) {
+            CHECK_EQ(now, was);  // the word and its number change together
+            return;
+        }
+        CHECK(n != 0);
+        was = now, number = n;
+    }
+    CHECK_EQ(buffs::shown(0), 0u);
+    CHECK_EQ(buffs::shown(uint32_t(-1)), uint32_t(-1) / 60000 * 60);  // the longest: no wrap
+}

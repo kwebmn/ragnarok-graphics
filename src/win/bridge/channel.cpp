@@ -3,12 +3,13 @@
 #include <algorithm>
 #include <new>
 
+#include "core/version.hpp"
+
 namespace uagfx::win::bridge {
 
 using uagfx::bridge::BlockHeader;
 using uagfx::bridge::ChunkHeader;
 using uagfx::bridge::kMagic;
-using uagfx::bridge::kVersion;
 using uagfx::bridge::Ring;
 
 namespace {
@@ -46,7 +47,7 @@ bool Channel::create(const std::string& name, uint32_t toHostBytes, uint32_t toC
     }
     auto* b = new (view_) BlockHeader{};
     b->magic = kMagic;
-    b->version = kVersion;
+    b->build = uagfx::bridge::buildNumber(kVersion);
     b->toHost = toHostBytes;
     b->toClient = toClientBytes;
     b->presented.store(0);
@@ -75,8 +76,8 @@ bool Channel::open(const std::string& name, std::string& error) {
         return false;
     }
     const auto* b = reinterpret_cast<const BlockHeader*>(view_);
-    if (b->magic != kMagic || b->version != kVersion) {
-        error = "the driver speaks another version of the bridge";
+    if (b->magic != kMagic || b->build != uagfx::bridge::buildNumber(kVersion)) {
+        error = std::string("the driver is of another build, not ") + kVersion;
         close();
         return false;
     }

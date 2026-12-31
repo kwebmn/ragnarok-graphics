@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <map>
 #include <string>
 #include <variant>
 #include <vector>
@@ -36,6 +37,8 @@ using ImageFn = const char*(__attribute__((thiscall)) *)(void* session, uint32_t
 struct Slot {
     uint16_t icon;
     int x, y;  // its middle, the game's pixels (3.0.4-beta.36)
+    uint32_t shown = 0;  // its time's number (core buffs::shown), 0 none
+    bool operator==(const Slot& o) const { return icon == o.icon && x == o.x && y == o.y && shown == o.shown; }
 };
 
 struct State {
@@ -47,7 +50,11 @@ struct State {
     uint32_t texture = 0;
     int texW = 0, texH = 0, x = 0, y = 0;
     bool upload = false;
-    std::string shown;  // what the picture says, where
+    // 3.0.29-beta.44: what the picture says and where, and each time's own small picture - each icon's second comes at
+    // a moment of its own, and with twenty the whole column was written anew, in nine layers, twenty times a second
+    std::vector<Slot> drawn;
+    float drawnK = 0;
+    std::map<uint32_t, panel::Picture> cells;  // by the number shown, at drawnK
 };
 
 State& state() {
@@ -103,14 +110,39 @@ std::vector<Slot> layout() {
     return out;
 }
 
-// The picture of the times: on the foot of each icon that has one, white words in a dark rim (3.0.4-beta.36: a dark
-// box under them covered a third of the icon)
-void render(State& s, const std::vector<Slot>& slots, const std::vector<std::string>& labels) {
+int rimOf(float k) { return int(std::max(1.0f, std::round(k))); }
+
+// A time as it stands on an icon's foot: white words in a dark rim (3.0.4-beta.36: a dark box under them covered a
+// third of the icon) - the words in black a pixel each way first
+const panel::Picture& cellOf(State& s, uint32_t shown) {
+    const auto kept = s.cells.find(shown);
+    if (kept != s.cells.end()) return kept->second;
+    if (s.cells.size() >= 256) s.cells.clear();
+    const float k = s.k;
+    const int rim = rimOf(k);
+    panel::Picture p;
+    panel::blank(p, int(std::lround(float(kIcon) * k)) + 2 * rim, int(std::lround(float(kFoot) * k)) + 2 * rim);
+    const panel::Box foot{float(rim), float(rim), float(p.width - 2 * rim), float(p.height - 2 * rim)};
+    const Words white{foot, utf8Wide(buffs::label(shown * 1000)), 0xFFFFFF, 10.5f * k, true, DT_CENTER};
+    std::vector<Words> words;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            if (!dx && !dy) continue;
+            words.push_back(white);
+            words.back().box.x += float(dx * rim), words.back().box.y += float(dy * rim), words.back().rgb = 0x000000;
+        }
+    words.push_back(white);
+    drawWords(p, words);
+    return s.cells.emplace(shown, std::move(p)).first->second;
+}
+
+// The picture of the times: each on the foot of its icon
+void render(State& s) {
     int x0 = 1 << 30, y0 = 1 << 30, x1 = -(1 << 30), y1 = -(1 << 30);
-    for (size_t i = 0; i < slots.size(); ++i)
-        if (!labels[i].empty()) {
-            x0 = std::min(x0, slots[i].x - kHalf), y0 = std::min(y0, slots[i].y - kHalf);
-            x1 = std::max(x1, slots[i].x + kHalf), y1 = std::max(y1, slots[i].y + kHalf + 2);  // the rim's room
+    for (const Slot& slot : s.drawn)
+        if (slot.shown) {
+            x0 = std::min(x0, slot.x - kHalf), y0 = std::min(y0, slot.y - kHalf);
+            x1 = std::max(x1, slot.x + kHalf), y1 = std::max(y1, slot.y + kHalf + 2);  // the rim's room
         }
     s.picture = panel::Picture{};
     if (x1 <= x0) return;
@@ -118,22 +150,19 @@ void render(State& s, const std::vector<Slot>& slots, const std::vector<std::str
     s.x = int(std::lround(float(x0) * k));
     s.y = int(std::lround(float(y0) * k));
     panel::blank(s.picture, int(std::ceil(float(x1 - x0) * k)), int(std::ceil(float(y1 - y0) * k)));  // .18-beta.14
-    std::vector<Words> words;
-    for (size_t i = 0; i < slots.size(); ++i) {
-        if (labels[i].empty()) continue;
-        const panel::Box foot{float(slots[i].x - kHalf - x0) * k, float(slots[i].y + kHalf - kFoot - y0) * k,
-                              float(kIcon) * k, float(kFoot) * k};
-        words.push_back(Words{foot, utf8Wide(labels[i]), 0xFFFFFF, 10.5f * k, true, DT_CENTER});
-    }
-    const float rim = std::max(1.0f, std::round(k));  // the rim: the words in black a pixel each way first
-    for (int dy = -1; dy <= 1; ++dy)
-        for (int dx = -1; dx <= 1; ++dx) {
-            if (!dx && !dy) continue;
-            std::vector<Words> dark = words;
-            for (Words& w : dark) w.box.x += float(dx) * rim, w.box.y += float(dy) * rim, w.rgb = 0x000000;
-            drawWords(s.picture, dark);
+    const int rim = rimOf(k);
+    for (const Slot& slot : s.drawn) {
+        if (!slot.shown) continue;
+        const panel::Picture& c = cellOf(s, slot.shown);
+        const int left = int(std::lround(float(slot.x - kHalf - x0) * k)) - rim,
+                  top = int(std::lround(float(slot.y + kHalf - kFoot - y0) * k)) - rim;
+        for (int y = std::max(0, -top); y < std::min(c.height, s.picture.height - top); ++y) {
+            const uint32_t* from = c.px.data() + size_t(y) * size_t(c.width);
+            uint32_t* to = s.picture.px.data() + size_t(top + y) * size_t(s.picture.width);
+            for (int x = std::max(0, -left); x < std::min(c.width, s.picture.width - left); ++x)
+                if (from[x]) to[left + x] = from[x];
         }
-    drawWords(s.picture, words);
+    }
     s.upload = true;
 }
 
@@ -178,17 +207,13 @@ void frame(bool on, float k) {
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     State& s = state();
     if (!s.on || s.k <= 0) return;
-    const std::vector<Slot> slots = layout();
+    std::vector<Slot> slots = layout();
     const uint64_t now = GetTickCount64();
-    std::vector<std::string> labels;
-    std::string shown = std::to_string(s.k) + ';';
-    for (const Slot& slot : slots) {
-        labels.push_back(buffs::label(s.timers.left(slot.icon, now)));
-        shown += std::to_string(slot.x) + ',' + std::to_string(slot.y) + ',' + labels.back() + ';';
-    }
-    if (shown != s.shown) {
-        s.shown = shown;
-        render(s, slots, labels);
+    for (Slot& slot : slots) slot.shown = buffs::shown(s.timers.left(slot.icon, now));
+    if (slots != s.drawn || s.k != s.drawnK) {
+        if (s.k != s.drawnK) s.cells.clear();
+        s.drawn = std::move(slots), s.drawnK = s.k;
+        render(s);
     }
     if (s.picture.width <= 0) return;
     int cursor = -1, cx = 0, cy = 0;  // under the game's cursor, as the windows' panel

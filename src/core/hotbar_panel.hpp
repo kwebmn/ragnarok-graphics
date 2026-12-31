@@ -292,17 +292,9 @@ struct Lift {
 void press(Lift& l, int cell, float x, float y, uint64_t nowMs);
 bool moved(Lift& l, float x, float y, uint64_t nowMs, float scale);  // lifted now
 
-// What a lifted icon let go at (x, y of the picture) does: over another cell - the two swapped (an empty one: moved
-// there); well off the bar (kAwayPx x the scale past its glass) - its slot emptied; over its own cell, the bar's other
-// parts or just past its edge - nothing
-enum class Let : uint8_t { Nothing, Swap, Empty };
-struct Release {
-    Let what = Let::Nothing;
-    int cell = -1;  // Swap: the other cell; Empty: the lifted one
-};
+// Well off the bar (kAwayPx x the scale past its glass): a lifted icon let go there is taken off it
 constexpr float kAwayPx = 24;
 bool away(const Layout& L, float x, float y);
-Release letGo(const Layout& L, int lifted, float x, float y);
 // The lifted icon's picture at the cursor, a cell's size: on a dark plate a little faded; away - a red badge with a
 // minus at its top right
 int liftedSide(Mode mode, float scale);

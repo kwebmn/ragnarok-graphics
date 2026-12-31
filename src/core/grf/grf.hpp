@@ -65,9 +65,6 @@ public:
     // crash still opens as it was. Fails rather than pass the format's 4 GB.
     bool append(const std::vector<std::pair<std::string, std::vector<uint8_t>>>& files, std::string& error);
     uint64_t bytes() const { return end_; }  // where the next data would go: the archive's length
-    // A new archive in `out` (opened "wb") with the entries `keep` takes, their stored data copied as it is, and the
-    // space of old file tables gone (the settings app deleted pictures of upscaled.grf so until 0.48).
-    bool copyTo(std::FILE* out, const std::function<bool(const std::string&)>& keep, std::string& error);
 
 private:
     bool readTable(const std::string& what, std::string& error);

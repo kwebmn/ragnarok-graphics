@@ -93,7 +93,6 @@ public:
     bool shown() const { return shown_; }
     bool snowing() const;  // 3.0.25-beta.7: the snow over the winter picture
     void setData(const LauncherData& d);
-    void setProgress(bool downloading, float share, double bytesPerSecond);
     // A part's box on the screen (a menu under or over it)
     RECT screenRect(launcherview::Part part, int index = -1) const;
 
@@ -184,9 +183,6 @@ private:
     std::wstring artDir_;
     LauncherData data_;
     bool shown_ = false;
-    bool downloading_ = false;
-    float share_ = 0;
-    double speed_ = 0;
     int dpi_ = 96;
     launcherview::Layout layout_;
     launcherview::Box pill_, plateButton_;  // the server's pill, the plate's button (composed, then written on)

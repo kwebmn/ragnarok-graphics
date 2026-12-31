@@ -4,9 +4,6 @@
 #include <string>
 
 #include "core/config.hpp"
-
-#include <cstdint>
-
 #include "core/frame.hpp"
 
 namespace uagfx::gpu {
@@ -22,20 +19,19 @@ namespace uagfx::win::optionscardwin {
 // (+0x74 the music, +0x70 the sounds); a switch pressed as its own checkbox does (6 / 0x93 with its new state, then
 // the window's 0x3c refresh), a volume as its slider (message 8 by the step), ✕ its close (6 / 0x87); the game's
 // window hidden (its shown flag 0). On the game's thread.
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
+void frame(HWND game, bool on, double k, int targetWidth, int targetHeight);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool shown();
 bool close();  // Esc: its close
 void beforeGameDraw();
-enum class PadCommand : uint8_t { Up, Down, Left, Right, Press, Close };
-void padCommand(PadCommand c);
 bool box(int& x, int& y, int& w, int& h);
 
 // 3.0.18-beta.122 (the concept «Ігровий інтерфейс»: «Налаштування» in place of Alt+O): the config it shows and the file
 // it writes (each frame); true once after it wrote the file (read it again); its window opened (the game's own made,
 // as Alt+O) or closed - false while [interface] options is off
-void setSettings(const Config* config, const std::string& iniPath);
+// (3.0.29-beta.44: `reads` - how many times that file has been read: another number, the rows are built again)
+void setSettings(const Config* config, const std::string& iniPath, unsigned reads);
 bool takeChanged();
 bool toggleOpen(const char* why);
 // 3.0.21-beta.7: the console is the laboratory alone - what it gave a player is here. available(): «Налаштування»
