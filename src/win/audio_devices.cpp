@@ -1,4 +1,5 @@
 #include "win/audio_devices.hpp"
+#include "win/threads.hpp"
 
 #include <windows.h>
 #include <mmdeviceapi.h>
@@ -133,7 +134,7 @@ Job* ask(Job* j) {
         delete j;
         return nullptr;
     }
-    const HANDLE t = CreateThread(nullptr, 0, work, j, 0, nullptr);
+    const HANDLE t = win::startThread("sound devices", work, j);
     if (!t) {
         delete j;
         return nullptr;
@@ -230,7 +231,7 @@ std::string nameOf(const std::string& id) {
 
 unsigned changes() {
     static const bool started = [] {
-        const HANDLE t = ole() ? CreateThread(nullptr, 0, watch, nullptr, 0, nullptr) : nullptr;
+        const HANDLE t = ole() ? win::startThread("sound device watch", watch) : nullptr;
         if (t) CloseHandle(t);
         return t != nullptr;
     }();

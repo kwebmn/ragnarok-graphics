@@ -2524,20 +2524,6 @@ TEST(config_reads_the_chat_events_one_row) {
     CHECK(!noUi("chat_events_one_row = 1\nchat_events_one_row = 0\n").chatEventsOneRow);
 }
 
-// 3.0.26-beta.14: [interface] chat_voice - the chat's microphone (off by default); chat_voice_language - auto or a
-// language. 3.0.26-beta.16 (Whisper): «uk», «ru», «en»; .14/.15's Windows tags read as their language, another
-// language's tag as auto, words that are no tag left unread
-TEST(config_reads_the_chat_voice) {
-    CHECK(!noUi("").chatVoice);
-    CHECK(noUi("chat_voice = 1\n").chatVoice);
-    CHECK(noUi("").chatVoiceLanguage.empty());  // auto: each phrase's own
-    CHECK_EQ(noUi("chat_voice_language = uk\n").chatVoiceLanguage, std::string("uk"));
-    CHECK_EQ(noUi("chat_voice_language = ru-RU\n").chatVoiceLanguage, std::string("ru"));
-    CHECK(noUi("chat_voice_language = ru\nchat_voice_language = auto\n").chatVoiceLanguage.empty());
-    CHECK_EQ(noUi("chat_voice_language = en-US\nchat_voice_language = <b>\n").chatVoiceLanguage, std::string("en"));
-    CHECK(noUi("chat_voice_language = uk\nchat_voice_language = de-DE\n").chatVoiceLanguage.empty());
-}
-
 // 3.0.26-beta.20 (R-WCCPRM: Magnum Break's rays white with HDR on): [display] hdr_highlights - how much brighter than
 // white the brightest places go in HDR, in % of the most (twice white); 100 by default - as before
 TEST(config_reads_the_hdr_highlights) {

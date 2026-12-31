@@ -13,6 +13,7 @@
 #include "studio/making.hpp"
 #include "studio/messages.hpp"
 #include "studio/places.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -139,7 +140,7 @@ void StudioWindow::build() {
     SetTimer(hwnd_, kBarTimer, 2000, nullptr);
     // L2: the game's Ctrl+Shift+F8 sets this event after writing link\pick.txt
     pickEvent_ = CreateEventW(nullptr, FALSE, FALSE, app::wide(kPickEvent).c_str());
-    if (pickEvent_) pickThread_ = CreateThread(nullptr, 0, &StudioWindow::pickMain, this, 0, nullptr);
+    if (pickEvent_) pickThread_ = win::startThread("studio pick", &StudioWindow::pickMain, this);
     showBar();
 }
 

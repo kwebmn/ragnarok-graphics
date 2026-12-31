@@ -11,6 +11,7 @@
 #include "studio/messages.hpp"
 #include "studio/thumbs.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -53,9 +54,7 @@ struct Rebuild {
     std::atomic<int>* working = nullptr;  // the tab's: down at the very end (the tab waits for it)
 };
 
-DWORD WINAPI rebuildMain(void* arg) {
-    std::unique_ptr<Rebuild> job(static_cast<Rebuild*>(arg));
-    auto out = std::make_unique<RowsResult>();
+void rebuild(const Rebuild* job, RowsResult* out) {
     const catalog::Catalog& c = *job->cat;
     static const catalog::PackView none;
     const catalog::PackView& v = job->view ? *job->view : none;
@@ -109,6 +108,12 @@ DWORD WINAPI rebuildMain(void* arg) {
         return a.picture < b.picture;
     });
     if (job->sortDown) std::reverse(out->rows.begin(), out->rows.end());
+}
+
+DWORD WINAPI rebuildMain(void* arg) {
+    const std::unique_ptr<Rebuild> job(static_cast<Rebuild*>(arg));
+    auto out = std::make_unique<RowsResult>();
+    win::attempt("studio rebuild", [&] { rebuild(job.get(), out.get()); });
     PostMessageW(job->notify, kRowsReady, WPARAM(job->generation), LPARAM(out.release()));
     --*job->working;
     return 0;
@@ -256,7 +261,7 @@ void TexturesTab::rebuild() {
     job->sortDown = sortDown_;
     job->working = &working_;
     ++working_;
-    if (HANDLE h = CreateThread(nullptr, 0, rebuildMain, job.get(), 0, nullptr)) {
+    if (HANDLE h = win::startThread("studio rebuild", rebuildMain, job.get())) {
         job.release();
         CloseHandle(h);
     } else {

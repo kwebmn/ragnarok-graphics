@@ -63,5 +63,9 @@ void removeOldPad(const std::wstring& dir);
 // install.bat, update.bat, uninstall.bat, get-dlss.bat, get-models.bat, use-dgvoodoo.bat, use-uaro.bat - each when
 // its bytes name "uaRO Graphics" - and the folders older scripts left (uaro-graphics-update and the downloads').
 void removeOldScripts(const std::wstring& dir);
+// 3.0.29-beta.47 (the owner 31.12: the voice input «убрать совсем»): the chat's microphone of 3.0.26-3.0.28 - its
+// program, the licences and the speech models it had downloaded (190 MB); the folder goes only when nothing else is in
+// it
+void removeOldVoice(const std::wstring& dir);
 
 }  // namespace uagfx::app::installer

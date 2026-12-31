@@ -8,6 +8,31 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.47 (core/settings/auto_setup bridgeOnce)
+        {"own_process_29b47", "3.0.29-beta.47", "renderer.bridge",
+         {"The picture drawn beside the game", "Картинку малює окрема програма", "Картинку рисует отдельная программа"},
+         {"The world and the interface are now drawn by a program of their own beside the game: more frames a second, "
+          "shorter jerks. Play as usual - towns, changing maps, skills, the game minimised and back. A problem - a "
+          "black or frozen picture, the game closing while a map loads, the pointer or the windows late.",
+          "Світ та інтерфейс тепер малює окрема програма поруч із грою: більше кадрів за секунду, коротші ривки. "
+          "Грайте як завжди - міста, переходи між картами, уміння, гру згорнули й повернули. Проблема - чорна чи "
+          "завмерла картинка, гра закривається під час завантаження карти, курсор або вікна запізнюються.",
+          "Мир и интерфейс теперь рисует отдельная программа рядом с игрой: больше кадров в секунду, рывки короче. "
+          "Играйте как обычно - города, переходы между картами, умения, игру свернули и вернули. Проблема - чёрная "
+          "или застывшая картинка, игра закрывается при загрузке карты, курсор или окна запаздывают."}},
+        // 3.0.29-beta.47 (core/minimap_proto bigLayout)
+        {"big_map_buttons_29b47", "3.0.29-beta.47", "interface.minimap",
+         {"The big map's buttons on narrow maps", "Кнопки великої карти на вузьких картах",
+          "Кнопки большой карты на узких картах"},
+         {"The big map of a tall narrow place (Prontera, a dungeon's corridor): the window is as wide as the marks' "
+          "buttons and «Scheme» need, all of them inside it (on a small screen in two rows). A problem - a button "
+          "outside of the window, over another one or over the map.",
+          "Велика карта високого вузького місця (Пронтера, коридор підземелля): вікно завширшки таке, щоб кнопки "
+          "позначок і «Схема» вмістилися всі (на малому екрані - у два ряди). Проблема - кнопка за межами вікна, "
+          "поверх іншої чи поверх карти.",
+          "Большая карта высокого узкого места (Пронтера, коридор подземелья): окно такой ширины, чтобы кнопки "
+          "меток и «Схема» поместились все (на малом экране - в два ряда). Проблема - кнопка за пределами окна, "
+          "поверх другой или поверх карты."}},
         // 3.0.29-beta.46 (win/gpu/map_world: its steps shared among several threads)
         {"map_sooner_29b46", "3.0.29-beta.46", "view3d.near_maps",
          {"The ground and the neighbouring maps come sooner", "Земля й сусідні карти з'являються раніше",

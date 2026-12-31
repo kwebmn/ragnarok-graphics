@@ -36,6 +36,7 @@
 #include "core/start_failures.hpp"
 #include "core/update_check.hpp"
 #include "core/version.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -1355,7 +1356,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (model_->seenVersion() != kVersion) model_->saveSeenVersion(kVersion);
             if (model_->now().config.statsSend && !model_->now().gameRunning && !statsThread_) {
                 auto* dir = new std::wstring(model_->paths().dir);
-                statsThread_ = CreateThread(nullptr, 0, &sendStats, dir, 0, nullptr);
+                statsThread_ = win::startThread("statistics", &sendStats, dir);
                 if (!statsThread_) delete dir;
             }
             return 0;

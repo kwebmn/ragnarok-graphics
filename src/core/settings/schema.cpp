@@ -173,12 +173,6 @@ const std::vector<IniSetting>& iniSettings() {
          Text::InterfaceChatPersonTabs, Text::InterfaceChatPersonTabsHint, ""},
         {"interface", "chat_events_one_row", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // .26-beta.8
          Text::InterfaceChatEventsOneRow, Text::InterfaceChatEventsOneRowHint, ""},
-        {"interface", "chat_voice", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.26-beta.14
-         Text::InterfaceChatVoice, Text::InterfaceChatVoiceHint, ""},
-        {"interface", "chat_voice_language", Page::Interface, Control::Choice, 0, 0, 0, {"auto", "uk", "ru", "en"},
-         {Text::ChatVoiceLanguageAuto, Text::ChatVoiceLanguageUkrainian, Text::ChatVoiceLanguageRussian,
-          Text::ChatVoiceLanguageEnglish},
-         Text::InterfaceChatVoiceLanguage, Text::InterfaceChatVoiceLanguageHint, ""},
         {"interface", "chat_log", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.3
          Text::InterfaceChatLog, Text::InterfaceChatLogHint, ""},
         {"interface", "skill_jokes", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.8
@@ -1926,8 +1920,6 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "interface.chat_times") return c.chatTimes ? "1" : "0";
     if (k == "interface.chat_person_tabs") return c.chatPersonTabs ? "1" : "0";
     if (k == "interface.chat_events_one_row") return c.chatEventsOneRow ? "1" : "0";  // 3.0.26-beta.8
-    if (k == "interface.chat_voice") return c.chatVoice ? "1" : "0";  // 3.0.26-beta.14
-    if (k == "interface.chat_voice_language") return c.chatVoiceLanguage.empty() ? "auto" : c.chatVoiceLanguage;
     if (k == "interface.chat_log") return c.chatLog ? "1" : "0";                // 3.0.13-beta.3
     if (k == "interface.skill_jokes") return c.skillJokes ? "1" : "0";          // 3.0.13-beta.8
     if (k == "interface.swear_filter") return c.swearFilter ? "1" : "0";        // 3.0.13-beta.9

@@ -21,6 +21,7 @@
 #include "core/report_talk.hpp"
 #include "core/report_texts.hpp"
 #include "core/version.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -270,7 +271,7 @@ struct Polled {
 DWORD WINAPI pollList(void* p) {
     auto* job = static_cast<Polled*>(p);
     std::string error;
-    job->ok = listReports(job->key, job->list, error);
+    win::attempt("reports poll", [&] { job->ok = listReports(job->key, job->list, error); });
     if (!PostMessageW(job->window, kPolled, 0, reinterpret_cast<LPARAM>(job))) delete job;
     return 0;
 }
@@ -287,9 +288,12 @@ struct Loaded {
 
 DWORD WINAPI loadList(void* p) {
     auto* job = static_cast<Loaded*>(p);
-    sendQueued(job->dir);
-    job->ok = listReports(job->key, job->list, job->error);
-    job->waiting = queuedReports(job->dir);
+    const bool whole = win::attempt("reports list", [&] {
+        sendQueued(job->dir);
+        job->ok = listReports(job->key, job->list, job->error);
+        job->waiting = queuedReports(job->dir);
+    });
+    if (!whole) job->ok = false, job->error = "out of memory";
     if (!PostMessageW(job->window, kLoaded, 0, reinterpret_cast<LPARAM>(job))) delete job;
     return 0;
 }
@@ -408,28 +412,28 @@ DWORD WINAPI sendJob(void* p) {
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // WIC
     const HWND window = job->window;
     std::vector<std::pair<std::string, std::string>> originals;
-    const size_t n = job->picks.size();
-    for (size_t i = 0; i < n; ++i) {
-        PostMessageW(window, kSendStep, WPARAM(SendStage::Shots), LPARAM(((i + 1) << 16) | n));
-        const Pick& pick = job->picks[i];
-        std::string jpeg = pick.path.empty() ? pick.jpeg : shotJpeg(pick.path);
-        if (jpeg.empty()) {
-            job->failedShot = utf8(pick.name);
-            break;
+    const auto send = [&] {
+        const size_t n = job->picks.size();
+        for (size_t i = 0; i < n; ++i) {
+            PostMessageW(window, kSendStep, WPARAM(SendStage::Shots), LPARAM(((i + 1) << 16) | n));
+            const Pick& pick = job->picks[i];
+            std::string jpeg = pick.path.empty() ? pick.jpeg : shotJpeg(pick.path);
+            if (jpeg.empty()) {
+                job->failedShot = utf8(pick.name);
+                return;
+            }
+            const std::string shot = "shot" + std::to_string(job->upload.shots.size() + 1);
+            job->upload.shots.emplace_back(shot + ".jpg", std::move(jpeg));
+            std::string png = pick.path.empty() ? pick.png : shotPng(pick.path);
+            if (!png.empty()) originals.emplace_back(shot + ".png", std::move(png));
         }
-        const std::string shot = "shot" + std::to_string(job->upload.shots.size() + 1);
-        job->upload.shots.emplace_back(shot + ".jpg", std::move(jpeg));
-        std::string png = pick.path.empty() ? pick.png : shotPng(pick.path);
-        if (!png.empty()) originals.emplace_back(shot + ".png", std::move(png));
-    }
-    if (job->failedShot.empty()) {
         PostMessageW(window, kSendStep, WPARAM(SendStage::Upload), 0);
         job->result = sendNew(job->dir, job->upload);
-        if (!job->result.code.empty()) {
-            std::string error;
-            job->listed = listReports(job->key, job->list, error);
-        }
-    }
+        if (job->result.code.empty()) return;
+        std::string error;
+        job->listed = listReports(job->key, job->list, error);
+    };
+    if (!win::attempt("report send", send) && job->result.code.empty()) job->result.error = "out of memory";
     const std::string code = job->failedShot.empty() ? job->result.code : std::string();
     const std::string key = job->key;
     const unsigned serial = job->serial;
@@ -443,10 +447,13 @@ DWORD WINAPI sendJob(void* p) {
     bool ok = true;
     for (const auto& o : originals) {
         const size_t before = done, size = o.second.size();
-        ok = sendOriginal(key, code, o.first, o.second, why, [&](size_t part, size_t) {
-            const size_t sent = before + std::min(size, part * (size_t(1) << 20));
-            PostMessageW(window, kFullStep, WPARAM(sent / 1024), LPARAM(serial));  // 3.0.20-beta.19: KB sent
+        const bool whole = win::attempt("report send", [&] {
+            ok = sendOriginal(key, code, o.first, o.second, why, [&](size_t part, size_t) {
+                const size_t sent = before + std::min(size, part * (size_t(1) << 20));
+                PostMessageW(window, kFullStep, WPARAM(sent / 1024), LPARAM(serial));  // 3.0.20-beta.19: KB sent
+            });
         });
+        if (!whole) ok = false, why = "out of memory";
         if (!ok) break;
         done += size;
     }
@@ -848,7 +855,7 @@ void ReportsWindow::load() {
     job->window = hwnd_;
     job->dir = model_.paths().dir;
     job->key = key_;
-    if (HANDLE thread = CreateThread(nullptr, 0, loadList, job, 0, nullptr))
+    if (HANDLE thread = win::startThread("reports list", loadList, job))
         CloseHandle(thread);
     else
         loadList(job);  // no thread: here, its answer posted all the same
@@ -991,7 +998,7 @@ void ReportsWindow::fillTalk() {
         chatShots_.push_back(shots);
     }
     setChat(job->view, items, job->generation);
-    HANDLE thread = job->shots.empty() ? nullptr : CreateThread(nullptr, 0, fetchThumbs, job, 0, nullptr);
+    HANDLE thread = job->shots.empty() ? nullptr : win::startThread("reports pictures", fetchThumbs, job);
     if (thread)
         CloseHandle(thread);
     else
@@ -1024,7 +1031,7 @@ void ReportsWindow::poll() {
     auto* job = new Polled;
     job->window = hwnd_;
     job->key = key_;
-    HANDLE thread = CreateThread(nullptr, 0, pollList, job, 0, nullptr);
+    HANDLE thread = win::startThread("reports poll", pollList, job);
     if (!thread) {
         delete job;
         return;
@@ -1467,7 +1474,7 @@ void ReportsWindow::startSendJob() {
         if (SendMessageW(GetDlgItem(hwnd_, kKind0 + i), BM_GETCHECK, 0, 0) == BST_CHECKED)
             job->upload.kind = reports::kindToken(kKinds[i]);
     ++g_sends;
-    HANDLE thread = CreateThread(nullptr, 0, sendJob, job.get(), 0, nullptr);
+    HANDLE thread = win::startThread("report send", sendJob, job.get());
     if (!thread) {
         --g_sends;
         sending_ = false;

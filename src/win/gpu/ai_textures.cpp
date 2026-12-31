@@ -23,6 +23,7 @@
 #include "win/gpu/shader_compile.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 
@@ -333,7 +334,7 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     GetSystemInfo(&system);
     const int workers = std::clamp(int(system.dwNumberOfProcessors) / 2, 1, 8);
     for (int i = 0; ioWake_ && i < workers; ++i)
-        if (HANDLE h = CreateThread(nullptr, 0, decodeMain, this, 0, nullptr)) {
+        if (HANDLE h = win::startThread("texture decoder", decodeMain, this, win::Threw::Again)) {
             SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL);  // the game first
             decoders_.push_back(h);
         }
@@ -342,7 +343,7 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
         open.type = IoRequest::Open;
         request(std::move(open));
     }
-    ioThread_ = ioWake_ ? CreateThread(nullptr, 0, ioMain, this, 0, nullptr) : nullptr;
+    ioThread_ = ioWake_ ? win::startThread("texture pack reader", ioMain, this, win::Threw::Again) : nullptr;
     if (!ioThread_) {
         error = "no thread for the texture pack";
         return false;
@@ -2468,7 +2469,9 @@ void AiTextures::ioLoop() {
                     failed = true;
                     continue;
                 }
-                std::vector<uint8_t> blob = webp::encode(r.argb.data(), r.width, r.height, kMadeQuality);
+                std::vector<uint8_t> blob;
+                win::attempt("texture pack reader",
+                             [&] { blob = webp::encode(r.argb.data(), r.width, r.height, kMadeQuality); });
                 if (blob.empty() || !writer_.add(r.name, blob.data(), blob.size(), error)) {
                     LOG_ERROR("AI textures: %s not written into the pack (%s); the rest are not kept either",
                               r.name.c_str(), error.empty() ? "WebP" : error.c_str());
@@ -2492,7 +2495,9 @@ void AiTextures::ioLoop() {
             res.name = r.name;
             res.cell = std::move(r.cell);
             res.part[int(ai::LoadPart::Queue)] = msBetween(r.asked, clockNow());  // 3.0.2-beta.7
-            if (!readBlob(r, res, task.blob)) {
+            bool got = false;
+            win::attempt("texture pack reader", [&] { got = readBlob(r, res, task.blob); });
+            if (!got) {
                 res.out = clockNow();
                 deliver(std::move(res));
                 continue;
@@ -2569,6 +2574,12 @@ void AiTextures::deliver(IoResult&& res) {
 // 3.0.2-beta.10, a pool's worker (or the I/O thread without one): the picture decoded - 4 times the game's texture:
 // twice at x2, and (0.45) a whole texture's picture for one at a lower texture detail, 8 or 16 times its size.
 void AiTextures::decode(DecodeTask& t) {
+    if (win::attempt("texture decoder", [&] { unpack(t); })) return;
+    t.res.ok = false;
+    std::vector<uint32_t>().swap(t.res.argb);
+}
+
+void AiTextures::unpack(DecodeTask& t) {
     IoResult& res = t.res;
     const int64_t from = clockNow();
     res.ok = webp::decode(t.blob.data(), t.blob.size(), res.argb, res.width, res.height);

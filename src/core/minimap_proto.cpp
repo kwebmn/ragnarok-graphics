@@ -753,31 +753,43 @@ Big bigLayout(int targetW, int targetH, float scale, const MapSize& map, const f
     const float s = std::max(0.5f, scale);
     b.s = s;
     const float margin = kBigMargin * s, header = std::round(kBigHeader * s), pad = std::round(kBigPad * s);
-    const float footer = chipWidths ? std::round(kBigFooter * s) : 0;  // 3.0.11-beta.119: the layers' chips
     const float roomW = float(targetW) - 2 * margin - 2 * pad;
+    // 3.0.11-beta.119: the layers' chips in a row under the map, .120: «Схема» after them, a gap more. 3.0.29-beta.47:
+    // the card as wide as the row where the map is narrower (Prontera: «Схема» stood outside of it), a row wider than
+    // the screen goes on under itself
+    constexpr int kChips = kLayers + 1;
+    const float gap = std::round(8 * s), chipH = std::round(28 * s);
+    float wide[kChips] = {}, at[kChips] = {}, rowW[kChips] = {}, widest = 0;
+    int row[kChips] = {}, rows = 1;
+    for (int i = 0; chipWidths && i < kChips; ++i) {
+        wide[i] = i < kLayers ? chipWidths[i] : styleWidth;
+        if (wide[i] <= 0) continue;
+        float lead = rowW[rows - 1] > 0 ? (i < kLayers ? gap : 2 * gap) : 0;
+        if (lead > 0 && rowW[rows - 1] + lead + wide[i] > roomW) ++rows, lead = 0;
+        row[i] = rows - 1;
+        at[i] = rowW[rows - 1] + lead;
+        rowW[rows - 1] = at[i] + wide[i];
+        widest = std::max(widest, rowW[rows - 1]);
+    }
+    const float footer = chipWidths ? std::round(kBigFooter * s) + float(rows - 1) * (chipH + gap) : 0;
     const float roomH = float(targetH) - 2 * margin - header - pad - footer;
     const float cell = std::max(0.1f, std::min(roomW / float(std::max(1, map.w)), roomH / float(std::max(1, map.h))));
     const float mapW = std::round(float(std::max(1, map.w)) * cell);
     const float mapH = std::round(float(std::max(1, map.h)) * cell);
-    b.w = int(mapW + 2 * pad);
+    b.w = int(std::max(mapW, std::min(widest, roomW)) + 2 * pad);
     b.h = int(header + mapH + (chipWidths ? footer : pad));
     b.x = std::max(0, (targetW - b.w) / 2);
     b.y = std::max(0, (targetH - b.h) / 2);
     b.header = panel::Box{0, 0, float(b.w), header};
     b.close = panel::Box{float(b.w) - std::round(10 * s) - std::round(32 * s), (header - std::round(32 * s)) / 2,
                          std::round(32 * s), std::round(32 * s)};
-    b.map = panel::Box{pad, header, mapW, mapH};
-    if (chipWidths) {  // a row in the middle under the map
-        const float gap = std::round(8 * s), h = std::round(28 * s);
-        float total = gap * float(kLayers - 1) + (styleWidth > 0 ? styleWidth + 2 * gap : 0);
-        for (int i = 0; i < kLayers; ++i) total += chipWidths[i];
-        float x = std::max(pad, (float(b.w) - total) / 2);
-        const float y = header + mapH + (footer - h) / 2;
-        for (int i = 0; i < kLayers; ++i) {
-            b.chips[i] = panel::Box{x, y, chipWidths[i], h};
-            x += chipWidths[i] + gap;
-        }
-        if (styleWidth > 0) b.styleChip = panel::Box{x + gap, y, styleWidth, h};  // 3.0.11-beta.120: a gap more
+    b.map = panel::Box{std::round((float(b.w) - mapW) / 2), header, mapW, mapH};
+    const float rowsH = float(rows) * chipH + float(rows - 1) * gap;
+    for (int i = 0; i < kChips; ++i) {  // each row in the middle under the map
+        if (wide[i] <= 0) continue;
+        panel::Box& chip = i < kLayers ? b.chips[i] : b.styleChip;
+        chip = panel::Box{std::max(pad, (float(b.w) - rowW[row[i]]) / 2) + at[i],
+                          header + mapH + (footer - rowsH) / 2 + float(row[i]) * (chipH + gap), wide[i], chipH};
     }
     return b;
 }

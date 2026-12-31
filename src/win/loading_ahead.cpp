@@ -15,6 +15,7 @@
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::loadingahead {
 namespace {
@@ -210,7 +211,7 @@ void frame() {
         name = at<const char*>(at<uint32_t>(kFirst) + uint32_t(number) * kEntry + kText);
     if (name) g_next.name = g_name(name);
     g_making.store(true, std::memory_order_relaxed);
-    if (HANDLE t = CreateThread(nullptr, 0, &make, nullptr, 0, nullptr)) {
+    if (HANDLE t = win::startThread("loading picture", &make)) {
         CloseHandle(t);
         return;
     }

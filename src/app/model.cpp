@@ -100,6 +100,7 @@ Model::Model() {
     if (!gameRunning(paths_.game)) {
         installer::removeOldPad(paths_.dir);      // 2.9: the pad is inside the driver
         installer::removeOldScripts(paths_.dir);  // 2.10: no .bat of ours any more (an old update.bat's too)
+        installer::removeOldVoice(paths_.dir);
     }
     ownScreenAtStart();
     system_ = probeSystem();
@@ -647,9 +648,9 @@ std::vector<IniEdit> Model::keptAcross() const {
             keep.push_back({"stats", key, it->second});
     // 2.6: the app's own; 3.0.9-beta.7: the world scale's mark - a share chosen after it stays
     // 3.0.24-beta.148: the item windows' mark - a profile of before never turns them on again; 3.0.25-beta.15 the
-    // winter's icicles' and breath's; 3.0.26-beta.23 the gold halo's
+    // winter's icicles' and breath's; 3.0.26-beta.23 the gold halo's; 3.0.29-beta.47 the 64-bit renderer's
     for (const char* key : {"mode", "window", "seen", "report_asked", "world_scale_reset", "item_windows_on",
-                            "winter_bits_on", "season_halo_on"})
+                            "winter_bits_on", "season_halo_on", "bridge_on"})
         if (const auto it = now.find(std::string("utility.") + key); it != now.end())
             keep.push_back({"utility", key, it->second});
     // 3.0.0-beta.1: the answer about the automatic reports, once given - else a reset would take it back unasked

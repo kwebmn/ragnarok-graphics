@@ -11,6 +11,7 @@
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/site_key.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::sitehttp {
 namespace {
@@ -123,7 +124,7 @@ void run(Job& j) {
 
 DWORD WINAPI worker(LPVOID p) {
     std::unique_ptr<Job> j(static_cast<Job*>(p));
-    run(*j);
+    if (!win::attempt("site request", [&] { run(*j); })) j->status = 0, j->body.clear();  // as not reached
     Done& d = done();
     AcquireSRWLockExclusive(&d.lock);
     d.jobs.push_back(std::move(j));
@@ -142,7 +143,7 @@ void send(const siteapi::Request& r, Answer answer, const std::string& token) {
     j->answer = std::move(answer);
     InterlockedIncrement(&done().inFlight);
     Job* raw = j.release();
-    const HANDLE t = CreateThread(nullptr, 0, worker, raw, 0, nullptr);
+    const HANDLE t = win::startThread("site request", worker, raw);
     if (t) {
         CloseHandle(t);
         return;

@@ -16,6 +16,7 @@
 #include "win/game_files.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::reference {
 namespace {
@@ -88,7 +89,7 @@ void readQuests(refindex::Index& ix) {
     LOG_INFO("reference: %zu quests of the site", ix.quests.size());
 }
 
-DWORD WINAPI readPack(void*) {  // its own thread: the pack's JSON is a megabyte
+std::shared_ptr<refindex::Index> packOf() {  // null: none, or not whole
     const ULONGLONG started = GetTickCount64();
     std::string text, gz, json;
     refpack::Manifest m;
@@ -116,9 +117,15 @@ DWORD WINAPI readPack(void*) {  // its own thread: the pack's JSON is a megabyte
         else
             LOG_INFO("reference: %s is not the pack its manifest names (or not whole) - none read", pack.c_str());
     }
+    return ok ? index : nullptr;
+}
+
+DWORD WINAPI readPack(void*) {  // its own thread: the pack's JSON is a megabyte
+    std::shared_ptr<refindex::Index> index;
+    win::attempt("reference pack", [&] { index = packOf(); });
     Loader& l = loader();
     EnterCriticalSection(&l.lock);
-    if (ok) l.current = std::move(index);
+    if (index) l.current = std::move(index);
     l.busy = false;
     LeaveCriticalSection(&l.lock);
     return 0;
@@ -141,7 +148,7 @@ WorldMaker& worldMaker() {
 
 const std::string kUi = "\xC0\xAF\xC0\xFA\xC0\xCE\xC5\xCD\xC6\xE4\xC0\xCC\xBD\xBA";  // 유저인터페이스
 
-DWORD WINAPI makeWorld(void*) {
+std::shared_ptr<World> worldOf() {  // null: none yet
     const ULONGLONG started = GetTickCount64();
     std::string text;
     auto w = std::make_shared<World>();
@@ -169,9 +176,15 @@ DWORD WINAPI makeWorld(void*) {
         LOG_INFO("reference: no world map (%s) yet - the watcher fetches it at the game's start",
                  layout::kReferenceWorld);
     }
+    return ok ? w : nullptr;
+}
+
+DWORD WINAPI makeWorld(void*) {
+    std::shared_ptr<World> w;
+    win::attempt("reference world map", [&] { w = worldOf(); });
     WorldMaker& m = worldMaker();
     EnterCriticalSection(&m.lock);
-    if (ok) m.current = std::move(w);
+    if (w) m.current = std::move(w);
     m.busy = false;
     LeaveCriticalSection(&m.lock);
     return 0;
@@ -262,7 +275,7 @@ std::shared_ptr<const World> world() {
         m.lookedAt = now;
         const unsigned long long stamp = writeTime(layout::join(gameDir(), layout::kReferenceWorld));
         if (stamp && stamp != m.stamp) {
-            const HANDLE t = CreateThread(nullptr, 0, &makeWorld, nullptr, 0, nullptr);
+            const HANDLE t = win::startThread("reference world map", &makeWorld);
             if (t) {
                 m.stamp = stamp;
                 m.busy = true;
@@ -291,7 +304,7 @@ std::shared_ptr<const refindex::Index> index() {
                      layout::kReferenceManifest);
         }
         if (stamp && stamp != l.stamp) {
-            const HANDLE t = CreateThread(nullptr, 0, &readPack, nullptr, 0, nullptr);
+            const HANDLE t = win::startThread("reference pack", &readPack);
             if (t) {
                 l.stamp = stamp;
                 l.busy = true;

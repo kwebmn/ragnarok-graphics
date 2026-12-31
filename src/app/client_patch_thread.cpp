@@ -3,6 +3,7 @@
 #include "app/check_notify.hpp"
 #include "app/client_patch.hpp"
 #include "core/recheck.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -29,8 +30,11 @@ std::wstring folder() {
 DWORD WINAPI ask(void*) {
     PatchState s;
     s.kind = PatchState::Done;
-    do s.check = checkClientPatch(folder());
-    while (!finish(s));
+    do {
+        s.check = PatchCheck{};
+        if (!win::attempt("client files check", [&] { s.check = checkClientPatch(folder()); }))
+            s.check.error = "out of memory";
+    } while (!finish(s));
     checkDone();
     return 0;
 }
@@ -45,7 +49,7 @@ void startClientPatchCheck(const std::wstring& dir, bool quiet) {
     const bool start = g_asked.begin(quiet, s);
     ReleaseSRWLockExclusive(&g_lock);
     if (!start) return;
-    HANDLE t = CreateThread(nullptr, 0, ask, nullptr, 0, nullptr);
+    HANDLE t = win::startThread("client files check", ask);
     if (t) {
         CloseHandle(t);
         return;

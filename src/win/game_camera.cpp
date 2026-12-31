@@ -27,6 +27,7 @@
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
 #include "win/safe_read.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -931,7 +932,7 @@ void warmReadTally() {
     static bool asked = false;
     if (asked) return;
     asked = true;
-    if (const HANDLE t = CreateThread(nullptr, 0, &readFunctions, nullptr, 0, nullptr)) {
+    if (const HANDLE t = win::startThread("camera functions", &readFunctions)) {
         SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);
         CloseHandle(t);
     }

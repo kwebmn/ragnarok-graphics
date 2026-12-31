@@ -6,6 +6,7 @@
 #include "app/installer.hpp"
 #include "app/update_run.hpp"
 #include "core/sha256.hpp"
+#include "ed25519_sign.hpp"
 #include "fake_windows.hpp"
 #include "test.hpp"
 #include "zip_fixture.hpp"
@@ -60,7 +61,7 @@ update::Manifest branch(const std::string& v, const std::string& dlss = "", cons
         w.web[commit + "release/uaro-graphics-models.zip"] = models;
         text += section("models", v, "release/uaro-graphics-models.zip", models, "models-2 1");
     }
-    w.web[update::manifestUrl(channel)] = text;
+    w.web[update::manifestUrl(channel)] = fixture::signedIni(text);
     update::Manifest m;
     std::string error;
     CHECK(update::parseManifest(text, m, error));
@@ -99,6 +100,26 @@ TEST(update_check_offers_the_branchs_version_and_keeps_skip) {
     CHECK_EQ(app::checkNow(app::exeFolder()).offer, std::string(""));  // rolled back from it: not offered again
     fake::windows().web[main] = "<html>502</html>";
     CHECK(!app::checkNow(app::exeFolder()).ok);
+}
+
+// 3.0.29-beta.47 (the audit's task 10): a program is taken only by an update.ini signed with our key - one line changed
+// by somebody with the repository's rights, and nothing is offered or kept
+TEST(update_check_believes_only_a_signed_branch) {
+    fake::Windows& w = installed();
+    branch("2.0.0");
+    std::string& text = w.web[update::manifestUrl(update::Channel::Release)];
+    const std::string whole = text;
+    text.replace(text.find("version = 2.0.0"), 15, "version = 2.0.1");
+    app::CheckResult c = app::checkNow(app::exeFolder());
+    CHECK(!c.ok && c.offer.empty() && c.branch.package.file.empty());
+    CHECK(c.error.find("not signed with our key") != std::string::npos);
+    CHECK_EQ(at(L"uaro-graphics\\update.ini"), std::string("<none>"));
+    text = whole.substr(0, whole.find("[sign]"));  // no signature
+    CHECK(!app::checkNow(app::exeFolder()).ok);
+    text = whole;
+    c = app::checkNow(app::exeFolder());
+    CHECK(c.ok);
+    CHECK_EQ(c.offer, std::string("2.0.0"));
 }
 
 // 3.0.0-beta.2: the update.ini of the computer's channel - its [update] channel line, else «Бета» for a beta build.

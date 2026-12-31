@@ -26,6 +26,7 @@
 #include "core/settings/ini_edit.hpp"
 #include "core/settings/schema.hpp"
 #include "core/version.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app::mcpwatch {
 namespace {
@@ -638,7 +639,7 @@ DWORD WINAPI serve(void*) {
         if (g_calls.select(0, &r, nullptr, nullptr, &wait) <= 0 || r.fd_count == 0) continue;
         const SOCKET s = g_calls.accept(l, nullptr, nullptr);
         if (s == INVALID_SOCKET) continue;
-        serveOne(s);
+        win::attempt("MCP watchdog", [&] { serveOne(s); });
         g_calls.closesocket(s);
     }
     g_calls.closesocket(l);
@@ -656,7 +657,7 @@ void start(HWND window, int port, const std::wstring& clientDir, const std::wstr
     g_port = port;
     g_dir = clientDir;
     g_stopping = false;
-    g_thread = CreateThread(nullptr, 0, &serve, nullptr, 0, nullptr);
+    g_thread = win::startThread("MCP watchdog", &serve);
 }
 
 void stop() {
@@ -709,7 +710,7 @@ mcp::CallResult updateNow(Model& model, settings::Lang lang) {
     const std::string err = startMode(a);
     if (!err.empty()) return said("the update could not start: " + err, true);
     // the app closes a moment after this answer is out - the update waits for this process
-    HANDLE closer = CreateThread(nullptr, 0, &closeSoon, nullptr, 0, nullptr);
+    HANDLE closer = win::startThread("update close", &closeSoon);
     if (closer) CloseHandle(closer);
     return said(what.words);
 }
@@ -732,7 +733,7 @@ void run(LPARAM p, Model& model, settings::Lang lang) {
         const std::wstring err = model.launchGame(lang);
         job->result = err.empty() ? said("the game started; " + files) : said(utf8(err) + "; " + files, true);
         if (err.empty()) {  // 3.0.24-beta.40: its window in front once there - at full screen it draws only so
-            HANDLE t = CreateThread(nullptr, 0, &frontWhenShown, nullptr, 0, nullptr);
+            HANDLE t = win::startThread("game to front", &frontWhenShown);
             if (t) CloseHandle(t);
         }
     }

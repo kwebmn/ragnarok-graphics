@@ -16,6 +16,7 @@
 #include "host/self_read.hpp"
 #include "win/crash.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host::hangwatch {
 namespace {
@@ -296,8 +297,9 @@ void start() {
     g_stop = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     g_take = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     g_taken = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    if (g_stop && g_take && g_taken) g_taker = CreateThread(nullptr, 0, taker, nullptr, 0, &g_takerId);
-    g_thread = g_stop ? CreateThread(nullptr, 0, watch, nullptr, 0, nullptr) : nullptr;
+    if (g_stop && g_take && g_taken)
+        g_taker = win::startThread("hang look", taker, nullptr, win::Threw::Stops, 0, 0, &g_takerId);
+    g_thread = g_stop ? win::startThread("hang watch", watch) : nullptr;
     if (g_thread)
         LOG_INFO("hang watch: the renderer's thread watched - a message it stays in for over 2 s is told with where "
                  "the thread stands; a present from 0.7 s, a texture's from 1 s, with its minidump");

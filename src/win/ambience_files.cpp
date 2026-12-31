@@ -7,6 +7,7 @@
 
 #include "win/game_files.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::ambience_files {
 namespace {
@@ -86,7 +87,7 @@ void ask(const std::string& gameDir, const std::string& map) {
     s.ready = false;
     LeaveCriticalSection(&s.lock);
     if (!s.wake) s.wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    if (!s.thread && s.wake) s.thread = CreateThread(nullptr, 0, &run, nullptr, 0, nullptr);
+    if (!s.thread && s.wake) s.thread = win::startThread("map sounds", &run, nullptr, win::Threw::Again);
     if (s.wake) SetEvent(s.wake);
 }
 

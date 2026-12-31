@@ -13,6 +13,7 @@
 #include "win/game_files.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 #include "win/updates_hook.hpp"
 
 namespace uagfx::win::readaheadwin {
@@ -33,20 +34,22 @@ DWORD WINAPI run(LPVOID p) {
     const std::unique_ptr<Job> job(static_cast<Job*>(p));
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);  // its disk reads the lowest too
     const ULONGLONG from = GetTickCount64();
-    gamefiles::Reader reader(job->gameDir);
     size_t bytes = 0;
     int read = 0, missing = 0;
-    std::vector<uint8_t> data;
-    for (const std::string& f : job->files) {
-        if (bytes >= kMostBytes) break;
-        data.clear();
-        if (reader.read(f, data)) {
-            ++read;
-            bytes += data.size();
-        } else {
-            ++missing;
+    win::attempt("read ahead", [&] {
+        gamefiles::Reader reader(job->gameDir);
+        std::vector<uint8_t> data;
+        for (const std::string& f : job->files) {
+            if (bytes >= kMostBytes) break;
+            data.clear();
+            if (reader.read(f, data)) {
+                ++read;
+                bytes += data.size();
+            } else {
+                ++missing;
+            }
         }
-    }
+    });
     LOG_INFO("read ahead: %d file(s) for %s (%.1f MB) in %llu ms, before the game asks for them%s", read,
              job->map.empty() ? "the start" : job->map.c_str(), double(bytes) / 1048576.0,
              static_cast<unsigned long long>(GetTickCount64() - from),
@@ -83,7 +86,7 @@ bool begin(State& s, const std::string& map) {
         InterlockedExchange(&g_running, 0);
         return true;
     }
-    if (HANDLE t = CreateThread(nullptr, 0, &run, job, 0, nullptr)) {
+    if (HANDLE t = win::startThread("read ahead", &run, job)) {
         CloseHandle(t);
         return true;
     }

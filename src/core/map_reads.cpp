@@ -64,6 +64,14 @@ Given Reads::done(uint32_t& serial) {
     return ahead ? Given::Kept : Given::Asked;
 }
 
+bool Reads::failed(uint32_t& serial) {
+    const bool waited = !ahead_ && wanted_ == reading_;
+    serial = readingSerial_;
+    if (ahead_ && !given_ && next_ == Next::Wanted) next_ = Next::None;
+    busy_ = ahead_ = false;
+    return waited;
+}
+
 bool Reads::inTime(const std::string& name, Look at) const {
     if (asked_ && wanted_ == name) return true;  // not begun yet
     return busy_ && !ahead_ && reading_ == name && (foretold_ || at > looked_);

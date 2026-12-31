@@ -13,6 +13,7 @@
 #include "studio/catalog_work.hpp"
 #include "studio/making.hpp"
 #include "studio/messages.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -50,9 +51,7 @@ struct Load {
     std::atomic<int>* working = nullptr;  // the inspector's: down at the very end (it waits for it)
 };
 
-DWORD WINAPI loadMain(void* arg) {
-    std::unique_ptr<Load> job(static_cast<Load*>(arg));
-    auto out = std::make_unique<Shown>();
+void load(const Load* job, Shown* out) {
     out->row = job->row;
     CatalogWork& work = *job->catalog;
     const settings::Lang l = job->lang;
@@ -161,6 +160,12 @@ DWORD WINAPI loadMain(void* arg) {
             line(app::wtr(l, settings::Text::StudioInfoOnePicture));
     }
     out->info = std::move(info);
+}
+
+DWORD WINAPI loadMain(void* arg) {
+    const std::unique_ptr<Load> job(static_cast<Load*>(arg));
+    auto out = std::make_unique<Shown>();
+    win::attempt("studio picture", [&] { load(job.get(), out.get()); });
     PostMessageW(job->notify, kShownReady, WPARAM(job->generation), LPARAM(out.release()));
     --*job->working;
     return 0;
@@ -291,7 +296,7 @@ void Inspector::showRow(const Row& row, const std::vector<std::string>& orphans)
     made_.reset();
     for (int i = 1; i < 3; ++i) EnableWindow(actions_[i], FALSE);
     ++working_;
-    if (HANDLE h = CreateThread(nullptr, 0, loadMain, job.get(), 0, nullptr)) {
+    if (HANDLE h = win::startThread("studio picture", loadMain, job.get())) {
         job.release();
         CloseHandle(h);
     } else {

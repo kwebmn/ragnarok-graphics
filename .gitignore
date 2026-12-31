@@ -3,4 +3,7 @@ build-win/
 build-win64/
 build-dlss/
 build-models/
-build-voice64/
+# 3.0.29-beta.47: the archives the settings app downloads are in no branch - each version's in a commit of its own,
+# refs/downloads/VERSION (docs/ARCHITECTURE.md); here they lie for the next one
+release/*.zip
+release/*.exe

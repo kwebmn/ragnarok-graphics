@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdint>
 #include <new>
+#include "win/threads.hpp"
 
 namespace {
 
@@ -126,7 +127,7 @@ DWORD WINAPI keeper(void*) {
 
 BOOL CALLBACK begin(INIT_ONCE*, void*, void**) {
     g_wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    if (HANDLE t = g_wake ? CreateThread(nullptr, 0, &keeper, nullptr, 0, nullptr) : nullptr) {
+    if (HANDLE t = g_wake ? uagfx::win::startThread("large memory", &keeper) : nullptr) {
         g_keeper = true;
         CloseHandle(t);
     }

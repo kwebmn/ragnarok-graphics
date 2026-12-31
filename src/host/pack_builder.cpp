@@ -25,6 +25,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host {
 namespace {
@@ -109,7 +110,7 @@ class Encoders {
 public:
     Encoders(pack::Writer& writer, int quality, int threads) : writer_(writer), quality_(quality) {
         for (int i = 0; i < threads; ++i)
-            if (HANDLE h = CreateThread(nullptr, 0, &Encoders::main, this, 0, nullptr)) threads_.push_back(h);
+            if (HANDLE h = win::startThread("pack encoder", &Encoders::main, this)) threads_.push_back(h);
     }
     ~Encoders() { finish(); }
     size_t threads() const { return threads_.size(); }
@@ -172,10 +173,16 @@ private:
             ++busy_;
             WakeConditionVariable(&room_);
             ReleaseSRWLockExclusive(&lock_);
-            const std::vector<uint8_t> data = webp::encode(m.argb.data(), m.width, m.height, quality_);
+            std::vector<uint8_t> data;
+            win::attempt("pack encoder", [&] { data = webp::encode(m.argb.data(), m.width, m.height, quality_); });
             lockWriter();
             std::string why;
-            if (!data.empty() && writer_.add(m.name, data.data(), data.size(), why, m.replace))
+            bool kept = false;
+            if (!data.empty())
+                win::attempt("pack encoder", [&] {
+                    kept = writer_.add(m.name, data.data(), data.size(), why, m.replace);
+                });
+            if (kept)
                 ++written_;
             else if (error_.empty())
                 error_ = data.empty() ? "WebP did not take " + m.name : why;
@@ -255,7 +262,8 @@ DWORD WINAPI listMain(void* arg) {
     for (size_t i = w.first; i < w.list->size() && !*w.stop; i += w.step) {
         const auto& f = (*w.list)[i];
         w.current->store(i);
-        if (files.read(f.first, data))
+        const auto list = [&] {
+            if (!files.read(f.first, data)) return;
             for (const pack::Picture& p : picturesOf(files, f.first, f.second, data, *w.choice, w.stop)) {
                 Listed l;
                 l.name = pack::pictureName(p.group, p.key);
@@ -272,6 +280,8 @@ DWORD WINAPI listMain(void* arg) {
                     }
                 (*w.out)[i].push_back(std::move(l));
             }
+        };
+        win::attempt("pack lister", list);
         ++*w.done;
     }
     w.current->store(w.list->size());
@@ -468,7 +478,7 @@ bool Builder::listPictures(std::vector<std::vector<Listed>>& out) {
         w.stop = &stop;
         w.current = &current[t];
         w.out = &out;
-        HANDLE h = CreateThread(nullptr, 0, listMain, &w, 0, nullptr);
+        HANDLE h = win::startThread("pack lister", listMain, &w);
         if (h) handles.push_back(h);
     }
     if (handles.empty()) {  // no thread: this one

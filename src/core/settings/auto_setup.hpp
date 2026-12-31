@@ -93,6 +93,12 @@ std::vector<IniEdit> winterBitsOnce(const std::map<std::string, std::string>& in
 // season_halo on once for every install ([utility] season_halo_on = 1 the mark) - 3.0.26-beta.19 to .22 had it off
 // by default; turned off after the mark, it stays off
 std::vector<IniEdit> seasonHaloOnce(const std::map<std::string, std::string>& ini);
+// 3.0.29-beta.47 (the audit's task 9): [renderer] bridge on once for every install ([utility] bridge_on = 1 the mark) -
+// the picture drawn by the 64-bit renderer beside the game, not on the game's own thread. Measured 31.12 with DLSS and
+// the HD textures off: 168 frames a second -> 235 in Aldebaran, 67 -> 107 in Prontera's 3D view. A computer with no
+// graphics card (Windows' basic driver) the mark alone; turned off after the mark, it stays off. Under Wine the game's
+// process draws all the same (core/platform)
+std::vector<IniEdit> bridgeOnce(const std::map<std::string, std::string>& ini);
 // 3.0.11-beta.58 (the autopilot, the owner: «делай»): an install set up before it moves over once ([utility]
 // autopilot = 1) - its effects set as its card's memory gave it (1 weak, 2 medium, 3 strong) to the automatic one, and
 // with the automatic set (not the super-light mode) keep_fps 0 or 45 to 60; a set the player picked stays. The driver

@@ -15,6 +15,7 @@
 #include "win/gpu/ai_textures.hpp"
 #include "win/gpu/shader_compile.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host {
 namespace {
@@ -111,7 +112,7 @@ int makeShaders(const std::string& file) {
         Work work{jobs, compile};
         std::vector<HANDLE> threads;
         for (int i = 1; i < kThreads; ++i)
-            if (const HANDLE t = CreateThread(nullptr, 0, &run, &work, 0, nullptr)) threads.push_back(t);
+            if (const HANDLE t = win::startThread("shader maker", &run, &work)) threads.push_back(t);
         run(&work);
         for (const HANDLE t : threads) {
             WaitForSingleObject(t, INFINITE);

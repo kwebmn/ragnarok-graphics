@@ -3,6 +3,7 @@
 #include "app/check_notify.hpp"
 #include "app/launcher.hpp"
 #include "core/recheck.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -27,8 +28,16 @@ settings::Lang language() {
     return l;
 }
 
+LauncherState askNow() {
+    LauncherState s;
+    if (win::attempt("launcher news", [&] { s = launcherNow(language()); })) return s;
+    s.kind = LauncherState::Failed;
+    s.error = "out of memory";
+    return s;
+}
+
 DWORD WINAPI ask(void*) {
-    while (!finish(launcherNow(language()))) {
+    while (!finish(askNow())) {
     }
     checkDone();
     return 0;
@@ -44,7 +53,7 @@ void startLauncherCheck(settings::Lang l, bool quiet) {
     const bool start = g_asked.begin(quiet, s);
     ReleaseSRWLockExclusive(&g_lock);
     if (!start) return;
-    HANDLE t = CreateThread(nullptr, 0, ask, nullptr, 0, nullptr);
+    HANDLE t = win::startThread("launcher news", ask);
     if (t) {
         CloseHandle(t);
         return;

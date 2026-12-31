@@ -19,7 +19,6 @@
 #include "core/settings/catalogue.hpp"
 #include "core/window_stack.hpp"
 #include "core/options_card.hpp"
-#include "core/voice_model.hpp"
 #include "core/settings/strings.hpp"
 #include "core/settings/schema.hpp"
 #include "core/layout.hpp"
@@ -48,7 +47,6 @@
 #include "win/ui_live.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/view3d.hpp"
-#include "win/voice_input.hpp"
 #include "win/console.hpp"
 #include "win/context.hpp"
 #include "win/setting_edit.hpp"
@@ -259,44 +257,6 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     block(s, game);
 }
 
-// 3.0.26-beta.16 (the owner 13.12: «А, но только если мы активируем эту опцию в настройках и там предлагаем скачать
-// модель»): «Голосовий ввід»'s speech model under its row - while the option is on and the model is missing, the
-// offer and its button; downloading, its share and «Скасувати»; failed, why and «Ще раз»; a processor without AVX2,
-// why it cannot be
-static void voiceRow(SetRowView& r) {
-    if (!r.warn.empty()) return;  // what keeps it from working says first
-    if (!voice::cpuOk()) {
-        if (r.on) r.warn = say(settings::Text::VoiceModelOldCpu);
-        return;
-    }
-    const voice::Download d = voice::download();
-    const auto mb = [](uint64_t bytes) { return std::to_string((bytes + (1u << 19)) >> 20); };
-    if (d.running) {
-        const uint64_t total = d.total ? d.total : voicemodel::totalSize();
-        r.status = settings::fmt(say(settings::Text::VoiceModelGetting),
-                                 {std::to_string(voicemodel::percent(d.done, total)), mb(d.done), mb(total)});
-        r.act = say(settings::Text::VoiceModelCancel);
-        return;
-    }
-    if (voice::problem() == voiceline::Problem::Model) {  // they did not load: fetched whole again
-        r.warn = say(settings::Text::VoiceModelBroken);
-        r.act = say(settings::Text::VoiceModelAnew);
-        return;
-    }
-    if (voice::modelsReady()) {
-        if (r.on) r.status = say(settings::Text::VoiceModelReady);
-        return;
-    }
-    if (!r.on) return;  // the offer only once the option is on
-    if (!d.error.empty()) {
-        r.warn = say(settings::Text::VoiceModelFailed);
-        r.act = say(settings::Text::VoiceModelAgain);
-        return;
-    }
-    r.status = settings::fmt(say(settings::Text::VoiceModelMissing), {mb(voicemodel::totalSize())});
-    r.act = settings::fmt(say(settings::Text::VoiceModelGet), {mb(voicemodel::totalSize())});
-}
-
 // 3.0.27-beta.14 (RO Classic+ idea 13): «Що фарбуємо» - a chip a part with its colour now, the palette and the field
 // under them for the part chosen; «Як у темі» while that part has a colour of its own
 static void colourRoleRow(SetRowView& r, std::vector<ChoiceView>& list, const Config& shown) {
@@ -460,7 +420,6 @@ static std::vector<SetRowView> buildRows(const State& s) {
             const std::string now = s.config ? settings::tokenOf(*st, shown) : "";
             if (st->control == settings::Control::Check) {
                 r.toggle = true, r.on = st->tokens.size() > 1 && now == st->tokens[1];
-                if (f.key == "interface.chat_voice") voiceRow(r);  // 3.0.26-beta.16
             } else if (st->control == settings::Control::Slider) {
                 r.slider = true, r.min = st->min, r.max = st->max, r.step = std::max(1, st->step);
                 r.value = std::atoi(now.c_str());
@@ -513,7 +472,7 @@ static std::string rowsKeyOf(const std::vector<SetRowView>& rows) {
     std::string k;
     for (const SetRowView& r : rows) {
         k += r.key + (r.on ? "+" : "-") + std::to_string(r.value) + r.group + (r.sub ? "s" : "") + r.warn + r.reset;
-        k += r.status + r.act;  // 3.0.26-beta.16: the speech model's state and button
+        k += r.status + r.act;  // a row's own state and button
         if (r.subhead) k += r.label;
         if (r.det) k += 'd';
         for (const ChoiceView& c : r.choices) k += c.on ? '1' : '0';
@@ -740,24 +699,15 @@ static void liveFrame(State& s) {
         m.BindEventCallback("set_toggle", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (!a.empty()) useRow(state(), a[0].Get<int>(), 0, 0);
         });
-        // 3.0.26-beta.16: a row's own button - «Голосовий ввід»'s speech model downloaded, or its download stopped
+        // 3.0.27-beta.14: a row's own button - «Як у темі»
         m.BindEventCallback("row_act", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             State& st = state();
             const int row = a.empty() ? -1 : a[0].Get<int>();
             if (row < 0 || size_t(row) >= st.m.rows.size()) return;
-            if (st.m.rows[size_t(row)].key == "interface.colour_role") {  // 3.0.27-beta.14: «Як у темі»
-                if (st.config && !st.iniPath.empty())
-                    st.changed = settingedit::setOwnColour(st.iniPath, st.config->colourRole, "auto") || st.changed;
-                st.hotUntil = GetTickCount64() + 700;
-                return;
-            }
-            if (st.m.rows[size_t(row)].key != "interface.chat_voice") return;
-            if (voice::download().running) {
-                voice::cancelDownload();
-            } else {
-                voice::startDownload(voice::problem() == voiceline::Problem::Model);
-            }
-            st.rowsKey.clear();
+            if (st.m.rows[size_t(row)].key != "interface.colour_role") return;
+            if (st.config && !st.iniPath.empty())
+                st.changed = settingedit::setOwnColour(st.iniPath, st.config->colourRole, "auto") || st.changed;
+            st.hotUntil = GetTickCount64() + 700;
         });
         // 3.0.21-beta.9 (R-MSAM96, R-SPPSF3: sliders written that no hand had moved - «Яскравість» 50, «Масштаб
         // рендера» 50): only a person's move counts (uikit options_live sliderMoved) - not the «change» RmlUi tells
@@ -1164,24 +1114,6 @@ bool open(const char* why) {
     if (!available()) return false;
     if (gameOptions()) return true;  // open already: left so
     return toggleOpen(why);
-}
-
-bool openAt(const std::string& key, const char* why) {
-    if (!open(why)) return false;
-    State& s = state();
-    const std::vector<settingswin::Nav>& nav = settingswin::nav();
-    for (size_t e = 0; e < nav.size(); ++e)
-        for (const settingswin::Line& f : settingswin::lines(int(e))) {
-            if (f.what != settingswin::Line::What::Row || f.key != key) continue;
-            setMode(s, false);  // as «Детально» does: the full mode at the row's group
-            s.m.sec = int(e) + navOff(s);
-            s.scrollGroup = f.group, s.scrollTries = 0;
-            s.live.doc.dirty("sec");
-            LOG_INFO("options: opened at «%s» (%s)", key.c_str(), why);
-            return true;
-        }
-    LOG_INFO("options: «%s» is in no entry - opened as it was (%s)", key.c_str(), why);
-    return true;
 }
 
 }  // namespace uagfx::win::optionscardwin

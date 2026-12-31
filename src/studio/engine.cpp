@@ -9,6 +9,7 @@
 #include "core/studio_state.hpp"
 #include "studio/messages.hpp"
 #include "studio/places.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -107,7 +108,7 @@ bool Engine::start(const std::wstring& gameDir, std::wstring& error) {
     }
     name_ = name;
     gone_ = false;
-    reader_ = CreateThread(nullptr, 0, &Engine::readMain, this, 0, nullptr);
+    reader_ = win::startThread("studio engine", &Engine::readMain, this);
     return reader_ != nullptr;
 }
 
@@ -208,32 +209,34 @@ void Engine::read() {
     DWORD n = 0;
     OVERLAPPED ov{};
     ov.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    for (;;) {
-        ResetEvent(ov.hEvent);
-        if (!ReadFile(pipe_, buf, sizeof buf, nullptr, &ov) && GetLastError() != ERROR_IO_PENDING) break;
-        if (!GetOverlappedResult(pipe_, &ov, &n, TRUE) || !n) break;
-        lines.feed(buf, n);
-        Message m;
-        while (lines.next(m)) {
-            if (!m.id) {  // the engine's own line
-                if (m.op == "log") PostMessageW(notify_, kEngineLog, 0, LPARAM(new std::string(m.body.asString())));
-                continue;
+    win::attempt("studio engine", [&] {
+        for (;;) {
+            ResetEvent(ov.hEvent);
+            if (!ReadFile(pipe_, buf, sizeof buf, nullptr, &ov) && GetLastError() != ERROR_IO_PENDING) break;
+            if (!GetOverlappedResult(pipe_, &ov, &n, TRUE) || !n) break;
+            lines.feed(buf, n);
+            Message m;
+            while (lines.next(m)) {
+                if (!m.id) {  // the engine's own line
+                    if (m.op == "log") PostMessageW(notify_, kEngineLog, 0, LPARAM(new std::string(m.body.asString())));
+                    continue;
+                }
+                AcquireSRWLockExclusive(&lock_);
+                const auto it = waiting_.find(m.id);
+                std::shared_ptr<Waiting> w = it == waiting_.end() ? nullptr : it->second;
+                ReleaseSRWLockExclusive(&lock_);
+                if (!w) continue;
+                if (m.op == "progress") {
+                    if (w->progress) w->progress(m.body);
+                    continue;
+                }
+                w->ok = m.op == "result";
+                w->result = m.body;
+                if (!w->ok) w->why = m.body["why"].asString().empty() ? "the engine failed" : m.body["why"].asString();
+                SetEvent(w->done);
             }
-            AcquireSRWLockExclusive(&lock_);
-            const auto it = waiting_.find(m.id);
-            std::shared_ptr<Waiting> w = it == waiting_.end() ? nullptr : it->second;
-            ReleaseSRWLockExclusive(&lock_);
-            if (!w) continue;
-            if (m.op == "progress") {
-                if (w->progress) w->progress(m.body);
-                continue;
-            }
-            w->ok = m.op == "result";
-            w->result = m.body;
-            if (!w->ok) w->why = m.body["why"].asString().empty() ? "the engine failed" : m.body["why"].asString();
-            SetEvent(w->done);
         }
-    }
+    });
     CloseHandle(ov.hEvent);
     gone_ = true;
     endAll("the engine stopped");

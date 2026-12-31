@@ -6,6 +6,7 @@
 #include "core/texture_pack.hpp"
 #include "studio/messages.hpp"
 #include "studio/places.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -60,7 +61,7 @@ Jobs::Jobs(HWND notify, std::wstring gameDir) : notify_(notify), gameDir_(std::m
     json::Value v;
     std::string error;
     if (readWhole(studioRoot() + L"\\queue.json", text) && json::parse(text, v, error)) queue_ = Queue::fromJson(v);
-    thread_ = CreateThread(nullptr, 0, &Jobs::threadMain, this, 0, nullptr);
+    thread_ = win::startThread("studio jobs", &Jobs::threadMain, this);
 }
 
 Jobs::~Jobs() {
@@ -204,7 +205,9 @@ void Jobs::run() {
         json::Value result;
         std::string why;
         JobContext ctx{*this, job, gameDir_};
-        const bool ok = work ? work(ctx, result, why) : (why = "no work of this kind: " + job.op, false);
+        bool ok = false;
+        if (!work) why = "no work of this kind: " + job.op;
+        else if (!win::attempt("studio jobs", [&] { ok = work(ctx, result, why); })) ok = false, why = "out of memory";
         const bool lost = !ok && ctx.usedEngine && !engine_.running();
         AcquireSRWLockExclusive(&lock_);
         if (ok) queue_.done(job.id);

@@ -97,8 +97,20 @@ files — the world's ground and models by the kind of map that takes them most 
 folders, bosses by the server's monster database (`tools/boss_sprites.py` → `core/ai/boss_sprites.inc`). A group with
 no model of its own takes its family's (the eight groups of before: `[ai] model_world` ...). The models are
 `core/ai/groups` (token, file, cost, which engine); Game AI 2.0 (2.5.27) is too large for the release and comes
-in `release/uaro-graphics-models.zip` (`tools/models_package.py`: `tools/ai_rrdb.py --half`, RRDB format 2 - the
-weights as halves), which `get-models.bat` fetches when the AI textures page asks for it.
+in `uaro-graphics-models.zip` (`tools/models_package.py`: `tools/ai_rrdb.py --half`, RRDB format 2 - the weights as
+halves), which the settings app fetches when the AI textures are on.
+
+## Updates
+
+`release/update.ini` of the branch `main` (the channel «Release») or `beta` names the newest version, the five before
+it of each kind, and each archive's commit, size and SHA-256 (`tools/release_ini.py`, `core/update_check`). Its last
+section `[sign]` is an Ed25519 signature of every byte before it; since 3.0.29-beta.47 the settings app takes no other
+(`core/update_sign`, `core/ed25519`; the public keys are `core/update_keys.hpp`, the private ones are not here).
+
+The archives are in no branch: a version's three (`uaro-graphics.zip`, the DLSS and the models' ones) lie in a commit
+without parents of their own, held by the ref `refs/downloads/VERSION`; `raw.githubusercontent.com` serves them by
+that commit's hash. The 20 newest are kept, so the repository does not grow with each version. `git clone` does not
+take them; `git fetch origin 'refs/downloads/*:refs/downloads/*'` does.
 
 ## uaRO Studio
 

@@ -16,6 +16,7 @@
 #include "core/updates.hpp"
 #include "core/zip.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::gamefiles {
 
@@ -194,7 +195,7 @@ void warmUp(const std::string& gameDir) {
     static LONG started = 0;
     if (InterlockedCompareExchange(&started, 1, 0) != 0) return;  // once a process
     auto* dir = new std::string(gameDir);
-    if (HANDLE t = CreateThread(nullptr, 0, &warmUpThread, dir, 0, nullptr))
+    if (HANDLE t = win::startThread("archive tables", &warmUpThread, dir))
         CloseHandle(t);
     else
         delete dir;

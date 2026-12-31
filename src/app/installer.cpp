@@ -369,6 +369,7 @@ Result finishInstall(const std::wstring& dir, bool scripts) {
     removeOldPad(dir);
     removeTree(join(dir, L"uaro-graphics\\pad"));
     if (scripts) removeOldScripts(dir);
+    removeOldVoice(dir);
     syncClientLibs(dir, false, r);  // 3.0.1-beta.5: ours in the game's root, the game's own aside
     placeShortcut(dir, r);
     putAppsEntry(dir, version.empty() ? std::string(kVersion) : update::bare(version), r);
@@ -527,6 +528,17 @@ void removeOldScripts(const std::wstring& dir) {
     for (const wchar_t* left :
          {L"uaro-graphics-update", L"uaro-graphics-dlss-download", L"uaro-graphics-models-download"})
         removeTree(join(dir, left));
+}
+
+void removeOldVoice(const std::wstring& dir) {
+    const std::wstring folder = join(dir, wide(layout::kOurs)), models = join(folder, L"voice");
+    deleteFile(join(folder, L"uaro-voice.exe"));
+    for (const wchar_t* name : {L"whisper-cpp-mit.txt", L"whisper-model-mit.txt", L"silero-vad-mit.txt"})
+        deleteFile(join(join(folder, L"licenses"), name));
+    for (const wchar_t* name : {L"ggml-small-q5_1.bin", L"ggml-small-q5_1.bin.part", L"ggml-silero-v6.2.0.bin",
+                                L"ggml-silero-v6.2.0.bin.part"})
+        deleteFile(join(models, name));
+    removeEmptyFolder(models);
 }
 
 Result uninstall(const std::wstring& dir, bool keep) {

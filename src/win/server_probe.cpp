@@ -7,6 +7,7 @@
 #include <atomic>
 
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::serverprobe {
 namespace {
@@ -121,7 +122,7 @@ void want(const std::string& host, int port) {
     g_wantedAt = GetTickCount64();
     if (!g_started) {
         g_started = true;
-        const HANDLE t = CreateThread(nullptr, 0, &run, nullptr, 0, nullptr);
+        const HANDLE t = win::startThread("server status", &run);
         if (t) CloseHandle(t);
         LOG_INFO("login: the server's status measured every %d s while the login screens show", srvstatus::kProbeSec);
     }

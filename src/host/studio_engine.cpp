@@ -18,6 +18,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host {
 namespace {
@@ -68,7 +69,7 @@ public:
             else Sleep(100);
         }
         if (handle_ == INVALID_HANDLE_VALUE) return false;
-        reader_ = CreateThread(nullptr, 0, &Pipe::readMain, this, 0, nullptr);
+        reader_ = win::startThread("studio pipe", &Pipe::readMain, this);
         return reader_ != nullptr;
     }
     ~Pipe() {
@@ -123,18 +124,20 @@ private:
                 return GetOverlappedResult(handle_, &ov, &n, TRUE) && n;
             return false;
         };
-        while (readSome()) {
-            lines.feed(buf, n);
-            studio::Message m;
-            while (lines.next(m)) {
-                if (m.op == "stop" || m.op == "quit") stop_ = true;  // heard in the middle of a build too
-                if (m.op == "stop") continue;
-                AcquireSRWLockExclusive(&lock_);
-                queue_.push_back(std::move(m));
-                WakeConditionVariable(&more_);
-                ReleaseSRWLockExclusive(&lock_);
+        win::attempt("studio pipe", [&] {
+            while (readSome()) {
+                lines.feed(buf, n);
+                studio::Message m;
+                while (lines.next(m)) {
+                    if (m.op == "stop" || m.op == "quit") stop_ = true;  // heard in the middle of a build too
+                    if (m.op == "stop") continue;
+                    AcquireSRWLockExclusive(&lock_);
+                    queue_.push_back(std::move(m));
+                    WakeConditionVariable(&more_);
+                    ReleaseSRWLockExclusive(&lock_);
+                }
             }
-        }
+        });
         CloseHandle(ov.hEvent);
         AcquireSRWLockExclusive(&lock_);
         gone_ = true;

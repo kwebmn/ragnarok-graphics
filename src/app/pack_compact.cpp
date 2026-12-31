@@ -2,6 +2,7 @@
 
 #include "app/text.hpp"
 #include "core/texture_pack.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 
@@ -77,13 +78,15 @@ DWORD WINAPI work(void* p) {
                 std::to_string(job->needFree >> 20) + " MB";
         ok = false;
     }
-    if (ok)
+    const auto compact = [&] {
         ok = compactPack(ansi(job->pack), error, job->gameOpen, [](size_t done, size_t total) {
             set([&](CompactState& s) {
                 s.done = done;
                 s.total = total;
             });
         });
+    };
+    if (ok && !win::attempt("pack compact", compact)) ok = false, error = "out of memory";
     const uint64_t after = sizeOfFile(job->pack);
     set([&](CompactState& s) {
         s.kind = ok ? CompactState::Done : CompactState::Failed;
@@ -103,7 +106,7 @@ void startCompact(const std::wstring& pack, uint64_t needFree, const std::string
         s.kind = CompactState::Working;
     });
     Job* job = new Job{pack, needFree, gameOpen};
-    if (HANDLE t = CreateThread(nullptr, 0, work, job, 0, nullptr)) {
+    if (HANDLE t = win::startThread("pack compact", work, job)) {
         CloseHandle(t);
         return;
     }

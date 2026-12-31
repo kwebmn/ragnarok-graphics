@@ -10,6 +10,7 @@
 #include <cstdio>
 
 #include "core/log_files.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::wlog {
 namespace {
@@ -55,6 +56,12 @@ void nextPart(const SYSTEMTIME& t) {
                                g_parts > 1 ? ", its middle left out" : "");
     if (n > 0) g_written += uint64_t(n);
 }
+
+// 3.0.29-beta.47 (win/threads.hpp): what one of our threads met in a piece of its work
+void threadThrew(const char* name, const char* what, bool again) {
+    LOG_ERROR("threads: \"%s\" (%lu) met an error - %s; %s", name, GetCurrentThreadId(), what,
+              again ? "that piece of its work is left, the rest goes on" : "its work ends here, the rest goes on");
+}
 }  // namespace
 
 FILE* openFree(const std::string& path, bool keepPrevious, int firstSlot, std::string& opened, int& slot) {
@@ -87,6 +94,7 @@ int open(const std::string& path, LogLevel level, int firstSlot) {
         CreateDirectoryA(folder.c_str(), nullptr);
     }
     g_file = openFree(path, true, firstSlot, g_path, g_slot);
+    win::threads::told = &threadThrew;
     return g_slot;
 }
 

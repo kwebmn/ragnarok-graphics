@@ -1057,17 +1057,16 @@ TEST(uikit_options_reset_all_last_and_apart) {
     rmlhost::close(doc);
 }
 
-// 3.0.26-beta.16 (the owner 13.12: «А, но только если мы активируем эту опцию в настройках и там предлагаем скачать
-// модель»): a row may say its own state under its label (the speech model's: missing, downloading, ready) - calm, in
-// the warning's place - and hold one button after its switch (download, cancel) - row_act(i); the rows without them
-// show neither (and cost no element more: uikit_options_holds_only_what_it_shows)
+// 3.0.26-beta.16: a row may say its own state under its label (where the themes' files are) - calm, in the warning's
+// place - and hold one button after its switch («Як у темі») - row_act(i); the rows without them show neither (and
+// cost no element more: uikit_options_holds_only_what_it_shows)
 TEST(uikit_options_a_row_s_state_and_its_button) {
     static ol::Model m;
     m = ol::Model{};
     m.title = "Settings";
-    ol::RowView a = toggleRow("Voice input in the chat", true, "Chat");
-    a.status = "The speech model is not downloaded (182 MB)";
-    a.act = "Download";
+    ol::RowView a = toggleRow("What is coloured", true, "Look");
+    a.status = "The files: uaro-graphics\\ui\\themes";
+    a.act = "As the theme";
     m.rows = {a, toggleRow("Own chat line", true)};
     ol::fit(m.rows);
     m.shownRows = 2;
@@ -1113,7 +1112,7 @@ TEST(uikit_options_a_row_s_state_and_its_button) {
     }
     if (state && label) CHECK(state->GetAbsoluteTop() >= label->GetAbsoluteTop() + label->GetOffsetHeight() - 1);
     CHECK(acts == (std::vector<int>{0}));
-    m.rows[0].status.clear();  // the model ready, the option off: nothing more on the row
+    m.rows[0].status.clear();  // neither: nothing more on the row
     m.rows[0].act.clear();
     ol::fit(m.rows);
     rmlhost::update();

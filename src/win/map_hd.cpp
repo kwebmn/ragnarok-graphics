@@ -10,6 +10,7 @@
 #include "win/log.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::maphd {
 namespace {
@@ -116,7 +117,8 @@ DWORD WINAPI work(void*) {
         w.bmp.clear();
         w.waiting = false;
         LeaveCriticalSection(&w.lock);
-        std::shared_ptr<const minimap::MapPicture> made = find(w, map, bmp, snow);
+        std::shared_ptr<const minimap::MapPicture> made;  // none: the game's own picture stays
+        win::attempt("minimap picture", [&] { made = find(w, map, bmp, snow); });
         EnterCriticalSection(&w.lock);
         w.doneMap = map;
         w.done = std::move(made);
@@ -134,7 +136,7 @@ void ask(const std::string& map, std::vector<uint8_t> bmp, float snow) {
     w.snow = snow;
     w.waiting = true;
     if (!w.busy) {
-        const HANDLE t = CreateThread(nullptr, 0, &work, nullptr, 0, nullptr);
+        const HANDLE t = win::startThread("minimap picture", &work);
         if (t) {
             w.busy = true;
             CloseHandle(t);

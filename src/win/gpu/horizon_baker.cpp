@@ -16,6 +16,7 @@
 #include "win/gpu/helpers.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -132,7 +133,7 @@ struct HorizonBaker::Shared {
 HorizonBaker::HorizonBaker() : shared_(std::make_unique<Shared>()) {
     InitializeCriticalSection(&shared_->lock);
     shared_->wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    thread_ = shared_->wake ? CreateThread(nullptr, 0, &threadMain, this, 0, nullptr) : nullptr;
+    thread_ = shared_->wake ? win::startThread("horizon", &threadMain, this, win::Threw::Again) : nullptr;
     if (!thread_) LOG_ERROR("horizon: no thread for its bake - the far land stays away");
 }
 

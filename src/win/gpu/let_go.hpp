@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <vector>
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 
@@ -63,7 +64,7 @@ public:
 private:
     bool begin() {
         wake_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        if (wake_) thread_ = CreateThread(nullptr, 0, &main, this, 0, nullptr);
+        if (wake_) thread_ = win::startThread("memory let go", &main, this, win::Threw::Again);
         if (wake_ && !thread_) CloseHandle(wake_), wake_ = nullptr;
         return thread_ != nullptr;
     }

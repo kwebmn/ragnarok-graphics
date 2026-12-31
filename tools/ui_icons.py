@@ -89,10 +89,6 @@ ICONS = [
     ('Card', '<rect x="6" y="3.5" width="12" height="17" rx="1.8"/><path d="M8.6 6.5h6.8v6.5H8.6z"/>'
              '<path d="M8.6 16.2h6.8"/>'),
     ('Box', '<path d="M12 3.5l8 4v9l-8 4-8-4v-9z"/><path d="M4 7.5l8 4 8-4M12 11.5v9"/>'),
-    # 3.0.26-beta.14 (the owner 13.12: «кнопка микрофон у чата»): the chat's microphone - its head, the stand's
-    # arc, its foot
-    ('Mic', '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0"/>'
-            '<path d="M12 17v3.5M8.5 20.5h7"/>'),
     # 3.0.27-beta.3 (the owner 15.12: «стиль кнопок как у чата»): «Гільдія»'s member card - «Написати» (a speech
     # bubble), «У друзі» (a person and a plus)
     ('Talk', '<path d="M6 4.5h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4.5 3.5v-3.5H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>'),
