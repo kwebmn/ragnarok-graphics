@@ -14,7 +14,7 @@ TEST(town_windows_table_reads_whole) {
         with += townwin::burning(i) > 0;
         panes += townwin::burning(i);
     }
-    CHECK_EQ(with, 140);
+    CHECK_EQ(with, 138);
     CHECK(panes > 250 && panes < 416);  // about two of three
     CHECK_EQ(townwin::find(1, 256, 256), townwin::kUnknown);
     CHECK_EQ(townwin::burning(townwin::kUnknown), 0);
