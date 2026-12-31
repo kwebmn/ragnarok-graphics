@@ -1,0 +1,25 @@
+#include "core/item_info.hpp"
+
+#include "core/bytes.hpp"
+
+namespace uagfx::iteminfo {
+
+Info of(const uint8_t raw[kSize]) {
+    using bytes::rd32;
+    Info i;
+    i.type = int(rd32(raw, 0x00));
+    i.location = rd32(raw, 0x04);
+    i.index = int(rd32(raw, 0x08));
+    i.worn = rd32(raw, 0x0C);
+    i.count = int(rd32(raw, 0x10));
+    i.price = int32_t(rd32(raw, 0x18));
+    for (size_t c = 0; c < 4; ++c) i.cards[c] = int(rd32(raw, 0x1C + c * 4));
+    i.digits = rd32(raw, 0x30);
+    i.length = rd32(raw, 0x34);
+    i.identified = raw[0x3C] != 0;
+    i.refineRaw = int(rd32(raw, 0x40));
+    i.refine = i.refineRaw > 0 && i.refineRaw <= 20 ? i.refineRaw : 0;
+    return i;
+}
+
+}  // namespace uagfx::iteminfo

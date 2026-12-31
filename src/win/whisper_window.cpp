@@ -247,9 +247,8 @@ void show(State& s, const One& o, bool top) {
     const bool focus = edit && read32(kFocus) == edit;
     if (focus != p.focus) p.focus = focus, d.dirty("focus");
     if (p.caret.renew(focus ? &typed : nullptr, GetTickCount64())) gameedit::dirty(d);
-    const auto place = [&](int w, int h, int& x, int& y) {
-        const cardplace::At at = cardplace::cascade(o.slot, w, h, s.targetW, s.targetH, s.scale);
-        x = at.x, y = at.y;
+    const auto place = [&](int w, int h) {
+        return cardplace::cascade(o.slot, w, h, s.targetW, s.targetH, s.scale);
     };
     constexpr int kWin = int(winstack::Win::Whispers);
     p.live.frame(true, place, kWin, top ? ".newer, .field, .btn, .x" : nullptr);

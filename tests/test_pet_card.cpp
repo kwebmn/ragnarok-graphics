@@ -1,21 +1,10 @@
 // 3.0.11-beta.159 (task 9 of the remaining windows: the pet, Alt+J): the game's pet window (UI window 0x58) as a card
 // (core/pet_card) - the pet's name and level, its fullness and closeness with the game's own five states each, its
 // four commands the window's own (its message 0x27: feed, perform, the accessory off, back into the egg)
-#include <algorithm>
-#include <string>
-#include <utility>
-#include <vector>
-
 #include "core/pet_card.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
-
-namespace {
-
-std::pair<float, float> mid(const panel::Box& b) { return {b.x + b.w / 2, b.y + b.h / 2}; }
-
-}  // namespace
 
 // The game's thresholds (FUN_00464410): fullness 10 / 25 / 75 / 90, closeness 100 / 250 / 750 / 900
 TEST(pet_card_states_as_the_game_has_them) {
@@ -38,16 +27,3 @@ TEST(pet_card_commands_are_the_windows) {
     i.accessory = true;
     CHECK(petcard::allowed(i, C::Unequip));
 }
-
-// A card on the right: its title and ✕, the name and the level, the two bars, the four buttons; the mouse on each
-TEST(pet_card_places_and_the_mouse) {
-    const petcard::Layout L = petcard::layout(1920, 1080, 1.0f);
-    CHECK(L.x > 960 && L.x + L.w <= 1920);
-    CHECK(L.intimacyBar.y > L.hungerBar.y && L.buttons[0].y > L.intimacyBar.y);
-    using P = petcard::Part;
-    const petcard::Hit b = petcard::hitTest(L, mid(L.buttons[3]).first, mid(L.buttons[3]).second);
-    CHECK(b.part == P::Button && b.index == 3);
-    CHECK(petcard::hitTest(L, mid(L.close).first, mid(L.close).second).part == P::Close);
-    CHECK(petcard::hitTest(L, -5, -5).part == P::None);
-}
-

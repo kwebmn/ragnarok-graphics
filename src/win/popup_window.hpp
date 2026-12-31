@@ -1,12 +1,8 @@
 #pragma once
 #include <windows.h>
 
-#include <cstdint>
-
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::popupwin {
@@ -19,11 +15,9 @@ namespace uagfx::win::popupwin {
 // world's player menu) - and the menu closes (DeleteWindow 0x12). The game's menu hidden while the card shows. On the
 // game's thread.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
-bool shown();
+bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);  // a press elsewhere closes it
 bool close();  // Esc: closed with no pick
 void beforeGameDraw();
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::popupwin

@@ -42,7 +42,7 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/whisper_window.cpp
         src/core/accounts.cpp src/core/answer_card.cpp src/core/ask_card.cpp src/core/card_names.cpp
         src/core/cart_window.cpp src/core/char_diary.cpp src/core/char_make.cpp src/core/char_select.cpp
-        src/core/chatroom_card.cpp src/core/client_patch.cpp src/core/command_card.cpp src/core/computer.cpp
+        src/core/client_patch.cpp src/core/command_card.cpp src/core/computer.cpp
         src/core/config.cpp src/core/console_box.cpp src/core/console_pins.cpp src/core/console_tiles.cpp
         src/core/death_recap.cpp src/core/emote_card.cpp src/core/equip_sets.cpp src/core/equip_window.cpp
         src/core/first_game.cpp src/core/game_colours.cpp src/core/gear_compare.cpp src/core/graphics_test.cpp
@@ -63,7 +63,7 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/core/skill_info.cpp src/core/skill_plan.cpp src/core/skill_tree.cpp src/core/skill_tree_view.cpp
         src/core/skill_window.cpp src/core/social_card.cpp src/core/start_failures.cpp src/core/start_screen.cpp
         src/core/stash_book.cpp src/core/stat_math.cpp src/core/stat_window.cpp src/core/studio_link.cpp
-        src/core/studio_state.cpp src/core/studio_status.cpp src/core/switch_card.cpp src/core/text_field.cpp
+        src/core/studio_state.cpp src/core/studio_status.cpp src/core/text_field.cpp
         src/core/talk.cpp src/core/tip_card.cpp src/core/tip_texts.cpp src/core/trade_window.cpp
         src/core/update_check.cpp
         src/core/usage.cpp src/core/vend_setup.cpp src/core/vend_shop.cpp src/core/version.cpp

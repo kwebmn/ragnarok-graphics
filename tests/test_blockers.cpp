@@ -67,7 +67,7 @@ TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
     }
     CHECK_EQ(int(order.size()), uapad::kBlockerCount);
     int windows = 0;
-    const std::vector<std::string> ways = {"\n    WINDOW(", "\n    OWN(", "Blocker::"};
+    const std::vector<std::string> ways = {"\n    WINDOW(", "\n    OWN(", "\n    CARD(", "Blocker::"};
     for (const std::string& before : ways)
         for (size_t at = table.find(before); at != std::string::npos; at = table.find(before, at + 1)) {
             const size_t a = at + before.size();

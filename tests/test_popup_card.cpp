@@ -1,7 +1,6 @@
 // 3.0.11-beta.211 (the tester: «меню взаємодії з іншим гравцем - в старому стилі»): the game's popup menu (UI window
 // 0x12: a player's, a chat room member's, a guild member's) as a card (core/popup_card) - its items as the game keeps
 // them (each twice, a half row each; a separator once), the number the game's own click gives its owner
-#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -40,24 +39,6 @@ TEST(popup_card_pick_numbers) {
     CHECK_EQ(popupcard::pickNumber(it, 3), 2);
     CHECK_EQ(popupcard::pickNumber(it, 5), 3);
     CHECK_EQ(popupcard::pickNumber(it, 9), -1);
-}
-
-// At the click, inside the screen; a row per item (a separator thin); the rows found where they are drawn
-TEST(popup_card_layout_and_rows) {
-    const std::vector<popupcard::Item> it = popupcard::items(raw(), kSep);
-    popupcard::Layout L = popupcard::layout(it, 300, 200, 1920, 1080, 1.0f, 150.0f);
-    CHECK_EQ(L.x, 300);
-    CHECK_EQ(L.y, 200);
-    CHECK_EQ(int(L.rows.size()), 6);
-    CHECK(L.rows[2].h < L.rows[0].h);
-    CHECK(L.w >= 150);
-    for (int i : {0, 1, 3, 5}) {
-        const panel::Box& r = L.rows[size_t(i)];
-        CHECK_EQ(popupcard::rowAt(L, it, r.x + r.w / 2, r.y + r.h / 2), i);
-    }
-    CHECK_EQ(popupcard::rowAt(L, it, L.rows[2].x + 5, L.rows[2].y + L.rows[2].h / 2), -1);
-    L = popupcard::layout(it, 1900, 1070, 1920, 1080, 1.0f, 150.0f);
-    CHECK(L.x + L.w <= 1920 && L.y + L.h <= 1080);
 }
 
 // 3.0.16-beta.17 (the tester: the pet's menu «без укр перекладу»): the game's pet lines in the player's language

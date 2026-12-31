@@ -66,3 +66,52 @@ width: 100px; height: 50px; background-color: #fff;"></div></body></rml>)RML",
     CHECK(!old || old->GetId() != "b");
     rmlhost::close(d);
 }
+
+// 3.0.29-beta.51 (seen live in .50): the command list stood in one column, taller than the screen, its right half empty
+// - two rows and their margins came to the list's width exactly, and at some of the interface's sizes the second did
+// not fit by a rounding. At every size two in a row, inside the window's glass
+TEST(uikit_the_command_list_two_a_row_at_every_size) {
+    std::string error, rows;
+    for (int i = 0; i < 6; ++i) rows += "<div class=\"row ctl\"><span class=\"name\">A command</span></div>";
+    Rml::ElementDocument* d = rmlhost::load("<rml><head><link type=\"text/rcss\" href=\"uaui:theme.rcss\"/></head>"
+                                            "<body class=\"lw cw\"><div class=\"grid\">" + rows + "</div></body></rml>",
+                                            [](Rml::DataModelConstructor&) {}, 100, 100, &error);
+    CHECK_EQ(error, std::string());
+    int bad = 0;
+    float first = 0;
+    for (int i = 0; i <= 500; ++i) {
+        const float scale = 0.5f + 0.005f * float(i);
+        d->SetDpScale(scale);
+        rmlhost::update();
+        const Rml::Vector2f a = at(d, "row", 0), b = at(d, "row", 1), c = at(d, "row", 2);
+        const float right = d->GetAbsoluteOffset(Rml::BoxArea::Border).x + d->GetBox().GetSize(Rml::BoxArea::Border).x;
+        const bool two = std::abs(a.y - b.y) < 0.5f && b.x > a.x + widthOf(d, "row", 0) - 0.5f && c.y > a.y + 1 &&
+                         b.x + widthOf(d, "row", 1) < right;
+        if (!two && !bad++) first = scale;
+    }
+    if (bad) std::printf("the command list: %d of 501 sizes with one a row, the first %.3f\n", bad, double(first));
+    CHECK_EQ(bad, 0);
+    rmlhost::close(d);
+}
+
+// ... and the reference's tiles, five in a row: a fifth of its width each, margin and all
+TEST(uikit_the_references_tiles_five_a_row_at_every_size) {
+    std::string error, tiles;
+    for (int i = 0; i < 10; ++i) tiles += "<div class=\"rtile\"><div class=\"rtn\">Tile</div></div>";
+    Rml::ElementDocument* d = rmlhost::load("<rml><head><link type=\"text/rcss\" href=\"uaui:theme.rcss\"/></head>"
+                                            "<body class=\"lw rfw\" style=\"width: 1000px; height: 600px;\">"
+                                            "<div id=\"in\"><div class=\"rtiles\">" + tiles +
+                                                "</div></div></body></rml>",
+                                            [](Rml::DataModelConstructor&) {}, 0, 0, &error);
+    CHECK_EQ(error, std::string());
+    int bad = 0, first = 0;
+    for (int w = 500; w <= 1500; ++w) {
+        d->GetElementById("in")->SetProperty("width", std::to_string(w) + "px");
+        rmlhost::update();
+        const Rml::Vector2f a = at(d, "rtile", 0), e = at(d, "rtile", 4), f = at(d, "rtile", 5);
+        if ((std::abs(a.y - e.y) > 0.5f || f.y < a.y + 1 || std::abs(f.x - a.x) > 0.5f) && !bad++) first = w;
+    }
+    if (bad) std::printf("the reference's tiles: %d of 1001 widths with fewer a row, the first %d\n", bad, first);
+    CHECK_EQ(bad, 0);
+    rmlhost::close(d);
+}

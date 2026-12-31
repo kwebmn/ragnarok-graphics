@@ -12,6 +12,7 @@
 #include "win/homun_card.hpp"
 #include "win/info_card.hpp"
 #include "win/item_window.hpp"
+#include "win/live_card.hpp"
 #include "win/login_card.hpp"
 #include "win/macro_card.hpp"
 #include "win/menu_window.hpp"
@@ -73,6 +74,21 @@ constexpr Row card(Win win, const char* name, Blocker blocker) {
         });
 }
 
+// 3.0.29-beta.51: a window of one live document (win/live_card)
+template <LiveCard& (*Card)()>
+constexpr Row live(Win win, const char* name, Blocker blocker) {
+    return Row{win,
+               name,
+               blocker,
+               [] { return Card().shown; },
+               [](int& x, int& y, int& w, int& h) { return Card().box(x, y, w, h); },
+               [](FrameRecord& record, gpu::Renderer& renderer) { Card().draw(record, renderer); },
+               [](HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
+                   return Card().mouse(game, m, wp, lp, result);
+               }};
+}
+#define CARD(win, ns, name) live<ns::card>(Win::win, name, Blocker::win).hides(ns::beforeGameDraw)
+
 // A window whose functions go by the names all of them have; OWN: with none of the game's behind it
 #define OWN(win, ns, name) Row{Win::win, name, Blocker::win, ns::shown, ns::box, ns::draw, ns::mouse}
 #define WINDOW(win, ns, name) \
@@ -100,7 +116,7 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .keys(shopwin::key)
         .moves([](int x, int y, bool) { shopwin::moveTo(x, y); })
         .sized("shop", Corner::Rows, 10),  // core/shop_window kListRows
-    WINDOW(Npc, npcwin, "the NPC talk").keys(npcwin::key).sized("npc"),
+    CARD(Npc, npcwin, "the NPC talk").keys(npcwin::key).sized("npc"),
     Row{Win::Reference, "«Довідник»", Blocker::Reference, referencewin::isOpen, referencewin::box, referencewin::draw,
         referencewin::mouse}
         .keys(referencewin::key)
@@ -119,8 +135,8 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
     WINDOW(Menu, menuwin, "the menu").keys(menuwin::key),
     card<Kind::Item>(Win::ItemCard, "the item card", Blocker::ItemCard).hides(infocardwin::beforeGameDraw),
     card<Kind::Skill>(Win::SkillCard, "the skill card", Blocker::SkillCard),
-    WINDOW(Ask, askcardwin, "the request").keys(askcardwin::key).closes(askcardwin::close),
-    WINDOW(Message, msgboxwin, "the message box").keys(msgboxwin::key).closes(msgboxwin::close),
+    CARD(Ask, askcardwin, "the request").keys(askcardwin::key).closes(askcardwin::close),
+    CARD(Message, msgboxwin, "the message box").keys(msgboxwin::key).closes(msgboxwin::close),
     WINDOW(Login, loginwin, "the login").keys(loginwin::key),
     WINDOW(CharSelect, charselectwin, "the character select"),
     WINDOW(CharMake, charmakewin, "the character make").keys(charmakewin::key),
@@ -129,32 +145,32 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .closes(CLOSED_BY(cartwin, Close))
         .moves(cartwin::moveTo)
         .sized("cart", Corner::Cells),
-    WINDOW(Vending, vendshopwin, "«Лавка»").closes(vendshopwin::close).sized("vending"),
-    WINDOW(Pick, pickcardwin, "the choice of things")
+    CARD(Vending, vendshopwin, "«Лавка»").closes(vendshopwin::close).sized("vending"),
+    CARD(Pick, pickcardwin, "the choice of things")
         .keys(pickcardwin::key)
         .closes(pickcardwin::close)
         .sized("pick"),
     WINDOW(PartySetup, partysetupwin, "the party's settings").closes(partysetupwin::close),
-    WINDOW(Pet, petcardwin, "the pet").closes(petcardwin::close).sized("pet"),
+    CARD(Pet, petcardwin, "the pet").closes(petcardwin::close).sized("pet"),
     WINDOW(Homun, homuncardwin, "the homunculus").closes(homuncardwin::close).sized("homun"),
     WINDOW(Merc, merccardwin, "the mercenary").closes(merccardwin::close).sized("merc"),
     WINDOW(Options, optionscardwin, "the game's options").closes(optionscardwin::close).sized("options"),
-    WINDOW(Social, socialcardwin, "the friends and the party").closes(socialcardwin::close).sized("social"),
-    WINDOW(Servers, servercardwin, "the server select"),
+    CARD(Social, socialcardwin, "the friends and the party").closes(socialcardwin::close).sized("social"),
+    CARD(Servers, servercardwin, "the server select"),
     WINDOW(Guild, guildcardwin, "the guild").keys(guildcardwin::key).closes(guildcardwin::close).sized("guild"),
-    WINDOW(MyShop, myshopwin, "one's own shop").sized("my_shop"),
-    WINDOW(WhisperSetup, whispersetupwin, "the whisper's settings")
+    CARD(MyShop, myshopwin, "one's own shop").sized("my_shop"),
+    CARD(WhisperSetup, whispersetupwin, "the whisper's settings")
         .closes(whispersetupwin::close)
         .sized("whisper_setup"),
-    WINDOW(Macros, macrocardwin, "the chat's macros").closes(macrocardwin::close).sized("macros"),
-    WINDOW(Tip, tipwin, "the tip of the day").keys(tipwin::key).closes(tipwin::close),
+    CARD(Macros, macrocardwin, "the chat's macros").closes(macrocardwin::close).sized("macros"),
+    CARD(Tip, tipwin, "the tip of the day").keys(tipwin::key).closes(tipwin::close),
     WINDOW(Emotes, emotewin, "the emotions").closes(emotewin::close),
-    WINDOW(Commands, commandwin, "the command list").closes(commandwin::close).sized("commands"),
-    WINDOW(ChatRoom, chatroomwin, "the chat room").closes(chatroomwin::close).sized("chat_room_make"),
+    CARD(Commands, commandwin, "the command list").closes(commandwin::close).sized("commands"),
+    CARD(ChatRoom, chatroomwin, "the chat room").closes(chatroomwin::close).sized("chat_room_make"),
     WINDOW(Room, roomwin, "the chat room's own").sized("chat_room"),
-    WINDOW(Popup, popupwin, "a popup menu").closes(popupwin::close),
+    CARD(Popup, popupwin, "a popup menu").clicks(popupwin::mouse).closes(popupwin::close),
     WINDOW(Whispers, whisperwin, "the whisper cards").closes(whisperwin::close).sized("whisper"),
-    WINDOW(VendSetup, vendsetupwin, "the shop's opening")
+    CARD(VendSetup, vendsetupwin, "the shop's opening")
         .keys(vendsetupwin::key)
         .closes(vendsetupwin::close)
         .sized("shop_setup"),

@@ -21,7 +21,7 @@ struct RowV {
 struct Model {
     std::vector<RowV> rows;
     std::vector<Rml::String> tabs, menu;
-    Rml::String header, count, exp, settings, empty, addName, nameHint, add, hint, ground = "#10141cf0";
+    Rml::String header, count, exp, settings, empty, addName, nameHint, add, hint;
     Rml::String inviteName, invite;  // 3.0.24-beta.32: «Група»'s invite by name (the server's 0x02c4)
     bool inviteOn = false;
     // 3.0.24-beta.51 (the audit 28.11, C6): no party - its name's field and «Створити групу»
@@ -31,7 +31,7 @@ struct Model {
 };
 const char* rml();
 // The model's names bound (the events are the window's: so_tab, so_choose, so_down, so_whisper, so_quick, so_item,
-// so_settings, so_add, so_close; 3.0.24-beta.32 so_invite)
+// so_settings, so_add, so_close; 3.0.24-beta.32 so_invite; «ground» its card's: win/live_card)
 void bind(Rml::DataModelConstructor& c, Model& m);
 
 }  // namespace uagfx::uikit::social

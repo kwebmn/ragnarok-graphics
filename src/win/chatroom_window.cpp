@@ -1,52 +1,33 @@
 #include "win/chatroom_window.hpp"
 
-#include <windowsx.h>
-
-#include <algorithm>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "core/card_place.hpp"
-#include "core/window_stack.hpp"
-#include "core/chatroom_card.hpp"
 #include "core/settings/strings.hpp"
-#include "core/ui_style.hpp"
-#include "pad/win/game_window.hpp"
-#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
+#include "win/live_card.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
-#include "win/ui_live.hpp"
-#include "win/ui_sheet.hpp"
-#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::chatroomwin {
 namespace {
 
-namespace rc = uagfx::chatroomcard;
-using uapad::gamewindow::Blocker;
+using settings::Text;
 
-// uaRO.exe's: the making window (where the manager keeps it, its class's vtable, its SendMsg; its place, its edits,
-// radios, the chosen radio, the combo the message 0x27 picks for, the chosen places, the places' list); an edit's
-// words and length (thiscall), the manager's control with the keys and its SetFocus
-constexpr uint32_t kWindowMgr = 0x727ED8, kMakeAt = kWindowMgr + 0xFC, kMakeClass = 0x699968, kMakeSend = 0x482220;
-// 3.0.11-beta.208: the room's settings (UI window 0x1E, its owner's): the making window's kind with its own SendMsg
-// (its OK changes the room: the mode's message 0x31)
-constexpr uint32_t kSetupAt = kWindowMgr + 0x100, kSetupClass = 0x699A00, kSetupSend = 0x482A20;
-constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kTitleEdit = 0x70, kPasswordEdit = 0x74, kRadios = 0x78;
-constexpr uint32_t kRadioChosen = 0x8C, kComboFor = 0x90, kPlaces = 0x94, kPlacesList = 0xC0;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr int kButtonMsg = 6, kOk = 0x76, kCancel = 0x77, kRadioMsg = 0x95, kPickMsg = 0x27, kAway = -4000;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+// uaRO.exe's: the making window (its edits, radios, the chosen radio, the combo the message 0x27 picks for, the chosen
+// places, the places' list). 3.0.11-beta.208: the room's settings (UI window 0x1E, its owner's) - the same kind with
+// its own SendMsg (its OK changes the room: the mode's message 0x31)
+constexpr gamewnd::Known kMaking{gamewnd::kManager + 0xFC, 0x699968, 0x482220};
+constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x100, 0x699A00, 0x482A20};
+constexpr const char* kRoomWindow = "chat rooms: the game's room window";
+constexpr uint32_t kTitleEdit = 0x70, kPasswordEdit = 0x74, kRadios = 0x78, kRadioChosen = 0x8C, kComboFor = 0x90;
+constexpr uint32_t kPlaces = 0x94, kPlacesList = 0xC0;
+constexpr int kOk = 0x76, kCancel = 0x77, kRadioMsg = 0x95, kPickMsg = 0x27;
 
 // 3.0.18-beta.87 (live windows, group 2): a chat room's setup a live window - its fields the game's, its chips
 // and ticks RmlUi's clicks
@@ -74,31 +55,20 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
 
-struct State {
-    uilive::Window live;  // 3.0.18-beta.81
-    std::vector<int> limitViews;
+// What the markup's cr_pick() names
+enum class Part { Title = 1, Limit, Open, Closed, Password, Create, Cancel, Close };
+
+struct State : LiveCard {
+    State() : LiveCard(winstack::Win::ChatRoom) {}
+    gamewnd::Away game;
+    std::vector<int> limits;  // the game's place counts
     Rml::String heading, titleLabel, title, limitLabel, openWord, closedWord, passwordLabel, stars, create, cancel;
-    Rml::String ground = "#10141cf0";
-    int limit = 0, focusNo = 0;
-    bool closedOn = false;
-    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
-    gamefield::Caret caret;
-    uisheet::Sheet sheet;  // 3.0.18-beta.32: the window drawn by uaUI
-    int sheetGen = 0;
-    WindowShadow shadow;
-    bool on = false, shown = false, moved = false, setup = false;
-    unsigned codePage = 0;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0, oldX = 0;
-    cardplace::Top top;  // 3.0.27-beta.82: the live window's top, kept while it is open
-    rc::Card card;
-    rc::Show show;
-    rc::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
+    int limit = 0;        // the chosen count
+    int focus = 0;        // the field with the keys: 1 the title, 2 the password
+    bool closed = false;  // with a password
+    gamefield::Caret caret;  // 3.0.27-beta.84 (F202): of the field that has the keys, as the game has it
+    cardplace::Top top;      // 3.0.27-beta.82: the window's top, kept while it is open
+    bool setup = false;      // the room's settings, not a new one's
     int told = 0;
 };
 
@@ -108,184 +78,72 @@ State& state() {
 }
 
 // The making window, or the room's settings (`setup` set) - the one up
-uint32_t gameMaking(bool* setup = nullptr) {
-    const uint32_t w = read32(kMakeAt);
-    if (setup) *setup = false;
-    if (w && read32(w) == kMakeClass && read32(kMakeClass + kSendMsgSlot) == kMakeSend) return w;
-    const uint32_t v = read32(kSetupAt);
-    if (!v || read32(v) != kSetupClass || read32(kSetupClass + kSendMsgSlot) != kSetupSend) return 0;
-    if (setup) *setup = true;
-    return v;
-}
-
-uint32_t sendOf(uint32_t window) { return read32(read32(window) + kSendMsgSlot); }
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved) LOG_INFO("chat rooms: the game's making window off the screen for the new card (its fields keep "
-                               "the keys)");
-        s.moved = true;
-    } else if (!on && s.moved) {
-        write32(window + kRect, uint32_t(s.oldX));
-        s.moved = false;
-    }
-}
-
-void readCard(State& s, uint32_t window) {
-    rc::Card& c = s.card;
-    const uint32_t title = read32(window + kTitleEdit), password = read32(window + kPasswordEdit);
-    const uint32_t focus = read32(kFocus);
-    const gamefield::Field name = gameedit::read(title, s.codePage), secret = gameedit::hidden(password);
-    c.title = name.text;
-    c.passwordLength = secret.text.size();
-    c.focus = focus && focus == title ? rc::Field::Title : focus && focus == password ? rc::Field::Password
-                                                                                      : rc::Field::None;
-    s.typed = c.focus == rc::Field::Password ? secret : name;
-    c.limits.clear();
-    const uint32_t from = read32(window + kPlacesList), past = read32(window + kPlacesList + 4);
-    if (from && past > from && (past - from) / 4 <= 16)
-        for (uint32_t at = from; at < past; at += 4) c.limits.push_back(int(read32(at)));
-    c.limit = int(read32(window + kPlaces));
-    c.closed = read32(window + kRadioChosen) == 1;
-}
-
-rc::Texts texts(const State& s) {
-    rc::Texts t;
-    t.heading = say(s.setup ? settings::Text::RoomSetupTitle : settings::Text::RoomNewTitle);
-    t.titleLabel = say(settings::Text::RoomName);
-    t.limitLabel = say(settings::Text::RoomPlaces);
-    t.open = say(settings::Text::RoomOpen);
-    t.closed = say(settings::Text::RoomLocked);
-    t.passwordLabel = say(settings::Text::RoomPassword);
-    t.create = say(s.setup ? settings::Text::RoomSave : settings::Text::RoomCreate);
-    t.cancel = say(settings::Text::RoomCancel);
-    return t;
-}
-
-void render(State& s) {
-    ++s.sheetGen;
-}
-
-void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::ChatRoom, game, &r, false);
-}
-
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::ChatRoom, nullptr, nullptr, false);
-    s.shown = false;
+uint32_t gameRoom(bool* setup = nullptr) {
+    const uint32_t making = kMaking.now(), window = making ? making : kSetup.now();
+    if (setup) *setup = window && !making;
+    return window;
 }
 
 void send(State& s, uint32_t sender, int msg, int a, const char* what) {
-    const uint32_t w = gameMaking();
+    const uint32_t w = gameRoom();
     if (!w) return;
     if (s.told++ < 30) LOG_INFO("chat rooms: %s%s", s.setup ? "the room's settings - " : "", what);
-    reinterpret_cast<SendMsgFn>(uintptr_t(sendOf(w)))(w, sender, msg, a, 0, 0);
-    s.key.clear();
+    gamewnd::tell(w, msg, a, 0, 0, sender);
 }
 
-void focusEdit(State& s, uint32_t field) {
-    const uint32_t w = gameMaking();
-    const uint32_t edit = w ? read32(w + field) : 0;
-    if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
-    s.key.clear();
-}
-
-void pick(State& s, const rc::Hit& h) {
-    const uint32_t w = gameMaking();
+void pick(State& s, Part part, int index) {
+    const uint32_t w = gameRoom();
     if (!w) return;
-    switch (h.part) {
-        case rc::Part::Title: focusEdit(s, kTitleEdit); break;
-        case rc::Part::Password:
-            if (s.card.closed) focusEdit(s, kPasswordEdit);
+    switch (part) {
+        case Part::Title: gamewnd::focus(read32(w + kTitleEdit)); break;
+        case Part::Password:
+            if (s.closed) gamewnd::focus(read32(w + kPasswordEdit));
             break;
-        case rc::Part::Limit:
+        case Part::Limit:
             write32(w + kComboFor, 0);  // the places' combo, as its own pick
-            send(s, 0, kPickMsg, h.index, "the places picked");
+            send(s, 0, kPickMsg, index, "the places picked");
             break;
-        case rc::Part::Open:
-        case rc::Part::Closed: {
-            const bool closed = h.part == rc::Part::Closed;
-            send(s, read32(w + kRadios + (closed ? 4 : 0)), kButtonMsg, kRadioMsg,
-                 closed ? "with a password" : "open");
-            if (closed) focusEdit(s, kPasswordEdit);
+        case Part::Open: send(s, read32(w + kRadios), gamewnd::kButton, kRadioMsg, "open"); break;
+        case Part::Closed:
+            send(s, read32(w + kRadios + 4), gamewnd::kButton, kRadioMsg, "with a password");
+            gamewnd::focus(read32(w + kPasswordEdit));
             break;
-        }
-        case rc::Part::Create: send(s, 0, kButtonMsg, kOk, "«Створити» - the window's OK (the game checks and sends)");
+        case Part::Create:
+            send(s, 0, gamewnd::kButton, kOk, "«Створити» - the window's OK (the game checks and sends)");
             break;
-        case rc::Part::Cancel:
-        case rc::Part::Close: send(s, 0, kButtonMsg, kCancel, "cancelled (the window's 0x77)"); break;
-        case rc::Part::None: break;
+        case Part::Cancel:
+        case Part::Close: send(s, 0, gamewnd::kButton, kCancel, "cancelled (the window's 0x77)"); break;
     }
+}
+
+// The game's window as it is now, in the markup's words
+void fill(State& s, uint32_t window, unsigned codePage) {
+    const uint32_t title = read32(window + kTitleEdit), password = read32(window + kPasswordEdit);
+    const uint32_t keys = gamewnd::focused();
+    const gamefield::Field name = gameedit::read(title, codePage), secret = gameedit::hidden(password);
+    const int focus = keys && keys == title ? 1 : keys && keys == password ? 2 : 0;
+    std::vector<int> limits;
+    const uint32_t from = read32(window + kPlacesList), past = read32(window + kPlacesList + 4);
+    if (from && past > from && (past - from) / 4 <= 16)
+        for (uint32_t at = from; at < past; at += 4) limits.push_back(int(read32(at)));
+    uikit::Values(s.live.doc)(s.limits, std::move(limits))(s.limit, int(read32(window + kPlaces)))(
+        s.closed, read32(window + kRadioChosen) == 1)(s.focus, focus)(s.title, name.text)(s.stars, secret.text)(
+        s.heading, say(s.setup ? Text::RoomSetupTitle : Text::RoomNewTitle))(s.titleLabel, say(Text::RoomName))(
+        s.limitLabel, say(Text::RoomPlaces))(s.openWord, say(Text::RoomOpen))(s.closedWord, say(Text::RoomLocked))(
+        s.passwordLabel, say(Text::RoomPassword))(s.create, say(s.setup ? Text::RoomSave : Text::RoomCreate))(
+        s.cancel, say(Text::RoomCancel));
+    const gamefield::Field& typed = focus == 2 ? secret : name;
+    if (s.caret.renew(focus ? &typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    s.codePage = codePage;
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("chat rooms: [interface] chat_rooms = %d", on ? 1 : 0);
-    }
-    const bool world = inGameWorld();
-    bool setup = false;
-    const uint32_t window = world ? gameMaking(&setup) : 0;
-    if (world) hold(s, window, on);
-    if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-        hide(s);
-        return;
-    }
-    if (!s.shown || setup != s.setup)
-        LOG_INFO("chat rooms: the game's %s - the new card shows it",
-                 setup ? "room settings (UI window 0x1E)" : "making window (Alt+C)");
-    s.setup = setup;
-    s.k = float(k);
-    s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    readCard(s, window);
-    s.layout = rc::layout(s.card.limits.size(), targetWidth, targetHeight, s.scale);
-    s.show = rc::Show{};
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::ChatRoom, cx, cy))
-        s.show.hover = rc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                   float(cy) * float(k) - float(s.layout.y));
-    const rc::Card& c = s.card;
-    const std::string key = std::string(s.setup ? "S" : "M") + c.title + ';' + std::to_string(c.passwordLength) +
-                            ';' + std::to_string(int(c.focus)) +
-                            ';' + std::to_string(c.limit) + (c.closed ? "c" : "o") + ';' +
-                            std::to_string(int(s.show.hover.part)) + ',' + std::to_string(s.show.hover.index) + ';' +
-                            std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                            std::to_string(uistyle::generation());
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.32
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
-
-// 3.0.18-beta.81: the live window's model and place
-static void liveFrame(State& s) {
-    s.live.make("chat room setup", kLive, [&](Rml::DataModelConstructor& m) {
+    s.turn(on, "chat rooms: [interface] chat_rooms");
+    s.make("chat room setup", kLive, [&s](Rml::DataModelConstructor& m) {
         m.RegisterArray<std::vector<int>>();
-        m.Bind("limits", &s.limitViews);
+        m.Bind("limits", &s.limits);
         m.Bind("heading", &s.heading);
         m.Bind("title_label", &s.titleLabel);
         m.Bind("title", &s.title);
@@ -297,90 +155,42 @@ static void liveFrame(State& s) {
         m.Bind("create", &s.create);
         m.Bind("cancel", &s.cancel);
         m.Bind("limit", &s.limit);
-        m.Bind("focus", &s.focusNo);
-        m.Bind("closed", &s.closedOn);
+        m.Bind("focus", &s.focus);
+        m.Bind("closed", &s.closed);
         gameedit::bind(m, s.caret);
-        m.Bind("ground", &s.ground);
-        m.BindEventCallback("cr_pick", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            if (a.size() < 2) return;
-            rc::Hit h;
-            h.part = rc::Part(std::clamp(a[0].Get<int>(), 0, int(rc::Part::Close)));
-            h.index = a[1].Get<int>();
-            pick(state(), h);
-        });
+        uikit::on(m, "cr_pick", [&s](int part, int index) { pick(s, Part(part), index); });
     });
-    if (!s.live.made()) return;
-    const rc::Texts t = texts(s);
-    const rc::Card& c = s.card;
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Chat);
-    const int focus = c.focus == rc::Field::Title ? 1 : c.focus == rc::Field::Password ? 2 : 0;
-    const Rml::String stars(c.passwordLength, '*');
-    if (c.limits != s.limitViews || t.heading != s.heading || t.titleLabel != s.titleLabel || c.title != s.title ||
-        t.limitLabel != s.limitLabel || t.open != s.openWord || t.closed != s.closedWord ||
-        t.passwordLabel != s.passwordLabel || stars != s.stars || t.create != s.create || t.cancel != s.cancel ||
-        c.limit != s.limit || focus != s.focusNo || c.closed != s.closedOn ||
-        ground != s.ground) {
-        s.limitViews = c.limits, s.heading = t.heading, s.titleLabel = t.titleLabel, s.title = c.title;
-        s.limitLabel = t.limitLabel, s.openWord = t.open, s.closedWord = t.closed, s.passwordLabel = t.passwordLabel;
-        s.stars = stars, s.create = t.create, s.cancel = t.cancel, s.limit = c.limit, s.focusNo = focus;
-        s.closedOn = c.closed, s.ground = ground;
-        s.live.doc.dirtyAll();
+    const bool world = inGameWorld();
+    bool setup = false;
+    const uint32_t window = world ? gameRoom(&setup) : 0;
+    if (world) s.game.hold(window, on, kRoomWindow);
+    const bool another = std::exchange(s.setup, setup) != setup;
+    if (!s.open(on && window, game, k, targetWidth, targetHeight)) {
+        s.top.shut();
+        return;
     }
-    if (s.caret.renew(focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
-    if (!s.shown) s.top.shut();
-    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
+    if (s.fresh || another)
+        LOG_INFO("chat rooms: the game's %s - the new card shows it",
+                 setup ? "room settings (UI window 0x1E)" : "making window (Alt+C)");
+    fill(s, window, codePage);
+    s.put([&s](int w, int h) {
         const int opened = cardplace::box(w, h, s.targetW, s.targetH).y;
-        const cardplace::At at = cardplace::across(w, h, s.targetW, s.targetH, s.top.of(opened));
-        x = at.x, y = at.y;
-    };
-    s.live.frame(s.shown, place, int(winstack::Win::ChatRoom), ".field, .chip, .tick, .btn, .x");
+        return cardplace::across(w, h, s.targetW, s.targetH, s.top.of(opened));
+    }, ".field, .chip, .tick, .btn, .x");
 }
-
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
-    State& s = state();
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.live.shown) return;  // 3.0.18-beta.81
-    s.live.draw(s.shadow, record, renderer, s.scale, s.k);
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (s.live.shown) {  // 3.0.18-beta.81: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
-}
-
-bool shown() { return state().shown; }
 
 bool close() {
     State& s = state();
-    if (!s.shown || !gameMaking()) return false;
-    send(s, 0, kButtonMsg, kCancel, "Esc - cancelled (the window's 0x77)");
+    if (!s.shown || !gameRoom()) return false;
+    send(s, 0, gamewnd::kButton, kCancel, "Esc - cancelled (the window's 0x77)");
     return true;
 }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameMaking(), true);
+    if (s.on && inGameWorld()) s.game.hold(gameRoom(), true, kRoomWindow);
 }
 
-bool box(int& x, int& y, int& w, int& h) {
-    const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
+LiveCard& card() { return state(); }
 
 }  // namespace uagfx::win::chatroomwin

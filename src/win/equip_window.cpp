@@ -116,7 +116,6 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    WindowEdge edge;  // 3.0.11-beta.108: the top of two or more windows (win/window_stack)
     // 3.0.11-beta.110 (the concept «Концепция окон и инвентаря», stage 2): the game's drag of
     // a worn thing begun at the press never saw its button come up (the press and the release are the window's) - a
     // drag of its own now, its icon under the cursor, the game's drag begun and let go only when the button comes up

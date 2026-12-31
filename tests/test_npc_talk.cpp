@@ -8,27 +8,9 @@
 
 #include "core/chat_panel.hpp"
 #include "core/npc_talk.hpp"
-#include "core/pad_glyphs.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
-
-namespace {
-
-float measure(const std::string& t, float px, bool bold) { return float(t.size()) * px * (bold ? 0.6f : 0.55f); }
-
-npctalk::Texts texts() {
-    npctalk::Texts t;
-    t.next = "Далі";
-    t.close = "Закрити";
-    t.keys = "1–8 вибір · Enter далі · Esc закрити";
-    t.server = "Текст — як у сервера";
-    t.choose = "вибір";
-    t.ok = "OK";
-    return t;
-}
-
-}  // namespace
 
 TEST(npc_talk_colours_and_their_dark_ones_lit) {
     const std::vector<npctalk::Run> runs = npctalk::colours("Hello ^FF0000red^000000 and ^0000FFblue", 0xEEF2F8);
@@ -113,45 +95,9 @@ TEST(npc_talk_pad_wait_and_memory) {
     CHECK(npctalk::readChoices("x\tbroken\n\tno index\n5").empty());
 }
 
-// 3.0.12-beta.2 (a player's wish: «зробити трохи менші ... вікна чатів з НПЦ»): as wide as its words - a few short
-// lines a narrow window, a long line up to the old width, the options' columns room for their words
-TEST(npc_talk_window_as_wide_as_its_words) {
-    npctalk::Talk t;
-    t.name = "Employee";
-    t.lines = {"Welcome", "How can I help you?"};
-    t.button = npctalk::Button::Next;
-    npctalk::Show sh;
-    npctalk::Layout L = npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure);
-    CHECK(L.w >= 460 && L.w <= 462);
-    CHECK(std::abs(L.x + L.w / 2 - 960) <= 1);
-    t.lines = {std::string(200, 'w')};
-    L = npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure);
-    CHECK(L.w == 860);
-    t.lines = {"Hi"};
-    t.options = {std::string(40, 'o'), "Cancel"};
-    t.button = npctalk::Button::None;
-    L = npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure);
-    CHECK(L.w > 460 && L.w < 860 && L.options[0].w >= measure(t.options[0], 14, false));
-}
-
-// 3.0.12-beta.3 (a player's screenshot: «  Слава Україні» indented): a line's leading spaces dropped
-TEST(npc_talk_drops_a_lines_leading_spaces) {
-    npctalk::Talk t;
-    t.lines = {"   Glory", "^FF0000  Red^000000 words"};
-    t.button = npctalk::Button::Next;
-    npctalk::Show sh;
-    const npctalk::Layout L = npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure);
-    CHECK(!L.lines.empty() && L.lines[0].text == "Glory");
-    bool red = false;
-    for (const npctalk::Placed& p : L.lines)
-        if (p.text == "Red") red = p.box.x == L.lines[0].box.x;  // its colour made readable, its place the edge
-    CHECK(red);
-}
-
 // 3.0.18-beta.179 (R-P7RFV2, the tester: «резетер з опечатками» - «^FF3355Reset Skills», «Reset Both^000000»): the
 // menu's options by their ^RRGGBB colours as the game's list draws them (FUN_0044ae50: one colour for all its rows,
-// black at the first) - a colour begun in one option goes on in the next ones until another; the options' width
-// without the codes
+// black at the first) - a colour begun in one option goes on in the next ones until another
 TEST(npc_talk_options_coloured_as_the_games_list) {
     const std::vector<std::string> menu = {"^FF3355Reset Skills", "Reset Stats", "Reset Both^000000", "Quit"};
     const std::vector<std::vector<npctalk::Run>> runs = npctalk::optionRuns(menu, 0xEEF2F8);
@@ -162,13 +108,6 @@ TEST(npc_talk_options_coloured_as_the_games_list) {
     CHECK(runs[3].size() == 1 && runs[3][0].text == "Quit" && runs[3][0].rgb == 0xEEF2F8u);
     CHECK(npctalk::optionRuns({"Plain"}, 0xEEF2F8)[0][0].rgb == 0xEEF2F8u);
     CHECK(npctalk::optionRuns({"^00FF00"}, 0xEEF2F8)[0].size() == 1);  // a colour alone: one empty run
-    npctalk::Talk t;
-    t.lines = {"Hi"};
-    t.options = {"^FF3355" + std::string(40, 'o') + "^000000", "Cancel"};
-    npctalk::Show sh;
-    const float coded = npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure).w;
-    t.options = {std::string(40, 'o'), "Cancel"};
-    CHECK(coded == npctalk::layout(960, 900, 1.0f, t, sh, texts(), measure).w);
 }
 
 // 3.0.24-beta.51 (the audit 28.11, N2: «-Save», «-Use Storage»): the menu's options without the server's leading dash

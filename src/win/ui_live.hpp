@@ -3,6 +3,7 @@
 
 #include <functional>
 
+#include "core/card_place.hpp"
 #include "win/card_drag.hpp"
 #include "win/uaui.hpp"
 // after win/uaui.hpp: it clears windowsx.h's macros of RmlUi's names before RmlUi's headers
@@ -28,7 +29,7 @@ public:
     // 3.0.27-beta.81 (F195: «Please wait» one frame too high at every change of map): a window whose place hangs on its
     // own size - `place` is asked while it is shown, after it is laid out with this frame's words, for the top left of
     // a window w x h
-    using Placing = std::function<void(int w, int h, int& x, int& y)>;
+    using Placing = std::function<cardplace::At(int w, int h)>;
     void frame(bool on, const Placing& place, int kind, const char* targets);
     // 3.0.27-beta.86 (F209, F212): after frame() - a window whose own pad handler walks its rows: the one it stands on
     // (`chosen` of the shown `rows`, -1 none) brought into its list's sight, `list` telling one list from another

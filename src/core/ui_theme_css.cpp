@@ -656,7 +656,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .ew .cell span { display: block; font-size: 10.5dp; color: #9aa3b5; white-space: nowrap; overflow: hidden; }
 .cw { width: 520dp; }
 .cw .grid { display: flex; flex-wrap: wrap; }
-.cw .row { position: relative; width: 236dp; height: 24dp; line-height: 14dp; margin: 0 4dp 2dp 0;
+/* 3.0.29-beta.51: two in a row come to less than the width - to all of it, a rounding put the second under the first */
+.cw .row { position: relative; width: 232dp; height: 24dp; line-height: 14dp; margin: 0 4dp 2dp 0;
            white-space: nowrap; overflow: hidden; }
 .cw .key { color: #e6cb8a; font-weight: bold; font-size: 12dp; margin-right: 8dp; }
 .cw .name { font-size: 12.5dp; }
@@ -2351,7 +2352,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rtag.gold { background-color: #c0392b33; color: #ffb3a8; }
 .rfw .rdot { display: block; flex: none; width: 9dp; height: 9dp; margin-right: 7dp; border-radius: 5dp; }
 .rfw .rtiles { display: flex; flex-direction: row; flex-wrap: wrap; margin: 4dp 0 14dp 0; }
-.rfw .rtile { display: block; width: 19%; margin: 0 1% 10dp 0; padding: 12dp; border-radius: 12dp;
+.rfw .rtile { display: block; width: 19%; margin: 0 0.9% 10dp 0; padding: 12dp; border-radius: 12dp;
     border: 1dp #ffffff17; background-color: #ffffff05; box-sizing: border-box; }
 .rfw .rtile:hover { background-color: #ffffff12; border-color: #ffffff29; }
 .rfw .rtile .ri { width: 22dp; height: 22dp; }

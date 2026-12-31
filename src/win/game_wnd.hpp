@@ -1,0 +1,51 @@
+#pragma once
+#include <cstdint>
+
+// 3.0.29-beta.51 (the audit 31.12, task 16): the game's own windows - found where its window manager keeps them, told
+// as their own buttons tell them, kept out of sight while ours stand for them. Each of ours had all of it of its own
+// before: 36 ways to find one, 68 calls of a SendMsg, 27 holds. On the game's thread alone.
+namespace uagfx::win::gamewnd {
+
+constexpr uint32_t kManager = 0x727ED8;          // g_windowMgr
+constexpr uint32_t kRect = 0x14, kShown = 0x38;  // a window's x and y; its shown flag
+constexpr int kButton = 6;                       // what its button tells it, the button's id after it
+
+// A window by where the manager keeps it, its class's table and that one's SendMsg (0: any)
+struct Known {
+    uint32_t at = 0, cls = 0, send = 0;
+    uint32_t now() const;  // 0: none, or another build's
+};
+
+// A message to it by its own SendMsg, `sender` the control it comes from; what it answers, 0 without a window
+int tell(uint32_t window, int msg, int a = 0, int b = 0, int c = 0, uint32_t sender = 0);
+inline int press(uint32_t window, int id, int b = 0) { return tell(window, kButton, id, b); }
+
+// The manager's own: a window by its id - the one there is (0 none), made (or brought up), deleted; the field the keys
+// go to, and another given them
+uint32_t find(int id);
+uint32_t make(int id);
+bool remove(int id);
+uint32_t focused();
+void focus(uint32_t edit);
+
+// Its shown flag held at 0 while `ours` is up: the game neither draws it nor gives it the mouse; given back when ours
+// goes off. `what`: the log's words, «pet: the game's pet window» (null: not told)
+class Hidden {
+public:
+    void hold(uint32_t window, bool ours, const char* what);
+
+private:
+    uint32_t window_ = 0;
+};
+
+// Kept off the screen instead: its fields go on with the game's keys (a hidden window's do not)
+class Away {
+public:
+    void hold(uint32_t window, bool ours, const char* what);
+
+private:
+    bool away_ = false;
+    int32_t x_ = 0;
+};
+
+}  // namespace uagfx::win::gamewnd

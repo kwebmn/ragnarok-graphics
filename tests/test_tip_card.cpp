@@ -1,7 +1,6 @@
 // 3.0.11-beta.204 (the tester's third list: «Tip of the Day» still in the game's old look): the game's tip window as a
 // card in style A (core/tip_card) - the tip's words, its number of all, «Назад», «Далі», «Закрити» and the game's own
 // «show at the start» box
-#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -9,34 +8,6 @@
 #include "test.hpp"
 
 using namespace uagfx;
-
-namespace {
-
-tipcard::Texts texts() {
-    tipcard::Texts t;
-    t.title = "Порада дня";
-    t.back = "Назад";
-    t.next = "Далі";
-    t.close = "Закрити";
-    t.startup = "Показувати під час входу в гру";
-    t.closeKey = "Esc";
-    return t;
-}
-
-tipcard::Card card(int rows) {
-    tipcard::Card c;
-    c.paragraphs = {"/savechat : сохраняет чат в текстовом файле."};
-    c.number = 3;
-    c.count = 42;
-    c.rows = rows;
-    return c;
-}
-
-bool has(const std::vector<tipcard::Words>& w, const std::string& text) {
-    return std::any_of(w.begin(), w.end(), [&](const tipcard::Words& x) { return x.text == text; });
-}
-
-}  // namespace
 
 // tipOfTheday.txt's lines between its '#' lines: the first one's «* » off, every line's spaces at its ends, empty ones
 // out; a «- » note kept as the file has it
@@ -63,49 +34,4 @@ TEST(tip_card_counter) {
     CHECK(tipcard::counter(3, 42) == "3 / 42");
     CHECK(tipcard::counter(0, 0).empty());
     CHECK(tipcard::counter(5, 0).empty());
-}
-
-// At the screen's middle across; the words' room grows with their rows (three at least, twelve at most); the start
-// box over the buttons' row; each part found where it is drawn
-TEST(tip_card_layout_and_parts) {
-    const tipcard::Layout a = tipcard::layout(card(2), 1920, 1080, 1.0f, texts());
-    const tipcard::Layout b = tipcard::layout(card(6), 1920, 1080, 1.0f, texts());
-    const tipcard::Layout c = tipcard::layout(card(40), 1920, 1080, 1.0f, texts());
-    CHECK(a.w > 300 && a.w < 600);
-    CHECK_EQ(a.x, 1920 / 2 - a.w / 2);
-    CHECK(b.text.h > a.text.h);
-    CHECK(c.text.h <= 12 * 19.0f + 0.5f);
-    CHECK(a.text.h >= 3 * 19.0f - 0.5f);
-    CHECK(a.tick.y + a.tick.h <= a.back.y);
-    CHECK(a.back.y == a.next.y && a.next.y == a.close.y);
-    CHECK(a.back.x < a.next.x && a.next.x < a.close.x);
-    CHECK(a.close.x + a.close.w <= float(a.w));
-    using P = tipcard::Part;
-    const auto mid = [](const panel::Box& x) { return std::pair<float, float>{x.x + x.w / 2, x.y + x.h / 2}; };
-    CHECK(tipcard::partAt(a, mid(a.back).first, mid(a.back).second) == P::Back);
-    CHECK(tipcard::partAt(a, mid(a.next).first, mid(a.next).second) == P::Next);
-    CHECK(tipcard::partAt(a, mid(a.close).first, mid(a.close).second) == P::Close);
-    CHECK(tipcard::partAt(a, mid(a.tick).first, mid(a.tick).second) == P::Startup);
-    CHECK(tipcard::partAt(a, mid(a.tickLabel).first, mid(a.tickLabel).second) == P::Startup);
-    CHECK(tipcard::partAt(a, mid(a.text).first, mid(a.text).second) == P::None);
-    const tipcard::Layout big = tipcard::layout(card(2), 3840, 2160, 2.0f, texts());
-    CHECK(big.w >= 2 * a.w - 2);
-    CHECK(big.y + big.h <= 2160);
-}
-
-// The words' room across (their rows measured against it by the window part)
-TEST(tip_card_text_width) {
-    CHECK(tipcard::textWidth(1.0f) > 300);
-    CHECK(tipcard::textWidth(2.0f) > 2 * tipcard::textWidth(1.0f) - 1);
-}
-
-// The tip's rows at a width: broken at spaces (a word longer than the width stays whole), its own line breaks kept
-TEST(tip_card_rows_at_a_width) {
-    const auto measure = [](const std::string& w) { return float(w.size()); };
-    CHECK_EQ(tipcard::rows("aaa bbb ccc", 8, measure), 2);
-    CHECK_EQ(tipcard::rows("aaa bbb ccc", 100, measure), 1);
-    CHECK_EQ(tipcard::rows("aaa\nbbb", 100, measure), 2);
-    CHECK_EQ(tipcard::rows("", 10, measure), 1);
-    CHECK_EQ(tipcard::rows("aaaaaaaaaaaa", 5, measure), 1);
-    CHECK_EQ(tipcard::rows("aa bb\ncc dd ee", 6, measure), 3);
 }

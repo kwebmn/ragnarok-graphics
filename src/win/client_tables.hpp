@@ -2,10 +2,9 @@
 #include <cstdint>
 #include <map>
 #include <string>
-
-#include "core/card_names.hpp"
 #include <vector>
 
+#include "core/card_names.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::win::clienttables {
@@ -24,6 +23,7 @@ std::string itemWords(int id, bool identified, unsigned codePage);
 // 3.0.11-beta.42: an item's or a skill's icon by its file (data\texture\유저인터페이스\item\<file>.bmp, its magenta
 // keyed out) at `side` square, its corners rounded `radius`, premultiplied; read once a file (none: null, logged)
 const panel::Picture* icon(const std::string& file, int side, float radius);
+const panel::Picture* itemIcon(int id, int side, float radius);  // an item's, by its number
 // 3.0.25-beta.28 (R-WVP27C «дуже довго почалось прогружати склад»): once a frame on the game's thread - the icons put
 // off by the read budget read ahead within it (core/icon_queue), not only when their window asks again (the item
 // windows read their lists every 200-500 ms: the icons came 1-2 at each such read, 100 in 5 s)

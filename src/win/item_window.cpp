@@ -110,7 +110,6 @@ struct State {
     itempick::Pace putPace;  // 3.0.22-beta.7: the batch's pace - the last one's «how many» answered too
     bool searchAll = false;  // 3.0.18-beta.72: Ctrl+A in the search
     WindowShadow shadow;  // 3.0.11-beta.49
-    WindowEdge edge;  // 3.0.11-beta.108: the top of two or more windows (win/window_stack)
     HoverTip tip;         // 3.0.11-beta.51: the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false, skipChar = false;
     bool gearBonuses = false;  // 3.0.27-beta.13 (RO Classic+ idea 18): [interface] gear_bonuses

@@ -1,12 +1,11 @@
 #pragma once
 #include <windows.h>
 
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
 #include "pad/core/logic/controller.hpp"
 
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::npcwin {
@@ -21,8 +20,6 @@ namespace uagfx::win::npcwin {
 void packet(const packets::Event& e);
 // 3.0.11-beta.255: `remember` - [interface] npc_remember, the option chosen last time at the same menu chosen again
 void frame(HWND game, bool on, bool remember, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);
 void beforeGameDraw();
 bool shown();
@@ -36,14 +33,11 @@ unsigned long long talkSeenAt();
 // or menu; true when taken here (done or held), false: the pad's own way (client_npc)
 bool padCommand(uapad::DialogCommand c);
 
-// 3.0.11-beta.109 (the concept «Концепция окон и инвентаря», question 4): where it is on the target (win/window_stack:
-// a window opening where another stands goes beside it); false not shown
-bool box(int& x, int& y, int& w, int& h);
-
 // 3.0.13-beta.10 (the owner's pick 29 of «50 идей»: «Esc закрывает картинку NPC (cut-in), которая иногда зависает»):
 // [interface] esc_cutin - Esc with the NPC's picture shown closes it as the server does (the game mode's message 0x71,
 // no name, type -1); the key goes on to the rest
 void cutinEsc(UINT m, WPARAM wp);
 void setCutinEsc(bool on);
+LiveCard& card();
 
 }  // namespace uagfx::win::npcwin

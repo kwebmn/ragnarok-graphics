@@ -1722,6 +1722,10 @@ int stamp(const panel::Picture* p) {
     return int(h & 0x7FFFFFFF);
 }
 
+std::string Pictures::of(const panel::Picture* p) {
+    return p && p->width > 0 ? picture(p, stamp(p), before_[p]) : std::string();
+}
+
 bool Doc::make(const char* name, const char* rml, const std::function<void(Rml::DataModelConstructor&)>& bind) {
     State& s = state();
     if (doc_ || !s.started || !s.context) return doc_ != nullptr;

@@ -29,7 +29,7 @@ enum class Text : uint16_t {
     RenderHeading, RenderNeedsWindows10,
     RenderNoD3D12, InstalledOurs, InstalledNoDriver, PauseNote,
     ScreenShow, ScreenFullscreen, ScreenWindow, ScreenMonitor, MonitorItem, MonitorMain, ScreenUi, ScreenUiHint,
-    ScreenUiExact, ScreenWindowSize, ScreenWindowSizeHint, WindowItem,
+    ScreenUiExact, ScreenWindowSize, ScreenWindowSizeHint,
     ScreenResult, ScreenCrispest, ScreenTooBig, ScreenTooSmall, ScreenBadNumber, ScreenNowWindow,
     ScreenNowFullscreen, ScreenRoext,
     ScreenFirstRun, ScreenAltTab,
@@ -600,7 +600,7 @@ enum class Text : uint16_t {
     EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards, EquipLevel,
     EquipPickNone, EquipTakenBy, EquipPadOff, EquipPadPut, EquipPadChange, EquipPadCard,  // .97
     EquipPadBack,
-    InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys, NpcChoose,  // 3.0.11-beta.98
+    InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys,  // 3.0.11-beta.98
     InterfaceNpcRemember, InterfaceNpcRememberHint, NpcLastTime,  // 3.0.11-beta.255
     InterfacePortraits, InterfacePortraitsHint,  // 3.0.11-beta.273
     InterfaceCarousel, InterfaceCarouselHint,  // 3.0.11-beta.275
@@ -711,8 +711,8 @@ enum class Text : uint16_t {
     InterfaceOptions, InterfaceOptionsHint, OptionsTitle, GameSoundHead, OptionsMusic, OptionsSounds, OptionsAttackSnap,
     OptionsSkillSnap, OptionsItemSnap, OptionsOpaque, OptionsSnapHint,
     // 3.0.11-beta.163: the friends and the party
-    InterfaceSocial, InterfaceSocialHint, SocialFriends, SocialParty, SocialOffline, SocialEmpty, SocialNoParty,
-    SocialPartyName, SocialFriendCount, SocialWhisper, SocialExpel, SocialLeave, SocialSettings, SocialDelete,
+    InterfaceSocial, InterfaceSocialHint, SocialFriends, SocialParty, SocialOffline, SocialNoParty,
+    SocialWhisper, SocialExpel, SocialLeave, SocialSettings, SocialDelete,
     // 3.0.11-beta.164: the server select
     InterfaceServers, InterfaceServersHint, ServersTitle, ServersHint, ServersNext, ServersEmpty,
     // 3.0.11-beta.165: the guild
@@ -721,17 +721,17 @@ enum class Text : uint16_t {
     // 3.0.11-beta.166: one's own open shop
     InterfaceMyShop, InterfaceMyShopHint, MyShopTitle, MyShopSign, MyShopLeft, MyShopWorth, MyShopClose, MyShopSold,
     // 3.0.16-beta.33: the shop's opening
-    InterfaceVendSetup, InterfaceVendSetupHint, VendSetupTitle, VendSetupSign, VendSetupSignHint, VendSetupCart,
+    InterfaceVendSetup, InterfaceVendSetupHint, VendSetupTitle, VendSetupSign, VendSetupCart,
     VendSetupSale, VendSetupOpen, VendSetupCancel, VendSetupEmpty, VendSetupHint, VendSetupTotal,
     VendSetupPadPut, VendSetupPadTake, VendSetupPadPrice,  // 3.0.16-beta.39: the pad's hint
     // 3.0.11-beta.168: the whisper's settings
     InterfaceWhisperSetup, InterfaceWhisperSetupHint, WhisperTitle, WhisperHint, WhisperStrangers, WhisperFriends,
     WhisperSound,
     // 3.0.11-beta.169: the chat's macros
-    InterfaceMacros, InterfaceMacrosHint, MacroTitle, MacroHint, MacroSave,
+    InterfaceMacros, InterfaceMacrosHint, MacroTitle, MacroHint,
     // 3.0.11-beta.204: the game's «Tip of the Day»
     InterfaceTips, InterfaceTipsHint, InterfaceLoadingBar, InterfaceLoadingBarHint, TipTitle, TipBack, TipNext,
-    TipClose, TipStartup,
+    TipStartup,
     // 3.0.11-beta.205: the game's emotion list
     InterfaceEmotes, InterfaceEmotesHint, EmoteTitle, EmoteHint,
     // 3.0.11-beta.206: the game's command list - its tabs, a switch's state, the windows by their Alt keys

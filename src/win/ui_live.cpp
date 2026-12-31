@@ -26,7 +26,7 @@ bool Window::make(const char* name, const char* rml, const std::function<void(Rm
 
 bool Window::up(bool on, int kind) {
     shown = on && doc.made() && (anywhere ? uaui::readyAnywhere() : uaui::ready());
-    if (!shown) nav.gone();
+    if (!shown) nav.gone(), follower_.gone();
     if (!doc.made()) return false;
     // 3.0.18-beta.152 (the owner: every window sized by its corner): its own size (win/window_stack)
     if (kind >= 0 && kind < winstack::kWins) doc.zoom(windowstack::sizeOf(winstack::Win(kind)));
@@ -43,8 +43,8 @@ void Window::frame(bool on, const Placing& place, int kind, const char* targets)
     doc.layNow();
     int x = 0, y = 0, w = 0, h = 0;
     doc.box(x, y, w, h);
-    place(w, h, x, y);
-    put(x, y, kind, targets);
+    const cardplace::At at = place(w, h);
+    put(at.x, at.y, kind, targets);
 }
 
 void Window::put(int x, int y, int kind, const char* targets) {

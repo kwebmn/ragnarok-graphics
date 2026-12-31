@@ -77,7 +77,6 @@ constexpr Entry kTexts[] = {
     {Text::ScreenWindowSizeHint, "In the screen's real pixels; only sizes that fit the screen above the task bar.",
      "У справжніх точках екрана; лише ті, що вміщуються над панеллю завдань.",
      "В настоящих точках экрана; только те, что помещаются над панелью задач."},
-    {Text::WindowItem, "{1}×{2} (game {3}×{4})", "{1}×{2} (гра {3}×{4})", "{1}×{2} (игра {3}×{4})"},
     {Text::ScreenResult, "Game {1}×{2} → screen {3}×{4}, interface ×{5}", "Гра {1}×{2} → екран {3}×{4}, інтерфейс ×{5}",
      "Игра {1}×{2} → экран {3}×{4}, интерфейс ×{5}"},
     {Text::ScreenCrispest, " — the crispest interface", " — найчіткіший інтерфейс", " — самый чёткий интерфейс"},
@@ -6346,7 +6345,6 @@ constexpr Entry kTexts[] = {
     {Text::NpcNext, "Next", "Далі", "Далее"},
     {Text::NpcKeys, "1-9 choose \xC2\xB7 Enter answers \xC2\xB7 Esc closes",
      "1-9 вибір \xC2\xB7 Enter далі \xC2\xB7 Esc закрити", "1-9 выбор \xC2\xB7 Enter далее \xC2\xB7 Esc закрыть"},
-    {Text::NpcChoose, "choose", "вибір", "выбор"},
     {Text::InterfaceNpcRemember, "Remember NPC menu choices", "Пам'ятати вибір у меню NPC",
      "Запоминать выбор в меню NPC"},  // 3.0.11-beta.255
     {Text::InterfaceNpcRememberHint,
@@ -7178,10 +7176,7 @@ constexpr Entry kTexts[] = {
     {Text::SocialFriends, "Friends", "Друзі", "Друзья"},
     {Text::SocialParty, "Party", "Група", "Группа"},
     {Text::SocialOffline, "offline", "не в грі", "не в игре"},
-    {Text::SocialEmpty, "Nobody here", "Нікого немає", "Никого нет"},
     {Text::SocialNoParty, "You are in no party", "Ви не в групі", "Вы не в группе"},
-    {Text::SocialPartyName, "Party: {1}", "Група: {1}", "Группа: {1}"},
-    {Text::SocialFriendCount, "Friends: {1} of {2}", "Друзі: {1} з {2}", "Друзья: {1} из {2}"},
     {Text::SocialWhisper, "Whisper", "Шепіт", "Шёпот"},
     {Text::SocialExpel, "Expel", "Вигнати", "Выгнать"},
     {Text::SocialLeave, "Leave the party", "Вийти з групи", "Выйти из группы"},
@@ -7247,7 +7242,6 @@ constexpr Entry kTexts[] = {
      "игры. Сначала выключено: два собственных окна игры."},
     {Text::VendSetupTitle, "Open a shop", "Відкрити лавку", "Открыть лавку"},
     {Text::VendSetupSign, "Shop name", "Назва лавки", "Название лавки"},
-    {Text::VendSetupSignHint, "Click and type the name", "Клацніть і напишіть назву", "Нажмите и напишите название"},
     {Text::VendSetupCart, "Cart · a click puts it up", "Візок · клік — на продаж", "Тележка · клик — на продажу"},
     {Text::VendSetupSale, "For sale {1} / {2}", "На продаж {1} / {2}", "На продажу {1} / {2}"},
     {Text::VendSetupOpen, "Open the shop", "Відкрити лавку", "Открыть лавку"},
@@ -7289,7 +7283,6 @@ constexpr Entry kTexts[] = {
     // 3.0.24-beta.55 (the audit 28.11, C10): no «Зберегти» - the lines kept by themselves when the card closes
     {Text::MacroHint, "Alt and a digit write the line into the chat · kept by themselves",
      "Alt+цифра пише рядок у чат · зберігаються самі", "Alt+цифра пишет строку в чат · сохраняются сами"},
-    {Text::MacroSave, "Save", "Зберегти", "Сохранить"},
     // 3.0.11-beta.204: the game's tip of the day
     {Text::InterfaceTips, "Tip of the day card", "Картка поради дня", "Карточка совета дня"},
     {Text::InterfaceTipsHint,
@@ -7313,7 +7306,6 @@ constexpr Entry kTexts[] = {
     {Text::TipTitle, "Tip of the day", "Порада дня", "Совет дня"},
     {Text::TipBack, "Back", "Назад", "Назад"},
     {Text::TipNext, "Next", "Далі", "Далее"},
-    {Text::TipClose, "Close", "Закрити", "Закрыть"},
     {Text::TipStartup, "Show the tips when the game starts", "Показувати поради під час входу в гру",
      "Показывать советы при входе в игру"},
     // 3.0.11-beta.205: the game's emotion list

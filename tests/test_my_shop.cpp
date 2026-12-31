@@ -1,21 +1,13 @@
 // 3.0.11-beta.166 (task 4 of the remaining windows, the merchant's: one's own open shop): the game's own-shop window
 // (UI window 0x2D) as a card (core/my_shop) - the shop's sign, a row a thing still for sale (its price, how many are
 // left), its takings so far, «Закрити лавку» the window's own close (0x87: the game closes the shop)
-#include <algorithm>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "core/my_shop.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
-
-namespace {
-
-std::pair<float, float> mid(const panel::Box& b) { return {b.x + b.w / 2, b.y + b.h / 2}; }
-
-}  // namespace
 
 TEST(my_shop_the_windows_close) { CHECK(myshop::kCloseButton == 0x87); }
 
@@ -27,17 +19,6 @@ TEST(my_shop_worth_left) {
     r[1].price = 2500;
     r[1].left = 2;
     CHECK(myshop::worth(r) == 5500);
-}
-
-TEST(my_shop_places_and_the_mouse) {
-    const myshop::Layout L = myshop::layout(1920, 1080, 1.0f, 3);
-    CHECK(L.rows.size() == 3 && L.close.y > L.rows[2].y);
-    using P = myshop::Part;
-    CHECK(myshop::hitTest(L, mid(L.close).first, mid(L.close).second).part == P::Close);
-    CHECK(myshop::hitTest(L, mid(L.cross).first, mid(L.cross).second).part == P::Close);
-    CHECK(myshop::hitTest(L, -5, -5).part == P::None);
-    const myshop::Layout many = myshop::layout(1920, 1080, 1.0f, 20);
-    CHECK(many.rows.size() == 8 && myshop::mostScroll(many, 20) == 12);
 }
 
 // 3.0.18-beta.143 (the windows' audit: «Моя лавка» showed nothing of what sold): the sales as the server tells them

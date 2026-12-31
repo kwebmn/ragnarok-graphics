@@ -88,7 +88,6 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("menu_row", &m.menuRow);
     c.Bind("menu_focus", &m.menuFocus);
     c.Bind("pad_row", &m.padRow);
-    c.Bind("ground", &m.ground);
 }
 
 }  // namespace uagfx::uikit::social

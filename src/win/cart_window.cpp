@@ -93,7 +93,6 @@ struct State {
     int gridGen = 0;
     bool gridShown = false;
     WindowShadow shadow;
-    WindowEdge edge;  // the top of two or more windows (win/window_stack)
     HoverTip tip;     // the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false;
     unsigned codePage = 0;

@@ -130,6 +130,25 @@ TEST(uikit_npc_a_long_page_scrolls_in_its_window) {
     CHECK_EQ(npctalk::mostTalk(1040, 2.0f), npctalk::mostTalk(520, 1.0f));
 }
 
+// 3.0.12-beta.3 (a player's screenshot: a line of the server's with spaces before its first word stood indented): such
+// a line begins at the talk's edge, its first run a coloured one or not
+TEST(uikit_npc_a_line_without_its_leading_spaces) {
+    rmlhost::context(1280, 720);
+    Talk t;
+    t.lines = {Line{{Run{"Glory"}}}, Line{{Run{"   Glory"}}}, Line{{Run{"  Red", "#ff8080"}, Run{" words"}}}};
+    t.load("kLive");
+    if (!t.d) return;
+    Rml::ElementList spans;
+    t.d->QuerySelectorAll(spans, ".tline span");
+    std::vector<Rml::Element*> runs;
+    for (Rml::Element* e : spans)
+        if (e->IsVisible(true) && !e->HasAttribute("data-for")) runs.push_back(e);
+    CHECK_EQ(runs.size(), size_t(4));
+    if (runs.size() != 4) return;
+    CHECK_EQ(runs[1]->GetBox().GetSize().x, runs[0]->GetBox().GetSize().x);  // as wide as the word alone
+    for (size_t i = 1; i < 3; ++i) CHECK_EQ(runs[i]->GetAbsoluteOffset().x, runs[0]->GetAbsoluteOffset().x);
+}
+
 TEST(uikit_npc_the_chosen_answer_in_sight) {
     rmlhost::context(1280, 720);
     Talk t;

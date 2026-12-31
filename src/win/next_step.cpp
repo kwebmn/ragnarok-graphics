@@ -433,10 +433,9 @@ void windowFrame(State& s, HWND game, bool world) {
         if (s.ask == Ask::None) s.figures.clear(), s.jobs.clear(), s.picSrc = {};
     }
     s.windowShown = show;
-    const auto place = [&s](int w, int h, int& x, int& y) {  // in the middle; the question under the character
-        x = (s.targetW - w) / 2;
-        y = s.ask == Ask::Played ? int(std::lround(float(s.targetH) * 0.56f)) : (s.targetH - h) / 2;
-        y = std::clamp(y, 0, std::max(0, s.targetH - h));
+    const auto place = [&s](int w, int h) {  // in the middle; the question under the character
+        const int y = s.ask == Ask::Played ? int(std::lround(float(s.targetH) * 0.56f)) : (s.targetH - h) / 2;
+        return cardplace::At{(s.targetW - w) / 2, std::clamp(y, 0, std::max(0, s.targetH - h))};
     };
     if (s.live.made()) s.live.frame(show, place, int(winstack::Win::NextStep), ".job, .btn");
     int x = 0, y = 0, w = 0, h = 0;

@@ -1,47 +1,32 @@
 #include "win/pet_card.hpp"
 
-#include <windowsx.h>
-
 #include <algorithm>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <vector>
 
-#include "core/card_place.hpp"
-#include "core/window_stack.hpp"
 #include "core/pet_card.hpp"
 #include "core/settings/strings.hpp"
-#include "core/ui_style.hpp"
-#include "pad/win/game_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
+#include "win/live_card.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
-#include "win/ui_live.hpp"
-#include "win/ui_sheet.hpp"
-#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::petcardwin {
 namespace {
 
 namespace pt = uagfx::petcard;
-using uapad::gamewindow::Blocker;
+using settings::Text;
 
-// uaRO.exe's: the pet window (where the manager keeps it, its class's vtable, its SendMsg), a window's shown flag;
-// the pet as the game keeps it (0x01a2's): its name (24 bytes), level, fullness, closeness, the accessory worn
-constexpr uint32_t kWindowMgr = 0x727ED8, kPetAt = kWindowMgr + 0x1B4, kPetClass = 0x697FD8, kPetSend = 0x464C50;
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94;
+// uaRO.exe's: the pet window; the pet as the game keeps it (0x01a2's): its name (24 bytes), level, fullness,
+// closeness, the accessory worn
+constexpr gamewnd::Known kPet{gamewnd::kManager + 0x1B4, 0x697FD8, 0x464C50};
+constexpr const char* kPetWindow = "pet: the game's pet window";
 constexpr uint32_t kName = 0x771A78, kLevel = 0x771AA0, kHunger = 0x771AA4, kIntimacy = 0x771AA8;
 constexpr uint32_t kAccessory = 0x771A98;
-constexpr int kButtonMsg = 6;
 
 // 3.0.18-beta.81 (item 4): the pet a live window - its gauges and four commands laid out by flexbox
 const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
@@ -57,33 +42,20 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
   data-event-click="pet_command(i)">{{c.label}}</div></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
-struct PetCommandView {
+
+struct CommandView {
     Rml::String label;
     bool allowed = false;
+    bool operator==(const CommandView& o) const { return label == o.label && allowed == o.allowed; }
 };
 
-struct State {
-    uilive::Window live;  // 3.0.18-beta.81
-    std::vector<PetCommandView> commandViews;
-    Rml::String title, name, levelText, hungerWord, hungerState, intimacyWord, intimacyState, ground = "#10141cf0";
-    float hungerShare = 0, intimacyShare = 0;
-    uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
-    WindowShadow shadow;
-    bool on = false, shown = false;
-    uint32_t hidden = 0;
-    unsigned codePage = 0;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
+struct State : LiveCard {
+    State() : LiveCard(winstack::Win::Pet) {}
+    gamewnd::Hidden game;
     pt::Info info;
-    pt::Show show;
-    pt::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
+    std::vector<CommandView> commands;
+    Rml::String title, name, level, hungerWord, hungerState, intimacyWord, intimacyState;
+    float hunger = 0, intimacy = 0;  // of 100
     int told = 0;
 };
 
@@ -92,30 +64,11 @@ State& state() {
     return s;
 }
 
-uint32_t gamePet() {
-    const uint32_t w = read32(kPetAt);
-    return w && read32(w) == kPetClass && read32(read32(w) + kSendMsgSlot) == kPetSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("pet: the game's pet window hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
-}
-
-pt::Info infoOf(const State& s) {
+pt::Info infoOf(unsigned codePage) {
     pt::Info i;
     char name[25] = {};
     readGame(kName, name, 24);
-    i.name = utf8Of(widened(name, s.codePage));
+    i.name = utf8Of(widened(name, codePage));
     i.level = int32_t(read32(kLevel));
     i.hunger = int32_t(read32(kHunger));
     i.intimacy = int32_t(read32(kIntimacy));
@@ -123,196 +76,68 @@ pt::Info infoOf(const State& s) {
     return i;
 }
 
-pt::Texts texts() {
-    pt::Texts t;
-    t.title = say(settings::Text::PetTitle);
-    t.level = say(settings::Text::PetLevel);
-    t.hunger = say(settings::Text::PetHunger);
-    t.intimacy = say(settings::Text::PetIntimacy);
-    const settings::Text hunger[5] = {settings::Text::PetHungry0, settings::Text::PetHungry1,
-                                      settings::Text::PetHungry2, settings::Text::PetHungry3,
-                                      settings::Text::PetHungry4};
-    const settings::Text close[5] = {settings::Text::PetClose0, settings::Text::PetClose1, settings::Text::PetClose2,
-                                     settings::Text::PetClose3, settings::Text::PetClose4};
-    for (int i = 0; i < 5; ++i) {
-        t.hungerStates[i] = say(hunger[i]);
-        t.intimacyStates[i] = say(close[i]);
-    }
-    t.commands[0] = say(settings::Text::PetFeed);
-    t.commands[1] = say(settings::Text::PetPerform);
-    t.commands[2] = say(settings::Text::PetUnequip);
-    t.commands[3] = say(settings::Text::PetEgg);
-    return t;
-}
-
-void render(State& s) {
-    ++s.sheetGen;
-}
-
-void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::Pet, game, &r, false);
-}
-
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Pet, nullptr, nullptr, false);
-    s.shown = false;
-}
-
 void command(State& s, int index) {
-    const uint32_t window = gamePet();
+    const uint32_t window = kPet.now();
     if (!window || index < 0 || index > 3 || !pt::allowed(s.info, pt::Command(index))) return;
     const char* const names[4] = {"feed", "perform", "the accessory off", "back into the egg"};
     if (s.told++ < 30) LOG_INFO("pet: %s - the window's menu choice %d (its message 0x27)", names[index], index);
-    reinterpret_cast<SendMsgFn>(uintptr_t(kPetSend))(window, 0, pt::kMenuMsg, pt::gameChoice(pt::Command(index)), 0, 0);
-    s.key.clear();
+    gamewnd::tell(window, pt::kMenuMsg, pt::gameChoice(pt::Command(index)));
 }
 
 void closeIt(State& s) {
-    const uint32_t window = gamePet();
+    const uint32_t window = kPet.now();
     if (!window) return;
     if (s.told++ < 30) LOG_INFO("pet: closed (the window's 0x87)");
-    reinterpret_cast<SendMsgFn>(uintptr_t(kPetSend))(window, 0, kButtonMsg, pt::kCloseButton, 0, 0);
-    s.key.clear();
+    gamewnd::press(window, pt::kCloseButton);
+}
+
+void words(State& s) {
+    constexpr Text kHungry[5] = {Text::PetHungry0, Text::PetHungry1, Text::PetHungry2, Text::PetHungry3,
+                                 Text::PetHungry4};
+    constexpr Text kClose[5] = {Text::PetClose0, Text::PetClose1, Text::PetClose2, Text::PetClose3, Text::PetClose4};
+    constexpr Text kCommands[4] = {Text::PetFeed, Text::PetPerform, Text::PetUnequip, Text::PetEgg};
+    const pt::Info& i = s.info;
+    std::vector<CommandView> commands;
+    for (int c = 0; c < 4; ++c) commands.push_back(CommandView{say(kCommands[c]), pt::allowed(i, pt::Command(c))});
+    uikit::Values(s.live.doc)(s.title, say(Text::PetTitle))(s.name, i.name)(s.commands, std::move(commands))(
+        s.level, settings::fmt(say(Text::PetLevel), {std::to_string(i.level)}))(s.hungerWord, say(Text::PetHunger))(
+        s.hungerState, say(kHungry[pt::hungerState(i.hunger)]))(s.intimacyWord, say(Text::PetIntimacy))(
+        s.intimacyState, say(kClose[pt::intimacyState(i.intimacy)]))(s.hunger, float(std::clamp(i.hunger, 0, 100)))(
+        s.intimacy, float(std::clamp(i.intimacy, 0, 1000)) / 10);
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    s.codePage = codePage;
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("pet: [interface] pet = %d", on ? 1 : 0);
-    }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gamePet() : 0;
-    if (world) hold(s, window, on);
-    if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-        hide(s);
-        return;
-    }
-    if (!s.shown) {
-        s.show = pt::Show{};
-        LOG_INFO("pet: the game's pet window - the new card shows it");
-    }
-    s.k = float(k);
-    s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    s.info = infoOf(s);
-    s.layout = pt::layout(targetWidth, targetHeight, s.scale);
-    s.show.hover = -1;
-    s.show.hoverClose = false;
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::Pet, cx, cy)) {
-        const pt::Hit h = pt::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == pt::Part::Button) s.show.hover = h.index;
-        s.show.hoverClose = h.part == pt::Part::Close;
-    }
-    const pt::Info& i = s.info;
-    const std::string key = i.name + ';' + std::to_string(i.level) + ',' + std::to_string(i.hunger) + ',' +
-                            std::to_string(i.intimacy) + (i.accessory ? "a" : "") + ';' +
-                            std::to_string(s.show.hover) + (s.show.hoverClose ? "x" : "") + ';' +
-                            std::to_string(s.layout.x) + ',' +
-                            std::to_string(s.layout.y) + '#' + std::to_string(uistyle::generation());
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.34
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
-
-// 3.0.18-beta.81: the live window's model and place
-static void liveFrame(State& s) {
-    s.live.make("pet", kLive, [&](Rml::DataModelConstructor& m) {
-        if (auto v = m.RegisterStruct<PetCommandView>()) {
-            v.RegisterMember("label", &PetCommandView::label);
-            v.RegisterMember("allowed", &PetCommandView::allowed);
-        }
-        m.RegisterArray<std::vector<PetCommandView>>();
-        m.Bind("commands", &s.commandViews);
+    s.turn(on, "pet: [interface] pet");
+    s.make("pet", kLive, [&s](Rml::DataModelConstructor& m) {
+        uikit::rows<CommandView>(m, "label", &CommandView::label, "allowed", &CommandView::allowed);
+        m.Bind("commands", &s.commands);
         m.Bind("title", &s.title);
         m.Bind("name", &s.name);
-        m.Bind("level", &s.levelText);
+        m.Bind("level", &s.level);
         m.Bind("hunger_word", &s.hungerWord);
         m.Bind("hunger_state", &s.hungerState);
         m.Bind("intimacy_word", &s.intimacyWord);
         m.Bind("intimacy_state", &s.intimacyState);
-        m.Bind("hunger", &s.hungerShare);
-        m.Bind("intimacy", &s.intimacyShare);
-        m.Bind("ground", &s.ground);
-        m.BindEventCallback("pet_command", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            if (!a.empty()) command(state(), a[0].Get<int>());
-        });
-        m.BindEventCallback("pet_close", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            closeIt(state());
-        });
+        m.Bind("hunger", &s.hunger);
+        m.Bind("intimacy", &s.intimacy);
+        uikit::on(m, "pet_command", [&s](int i) { command(s, i); });
+        uikit::on(m, "pet_close", [&s] { closeIt(s); });
     });
-    if (!s.live.made()) return;
-    const pt::Texts t = texts();
-    const pt::Info& i = s.info;
-    std::vector<PetCommandView> commands;
-    for (int k = 0; k < 4; ++k) commands.push_back(PetCommandView{t.commands[k], pt::allowed(i, pt::Command(k))});
-    std::string level = t.level;
-    if (const size_t p = level.find("{1}"); p != std::string::npos) level.replace(p, 3, std::to_string(i.level));
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Windows);
-    const float hunger = float(std::clamp(i.hunger, 0, 100)), intimacy = float(std::clamp(i.intimacy, 0, 1000)) / 10;
-    const bool sameCommands = commands.size() == s.commandViews.size() &&
-                              std::equal(commands.begin(), commands.end(), s.commandViews.begin(),
-                                         [](const PetCommandView& a, const PetCommandView& b) {
-                                             return a.label == b.label && a.allowed == b.allowed;
-                                         });
-    const Rml::String hs = t.hungerStates[pt::hungerState(i.hunger)];
-    const Rml::String is = t.intimacyStates[pt::intimacyState(i.intimacy)];
-    if (!sameCommands || t.title != s.title || i.name != s.name || level != s.levelText || t.hunger != s.hungerWord ||
-        hs != s.hungerState || t.intimacy != s.intimacyWord || is != s.intimacyState || hunger != s.hungerShare ||
-        intimacy != s.intimacyShare || ground != s.ground) {
-        s.commandViews = std::move(commands), s.title = t.title, s.name = i.name, s.levelText = level;
-        s.hungerWord = t.hunger, s.hungerState = hs, s.intimacyWord = t.intimacy, s.intimacyState = is;
-        s.hungerShare = hunger, s.intimacyShare = intimacy, s.ground = ground;
-        s.live.doc.dirtyAll();
-    }
-    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
-        const cardplace::At at = cardplace::inside(s.layout.x, s.layout.y, w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
-    s.live.frame(s.shown, place, int(winstack::Win::Pet), ".btn, .x");
+    const bool world = inGameWorld();
+    const uint32_t window = world ? kPet.now() : 0;
+    if (world) s.game.hold(window, on, kPetWindow);
+    if (!s.open(on && window, game, k, targetWidth, targetHeight)) return;
+    if (s.fresh) LOG_INFO("pet: the game's pet window - the new card shows it");
+    s.info = infoOf(codePage);
+    words(s);
+    s.put([&s](int w, int h) {
+        return cardplace::inside(int(float(s.targetW) * 0.68f), int(float(s.targetH) * 0.30f), w, h, s.targetW,
+                                 s.targetH);
+    }, ".btn, .x");
 }
-
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
-    State& s = state();
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.live.shown) return;  // 3.0.18-beta.81
-    s.live.draw(s.shadow, record, renderer, s.scale, s.k);
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (s.live.shown) {  // 3.0.18-beta.81: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
-}
-
-bool shown() { return state().shown; }
 
 bool close() {
     State& s = state();
@@ -323,18 +148,9 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gamePet(), true);
+    if (s.on && inGameWorld()) s.game.hold(kPet.now(), true, kPetWindow);
 }
 
-bool box(int& x, int& y, int& w, int& h) {
-    const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
+LiveCard& card() { return state(); }
 
 }  // namespace uagfx::win::petcardwin

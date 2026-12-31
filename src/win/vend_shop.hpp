@@ -3,11 +3,10 @@
 
 #include <cstdint>
 
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
 
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::vendshopwin {
@@ -22,14 +21,11 @@ namespace uagfx::win::vendshopwin {
 // buttons (0x76 / 0x77). Its title the shop's sign (0x0131). On the game's thread.
 void packet(const packets::Event& e);
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
-bool shown();
 bool close();  // Esc: «Скасувати»
 void beforeGameDraw();
 // The controller: up and down a row, A one more of it, X one less, Y buys, B gives up
 enum class PadCommand : uint8_t { Up, Down, More, Less, Buy, Cancel, Card };  // .138 Card: its item card
 void padCommand(PadCommand c);
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::vendshopwin

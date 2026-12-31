@@ -3,10 +3,8 @@
 
 #include <cstdint>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::vendsetupwin {
@@ -21,15 +19,13 @@ namespace uagfx::win::vendsetupwin {
 // mode's 0x5D begins a cart thing's drag (kind 0xB, its place), 0x5E a sale's (kind 10); an edit's words
 // FUN_00443300, the keys' edit the manager's + 0x6C (FUN_004ce510 gives it them). On the game's thread.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool shown();
 bool close();  // Esc: «Скасувати»
 // 3.0.18-beta.105 (the owner: «Tab/Enter к следующей цене»): while the name or a price has the keys - Tab the next
 // field (Shift+Tab the one before, round), Enter the next price (stays on the last); their WM_CHAR swallowed
 bool key(UINT m, WPARAM wp, LPARAM lp);
 void beforeGameDraw();
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 // 3.0.16-beta.39 (the owner: «геймпад» - the new cards on the pad): the D-pad's left and right the cart's list or the
 // sale's, up and down a row (a gold edge); A puts the cart's thing up (on a sale: its price field takes the keys), X
 // takes a sale back, LB / RB its price a step down / up, Y «Відкрити лавку», B «Скасувати»

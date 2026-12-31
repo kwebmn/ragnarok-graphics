@@ -3,19 +3,12 @@
 // or not, the party's leader, where they are), the chosen one's actions the window's own buttons
 #include <algorithm>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "core/social_card.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
-
-namespace {
-
-std::pair<float, float> mid(const panel::Box& b) { return {b.x + b.w / 2, b.y + b.h / 2}; }
-
-}  // namespace
 
 // The window's own (FUN_004c2250): the tab's choice (6 / 0x95 with 1 the friends, 2 the party), the whisper 0xa6, a
 // friend deleted / a member expelled 0xa9, the party left 0xaa (with one's own row chosen), the settings 0xa8, ✕ 0x87
@@ -26,39 +19,6 @@ TEST(social_card_the_windows_buttons) {
     CHECK(socialcard::gameButton(A::Whisper) == 0xa6 && socialcard::gameButton(A::Remove) == 0xa9);
     CHECK(socialcard::gameButton(A::Leave) == 0xaa && socialcard::gameButton(A::Settings) == 0xa8);
     CHECK(socialcard::gameButton(A::Close) == 0x87);
-}
-
-// Which actions each tab shows: the friends - whisper, delete, settings; the party - whisper, expel, leave, settings;
-// a person's actions only with one chosen, not on oneself (but leaving)
-TEST(social_card_actions_by_tab_and_choice) {
-    using A = socialcard::Action;
-    using T = socialcard::Tab;
-    CHECK((socialcard::actions(T::Friends) == std::vector<A>{A::Whisper, A::Remove, A::Settings}));
-    CHECK((socialcard::actions(T::Party) == std::vector<A>{A::Whisper, A::Remove, A::Leave, A::Settings}));
-    socialcard::Entry other, me;
-    other.name = "Ann";
-    me.name = "Me";
-    me.self = true;
-    CHECK(socialcard::allowed(T::Party, A::Whisper, &other) && !socialcard::allowed(T::Party, A::Whisper, &me));
-    CHECK(socialcard::allowed(T::Party, A::Remove, &other) && !socialcard::allowed(T::Party, A::Remove, &me));
-    CHECK(!socialcard::allowed(T::Party, A::Whisper, nullptr) && socialcard::allowed(T::Party, A::Leave, nullptr));
-    CHECK(socialcard::allowed(T::Friends, A::Settings, nullptr) && !socialcard::allowed(T::Friends, A::Leave, &other));
-}
-
-TEST(social_card_places_and_the_mouse) {
-    const socialcard::Layout L = socialcard::layout(1920, 1080, 1.0f, socialcard::Tab::Party, 3);
-    CHECK(L.rows.size() == 3 && L.buttons.size() == 4);
-    CHECK(L.tabs[1].x > L.tabs[0].x && L.rows[0].y > L.tabs[0].y && L.buttons[0].y > L.rows[2].y);
-    using P = socialcard::Part;
-    const socialcard::Hit t = socialcard::hitTest(L, 0, 3, mid(L.tabs[1]).first, mid(L.tabs[1]).second);
-    CHECK(t.part == P::Tab && t.index == 1);
-    const socialcard::Hit r = socialcard::hitTest(L, 0, 3, mid(L.rows[2]).first, mid(L.rows[2]).second);
-    CHECK(r.part == P::Row && r.index == 2);
-    const socialcard::Hit b = socialcard::hitTest(L, 0, 3, mid(L.buttons[3]).first, mid(L.buttons[3]).second);
-    CHECK(b.part == P::Button && b.index == 3);
-    CHECK(socialcard::hitTest(L, 0, 3, mid(L.close).first, mid(L.close).second).part == P::Close);
-    const socialcard::Layout many = socialcard::layout(1920, 1080, 1.0f, socialcard::Tab::Friends, 30);
-    CHECK(many.rows.size() == 10 && socialcard::mostScroll(many, 30) == 20 && many.buttons.size() == 3);
 }
 
 // 3.0.18-beta.141 (the owner: «все» - the card made handier): the friends online first (each kind in the game's own
@@ -128,24 +88,4 @@ TEST(social_card_its_key_again_closes_it) {
     CHECK(!socialcard::keyAgain(true, true, 1, 0));   // the other tab: a switch
     CHECK(!socialcard::keyAgain(true, false, 0, 0));  // still hidden: nothing pressed
     CHECK(!socialcard::keyAgain(false, true, 0, 0));  // not hidden by us yet (just opened)
-}
-
-// 3.0.24-beta.65 (the full check 29.11: «Друзі й група» off the desktop's picture - 2244x1264 real pixels, the window
-// at x 1481 and 796 wide, its right 33 px past the edge): its place kept inside by the live window's own size, not
-// the old sheet's (narrower); a size not known yet (0) leaves the layout's place; a window wider than the picture at 0
-TEST(social_card_live_window_kept_inside) {
-    socialcard::Layout L = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
-    CHECK(L.x == 1481);  // two thirds across, as before
-    socialcard::keepInside(L, 796, 274, 2244, 1264);
-    CHECK(L.x == 2244 - 796);
-    CHECK(L.y + 274 <= 1264);
-    socialcard::Layout fits = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
-    socialcard::keepInside(fits, 600, 274, 2244, 1264);
-    CHECK(fits.x == 1481);  // it fits: left where it was
-    socialcard::Layout unknown = socialcard::layout(2244, 1264, 1.0f, socialcard::Tab::Friends, 3);
-    socialcard::keepInside(unknown, 0, 0, 2244, 1264);
-    CHECK(unknown.x == 1481 && unknown.y == fits.y);
-    socialcard::Layout tall = socialcard::layout(1024, 576, 1.0f, socialcard::Tab::Friends, 3);
-    socialcard::keepInside(tall, 1200, 700, 1024, 576);
-    CHECK(tall.x == 0 && tall.y == 0);
 }

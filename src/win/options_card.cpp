@@ -633,10 +633,7 @@ static void setMode(State& s, bool simple) {
 
 // The live window at the middle of the screen, as wide as its markup makes it
 static void placeLive(State& s, bool anew = false) {
-    const auto place = [&s](int w, int h, int& x, int& y) {
-        const cardplace::At at = cardplace::settings(w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
+    const auto place = [&s](int w, int h) { return cardplace::settings(w, h, s.targetW, s.targetH); };
     s.live.frame(s.shown, place, int(winstack::Win::Options), uikit::options::kWalked);
     // 3.0.21-beta.11: every entry is long now (no folding) - the rows far from the pane's view are not drawn;
     // `anew`: the rows were told again this frame - all shown until they are laid out

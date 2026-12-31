@@ -39,6 +39,9 @@ struct Row {
     int rows = 0;  // Corner::Rows: how many till it is pulled
 
     constexpr Row hides(void (*h)()) const { return with([&](Row& r) { r.hide = h; }); }
+    constexpr Row clicks(bool (*m)(HWND, UINT, WPARAM, LPARAM, LRESULT&)) const {
+        return with([&](Row& r) { r.mouse = m; });
+    }
     constexpr Row keys(bool (*k)(UINT, WPARAM, LPARAM)) const { return with([&](Row& r) { r.key = k; }); }
     constexpr Row closes(bool (*c)()) const { return with([&](Row& r) { r.close = c; }); }
     constexpr Row moves(void (*to)(int, int, bool), bool (*now)() = nullptr) const {

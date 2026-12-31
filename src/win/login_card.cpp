@@ -72,15 +72,14 @@ constexpr uint32_t kRemember = 0x68, kRect = 0x14, kSendMsgSlot = 0x94;
 constexpr uint32_t kTextLength = 0x443330, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr int kButtonMsg = 6;
 // 3.0.11-beta.173: the game's chosen login server (FUN_004F3A10 from sclientinfo's connection): its address and port
-// words; an edit's SetText (its vtable's slot)
-constexpr uint32_t kServerAddress = 0x6BD370, kServerPort = 0x6BD374, kSetTextSlot = 0x98;
+// words
+constexpr uint32_t kServerAddress = 0x6BD370, kServerPort = 0x6BD374;
 constexpr ULONGLONG kRetryForMs = 10 * 60 * 1000;  // a login not answered tried again for 10 minutes at most
 constexpr int kAway = -4000;
 const wchar_t kRegister[] = L"https://uaro.kiev.ua/account/register";
 const wchar_t kForgot[] = L"https://uaro.kiev.ua/account/forgot";  // 3.0.11-beta.172: a refused password's action
 using LengthFn = int(__attribute__((thiscall)) *)(uint32_t edit);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
-using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 
 // 3.0.11-beta.203: the veil while the login enters the game by itself (core/enter_veil)
 struct Veil {
@@ -333,18 +332,13 @@ void caretOf(State& s) {
     s.fields.caretAt = s.caret.at, s.fields.caretFrom = s.caret.anchor;
 }
 
-void setText(uint32_t edit, const std::string& raw) {
-    const uint32_t fn = edit ? read32(read32(edit) + kSetTextSlot) : 0;
-    if (fn) reinterpret_cast<SetTextFn>(uintptr_t(fn))(edit, raw.c_str());
-}
-
 // 3.0.11-beta.173: the login the server could not be reached for, sent again - its words put back into the game's
 // fields (none focused meanwhile: the focused field's words would come from the keys' buffer) and its Enter
 // The game's login window's fields set (its own SetText: the keys go on as typed), the focus off them
 void putFields(const State& s, uint32_t window, const std::string& account, const std::string& password) {
     reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, 0);
-    setText(read32(window + s.places.account), account);
-    setText(read32(window + s.places.password), password);
+    gameedit::set(read32(window + s.places.account), account);
+    gameedit::set(read32(window + s.places.password), password);
 }
 
 void pressEnter(uint32_t window) {

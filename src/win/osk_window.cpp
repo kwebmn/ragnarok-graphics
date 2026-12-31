@@ -27,15 +27,14 @@ namespace uagfx::win::oskwin {
 namespace {
 
 // uaRO.exe's: the chat window (its words' edit, its SendMsg), the chat room (its edit), the whisper windows (in the
-// windows' list, their edits); the manager's control with the keys and its SetFocus; an edit's words, its longest
-// (+ 0x54) and SetText (vtable + 0x98)
+// windows' list, their edits); the manager's control with the keys and its SetFocus; an edit's longest words
+// (+ 0x54)
 constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatWords = 0x68;
 constexpr uint32_t kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomEdit = 0x94;
 constexpr uint32_t kWindowsList = kWindowMgr + 0x38, kWhisperClass = 0x699BC8, kWhisperEdit = 0x84;
 constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kLongest = 0x54;
-constexpr uint32_t kSetTextSlot = 0x98, kSendMsgSlot = 0x94;
+constexpr uint32_t kSendMsgSlot = 0x94;
 constexpr int kButtonMsg = 6, kEnter = 0x76;
-using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 struct State {
@@ -107,10 +106,6 @@ void pickLine(State& s) {
     if (s.edit && s.edit != focus) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, s.edit);
 }
 
-void setText(uint32_t edit, const std::string& text) {
-    if (edit) reinterpret_cast<SetTextFn>(uintptr_t(read32(read32(edit) + kSetTextSlot)))(edit, text.c_str());
-}
-
 size_t letters(const std::string& utf8) {
     size_t n = 0;
     for (const char c : utf8) n += (static_cast<unsigned char>(c) & 0xC0) != 0x80;
@@ -130,7 +125,7 @@ void type(State& s, const std::string& utf8) {
     const std::string now = gameedit::raw(s.edit), more = narrowed(utf8Wide(utf8), s.codePage);
     const uint32_t longest = read32(s.edit + kLongest);
     if (more.empty() || (longest > 0 && now.size() + more.size() > longest)) return;
-    setText(s.edit, now + more);
+    gameedit::set(s.edit, now + more);
     s.key.clear();
 }
 
@@ -147,7 +142,7 @@ void erase(State& s) {
     std::wstring w = widened(gameedit::raw(s.edit), s.codePage);
     if (w.empty()) return;
     w.pop_back();
-    setText(s.edit, narrowed(w, s.codePage));
+    gameedit::set(s.edit, narrowed(w, s.codePage));
     s.key.clear();
 }
 
@@ -272,7 +267,7 @@ void command(Command c) {
         case Command::Reply:  // 3.0.18-beta.134 (not a window's own field; the chat's own line 3.0.26-beta.3)
             if (s.chatOwn && s.field.read && s.field.read().rfind("/r ", 0) != 0) s.field.write("/r " + s.field.read());
             if (const std::string now = gameedit::raw(s.edit); !s.own && s.edit && now.rfind("/r ", 0) != 0)
-                setText(s.edit, "/r " + now);
+                gameedit::set(s.edit, "/r " + now);
             break;
     }
     s.key.clear();

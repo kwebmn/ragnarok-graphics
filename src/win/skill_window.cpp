@@ -87,7 +87,6 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    WindowEdge edge;  // 3.0.11-beta.108: the top of two or more windows (win/window_stack)
     bool on = false, shown = false, hid = false, stateRead = false, namesChecked = false, namesKnown = false;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;

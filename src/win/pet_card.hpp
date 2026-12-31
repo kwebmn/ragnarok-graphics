@@ -1,12 +1,8 @@
 #pragma once
 #include <windows.h>
 
-#include <cstdint>
-
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::petcardwin {
@@ -17,11 +13,8 @@ namespace uagfx::win::petcardwin {
 // (message 0x27: feed - the game asks first -, perform, the accessory off, back into the egg), ✕ its close (6 / 0x87);
 // the game's window hidden (its shown flag 0). On the game's thread.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
-bool shown();
 bool close();  // Esc: its close
 void beforeGameDraw();
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::petcardwin

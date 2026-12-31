@@ -1,47 +1,27 @@
 #include "win/macro_card.hpp"
 
-#include <windowsx.h>
-
-#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "core/card_place.hpp"
-#include "core/window_stack.hpp"
 #include "core/macro_card.hpp"
 #include "core/settings/strings.hpp"
-#include "core/ui_style.hpp"
-#include "pad/win/game_window.hpp"
-#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
+#include "win/live_card.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
-#include "win/ui_live.hpp"
-#include "win/ui_sheet.hpp"
-#include "win/window_stack.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::macrocardwin {
 namespace {
 
 namespace mc = uagfx::macrocard;
-using uapad::gamewindow::Blocker;
+using settings::Text;
 
-// uaRO.exe's: the macro window (where the manager keeps it, its class's vtable, its SendMsg), a window's place; an
-// edit control's words (thiscall); the manager's control with the keys (+0x6C) and its SetFocus
-constexpr uint32_t kWindowMgr = 0x727ED8, kMacroAt = kWindowMgr + 0x1A8, kMacroClass = 0x69C288;
-constexpr uint32_t kMacroSend = 0x4534C0, kRect = 0x14, kSendMsgSlot = 0x94;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr int kButtonMsg = 6, kAway = -4000;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+constexpr gamewnd::Known kMacros{gamewnd::kManager + 0x1A8, 0x69C288, 0x4534C0};
+constexpr const char* kMacroWindow = "macros: the game's macro window";
 
 // 3.0.18-beta.87 (live windows, group 2): the macros a live window - ten fields by flexbox, the game's own fields typed
 const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
@@ -55,32 +35,19 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
   data-class-off="!caret"></span></ua-field></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
-struct MacroRowView {
+
+struct MacroView {
     Rml::String key, text;
     bool focus = false;
+    bool operator==(const MacroView& o) const { return key == o.key && text == o.text && focus == o.focus; }
 };
 
-struct State {
-    uilive::Window live;  // 3.0.18-beta.81
-    std::vector<MacroRowView> rowViews;
-    Rml::String title, hint, saveWord, ground = "#10141cf0";
-    gamefield::Field typed;  // 3.0.27-beta.84 (F202): the field that has the keys, as the game has it, and its caret
-    gamefield::Caret caret;
-    uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
-    int sheetGen = 0;
-    WindowShadow shadow;
-    bool on = false, shown = false, moved = false;
-    unsigned codePage = 0;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0, oldX = 0;
-    std::vector<std::string> texts = std::vector<std::string>(mc::kFields);
-    mc::Show show;
-    mc::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
+struct State : LiveCard {
+    State() : LiveCard(winstack::Win::Macros) {}
+    gamewnd::Away game;
+    std::vector<MacroView> rows;
+    Rml::String title, hint;
+    gamefield::Caret caret;  // 3.0.27-beta.84 (F202): of the field that has the keys, as the game has it
     int told = 0;
 };
 
@@ -89,229 +56,67 @@ State& state() {
     return s;
 }
 
-uint32_t gameMacros() {
-    const uint32_t w = read32(kMacroAt);
-    return w && read32(w) == kMacroClass && read32(read32(w) + kSendMsgSlot) == kMacroSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved)
-            LOG_INFO("macros: the game's macro window off the screen for the new card (its fields keep the keys)");
-        s.moved = true;
-    } else if (!on && s.moved) {
-        write32(window + kRect, uint32_t(s.oldX));
-        s.moved = false;
-    }
-}
-
-void readFields(State& s, uint32_t window) {
-    const uint32_t focus = read32(kFocus);
-    s.show.focus = -1;
-    for (int i = 0; i < mc::kFields; ++i) {
-        const uint32_t edit = read32(window + mc::kFirstField + 4 * uint32_t(i));
-        const gamefield::Field f = gameedit::read(edit, s.codePage);
-        s.texts[size_t(i)] = f.text;
-        if (edit && edit == focus) s.show.focus = i, s.typed = f;
-    }
-}
-
-mc::Texts texts() {
-    mc::Texts t;
-    t.title = say(settings::Text::MacroTitle);
-    t.hint = say(settings::Text::MacroHint);
-    t.save = say(settings::Text::MacroSave);
-    return t;
-}
-
-void render(State& s) {
-    ++s.sheetGen;
-}
-
-void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::Macros, game, &r, false);
-}
-
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Macros, nullptr, nullptr, false);
-    s.shown = false;
-}
-
-void send(State& s, int msg, int id, const char* what) {
-    const uint32_t window = gameMacros();
-    if (!window) return;
-    if (s.told++ < 30) LOG_INFO("macros: %s", what);
-    reinterpret_cast<SendMsgFn>(uintptr_t(kMacroSend))(window, 0, msg, id, 0, 0);
-    s.key.clear();
+uint32_t field(uint32_t window, int i) {
+    return window && i >= 0 && i < mc::kFields ? read32(window + mc::kFirstField + 4 * uint32_t(i)) : 0;
 }
 
 // 3.0.24-beta.55 (the audit 28.11, C10: «Макроси чату» needed «Зберегти» - its words lost by a ✕): kept by themselves
 // - the window's Enter (its message 0 writes them) before its close, whichever closes it (✕, Esc)
 void saveAndClose(State& s, const char* by) {
-    send(s, mc::kSaveMsg, 0, "kept before closing (the window's Enter writes the macros)");
-    send(s, kButtonMsg, mc::kCloseButton, by);
-}
-
-void focusField(State& s, int i) {
-    const uint32_t window = gameMacros();
-    const uint32_t edit = window && i >= 0 && i < mc::kFields ? read32(window + mc::kFirstField + 4 * uint32_t(i)) : 0;
-    if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
-    s.key.clear();
+    const uint32_t window = kMacros.now();
+    if (!window) return;
+    if (s.told++ < 15) LOG_INFO("macros: kept (the window's Enter writes them) and closed (its 0x87) by %s", by);
+    gamewnd::tell(window, mc::kSaveMsg);
+    gamewnd::press(kMacros.now(), mc::kCloseButton);
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    s.codePage = codePage;
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("macros: [interface] macros = %d", on ? 1 : 0);
-    }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameMacros() : 0;
-    if (world) hold(s, window, on);
-    if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-        hide(s);
-        return;
-    }
-    if (!s.shown) LOG_INFO("macros: the game's macro window - the new card shows it");
-    s.k = float(k);
-    s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    readFields(s, window);
-    s.layout = mc::layout(targetWidth, targetHeight, s.scale);
-    s.show.hover = -1;
-    s.show.hoverSave = s.show.hoverClose = false;
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::Macros, cx, cy)) {
-        const mc::Hit h = mc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == mc::Part::Field) s.show.hover = h.index;
-        s.show.hoverSave = h.part == mc::Part::Save;
-        s.show.hoverClose = h.part == mc::Part::Close;
-    }
-    std::string key = std::to_string(s.show.focus) + ',' + std::to_string(s.show.hover) +
-                      (s.show.hoverSave ? "s" : "") + (s.show.hoverClose ? "x" : "") + ';' +
-                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                      std::to_string(uistyle::generation());
-    for (const std::string& t : s.texts) key += ';' + t;
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.34
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
-
-// 3.0.18-beta.81: the live window's model and place
-static void liveFrame(State& s) {
-    s.live.make("macro", kLive, [&](Rml::DataModelConstructor& m) {
-        if (auto v = m.RegisterStruct<MacroRowView>()) {
-            v.RegisterMember("key", &MacroRowView::key);
-            v.RegisterMember("text", &MacroRowView::text);
-            v.RegisterMember("focus", &MacroRowView::focus);
-        }
-        m.RegisterArray<std::vector<MacroRowView>>();
-        m.Bind("rows", &s.rowViews);
+    s.turn(on, "macros: [interface] macros");
+    s.make("macro", kLive, [&s](Rml::DataModelConstructor& m) {
+        uikit::rows<MacroView>(m, "key", &MacroView::key, "text", &MacroView::text, "focus", &MacroView::focus);
+        m.Bind("rows", &s.rows);
         m.Bind("title", &s.title);
         m.Bind("hint", &s.hint);
-        m.Bind("save", &s.saveWord);
         gameedit::bind(m, s.caret);
-        m.Bind("ground", &s.ground);
-        m.BindEventCallback("mac_field", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            if (!a.empty()) focusField(state(), a[0].Get<int>());
-        });
-        m.BindEventCallback("mac_close", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            saveAndClose(state(), "its cross - closed (the window's 0x87)");
-        });
+        uikit::on(m, "mac_field", [](int i) { gamewnd::focus(field(kMacros.now(), i)); });
+        uikit::on(m, "mac_close", [&s] { saveAndClose(s, "its cross"); });
     });
-    if (!s.live.made()) return;
-    const mc::Texts t = texts();
-    std::vector<MacroRowView> rows;
-    for (int i = 0; i < mc::kFields && i < int(s.texts.size()); ++i)
-        rows.push_back(MacroRowView{mc::keyName(i), s.texts[size_t(i)], s.show.focus == i});
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Chat);
-    const bool same = rows.size() == s.rowViews.size() &&
-                      std::equal(rows.begin(), rows.end(), s.rowViews.begin(),
-                                 [](const MacroRowView& a, const MacroRowView& b) {
-                                     return a.key == b.key && a.text == b.text && a.focus == b.focus;
-                                 });
-    if (!same) s.rowViews = std::move(rows), s.live.doc.dirty("rows");
-    if (s.caret.renew(s.show.focus >= 0 ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
-    if (t.title != s.title || t.hint != s.hint || t.save != s.saveWord || ground != s.ground) {
-        s.title = t.title, s.hint = t.hint, s.saveWord = t.save, s.ground = ground;
-        s.live.doc.dirtyAll();
+    const bool world = inGameWorld();
+    const uint32_t window = world ? kMacros.now() : 0;
+    if (world) s.game.hold(window, on, kMacroWindow);
+    if (!s.open(on && window, game, k, targetWidth, targetHeight)) return;
+    if (s.fresh) LOG_INFO("macros: the game's macro window - the new card shows it");
+    std::vector<MacroView> rows;
+    gamefield::Field typed;
+    bool typing = false;
+    for (int i = 0; i < mc::kFields; ++i) {
+        const uint32_t edit = field(window, i);
+        const gamefield::Field f = gameedit::read(edit, codePage);
+        const bool focus = edit && edit == gamewnd::focused();
+        if (focus) typed = f, typing = true;
+        rows.push_back(MacroView{mc::keyName(i), f.text, focus});
     }
-    const auto place = [&s](int w, int h, int& x, int& y) {  // 3.0.27-beta.82 (F197): by its own size
-        const cardplace::At at = cardplace::middle(w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
-    s.live.frame(s.shown, place, int(winstack::Win::Macros), ".field, .btn, .x");
+    uikit::put(s.live.doc, "rows", s.rows, std::move(rows));
+    uikit::Values(s.live.doc)(s.title, say(Text::MacroTitle))(s.hint, say(Text::MacroHint));
+    if (s.caret.renew(typing ? &typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
+    s.put([&s](int w, int h) { return cardplace::middle(w, h, s.targetW, s.targetH); }, ".field, .btn, .x");
 }
-
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
-    State& s = state();
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.live.shown) return;  // 3.0.18-beta.81
-    s.live.draw(s.shadow, record, renderer, s.scale, s.k);
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (s.live.shown) {  // 3.0.18-beta.81: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
-}
-
-bool shown() { return state().shown; }
 
 bool close() {
     State& s = state();
     if (!s.shown) return false;
-    saveAndClose(s, "Esc - closed (the window's 0x87)");
+    saveAndClose(s, "Esc");
     return true;
 }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameMacros(), true);
+    if (s.on && inGameWorld()) s.game.hold(kMacros.now(), true, kMacroWindow);
 }
 
-bool box(int& x, int& y, int& w, int& h) {
-    const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
+LiveCard& card() { return state(); }
 
 }  // namespace uagfx::win::macrocardwin

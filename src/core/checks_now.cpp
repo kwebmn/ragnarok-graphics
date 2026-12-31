@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.51 (win/live_card: sixteen windows on one base)
+        {"live_windows_29b51", "3.0.29-beta.51", "",
+         {"Sixteen windows work as before", "Шістнадцять вікон працюють, як раніше",
+          "Шестнадцать окон работают, как раньше"},
+         {"These windows are written anew on one common base: «Pet», «Friends and party», «Chat macros», «Whisper "
+          "settings», an NPC's talk, requests and messages, «How many?», «My shop», another's shop, «Open a shop», "
+          "«Choice of things», «Command list», a chat room, «Tip of the day», «Server select». Open those you use - by "
+          "the mouse, the keys, the controller. A problem - a window does not open or close, stands in the wrong "
+          "place, has words or pictures missing, or the game's old window is seen behind it.",
+          "Ці вікна написано наново на одній спільній основі: «Улюбленець», «Друзі й група», «Макроси чату», "
+          "«Налаштування шепоту», розмова з NPC, запити й повідомлення, «Скільки?», «Моя лавка», чужа лавка, "
+          "«Відкрити лавку», «Вибір речі», «Список команд», чат-кімната, «Порада дня», «Вибір сервера». Відкрийте ті, "
+          "якими користуєтеся, - мишею, клавішами, контролером. Проблема - вікно не відкривається чи не закривається, "
+          "стоїть не там, у ньому бракує слів чи картинок або за ним видно старе вікно гри.",
+          "Эти окна написаны заново на одной общей основе: «Питомец», «Друзья и группа», «Макросы чата», «Настройки "
+          "шёпота», разговор с NPC, запросы и сообщения, «Сколько?», «Моя лавка», чужая лавка, «Открыть лавку», "
+          "«Выбор вещи», «Список команд», чат-комната, «Совет дня», «Выбор сервера». Откройте те, которыми "
+          "пользуетесь, - мышью, клавишами, контроллером. Проблема - окно не открывается или не закрывается, стоит не "
+          "там, в нём не хватает слов или картинок либо за ним видно старое окно игры."}},
+        // 3.0.29-beta.51 (core/ui_theme_css: rows whose widths came to exactly the whole)
+        {"two_columns_29b51", "3.0.29-beta.51", "",
+         {"The command list in two columns", "«Список команд» у дві колонки", "«Список команд» в две колонки"},
+         {"At some sizes of the interface the command list (Alt+Y) stood in one long column and its foot was past the "
+          "screen, and the Reference (Ctrl+F) had four tiles in a row in place of five. Open both, change «Interface "
+          "size» once or twice. A problem - one column again, a row of tiles with a hole at its end.",
+          "За деяких розмірів інтерфейсу «Список команд» (Alt+Y) стояв в одну довгу колонку й не вміщався на екран, а "
+          "«Довідник» (Ctrl+F) мав чотири плитки в рядку замість п'яти. Відкрийте обидва, раз чи два змініть «Розмір "
+          "інтерфейсу». Проблема - знову одна колонка, порожнє місце в кінці рядка плиток.",
+          "При некоторых размерах интерфейса «Список команд» (Alt+Y) стоял в одну длинную колонку и не помещался на "
+          "экран, а в «Справочнике» (Ctrl+F) было четыре плитки в ряду вместо пяти. Откройте оба, раз-другой измените "
+          "«Размер интерфейса». Проблема - снова одна колонка, пустое место в конце ряда плиток."}},
         // 3.0.29-beta.50 (win/windows_table: a window is one row)
         {"windows_table_29b50", "3.0.29-beta.50", "",
          {"The windows open and close as before", "Вікна відкриваються й закриваються, як раніше",

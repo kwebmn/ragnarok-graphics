@@ -382,11 +382,10 @@ static void liveFrame(State& s) {
         s.live.doc.dirtyAll();
     }
     if (s.caret.renew(c.focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
-    const auto place = [&s](int w, int h, int& x, int& y) {
+    const auto place = [&s](int w, int h) {
         int bx = 0, by = 0, bw = 0, bh = 0;  // 3.0.24-beta.67: not over the character's block
         if (!charpanel::panelBox(bx, by, bw, bh)) bw = bh = 0;
-        const cardplace::At at = rc::place(w, h, bx, by, bw, bh, s.targetW, s.targetH, s.scale);
-        x = at.x, y = at.y;
+        return rc::place(w, h, bx, by, bw, bh, s.targetW, s.targetH, s.scale);
     };
     s.live.frame(s.shown, place, int(winstack::Win::Room), ".row, .chip, .btn, .newer, .field, .x");
 }

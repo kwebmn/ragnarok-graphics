@@ -1,55 +1,42 @@
 #include "win/pick_card.hpp"
 
-#include <map>
-#include <windowsx.h>
-
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "core/bytes.hpp"
-#include "core/card_place.hpp"
-#include "core/window_stack.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/item_window.hpp"
 #include "core/pick_card.hpp"
-#include "core/text_field.hpp"
 #include "core/reference_index.hpp"
-#include "core/skill_info.hpp"
 #include "core/settings/strings.hpp"
-#include "core/ui_style.hpp"
+#include "core/skill_info.hpp"
+#include "core/text_field.hpp"
 #include "pad/core/config/bindings.hpp"
-#include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
-#include "win/game_memory.hpp"
-#include "win/game_mode.hpp"
-#include "win/info_card.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
-#include "win/log.hpp"
-#include "win/updates_hook.hpp"
-#include "win/paths.hpp"
 #include "win/game_files.hpp"
-#include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
-#include "win/ui_live.hpp"
-#include "win/ui_sheet.hpp"
+#include "win/game_item.hpp"
+#include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
+#include "win/game_wnd.hpp"
+#include "win/info_card.hpp"
+#include "win/live_card.hpp"
+#include "win/log.hpp"
+#include "win/paths.hpp"
+#include "win/updates_hook.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::pickcardwin {
 namespace {
 
 namespace pc = uagfx::pickcard;
-namespace iw = uagfx::itemwin;
-using uapad::gamewindow::Blocker;
+using settings::Text;
 
 // 3.0.11-beta.261 (the tester: «телепорт в старому стилі»): Menu - a skill's menu (UI window 0x27: Teleport's and Warp
 // Portal's places from 0x011c); its list a vector of 16-byte strings (+0x6C its first, +0x70 past the last; a
@@ -69,47 +56,30 @@ using uapad::gamewindow::Blocker;
 // two, 66-80 three, 81-90 four, 91 on five). No chosen place of its own: the card keeps the choice
 enum class Kind : uint8_t { Identify, Compound, Menu, Repair, Upgrade, Produce, Arrows, Eggs, AutoSpell, Cart };
 bool boxed(Kind k) { return k == Kind::Menu || k == Kind::Repair || k == Kind::Upgrade || k == Kind::Produce; }
-const char* nameOf(Kind k) {
-    switch (k) {
-        case Kind::Identify: return "magnifier's";
-        case Kind::Compound: return "card's";
-        case Kind::Menu: return "skill menu's";
-        case Kind::Repair: return "repair's";
-        case Kind::Upgrade: return "upgrade's";
-        case Kind::Produce: return "making's";
-        case Kind::Arrows: return "arrows' or cooking's";
-        case Kind::Eggs: return "incubator's";
-        case Kind::AutoSpell: return "Auto Spell's";
-        case Kind::Cart: return "cart change's";
-    }
-    return "";
-}
+// uaRO.exe's: each of the windows and what the log calls it; their list (a std::list of ITEM_INFOs), the chosen place
+// (-1 none)
 struct GamePick {
     Kind kind;
-    uint32_t at, cls, send;
+    gamewnd::Known window;
+    const char* what;
 };
-// uaRO.exe's: the two windows (where the manager keeps each, its class's vtable, its SendMsg); their list (a node:
-// next +0, the ITEM_INFO at +8 - the item's number as words +0x30 / +0x34, known +0x3C, refined +0x40), its count,
-// the chosen place (-1 none); a window's shown flag
-constexpr uint32_t kWindowMgr = 0x727ED8;
-constexpr GamePick kPicks[] = {{Kind::Identify, kWindowMgr + 0xAC, 0x699118, 0x47C580},
-                               {Kind::Compound, kWindowMgr + 0xB8, 0x6991B0, 0x47CF20},
-                               {Kind::Menu, kWindowMgr + 0xBC, 0x698FE8, 0x47AB10},
-                               {Kind::Repair, kWindowMgr + 0xB0, 0x69BCE8, 0x4C4B70},
-                               {Kind::Upgrade, kWindowMgr + 0xB4, 0x69BD80, 0x4C5550},
-                               {Kind::Produce, kWindowMgr + 0x19C, 0x69BE18, 0x4C5EB0},
-                               {Kind::Arrows, kWindowMgr + 0x1C0, 0x699E30, 0x488E00},
-                               {Kind::Eggs, kWindowMgr + 0x1B8, 0x699D98, 0x4888E0},
-                               {Kind::AutoSpell, kWindowMgr + 0x1C8, 0x699FF8, 0x48A7B0},
-                               {Kind::Cart, kWindowMgr + 0x1C4, 0x699F60, 0x48A0B0}};
+constexpr GamePick kPicks[] = {
+    {Kind::Identify, {gamewnd::kManager + 0xAC, 0x699118, 0x47C580}, "picks: the game's magnifier window"},
+    {Kind::Compound, {gamewnd::kManager + 0xB8, 0x6991B0, 0x47CF20}, "picks: the game's card window"},
+    {Kind::Menu, {gamewnd::kManager + 0xBC, 0x698FE8, 0x47AB10}, "picks: the game's skill menu"},
+    {Kind::Repair, {gamewnd::kManager + 0xB0, 0x69BCE8, 0x4C4B70}, "picks: the game's repair window"},
+    {Kind::Upgrade, {gamewnd::kManager + 0xB4, 0x69BD80, 0x4C5550}, "picks: the game's upgrade window"},
+    {Kind::Produce, {gamewnd::kManager + 0x19C, 0x69BE18, 0x4C5EB0}, "picks: the game's making window"},
+    {Kind::Arrows, {gamewnd::kManager + 0x1C0, 0x699E30, 0x488E00}, "picks: the game's arrows or cooking window"},
+    {Kind::Eggs, {gamewnd::kManager + 0x1B8, 0x699D98, 0x4888E0}, "picks: the game's incubator window"},
+    {Kind::AutoSpell, {gamewnd::kManager + 0x1C8, 0x699FF8, 0x48A7B0}, "picks: the game's Auto Spell window"},
+    {Kind::Cart, {gamewnd::kManager + 0x1C4, 0x699F60, 0x48A0B0}, "picks: the game's cart change window"}};
 constexpr uint32_t kBaseLevel = 0x771F94;
 constexpr int kCartMsg = 0xA7, kCartWindow = 0x5F;
 // 3.0.27-beta.65 (R-39V6J2: the game's crash at its 0x6721DC as the making's list was cancelled): the making's message
 // (packet 0x018E: the thing, 0 - cancelled, and its materials) reads three things; the window's own cancel gives it one
 // on its stack, the next two whatever lies past it
 constexpr int kMakeMsg = 0x8F, kProduceWindow = 0x4F;
-constexpr uint32_t kDeleteWindow = 0x4D1E60;
-using DeleteFn = bool(__attribute__((thiscall)) *)(uint32_t manager, int id);
 int g_cartChosen = -1;  // the card's choice in the cart's window (it has none of its own)
 constexpr size_t kMostTyped = 40;  // 3.0.24-beta.24: the search's letters
 constexpr uint32_t kBoxFirst = 0x58, kBoxPast = 0x5C, kArrowsWhat = 0x98;
@@ -117,9 +87,7 @@ constexpr uint32_t kSpellsFirst = 0x9C, kSpellsPast = 0xA0;  // .295: Auto Spell
 constexpr uint32_t kSkillNames = 0x74B9AC;  // the game's AEGIS names by skill number (win/skill_window)
 constexpr int kMostSkill = 3000;
 constexpr uint32_t kMenuFirst = 0x6C, kMenuPast = 0x70, kMenuBox = 0x60, kMenuBoxChosen = 100, kMenuSkill = 0x64;
-constexpr uint32_t kList = 0x7C, kChosen = 0x68, kShown = 0x38, kSendMsgSlot = 0x94, kInfo = 8;
-constexpr int kButtonMsg = 6;
-constexpr size_t kInfoSize = 0x48, kMostNodes = 200;
+constexpr uint32_t kList = 0x7C, kChosen = 0x68;
 
 // 3.0.18-beta.87 (live windows, group 2): a list to pick from a live window - rows with their icons, a click
 // picks, twice OKs
@@ -142,41 +110,29 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="btn main ctl" data-event-click="pk_ok()">{{ok}}</div></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
-struct PickEntryView {
+struct EntryView {
     Rml::String name, icon, inside, colour = "#eef2f8";
     int index = 0;  // 3.0.24-beta.24: its place in the game's list (a search shows some)
+    bool operator==(const EntryView& o) const {
+        return name == o.name && icon == o.icon && inside == o.inside && colour == o.colour && index == o.index;
+    }
 };
 
-struct State {
-    uilive::Window live;  // 3.0.18-beta.81
-    std::vector<PickEntryView> entryViews;
-    std::map<const panel::Picture*, std::string> iconPrev;
-    Rml::String title, message, ok, cancel, empty, hint, ground = "#10141cf0";
+struct State : LiveCard {
+    State() : LiveCard(winstack::Win::Pick) {}
+    gamewnd::Hidden game;
+    std::vector<EntryView> views;
+    uaui::Pictures icons;
+    Rml::String title, message, ok, cancel, empty, hint;
     int selected = -1;
     // 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): a list of more than 6 rows has a search field
-    std::string search;
-    Rml::String searchWord, searchShown;
-    bool searchable = false, typing = false, caretOn = false, typingShown = false;
+    Rml::String search, searchWord;
+    bool searchable = false, typing = false, caretOn = false;
     WPARAM skipChar = 0;  // the character a key that stopped the typing brings, not the game's
-    uisheet::Sheet sheet;  // 3.0.18-beta.31: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
-    WindowShadow shadow;
-    bool on = false, shown = false;
     unsigned codePage = 0;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
     Kind kind = Kind::Identify;
-    uint32_t window = 0, hidden = 0;  // the game's window shown now; the one whose shown flag is held at 0
+    uint32_t window = 0;  // the game's window shown now
     std::vector<pc::Entry> entries;
-    pc::Show show;
-    pc::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
-    bool padNow = false;
     int told = 0;
 };
 
@@ -185,7 +141,8 @@ State& state() {
     return s;
 }
 
-using bytes::rd32;
+void setTyping(State& s, bool on) { uikit::put(s.live.doc, "typing", s.typing, on); }
+void setSearch(State& s, const std::string& text) { uikit::put(s.live.doc, "search", s.search, text); }
 
 // Where the game keeps the chosen row (0: nowhere)
 uint32_t chosenAt(uint32_t window, Kind kind) {
@@ -201,30 +158,11 @@ int32_t chosenOf(uint32_t window, Kind kind) {
     return at ? int32_t(read32(at)) : -1;
 }
 
-uint32_t gamePick(Kind& kind) {
-    for (const GamePick& g : kPicks) {
-        const uint32_t w = read32(g.at);
-        if (w && read32(w) == g.cls && read32(read32(w) + kSendMsgSlot) == g.send) {
-            kind = g.kind;
-            return w;
-        }
-    }
-    return 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("picks: the game's %s window hidden for the new card (its shown flag 0)",
-                     nameOf(s.kind));
-            s.hidden = window;
-        }
-    } else if (s.hidden && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
+// The one up; null: none
+const GamePick* gamePick(uint32_t& window) {
+    for (const GamePick& g : kPicks)
+        if ((window = g.window.now()) != 0) return &g;
+    return nullptr;
 }
 
 // 3.0.19-beta.1 (the testers: «тут код карти прописує, а встарому назви»): the client's names of maps
@@ -294,7 +232,7 @@ std::vector<pc::Entry> readSpells(const State& s, uint32_t window) {
         pc::Entry e;
         e.name = *named ? std::string(named) : !aegis.empty() ? aegis : "#" + std::to_string(id);
         if (!aegis.empty())
-            e.icon = clienttables::icon(hotbar::lowered(aegis), iw::iconSide(s.scale) * 7 / 8, 4 * s.scale);
+            e.icon = clienttables::icon(hotbar::lowered(aegis), itemwin::iconSide(s.scale) * 7 / 8, 4 * s.scale);
         out.push_back(std::move(e));
     }
     return out;
@@ -307,7 +245,7 @@ std::vector<pc::Entry> readCarts() {
     std::vector<pc::Entry> out;
     for (int k = 1; k <= count; ++k) {
         pc::Entry e;
-        e.name = settings::fmt(say(settings::Text::PickCartRow), {std::to_string(k)});
+        e.name = settings::fmt(say(Text::PickCartRow), {std::to_string(k)});
         out.push_back(std::move(e));
     }
     return out;
@@ -323,223 +261,119 @@ std::vector<pc::Entry> readList(const State& s, uint32_t window) {
         return rows;
     }
     std::vector<pc::Entry> out;
-    const auto& names = clienttables::itemNames();
-    const auto& unknown = clienttables::unknownNames();
-    const auto& files = clienttables::itemFiles();
-    const uint32_t head = read32(window + kList);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        uint8_t raw[kInfoSize] = {};
-        if (!readGame(node + kInfo, raw, sizeof raw)) break;
+    for (const gameitem::Thing& t : gameitem::list(window + kList)) {
         pc::Entry e;
-        const uint32_t ptr = rd32(raw, 0x30), len = rd32(raw, 0x34);
-        char digits[17] = {};
-        if (ptr && len && len <= 16) readGame(ptr, digits, len);
-        const std::string id = std::to_string(std::atoi(digits));
-        const bool identified = raw[0x3C] != 0;
-        std::string words;
-        if (!identified) {
-            const auto u = unknown.find(id);
-            if (u != unknown.end()) words = u->second;
-        }
-        if (words.empty()) {
-            const auto w = names.find(id);
-            if (w != names.end()) words = w->second;
-        }
-        e.name = words.empty() ? "#" + id : utf8Of(widened(hotbar::spaced(words), s.codePage));
-        e.name = cardnames::namedFromInfo(e.name, raw, clienttables::cardWords());  // 3.0.18-beta.137: its cards
-        infocardwin::describe(raw, std::atoi(id.c_str()), s.codePage, e.name, e.inside);  // .142: [slots], inside
-        e.info = node + kInfo;
-        e.colour = infocardwin::nameHex(std::atoi(id.c_str()), raw, uitheme::Group::Items);
-        const int refine = int(rd32(raw, 0x40));
-        e.refine = refine > 0 && refine <= 20 ? refine : 0;
-        const auto f = files.find(id);
-        if (f != files.end()) e.icon = clienttables::icon(f->second, iw::iconSide(s.scale) * 7 / 8, 4 * s.scale);
+        e.name = gameitem::name(t, s.codePage, &e.inside);
+        e.info = t.at;
+        e.colour = infocardwin::nameHex(t.id, t.raw, uitheme::Group::Items);
+        e.refine = t.refine;
+        e.icon = clienttables::itemIcon(t.id, itemwin::iconSide(s.scale) * 7 / 8, 4 * s.scale);
         out.push_back(std::move(e));
     }
     return out;
 }
 
-pc::Texts texts(const State& s) {
-    pc::Texts t;
-    const bool identify = s.kind == Kind::Identify;
-    t.title = say(identify ? settings::Text::PickIdentifyTitle : settings::Text::PickCompoundTitle);
-    t.message = say(identify ? settings::Text::PickIdentifyHint : settings::Text::PickCompoundHint);
-    t.ok = say(identify ? settings::Text::PickIdentifyOk : settings::Text::PickCompoundOk);
-    if (s.kind == Kind::Menu) {  // 3.0.11-beta.261: the skill's name over its menu
-        const char* skill = s.window ? skillinfo::name(int(read32(s.window + kMenuSkill))) : "";
-        t.title = *skill ? std::string(skill) : say(settings::Text::PickMenuTitle);
-    }
-    if (s.kind != Kind::Identify && s.kind != Kind::Compound) {  // .261, .263: a choice of the skill's
-        t.message = say(settings::Text::PickMenuHint);
-        t.ok = say(settings::Text::PickMenuOk);
-    }
-    uint16_t what = 0;  // .263: Arrow Crafting's window cooks too
-    if (s.kind == Kind::Arrows && s.window) readGame(s.window + kArrowsWhat, &what, 2);
+std::string titleOf(const State& s) {
     switch (s.kind) {
-        case Kind::Repair: t.title = say(settings::Text::PickRepairTitle); break;
-        case Kind::Upgrade: t.title = say(settings::Text::PickUpgradeTitle); break;
-        case Kind::Produce: t.title = say(settings::Text::PickProduceTitle); break;
-        case Kind::Arrows:
-            t.title = say(what == 2 ? settings::Text::PickCookTitle : settings::Text::PickArrowsTitle);
-            break;
-        case Kind::Eggs: t.title = say(settings::Text::PickEggsTitle); break;
-        case Kind::AutoSpell: t.title = "Auto Spell"; break;  // .295: as players call it (the server: «Hindsight»)
-        case Kind::Cart: t.title = say(settings::Text::PickCartTitle); break;
-        default: break;
+        case Kind::Identify: return say(Text::PickIdentifyTitle);
+        case Kind::Compound: return say(Text::PickCompoundTitle);
+        case Kind::Menu: {  // 3.0.11-beta.261: the skill's name over its menu
+            const std::string skill = skillinfo::name(int(read32(s.window + kMenuSkill)));
+            return skill.empty() ? say(Text::PickMenuTitle) : skill;
+        }
+        case Kind::Repair: return say(Text::PickRepairTitle);
+        case Kind::Upgrade: return say(Text::PickUpgradeTitle);
+        case Kind::Produce: return say(Text::PickProduceTitle);
+        case Kind::Arrows: {  // .263: Arrow Crafting's window cooks too
+            uint16_t what = 0;
+            readGame(s.window + kArrowsWhat, &what, 2);
+            return say(what == 2 ? Text::PickCookTitle : Text::PickArrowsTitle);
+        }
+        case Kind::Eggs: return say(Text::PickEggsTitle);
+        case Kind::AutoSpell: return "Auto Spell";  // .295: as players call it (the server: «Hindsight»)
+        case Kind::Cart: return say(Text::PickCartTitle);
     }
-    t.cancel = say(settings::Text::MsgCancel);
-    t.empty = say(settings::Text::PickEmpty);
-    if (s.padNow)  // 3.0.18-beta.142: Y the thing's card
-        t.hint = std::string(uapad::buttonLabel(0)) + ": " + t.ok + " \xC2\xB7 " + uapad::buttonLabel(3) + ": " +
-                 say(settings::Text::VendPadCard) + " \xC2\xB7 " + uapad::buttonLabel(1) + ": " + t.cancel;
-    else
-        t.hint = say(settings::Text::ThingCardTip);
-    return t;
-}
-
-void render(State& s) {
-    ++s.sheetGen;
-}
-
-void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::Pick, game, &r, false);
-}
-
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Pick, nullptr, nullptr, false);
-    s.shown = false;
+    return "";
 }
 
 void choose(State& s, int row) {
     if (!s.window || row < 0 || row >= int(s.entries.size())) return;
     if (s.kind == Kind::Cart) {  // 3.0.18-beta.1: the card's own choice
         g_cartChosen = row;
-        s.show.selected = row;
-        s.key.clear();
-        return;
+    } else {
+        const uint32_t at = chosenAt(s.window, s.kind);
+        if (!at) return;
+        write32(at, uint32_t(row));
     }
-    const uint32_t at = chosenAt(s.window, s.kind);
-    if (!at) return;
-    write32(at, uint32_t(row));
-    s.show.selected = row;
-    s.key.clear();
+    uikit::put(s.live.doc, "selected", s.selected, row);
 }
 
 void press(State& s, int id) {
-    Kind kind = Kind::Identify;
-    const uint32_t window = gamePick(kind);
-    if (!window) return;
-    if (id == pc::kOkButton && chosenOf(window, kind) < 0) return;  // nothing chosen: the game's ignores it
+    uint32_t window = 0;
+    const GamePick* const pick = gamePick(window);
+    if (!pick) return;
+    const bool ok = id == pc::kOkButton;
+    if (ok && chosenOf(window, pick->kind) < 0) return;  // nothing chosen: the game's ignores it
     const uint32_t mode = gamemode::standing();
-    if (kind == Kind::Cart) {  // 3.0.18-beta.1: the chosen cart as its button sends it, then the window closed
-        if (id == pc::kOkButton && mode) {
+    if (pick->kind == Kind::Cart) {  // 3.0.18-beta.1: the chosen cart as its button sends it, then the window closed
+        if (ok && mode) {
             gamemode::send(mode, kCartMsg, g_cartChosen + 1);
             LOG_INFO("picks: cart %d chosen - the game mode's 0x%X", g_cartChosen + 1, unsigned(kCartMsg));
         }
-        reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kCartWindow);
+        gamewnd::remove(kCartWindow);
         g_cartChosen = -1;
-        s.key.clear();
         return;
     }
-    if (kind == Kind::Produce && id != pc::kOkButton && mode) {
-        alignas(8) static const uint8_t kNothing[3 * kInfoSize] = {};
+    if (pick->kind == Kind::Produce && !ok && mode) {
+        alignas(8) static const uint8_t kNothing[3 * iteminfo::kSize] = {};
         if (s.told++ < 30) LOG_INFO("picks: cancel - the game mode's 0x%X with no thing", unsigned(kMakeMsg));
         gamemode::send(mode, kMakeMsg, 0, int(uintptr_t(kNothing)));
-        reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kProduceWindow);
-        s.key.clear();
+        gamewnd::remove(kProduceWindow);
         return;
     }
-    if (s.told++ < 30)
-        LOG_INFO("picks: %s - the game's %s window's 0x%X", id == pc::kOkButton ? "OK" : "cancel",
-                 nameOf(kind), unsigned(id));
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)))(window, 0, kButtonMsg, id, 0, 0);
-    s.key.clear();
+    if (s.told++ < 30) LOG_INFO("%s: %s - its 0x%X", pick->what, ok ? "OK" : "cancel", unsigned(id));
+    gamewnd::press(window, id);
+}
+
+// What the markup shows of it; `padNow`: played with the controller - its buttons in the hint
+void fill(State& s, bool padNow) {
+    const bool searchable = pc::searchable(s.entries.size()) || !s.search.empty();  // 3.0.24-beta.24
+    if (!searchable) setSearch(s, ""), setTyping(s, false);
+    std::vector<EntryView> views;
+    for (const int at : pc::shownOf(s.entries, s.search)) {
+        const pc::Entry& e = s.entries[size_t(at)];
+        EntryView v;
+        v.index = at;
+        v.name = e.refine > 0 ? "+" + std::to_string(e.refine) + " " + e.name : e.name;
+        v.inside = e.inside;
+        v.colour = e.colour;
+        v.icon = s.icons.of(e.icon);
+        views.push_back(std::move(v));
+    }
+    uikit::put(s.live.doc, "entries", s.views, std::move(views));
+    const bool identify = s.kind == Kind::Identify, compound = s.kind == Kind::Compound;
+    const std::string ok = say(identify ? Text::PickIdentifyOk : compound ? Text::PickCompoundOk : Text::PickMenuOk);
+    const std::string cancel = say(Text::MsgCancel);
+    const std::string hint =
+        !padNow ? say(Text::ThingCardTip)  // 3.0.18-beta.142: Y the thing's card
+                : std::string(uapad::buttonLabel(0)) + ": " + ok + " \xC2\xB7 " + uapad::buttonLabel(3) + ": " +
+                      say(Text::VendPadCard) + " \xC2\xB7 " + uapad::buttonLabel(1) + ": " + cancel;
+    uikit::Values(s.live.doc)(s.title, titleOf(s))(
+        s.message, say(identify ? Text::PickIdentifyHint : compound ? Text::PickCompoundHint : Text::PickMenuHint))(
+        s.ok, ok)(s.cancel, cancel)(s.empty, say(Text::PickEmpty))(s.hint, hint)(s.searchable, searchable)(
+        s.searchWord, say(Text::ItemsSearch))(s.caretOn, s.typing && (GetTickCount64() / 530) % 2 == 0);
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
     s.codePage = codePage;
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("picks: [interface] picks = %d", on ? 1 : 0);
-    }
-    const bool world = inGameWorld();
-    Kind kind = Kind::Identify;
-    const uint32_t window = world ? gamePick(kind) : 0;
-    if (world) {
-        s.kind = kind;
-        hold(s, window, on);
-    }
-    if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-        hide(s);
-        s.window = 0;
-        return;
-    }
-    if (!s.shown || window != s.window) {
-        s.show = pc::Show{};
-        s.search.clear(), s.typing = false;  // 3.0.24-beta.24
-        if (window != s.window) g_cartChosen = -1;  // 3.0.18-beta.1
-        LOG_INFO("picks: the game's %s window - the new card shows it",
-                 nameOf(kind));
-    }
-    s.window = window;
-    s.k = float(k);
-    s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    s.padNow = uapad::runtime::navLook().shown;
-    s.entries = readList(s, window);
-    s.show.selected = chosenOf(window, kind);
-    if (s.show.selected >= int(s.entries.size())) s.show.selected = -1;
-    s.layout = pc::layout(targetWidth, targetHeight, s.scale, s.entries.size());
-    s.show.scroll = std::clamp(s.show.scroll, 0, pc::mostScroll(s.layout, s.entries.size()));
-    s.show.hover = -1;
-    s.show.hoverPart = 0;
-    int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
-        const float lx = float(cx) * float(k) - float(s.layout.x), ly = float(cy) * float(k) - float(s.layout.y);
-        const pc::Hit h = pc::hitTest(s.layout, s.show.scroll, s.entries.size(), lx, ly);
-        s.show.hover = h.row;
-        s.show.hoverPart = int(h.part);
-    }
-    std::string key = std::to_string(int(kind)) + ';' + std::to_string(s.show.selected) + ',' +
-                      std::to_string(s.show.hover) + ',' + std::to_string(s.show.hoverPart) + ',' +
-                      std::to_string(s.show.scroll) + ';' + std::to_string(s.layout.x) + ',' +
-                      std::to_string(s.layout.y) + (s.padNow ? "P" : "") + '#' + std::to_string(uistyle::generation());
-    for (const pc::Entry& e : s.entries) key += ';' + e.name + (e.icon ? "i" : "");
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.31
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
-
-// 3.0.18-beta.81: the live window's model and place
-static void liveFrame(State& s) {
-    s.live.make("pick", kLive, [&](Rml::DataModelConstructor& m) {
-        if (auto v = m.RegisterStruct<PickEntryView>()) {
-            v.RegisterMember("inside", &PickEntryView::inside);
-            v.RegisterMember("colour", &PickEntryView::colour);
-            v.RegisterMember("name", &PickEntryView::name);
-            v.RegisterMember("icon", &PickEntryView::icon);
-            v.RegisterMember("index", &PickEntryView::index);  // 3.0.24-beta.24
-        }
-        m.RegisterArray<std::vector<PickEntryView>>();
-        m.Bind("entries", &s.entryViews);
+    s.turn(on, "picks: [interface] picks");
+    s.make("pick", kLive, [&s](Rml::DataModelConstructor& m) {
+        uikit::rows<EntryView>(m, "inside", &EntryView::inside, "colour", &EntryView::colour, "name", &EntryView::name,
+                               "icon", &EntryView::icon, "index", &EntryView::index);
+        m.Bind("entries", &s.views);
         m.Bind("title", &s.title);
         m.Bind("message", &s.message);
         m.Bind("ok", &s.ok);
@@ -550,75 +384,41 @@ static void liveFrame(State& s) {
         m.Bind("searchable", &s.searchable);  // 3.0.24-beta.24: the search
         m.Bind("typing", &s.typing);
         m.Bind("caretOn", &s.caretOn);
-        m.Bind("search", &s.searchShown);
+        m.Bind("search", &s.search);
         m.Bind("searchWord", &s.searchWord);
-        m.BindEventCallback("pk_search", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            state().typing = true;
+        uikit::on(m, "pk_search", [&s] { setTyping(s, true); });
+        uikit::on(m, "pk_choose", [&s](int row) {
+            setTyping(s, false);  // 3.0.24-beta.24: a row clicked - the search stops typing
+            choose(s, row);
         });
-        m.Bind("ground", &s.ground);
-        m.BindEventCallback("pk_choose", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            state().typing = false;  // 3.0.24-beta.24: a row clicked - the search stops typing
-            if (!a.empty()) choose(state(), a[0].Get<int>());
+        uikit::on(m, "pk_card", [&s](Rml::Event& e, int row) {  // 3.0.18-beta.142: a right click - the thing's card
+            if (e.GetParameter<int>("button", 0) == 1 && row >= 0 && size_t(row) < s.entries.size())
+                infocardwin::showItem(s.entries[size_t(row)].info);
         });
-        m.BindEventCallback("pk_card", [](Rml::DataModelHandle, Rml::Event& ev, const Rml::VariantList& a) {
-            State& st = state();  // 3.0.18-beta.142: a right click - the thing's card
-            if (a.empty() || ev.GetParameter<int>("button", 0) != 1) return;
-            const int at = a[0].Get<int>();
-            if (at >= 0 && size_t(at) < st.entries.size()) infocardwin::showItem(st.entries[size_t(at)].info);
-        });
-        m.BindEventCallback("pk_ok", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            press(state(), pc::kOkButton);
-        });
-        m.BindEventCallback("pk_cancel", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            press(state(), pc::kCancelButton);
-        });
+        uikit::on(m, "pk_ok", [&s] { press(s, pc::kOkButton); });
+        uikit::on(m, "pk_cancel", [&s] { press(s, pc::kCancelButton); });
     });
-    if (!s.live.made()) return;
-    const pc::Texts t = texts(s);
-    std::vector<PickEntryView> entries;
-    const bool searchable = pc::searchable(s.entries.size()) || !s.search.empty();  // 3.0.24-beta.24
-    if (!searchable) s.search.clear(), s.typing = false;
-    for (const int at : pc::shownOf(s.entries, s.search)) {
-        const pc::Entry& e = s.entries[size_t(at)];
-        PickEntryView v;
-        v.index = at;
-        v.name = e.refine > 0 ? "+" + std::to_string(e.refine) + " " + e.name : e.name;
-        v.inside = e.inside;
-        v.colour = e.colour;
-        if (e.icon && e.icon->width > 0) v.icon = uaui::picture(e.icon, uaui::stamp(e.icon), s.iconPrev[e.icon]);
-        entries.push_back(v);
+    const bool world = inGameWorld();
+    uint32_t window = 0;
+    const GamePick* const pick = world ? gamePick(window) : nullptr;
+    if (world) s.game.hold(window, on, pick ? pick->what : nullptr);
+    if (!s.open(on && pick, game, k, targetWidth, targetHeight)) {
+        s.window = 0;
+        return;
     }
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Items);
-    const bool same = entries.size() == s.entryViews.size() &&
-                      std::equal(entries.begin(), entries.end(), s.entryViews.begin(),
-                                 [](const PickEntryView& a, const PickEntryView& b) {
-                                     return a.name == b.name && a.icon == b.icon && a.inside == b.inside &&
-                                            a.colour == b.colour && a.index == b.index;
-                                 });
-    if (!same) s.entryViews = std::move(entries), s.live.doc.dirty("entries");
-    {  // 3.0.24-beta.24: the search's field, its caret blinking while it types
-        const bool caret = s.typing && (GetTickCount64() / 530) % 2 == 0;
-        const Rml::String word = say(settings::Text::ItemsSearch);
-        if (searchable != s.searchable || caret != s.caretOn || s.search != s.searchShown || word != s.searchWord ||
-            s.typing != s.typingShown) {
-            s.searchable = searchable, s.caretOn = caret, s.searchShown = s.search, s.searchWord = word;
-            s.typingShown = s.typing;
-            s.live.doc.dirtyAll();
-        }
+    s.kind = pick->kind;
+    if (std::exchange(s.window, window) != window) {  // another list: its own choice, no search yet
+        setSearch(s, ""), setTyping(s, false);
+        g_cartChosen = -1;
+        LOG_INFO("%s - the new card shows it", pick->what);
     }
-    if (t.title != s.title || t.message != s.message || t.ok != s.ok || t.cancel != s.cancel || t.empty != s.empty ||
-        t.hint != s.hint || s.show.selected != s.selected || ground != s.ground) {
-        s.title = t.title, s.message = t.message, s.ok = t.ok, s.cancel = t.cancel, s.empty = t.empty;
-        s.hint = t.hint, s.selected = s.show.selected, s.ground = ground;
-        s.live.doc.dirtyAll();
-    }
-    const auto place = [&s](int w, int h, int& x, int& y) {
-        const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
-    s.live.frame(s.shown, place, int(winstack::Win::Pick), nullptr);
-    int row = int(s.entryViews.size()) - 1;  // the chosen thing's among those the search keeps, -1 not one of them
-    while (row >= 0 && s.entryViews[size_t(row)].index != s.show.selected) --row;
+    s.entries = readList(s, window);
+    const int chosen = chosenOf(window, s.kind);
+    uikit::put(s.live.doc, "selected", s.selected, chosen < int(s.entries.size()) ? chosen : -1);
+    fill(s, uapad::runtime::navLook().shown);
+    s.put([&s](int w, int h) { return cardplace::box(w, h, s.targetW, s.targetH); });
+    int row = int(s.views.size()) - 1;  // the chosen thing's among those the search keeps, -1 not one of them
+    while (row >= 0 && s.views[size_t(row)].index != s.selected) --row;
     s.live.follow(".row", row, s.search);
 }
 
@@ -640,51 +440,27 @@ bool key(UINT m, WPARAM wp, LPARAM) {
             case VK_RETURN:
             case VK_TAB:
             case VK_DOWN:
-                s.typing = false;
+                setTyping(s, false);
                 s.skipChar = wp == VK_ESCAPE ? 27 : wp == VK_RETURN ? 13 : wp == VK_TAB ? 9 : 0;
                 return true;
             case VK_BACK: {
                 textfield::Field f{s.search, false};
                 textfield::backspace(f);
-                s.search = f.text;
+                setSearch(s, f.text);
                 s.skipChar = 8;
                 return true;
             }
-            case VK_DELETE: s.search.clear(); return true;
+            case VK_DELETE: setSearch(s, ""); return true;
             default: return true;  // every key the search's while it types
         }
     }
     if (m == WM_CHAR && wp >= 32 && wp != 127 && GetKeyState(VK_CONTROL) >= 0) {
         textfield::Field f{s.search, false};
-        if (textfield::type(f, typedUtf8(unsigned(wp)), kMostTyped)) s.search = f.text;
+        if (textfield::type(f, typedUtf8(unsigned(wp)), kMostTyped)) setSearch(s, f.text);
         return true;
     }
     return m == WM_KEYUP || m == WM_CHAR || m == WM_DEADCHAR;
 }
-
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
-    State& s = state();
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.live.shown) return;  // 3.0.18-beta.81
-    s.live.draw(s.shadow, record, renderer, s.scale, s.k);
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (s.live.shown) {  // 3.0.18-beta.81: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
-}
-
-bool shown() { return state().shown; }
 
 bool close() {
     State& s = state();
@@ -695,9 +471,9 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
+    uint32_t window = 0;
     if (!s.on || !inGameWorld()) return;
-    Kind kind = Kind::Identify;
-    if (const uint32_t window = gamePick(kind)) hold(s, window, true);
+    if (const GamePick* const pick = gamePick(window)) s.game.hold(window, true, pick->what);
 }
 
 void padCommand(PadCommand c) {
@@ -706,29 +482,20 @@ void padCommand(PadCommand c) {
     const int n = int(s.entries.size());
     switch (c) {
         case PadCommand::Up:  // 3.0.24-beta.30: over the rows a typed search keeps
-            choose(s, std::max(0, pc::stepShown(pc::shownOf(s.entries, s.search), s.show.selected, -1)));
+            choose(s, std::max(0, pc::stepShown(pc::shownOf(s.entries, s.search), s.selected, -1)));
             break;
         case PadCommand::Down:
-            choose(s, std::max(0, pc::stepShown(pc::shownOf(s.entries, s.search), s.show.selected, 1)));
+            choose(s, std::max(0, pc::stepShown(pc::shownOf(s.entries, s.search), s.selected, 1)));
             break;
         case PadCommand::Ok: press(s, pc::kOkButton); break;
         case PadCommand::Cancel: press(s, pc::kCancelButton); break;
         case PadCommand::Card:  // 3.0.18-beta.142
-            if (s.show.selected >= 0 && s.show.selected < n)
-                infocardwin::showItem(s.entries[size_t(s.show.selected)].info);
+            if (s.selected >= 0 && s.selected < n)
+                infocardwin::showItem(s.entries[size_t(s.selected)].info);
             break;
     }
 }
 
-bool box(int& x, int& y, int& w, int& h) {
-    const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
+LiveCard& card() { return state(); }
 
 }  // namespace uagfx::win::pickcardwin

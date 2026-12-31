@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -15,6 +14,7 @@
 #include "win/code_page.hpp"
 #include "win/emote_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/osk_window.hpp"
@@ -31,14 +31,11 @@ namespace {
 namespace cw = uagfx::chatwheel;
 
 // uaRO.exe's: the chat window (where the manager keeps it, its class, its SendMsg: 6 / 0x76 its Enter), its words'
-// and whisper name's edits; an edit's words (thiscall) and its SetText (vtable + 0x98); the send mode (0 near, 1 the
-// party, 2 the guild); the manager's SetFocus
+// and whisper name's edits; the send mode (0 near, 1 the party, 2 the guild); the manager's SetFocus
 constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatSend = 0x45EF90;
-constexpr uint32_t kWords = 0x68, kName = 0x6C, kGetText = 0x443300, kSetTextSlot = 0x98, kSendMode = 0x772D60;
+constexpr uint32_t kWords = 0x68, kName = 0x6C, kSendMode = 0x772D60;
 constexpr uint32_t kSetFocus = 0x4CE510, kSendMsgSlot = 0x94;
 constexpr int kButtonMsg = 6, kEnter = 0x76;
-using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
-using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 struct State {
@@ -83,16 +80,6 @@ uint32_t gameChat() {
     return w && read32(w) == kChatClass && read32(kChatClass + kSendMsgSlot) == kChatSend ? w : 0;
 }
 
-std::string editText(uint32_t edit) {
-    if (!edit) return "";
-    const char* t = reinterpret_cast<GetTextFn>(uintptr_t(kGetText))(edit);
-    return t ? std::string(t, strnlen(t, 256)) : std::string();
-}
-
-void setText(uint32_t edit, const std::string& text) {
-    if (edit) reinterpret_cast<SetTextFn>(uintptr_t(read32(read32(edit) + kSetTextSlot)))(edit, text.c_str());
-}
-
 // A line through the game's own chat line and its Enter, on `channel` (a command whatever the whisper's name); the
 // player's own words, the whisper's name and the send mode put back after
 bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
@@ -100,17 +87,17 @@ bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
     if (!chat || gameText.empty()) return false;
     const uint32_t words = read32(chat + kWords), name = read32(chat + kName);
     if (!words) return false;
-    const std::string keptWords = editText(words), keptName = editText(name);
+    const std::string keptWords = gameedit::raw(words), keptName = gameedit::raw(name);
     const uint32_t keptMode = read32(kSendMode);
     if (!command) {
         write32(kSendMode, uint32_t(channel));
-        if (!keptName.empty()) setText(name, "");
+        if (!keptName.empty()) gameedit::set(name, "");
     }
-    setText(words, gameText);
+    gameedit::set(words, gameText);
     reinterpret_cast<SendMsgFn>(uintptr_t(kChatSend))(chat, 0, kButtonMsg, kEnter, 0, 0);
-    setText(words, keptWords);
+    gameedit::set(words, keptWords);
     if (!command) {
-        if (!keptName.empty()) setText(name, keptName);
+        if (!keptName.empty()) gameedit::set(name, keptName);
         write32(kSendMode, keptMode);
     }
     return true;

@@ -381,10 +381,7 @@ static void liveFrame(State& s) {
         s.live.doc.dirtyAll();
     }
     if (s.caret.renew(f.focus ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
-    const auto place = [&s](int w, int h, int& x, int& y) {
-        const cardplace::At at = cardplace::middle(w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
+    const auto place = [&s](int w, int h) { return cardplace::middle(w, h, s.targetW, s.targetH); };
     s.live.frame(s.shown, place, int(winstack::Win::CharMake), ".ar, .field, .pt, .btn, .hc");
 }
 

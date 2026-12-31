@@ -92,7 +92,6 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    WindowEdge edge;
     HoverTip tip;  // the cell pointed at - its tip
     bool on = false, shown = false, hid = false, stateRead = false, bagAsked = false;
     unsigned codePage = 0;

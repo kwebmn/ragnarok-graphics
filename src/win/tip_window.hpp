@@ -3,10 +3,8 @@
 
 #include <cstdint>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::tipwin {
@@ -17,14 +15,11 @@ namespace uagfx::win::tipwin {
 // the game's list (tipOfTheday.txt, at 0x74B9F8: + 8 the first of its tips, each a list of lines), its number from
 // the window's + 0x64, the box from + 0x68; the game's window hidden while the card shows. On the game's thread.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);  // ← and → a tip back and on (the chat's line empty)
-bool shown();
-bool close();  // Esc: its close
+bool close();                            // Esc: its close
 void beforeGameDraw();
 enum class PadCommand : uint8_t { Back, Next, Close, Startup };
 void padCommand(PadCommand c);
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::tipwin

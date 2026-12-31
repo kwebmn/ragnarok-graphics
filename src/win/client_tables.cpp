@@ -320,6 +320,12 @@ std::string skillWords(int id, unsigned codePage) {
     return n != names.end() ? utf8Of(widened(hotbar::spaced(n->second), codePage)) : aegis;
 }
 
+const panel::Picture* itemIcon(int id, int side, float radius) {
+    const auto& files = itemFiles();
+    const auto f = files.find(std::to_string(id));
+    return f == files.end() ? nullptr : icon(f->second, side, radius);
+}
+
 std::string itemWords(int id, bool identified, unsigned codePage) {
     const std::string key = std::to_string(id);
     std::string words;

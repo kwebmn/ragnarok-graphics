@@ -402,9 +402,8 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     const bool show = want && s.live.made();
     if (!show && s.shown) uapad::gamewindow::setBlocked(Blocker::Quests, nullptr, nullptr, false);
     s.shown = show;
-    const auto place = [targetWidth, targetHeight](int w, int h, int& x, int& y) {
-        x = std::max(0, (targetWidth - w) / 2);
-        y = std::max(0, (targetHeight - h) * 2 / 5);
+    const auto place = [targetWidth, targetHeight](int w, int h) {
+        return cardplace::At{std::max(0, (targetWidth - w) / 2), std::max(0, (targetHeight - h) * 2 / 5)};
     };
     if (s.live.made()) s.live.frame(show, place, int(winstack::Win::Quests), ".qtab, .quest, .btn, .x");
     int x = 0, y = 0, w = 0, h = 0;

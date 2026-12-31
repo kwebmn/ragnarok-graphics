@@ -3,10 +3,8 @@
 
 #include <cstdint>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::pickcardwin {
@@ -19,14 +17,11 @@ namespace uagfx::win::pickcardwin {
 // the list's place), OK and cancel its buttons (6 / 0x76, 0x77); the game's window hidden (its shown flag 0). On the
 // game's thread.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
-bool shown();
 bool close();  // Esc: cancel
 bool key(UINT m, WPARAM wp, LPARAM lp);  // 3.0.24-beta.24: the search's keys while it types
 void beforeGameDraw();
 enum class PadCommand : uint8_t { Up, Down, Ok, Cancel, Card };  // .142 Card: Y
 void padCommand(PadCommand c);
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::pickcardwin

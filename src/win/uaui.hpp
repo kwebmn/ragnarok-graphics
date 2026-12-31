@@ -117,6 +117,15 @@ const std::string& live(LivePicture& picture);
 // 3.0.18-beta.19: a picture's content, roughly (its size and every 97th pixel) - a generation for picture() when its
 // maker draws it again in place
 int stamp(const panel::Picture* p);
+// 3.0.29-beta.51: the pictures of a part's list - an item's icon, a face - as <img> sources, each with the one it had
+// before; "" for none
+class Pictures {
+public:
+    std::string of(const panel::Picture* p);
+
+private:
+    std::map<const panel::Picture*, std::string> before_;
+};
 
 // One document of a part: its body the part's box, its model (named as the document) bound by the part
 class Doc {

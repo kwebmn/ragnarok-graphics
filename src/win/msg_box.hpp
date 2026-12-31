@@ -3,10 +3,8 @@
 
 #include <cstdint>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct LiveCard;
 }
 
 namespace uagfx::win::msgboxwin {
@@ -21,15 +19,12 @@ void setRelogin(bool on);
 // them, their buttons pressing its own; on the login's screens too. On the game's thread.
 void install();  // the two calls' words caught (their first instructions to a copy, as the chat's)
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);  // Enter and Esc: the box's own answers to them
-bool shown();
 bool asking();  // 3.0.11-beta.203: its card shown asking or telling - not «Please wait» (win/login_card's veil)
 bool close();  // Esc from the windows' stack
 void beforeGameDraw();
 enum class PadCommand : uint8_t { First, Second };  // A, B
 void padCommand(PadCommand c);
-bool box(int& x, int& y, int& w, int& h);
+LiveCard& card();
 
 }  // namespace uagfx::win::msgboxwin

@@ -18,6 +18,13 @@ Rml::ElementList byClass(Rml::ElementDocument* d, const char* cls) {
         if (e->IsVisible(true) && !e->HasAttribute("data-for")) shown.push_back(e);
     return shown;
 }
+
+// the model as the window has it: the social part's own, the ground its LiveCard's (win/live_card.hpp)
+void bindAll(Rml::DataModelConstructor& c, ul::Model& m) {
+    static Rml::String ground = "#0d1017";
+    ul::bind(c, m);
+    c.Bind("ground", &ground);
+}
 }  // namespace
 
 // 3.0.18-beta.141 (the owner: «все» - the friends and party card handier): its markup bound - a person's card (face
@@ -40,7 +47,7 @@ TEST(uikit_social_people_cards_and_menu) {
     m.menu = {"Шепнути", "Виключити", "Копіювати ім'я"};
     m.menuRow = 0;
     std::string error;
-    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { ul::bind(c, m); }, 200,
+    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { bindAll(c, m); }, 200,
                                             100, &error);
     if (!error.empty()) std::printf("RmlUi: %s", error.c_str());
     CHECK_EQ(error, std::string());
@@ -75,7 +82,7 @@ TEST(uikit_social_a_low_person_s_menu_in_sight) {
     }
     m.menu = {"Шепнути", "Запросити в групу", "Видалити з друзів", "Копіювати ім'я"};
     m.menuRow = -1;
-    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { ul::bind(c, m); }, 200, 100);
+    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { bindAll(c, m); }, 200, 100);
     CHECK(d != nullptr);
     if (!d) return;
     rmlhost::update();
@@ -122,7 +129,7 @@ TEST(uikit_social_no_friends_says_how) {
     m.nameHint = "Ім'я гравця";
     m.add = "Додати";
     std::string error;
-    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { ul::bind(c, m); }, 200,
+    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { bindAll(c, m); }, 200,
                                             100, &error);
     CHECK_EQ(error, std::string());
     rmlhost::update();
@@ -144,7 +151,7 @@ TEST(uikit_social_no_party_has_a_name_field_and_a_button) {
     m.partyHint = "Назва групи";
     m.create = "Створити групу";
     std::string error;
-    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { ul::bind(c, m); }, 200,
+    Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { bindAll(c, m); }, 200,
                                             100, &error);
     CHECK_EQ(error, std::string());
     rmlhost::update();

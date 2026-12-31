@@ -14,6 +14,7 @@ namespace uagfx::win::gameedit {
 std::string raw(uint32_t edit);                           // its words as the game keeps them (its code page)
 gamefield::Field read(uint32_t edit, unsigned codePage);  // as a card shows them
 gamefield::Field hidden(uint32_t edit, const char* star = "*");  // a password's: a star a letter
+void set(uint32_t edit, const std::string& text);  // other words put in (its code page), as its own class does it
 
 // The caret in a card's model: «caret» (its blink), «caret_at» and «caret_from» for <ua-field>'s caret and anchor
 template <class Model>

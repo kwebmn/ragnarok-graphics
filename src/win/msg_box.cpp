@@ -1,60 +1,45 @@
 #include "win/msg_box.hpp"
 
-#include <windowsx.h>
-
-#include <algorithm>
-#include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <string>
 #include <vector>
 
-#include "core/card_place.hpp"
-#include "core/net_reconnect.hpp"
-#include "core/window_stack.hpp"
 #include "core/ask_card.hpp"
 #include "core/game_words.hpp"
 #include "core/login_refusals.hpp"
+#include "core/net_reconnect.hpp"
+#include "core/play_limit.hpp"
 #include "core/settings/strings.hpp"
-#include "core/ui_style.hpp"
 #include "core/window_list.hpp"
-#include "pad/core/config/bindings.hpp"
-#include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/ask_buttons.hpp"
 #include "win/code_detour.hpp"
 #include "win/code_page.hpp"
-#include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
+#include "win/live_card.hpp"
 #include "win/log.hpp"
 #include "win/login_card.hpp"
 #include "win/login_refusal.hpp"
 #include "win/net_trail.hpp"
-#include "win/picture_draw.hpp"
 #include "win/play_limit.hpp"
 #include "win/real_ddraw.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
-#include "win/ui_live.hpp"
-#include "win/ui_sheet.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::msgboxwin {
 namespace {
 
 namespace ac = uagfx::askcard;
-using uapad::gamewindow::Blocker;
+using settings::Text;
 
 // uaRO.exe's: ErrorMsg (thiscall, the manager; the words, the kind: 0 OK, 2 Yes and No, 4 OK and Cancel; three more)
 // and the wait (the manager; the words, one more) - their first instructions, whole; the box at the manager's + 0x70,
-// the error's class and the wait's, its SendMsg (message 6 with a button's id: the game's + 0x224 set, its wait ends);
-// its Esc's answer + 0x58, its Enter's + 0x5C
-constexpr uint32_t kErrorMsg = 0x4CEDF0, kWaitMsg = 0x4CEFA0, kWindowMgr = 0x727ED8, kBoxAt = kWindowMgr + 0x70;
+// the error's class and the wait's (message 6 with a button's id: the game's + 0x224 set, its wait ends); its Esc's
+// answer + 0x58, its Enter's + 0x5C
+constexpr uint32_t kErrorMsg = 0x4CEDF0, kWaitMsg = 0x4CEFA0, kBoxAt = gamewnd::kManager + 0x70;
 const uint8_t kErrorCode[] = {0x55, 0x8B, 0xEC, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};
 const uint8_t kWaitCode[] = {0x55, 0x8B, 0xEC, 0x6A, 0xFF};
-constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kShown = 0x38, kSendMsgSlot = 0x94;
-constexpr uint32_t kEscAnswer = 0x58, kEnterAnswer = 0x5C;
+constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kEscAnswer = 0x58, kEnterAnswer = 0x5C;
 // 3.0.11-beta.172: the words the game asks with to open ragnarok.co.kr (FUN_005A40C0); the answers ErrorMsg returns
 constexpr uintptr_t kKoreanSiteAsk = 0x6D8258, kKoreanSiteAsk2 = 0x6D8210;
 constexpr int kOkAnswer = 0x76, kNoAnswer = 0x77;
@@ -62,11 +47,10 @@ constexpr int kOkAnswer = 0x76, kNoAnswer = 0x77;
 constexpr uint32_t kMsgString = 0x504FB0;
 constexpr int kNoServerLine = 1;
 using MsgStringFn = const char*(__cdecl*)(int line);
-constexpr int kButtonMsg = 6;
 // 3.0.11-beta.196 (the tester: «віконечко пліс вейт, теж треба в загальний стиль переробити» - and the ones «при зміні
 // на "інший персонаж"»): the game's own «Please wait...» - UI window 6 (class 0x698370, MakeWindow puts it in the
 // manager's list + 0x38 with no field of its own; its words msgstringtable's 0x79) - as the wait's card too
-constexpr uint32_t kPleaseWaitClass = 0x698370, kWindowsList = kWindowMgr + 0x38;
+constexpr uint32_t kPleaseWaitClass = 0x698370, kWindowsList = gamewnd::kManager + 0x38;
 constexpr int kPleaseWaitLine = 0x79;
 constexpr int kMostWaitsTold = 12;
 using ErrorFn = int(__attribute__((thiscall)) *)(uint32_t manager, const char* text, int kind, int a, int b, int c);
@@ -85,40 +69,23 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
 
-struct ButtonView {
-    Rml::String label, key;
-    bool main = false;
-};
-
-struct State {
-    uilive::Window live;  // 3.0.18-beta.74
-    std::vector<ButtonView> buttonViews;
-    Rml::String title, message, ground = "#10141cf0";
-    uisheet::Sheet sheet;  // 3.0.18-beta.37: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
-    WindowShadow shadow;
-    bool on = false, shown = false, hid = false, padNow = false;
-    // 3.0.18-beta.4: the game's «Please wait...» windows, held hidden while a card shows; 3.0.27-beta.80: all of them
+struct State : LiveCard {
+    // 3.0.18-beta.78 (R-8WH7KM: «Please wait…» and the login's errors not seen): outside the world too
+    State() : LiveCard(winstack::Win::Message) { live.anywhere = true; }
+    std::vector<AskButton> buttons;
+    Rml::String title, message;
+    gamewnd::Hidden game;
+    // 3.0.18-beta.4: the game's «Please wait...» windows, held hidden while the card is on; 3.0.27-beta.80: all of them
     windowlist::Held waits;
+    uint32_t waitTold = 0;  // the one of them the log has told
     unsigned codePage = 0;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
-    std::string text;  // the box's words as the game gave them (its code page)
-    ac::Kind kind = ac::Kind::Message;
-    uint32_t box = 0;
-    ac::Card card;
-    ac::Show show;
-    ac::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
+    std::string text;                      // the box's words as the game gave them (its code page)
+    bool ownWords = false;                 // 3.0.11-beta.172: `text` is the card's own (UTF-8), not the game's
+    ac::Kind kind = ac::Kind::Message;     // the box's
+    ac::Kind showing = ac::Kind::Message;  // the card's now: the box's, or a wait
     int told = 0;
     int toldWaits = 0;       // 3.0.27-beta.80: the waits' own count (they left none for the boxes' words)
     bool toldAgain = false;  // a call while its box is up logged (once a box)
-    bool ownWords = false;   // 3.0.11-beta.172: `text` is the card's own (UTF-8), not the game's
     // 3.0.22-beta.3 (ideas 1, 2): a drop's box - its words with the cause (UTF-8), the re-login's countdown
     bool relogin = true;
     std::string dropWords;
@@ -131,6 +98,8 @@ State& state() {
     static State s;
     return s;
 }
+
+std::string utf8(const State& s, const std::string& game) { return utf8Of(widened(game, s.codePage)); }
 
 std::string copied(const char* text) {
     if (!text) return "";
@@ -166,7 +135,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
             return kOkAnswer;
         }
         s.text = loginerr::words(r, language(), loginwin::account(),
-                                 utf8Of(widened(loginrefusal::handlingUntil(), s.codePage)));
+                                 utf8(s, loginrefusal::handlingUntil()));
         // 3.0.24-beta.31: a forbidden login (6) after the daily play-time limit's kick in this game - the server's
         // block for being kicked too often (core/play_limit)
         if (refusal == 6 && playlimitwin::kickedWithin(playlimit::kBlockRecentMs)) {
@@ -183,7 +152,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
     const bool up = read32(kBoxAt) != 0;
     // 3.0.11-beta.170 (R-KD2UQQ): a box up already - the game adds the line only when the call asks (b), else it
     // answers the call at once (its login asks again each turn while «Failed to Connect to Server.» is up)
-    s.text = ac::boxWords(s.text, words, up, b != 0);
+    s.text = ac::boxWords(s.text, up && s.ownWords ? utf8(s, words) : words, up, b != 0);
     if (!up) s.ownWords = false;
     if (!up) {
         s.kind = kind == 2 ? ac::Kind::Question : kind == 4 ? ac::Kind::Choice : ac::Kind::Message;
@@ -201,7 +170,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
             const std::string cause = limited ? playlimit::words(limit, playlimit::wordsIn(language()), true, pastMin)
                                               : reconnect::words(d, language());
             if (!cause.empty()) {
-                s.dropWords = utf8Of(widened(s.text, s.codePage)) + "\n" + cause;
+                s.dropWords = utf8(s, s.text) + "\n" + cause;
                 s.text = s.dropWords;
                 s.ownWords = true;
                 LOG_INFO("messages: the drop's cause under the box - %s", cause.c_str());
@@ -215,6 +184,8 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
             }
         }
     } else if (b) {
+        // 3.0.29-beta.51: the re-login's countdown writes the words anew each second - with the line added
+        if (s.reloginAt) s.dropWords = ac::boxWords(s.dropWords, utf8(s, words), true, true);
         if (s.told++ < 30) LOG_INFO("messages: a line added to the game's box - «%s»", words.c_str());
     } else if (!s.toldAgain) {
         s.toldAgain = true;
@@ -237,11 +208,9 @@ int __attribute__((thiscall)) waitMsg(uint32_t manager, const char* text, int a)
 
 // The game's box up now: the error's or the wait's
 uint32_t gameBox(bool& wait) {
-    const uint32_t b = read32(kBoxAt);
-    if (!b) return 0;
-    const uint32_t cls = read32(b);
+    const uint32_t b = read32(kBoxAt), cls = b ? read32(b) : 0;
     wait = cls == kWaitClass;
-    return cls == kErrorClass || cls == kWaitClass ? b : 0;
+    return wait || cls == kErrorClass ? b : 0;
 }
 
 // The game's «Please wait...» windows in its list, shown or held hidden by the card - the last opened last
@@ -249,93 +218,65 @@ std::vector<uint32_t> pleaseWaits() {
     return windowlist::ofClass(kWindowsList, kPleaseWaitClass, [](uint32_t at) { return read32(at); });
 }
 
-bool showWait(uint32_t w, bool on) { return write32(w + kShown, on ? 1 : 0); }
+bool showWait(uint32_t w, bool on) { return write32(w + gamewnd::kShown, on ? 1 : 0); }
 
 // 3.0.27-beta.80 (F192): every one of them out of sight - the choice of a character opens one (0x5A17F5), the map
 // server's address another behind it in the list (0x5A4A6B): the first alone was hidden, the other stood in its old
 // look beside the card till the map
 void hideWaits(State& s, const std::vector<uint32_t>& now) {
-    const int hidden = s.waits.hide(now, [](uint32_t w) { return read32(w + kShown) != 0; }, showWait);
+    const int hidden = s.waits.hide(now, [](uint32_t w) { return read32(w + gamewnd::kShown) != 0; }, showWait);
     if (hidden > 0 && now.size() > 1 && s.toldWaits++ < kMostWaitsTold)
         LOG_INFO("messages: %d more of the game's «Please wait» windows hidden - %zu of them in its list", hidden,
                  now.size());
-}
-
-std::string utf8(const State& s, const std::string& game) { return utf8Of(widened(game, s.codePage)); }
-
-ac::Texts texts(const State& s) {
-    ac::Texts t;
-    t.ok = say(settings::Text::AskOk);
-    t.yes = say(settings::Text::MsgYes);
-    t.no = say(settings::Text::MsgNo);
-    t.cancel = say(settings::Text::MsgCancel);
-    t.acceptKey = s.padNow ? uapad::buttonLabel(0) : "Enter";
-    t.okKey = s.padNow ? uapad::buttonLabel(0) : "Enter";
-    t.declineKey = s.padNow ? uapad::buttonLabel(1) : "Esc";
-    return t;
-}
-
-void render(State& s) {
-    ++s.sheetGen;
-}
-
-// The message's rows at the card's width, word by word as GDI measures them (its own line breaks kept)
-int rowsOf(const State& s, const std::string& utf8Text) {
-    const float width = ac::messageWidth(s.scale), px = 13 * s.scale;
-    int rows = 0;
-    size_t at = 0;
-    while (at <= utf8Text.size()) {
-        size_t end = utf8Text.find('\n', at);
-        if (end == std::string::npos) end = utf8Text.size();
-        const std::string line = utf8Text.substr(at, end - at);
-        float x = 0;
-        int lineRows = 1;
-        size_t from = 0;
-        while (from < line.size()) {
-            size_t sp = line.find(' ', from);
-            sp = sp == std::string::npos ? line.size() : sp + 1;
-            const float ww = float(wordsWidth(utf8Wide(line.substr(from, sp - from)), px, false));
-            if (x > 0 && x + ww > width) {
-                ++lineRows;
-                x = 0;
-            }
-            x += ww;
-            from = sp;
-        }
-        rows += lineRows;
-        at = end + 1;
-        if (end == utf8Text.size()) break;
-    }
-    return std::max(1, rows);
-}
-
-void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.74: the live box's own
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::Message, game, &r, false);
-}
-
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Message, nullptr, nullptr, false);
-    s.shown = false;
 }
 
 void pressId(State& s, int id, const char* why) {
     bool wait = false;
     const uint32_t b = gameBox(wait);
     if (!b || wait || !id) return;
-    const uint32_t send = read32(read32(b) + kSendMsgSlot);
     if (s.told++ < 30) LOG_INFO("messages: the box answered 0x%X (%s)", unsigned(id), why);
-    reinterpret_cast<SendMsgFn>(uintptr_t(send))(b, 0, kButtonMsg, id, 0, 0);
-    s.key.clear();
+    gamewnd::press(b, id);
 }
 
 void press(State& s, ac::Button b) { pressId(s, ac::gameButton(b), "its button"); }
+
+// The box's own answer to a key (kEnterAnswer, kEscAnswer); false: no box up that waits for one
+bool answer(State& s, uint32_t at, const char* why) {
+    bool wait = false;
+    const uint32_t b = s.shown && s.showing != ac::Kind::Wait ? gameBox(wait) : 0;
+    if (!b || wait) return false;
+    pressId(s, int(read32(b + at)), why);
+    return true;
+}
+
+// 3.0.22-beta.3 (idea 2): the countdown, then the box answered and the login in again
+void countDown(State& s) {
+    if (!s.reloginAt) return;
+    const ULONGLONG now = GetTickCount64();
+    if (!s.shown && now > s.reloginAt + 3000) {
+        s.reloginAt = 0;  // the box gone some other way
+    } else if (now >= s.reloginAt) {
+        s.reloginAt = 0;
+        s.tries.tried(now);
+        loginwin::relogin();
+        LOG_INFO("messages: the countdown over - the box answered, the login in again by itself");
+        press(s, ac::Button::Ok);
+    } else if (const int left = int((s.reloginAt - now + 999) / 1000); left != s.reloginShown) {
+        s.reloginShown = left;
+        s.text = s.dropWords + "\n" + reconnect::countdown(left, language());
+    }
+}
+
+void fill(State& s) {
+    // 3.0.11-beta.218 (core/game_words): the game's own Korean ones in the player's language, its colour marks out
+    const std::string known = s.ownWords ? std::string() : gamewords::known(s.text, language());
+    const std::string words = s.ownWords       ? s.text
+                              : !known.empty() ? known
+                                               : utf8(s, gamewords::withoutColours(s.text));
+    uikit::put(s.live.doc, "buttons", s.buttons, askButtons(s.showing, uapad::runtime::navLook().shown));
+    uikit::Values(s.live.doc)(s.title, say(s.showing == ac::Kind::Wait ? Text::MsgWaitTitle : Text::MsgTitle))(
+        s.message, words);
+}
 
 }  // namespace
 
@@ -349,237 +290,85 @@ void install() {
              g_error ? "caught" : "not caught (another build)", g_wait ? "caught" : "not caught (another build)");
 }
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
     s.codePage = codePage;
-    if (s.reloginAt) {  // 3.0.22-beta.3 (idea 2): the countdown, then the box answered and the login in again
-        const ULONGLONG now = GetTickCount64();
-        if (!s.shown && now > s.reloginAt + 3000) {
-            s.reloginAt = 0;  // the box gone some other way
-        } else if (now >= s.reloginAt) {
-            s.reloginAt = 0;
-            s.tries.tried(now);
-            loginwin::relogin();
-            LOG_INFO("messages: the countdown over - the box answered, the login in again by itself");
-            press(s, ac::Button::Ok);
-        } else if (const int left = int((s.reloginAt - now + 999) / 1000); left != s.reloginShown) {
-            s.reloginShown = left;
-            s.text = s.dropWords + "\n" + reconnect::countdown(left, language());
-            s.key.clear();
-        }
-    }
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("messages: [interface] messages = %d", on ? 1 : 0);
-    }
-    bool wait = false;
-    uint32_t box = g_error || g_wait ? gameBox(wait) : 0;
-    // 3.0.18-beta.4 (the tester: «все ще трапляються старі «Please wait...», на аккаунтах на які раніше не заходив»):
-    // the game's «Please wait...» windows hidden whatever box the card shows, given back when the card is off
-    const std::vector<uint32_t> inList = pleaseWaits();
-    if (on)
-        hideWaits(s, inList);
-    else
-        s.waits.giveBack(inList, showWait);
-    if (box) {  // the game's box hidden while ours shows; back when ours is off
-        if (on && read32(box + kShown) && write32(box + kShown, 0)) s.hid = true;
-        else if (!on && s.hid && write32(box + kShown, 1)) s.hid = false;
-    } else {
-        s.hid = false;
-        if (!inList.empty()) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
-            box = inList.front();
-            wait = true;
-            s.text = copied(reinterpret_cast<MsgStringFn>(kMsgString)(kPleaseWaitLine));
-            s.ownWords = false;
-            s.kind = ac::Kind::Wait;
-            if (box != s.box && s.toldWaits++ < kMostWaitsTold)
-                LOG_INFO("messages: the game's «Please wait» window (UI window 6) - «%s»", s.text.c_str());
-        }
-    }
-    if (!on || !box || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || s.text.empty()) {
-        hide(s);
-        s.box = 0;
-        return;
-    }
-    if (!s.shown || box != s.box) s.show = ac::Show{};
-    s.box = box;
-    s.k = float(k);
-    s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    s.padNow = uapad::runtime::navLook().shown;
-    s.card = ac::Card{};
-    s.card.kind = wait ? ac::Kind::Wait : s.kind;
-    s.card.title = say(wait ? settings::Text::MsgWaitTitle : settings::Text::MsgTitle);
-    // 3.0.11-beta.218 (core/game_words): the game's own Korean ones in the player's language, its colour marks out
-    const std::string known = s.ownWords ? std::string() : gamewords::known(s.text, language());
-    s.card.message = s.ownWords ? s.text : !known.empty() ? known : utf8(s, gamewords::withoutColours(s.text));
-    s.card.messageLines = rowsOf(s, s.card.message);
-    s.layout = ac::layout(s.card, targetWidth, targetHeight, s.scale, texts(s));
-    s.show.hover = -1;
-    int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy))
-        s.show.hover = ac::buttonAt(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                    float(cy) * float(k) - float(s.layout.y));
-    const std::string key = std::to_string(int(s.card.kind)) + ';' + s.card.message + ';' +
-                            std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + ';' +
-                            std::to_string(s.show.hover) + (s.padNow ? "P" : "") + '#' +
-                            std::to_string(uistyle::generation());
-    if (const std::string drawn = key + (uaui::readyAnywhere() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.37
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
-
-// 3.0.18-beta.74: the live box's model and place (at the middle across, a third down, by its own size)
-static void liveFrame(State& s) {
-    s.live.make("message box", kLive, [&](Rml::DataModelConstructor& m) {
-        if (auto v = m.RegisterStruct<ButtonView>()) {
-            v.RegisterMember("label", &ButtonView::label);
-            v.RegisterMember("key", &ButtonView::key);
-            v.RegisterMember("main", &ButtonView::main);
-        }
-        m.RegisterArray<std::vector<ButtonView>>();
-        m.Bind("buttons", &s.buttonViews);
+    countDown(s);
+    s.turn(on, "messages: [interface] messages");
+    s.make("message box", kLive, [&s](Rml::DataModelConstructor& m) {
+        uikit::rows<AskButton>(m, "label", &AskButton::label, "key", &AskButton::key, "main", &AskButton::main);
+        m.Bind("buttons", &s.buttons);
         m.Bind("title", &s.title);
         m.Bind("message", &s.message);
-        m.Bind("ground", &s.ground);
-        m.BindEventCallback("press_btn", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            State& st = state();
-            const std::vector<ac::Button> bs = ac::buttons(st.card.kind);
-            if (!a.empty() && a[0].Get<int>() >= 0 && a[0].Get<int>() < int(bs.size()))
-                press(st, bs[size_t(a[0].Get<int>())]);
+        uikit::on(m, "press_btn", [&s](int i) {
+            const std::vector<ac::Button> bs = ac::buttons(s.showing);
+            if (i >= 0 && i < int(bs.size())) press(s, bs[size_t(i)]);
         });
     });
-    if (!s.live.made()) return;
-    const ac::Texts t = texts(s);
-    std::vector<ButtonView> views;
-    for (const ac::Button b : ac::buttons(s.card.kind)) {
-        ButtonView v;
-        v.label = b == ac::Button::Accept    ? t.accept
-                  : b == ac::Button::Decline ? t.decline
-                  : b == ac::Button::Yes     ? t.yes
-                  : b == ac::Button::No      ? t.no
-                  : b == ac::Button::Cancel  ? t.cancel
-                                             : t.ok;
-        v.main = b != ac::Button::Decline && b != ac::Button::No && b != ac::Button::Cancel;
-        v.key = v.main ? (b == ac::Button::Ok ? t.okKey : t.acceptKey) : t.declineKey;
-        views.push_back(v);
+    bool wait = false;
+    uint32_t box = g_error || g_wait ? gameBox(wait) : 0;
+    s.game.hold(box, on, nullptr);
+    // 3.0.18-beta.4 (the tester: «все ще трапляються старі «Please wait...», на аккаунтах на які раніше не заходив»):
+    // the game's «Please wait...» windows hidden whatever box the card shows, given back when the card is off
+    const std::vector<uint32_t> waits = pleaseWaits();
+    if (on) hideWaits(s, waits);
+    else s.waits.giveBack(waits, showWait);
+    if (!box && !waits.empty()) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
+        box = waits.front();
+        wait = true;
+        s.text = copied(reinterpret_cast<MsgStringFn>(kMsgString)(kPleaseWaitLine));
+        s.ownWords = false;
+        s.kind = ac::Kind::Wait;
+        if (box != s.waitTold && s.toldWaits++ < kMostWaitsTold)
+            LOG_INFO("messages: the game's «Please wait» window (UI window 6) - «%s»", s.text.c_str());
+        s.waitTold = box;
+    } else {
+        s.waitTold = 0;
     }
-    const bool same = views.size() == s.buttonViews.size() &&
-                      std::equal(views.begin(), views.end(), s.buttonViews.begin(),
-                                 [](const ButtonView& a, const ButtonView& b) {
-                                     return a.label == b.label && a.key == b.key && a.main == b.main;
-                                 });
-    if (!same) s.buttonViews = std::move(views), s.live.doc.dirty("buttons");
-    const Rml::String ground = uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::Group::Windows);
-    if (s.card.title != s.title || s.card.message != s.message || ground != s.ground) {
-        s.title = s.card.title, s.message = s.card.message, s.ground = ground;
-        s.live.doc.dirtyAll();
-    }
-    const auto place = [&s](int w, int h, int& x, int& y) {
-        const cardplace::At at = cardplace::box(w, h, s.targetW, s.targetH);
-        x = at.x, y = at.y;
-    };
-    s.live.frame(s.shown, place, int(winstack::Win::Message), ".btn");
-}
-
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
-    State& s = state();
-    // 3.0.18-beta.78 (R-8WH7KM: «Please wait…» and the login's errors not seen - the box drawn by uaUI in the world
-    // alone, its picture outside it gone with beta.75): anywhere, the login's screens too
-    s.live.anywhere = true;
-    s.sheet.anywhere = true;
-    liveFrame(s);  // the old edition (the sheet) gone: the live window alone
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.live.shown) return;  // 3.0.18-beta.74
-    s.live.draw(s.shadow, record, renderer, s.scale, s.k);
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (!s.shown) return false;
-    const bool button = mouseButton(m);
-    if (!button && m != WM_MOUSEWHEEL) return false;
-    if (s.live.shown) {  // 3.0.18-beta.74: RmlUi's
-        if (!s.live.mouse(game, m, wp, lp)) return false;
-        result = 0;
-        return true;
-    }
-    return false;  // the old edition gone: the live window alone
+    if (!s.open(on && box && !s.text.empty(), game, k, targetWidth, targetHeight)) return;
+    s.showing = wait ? ac::Kind::Wait : s.kind;
+    fill(s);
+    s.put([&s](int w, int h) { return cardplace::box(w, h, s.targetW, s.targetH); }, ".btn");
 }
 
 void setRelogin(bool on) { state().relogin = on; }
 
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
-    if (s.reloginAt && s.shown && m == WM_KEYDOWN && wp == VK_ESCAPE) {  // 3.0.22-beta.3: the re-login cancelled
+    if (!s.shown || m != WM_KEYDOWN || (wp != VK_RETURN && wp != VK_ESCAPE)) return false;
+    if (s.reloginAt && wp == VK_ESCAPE) {  // 3.0.22-beta.3: the re-login cancelled
         s.reloginAt = 0;
         s.text = s.dropWords;
-        s.key.clear();
         LOG_INFO("messages: the re-login cancelled (Esc) - the box as it was");
         return true;
     }
-    if (!s.shown || s.card.kind == ac::Kind::Wait || m != WM_KEYDOWN || (wp != VK_RETURN && wp != VK_ESCAPE))
-        return false;
-    bool wait = false;
-    const uint32_t b = gameBox(wait);
-    if (!b || wait) return false;
-    pressId(s, int(read32(b + (wp == VK_RETURN ? kEnterAnswer : kEscAnswer))), wp == VK_RETURN ? "Enter" : "Esc");
-    return true;
+    return wp == VK_RETURN ? answer(s, kEnterAnswer, "Enter") : answer(s, kEscAnswer, "Esc");
 }
-
-bool shown() { return state().shown; }
 
 bool asking() {  // 3.0.11-beta.203: a box that asks or tells (not the wait's card)
     const State& s = state();
-    return s.shown && s.card.kind != ac::Kind::Wait;
+    return s.shown && s.showing != ac::Kind::Wait;
 }
 
-bool close() {
-    State& s = state();
-    if (!s.shown || s.card.kind == ac::Kind::Wait) return false;
-    bool wait = false;
-    const uint32_t b = gameBox(wait);
-    if (!b || wait) return false;
-    pressId(s, int(read32(b + kEscAnswer)), "Esc");
-    return true;
-}
+bool close() { return answer(state(), kEscAnswer, "Esc"); }
 
 void beforeGameDraw() {
     State& s = state();
-    bool wait = false;
     if (!s.on) return;
-    if (const uint32_t b = gameBox(wait); b && read32(b + kShown) && write32(b + kShown, 0)) s.hid = true;
+    bool wait = false;
+    s.game.hold(gameBox(wait), true, nullptr);
     hideWaits(s, pleaseWaits());  // 3.0.11-beta.196
 }
 
 void padCommand(PadCommand c) {
     State& s = state();
     if (!s.shown) return;
-    const std::vector<ac::Button> bs = ac::buttons(s.card.kind);
+    const std::vector<ac::Button> bs = ac::buttons(s.showing);
     const size_t i = c == PadCommand::First ? 0 : 1;
     if (i < bs.size()) press(s, bs[i]);
     else if (c == PadCommand::Second) close();
 }
 
-bool box(int& x, int& y, int& w, int& h) {
-    const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.74
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
+LiveCard& card() { return state(); }
 
 }  // namespace uagfx::win::msgboxwin
