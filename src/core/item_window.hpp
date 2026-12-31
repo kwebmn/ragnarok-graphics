@@ -26,7 +26,6 @@ struct Item {
     int refine = 0;
     bool identified = true;
     std::string name;  // UTF-8
-    std::string plain;  // 3.0.26-beta.7: its own name alone (no cards, no slots) - «[Name]» into the chat's line
     const panel::Picture* icon = nullptr;  // iconSide() square, premultiplied
     // 3.0.11-beta.112 (question 3 «да»): come into the bag since it was last pointed at - «нове» over its cell's
     // corner, its tab's count of them
@@ -51,11 +50,6 @@ struct Item {
     int cards[4] = {};
 };
 
-// 3.0.19-beta.47 (R-XHRKGN: «Речі» 1-3 ms and «Склад» 1.2-2 ms a frame on a laptop - each frame a key string of every
-// thing made anew): the things' key for a window's picture - their places, numbers, counts, refines, identified, icon
-// there, worn, starred, in their order - as one number (FNV-1a)
-uint64_t keyOf(const std::vector<Item>& items);
-
 // 3.0.11-beta.113 (the concept «Концепция окон и инвентаря», question 9 «давай»): «Усе», «Витратне» (potions, food,
 // scrolls), «Спорядження» (weapons, armour, the ammo), «Карти», «Різне» (the rest), «★» (the starred ones)
 enum class Tab : uint8_t { All, Use, Gear, Cards, Etc, Starred };
@@ -77,8 +71,8 @@ std::vector<int> shownOf(const std::vector<Item>& items, Tab tab, const std::str
 // 3.0.24-beta.51 (the audit 28.11, S1: «Склад» - no sort, no «покласти все», no «взяти все»): the shown in order -
 // the tabs' order (to use, gear, cards, the rest), then by name (any case), a higher refine first, then the place
 std::vector<int> sortedOf(const std::vector<Item>& items, const std::vector<int>& shown);
-// The bag's things of `tab` to put away whole: their places and counts - the worn and the starred stay
-std::vector<std::pair<int, int>> toPut(const std::vector<Item>& bag, Tab tab);
+// The bag's things of `tab` to put away whole, by their places: the worn and the starred stay
+std::vector<int> toPut(const std::vector<Item>& bag, Tab tab);
 // 3.0.11-beta.113: the starred things of each character - uaro-graphics\items-starred.txt, a line each: its name, a
 // tab, the items' numbers comma separated (none: no line)
 std::set<int> starredOf(const std::string& text, const std::string& who);
@@ -140,19 +134,26 @@ struct Show {
     std::string pickedText;
 };
 
-struct Layout {
+// 3.0.19-beta.47 (R-XHRKGN: «Речі» 1-3 ms and «Склад» 1.2-2 ms a frame on a laptop - each frame a key string of every
+// thing made anew); 3.0.29-beta.52: all that the window draws of its things, of what is done with them, of its words,
+// each as one number (core/hash64 Key64) - another number, the window drawn again. The things' is taken when they were
+// read, the others in each frame
+uint64_t keyOf(const std::vector<Item>& items);
+uint64_t keyOf(const Show& sh);
+uint64_t keyOf(const Texts& t);
+
+struct Layout : panel::Standing {
     float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;  // the picture in the target
     int columns = 8, rows = 5;
-    panel::Box glass, title, close, tabsRow, search, grid, footer, bar;
+    panel::Box title, close, tabsRow, search, grid, footer, bar;
     panel::Box picked;  // 3.0.18-beta.155: the footer's button for the things picked (0 wide: none)
     std::vector<panel::Box> tabs, cells;  // the cells shown (columns x rows)
     std::vector<panel::Box> acts;         // 3.0.24-beta.51: the window's own buttons (the storage's), as laid out
 };
 // 3.0.24-beta.48 (the audit 28.11, the owner's «сделать»): its own columns and rows (the corner's whole cells; 8 x 5
-// when none kept) - each cell the same size, the window wider and taller for more
-Layout layout(int x, int y, float scale, const Texts& t, const Measure& m,
-              windowsizes::Cells cells = windowsizes::Cells{8, 5});
+// when none kept) - each cell the same size, the window wider and taller for more. 3.0.29-beta.52: a first guess - the
+// boxes RmlUi laid out go into it (uikit/item_grid_live refit)
+Layout layout(int x, int y, float scale, windowsizes::Cells cells = windowsizes::Cells{8, 5});
 float cellStep(float scale);  // a cell with its gap, the window's pixels (the corner's whole cells)
 int mostScroll(const Layout& L, size_t count);
 
@@ -186,7 +187,6 @@ struct BarDrag {
 // 3.0.11-beta.196: the cell a hit points at - on its star too (its ☆ stays to be pressed); -1 none
 inline int pointedCell(const Hit& h) { return h.part == Part::Cell || h.part == Part::Star ? h.index : -1; }
 
-
 enum class Align : uint8_t { Left, Right, Center };
 struct Words {
     panel::Box box;
@@ -195,29 +195,6 @@ struct Words {
     float px = 12;
     bool bold = false;
     Align align = Align::Left;
-};
-// 3.0.18-beta.27 (uaUI's grid, docs/superpowers/plans/2026-11-09-uaui-migration.md stage 5): every part paint()
-// draws, placed - the window's pixels; w 0: not there
-enum class Tone : uint8_t { Green, Gold, Red };
-struct CellView {
-    panel::Box box;
-    int item = -1;  // its thing (items' index); -1 an empty cell
-    bool hot = false;
-    const panel::Picture* icon = nullptr;
-    float iconX = 0, iconY = 0, iconOpacity = 1;  // the icon's top left (centred in the cell)
-    panel::Box count, refine, fresh;  // the plates under the words
-};
-struct FlashView {
-    panel::Box cell, ring;
-    float fill = 0, ringAlpha = 0, iconAlpha = 0;  // the gold over the cell, its ring, its icon (an empty cell's)
-    const panel::Picture* icon = nullptr;
-};
-struct View {
-    std::vector<CellView> cells;
-    std::vector<FlashView> flashes;
-    panel::Box tabLine, caret, scroll, fill, tip, searchIcon;
-    Tone fillTone = Tone::Green;
-    bool bar = true;  // the weight's bar (not while «Ще» shows)
 };
 // 3.0.18-beta.94: a pointed thing's tip, its two first lines (its name and count; what the clicks do)
 std::string tipFirst(const Item& it);

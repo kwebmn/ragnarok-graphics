@@ -4,38 +4,46 @@
 #include <cmath>
 #include <cstdlib>
 
-#include "core/ui_icons.hpp"
-#include "core/ui_style.hpp"
+#include "core/hash64.hpp"
 
 namespace uagfx::itemwin {
 
 uint64_t keyOf(const std::vector<Item>& items) {
-    uint64_t h = 1469598103934665603ull;
-    const auto mix = [&h](uint64_t v) {
-        for (int b = 0; b < 8; ++b) {
-            h ^= (v >> (b * 8)) & 0xFF;
-            h *= 1099511628211ull;
-        }
-    };
-    mix(items.size());
+    Key64 k;
+    k.add(items.size());
     for (const Item& it : items) {
-        mix(uint64_t(uint32_t(it.index)) | uint64_t(uint32_t(it.id)) << 32);
-        mix(uint64_t(uint32_t(it.count)) | uint64_t(uint32_t(it.refine)) << 32);
-        mix(uint64_t(it.identified) | uint64_t(it.icon != nullptr) << 1 | uint64_t(it.worn) << 2 |
-            uint64_t(it.starred) << 3);
+        k.all(it.index, it.id, it.type, it.count, it.location, it.refine, it.identified, it.name, it.icon, it.fresh,
+              it.starred, it.worn);
+        k.all(it.compare, it.gains, it.losses, it.market, it.chance, it.elementRgb);  // its tip's
     }
-    return h;
+    return k.value();
 }
+
+uint64_t keyOf(const Show& sh) {
+    Key64 k;
+    k.add(sh.flashes.size());
+    for (const Flash& f : sh.flashes)
+        k.all(f.cell.x, f.cell.y, f.cell.w, f.cell.h, f.icon, f.t, f.label, f.rgb);
+    k.all(sh.tab, sh.scroll, sh.hover, sh.tip, sh.hoverTab, sh.hoverClose, sh.dropping);
+    k.all(sh.search, sh.typing, sh.typing && sh.caretOn, sh.also);  // the caret blinks only in a field with the keys
+    k.all(sh.weight, sh.weightMost, sh.overweight, sh.zeny, sh.pickedText, sh.picked.size());
+    for (const int at : sh.picked) k.add(at);
+    return k.value();
+}
+
+uint64_t keyOf(const Texts& t) {
+    Key64 k;
+    for (const std::string& tab : t.tabs) k.add(tab);
+    return k.all(t.title, t.hotkey, t.search, t.weight, t.use, t.wear, t.card, t.info, t.fresh, t.all, t.worn, t.keys)
+        .value();
+}
+
 namespace {
 
 // The concept's sizes at scale 1 (v17_windows): 500 wide; the title 46, the tabs 32, the search 34, cells 48 eight a
 // row 8 apart, five rows; the footer 40; the glass 90 % (chat and windows not under 80 %)
 constexpr float kW = 500, kTitleH = 46, kTabsH = 32, kSearchH = 34, kCell = 48, kGap = 8, kFooterH = 44, kSide = 18;
-constexpr int kColumns = 8, kRows = 5;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kGold2 = 0xC9A55B;
-constexpr uint32_t kCompare = 0xF2CF7A;  // 3.0.11-beta.285: the gear compared, gold
-constexpr uint32_t kMarket = 0x9FE07C;   // 3.0.11-beta.287: the site's market, green
-constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A, kGreen = 0x5FD08A, kRed = 0xFF7D6E;
+constexpr int kColumns = 8;
 
 size_t utf8Next(const std::string& s, size_t i) {
     const unsigned char c = static_cast<unsigned char>(s[i]);
@@ -195,7 +203,7 @@ int iconSide(float scale) { return int(std::lround(32 * scale)); }
 
 float cellStep(float scale) { return (kCell + kGap) * (scale > 0 ? scale : 1.0f); }
 
-Layout layout(int x, int y, float scale, const Texts& t, const Measure& m, windowsizes::Cells cells) {
+Layout layout(int x, int y, float scale, windowsizes::Cells cells) {
     Layout L;
     const float s = scale > 0 ? scale : 1.0f;
     L.s = s;
@@ -207,12 +215,9 @@ Layout layout(int x, int y, float scale, const Texts& t, const Measure& m, windo
     L.title = panel::Box{0, 0, w, kTitleH * s};
     L.close = panel::Box{w - side - 26 * s, (kTitleH * s - 26 * s) / 2, 26 * s, 26 * s};
     L.tabsRow = panel::Box{side, kTitleH * s, w - 2 * side, kTabsH * s};
-    float tx = side;
-    for (int i = 0; i < kTabs; ++i) {
-        const float tw = m(t.tabs[i], 13 * s, true) + 4 * s;
-        L.tabs.push_back(panel::Box{tx, L.tabsRow.y, tw, L.tabsRow.h});
-        tx += tw + 20 * s;
-    }
+    const float tab = L.tabsRow.w / float(kTabs);
+    for (int i = 0; i < kTabs; ++i)
+        L.tabs.push_back(panel::Box{side + float(i) * tab, L.tabsRow.y, tab, L.tabsRow.h});
     L.search = panel::Box{side, L.tabsRow.y + L.tabsRow.h + 12 * s, w - 2 * side, kSearchH * s};
     const float cell = kCell * s, gap = kGap * s;
     const float gridW = float(columns) * cell + float(columns - 1) * gap;
@@ -223,8 +228,7 @@ Layout layout(int x, int y, float scale, const Texts& t, const Measure& m, windo
             L.cells.push_back(panel::Box{L.grid.x + float(c) * (cell + gap), L.grid.y + float(r) * (cell + gap), cell,
                                          cell});
     L.footer = panel::Box{0, L.grid.y + L.grid.h + 14 * s, w, kFooterH * s};
-    L.bar = panel::Box{side + m(t.weight, 12 * s, false) + 12 * s, L.footer.y + L.footer.h / 2 - 3 * s, 130 * s,
-                       6 * s};
+    L.bar = panel::Box{side + 40 * s, L.footer.y + L.footer.h / 2 - 3 * s, 130 * s, 6 * s};
     L.glass = panel::Box{0, 0, w, L.footer.y + L.footer.h};
     L.w = int(std::ceil(w));
     L.h = int(std::ceil(L.glass.h));
@@ -260,11 +264,11 @@ std::vector<int> sortedOf(const std::vector<Item>& items, const std::vector<int>
     return out;
 }
 
-std::vector<std::pair<int, int>> toPut(const std::vector<Item>& bag, Tab tab) {
-    std::vector<std::pair<int, int>> out;
+std::vector<int> toPut(const std::vector<Item>& bag, Tab tab) {
+    std::vector<int> places;
     for (const Item& it : bag)
-        if (!it.worn && !it.starred && it.count > 0 && tabOf(it.type) == tab) out.emplace_back(it.index, it.count);
-    return out;
+        if (!it.worn && !it.starred && it.count > 0 && tabOf(it.type) == tab) places.push_back(it.index);
+    return places;
 }
 
 Hit hitTest(const Layout& L, size_t shownCount, int scroll, float x, float y) {

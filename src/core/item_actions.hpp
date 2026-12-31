@@ -17,6 +17,7 @@ enum class Kind : uint8_t {
     Use, Equip, Unequip, Drop                        // 3.0.24-beta.20: «Речі»'s (the bag's own)
 };
 itemstate::Where leaving(Kind k);  // the side whose answer (its thing going out) ends the action
+itemstate::Where arriving(Kind k);  // 3.0.29-beta.52: the side a move puts the thing into - its room tells how many fit
 enum class Result : uint8_t { Sent, Busy, NotConnected, NothingToMove };
 enum class Outcome : uint8_t { None, Done, TimedOut, Dropped, Refused };  // .9: Refused - a deal's answer not 0
 constexpr uint32_t kTimeoutMs = 2000;

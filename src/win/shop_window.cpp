@@ -1125,6 +1125,7 @@ void moveTo(int x, int y) {  // 3.0.11-beta.109: question 4 - beside the window 
     s.fy = std::clamp(float(y) / float(roomY), 0.0f, 1.0f);
     s.layout.x = x;
     s.layout.y = y;
+    s.live.doc.place(x, y);  // 3.0.29-beta.52: this very frame
     keepState(s);
 }
 

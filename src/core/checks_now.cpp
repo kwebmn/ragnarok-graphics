@@ -8,6 +8,36 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.52 (win/things_window: three windows of things on one base)
+        {"things_windows_29b52", "3.0.29-beta.52", "",
+         {"Items, Storage and Cart work as before", "«Речі», «Склад» і «Візок» працюють, як раніше",
+          "«Вещи», «Склад» и «Тележка» работают, как раньше"},
+         {"These three are written anew on one common base. Take and put things as you are used to: a double click, a "
+          "drag, several picked with Ctrl or Shift, Alt+right click, the search, the tabs, the star; with a controller "
+          "too. A problem - a thing goes elsewhere or not at all, a wrong amount of it, no icon or name, or the game's "
+          "old window seen behind.",
+          "Ці три вікна написано наново на одній спільній основі. Беріть і кладіть речі, як звикли: двічі клік, "
+          "перетягування, кілька вибраних через Ctrl чи Shift, Alt+правий клік, пошук, вкладки, зірочка; контролером "
+          "також. Проблема - річ потрапляє не туди або не рухається, не та кількість, немає значка чи назви або за "
+          "вікном видно старе вікно гри.",
+          "Эти три окна написаны заново на одной общей основе. Берите и кладите вещи, как привыкли: двойной клик, "
+          "перетаскивание, несколько выбранных через Ctrl или Shift, Alt+правый клик, поиск, вкладки, звёздочка; "
+          "контроллером тоже. Проблема - вещь попадает не туда или не двигается, не то количество, нет значка или "
+          "названия либо за окном видно старое окно игры."}},
+        // 3.0.29-beta.52 (win/window_stack dockFrame, core/window_drag lost)
+        {"bag_gives_way_29b52", "3.0.29-beta.52", "",
+         {"The storage opens beside «Items», not over it", "«Склад» відкривається поруч із вікном «Речі», а не поверх",
+          "«Склад» открывается рядом с окном «Вещи», а не поверх"},
+         {"Put «Items» in the middle of the screen and open the storage: with no room on either side the bag moves "
+          "aside and goes back when the storage closes. Then drag a thing out of the bag past the game's window and "
+          "let it go there: it stays in the bag. A problem - one lies over the other, the bag does not come back, or "
+          "the thing hangs on the cursor.",
+          "Поставте «Речі» посередині екрана й відкрийте склад: коли місця немає з жодного боку, сумка відсувається, а "
+          "після закриття складу повертається. Потім перетягніть річ із сумки за межі вікна гри й відпустіть: вона "
+          "лишається в сумці. Проблема - одне вікно лежить на іншому, сумка не повертається або річ висить на курсорі.",
+          "Поставьте «Вещи» посередине экрана и откройте склад: если места нет ни с одной стороны, сумка отодвигается, "
+          "а после закрытия склада возвращается. Потом перетащите вещь из сумки за пределы окна игры и отпустите: она "
+          "остаётся в сумке. Проблема - одно окно лежит на другом, сумка не возвращается или вещь висит на курсоре."}},
         // 3.0.29-beta.51 (win/live_card: sixteen windows on one base)
         {"live_windows_29b51", "3.0.29-beta.51", "",
          {"Sixteen windows work as before", "Шістнадцять вікон працюють, як раніше",

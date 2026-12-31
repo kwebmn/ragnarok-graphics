@@ -668,6 +668,7 @@ void moveTo(int x, int y, bool keep) {
     s.fy = std::clamp(float(y) / float(roomY), 0.0f, 1.0f);
     s.layout.x = x;
     s.layout.y = y;
+    s.live.doc.place(x, y);  // 3.0.29-beta.52: this very frame
     if (keep) keepState(s);
 }
 

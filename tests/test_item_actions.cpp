@@ -218,3 +218,14 @@ TEST(item_actions_use_equip_drop_wait_for_their_answers) {
     CHECK(q.askDrop(6, 3, 0, true, 6100, out) == ia::Result::NothingToMove);
     CHECK(q.askUse(8, 1, false, 7000, out) == ia::Result::NotConnected);
 }
+
+// 3.0.29-beta.52: the side a move puts the thing into - whose room says how many of it fit
+TEST(item_actions_the_side_a_thing_comes_to) {
+    using K = itemactions::Kind;
+    using W = itemstate::Where;
+    CHECK(itemactions::arriving(K::FromStorage) == W::Bag && itemactions::arriving(K::FromCart) == W::Bag);
+    CHECK(itemactions::arriving(K::ToStorage) == W::Storage && itemactions::arriving(K::CartToStorage) == W::Storage);
+    CHECK(itemactions::arriving(K::ToCart) == W::Cart && itemactions::arriving(K::StorageToCart) == W::Cart);
+    for (const K k : {K::ToStorage, K::FromStorage, K::ToCart, K::FromCart, K::StorageToCart, K::CartToStorage})
+        CHECK(itemactions::arriving(k) != itemactions::leaving(k));
+}

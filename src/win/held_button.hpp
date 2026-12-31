@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include "core/mouse_button.hpp"
+#include "core/window_drag.hpp"
 #include "pad/win/remote.hpp"
 
 namespace uagfx::win {
@@ -20,6 +21,13 @@ inline bool handHolds(bool left = true) {
 inline bool buttonHeld(bool left = true) {
     const uapad::remote::Mouse r = uapad::remote::mouse();
     return mousebutton::held(handHolds(left), r.on, r.buttons, left, buttonsSwapped());
+}
+
+// 3.0.29-beta.52: in each frame of a window things are dragged out of - one whose button came up outside the game's
+// window given up (core/window_drag lost), the places lit for it dark again
+inline void giveUpLost(windrag::Press& p) {
+    const bool dragged = p.dragging;
+    if (windrag::lost(p, buttonHeld(), GetTickCount64()) && dragged) windrag::clear();
 }
 
 }  // namespace uagfx::win

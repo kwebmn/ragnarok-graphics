@@ -9,6 +9,14 @@
 using namespace uagfx;
 using winstack::Win;
 
+namespace {
+
+bool same(const winstack::Box& a, const winstack::Box& b) {
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
+}  // namespace
+
 TEST(window_stack_the_last_opened_or_clicked_on_top) {
     winstack::Stack s;
     CHECK(!s.top());
@@ -35,7 +43,6 @@ TEST(window_stack_the_last_opened_or_clicked_on_top) {
 TEST(window_stack_a_new_window_beside_the_one_in_its_place) {
     using winstack::Box;
     const std::vector<Box> open = {Box{100, 100, 400, 300}};
-    const auto same = [](Box a, Box b) { return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h; };
     CHECK(same(winstack::place(Box{600, 100, 300, 200}, open, 1920, 1080, 8, 24), Box{600, 100, 300, 200}));  // free
     CHECK(same(winstack::place(Box{480, 120, 300, 200}, open, 1920, 1080, 8, 24), Box{480, 120, 300, 200}));  // sliver
     CHECK(same(winstack::place(Box{150, 150, 300, 200}, open, 1920, 1080, 8, 24), Box{508, 100, 300, 200}));  // right
@@ -56,15 +63,44 @@ TEST(window_stack_docks_the_equipment_beside_the_bag) {
     using winstack::Side;
     const Box bag{800, 200, 600, 700}, gear{300, 150, 450, 600};
     CHECK(winstack::dockSide(bag, gear, 1920) == Side::Left);
-    const Box left = winstack::docked(bag, gear, Side::Left);
-    CHECK(left.x == 350 && left.y == 200 && left.w == 450 && left.h == 600);
+    const winstack::Pair left = winstack::docked(bag, gear, Side::Left, 1920, 1080);
+    CHECK(same(left.follower, Box{350, 200, 450, 600}) && same(left.leader, bag));
     const Box narrow{100, 200, 600, 700};
     CHECK(winstack::dockSide(narrow, gear, 1920) == Side::Right);  // no room on its left
-    CHECK(winstack::docked(narrow, gear, Side::Right).x == 700);
-    CHECK(winstack::docked(gear, bag, Side::Right).x == 750);  // the gear dragged: the bag follows on its right
+    CHECK(winstack::docked(narrow, gear, Side::Right, 1920, 1080).follower.x == 700);
+    // the gear dragged: the bag follows on its right
+    CHECK(winstack::docked(gear, bag, Side::Right, 1920, 1080).follower.x == 750);
     CHECK(winstack::opposite(Side::Left) == Side::Right);
 }
 
+// 3.0.29-beta.52 (found by the live check of .51: «Склад» 804 wide opened beside «Речі» 949 wide at 520 of 1920 - no
+// room on either side of it, and it covered a third of the bag, though the two fit the screen): the leader gives way,
+// by the least it takes
+TEST(window_stack_docked_pair_whole_on_the_screen) {
+    using winstack::Box;
+    using winstack::Side;
+    const Box bag{520, 238, 949, 796}, storage{0, 238, 804, 728};
+    CHECK(winstack::dockSide(bag, storage, 1920) == Side::Left);  // 284 to the right, not 353 to the left
+    winstack::Pair p = winstack::docked(bag, storage, Side::Left, 1920, 1080);
+    CHECK(same(p.follower, Box{0, 238, 804, 728}) && same(p.leader, Box{804, 238, 949, 796}));
+    const Box nearer{300, 100, 949, 796};
+    CHECK(winstack::dockSide(nearer, storage, 1920) == Side::Right);
+    p = winstack::docked(nearer, storage, Side::Right, 1920, 1080);
+    CHECK(same(p.leader, Box{167, 100, 949, 796}) && same(p.follower, Box{1116, 100, 804, 728}));
+    // together wider than the screen: the leader where it stands, the other as near as the edge lets it
+    const Box wide{200, 50, 900, 600};
+    CHECK(winstack::dockSide(wide, Box{0, 0, 700, 600}, 1280) == Side::Left);
+    p = winstack::docked(wide, Box{0, 0, 700, 600}, Side::Left, 1280, 720);
+    CHECK(same(p.leader, wide) && same(p.follower, Box{0, 50, 700, 600}));
+    // the follower's foot on the screen too
+    p = winstack::docked(Box{800, 500, 600, 300}, Box{300, 150, 450, 700}, Side::Left, 1920, 1080);
+    CHECK(p.leader.y == 500 && p.follower.y == 380);
+    // dragged past the edge: the pair stops there as one window
+    p = winstack::docked(Box{-40, 100, 600, 300}, Box{0, 0, 450, 300}, Side::Left, 1920, 1080);
+    CHECK(p.leader.x == 450 && p.follower.x == 0);
+    p = winstack::docked(Box{1700, 100, 600, 300}, Box{0, 0, 450, 300}, Side::Left, 1920, 1080);
+    CHECK(p.leader.x == 1320 && p.follower.x == 870);
+}
 
 // 3.0.22-beta.40 (the owner's interface over the MCP: the character block's size grip over «Навички»): a point under a
 // window of the stack - the panels under it show no grip there

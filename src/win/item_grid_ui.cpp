@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/hash64.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 
@@ -27,9 +28,8 @@ std::string source(Ui& u, const std::string& key, const panel::Picture* p) {
 
 }  // namespace
 
-bool Ui::frame(const char* name, bool on, int x, int y, int generation, const iw::Layout& L,
-               const std::vector<iw::Item>& items, const std::vector<int>& shown, const iw::Show& sh,
-               const iw::Texts& t, const iw::Measure&) {
+bool Ui::frame(const char* name, bool on, uint64_t things, const iw::Layout& L, const std::vector<iw::Item>& items,
+               const std::vector<int>& shown, const iw::Show& sh, const iw::Texts& t) {
     if (!uaui::ready() || !on || L.w <= 0) {
         doc.show(false);
         return false;
@@ -39,8 +39,11 @@ bool Ui::frame(const char* name, bool on, int x, int y, int generation, const iw
         doc.window = true;
         if (!doc.make(name, ig::rml(), [&](Rml::DataModelConstructor& c) { ig::bind(c, model); })) return false;
     }
-    if (generation != gen) {
-        gen = generation;
+    Key64 key;
+    key.all(things, iw::keyOf(sh), iw::keyOf(t), L.s, L.columns, L.rows, uistyle::generation());
+    for (const ig::ActV& a : acts) key.all(a.name, a.on, a.hot);
+    if (key.value() != said) {
+        said = key.value();
         const ig::Model before = model;  // 3.0.18-beta.175: what changed alone said to RmlUi
         model.acts = acts;               // 3.0.24-beta.51
         model.ground = hexOf(0x10141C, int(std::lround(uistyle::window() * 255)), uitheme::groupOf(name));
@@ -82,14 +85,15 @@ bool Ui::frame(const char* name, bool on, int x, int y, int generation, const iw
         // 3.0.18-beta.175 (R-6PYQQG: ~60 times a second all of it while open - each use's flash a generation)
         for (const char* name : ig::changed(before, model)) doc.dirty(name);
     }
-    if (model.tip) {  // beside the pointed cell, by the tip's own size as laid out last
-        const float tx = model.tipX, ty = model.tipY;
-        ig::placeTip(doc.doc(), model, L, sh.hover - sh.scroll * std::max(1, L.columns));
-        if (tx != model.tipX || ty != model.tipY) doc.dirty("tipX"), doc.dirty("tipY");
-    }
-    doc.place(x, y);
     doc.show(true);
     return true;
+}
+
+void Ui::tipAt(const iw::Layout& L, const iw::Show& sh) {
+    if (!model.tip) return;
+    const float x = model.tipX, y = model.tipY;
+    ig::placeTip(doc.doc(), model, L, sh.hover - sh.scroll * std::max(1, L.columns));
+    if (x != model.tipX || y != model.tipY) doc.dirty("tipX"), doc.dirty("tipY");
 }
 
 void Ui::refit(iw::Layout& L) const {

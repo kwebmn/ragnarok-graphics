@@ -73,16 +73,22 @@ Box place(Box wanted, const std::vector<Box>& open, int screenW, int screenH, in
 }
 
 Side dockSide(Box bag, Box gear, int screenW) {
-    if (bag.x - gear.w >= 0 || bag.x + bag.w + gear.w > screenW) return Side::Left;
-    return Side::Right;
+    const int left = gear.w - bag.x, right = bag.x + bag.w + gear.w - screenW;  // how far the bag has to give way
+    if (left <= 0) return Side::Left;
+    if (right <= 0) return Side::Right;
+    return left <= right || bag.w + gear.w > screenW ? Side::Left : Side::Right;
 }
 
 Side opposite(Side s) { return s == Side::Left ? Side::Right : Side::Left; }
 
-Box docked(Box leader, Box follower, Side side) {
+Pair docked(Box leader, Box follower, Side side, int screenW, int screenH) {
+    if (const int most = screenW - leader.w - follower.w; most >= 0) {  // the screen holds the two: whole on it
+        const int before = side == Side::Left ? follower.w : 0;
+        leader.x = std::clamp(leader.x, before, before + most);
+    }
     follower.x = side == Side::Left ? leader.x - follower.w : leader.x + leader.w;
     follower.y = leader.y;
-    return follower;
+    return Pair{leader, inside(follower, screenW, screenH)};
 }
 
 bool covers(const std::vector<Box>& open, int x, int y) {

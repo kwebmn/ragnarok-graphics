@@ -75,3 +75,13 @@ TEST(pick_card_pad_walks_the_shown_rows) {
     CHECK_EQ(pickcard::stepShown(shown, -1, 1), 1);  // none chosen: the first
     CHECK_EQ(pickcard::stepShown({}, 3, 1), -1);
 }
+
+// 3.0.29-beta.52 (seen live in .51, the arrows' choice): Enter with a row chosen opened the chat's line under the list
+// instead of the list's OK. The list's while a row is chosen; the search's while it types; the chat's own Enter first
+TEST(pick_card_enter_is_its_ok) {
+    CHECK(pickcard::enterPicks(0, false, false));
+    CHECK(pickcard::enterPicks(5, false, false));
+    CHECK(!pickcard::enterPicks(-1, false, false));  // nothing chosen: as before
+    CHECK(!pickcard::enterPicks(0, true, false));    // the search types: Enter ends it
+    CHECK(!pickcard::enterPicks(0, false, true));    // the chat's line has the caret or words in it: sent
+}

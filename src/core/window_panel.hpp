@@ -23,6 +23,12 @@ struct Box {
     float x = 0, y = 0, w = 0, h = 0;
     bool contains(float px, float py) const { return px >= x && py >= y && px < x + w && py < y + h; }
 };
+// 3.0.29-beta.52: a window laid out - where it stands on the target, its size, its glass (in its own pixels): what each
+// window's layout begins with (core/window_place puts it, win/placed_window holds it)
+struct Standing {
+    int x = 0, y = 0, w = 0, h = 0;
+    Box glass;
+};
 struct CardBoxes {
     Box plate, name, levels, hp, sp;  // levels w 0: narrowed, no room for them; name and levels w 0 too: icons
     Box number;                       // the window's number: its badge; an icon's upper part

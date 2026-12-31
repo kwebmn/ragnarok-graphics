@@ -2,6 +2,7 @@
 #include <windows.h>
 
 #include <array>
+#include <cstdint>
 
 #include "core/window_stack.hpp"
 #include "pad/win/game_window.hpp"
@@ -32,6 +33,7 @@ struct Row {
     void (*hide)() = nullptr;  // before the game draws: its own window this one stands for out of sight
     bool (*key)(UINT m, WPARAM wp, LPARAM lp) = nullptr;  // the keys of its own
     bool (*close)() = nullptr;  // Esc on the top one, as its ✕; none: an Esc of its own, or no closing it
+    bool (*drop)(int x, int y, uint32_t drag) = nullptr;  // the game's drag let go at its x, y; false: not taken
     void (*moveTo)(int x, int y, bool keep) = nullptr;  // none: it stands where it opens
     bool (*moving)() = nullptr;                         // its title dragged now (those that dock to «Речі»)
     const char* size = nullptr;                         // its line in uaro-graphics\window-sizes.txt
@@ -44,6 +46,7 @@ struct Row {
     }
     constexpr Row keys(bool (*k)(UINT, WPARAM, LPARAM)) const { return with([&](Row& r) { r.key = k; }); }
     constexpr Row closes(bool (*c)()) const { return with([&](Row& r) { r.close = c; }); }
+    constexpr Row takes(bool (*d)(int, int, uint32_t)) const { return with([&](Row& r) { r.drop = d; }); }
     constexpr Row moves(void (*to)(int, int, bool), bool (*now)() = nullptr) const {
         return with([&](Row& r) { r.moveTo = to, r.moving = now; });
     }
@@ -62,5 +65,6 @@ private:
 
 const std::array<Row, size_t(winstack::kWins)>& all();  // in winstack::Win's order
 inline const Row& of(winstack::Win w) { return all()[size_t(w)]; }
+const Row* of(uapad::gamewindow::Blocker b);  // the window the game's mouse is kept from there; null: no window's
 
 }  // namespace uagfx::win::windowstable

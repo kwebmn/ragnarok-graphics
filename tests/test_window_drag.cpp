@@ -28,3 +28,20 @@ TEST(window_drag_tells_what_is_dragged) {
     windrag::clear();
     CHECK(windrag::now().kind == windrag::Kind::None);
 }
+
+// 3.0.29-beta.52: the button came up outside the game's window - its message never comes. The thing hung on the cursor,
+// and the next click put it down where it happened to be: on the ground
+TEST(window_drag_let_go_outside_the_window_is_given_up) {
+    windrag::Press p;
+    CHECK(!windrag::lost(p, false, 1000));  // nothing pressed
+    windrag::pressed(p, 3, 100, 100);
+    CHECK(windrag::moved(p, 150, 100, 1.0f));
+    CHECK(!windrag::lost(p, true, 1000));
+    CHECK(!windrag::lost(p, false, 1010));  // its message may still be on its way
+    CHECK(!windrag::lost(p, false, 1010 + windrag::kLostMs - 1));
+    CHECK(!windrag::lost(p, true, 2000));  // down again: counted anew
+    CHECK(!windrag::lost(p, false, 3000));
+    CHECK(windrag::lost(p, false, 3000 + windrag::kLostMs));
+    CHECK(p.index < 0 && !p.dragging);  // given up, nothing let go
+    CHECK(windrag::released(p) < 0);
+}

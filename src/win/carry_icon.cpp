@@ -1,5 +1,7 @@
 #include "win/carry_icon.hpp"
 
+#include <cmath>
+
 #include "win/picture_draw.hpp"
 
 namespace uagfx::win::carryicon {
@@ -27,6 +29,13 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     drawPart(record, renderer, *g_put.pic, *g_put.texture, *g_put.texW, *g_put.texH, *g_put.upload, g_put.x, g_put.y,
              g_put.k);
     g_put = Put{};
+}
+
+void Carried::show(const panel::Picture* icon, int cursorX, int cursorY, float k) {
+    if (!icon || icon->width <= 0) return;
+    if (icon != of_) of_ = icon, picture_ = *icon, upload_ = true;
+    put(picture_, texture_, texW_, texH_, upload_, int(std::lround(float(cursorX) * k)) - icon->width / 2,
+        int(std::lround(float(cursorY) * k)) - icon->height / 2, k);
 }
 
 }  // namespace uagfx::win::carryicon

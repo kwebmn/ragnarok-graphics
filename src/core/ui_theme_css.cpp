@@ -707,8 +707,8 @@ ua-field { white-space: pre; image-color: #c9a55b6b; }
 .lw .gauge .fill { display: block; height: 7dp; border-radius: 4dp; background-color: #5fd08a; }
 .lw .gauge .fill.love { background-color: #f07aa8; }
 /* 3.0.18-beta.140 (R-JA8NME, a clumsy look): two in a row - their padding inside the width (46% + 4% + padding was over
-   100%: one a row, pushed right by .btns) */
-.lw .grid4 { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 12dp; }
+   100%: one a row, pushed right by .btns). 3.0.29-beta.52: heavier than .btns below, whose flex-end won over it */
+.lw .btns.grid4 { flex-wrap: wrap; justify-content: space-between; margin-top: 12dp; }
 .lw .grid4 .btn { box-sizing: border-box; width: 49%; margin: 0 0 6dp 0; text-align: center; }
 .lw .btn.off { color: #9aa3b5; background-color: #ffffff08; }
 .macw { width: 460dp; }

@@ -13,14 +13,10 @@
 #include "pad/win/game_window.hpp"
 #include "win/code_detour.hpp"
 #include "win/hotbar.hpp"
-#include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
-#include "win/item_window.hpp"
 #include "win/log.hpp"
-#include "win/cart_window.hpp"
-#include "win/storage_window.hpp"
-#include "win/trade_window.hpp"
 #include "win/view3d.hpp"
+#include "win/windows_table.hpp"
 
 #include <array>
 #include <unordered_map>
@@ -223,12 +219,8 @@ int __attribute__((thiscall)) droppedOn(uint32_t manager, int x, int y, uint32_t
     using uapad::gamewindow::Blocker;  // 3.0.27-beta.15: the more skill bars the hotbar's too
     const bool bar = part == int(Blocker::Hotbar) || part == int(Blocker::Hotbar2) ||
                      part == int(Blocker::Hotbar3) || part == int(Blocker::HotbarOwn);
-    const bool taken = (bar && hotbarwin::drop(x, y, drag)) ||
-                       (part == int(uapad::gamewindow::Blocker::Items) && itemswin::drop(x, y, drag)) ||
-                       (part == int(uapad::gamewindow::Blocker::Equip) && equipwin::drop(x, y, drag)) ||  // .97
-                       (part == int(uapad::gamewindow::Blocker::Storage) && storagewin::drop(x, y, drag)) ||  // .115
-                       (part == int(uapad::gamewindow::Blocker::Trade) && tradewin::drop(x, y, drag)) ||  // .116
-                       (part == int(uapad::gamewindow::Blocker::Cart) && cartwin::drop(x, y, drag));  // .154
+    const windowstable::Row* window = windowstable::of(Blocker(part));
+    const bool taken = bar ? hotbarwin::drop(x, y, drag) : window && window->drop && window->drop(x, y, drag);
     if (!taken) reinterpret_cast<NoDropFn>(uintptr_t(kNoDrop))(0, x, y, drag);
     if (g_drops++ < 10)
         LOG_INFO("world mouse: a drag let go over %s (%d, %d) - %s", kParts[part], x, y,

@@ -32,6 +32,8 @@ inline bool searchable(size_t entries) { return entries > kSearchFrom; }
 // 3.0.24-beta.30: the pad's ↑ ↓ over the rows a search keeps - the next shown one after (dir > 0) or before the chosen
 // (a hidden one chosen: the next shown that way; none: the first); the ends stay; -1 none shown
 int stepShown(const std::vector<int>& shown, int selected, int dir);
+// 3.0.29-beta.52: Enter presses its OK; `chatTakes` - the chat's line has the caret or words, Enter is its own
+inline bool enterPicks(int chosen, bool typing, bool chatTakes) { return chosen >= 0 && !typing && !chatTakes; }
 
 // 3.0.19-beta.1 (the testers: «тут код карти прописує, а встарому назви»): a Teleport / Warp Portal row naming a map
 // (its code, «.gat» or not, any case) - the client's name for it (data\mapnametable.txt via refindex::mapNames: whole,

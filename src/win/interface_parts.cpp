@@ -114,6 +114,7 @@
 #include "win/target_card.hpp"
 #include "win/text_sizes_hook.hpp"
 #include "win/threat_arc.hpp"
+#include "win/things_window.hpp"
 #include "win/tip_window.hpp"
 #include "win/tk_mission.hpp"
 #include "win/tracker.hpp"
@@ -140,6 +141,10 @@ namespace {
 template <auto Lay, bool Config::*On>
 void window(const Frame& f) {
     Lay(f.window, f.ui.*On, f.codePage, f.k, f.width, f.height);
+}
+template <ThingsWindow& (*Of)(), bool Config::*On>
+void things(const Frame& f) {
+    Of().frame(f.window, f.ui.*On, f.codePage, f.k, f.width, f.height);
 }
 template <auto Lay, bool Config::*On>
 void panel(const Frame& f) {
@@ -473,7 +478,7 @@ constexpr Part kParts[] = {
     {"equipwin", window<equipwin::frame, &Config::equipWindow>},
     {"npcwin", npcTalk},
     {"shopwin", window<shopwin::frame, &Config::shopWindow>},
-    {"storagewin", window<storagewin::frame, &Config::storageWindow>},
+    {"storagewin", things<storagewin::window, &Config::storageWindow>},
     {"tradewin", window<tradewin::frame, &Config::tradeWindow>},
     {"menuwin", menu},
     {"infocardwin", cards},
@@ -483,7 +488,7 @@ constexpr Part kParts[] = {
     {"loginwin", login},
     {"charselectwin", charSelect},
     {"charmakewin", window<charmakewin::frame, &Config::charMakeWindow>},
-    {"cartwin", window<cartwin::frame, &Config::cartWindow>},
+    {"cartwin", things<cartwin::window, &Config::cartWindow>},
     {"vendshopwin", vendShop},
     {"pickcardwin", window<pickcardwin::frame, &Config::pickWindows>},
     {"oldwindows", gameWindows},

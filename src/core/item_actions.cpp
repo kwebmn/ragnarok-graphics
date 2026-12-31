@@ -18,6 +18,16 @@ itemstate::Where leaving(Kind k) {
     }
 }
 
+itemstate::Where arriving(Kind k) {
+    switch (k) {
+        case Kind::ToStorage:
+        case Kind::CartToStorage: return itemstate::Where::Storage;
+        case Kind::ToCart:
+        case Kind::StorageToCart: return itemstate::Where::Cart;
+        default: return itemstate::Where::Bag;
+    }
+}
+
 Result Queue::ask(Kind k, uint16_t index, uint32_t amount, uint32_t have, bool connected, uint32_t nowMs,
                   itempackets::Bytes& out) {
     out.clear();

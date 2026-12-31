@@ -54,10 +54,7 @@ const char* kindName(itemactions::Kind k) {
     return "?";
 }
 
-void say(State& s, settings::Text t) {
-    s.words = uagfx::win::say(t);
-    s.wordsUntil = GetTickCount64() + kWordsMs;
-}
+void say(State&, settings::Text t) { note(uagfx::win::say(t)); }
 
 }  // namespace
 
@@ -108,6 +105,11 @@ void packet(uint16_t id, const uint8_t* p) {
 }
 
 const itemstate::State& state() { return st().items; }
+
+void note(const std::string& words) {
+    st().words = words;
+    st().wordsUntil = GetTickCount64() + kWordsMs;
+}
 
 itemactions::Result ask(itemactions::Kind k, uint16_t index, uint32_t amount) {
     State& s = st();

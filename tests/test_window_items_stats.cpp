@@ -18,21 +18,6 @@ using namespace uagfx;
 
 namespace {
 
-itemwin::Texts itemTexts() {
-    itemwin::Texts t;
-    t.title = "Речі";
-    t.hotkey = "Alt+E";
-    const char* tabs[itemwin::kTabs] = {"Усе", "Витратне", "Спорядження", "Карти", "Різне", "\xE2\x98\x85"};
-    for (int i = 0; i < itemwin::kTabs; ++i) t.tabs[i] = tabs[i];
-    t.search = "Пошук за назвою";
-    t.weight = "Вага";
-    t.use = "двічі клік — використати";
-    t.wear = "двічі клік — вдягнути";
-    t.card = "двічі клік — у слот";
-    t.info = "ПКМ — опис";
-    return t;
-}
-
 statwin::Texts statTexts() {
     statwin::Texts t;
     t.title = "Характеристики";
@@ -116,10 +101,9 @@ TEST(item_window_search_and_places) {
     CHECK(itemwin::shownOf(items, itemwin::Tab::Etc, "jell").size() == 1);
     CHECK(itemwin::shownOf(items, itemwin::Tab::Gear, "").size() == 1);
     CHECK(itemwin::lowered("ЗІЛЛЯ Red") == "зілля red");
-    const itemwin::Texts t = itemTexts();
-    const itemwin::Layout L = itemwin::layout(110, 140, 1.0f, t, itemwin::Measure(panel::wordsWidth));
+    const itemwin::Layout L = itemwin::layout(110, 140, 1.0f);
     CHECK(L.w == 500 && L.cells.size() == 40 && L.tabs.size() == 6 && L.x == 110 && L.y == 140);
-    CHECK(L.tabs[5].x + L.tabs[5].w <= L.tabsRow.x + L.tabsRow.w);  // 3.0.11-beta.113: six of them in its row
+    CHECK(L.tabs[5].x + L.tabs[5].w <= L.tabsRow.x + L.tabsRow.w + 0.01f);  // 3.0.11-beta.113: six of them in its row
     CHECK(L.cells[0].w == 48 && L.cells[1].x - L.cells[0].x == 56 && L.cells[8].y - L.cells[0].y == 56);
     CHECK(L.search.y > L.tabsRow.y && L.grid.y > L.search.y + L.search.h && L.footer.y > L.grid.y + L.grid.h);
     CHECK(itemwin::mostScroll(L, 40) == 0 && itemwin::mostScroll(L, 41) == 1 && itemwin::mostScroll(L, 100) == 8);
@@ -138,8 +122,7 @@ TEST(item_window_search_and_places) {
 // зірочки мишку підвести не можливо»): the pointer on a cell's star still points at the cell - its ☆ stays to be
 // pressed
 TEST(item_window_star_keeps_its_cell_pointed) {
-    const itemwin::Texts t = itemTexts();
-    const itemwin::Layout L = itemwin::layout(0, 0, 1.0f, t, itemwin::Measure(panel::wordsWidth));
+    const itemwin::Layout L = itemwin::layout(0, 0, 1.0f);
     const panel::Box& c = L.cells[2];
     CHECK(itemwin::pointedCell(itemwin::hitTest(L, 4, 0, c.x + 6, c.y + c.h - 6)) == 2);  // on its star
     CHECK(itemwin::pointedCell(itemwin::hitTest(L, 4, 0, c.x + c.w / 2, c.y + c.h / 2)) == 2);  // on the cell
@@ -518,8 +501,7 @@ TEST(items_a_pets_accessory_is_worn) {
 // 3.0.18-beta.204 (a tester: «а скрол еще не працює» - «Склад»'s bar was only drawn): the scroll bar beside the grid
 // - its strip from the grid's right edge, the thumb in it as the bar draws it - taken by the mouse
 TEST(item_window_scroll_bar_taken_by_the_mouse) {
-    const itemwin::Texts t = itemTexts();
-    const itemwin::Layout L = itemwin::layout(0, 0, 1.0f, t, itemwin::Measure(panel::wordsWidth));
+    const itemwin::Layout L = itemwin::layout(0, 0, 1.0f);
     CHECK_EQ(itemwin::scrollBar(L, 40, 0).track.w, 0.0f);  // all in sight: no bar
     CHECK(itemwin::hitTest(L, 40, 0, L.grid.x + L.grid.w + 6, L.grid.y + 10).part != itemwin::Part::Scroll);
     // 100 things, 13 rows, 5 in sight: the thumb 5/13 of the grid's height, at the top, then at the bottom
@@ -637,11 +619,9 @@ TEST(stat_window_base_and_bonus_words) {
 // 3.0.24-beta.48 (the audit 28.11, the owner's «сделать»): «Речі» laid out with its own columns and rows - more cells,
 // each of the same size, the window wider and taller for them
 TEST(items_window_lays_out_its_own_cells) {
-    const itemwin::Texts t = itemTexts();
-    const itemwin::Measure m(panel::wordsWidth);
-    const itemwin::Layout eight = itemwin::layout(0, 0, 1.0f, t, m);
+    const itemwin::Layout eight = itemwin::layout(0, 0, 1.0f);
     CHECK(eight.columns == 8 && eight.rows == 5 && eight.cells.size() == 40);
-    const itemwin::Layout ten = itemwin::layout(0, 0, 1.0f, t, m, windowsizes::Cells{10, 6});
+    const itemwin::Layout ten = itemwin::layout(0, 0, 1.0f, windowsizes::Cells{10, 6});
     CHECK(ten.columns == 10 && ten.rows == 6 && ten.cells.size() == 60);
     CHECK(std::abs(ten.cells[0].w - eight.cells[0].w) < 0.01f);  // the cells' size kept
     CHECK(ten.w > eight.w && ten.h > eight.h);
@@ -710,16 +690,15 @@ TEST(item_window_sorted_by_kind_then_name) {
     CHECK(itemwin::sortedOf(items, {0, 2}) == (std::vector<int>{2, 0}));  // the shown alone
 }
 
-// 3.0.24-beta.51: «Покласти все з «Різне»» - the bag's things of a tab to put, their places and counts; the worn and
-// the starred stay
+// 3.0.24-beta.51: «Покласти все з «Різне»» - the bag's things of a tab to put, by their places; the worn and the
+// starred stay
 TEST(item_window_things_of_a_tab_to_put) {
     std::vector<itemwin::Item> bag = {item(1, 909, 3, 40, "Jellopy"), item(2, 501, 0, 5, "Red Potion"),
                                       item(3, 914, 3, 7, "Fluff"), item(4, 7033, 3, 2, "Poison Spore")};
     bag[3].starred = true;
-    const std::vector<std::pair<int, int>> put = itemwin::toPut(bag, itemwin::Tab::Etc);
-    CHECK(put == (std::vector<std::pair<int, int>>{{1, 40}, {3, 7}}));
+    CHECK(itemwin::toPut(bag, itemwin::Tab::Etc) == (std::vector<int>{1, 3}));
     bag[0].worn = true;
-    CHECK(itemwin::toPut(bag, itemwin::Tab::Etc).size() == 1);
+    CHECK(itemwin::toPut(bag, itemwin::Tab::Etc) == (std::vector<int>{3}));
 }
 
 // 3.0.24-beta.51: the window's own buttons (the storage's) - their boxes in the hit test

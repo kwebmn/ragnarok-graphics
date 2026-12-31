@@ -30,6 +30,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_mode.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/open_page.hpp"
 #include "win/pad_carry.hpp"
@@ -984,6 +985,7 @@ std::string actPicture(State& s, int act, int side) {
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
+    giveUpLost(s.press);
     namespace gl = uikit::guild;
     s.sheetShown = s.live.frame("guild", s.shown, s.layout.x, s.layout.y, s.sheetGen, gl::rml(), gl::bind,
                                 [&](gl::Model& m) {

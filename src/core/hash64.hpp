@@ -1,6 +1,9 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <string>
+#include <type_traits>
 
 // 3.0.5-beta.11 (R-455GWU: a third of the 32-bit game's thread in one std::unordered_map look-up on «Високі»):
 // std::hash of a 64-bit number in a 32-bit build is its low half alone (libstdc++'s size_t is 32 bits there) - a key
@@ -26,6 +29,46 @@ struct Hash64 {
         return size_t(k);
     }
     size_t operator()(int64_t k) const { return (*this)(uint64_t(k)); }
+};
+
+// 3.0.29-beta.52 (the audit 31.12, task 16): one number of all that a picture is made of, told value by value - another
+// number, another picture. In place of the long strings the windows built each frame to see whether to draw again
+class Key64 {
+public:
+    template <class... Values>
+    Key64& all(const Values&... values) {
+        (add(values), ...);
+        return *this;
+    }
+    template <class Value>
+    Key64& add(const Value& v) {
+        if constexpr (std::is_convertible_v<Value, std::string>) {
+            words(v);
+        } else if constexpr (std::is_floating_point_v<Value>) {
+            const float f = float(v);
+            uint32_t bits = 0;
+            std::memcpy(&bits, &f, sizeof bits);
+            mix(bits);
+        } else if constexpr (std::is_pointer_v<Value>) {
+            mix(uint64_t(reinterpret_cast<uintptr_t>(v)));
+        } else {
+            mix(uint64_t(v));
+        }
+        return *this;
+    }
+    uint64_t value() const { return h_; }
+
+private:
+    void mix(uint64_t v) { h_ = mix64(h_ ^ v); }
+    void words(const std::string& s) {  // their length first: "ab", "c" is not "a", "bc"
+        mix(s.size());
+        for (size_t i = 0; i < s.size(); i += 8) {
+            uint64_t eight = 0;
+            std::memcpy(&eight, s.data() + i, s.size() - i < 8 ? s.size() - i : 8);
+            mix(eight);
+        }
+    }
+    uint64_t h_ = 0;
 };
 
 }  // namespace uagfx

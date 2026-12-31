@@ -25,6 +25,17 @@ int released(Press& p) {
     return index;
 }
 
+bool lost(Press& p, bool held, uint64_t now) {
+    if (p.index < 0 || held) {
+        p.upSince = 0;
+        return false;
+    }
+    if (!p.upSince) p.upSince = now;
+    if (now - p.upSince < kLostMs) return false;
+    p = Press{};
+    return true;
+}
+
 void set(const Thing& t) { current() = t; }
 
 void clear() { current() = Thing{}; }

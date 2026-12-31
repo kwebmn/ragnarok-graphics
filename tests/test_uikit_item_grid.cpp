@@ -27,8 +27,6 @@ iw::Texts texts() {
     return t;
 }
 
-float measure(const std::string& s, float px, bool bold) { return float(s.size()) * px * (bold ? 0.6f : 0.55f); }
-
 struct Grid {
     std::vector<iw::Item> items;
     std::vector<int> shown;
@@ -54,7 +52,7 @@ void make(Grid& g, int things, windowsizes::Cells cells = windowsizes::Cells{8, 
     g.sh.weight = 120;
     g.sh.weightMost = 800;
     g.sh.zeny = 15000;
-    g.L = iw::layout(0, 0, 1, texts(), measure, cells);
+    g.L = iw::layout(0, 0, 1, cells);
     ig::fill(g.m, g.L, g.items, g.shown, g.sh, texts(), [](const panel::Picture*) { return std::string(); });
     std::string error;
     g.doc = rmlhost::load(ig::rml(), [&](Rml::DataModelConstructor& c) { ig::bind(c, g.m); }, 40, 30, &error);
@@ -198,7 +196,7 @@ TEST(uikit_item_grid_takes_the_windows_own_scale) {
     std::vector<iw::Item> items(3);
     std::vector<int> shown{0, 1, 2};
     iw::Show sh;
-    iw::Layout L = iw::layout(0, 0, 1.25f, texts(), measure);
+    iw::Layout L = iw::layout(0, 0, 1.25f);
     static ig::Model m;
     ig::fill(m, L, items, shown, sh, texts(), [](const panel::Picture*) { return std::string(); });
     CHECK(std::abs(m.base - 15) < 0.01f);
@@ -275,7 +273,7 @@ TEST(uikit_item_grid_tabs_are_icons_named_on_hover) {
         iw::Show sh;
         sh.tab = iw::Tab(3);
         sh.hoverTab = 1;
-        iw::Layout L = iw::layout(0, 0, scale, t, measure);
+        iw::Layout L = iw::layout(0, 0, scale);
         static ig::Model m;
         m.tabIcons.clear();
         for (int i = 0; i < iw::kTabs; ++i) m.tabIcons.push_back("pic:tab" + std::to_string(i));

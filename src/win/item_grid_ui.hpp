@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -20,20 +21,20 @@ namespace uagfx::win::itemgridui {
 // cell); refit() puts its boxes into the window's layout each frame, so the window's own clicks, drags, drops, wheel,
 // keys and the pad find the cells where they are drawn.
 struct Ui {
-    // Shown at (x, y) when uaUI is ready and `on`; `gen` another one: everything said again. False: not shown
-    bool frame(const char* name, bool on, int x, int y, int gen, const itemwin::Layout& L,
+    // Shown with these things when uaUI is ready and `on`; false: not. `things`: a key of the shown ones (core/
+    // item_window keyOf) - 3.0.29-beta.52: with the words', the layout's and the buttons' it tells whether anything is
+    // to be said anew, each window counted that by itself, and each left something out
+    bool frame(const char* name, bool on, uint64_t things, const itemwin::Layout& L,
                const std::vector<itemwin::Item>& items, const std::vector<int>& shown, const itemwin::Show& sh,
-               const itemwin::Texts& t, const itemwin::Measure& m);
+               const itemwin::Texts& t);
     // RmlUi's boxes (as laid out last) into the window's layout - its size, glass, tabs, search, cells, footer
     void refit(itemwin::Layout& L) const;
-    void raise() {  // 3.0.18-beta.43: as uisheet::Sheet's (.44 its gold edge)
-        doc.raise(10 + uaui::windowRank());
-        doc.mark(uaui::windowMarked());
-    }
+    // ... and, the boxes of this frame known: the tip beside the pointed cell, by its own size
+    void tipAt(const itemwin::Layout& L, const itemwin::Show& sh);
     uaui::Doc doc;
     uikit::itemgrid::Model model;
     std::vector<uikit::itemgrid::ActV> acts;  // 3.0.24-beta.51: the window's own buttons (the storage's), said anew
-    int gen = -1;
+    uint64_t said = 0;
     std::map<std::string, panel::Picture> made;
     std::map<std::string, std::string> sources;
 };

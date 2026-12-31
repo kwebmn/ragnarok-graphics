@@ -104,13 +104,14 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         n.altHeld = front && GetKeyState(VK_MENU) < 0;
         n.freeCamera = view3dwin::freeCamera();
         n.skillWait = view3dwin::skillWait();
-        n.itemsShared = storagewin::shown() || cartwin::shown();
+        const ThingsWindow &bag = itemswin::window(), &storage = storagewin::window(), &cart = cartwin::window();
+        n.itemsShared = storage.shown || cart.shown;
         n.flightPoints = view3dwin::flightPoints();  // 3.0.22-beta.24
         n.flying = view3dwin::flying();
         n.lapse = timelapsewin::state();
         n.sleighReady = sleighkey::ready();  // 3.0.25-beta.48
         n.chatChosen = chatwin::wordsChosen();  // 3.0.26-beta.7: the chat's Ctrl+C, its Shift+click from the bag
-        n.bagOpen = itemswin::shown();
+        n.bagOpen = bag.shown;
         n.chatLine = chatwin::takesWords();
         n.chatRows = chatwin::pointerOverRows();  // 3.0.26-beta.10
         n.partyRows = config.partyPanel && config.partyFrames && partywin::pointerOverRows();  // 3.0.27-beta.13
@@ -146,7 +147,7 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
         s.chosenWas = n.chatChosen;
         s.copies = copies, s.puts = puts;
         done[size_t(kh::Moment::ItemPicks)] =
-            n.itemsShared && storagewin::pickedCount() + cartwin::pickedCount() + itemswin::pickedCount() > 0;
+            n.itemsShared && bag.picked.count() + storage.picked.count() + cart.picked.count() > 0;
         bool changed = false;
         const kh::Moment m = s.shower.frame(GetTickCount(), kh::momentsOf(n), done, s.seen, changed);
         if (changed) keep(s);

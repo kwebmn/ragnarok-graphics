@@ -675,39 +675,21 @@ bool carryPad(const PadState& pad, DWORD now) {
     return true;
 }
 
-// 3.0.11-beta.91: «Речі» open - the D-pad (or the left stick) moves its frame, A uses, Y its card, X «Призначити»,
-// LB / RB the tabs, B or Start close the game's window; the character stands meanwhile
-bool itemsPad(const PadState& pad, DWORD now) {
+// «Речі», «Склад» or «Візок» on top - the D-pad (or the left stick) moves its frame, A does what a double click does, Y
+// the thing's card, X takes it up to carry, LB / RB the tabs, B or Start close it; the character stands meanwhile
+bool thingsPad(uagfx::win::ThingsWindow& window, const PadState& pad, DWORD now) {
     State& s = S();
     const uint16_t buttons = pad.connected ? pad.buttons : 0;
     const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
     s.prevPadButtons = buttons;
-    using uagfx::win::itemswin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down}, {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Use},   {kPadY, PadCommand::Card},
-        {kPadX, PadCommand::Assign},  {kPadLB, PadCommand::TabBack}, {kPadRB, PadCommand::TabOn},
-        {kPadB, PadCommand::Close},   {kPadStart, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::itemswin::padCommand(command);
-    return true;
-}
-
-// 3.0.11-beta.115: «Склад» open - the D-pad (or the left stick) moves its frame, A takes the thing into the bag (the
-// game's count window for a stack), Y its card, LB / RB the tabs, B or Start close the storage
-bool storagePad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::storagewin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},  {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Take},     {kPadY, PadCommand::Card},
-        {kPadLB, PadCommand::TabBack},  {kPadRB, PadCommand::TabOn},   {kPadB, PadCommand::Close},
-        {kPadStart, PadCommand::Close}, {kPadX, PadCommand::Carry}};  // 3.0.11-beta.121: X takes it up
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::storagewin::padCommand(command);
+    using uagfx::win::ThingsPad;
+    constexpr std::pair<uint16_t, ThingsPad> kKeys[] = {
+        {kPadUp, ThingsPad::Up},       {kPadDown, ThingsPad::Down}, {kPadLeft, ThingsPad::Left},
+        {kPadRight, ThingsPad::Right}, {kPadA, ThingsPad::Take},    {kPadY, ThingsPad::Card},
+        {kPadX, ThingsPad::Carry},     {kPadLB, ThingsPad::TabBack}, {kPadRB, ThingsPad::TabOn},
+        {kPadB, ThingsPad::Close},     {kPadStart, ThingsPad::Close}};
+    for (const auto& [button, command] : kKeys)
+        if (down & button) window.pad(command);
     return true;
 }
 
@@ -848,24 +830,6 @@ bool charMakePad(const PadState& pad, DWORD now) {
                                                     {kPadA, PadCommand::Make},    {kPadB, PadCommand::Cancel}};
     for (const auto& [button, command] : keys)
         if (down & button) uagfx::win::charmakewin::padCommand(command);
-    return true;
-}
-
-// 3.0.11-beta.154: «Візок» open - the D-pad (or the left stick) moves its frame, A takes the thing into the bag (the
-// game's count window for a stack), Y its card, LB / RB the tabs, B or Start close the cart window
-bool cartPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::cartwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},  {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Take},     {kPadY, PadCommand::Card},
-        {kPadLB, PadCommand::TabBack},  {kPadRB, PadCommand::TabOn},   {kPadB, PadCommand::Close},
-        {kPadStart, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::cartwin::padCommand(command);
     return true;
 }
 
@@ -1495,12 +1459,12 @@ void tick() {
                   : uagfx::win::padassignwin::isOpen() && !menuOpen ? assignPad(pad, now)  // 3.0.11-beta.91
                   : uagfx::win::padtileswin::isOpen() && !menuOpen ? tilePad(pad, now)    // 3.0.11-beta.90
                   : drive && *top == Win::Reference                ? referencePad(winPad, now)  // 3.0.11-beta.21
-                  : drive && *top == Win::Items                    ? itemsPad(winPad, now)   // .91
+                  : drive && *top == Win::Items   ? thingsPad(uagfx::win::itemswin::window(), winPad, now)    // .91
                   : drive && *top == Win::Stats                    ? statsPad(winPad, now)   // .92
                   : drive && *top == Win::Skills                   ? skillsPad(winPad, now)  // .96
                   : drive && *top == Win::Equip                    ? equipPad(winPad, now)   // .97
                   : drive && *top == Win::Shop                     ? shopPad(winPad, now)    // .100
-                  : drive && *top == Win::Storage                  ? storagePad(winPad, now)  // .115
+                  : drive && *top == Win::Storage ? thingsPad(uagfx::win::storagewin::window(), winPad, now)  // .115
                   : drive && *top == Win::Trade                    ? tradePad(winPad, now)    // .116
                   : drive && *top == Win::Menu                     ? menuPad(winPad, now)     // .140
                   : drive && *top == Win::ItemCard                 ? cardPad(true, pad, now)   // .149
@@ -1511,7 +1475,7 @@ void tick() {
                   : drive && *top == Win::Login                    ? loginPad(winPad, now)       // .179
                   : drive && *top == Win::CharSelect               ? charSelectPad(winPad, now)  // .152
                   : drive && *top == Win::CharMake                 ? charMakePad(winPad, now)    // .153
-                  : drive && *top == Win::Cart                     ? cartPad(winPad, now)        // .154
+                  : drive && *top == Win::Cart    ? thingsPad(uagfx::win::cartwin::window(), winPad, now)     // .154
                   : drive && *top == Win::Vending                  ? vendPad(winPad, now)        // .156
                   : drive && *top == Win::Pick                     ? pickPad(winPad, now)        // .157
                   : drive && *top == Win::PartySetup               ? partySetupPad(winPad, now)  // .158

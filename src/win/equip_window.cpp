@@ -36,6 +36,7 @@
 #include "win/game_camera.hpp"
 #include "core/equip_sets.hpp"
 #include "win/head_picture.hpp"
+#include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -922,6 +923,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
+    giveUpLost(s.press);
     namespace el = uikit::equip;
     s.sheetShown = s.live.frame("equip", s.shown, s.layout.x, s.layout.y, s.sheetGen, el::rml(), el::bind,
                                 [&](el::Model& m) {
@@ -1252,6 +1254,7 @@ void moveTo(int x, int y, bool keep) {  // 3.0.11-beta.109: question 4 - beside 
     s.fy = std::clamp(float(y) / float(roomY), 0.0f, 1.0f);
     s.layout.x = x;
     s.layout.y = y;
+    s.live.doc.place(x, y);  // 3.0.29-beta.52: this very frame
     if (keep) keepState(s);
 }
 

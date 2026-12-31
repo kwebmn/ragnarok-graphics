@@ -17,4 +17,17 @@ namespace uagfx::win::carryicon {
 void put(panel::Picture& pic, uint32_t& texture, int& texW, int& texH, bool& upload, int x, int y, float k);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 
+// 3.0.29-beta.52: a window's own thing under the game's cursor while it is dragged - its icon as its list has it
+class Carried {
+public:
+    void show(const panel::Picture* icon, int cursorX, int cursorY, float k);  // none: nothing carried this frame
+
+private:
+    const panel::Picture* of_ = nullptr;
+    panel::Picture picture_;  // kept: drawn after the windows' frame, its texture its own
+    uint32_t texture_ = 0;
+    int texW_ = 0, texH_ = 0;
+    bool upload_ = false;
+};
+
 }  // namespace uagfx::win::carryicon

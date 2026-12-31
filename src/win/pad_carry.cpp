@@ -12,14 +12,13 @@
 #include "pad/core/config/bindings.hpp"
 #include "win/equip_window.hpp"
 #include "win/hotbar.hpp"
-#include "win/item_window.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
-#include "win/storage_window.hpp"
+#include "win/things_window.hpp"
 #include "win/trade_window.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/windows_table.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::padcarrywin {
@@ -79,9 +78,9 @@ const char* placeName(pc::To to) {
 std::vector<pc::Place> gather(const State& s) {
     std::vector<pc::Place> all = hotbarwin::cellPlaces();
     for (const pc::Place& p : equipwin::slotPlaces()) all.push_back(p);
-    const auto whole = [&](pc::To to, bool (*box)(int&, int&, int&, int&)) {
+    const auto whole = [&](pc::To to, winstack::Win window) {
         int x = 0, y = 0, w = 0, h = 0;
-        if (!box(x, y, w, h)) return;
+        if (!windowstable::of(window).box(x, y, w, h)) return;
         pc::Place p;
         p.to = to;
         p.x = float(x);
@@ -90,9 +89,9 @@ std::vector<pc::Place> gather(const State& s) {
         p.h = float(h);
         all.push_back(p);
     };
-    whole(pc::To::Bag, itemswin::box);
-    whole(pc::To::Storage, storagewin::box);
-    whole(pc::To::Trade, tradewin::box);
+    whole(pc::To::Bag, winstack::Win::Items);
+    whole(pc::To::Storage, winstack::Win::Storage);
+    whole(pc::To::Trade, winstack::Win::Trade);
     return pc::placesFor(s.thing, all);
 }
 
@@ -108,8 +107,8 @@ bool put(State& s, const pc::Place& p) {
     switch (p.to) {
         case pc::To::Slot: return equipwin::wearThing(s.thing.index, p.index);
         case pc::To::Cell: return hotbarwin::assign(p.index, s.thing.value, s.thing.level);
-        case pc::To::Bag: return storagewin::takeIndex(s.thing.index, s.thing.count);
-        case pc::To::Storage: return storagewin::put(s.thing.index, s.thing.count);
+        case pc::To::Bag: return moveThing(itemactions::Kind::FromStorage, s.thing.index, s.thing.count, false).done;
+        case pc::To::Storage: return moveThing(itemactions::Kind::ToStorage, s.thing.index, s.thing.count, false).done;
         case pc::To::Trade: return tradewin::put(s.thing.index, s.thing.count);
     }
     return false;

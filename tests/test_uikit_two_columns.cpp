@@ -43,6 +43,15 @@ TEST(uikit_npc_answers_and_button_grids_two_a_row) {
     CHECK(std::abs(at(g, "btn", 2).y - at(g, "btn", 3).y) < 0.5f);
     CHECK(at(g, "btn", 2).y > at(g, "btn", 0).y + 1);
     CHECK(at(g, "btn", 0).x < 100 + 40);  // the first at the left (the body at 100), not pushed right
+    // 3.0.29-beta.52 (seen live in .51, the pet's window): the four stood 10 px right of the bars over them and touched
+    // each other - .btns' flex-end, written later with the same weight, won over the grid's space-between
+    const float left = at(g, "grid4", 0).x, right = left + widthOf(g, "grid4", 0);
+    for (int row = 0; row < 4; row += 2) {
+        const float first = at(g, "btn", row).x, second = at(g, "btn", row + 1).x;
+        CHECK(std::abs(first - left) < 0.5f);
+        CHECK(std::abs(second + widthOf(g, "btn", row + 1) - right) < 0.5f);
+        CHECK(second - (first + widthOf(g, "btn", row)) > 1);
+    }
     rmlhost::close(g);
 }
 

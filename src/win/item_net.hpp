@@ -16,8 +16,10 @@ const itemstate::State& state();
 itemactions::Result ask(itemactions::Kind k, uint16_t index, uint32_t amount);
 bool waiting(itemstate::Where w, uint16_t index);
 void frame();  // the waits' time-outs
-// The window's words after an action that did not end well ("" none; kept 5 s)
+// The window's words after an action that did not end well ("" none; kept 5 s); 3.0.29-beta.52: or before one - nothing
+// of it fits there (note)
 std::string lastWords();
+void note(const std::string& words);
 // 3.0.24-beta.9 (stage 3 «Магазин»): an NPC deal in one packet ({item, amount} bought / {index, amount} sold)
 itemactions::Result deal(bool buy, const itempackets::Pairs& rows);
 // 3.0.24-beta.18 (stage 4 «Лавка»): a purchase at a player's shop ({place, amount}: the place as its list gave it)

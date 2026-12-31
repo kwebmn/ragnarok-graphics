@@ -50,6 +50,7 @@ void setCellStep(winstack::Win w, float px);
 json::Value describe();
 // 3.0.22-beta.40: a shown window of the stack over (x, y), the target's pixels (hud_edit's grip not there)
 bool covers(int x, int y);
+std::optional<winstack::Win> at(int x, int y);  // 3.0.29-beta.52: ... the top one of those there; none: no window
 // 3.0.27-beta.67 (the MCP check of .66: the chat's key hint shown, its rows lit through «Довідник» lying on the chat):
 // the hovering pointer (readHoverCursor) for the parts of the screen that lie under the windows - none where a window
 // of the stack covers it; for the stack's window `w` - none where another one lies over it

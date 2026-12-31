@@ -35,6 +35,7 @@
 #include "win/social_card.hpp"
 #include "win/stat_window.hpp"
 #include "win/storage_window.hpp"
+#include "win/things_window.hpp"
 #include "win/tip_window.hpp"
 #include "win/trade_window.hpp"
 #include "win/vend_setup.hpp"
@@ -89,17 +90,36 @@ constexpr Row live(Win win, const char* name, Blocker blocker) {
 }
 #define CARD(win, ns, name) live<ns::card>(Win::win, name, Blocker::win).hides(ns::beforeGameDraw)
 
+// 3.0.29-beta.52: a window of things (win/things_window)
+template <ThingsWindow& (*Of)()>
+constexpr Row things(Win win, const char* name, Blocker blocker, const char* size) {
+    return Row{win,
+               name,
+               blocker,
+               [] { return Of().shown; },
+               [](int& x, int& y, int& w, int& h) { return Of().box(x, y, w, h); },
+               [](FrameRecord& record, gpu::Renderer& renderer) { Of().draw(record, renderer); },
+               [](HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
+                   return Of().mouse(game, m, wp, lp, result);
+               }}
+        .hides([] { Of().beforeGameDraw(); })
+        .keys([](UINT m, WPARAM wp, LPARAM) { return Of().key(m, wp); })
+        .closes([] {
+            Of().pad(ThingsPad::Close);
+            return true;
+        })
+        .takes([](int x, int y, uint32_t drag) { return Of().drop(x, y, drag); })
+        .moves([](int x, int y, bool keep) { Of().moveTo(x, y, keep); }, [] { return Of().moving; })
+        .sized(size, Corner::Cells);
+}
+
 // A window whose functions go by the names all of them have; OWN: with none of the game's behind it
 #define OWN(win, ns, name) Row{Win::win, name, Blocker::win, ns::shown, ns::box, ns::draw, ns::mouse}
 #define WINDOW(win, ns, name) \
     Row { Win::win, name, Blocker::win, ns::shown, ns::box, ns::draw, ns::mouse, ns::beforeGameDraw }
 
 constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
-    WINDOW(Items, itemswin, "«Речі»")
-        .keys(itemswin::key)
-        .closes(CLOSED_BY(itemswin, Close))
-        .moves(itemswin::moveTo, itemswin::moving)
-        .sized("items", Corner::Cells),
+    things<itemswin::window>(Win::Items, "«Речі»", Blocker::Items, "items"),
     WINDOW(Stats, statswin, "«Характеристики»")
         .closes(CLOSED_BY(statswin, Close))
         .moves([](int x, int y, bool) { statswin::moveTo(x, y); })
@@ -110,6 +130,7 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .sized("skills", Corner::Rows, 8),  // core/skill_window kRows
     WINDOW(Equip, equipwin, "«Спорядження»")
         .closes(CLOSED_BY(equipwin, Close))
+        .takes(equipwin::drop)
         .moves(equipwin::moveTo, equipwin::moving)
         .sized("equip"),
     WINDOW(Shop, shopwin, "the shop")
@@ -122,14 +143,11 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .keys(referencewin::key)
         .closes(CLOSED_BY(referencewin, Close))
         .sized("reference"),  // its box, not a zoom (win/reference_window)
-    WINDOW(Storage, storagewin, "«Склад»")
-        .keys(storagewin::key)
-        .closes(CLOSED_BY(storagewin, Close))
-        .moves(storagewin::moveTo, storagewin::moving)
-        .sized("storage", Corner::Cells),
+    things<storagewin::window>(Win::Storage, "«Склад»", Blocker::Storage, "storage"),
     WINDOW(Trade, tradewin, "«Обмін»")
         .keys(tradewin::key)
         .closes(CLOSED_BY(tradewin, Cancel))
+        .takes(tradewin::drop)
         .moves(tradewin::moveTo, tradewin::moving)
         .sized("trade"),
     WINDOW(Menu, menuwin, "the menu").keys(menuwin::key),
@@ -140,11 +158,7 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
     WINDOW(Login, loginwin, "the login").keys(loginwin::key),
     WINDOW(CharSelect, charselectwin, "the character select"),
     WINDOW(CharMake, charmakewin, "the character make").keys(charmakewin::key),
-    WINDOW(Cart, cartwin, "«Візок»")
-        .keys(cartwin::key)
-        .closes(CLOSED_BY(cartwin, Close))
-        .moves(cartwin::moveTo)
-        .sized("cart", Corner::Cells),
+    things<cartwin::window>(Win::Cart, "«Візок»", Blocker::Cart, "cart"),
     CARD(Vending, vendshopwin, "«Лавка»").closes(vendshopwin::close).sized("vending"),
     CARD(Pick, pickcardwin, "the choice of things")
         .keys(pickcardwin::key)
@@ -191,5 +205,11 @@ static_assert(inOrder(), "a row for each winstack::Win, in its order");
 }  // namespace
 
 const std::array<Row, size_t(winstack::kWins)>& all() { return kRows; }
+
+const Row* of(Blocker b) {
+    for (const Row& r : kRows)
+        if (r.blocker == b) return &r;
+    return nullptr;
+}
 
 }  // namespace uagfx::win::windowstable

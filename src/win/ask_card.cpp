@@ -20,17 +20,16 @@
 #include "core/weight_fit.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/ask_buttons.hpp"
-#include "win/cart_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/game_wnd.hpp"
+#include "win/item_net.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
 #include "win/reference_load.hpp"
-#include "win/storage_window.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::askcardwin {
@@ -153,12 +152,13 @@ void hold(State& s, bool on) {
 // +0x330) in the storage or the cart, its weight the item DB's (the reference pack); -1 unknown
 int fitNow(uint32_t mode, uint32_t purpose) {
     if (!mode || purpose != 6) return -1;
-    const int place = int(read32(mode + kDragPlace));
-    int id = storagewin::idAtPlace(place);
-    if (!id) id = cartwin::idAtPlace(place);
+    const uint16_t place = uint16_t(read32(mode + kDragPlace));
+    const itemstate::State& things = itemnet::state();
+    const itemstate::Item* thing = things.find(itemstate::Where::Storage, place);
+    if (!thing) thing = things.find(itemstate::Where::Cart, place);
     const auto refs = reference::index();
-    if (!id || !refs) return -1;
-    const auto it = refs->items.find(id);
+    if (!thing || !refs) return -1;
+    const auto it = refs->items.find(thing->id);
     charstatus::Status st;
     if (it == refs->items.end() || !readOwnStatus(st)) return -1;
     return weightfit::fits(st.weight, st.weightMost, it->second.weight);
@@ -388,20 +388,6 @@ bool key(UINT m, WPARAM wp, LPARAM) {
     if (s.told++ < 30)
         LOG_INFO("asks: the game's «how many» - Enter on its empty field, the most %s put in", most.c_str());
     return false;  // its own Enter: its OK takes the field
-}
-
-bool countAll() {
-    const uint32_t window = kCount.now();
-    if (!window) return false;
-    const Most most = mostOf(window);
-    if (most.fit == 0) {  // nothing more goes in: the game's «how many» given up
-        cancelCount(state());
-        return true;
-    }
-    if (most.now() <= 0) return false;
-    setCount(window, std::to_string(most.now()));
-    gamewnd::press(window, kOk);
-    return true;
 }
 
 void askCount(const std::string& title, int most, std::function<void(int)> done, const std::string& limit) {

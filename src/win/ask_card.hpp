@@ -29,9 +29,6 @@ void frame(HWND game, bool on, bool counts, unsigned codePage, double k, int tar
 // 3.0.24-beta.7: the driver's own count (askCount) takes its digits itself
 bool key(UINT m, WPARAM wp, LPARAM lp);
 bool asking();  // a request or a count shown (an NPC's input the controller leaves to the game's own field)
-// 3.0.18-beta.155: the game's «how many» just made (a stack moved in a batch) - its whole count set and its OK
-// pressed; false: none shown
-bool countAll();
 // 3.0.24-beta.7 (items via packets, the owner: «делай склад»): «Скільки штук» of the driver's own - the card with
 // its own field (digits, Backspace, Enter, Esc; «1 / 10 / Половина / Усі»), no game window behind it; `done` gets the
 // count chosen (1..most; an empty field: the most), nothing when given up

@@ -451,12 +451,12 @@ void Context::layInterface(const Present& p) {
     partMark("uaui begin");
     interfaceparts::frame({window, ui, config, effects(), *renderer, map_, iniPath(), settingsReads_, p.foreground,
                            codePage, partsK_, partsW_, partsH_});
-    uaui::end();  // laid out and rendered after its parts' frames
-    partMark("uaui end");
     // 3.0.11-beta.108: who of the windows is shown - their stack's order (the last opened on top); 3.0.11-beta.109: one
-    // opening where another stands goes beside it
+    // opening where another stands goes beside it (3.0.29-beta.52: before the layout - no frame of it at its old place)
     windowstack::frame(partsW_, partsH_, partsK_);
     partMark("windowstack");
+    uaui::end();  // laid out and rendered after its parts' frames
+    partMark("uaui end");
     // 3.0.11-beta.75: «Розміщення інтерфейсу» (Ctrl+Shift+L) - over the parts placed this frame
     hudedit::setPerChar(config.layoutPerChar);
     homunai::Choices ai;  // 3.0.11-beta.290: our homunculus and mercenary AI's files and choices

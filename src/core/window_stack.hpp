@@ -71,11 +71,16 @@ Box place(Box wanted, const std::vector<Box>& open, int screenW, int screenH, in
 bool covers(const std::vector<Box>& open, int x, int y);
 
 // 3.0.11-beta.111 (question 1: «два окна вплотную друг к другу как одно окно»): «Спорядження» and «Речі» open together
-// stand side by side, tops in line, and move as one - the gear left of the bag where the screen has room, else right
+// stand side by side, tops in line, and move as one - the gear left of the bag where the screen has room, else right.
+// 3.0.29-beta.52 (found live: «Склад» opened over a third of «Речі» - no room on either side of it, though the screen
+// holds the two): the leader gives way as far as it takes, to the side where that is less
 enum class Side : uint8_t { Left, Right };
+struct Pair {
+    Box leader, follower;
+};
 Side dockSide(Box bag, Box gear, int screenW);
 Side opposite(Side s);
-Box docked(Box leader, Box follower, Side side);  // the follower `side` of the leader, tops in line
+Pair docked(Box leader, Box follower, Side side, int screenW, int screenH);  // the follower `side` of the leader
 
 // 3.0.24-beta.56 (the owner's «давай», item 6: the keyboard concept's window switch - Ctrl+Tab the chat's channels):
 // Alt+` - the open windows (top first) the bottom one to raise: each press another, all of them in turn; none with

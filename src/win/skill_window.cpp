@@ -29,6 +29,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_mode.hpp"
+#include "win/held_button.hpp"
 #include "win/info_card.hpp"
 #include "win/log.hpp"
 #include "win/pad_carry.hpp"
@@ -811,6 +812,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
+    giveUpLost(s.press);
     namespace sl = uikit::skills;
     s.sheetShown = s.live.frame("skills", s.shown, s.layout.x, s.layout.y, s.sheetGen, sl::rml(), sl::bind,
                                 [&](sl::Model& m) {
@@ -1148,6 +1150,7 @@ void moveTo(int x, int y) {  // 3.0.11-beta.109: question 4 - beside the window 
     s.fy = std::clamp(float(y) / float(roomY), 0.0f, 1.0f);
     s.layout.x = x;
     s.layout.y = y;
+    s.live.doc.place(x, y);  // 3.0.29-beta.52: this very frame
     keepState(s);
 }
 

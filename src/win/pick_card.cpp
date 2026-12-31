@@ -17,6 +17,7 @@
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/chances_watch.hpp"
+#include "win/chat_window.hpp"
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
@@ -107,7 +108,7 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div class="hint" data-if="entries.size == 0">{{empty}}</div></div>
 <div class="hint" data-if="hint != ''">{{hint}}</div>
 <div class="btns"><div class="btn ctl" data-event-click="pk_cancel()">{{cancel}}</div>
-<div class="btn main ctl" data-event-click="pk_ok()">{{ok}}</div></div>
+<div class="btn main ctl" data-class-off="selected == -1" data-event-click="pk_ok()">{{ok}}</div></div>
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
 struct EntryView {
@@ -424,7 +425,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 
 // 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): the search's keys while it types - letters in any
 // language, Backspace, Delete clears; Enter, Esc, Tab, ↓ stop the typing (Esc then does not close the window); Alt+...
-// the game's
+// the game's. 3.0.29-beta.52: past it Enter is the list's OK - of a row in sight (a search may hide the chosen one)
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
     if (s.skipChar && m == WM_CHAR) {
@@ -432,7 +433,15 @@ bool key(UINT m, WPARAM wp, LPARAM) {
         s.skipChar = 0;
         if (skip) return true;
     }
-    if (!s.shown || !s.typing) return false;
+    if (!s.shown) return false;
+    if (!s.typing) {
+        const bool seen = std::any_of(s.views.begin(), s.views.end(),
+                                      [&s](const EntryView& v) { return v.index == s.selected; });
+        const bool chat = chatwin::engaged() || !chatwin::inputEmpty() || !chatwin::keysToWorld();
+        if (m != WM_KEYDOWN || wp != VK_RETURN || !pc::enterPicks(seen ? s.selected : -1, s.typing, chat)) return false;
+        press(s, pc::kOkButton);
+        return true;
+    }
     if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
         if (GetKeyState(VK_MENU) < 0) return false;
         switch (wp) {
