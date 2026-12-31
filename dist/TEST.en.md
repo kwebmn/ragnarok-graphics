@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.43 — what's new · 2026-12-31
+
+- 3D view: while the driver's own ground is loading after a teleport, the seams of the game's ground are no longer worked out anew each frame - in Morroc that took about 35 ms of a frame. There should be fewer jerks in the first seconds.
+- With full screen chosen in the launcher and `[display] mode = window` in the settings file, the game's window no longer minimises itself when you switch to another program.
+- A damaged archive, map or sprite can no longer ask for gigabytes of memory: sizes are checked against the file itself. An update is never unpacked outside its folder.
+- Log and statistics: each pass of the renderer has its own time, the battery's frame limit is shown.
+
 # uaRO Graphics 3.0.29-beta.42 — what's new · 2026-12-31
 
 - Lit windows at night burn in full: at the usual strength of the night (60) they were lit by three quarters, and the pale blue of the glass showed through - most of all in the anime world, where they turned a pale pink.
