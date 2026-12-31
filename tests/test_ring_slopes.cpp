@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/ring_slopes.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -270,4 +271,32 @@ TEST(ring_slopes_a_houses_foot) {
     for (float& s : at.scale) s = 0.5f;
     CHECK(!ringslopes::houseFoot(at, house, b));  // half as large: 20 x 30
     CHECK(!ringslopes::houseFoot(at, rsm::Model{}, b));
+}
+
+// 3.0.29-beta.46: walls too far apart to hear of each other settled each by itself, by several threads - the very same
+// ground
+TEST(ring_slopes_the_very_same_by_several_threads) {
+    size_t most = 0;
+    const auto ground = [&most](const parallel::For& run) {
+        Ring r(flat(200, 20, 0.0f));
+        for (int y = 0; y < 20; ++y)
+            for (int x = 20; x < 220; ++x)
+                for (float& v : r.at(x, y).h) v -= 0.25f * float((x * 7 + y * 3) % 5);  // none of it even
+        r.wall(60, 60.0f), r.wall(130, -45.0f), r.wall(200, 80.0f);
+        std::vector<float> all;
+        const parallel::For counted = [&](size_t count, const std::function<void(size_t)>& body) {
+            most = std::max(most, count);
+            run(count, body);
+        };
+        const ringslopes::Told told =
+            ringslopes::spread(r.m, {r.piece}, &all, run ? counted : parallel::For{});
+        for (const size_t n : {told.steep, told.corners, told.turned}) all.push_back(float(n));
+        for (const gnd::Cell& c : r.m.g.cells) all.insert(all.end(), c.h, c.h + 4);
+        return all;
+    };
+    const std::vector<float> one = ground(nullptr);
+    CHECK(one.size() == size_t(220 * 20 * 5 + 3) && one[size_t(220 * 20)] >= 60.0f);
+    CHECK(ground(backwards()) == one);
+    CHECK(most >= 3);  // the three walls' ground at least
+    CHECK(ground(hostPool(3)) == one);
 }

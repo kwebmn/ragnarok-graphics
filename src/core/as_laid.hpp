@@ -44,9 +44,11 @@ private:
         int32_t tile = 0;
         float times = 0.0f;
     };
+    // 3.0.29-beta.46: all of them one after another in next_, not each in memory of its own - six maps laid at a time
+    // stood in line for it longer than they worked
     struct Beside {
-        std::vector<Next> next;
-        float all = 0.0f;  // their times together
+        uint32_t from = 0, count = 0;  // in next_
+        float all = 0.0f;              // their times together
         bool told = false;
     };
     int32_t at(int x, int y) const;  // the tile at a cell of the ground's, -1 none of theirs
@@ -55,11 +57,15 @@ private:
     const Beside& beside(int32_t tile, int way, bool level) const;
     const Beside& turned(int32_t tile, int way) const;
     const Beside& besideIts(int32_t tile, int way) const;
+    template <class Body>
+    void each(const Beside& of, const Body& body) const {  // (what the body asks for may move them)
+        for (uint32_t k = of.from; k < of.from + of.count; ++k) body(Next(next_[k]));
+    }
     void add(Beside& to, int32_t tile, float times) const;  // one of them at a time
     const Beside& done(Beside& out) const;
     bool tells(int32_t tile, int way, bool level) const;  // whether it says what lies there
     // how much more of each picture there is near by a square of cells than all over the map, its root
-    const std::vector<float>& round(int32_t square) const;
+    const float* round(int32_t square) const;
     uint32_t cellsOf(int32_t tile) const { return first_[size_t(tile) + 1] - first_[size_t(tile)]; }
 
     int x0_ = 0, y0_ = 0, wide_ = 0, high_ = 0;
@@ -69,12 +75,16 @@ private:
     std::vector<uint32_t> first_, cells_;  // a tile's cells one after another
     std::vector<float> lies_, lying_;      // how many of a tile's cells lie so and so; of all of them
     std::vector<int32_t> pictures_;        // a tile's picture, numbered as they come
+    std::vector<uint32_t> firstOf_, tilesOf_;  // a picture's tiles one after another
     int across_ = 0, down_ = 0;            // the box in squares of cells
     std::vector<uint32_t> here_, all_;     // each picture's cells: a square's after another's; in the box
     std::vector<int32_t> images_;          // each tile in the eight turns of a square, -1 none of theirs
     mutable std::vector<Beside> beside_, turned_, besideIts_;
-    mutable std::vector<float> times_;  // add's, none after done
-    mutable std::vector<std::vector<float>> round_;
+    mutable std::vector<Next> next_;
+    mutable std::vector<int32_t> adding_;  // add's tiles; how often each, none after done
+    mutable std::vector<float> times_;
+    mutable std::vector<float> round_;  // a square's pictures' after another's
+    mutable std::vector<uint8_t> roundTold_;
 };
 
 constexpr int kReach = 10;  // cells: a map goes on over the next one's, and past the ring, no further

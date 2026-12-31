@@ -36,4 +36,8 @@ struct Ground {
 // False, with why, for what is not a .gnd 1.7 (3.0.4-beta.13: or 1.8, 1.9 - their water after the cells) or ends short
 bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error);
 
+// the mean of its tops' lightmaps, each as often as the cells have it (3.0.29-beta.46: told once, for terrain's atlas
+// and the near ring's): brightness, red, green, blue - 255, 0, 0, 0 with none
+void meanLight(const Ground& g, uint8_t out[4]);
+
 }  // namespace uagfx::gnd

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/parallel.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
 #include "core/terrain.hpp"
@@ -21,7 +22,7 @@ namespace uagfx::own_models {
 enum Side : uint8_t { kBothSides, kFront, kFrontMirrored };
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
                     int height, float zoom, std::vector<std::string>& textures,
-                    std::vector<uint8_t>* sides = nullptr);
+                    std::vector<uint8_t>* sides = nullptr, const parallel::For& run = {});
 
 // 3.0.4-beta.33 (R-5ZC9JX, a minute still in prontera: «noted 360600, 0 (0 %) where ours lie»): the game's model
 // triangles noted a picture - at most kMostNoted, in turn: the next picture's from where this one's stopped, from the

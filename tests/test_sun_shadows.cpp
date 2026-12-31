@@ -376,7 +376,7 @@ TEST(config_view3d_shadows_a_setting_off_by_default) {
 // out too: its raw heights stood 4 over the band and shaded it in a line
 TEST(sun_shadows_the_grounds_casters_with_the_filler_apart) {
     terrain::Mesh m;
-    m.vertices.resize(12);
+    m.vertices.resize(12, terrain::Vertex{});
     const uint32_t quad[6] = {0, 1, 2, 2, 1, 3};
     for (int b = 0; b < 3; ++b) {  // a quad each: the sand, the filler, the sand's blend over a neighbour's
         terrain::Batch bt;

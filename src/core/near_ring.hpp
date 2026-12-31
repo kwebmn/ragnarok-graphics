@@ -169,7 +169,8 @@ float seamCopyHeight(float x, float z, const std::vector<std::pair<float, float>
 // 3.0.27-beta.48: `oursLeft` - our filler past the lids (Merged::left); 3.0.27-beta.49: `oursPits` (Merged::pit)
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces,
              const std::vector<uint8_t>* oursHealed = nullptr, const gnd::Ground* file = nullptr,
-             const std::vector<uint8_t>* oursLeft = nullptr, const std::vector<uint8_t>* oursPits = nullptr);
+             const std::vector<uint8_t>* oursLeft = nullptr, const std::vector<uint8_t>* oursPits = nullptr,
+             const parallel::For& run = {});
 // A piece's middle from ours in world units, as merge places its cells (rounded to the ground's cells) - its models'
 void offsetOf(const gnd::Ground& ours, const Piece& p, float& x, float& z);
 // 3.0.27-beta.8 (worldplace's landing rule: a neighbour's painted border past its portal lies over ours): the owner of
@@ -270,7 +271,8 @@ constexpr int kBetween = 16;
 constexpr float kWatersApart = 100.0f, kBankOver = 4.0f;
 size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const std::vector<uint8_t>& fixed,
                    std::vector<float>* moved = nullptr);
-// The merged ground with this map's own cells taken away (no top, no walls): the ring alone
+// The merged ground with this map's own cells taken away (no top, no walls): the ring alone. 3.0.29-beta.46: without
+// its lightmaps (megabytes of them) - who builds of it has them in the atlas by their numbers
 gnd::Ground ringOnly(const Merged& m);
 // 3.0.24-beta.89 (R-B5URTU's left: a dark fin in payon's river - pay_fild07's plateau's wall down to its open
 // margin's 0): ring's cells with no top that are not ours (a neighbour's open margin, the nothing round the ring)
@@ -563,7 +565,7 @@ constexpr float kFarTilt = 2.0f;
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
                       const std::function<bool(int x, int y)>& alsoLand = nullptr,
                       const std::function<float(int x, int y)>& landHeight = nullptr,
-                      const std::function<float(int x, int y)>& landWater = nullptr);
+                      const std::function<float(int x, int y)>& landWater = nullptr, const parallel::For& run = {});
 // The ring's neighbours eased by their seams together (softenBorder each): across a seam with ours our height (it
 // stays: the game's own near), between two neighbours the middle of their two edges (both eased to it: they meet)
 struct Border {
@@ -710,6 +712,6 @@ terrain::Mesh waterOf(const gnd::Ground& ours, const Piece& p, float level, std:
 // `from` after `to`: its batches' and chunks' firsts moved on, a batch's texture t to textures[t] (none given: kept;
 // past its end: -1), its vertices and chunk boxes shifted by (dx, lift, dz)
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx = 0,
-                float lift = 0, float dz = 0);
+                float lift = 0, float dz = 0, const parallel::For& run = {});
 
 }  // namespace uagfx::nearring

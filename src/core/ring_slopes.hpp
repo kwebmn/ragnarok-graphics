@@ -6,6 +6,7 @@
 
 #include "core/gnd.hpp"
 #include "core/near_ring.hpp"
+#include "core/parallel.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
 
@@ -46,7 +47,9 @@ struct Told {
 };
 // the merged ring's, after nearring::stitch: ours, the lids, the held, the pits and the filled gaps' water stay.
 // moved: each merged cell's change (its corners' mean, down +y) added to it - the models there go with their ground
-Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<float>* moved = nullptr);
+// run: with helpers the ground's separate lots by them, to the same heights
+Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<float>* moved = nullptr,
+            const parallel::For& run = {});
 
 // a model that stands on a wide foot, as a house does: what of it lies within kFootUp of its bottom kFootWide wide at
 // least both ways, kHouseTall high - a tree's foot is its trunk, a bush is low. box: that foot as the map places it

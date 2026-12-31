@@ -1,5 +1,6 @@
 #include "core/gnd.hpp"
 
+#include <cmath>
 #include <cstring>
 
 namespace uagfx::gnd {
@@ -106,6 +107,26 @@ bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error) {
         return false;
     }
     return true;
+}
+
+void meanLight(const Ground& g, uint8_t out[4]) {
+    std::vector<uint32_t> times(g.lightmaps.size(), 0);  // how many tops have it
+    uint64_t count = 0, sum[4] = {};
+    for (const Cell& c : g.cells) {
+        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
+        const size_t lm = g.surfaces[size_t(c.top)].lightmap;
+        if (lm < times.size()) ++times[lm], ++count;
+    }
+    for (size_t l = 0; l < times.size(); ++l) {
+        if (!times[l]) continue;
+        uint32_t its[4] = {};
+        for (const uint8_t v : g.lightmaps[l].brightness) its[0] += v;
+        for (size_t k = 0; k < 64; ++k)
+            for (size_t ch = 0; ch < 3; ++ch) its[1 + ch] += g.lightmaps[l].rgb[k * 3 + ch];
+        for (size_t k = 0; k < 4; ++k) sum[k] += uint64_t(its[k]) * times[l];
+    }
+    for (size_t k = 0; k < 4; ++k)
+        out[k] = uint8_t(count ? std::lround(double(sum[k]) / double(count * 64)) : (k ? 0 : 255));
 }
 
 }  // namespace uagfx::gnd

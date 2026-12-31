@@ -23,23 +23,51 @@ constexpr float kOutOfOrder = 0.01f;     // two parts of one picture side by sid
 constexpr int kSweeps = 16;              // each cell by all four beside it again, at most
 constexpr float kDiesOut = 16.0f;        // cells past the ring its edge's slopes go on, less and less
 
-struct Hash {
-    template <class T, size_t N>
-    size_t operator()(const std::array<T, N>& key) const {
+// 3.0.29-beta.46: numbers by keys of a few whole numbers, all of them in one place
+template <class T, size_t N>
+class Known {
+public:
+    using Key = std::array<T, N>;
+    int32_t* find(const Key& key) {
+        if (slots_.empty()) return nullptr;
+        const uint32_t its = slots_[slotOf(key)];
+        return its ? &entries_[its - 1].number : nullptr;
+    }
+    // the key's number, `number` with none before (first); there till the next one
+    int32_t& of(const Key& key, int32_t number, bool& first) {
+        if (entries_.size() * 2 >= slots_.size()) grow();
+        uint32_t& its = slots_[slotOf(key)];
+        first = its == 0;
+        if (first) entries_.push_back({key, number}), its = uint32_t(entries_.size());
+        return entries_[its - 1].number;
+    }
+
+private:
+    struct Entry {
+        Key key;
+        int32_t number;
+    };
+    size_t slotOf(const Key& key) const {
         uint64_t h = 1469598103934665603ull;  // FNV-1a, a number at a time
         for (const T v : key) h = (h ^ uint32_t(v)) * 1099511628211ull;
-        return size_t(h ^ (h >> 29));
+        size_t at = size_t(h ^ (h >> 29)) & (slots_.size() - 1);
+        while (slots_[at] && entries_[slots_[at] - 1].key != key) at = (at + 1) & (slots_.size() - 1);
+        return at;
     }
+    void grow() {
+        slots_.assign(std::max<size_t>(slots_.size() * 4, 1024), 0);
+        for (size_t k = 0; k < entries_.size(); ++k) slots_[slotOf(entries_[k].key)] = uint32_t(k + 1);
+    }
+    std::vector<uint32_t> slots_;  // an entry's number and one, 0 none
+    std::vector<Entry> entries_;
 };
 
 using Part = std::array<int16_t, 9>;  // a picture and its corners' places in it, in 256ths
 Part partOf(const gnd::Surface& s) {
     Part out{};
     out[0] = s.texture;
-    for (size_t k = 0; k < 4; ++k) {
-        out[1 + k] = int16_t(std::lround(s.u[k] * 256.0f));
-        out[5 + k] = int16_t(std::lround(s.v[k] * 256.0f));
-    }
+    const auto nearest = [](float v) { return int16_t(int(double(v) + (v < 0.0f ? -0.5 : 0.5))); };  // as lround
+    for (size_t k = 0; k < 4; ++k) out[1 + k] = nearest(s.u[k] * 256.0f), out[5 + k] = nearest(s.v[k] * 256.0f);
     return out;
 }
 
@@ -75,7 +103,7 @@ Work::Work(const gnd::Ground& g, int x0, int y0, int x1, int y1, const std::func
     : x0_(x0), y0_(y0), wide_(x1 - x0), high_(y1 - y0) {
     const size_t n = size_t(wide_) * size_t(high_);
     of_.assign(n, -1), level_.assign(n, 0);
-    std::unordered_map<Part, int32_t, Hash> parts;
+    Known<int16_t, 9> parts;
     std::vector<int32_t> known(g.surfaces.size(), -1);  // a surface's tile
     const auto cellOf = [&](size_t i) {
         return size_t(y0 + int(i) / wide_) * size_t(g.width) + size_t(x0 + int(i) % wide_);
@@ -86,9 +114,9 @@ Work::Work(const gnd::Ground& g, int x0, int y0, int x1, int y1, const std::func
         if (top < 0 || size_t(top) >= g.surfaces.size() || !theirs(cell)) continue;
         int32_t& tile = known[size_t(top)];
         if (tile < 0) {
-            const auto [it, first] = parts.try_emplace(partOf(g.surfaces[size_t(top)]), int32_t(tiles_.size()));
+            bool first = false;
+            tile = parts.of(partOf(g.surfaces[size_t(top)]), int32_t(tiles_.size()), first);
             if (first) tiles_.push_back(top);
-            tile = it->second;
         }
         of_[i] = tile;
     }
@@ -102,6 +130,13 @@ Work::Work(const gnd::Ground& g, int x0, int y0, int x1, int y1, const std::func
     for (const int32_t top : tiles_)
         pictures_.push_back(
             pictures.try_emplace(g.surfaces[size_t(top)].texture, int32_t(pictures.size())).first->second);
+    firstOf_.assign(pictures.size() + 1, 0), tilesOf_.resize(tiles_.size());
+    for (const int32_t p : pictures_) ++firstOf_[size_t(p) + 1];
+    for (size_t p = 0; p < pictures.size(); ++p) firstOf_[p + 1] += firstOf_[p];
+    {
+        std::vector<uint32_t> at(firstOf_.begin(), firstOf_.end() - 1);
+        for (size_t t = 0; t < tiles_.size(); ++t) tilesOf_[at[size_t(pictures_[t])]++] = uint32_t(t);
+    }
     images_.assign(tiles_.size() * 8, -1);
     for (size_t t = 0; t < tiles_.size(); ++t) {
         const Part own = partOf(g.surfaces[size_t(tiles_[t])]);
@@ -110,7 +145,7 @@ Work::Work(const gnd::Ground& g, int x0, int y0, int x1, int y1, const std::func
             for (int k = 0; k < 4; ++k)
                 turned[size_t(1 + k)] = own[size_t(1 + cornerOf(q, k))],
                 turned[size_t(5 + k)] = own[size_t(5 + cornerOf(q, k))];
-            if (const auto it = parts.find(turned); it != parts.end()) images_[t * 8 + size_t(q)] = it->second;
+            if (const int32_t* its = parts.find(turned)) images_[t * 8 + size_t(q)] = *its;
         }
     }
     across_ = (wide_ + kSquare - 1) / kSquare, down_ = (high_ + kSquare - 1) / kSquare;
@@ -130,7 +165,7 @@ Work::Work(const gnd::Ground& g, int x0, int y0, int x1, int y1, const std::func
     }
     beside_.resize(tiles_.size() * 8), turned_.resize(tiles_.size() * 4), besideIts_.resize(all_.size() * 4);
     times_.assign(tiles_.size(), 0.0f);
-    round_.resize(size_t(across_) * size_t(down_));
+    roundTold_.assign(size_t(across_) * size_t(down_), 0), round_.resize(roundTold_.size() * all_.size());
 }
 
 int32_t Work::at(int x, int y) const {
@@ -139,11 +174,13 @@ int32_t Work::at(int x, int y) const {
 }
 
 void Work::add(Beside& to, int32_t tile, float times) const {
-    if (times_[size_t(tile)] == 0.0f) to.next.push_back({tile, 0.0f});
+    if (times_[size_t(tile)] == 0.0f) adding_.push_back(tile);
     times_[size_t(tile)] += times, to.all += times;
 }
 const Work::Beside& Work::done(Beside& out) const {
-    for (Next& n : out.next) std::swap(n.times, times_[size_t(n.tile)]);
+    out.from = uint32_t(next_.size()), out.count = uint32_t(adding_.size());
+    for (const int32_t tile : adding_) next_.push_back({tile, std::exchange(times_[size_t(tile)], 0.0f)});
+    adding_.clear();
     out.told = true;
     return out;
 }
@@ -168,11 +205,10 @@ const Work::Beside& Work::turned(int32_t tile, int way) const {
         if (const int32_t image = images_[size_t(tile) * 8 + size_t(q)]; image >= 0)
             all[size_t(q)] = &beside(image, wayOf(q, way), false);
     for (int q = 0; q < 8; ++q)
-        for (size_t k = 0; all[size_t(q)] && k < all[size_t(q)]->next.size(); ++k) {
-            const Next& n = all[size_t(q)]->next[k];
+        if (all[size_t(q)]) each(*all[size_t(q)], [&](const Next& n) {
             const int32_t back = images_[size_t(n.tile) * 8 + size_t(backOf(q))];
             if (back >= 0) add(out, back, n.times);
-        }
+        });
     return done(out);
 }
 
@@ -180,25 +216,24 @@ const Work::Beside& Work::besideIts(int32_t tile, int way) const {
     const int32_t picture = pictures_[size_t(tile)];
     Beside& out = besideIts_[size_t(picture) * 4 + size_t(way)];
     if (out.told) return out;
-    std::vector<const Beside*> all;
-    for (size_t t = 0; t < tiles_.size(); ++t)
-        if (pictures_[t] == picture) all.push_back(&beside(int32_t(t), way, false));
-    for (const Beside* b : all)
-        for (const Next& n : b->next) add(out, n.tile, n.times);
+    const uint32_t from = firstOf_[size_t(picture)], to = firstOf_[size_t(picture) + 1];
+    for (uint32_t k = from; k < to; ++k) beside(int32_t(tilesOf_[k]), way, false);  // told first: one list at a time
+    for (uint32_t k = from; k < to; ++k)
+        each(beside(int32_t(tilesOf_[k]), way, false), [&](const Next& n) { add(out, n.tile, n.times); });
     return done(out);
 }
 
 // one with slopes there and no level ground (a cliff's middle) says nothing of level ground, one with nothing there at
 // all (the last by their black) says what it does turned
 bool Work::tells(int32_t tile, int way, bool level) const {
-    if (!beside(tile, way, level).next.empty()) return true;
-    return beside(tile, way, false).next.empty() && !turned(tile, way).next.empty();
+    if (beside(tile, way, level).count) return true;
+    return !beside(tile, way, false).count && turned(tile, way).count;
 }
 
-const std::vector<float>& Work::round(int32_t square) const {
-    std::vector<float>& out = round_[size_t(square)];
-    if (!out.empty()) return out;
-    out.assign(all_.size(), 0.0f);
+const float* Work::round(int32_t square) const {
+    float* const out = round_.data() + size_t(square) * all_.size();
+    if (std::exchange(roundTold_[size_t(square)], uint8_t(1))) return out;
+    std::fill_n(out, all_.size(), 0.0f);
     float cells = 0.0f;
     const int x = square % across_, y = square / across_;
     for (int r = std::max(y - kRound, 0); r <= std::min(y + kRound, down_ - 1); ++r)
@@ -240,7 +275,7 @@ private:
     const Work& work_;
     std::vector<Cell> cells_;
     std::vector<uint32_t> order_;  // as they were laid
-    std::unordered_map<std::array<int32_t, 5>, int32_t, Hash> scored_;
+    Known<int32_t, 5> scored_;
     // score's, kept from call to call
     std::vector<int32_t> slot_;
     std::vector<One> ones_;
@@ -329,19 +364,20 @@ int32_t Work::Laying::best(const Cell& c) {
     }
     if (!any) return -1;
     here[4] = (c.square * kLies + c.lie) * 2 + (c.level ? 1 : 0);
-    const auto [it, first] = scored_.try_emplace(here, -1);
-    if (first) it->second = score({here[0], here[1], here[2], here[3]}, c);
-    return it->second;
+    bool first = false;
+    int32_t& found = scored_.of(here, -1, first);
+    if (first) found = score({here[0], here[1], here[2], here[3]}, c);
+    return found;
 }
 
 int32_t Work::Laying::score(const std::array<int32_t, 4>& by, const Cell& c) {
     ones_.clear();
     const auto add = [this](const Beside& b, size_t way, float weight) {
-        for (const Next& n : b.next) {
+        work_.each(b, [&](const Next& n) {
             int32_t& slot = slot_[size_t(n.tile)];
             if (slot < 0) slot = int32_t(ones_.size()), ones_.push_back({n.tile, {}});
             ones_[size_t(slot)].times[way] += n.times * weight;
-        }
+        });
     };
     for (size_t way = 0; way < 4; ++way) {
         if (by[way] < 0) continue;
@@ -364,7 +400,7 @@ int32_t Work::Laying::score(const std::array<int32_t, 4>& by, const Cell& c) {
     // says little, a new one the same of all
     const float all = float(work_.cells_.size()), lying = work_.lying_[size_t(c.lie)];
     const float told = lying / (lying + kFew), so = kAny * (lying + 1.0f) / (all + float(kLies));
-    const std::vector<float>& round = work_.round(c.square);
+    const float* const round = work_.round(c.square);
     float few[4] = {};
     for (size_t way = 0; way < 4; ++way)
         if (by[way] >= 0) few[way] = kFew * float(work_.cellsOf(by[way])) / all;
@@ -444,9 +480,20 @@ void Past::lay(const gnd::Ground& g, int map, const std::vector<uint8_t>& deep) 
     };
     // the map's cell nearest to each, a wave out from all of them
     std::vector<int32_t> nearest(n, -1), wave, next;
-    for (size_t i = 0; i < n; ++i)
-        if (whose(int(i) % b.wide + b.x0, int(i) / b.wide + b.y0) == map)
-            nearest[i] = int32_t(i), b.off[i] = 0.0f, wave.push_back(int32_t(i));
+    for (int y = std::max(-b.y0, 0); y < std::min(b.high, height_ - b.y0); ++y)
+        for (int x = std::max(-b.x0, 0); x < std::min(b.wide, width_ - b.x0); ++x)
+            if (whose_[size_t(y + b.y0) * size_t(width_) + size_t(x + b.x0)] == map) {
+                const size_t i = size_t(y) * size_t(b.wide) + size_t(x);
+                nearest[i] = int32_t(i), b.off[i] = 0.0f;
+            }
+    // (kDeep from the box's edge at the least: the cells round each are there) one with its own all round tells none
+    for (int y = kDeep; y < b.high - kDeep; ++y)
+        for (int x = kDeep; x < b.wide - kDeep; ++x) {
+            const int32_t* const its = nearest.data() + size_t(y) * size_t(b.wide) + size_t(x);
+            if (*its < 0) continue;
+            const int32_t *const up = its - b.wide, *const down = its + b.wide;
+            if ((up[-1] | up[0] | up[1] | its[-1] | its[1] | down[-1] | down[0] | down[1]) < 0) wave.push_back(*its);
+        }
     const auto apart = [&](int32_t i, int32_t j) {  // squared
         const int dx = i % b.wide - j % b.wide, dy = i / b.wide - j / b.wide;
         return dx * dx + dy * dy;

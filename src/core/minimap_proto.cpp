@@ -443,7 +443,13 @@ std::vector<uint32_t> schemePixels(const walkgrid::Grid& g, const std::vector<ui
     width = g.w * px;
     height = g.h * px;
     std::vector<uint32_t> out(size_t(width) * size_t(height), kSchemeWall);
-    const auto floor = [&](int x, int y) { return g.at(x, y) != walkgrid::kWall; };
+    // 3.0.29-beta.46: the files mark their last row and column as floor on nearly every map, walls beside them - a
+    // light line along the scheme's top and right edges: floor there only where the cell inside is
+    const auto floor = [&](int x, int y) {
+        if (g.at(x, y) == walkgrid::kWall) return false;
+        const int in = x == g.w - 1 ? x - 1 : x, up = y == g.h - 1 ? y - 1 : y;
+        return in < 0 || up < 0 || g.at(in, up) != walkgrid::kWall;
+    };
     const bool lit = reach && reach->size() == size_t(g.w) * size_t(g.h);
     for (int y = 0; y < g.h; ++y)
         for (int x = 0; x < g.w; ++x) {
@@ -688,14 +694,19 @@ View bigView(const Big& b, const Scene& sc) {
     return v;
 }
 
-std::vector<Label> bigLabels(const Big& b, const Scene& sc) {
+namespace {
+
+// The marks' words over a map lying in `map` as `v` shows it: 3.0.18-beta.240 (the owner 13.11: «подписи только у
+// выходов») the exits' always (a Kafra its «K»), the rest's under the pointer
+std::vector<Label> labelsOver(const View& v, const panel::Box& map, const Scene& sc, float s) {
     std::vector<Label> out;
-    const float s = b.s;
-    const View v = bigView(b, sc);
-    const auto guess = [&](const std::string& t) {  // the words' width, as the window's font is near (13 px bold)
+    if (v.cellPx <= 0) return out;
+    const auto wide = [&](const std::string& t) {  // 3.0.29-beta.46: as the window draws them; not told - about so
+        const float known = sc.wide ? sc.wide(t, kLabelPx * s, true) : -1.0f;
+        if (known >= 0) return std::ceil(known);
         float w = 0;
-        for (size_t i = 0; i < t.size(); ++i)
-            if ((static_cast<unsigned char>(t[i]) & 0xC0) != 0x80) w += 7.6f * s;
+        for (const char c : t)
+            if ((static_cast<unsigned char>(c) & 0xC0) != 0x80) w += 7.6f * s;
         return w;
     };
     const auto add = [&](size_t i, bool force) {
@@ -703,13 +714,13 @@ std::vector<Label> bigLabels(const Big& b, const Scene& sc) {
         if (m.label.empty()) return;
         float x = 0, y = 0;
         cellToPanel(v, sc.map, m.cell, x, y);
-        x += b.map.x;
-        y += b.map.y;
-        const float r = radiusOf(m, s) * 1.5f, w = guess(m.label) + 14 * s, h = 22 * s;
+        if (x < 0 || y < 0 || x > map.w || y > map.h) return;
+        x += map.x, y += map.y;
+        const float r = radiusOf(m, s) * 1.5f, w = wide(m.label) + 14 * s, h = 22 * s;
         panel::Box box{x + r + 4 * s, y - h / 2, w, h};
-        if (box.x + box.w > b.map.x + b.map.w) box.x = x - r - 4 * s - w;  // past the right edge: on the left
-        box.x = std::clamp(box.x, b.map.x, std::max(b.map.x, b.map.x + b.map.w - box.w));
-        box.y = std::clamp(box.y, b.map.y, std::max(b.map.y, b.map.y + b.map.h - box.h));
+        if (box.x + box.w > map.x + map.w) box.x = x - r - 4 * s - w;  // past the right edge: on the left
+        box.x = std::clamp(box.x, map.x, std::max(map.x, map.x + map.w - box.w));
+        box.y = std::clamp(box.y, map.y, std::max(map.y, map.y + map.h - box.h));
         for (const Label& o : out)
             if (!force && box.x < o.box.x + o.box.w && o.box.x < box.x + box.w && box.y < o.box.y + o.box.h &&
                 o.box.y < box.y + box.h)
@@ -717,13 +728,15 @@ std::vector<Label> bigLabels(const Big& b, const Scene& sc) {
         out.push_back(Label{box, m.label, m.glyph == Glyph::Warp ? 0xC7CEFF : m.glyph == Glyph::Kafra ? 0xFFC2E0
                                                                                                        : kText});
     };
-    // 3.0.18-beta.240 (the owner 13.11: «подписи только у выходов»): the exits' words always (a Kafra its «K»), the
-    // rest's under the pointer
     for (size_t i = 0; i < sc.marks.size(); ++i)
         if (sc.marks[i].glyph == Glyph::Warp && sc.marks[i].exit) add(i, false);
     if (sc.hoverMark >= 0 && size_t(sc.hoverMark) < sc.marks.size()) add(size_t(sc.hoverMark), true);
     return out;
 }
+
+}  // namespace
+
+std::vector<Label> bigLabels(const Big& b, const Scene& sc) { return labelsOver(bigView(b, sc), b.map, sc, b.s); }
 
 bool cellAt(const Layout& L, const Scene& sc, float x, float y, Cell& out) {
     if (!L.map.contains(x, y)) return false;
@@ -806,7 +819,7 @@ std::vector<Words> bigWords(const Big& b, const Scene& sc, const std::string& ti
                             (kafra ? 12 : 11) * s, true, Align::Center});
     }
     for (const Label& l : bigLabels(b, sc))
-        out.push_back(Words{l.box, l.text, l.rgb, 12.5f * s, true, Align::Center});
+        out.push_back(Words{l.box, l.text, l.rgb, kLabelPx * s, true, Align::Center});
     for (int i = 0; layerNames && i < kLayers; ++i) {  // 3.0.11-beta.119: the layers' chips
         const panel::Box& c = b.chips[i];
         if (c.w <= 0) continue;
@@ -925,37 +938,7 @@ void keepCentre(MapView& m, const MapSize& map) {  // the centre as the view kee
 }  // namespace
 
 std::vector<Label> viewLabels(const MapView& m, const Scene& sc) {
-    std::vector<Label> out;
-    const float s = m.s;
-    const View v = viewOf(m, sc.map);
-    if (v.cellPx <= 0) return out;
-    const auto guess = [&](const std::string& t) {
-        float w = 0;
-        for (size_t i = 0; i < t.size(); ++i)
-            if ((static_cast<unsigned char>(t[i]) & 0xC0) != 0x80) w += 7.6f * s;
-        return w;
-    };
-    const auto add = [&](size_t i, bool force) {
-        const Mark& mk = sc.marks[i];
-        if (mk.label.empty()) return;
-        float x = 0, y = 0;
-        cellToPanel(v, sc.map, mk.cell, x, y);
-        if (x < 0 || y < 0 || x > float(m.w) || y > float(m.h)) return;
-        const float r = radiusOf(mk, s) * 1.5f, w = guess(mk.label) + 14 * s, h = 22 * s;
-        panel::Box box{x + r + 4 * s, y - h / 2, w, h};
-        if (box.x + box.w > float(m.w)) box.x = x - r - 4 * s - w;  // past the right edge: on the left
-        box.x = std::clamp(box.x, 0.0f, std::max(0.0f, float(m.w) - box.w));
-        box.y = std::clamp(box.y, 0.0f, std::max(0.0f, float(m.h) - box.h));
-        for (const Label& o : out)
-            if (!force && box.x < o.box.x + o.box.w && o.box.x < box.x + box.w && box.y < o.box.y + o.box.h &&
-                o.box.y < box.y + box.h)
-                return;
-        out.push_back(Label{box, mk.label, mk.glyph == Glyph::Warp ? 0xC7CEFF : kText});
-    };
-    for (size_t i = 0; i < sc.marks.size(); ++i)
-        if (sc.marks[i].glyph == Glyph::Warp && sc.marks[i].exit) add(i, false);
-    if (sc.hoverMark >= 0 && size_t(sc.hoverMark) < sc.marks.size()) add(size_t(sc.hoverMark), true);
-    return out;
+    return labelsOver(viewOf(m, sc.map), panel::Box{0, 0, float(m.w), float(m.h)}, sc, m.s);
 }
 
 void zoomMapView(MapView& m, const MapSize& map, float px, float py, float by, float most) {
@@ -993,7 +976,7 @@ std::vector<Words> mapViewWords(const MapView& m, const Scene& sc) {
         out.push_back(Words{panel::Box{x - r, y - r, 2 * r, 2 * r}, letter, kWhite, 11 * m.s, true, Align::Center});
     }
     for (const Label& l : viewLabels(m, sc))
-        out.push_back(Words{l.box, l.text, l.rgb, 12.5f * m.s, true, Align::Center});
+        out.push_back(Words{l.box, l.text, l.rgb, kLabelPx * m.s, true, Align::Center});
     return out;
 }
 

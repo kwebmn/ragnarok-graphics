@@ -1,10 +1,9 @@
 #include "core/own_models.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstring>
-#include <map>
+#include <unordered_map>
 
 namespace uagfx::own_models {
 namespace {
@@ -14,48 +13,59 @@ std::string lower(std::string s) {  // the ASCII letters (the Korean names' cp94
     return s;
 }
 
-struct Part {  // a chunk's texture: its vertices, its triangles' indices into them
-    std::vector<terrain::Vertex> vertices;
-    std::vector<uint32_t> indices;
-    std::vector<uint8_t> sides;  // a triangle's Side
-    std::map<std::array<uint32_t, 5>, uint32_t> known;  // a corner (its place and texture coordinates' bits) -> vertex
+constexpr uint32_t kNone = 0xFFFFFFFFu;
+constexpr size_t kMostOfBatch = 65535;  // a batch of 16-bit indices: its vertices at the most
+
+// The placing of a map's models (3.0.29-beta.46; three std::maps a corner before: a town's and its neighbours' 6000
+// models took the maps' reader 455 of its 2200 ms): the instances by their chunks, each chunk's corners by themselves
+// on a bench used again for the next - by any helper
+struct File {
+    const rsm::Model* its = nullptr;
+    std::vector<int> textures;  // the mesh's index of each of its own; -1: no face names it
+    size_t faces = 0;           // that name one
+};
+struct Placed {  // an instance to be placed
+    const rsw::Model* at;
+    const File* file;
+};
+struct Square {  // a chunk's: its instances, from..to of the list
+    int x = 0, y = 0;
+    size_t from = 0, to = 0, corners = 0;
 };
 
-std::array<uint32_t, 5> bitsOf(const float p[3], const float uv[2]) {
-    std::array<uint32_t, 5> k{};
-    std::memcpy(k.data(), p, 12);
-    std::memcpy(k.data() + 3, uv, 8);
-    return k;
-}
+class Bench {
+public:
+    void place(const Square& q, const std::vector<Placed>& list, size_t textures, terrain::Mesh& m,
+               std::vector<uint8_t>* sides) {
+        start(q.corners, textures);
+        for (size_t i = q.from; i < q.to; ++i) triangles(list[i]);
+        lay(q, m, sides);
+        for (const int t : used_) partOf_[size_t(t)] = -1;
+    }
 
-}  // namespace
-
-terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
-                    int height, float zoom, std::vector<std::string>& textures, std::vector<uint8_t>* sides) {
-    terrain::Mesh m;
-    if (sides) sides->clear();
-    std::map<std::string, int> known;  // a texture's name (lower case) -> its index
-    std::map<int64_t, std::map<int, Part>> chunks;  // the chunk's square (y, x) -> its textures
-    for (size_t i = 0; i < instances.size() && i < files.size(); ++i) {
-        const rsm::Model* file = files[i];
-        if (!file) continue;
-        const rsw::Model& at = instances[i];
-        const int cx = std::clamp(int(std::floor(at.pos[0] / zoom + float(width) / 2.0f)), 0, std::max(width - 1, 0));
-        const int cy = std::clamp(int(std::floor(at.pos[2] / zoom + float(height) / 2.0f)), 0, std::max(height - 1, 0));
-        std::map<int, Part>& chunk = chunks[int64_t(cy / terrain::kChunk) << 32 | int64_t(cx / terrain::kChunk)];
+private:
+    struct Triangle {
+        uint32_t v[3];
+        uint32_t part;
+        uint8_t side;
+    };
+    void start(size_t corners, size_t textures) {
+        shift_ = 58;
+        while (shift_ > 34 && size_t(1) << (64 - shift_) < corners * 2) --shift_;
+        table_.assign(size_t(1) << (64 - shift_), kNone);
+        partOf_.resize(std::max(partOf_.size(), textures), -1);
+        vertices_.clear(), vertexPart_.clear(), triangles_.clear(), used_.clear(), partSize_.clear();
+    }
+    void triangles(const Placed& one) {
+        const rsw::Model& at = *one.at;
+        const rsw::Placing placing(at);
         const Side front = at.scale[0] * at.scale[1] * at.scale[2] < 0.0f ? kFrontMirrored : kFront;
-        for (const rsm::Face& f : file->faces) {
-            if (f.texture < 0 || size_t(f.texture) >= file->textures.size()) continue;
-            const std::string name = lower(file->textures[size_t(f.texture)]);
-            auto t = known.find(name);
-            if (t == known.end()) {
-                t = known.emplace(name, int(textures.size())).first;
-                textures.push_back(file->textures[size_t(f.texture)]);
-            }
+        for (const rsm::Face& f : one.file->its->faces) {
+            if (f.texture < 0 || size_t(f.texture) >= one.file->textures.size()) continue;
             float p[3][3];
             for (int k = 0; k < 3; ++k) {
                 std::copy(f.pos[k], f.pos[k] + 3, p[k]);
-                rsw::placeInMap(at, p[k]);
+                placing.put(p[k]);
             }
             const float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
             const float bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
@@ -63,72 +73,178 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
             const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
             if (l < 1e-9f) continue;  // no area
             for (float& c : n) c /= l;
-            Part& part = chunk[t->second];
-            part.sides.push_back(f.twoSided ? kBothSides : front);
+            const int texture = one.file->textures[size_t(f.texture)];
+            int& part = partOf_[size_t(texture)];
+            if (part < 0) part = int(used_.size()), used_.push_back(texture), partSize_.push_back(0);
+            Triangle t;
+            t.part = uint32_t(part);
+            t.side = f.twoSided ? kBothSides : front;
             for (int k = 0; k < 3; ++k) {
-                const auto key = bitsOf(p[k], f.uv[k]);
-                auto at = part.known.find(key);
-                if (at == part.known.end()) {
-                    terrain::Vertex v{};
-                    std::copy(p[k], p[k] + 3, v.pos);
-                    v.plain = v.pos[1];  // 3.0.4-beta.29: the ground's own (not eased)
-                    v.uv[0] = f.uv[k][0];
-                    v.uv[1] = f.uv[k][1];
-                    v.color = 0xFFFFFFFFu;
-                    at = part.known.emplace(key, uint32_t(part.vertices.size())).first;
-                    part.vertices.push_back(v);
-                }
-                terrain::Vertex& v = part.vertices[at->second];
+                t.v[k] = vertexOf(p[k], f.uv[k], t.part);
+                terrain::Vertex& v = vertices_[t.v[k]];
                 for (int a = 0; a < 3; ++a) v.normal[a] += n[a];  // made unit once all its faces are in
-                part.indices.push_back(at->second);
             }
+            ++partSize_[t.part];
+            triangles_.push_back(t);
         }
     }
-    for (const auto& entry : chunks) {
+    // a corner's vertex in its texture's part: one for all of the same place and texture coordinates, by their bits
+    uint32_t vertexOf(const float p[3], const float uv[2], uint32_t part) {
+        uint32_t k[5];
+        std::memcpy(k, p, 12);
+        std::memcpy(k + 3, uv, 8);
+        uint64_t h = part;
+        for (const uint32_t b : k) h = (h ^ b) * 0x9E3779B97F4A7C15ull, h ^= h >> 32;
+        for (size_t at = size_t(h * 0x9E3779B97F4A7C15ull >> shift_);; at = (at + 1) & (table_.size() - 1)) {
+            uint32_t& there = table_[at];
+            if (there == kNone) {
+                terrain::Vertex v{};
+                std::copy(p, p + 3, v.pos);
+                v.plain = v.pos[1];  // 3.0.4-beta.29: the ground's own (not eased)
+                v.uv[0] = uv[0], v.uv[1] = uv[1];
+                v.color = 0xFFFFFFFFu;
+                there = uint32_t(vertices_.size());
+                vertices_.push_back(v), vertexPart_.push_back(part);
+                return there;
+            }
+            const terrain::Vertex& v = vertices_[there];
+            if (vertexPart_[there] == part && !std::memcmp(v.pos, k, 12) && !std::memcmp(v.uv, k + 3, 8)) return there;
+        }
+    }
+    // its parts by their textures, each a batch - past kMostOfBatch vertices it goes on in another (its triangles'
+    // corners taken again there)
+    void lay(const Square& q, terrain::Mesh& m, std::vector<uint8_t>* sides) {
+        if (triangles_.empty()) return;
+        std::vector<uint32_t> order(used_.size()), first(used_.size() + 1, 0), next(used_.size());
+        for (uint32_t k = 0; k < order.size(); ++k) order[k] = k;
+        std::sort(order.begin(), order.end(), [this](uint32_t a, uint32_t b) { return used_[a] < used_[b]; });
+        for (size_t k = 0; k < order.size(); ++k)
+            next[order[k]] = first[k], first[k + 1] = first[k] + partSize_[order[k]];
+        byPart_.resize(triangles_.size());
+        for (uint32_t t = 0; t < triangles_.size(); ++t) byPart_[next[triangles_[t].part]++] = t;
+        local_.assign(vertices_.size(), kNone);
         terrain::Chunk ch;
-        ch.cellX = int(entry.first & 0xFFFFFFFF) * terrain::kChunk;
-        ch.cellY = int(entry.first >> 32) * terrain::kChunk;
-        ch.firstVertex = uint32_t(m.vertices.size());
-        ch.firstBatch = uint32_t(m.batches.size());
+        ch.cellX = q.x * terrain::kChunk, ch.cellY = q.y * terrain::kChunk;
+        ch.firstVertex = uint32_t(m.vertices.size()), ch.firstBatch = uint32_t(m.batches.size());
         for (int k = 0; k < 3; ++k) ch.lo[k] = 1e30f, ch.hi[k] = -1e30f;
-        for (const auto& t : entry.second) {
-            // a batch of 16-bit indices: past 65535 vertices the texture goes on in another (its triangles' corners
-            // taken again there)
-            const Part& part = t.second;
-            size_t i = 0;
-            while (i < part.indices.size()) {
+        for (size_t k = 0; k < order.size(); ++k)
+            for (uint32_t i = first[k]; i < first[k + 1];) {
                 terrain::Batch batch;
-                batch.texture = t.first;
-                batch.firstVertex = uint32_t(m.vertices.size());
-                batch.firstIndex = uint32_t(m.indices.size());
-                std::map<uint32_t, uint32_t> local;  // the part's vertex -> the batch's
-                for (; i + 3 <= part.indices.size(); i += 3) {
-                    if (local.size() + 3 > 65535) break;
-                    if (sides) sides->push_back(part.sides[i / 3]);
-                    for (int k = 0; k < 3; ++k) {
-                        const uint32_t pv = part.indices[i + size_t(k)];
-                        auto at = local.find(pv);
-                        if (at == local.end()) {
-                            at = local.emplace(pv, uint32_t(local.size())).first;
-                            terrain::Vertex v = part.vertices[pv];
-                            const float l = std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] +
-                                                      v.normal[2] * v.normal[2]);
-                            for (float& c : v.normal) c = l > 1e-9f ? c / l : 0.0f;
-                            for (int a = 0; a < 3; ++a)
-                                ch.lo[a] = std::min(ch.lo[a], v.pos[a]), ch.hi[a] = std::max(ch.hi[a], v.pos[a]);
-                            m.vertices.push_back(v);
-                        }
-                        m.indices.push_back(at->second);
+                batch.texture = used_[order[k]];
+                batch.firstVertex = uint32_t(m.vertices.size()), batch.firstIndex = uint32_t(m.indices.size());
+                for (; i < first[k + 1] && batch.vertexCount + 3 <= kMostOfBatch; ++i) {
+                    const Triangle& t = triangles_[byPart_[i]];
+                    if (sides) sides->push_back(t.side);
+                    for (const uint32_t pv : t.v) {
+                        if (local_[pv] == kNone) local_[pv] = batch.vertexCount++, give(vertices_[pv], ch, m);
+                        m.indices.push_back(local_[pv]);
                     }
                 }
-                batch.vertexCount = uint32_t(local.size());
                 batch.indexCount = uint32_t(m.indices.size()) - batch.firstIndex;
-                if (batch.indexCount) m.batches.push_back(batch);
+                m.batches.push_back(batch);
+                if (i < first[k + 1]) local_.assign(vertices_.size(), kNone);
             }
-        }
         ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
         ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
-        if (ch.vertexCount) m.chunks.push_back(ch);
+        m.chunks.push_back(ch);
+    }
+    static void give(terrain::Vertex v, terrain::Chunk& ch, terrain::Mesh& m) {
+        const float l =
+            std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]);
+        for (float& c : v.normal) c = l > 1e-9f ? c / l : 0.0f;
+        for (int a = 0; a < 3; ++a) ch.lo[a] = std::min(ch.lo[a], v.pos[a]), ch.hi[a] = std::max(ch.hi[a], v.pos[a]);
+        m.vertices.push_back(v);
+    }
+    int shift_ = 58;               // 64 less the table's power of two
+    std::vector<uint32_t> table_;  // the corners' vertices
+    std::vector<terrain::Vertex> vertices_;
+    std::vector<uint32_t> vertexPart_, partSize_, byPart_, local_;
+    std::vector<Triangle> triangles_;
+    std::vector<int> used_, partOf_;  // the parts' textures; a texture's part (-1 none)
+};
+
+}  // namespace
+
+terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
+                    int height, float zoom, std::vector<std::string>& textures, std::vector<uint8_t>* sides,
+                    const parallel::For& run) {
+    std::unordered_map<std::string, int> known;  // a texture's name (lower case) -> its index
+    std::unordered_map<const rsm::Model*, File> theirs;
+    std::vector<Placed> list;
+    std::vector<int64_t> squareOf;  // each's chunk's square (y, x)
+    for (size_t i = 0; i < instances.size() && i < files.size(); ++i) {
+        if (!files[i]) continue;
+        File& file = theirs[files[i]];
+        if (!file.its) {  // its textures named in its faces' order
+            file.its = files[i];
+            file.textures.assign(files[i]->textures.size(), -1);
+            for (const rsm::Face& f : files[i]->faces) {
+                if (f.texture < 0 || size_t(f.texture) >= file.textures.size()) continue;
+                ++file.faces;
+                int& at = file.textures[size_t(f.texture)];
+                if (at >= 0) continue;
+                const std::string& name = files[i]->textures[size_t(f.texture)];
+                const auto t = known.emplace(lower(name), int(textures.size()));
+                if (t.second) textures.push_back(name);
+                at = t.first->second;
+            }
+        }
+        const rsw::Model& at = instances[i];
+        const int cx = std::clamp(int(std::floor(at.pos[0] / zoom + float(width) / 2.0f)), 0, std::max(width - 1, 0));
+        const int cy = std::clamp(int(std::floor(at.pos[2] / zoom + float(height) / 2.0f)), 0, std::max(height - 1, 0));
+        list.push_back({&at, &file});
+        squareOf.push_back(int64_t(cy / terrain::kChunk) << 32 | int64_t(cx / terrain::kChunk));
+    }
+    std::vector<uint32_t> order(list.size());
+    for (uint32_t k = 0; k < order.size(); ++k) order[k] = k;
+    std::stable_sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) { return squareOf[a] < squareOf[b]; });
+    std::vector<Placed> sorted;
+    sorted.reserve(list.size());
+    std::vector<Square> squares;
+    for (const uint32_t k : order) {
+        const int x = int(squareOf[k] & 0xFFFFFFFF), y = int(squareOf[k] >> 32);
+        if (squares.empty() || squares.back().x != x || squares.back().y != y)
+            squares.push_back({x, y, sorted.size(), sorted.size(), 0});
+        sorted.push_back(list[k]);
+        ++squares.back().to, squares.back().corners += list[k].file->faces * 3;
+    }
+    // so many corners at least a round's piece
+    constexpr size_t kPiece = 12000;
+    std::vector<size_t> pieces{0};
+    size_t corners = 0;
+    for (size_t k = 0; k < squares.size(); ++k)
+        if ((corners += squares[k].corners) >= kPiece || k + 1 == squares.size()) pieces.push_back(k + 1), corners = 0;
+    std::vector<terrain::Mesh> made(pieces.size() - 1);
+    std::vector<std::vector<uint8_t>> madeSides(made.size());
+    parallel::Lent<Bench> benches;
+    parallel::all(run, made.size(), [&](size_t p) {
+        std::unique_ptr<Bench> bench = benches.take();
+        for (size_t k = pieces[p]; k < pieces[p + 1]; ++k)
+            bench->place(squares[k], sorted, textures.size(), made[p], sides ? &madeSides[p] : nullptr);
+        benches.giveBack(std::move(bench));
+    });
+    if (sides) sides->clear();
+    if (made.size() == 1) {
+        if (sides) *sides = std::move(madeSides[0]);
+        return std::move(made[0]);
+    }
+    size_t vertices = 0, indices = 0, batches = 0, chunks = 0;
+    for (const terrain::Mesh& of : made)
+        vertices += of.vertices.size(), indices += of.indices.size(), batches += of.batches.size(),
+            chunks += of.chunks.size();
+    terrain::Mesh m;
+    m.vertices.reserve(vertices), m.indices.reserve(indices), m.batches.reserve(batches), m.chunks.reserve(chunks);
+    if (sides) sides->reserve(indices / 3);
+    for (size_t p = 0; p < made.size(); ++p) {
+        terrain::Mesh& of = made[p];
+        const uint32_t vertex = uint32_t(m.vertices.size()), index = uint32_t(m.indices.size());
+        const uint32_t batch = uint32_t(m.batches.size());
+        m.vertices.insert(m.vertices.end(), of.vertices.begin(), of.vertices.end());
+        m.indices.insert(m.indices.end(), of.indices.begin(), of.indices.end());  // each its batch's own
+        for (terrain::Batch b : of.batches) b.firstVertex += vertex, b.firstIndex += index, m.batches.push_back(b);
+        for (terrain::Chunk c : of.chunks) c.firstVertex += vertex, c.firstBatch += batch, m.chunks.push_back(c);
+        if (sides) sides->insert(sides->end(), madeSides[p].begin(), madeSides[p].end());
+        of = {};
     }
     return m;
 }

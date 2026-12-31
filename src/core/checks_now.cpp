@@ -8,6 +8,31 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.46 (win/gpu/map_world: its steps shared among several threads)
+        {"map_sooner_29b46", "3.0.29-beta.46", "view3d.near_maps",
+         {"The ground and the neighbouring maps come sooner", "Земля й сусідні карти з'являються раніше",
+          "Земля и соседние карты появляются раньше"},
+         {"The 3D view: enter towns and fields, teleport, walk through portals. A problem - a hole in the ground, a "
+          "neighbouring map missing or shifted, a house or a tree aside from its place, no water or shadows, a jerk "
+          "that was not there before.",
+          "3D-режим: заходьте в міста й поля, телепортуйтеся, проходьте портали. Проблема - діра в землі, сусідньої "
+          "карти немає або вона зсунута, будинок чи дерево не на місці, немає води чи тіней, ривок, якого раніше не "
+          "було.",
+          "3D-режим: заходите в города и поля, телепортируйтесь, проходите порталы. Проблема - дыра в земле, соседней "
+          "карты нет или она сдвинута, дом или дерево не на месте, нет воды или теней, рывок, которого раньше не "
+          "было."}},
+        // 3.0.29-beta.46 (core/minimap_proto, win/reference_window)
+        {"map_labels_29b46", "3.0.29-beta.46", "interface.minimap",
+         {"The maps' labels and the scheme", "Підписи на картах і схема", "Подписи на картах и схема"},
+         {"The big map with «Scheme» on: no light line at the edges, each label's plate as wide as its words. A map in "
+          "the Reference: drag it - the marks under the pointer are named at once. A problem - a word past its plate, "
+          "a silent mark.",
+          "Велика карта зі «Схемою»: без світлої лінії по краях, підкладка підпису за шириною слів. Карта в "
+          "«Довіднику»: перетягніть її - позначки під курсором підписані одразу. Проблема - слово виходить за "
+          "підкладку, позначка мовчить.",
+          "Большая карта со «Схемой»: без светлой линии по краям, подложка подписи по ширине слов. Карта в "
+          "«Справочнике»: перетащите её - метки под курсором подписаны сразу. Проблема - слово выходит за подложку, "
+          "метка молчит."}},
         // 3.0.29-beta.45 (core/uaui_pictures)
         {"still_windows_29b45", "3.0.29-beta.45", "",
          {"Every window changes in time", "Кожне вікно оновлюється вчасно", "Каждое окно обновляется вовремя"},

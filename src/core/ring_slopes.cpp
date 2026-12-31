@@ -13,7 +13,7 @@ constexpr float kPlain = 1.0f, kUnderHouse = 30.0f, kAtOnePoint = 4.0f;
 constexpr float kJoined = 0.5f;      // corners at one point no further apart: one corner
 constexpr float kTurned = 0.5f;      // a house's cell whose corners' change differs more: turned
 constexpr float kOverWater = 1.0f;   // a corner stays as far from its water's level (or as near as it lay)
-constexpr int kSweeps = 80;          // over the corners, to and fro
+constexpr int kSweeps = 80;          // over the corners, to and fro (an even number)
 constexpr float kOver = 1.7f;        // the over-relaxation of a sweep
 constexpr int kGentle = 4;           // links from what stays on the change is plain; nearer stiffer
 
@@ -35,7 +35,8 @@ Heights heightsOf(const gnd::Ground& g) {
     return out;
 }
 
-Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<float>* moved) {
+Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<float>* moved,
+            const parallel::For& run) {
     Told told;
     const int w = m.g.width, h = m.g.height;
     const size_t all = m.g.cells.size();
@@ -179,14 +180,14 @@ Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<f
     // stiffer by what stays, the nearer the more (kGentle links from it on plain): the change begins gently there, no
     // crease - no line of another light - along a seam
     std::vector<int> off(corners, kGentle);
-    std::vector<size_t> run;
+    std::vector<size_t> out;
     for (size_t c = 0; c < corners; ++c)
-        if (stays[c]) off[c] = 0, run.push_back(c);
-    for (size_t at = 0; at < run.size(); ++at) {
-        const size_t c = run[at];
+        if (stays[c]) off[c] = 0, out.push_back(c);
+    for (size_t at = 0; at < out.size(); ++at) {
+        const size_t c = out[at];
         for (uint32_t l = from[c]; l < from[c + 1]; ++l) {
             const size_t to = size_t(links[l].to);
-            if (off[to] > off[c] + 1) off[to] = off[c] + 1, run.push_back(to);
+            if (off[to] > off[c] + 1) off[to] = off[c] + 1, out.push_back(to);
         }
     }
     for (size_t c = 0; c < corners; ++c) {
@@ -197,20 +198,62 @@ Told spread(nearring::Merged& m, const std::vector<Piece>& pieces, std::vector<f
             weight[c] += links[l].weight;
         }
     }
-    const auto settle = [&](size_t c) {
-        if (stays[c] || weight[c] <= 0.0f) return;
-        float sum = 0.0f;
-        for (uint32_t l = from[c]; l < from[c + 1]; ++l)
-            sum += (change[size_t(links[l].to)] + links[l].by) * links[l].weight;
-        const float to = change[c] + (sum / weight[c] - change[c]) * kOver;
-        change[c] = std::clamp(to, least[c], std::max(least[c], most[c]));
-    };
-    for (int s = 0; s < kSweeps; ++s) {
-        if (s & 1)
-            for (size_t c = corners; c-- > 0;) settle(c);
-        else
-            for (size_t c = 0; c < corners; ++c) settle(c);
+    // 3.0.29-beta.46: those joined by nothing but what stays never hear of each other - each such lot settled by
+    // itself, by the helpers, its corners one after another in memory: the same numbers as all of them in one row,
+    // sooner. One that a sweep to and one fro leave as it was stays so
+    constexpr uint32_t kNone = ~uint32_t(0);
+    std::vector<uint32_t> lot(corners, kNone), ends;  // a free corner's lot; where each one's corners end in `row`
+    std::vector<uint32_t> row, place(corners, kNone);  // the free corners lot by lot, in their order; a corner's place
+    for (size_t c = 0; c < corners; ++c) {
+        if (stays[c] || weight[c] <= 0.0f || lot[c] != kNone) continue;
+        const size_t begin = row.size();
+        lot[c] = uint32_t(ends.size()), row.push_back(uint32_t(c));
+        for (size_t at = begin; at < row.size(); ++at)
+            for (uint32_t l = from[row[at]]; l < from[row[at] + 1]; ++l) {
+                const size_t to = size_t(links[l].to);
+                if (!stays[to] && lot[to] == kNone) lot[to] = lot[c], row.push_back(uint32_t(to));
+            }
+        std::sort(row.begin() + ptrdiff_t(begin), row.end());
+        ends.push_back(uint32_t(row.size()));
     }
+    for (size_t at = 0; at < row.size(); ++at) place[row[at]] = uint32_t(at);
+    std::vector<float> its(row.size() + 1, 0.0f);  // their change; the last: what stays has none
+    const auto beginOf = [&](uint32_t which) { return which ? ends[which - 1] : 0; };
+    std::vector<uint32_t> turns(ends.size());  // the largest first: none of them alone at the end
+    for (size_t k = 0; k < turns.size(); ++k) turns[k] = uint32_t(k);
+    std::stable_sort(turns.begin(), turns.end(), [&](uint32_t a, uint32_t b) {
+        return ends[a] - beginOf(a) > ends[b] - beginOf(b);
+    });
+    parallel::all(run, turns.size(), [&](size_t turn) {
+        const size_t begin = beginOf(turns[turn]), end = ends[turns[turn]];
+        std::vector<Link> near;  // its corners' links one after another, to their places
+        std::vector<uint32_t> upTo;
+        for (size_t at = begin; at < end; ++at) {
+            for (uint32_t l = from[row[at]]; l < from[row[at] + 1]; ++l) {
+                near.push_back(links[l]);
+                const uint32_t to = place[size_t(links[l].to)];
+                near.back().to = int32_t(to == kNone ? row.size() : to);
+            }
+            upTo.push_back(uint32_t(near.size()));
+        }
+        bool other = false;
+        const auto settle = [&](size_t at) {
+            const size_t c = row[at];
+            float sum = 0.0f;
+            for (uint32_t l = at > begin ? upTo[at - begin - 1] : 0; l < upTo[at - begin]; ++l)
+                sum += (its[size_t(near[l].to)] + near[l].by) * near[l].weight;
+            const float was = its[at], to = was + (sum / weight[c] - was) * kOver;
+            its[at] = std::clamp(to, least[c], std::max(least[c], most[c]));
+            other = other || its[at] != was;
+        };
+        for (int s = 0; s < kSweeps; s += 2) {
+            other = false;
+            for (size_t at = begin; at < end; ++at) settle(at);
+            for (size_t at = end; at-- > begin;) settle(at);
+            if (!other) break;
+        }
+    });
+    for (size_t at = 0; at < row.size(); ++at) change[row[at]] = its[at];
     if (moved && moved->size() != all) moved->assign(all, 0.0f);
     for (size_t i = 0; i < all; ++i) {
         if (!in[i]) continue;

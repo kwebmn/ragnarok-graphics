@@ -1132,5 +1132,34 @@ TEST(terrain_the_very_same_by_several_threads) {
         CHECK(sameMesh(terrain::build(g, 3, atlas, &laid, &resting, nullptr, {}, &others, run), smooth));
         CHECK(sameMesh(terrain::build(g, 1, atlas, nullptr, nullptr, nullptr, colours, nullptr, run), plain));
     }
-    CHECK_EQ(rounds, 2);
+    CHECK_EQ(rounds, 4);  // 3.0.29-beta.46: each counted first, then written where it belongs
+}
+
+// 3.0.29-beta.46 (gnd::meanLight): the tops' lightmaps, each as often as the cells have it - one no cell has, a top
+// with no such lightmap and a cell with no top not told of
+TEST(gnd_the_mean_light_of_its_tops) {
+    gnd::Ground g;
+    g.width = 3, g.height = 2;
+    uint8_t mean[4] = {1, 2, 3, 4};
+    gnd::meanLight(g, mean);
+    CHECK(mean[0] == 255 && mean[1] == 0 && mean[2] == 0 && mean[3] == 0);  // none of it
+    g.lightmaps.resize(3);
+    for (int l = 0; l < 3; ++l)
+        for (int k = 0; k < 64; ++k) {
+            g.lightmaps[size_t(l)].brightness[k] = uint8_t(40 + l * 60 + k % 4);
+            for (int ch = 0; ch < 3; ++ch) g.lightmaps[size_t(l)].rgb[k * 3 + ch] = uint8_t(l * 10 + ch);
+        }
+    for (const uint32_t lm : {0u, 2u, 9u}) {
+        gnd::Surface s{};
+        s.lightmap = lm;
+        g.surfaces.push_back(s);
+    }
+    for (const int top : {0, 0, 0, 1, 2, -1}) {
+        gnd::Cell c;
+        c.top = top;
+        g.cells.push_back(c);
+    }
+    gnd::meanLight(g, mean);  // three of the first, one of the third
+    CHECK_EQ(int(mean[0]), int(std::lround((3 * 41.5 + 161.5) / 4)));
+    for (int ch = 0; ch < 3; ++ch) CHECK_EQ(int(mean[1 + ch]), int(std::lround((3.0 * ch + 20.0 + ch) / 4)));
 }

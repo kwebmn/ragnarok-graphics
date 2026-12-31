@@ -218,12 +218,12 @@ TEST(near_ring_lift_of) {
 // moved one's places shifted
 TEST(near_ring_append_mesh) {
     terrain::Mesh a, b;
-    a.vertices.resize(4);
+    a.vertices.resize(4, terrain::Vertex{});
     a.indices = {0, 1, 2};
     a.batches = {{0, terrain::kGround, 0, 4, 0, 3}};
     a.chunks.resize(1);
     a.chunks[0].firstVertex = 0, a.chunks[0].vertexCount = 4, a.chunks[0].firstBatch = 0, a.chunks[0].batchCount = 1;
-    b.vertices.resize(3);
+    b.vertices.resize(3, terrain::Vertex{});
     b.vertices[0].pos[0] = 1.0f;
     b.indices = {0, 2, 1};
     b.batches = {{1, terrain::kGround, 0, 3, 0, 3}};
@@ -4325,4 +4325,145 @@ TEST(near_ring_a_rings_shape) {
     CHECK(shape.pit == m.pit && shape.filled == m.filled && shape.gapWater.size() == m.gapWater.size());
     CHECK(shape.theirs == m.theirs && shape.healed == m.healed && shape.lake == m.lake);
     CHECK(shape.ourWidth == m.ourWidth && shape.ourHeight == m.ourHeight && shape.g.zoom == m.g.zoom);
+}
+
+namespace {
+
+// a w x h ground of hills, each cell's top, right and front a surface and a lightmap of its own - every fifth one's
+// lightmap the first's again
+gnd::Ground hilly(int w, int h, int seed, const std::string& tex) {
+    gnd::Ground g;
+    g.width = w, g.height = h, g.zoom = 10.0f;
+    g.textures = {"grass.bmp", tex};
+    for (int k = 0; k < w * h; ++k) {
+        gnd::Lightmap lm{};
+        for (int t = 0; t < 64; ++t)
+            lm.brightness[t] = uint8_t(k % 5 ? (k * 31 + t * seed + k / 251) % 256 : 77),
+            lm.rgb[t] = uint8_t(k % 5 ? k : 3);
+        g.lightmaps.push_back(lm);
+        gnd::Cell c;
+        for (int q = 0; q < 4; ++q)
+            c.h[q] = 12.0f * std::sin(0.31f * float(k % w + (q & 1) + seed)) + 0.7f * float((k / w + (q >> 1)) % 17);
+        for (int32_t* at : {&c.top, &c.right, &c.front}) {
+            gnd::Surface s{};
+            s.texture = int16_t((k + int(g.surfaces.size())) % 2), s.lightmap = uint32_t(k);
+            s.color = 0xFF000000u | uint32_t(k * 97 + seed);
+            *at = int32_t(g.surfaces.size());
+            g.surfaces.push_back(s);
+        }
+        if (k % 97 == 5) c.top = -1;
+        g.cells.push_back(c);
+    }
+    return g;
+}
+
+template <class T, class A>
+bool sameBytes(const std::vector<T, A>& a, const std::vector<T, A>& b) {
+    return a.size() == b.size() && (a.empty() || !std::memcmp(a.data(), b.data(), a.size() * sizeof(T)));
+}
+
+bool sameGround(const gnd::Ground& a, const gnd::Ground& b) {
+    return a.width == b.width && a.height == b.height && a.zoom == b.zoom && a.textures == b.textures &&
+           sameBytes(a.lightmaps, b.lightmaps) && sameBytes(a.cells, b.cells) &&
+           std::equal(a.surfaces.begin(), a.surfaces.end(), b.surfaces.begin(), b.surfaces.end(),
+                      [](const gnd::Surface& p, const gnd::Surface& q) {
+                          return std::equal(p.u, p.u + 4, q.u) && std::equal(p.v, p.v + 4, q.v) &&
+                                 p.texture == q.texture && p.lightmap == q.lightmap && p.color == q.color;
+                      });
+}
+
+}  // namespace
+
+// 3.0.29-beta.46: the maps merged by several threads - each cell, picture and light at its place, as by one
+TEST(near_ring_merged_by_several_threads) {
+    const gnd::Ground ours = hilly(40, 50, 1, "ours.bmp"), file = hilly(40, 50, 4, "ours.bmp");
+    const gnd::Ground east = hilly(90, 80, 2, "sand.bmp"), north = hilly(70, 60, 3, "ours.bmp");
+    std::vector<uint32_t> asFiled = nearring::lightsOf(east);
+    for (size_t k = 0; k < asFiled.size(); k += 3) ++asFiled[k];
+    const std::vector<uint8_t> healed(ours.cells.size(), 1), left(north.cells.size(), 1), pits(ours.cells.size(), 1);
+    std::vector<nearring::Piece> pieces = {{&east, 120.0f, 10.0f, 3.0f}, {&north, 20.0f, 100.0f, -6.0f}};
+    pieces[0].light = &asFiled, pieces[1].left = &left;
+    const auto merged = [&](const parallel::For& run) {
+        return nearring::merge(ours, pieces, &healed, &file, nullptr, &pits, run);
+    };
+    const nearring::Merged one = merged(nullptr);
+    CHECK_EQ(one.g.textures.size(), size_t(3));
+    const size_t lights = ours.lightmaps.size() + east.lightmaps.size() + north.lightmaps.size();
+    CHECK(one.g.lightmaps.size() < lights);  // some of them twice
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(4))}) {
+        const nearring::Merged m = merged(run);
+        CHECK(sameGround(m.g, one.g) && m.ox == one.ox && m.oy == one.oy && m.meanLight == one.meanLight);
+        CHECK(m.owner == one.owner && m.theirs == one.theirs && m.healed == one.healed && m.left == one.left);
+        CHECK(m.pit == one.pit && m.lent == one.lent && m.hung == one.hung);
+    }
+    CHECK(rounds >= 4);
+}
+
+// 3.0.29-beta.46: the ring alone without its lightmaps - its mesh of the merged ones' atlas the same as with them
+TEST(near_ring_ring_alone_without_its_lights) {
+    const gnd::Ground ours = hilly(20, 20, 1, "ours.bmp"), east = hilly(30, 20, 2, "sand.bmp");
+    const nearring::Merged m = nearring::merge(ours, {{&east, 50.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    CHECK(ring.lightmaps.empty() && ring.cells.size() == m.g.cells.size());
+    gnd::Ground with = ring;
+    with.lightmaps = m.g.lightmaps;
+    const terrain::Atlas atlas = terrain::lightmapAtlas(m.g);
+    const terrain::Mesh mesh = terrain::build(ring, 1, atlas);
+    CHECK(!mesh.vertices.empty());
+    CHECK(sameMesh(mesh, terrain::build(with, 1, atlas)));
+}
+
+// 3.0.29-beta.46: the next maps' land on our grid by several threads - the ring's land beside it, its water and its
+// heights asked for by them at once
+TEST(near_ring_the_far_maps_by_several_threads) {
+    const gnd::Ground ours = flat(20, 20, 0.0f, "grass.bmp", 200);
+    const gnd::Ground a = hilly(60, 60, 2, "sand.bmp"), b = hilly(50, 70, 5, "rock.bmp");
+    const std::vector<float> means = {0.2f, 0.4f, 0.1f, 0.5f, 0.4f, 0.3f};
+    std::vector<nearring::Piece> pieces = {{&a, 150.0f, 0.0f, -4.0f}, {&b, 160.0f, 110.0f, 6.0f}};
+    pieces[0].water = true, pieces[0].waterLevel = 5.0f, pieces[0].means = &means;
+    pieces[1].water = pieces[1].sea = true, pieces[1].waterLevel = 8.0f;
+    const auto land = [](int x, int y) { return x >= 20 && x < 50 && y >= -4 && y < 24; };
+    const auto height = [&](int x, int y) { return land(x, y) ? 3.0f * std::sin(0.2f * float(x + y)) : std::nanf(""); };
+    const auto water = [&](int x, int y) { return land(x, y) && x > 44 ? 4.0f : std::nanf(""); };
+    const auto told = [&](const parallel::For& run) {
+        return nearring::farGroundOf(ours, pieces, 140, land, height, water, run);
+    };
+    const nearring::FarGround one = told(nullptr);
+    CHECK(one.at(60, 0).share > 0.9f && !one.moved.empty());
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(4))}) {
+        const nearring::FarGround f = told(run);
+        CHECK(f.x0 == one.x0 && f.y0 == one.y0 && f.w == one.w && f.h == one.h && f.boxes == one.boxes);
+        CHECK(sameBytes(f.height, one.height) && sameBytes(f.share, one.share) && sameBytes(f.light, one.light));
+        CHECK(sameBytes(f.bright, one.bright) && sameBytes(f.water, one.water) && sameBytes(f.albedo, one.albedo));
+        CHECK(sameBytes(f.moved, one.moved) && f.sea == one.sea && f.whose == one.whose);
+        CHECK(f.dried == one.dried && f.sunk == one.sunk);
+    }
+    CHECK(rounds > 0);
+}
+
+// 3.0.29-beta.46: a mesh after another by several threads - its own moved, the one before it as it was
+TEST(near_ring_a_mesh_after_another_by_several_threads) {
+    const gnd::Ground g = hilly(100, 90, 2, "sand.bmp");
+    const terrain::Mesh from = terrain::build(g, 1, terrain::lightmapAtlas(g));
+    CHECK(from.vertices.size() > 2 * 16384);
+    const auto both = [&](const parallel::For& run) {
+        terrain::Mesh to = terrain::build(flat(9, 9, 1.0f, "grass.bmp", 90), 1, terrain::Atlas{});
+        const terrain::Mesh before = to;
+        nearring::appendMesh(to, from, {4, -1}, 10.0f, -2.0f, 30.0f, run);
+        CHECK(sameBytes(before.chunks, std::vector<terrain::Chunk>(to.chunks.begin(),
+                                                                  to.chunks.begin() + long(before.chunks.size()))));
+        const size_t bytes = before.vertices.size() * sizeof(terrain::Vertex);
+        CHECK(!std::memcmp(before.vertices.data(), to.vertices.data(), bytes));
+        return to;
+    };
+    const terrain::Mesh one = both(nullptr);
+    const size_t first = one.vertices.size() - from.vertices.size();
+    CHECK(one.indices.size() > from.indices.size());
+    CHECK(one.vertices[first + 5].pos[0] == from.vertices[5].pos[0] + 10.0f);
+    CHECK(one.vertices[first + 5].plain == from.vertices[5].plain - 2.0f);
+    int rounds = 0;
+    CHECK(sameMesh(both(backwards(&rounds)), one) && rounds >= 1);
+    CHECK(sameMesh(both(hostPool(4)), one));
 }
