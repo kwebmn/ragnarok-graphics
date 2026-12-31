@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.37 — what's new · 2026-12-31
+
+- Prontera's and Lighthalzen's burning windows are bright now: the night no longer dims their glass, and their light on the wall can be seen. The hotel's top windows burn whole, without blue spots.
+
 # uaRO Graphics 3.0.29-beta.36 — what's new · 2026-12-31
 
 - Prontera and Lighthalzen at night: the houses' windows burn - about two of three, in two warm tones, with their frames and curtains to be seen and a weak light on the wall beside them.
