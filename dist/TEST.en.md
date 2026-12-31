@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.31 — what's new · 2026-12-31
+
+- `[display] mode = window` with a full screen game: the window fits the screen now instead of running over its edges.
+
 # uaRO Graphics 3.0.29-beta.30 — what's new · 2026-12-31
 
 - The game in a window with Windows scaling above 100 % and `[display] dpi_aware = 1`: the interface was larger than the launcher said (820×614 instead of 1434×1075), and the window a few pixels larger than asked. The size is exact now.
