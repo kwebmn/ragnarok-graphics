@@ -5075,6 +5075,7 @@ void Renderer11::applyAnime() {
     }
     c.twin[1] = outdoors_ ? 1.0f : 0.0f;
     c.hole[2] = overcastNow();  // 3.0.29-beta.18
+    c.fogColor[3] = windowPics_.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.40 (ao.cpp)
     if (!animeLogged_) LOG_INFO("the anime world: %dx%d (Direct3D 11)", w, h);
     animeLogged_ = true;
     worldPass(animePs_, c, 2, 0, depthSrv_, anime_[0].srv);

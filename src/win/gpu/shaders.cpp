@@ -3196,6 +3196,15 @@ float3 animeFacing(float2 p, float n, float right, float down) {
     return normalize(float3(a, b, n - a * v.x - b * v.y));
 }
 
+// 3.0.29-beta.37: how surely a colour of the day's picture is a lit window's glass (townWindows' line of colours, by
+// its green and blue of its red: a wall between two panes or a yellow leaf is off it)
+float litGlass(float3 c) {
+    float2 k = c.gb / max(c.r, 1e-3);
+    float off = abs(k.y - (0.274 + (k.x - 0.653) * 1.29));
+    return smoothstep(0.80, 0.92, c.r) * (1.0 - smoothstep(0.03, 0.08, off)) * smoothstep(0.58, 0.64, k.x) *
+           (1.0 - smoothstep(0.90, 0.94, k.x));
+}
+
 // Then the light itself: t0 what anime_light_ps found, t2 the picture, t3 the depth; sharpen how dark the outlines are
 // (0-1), twinX the picture's height by the 1264 lines it was tuned at, twinY 1 outdoors, twinW 1 in the 3D view;
 // sourceClamp the way to the sun (.w 1: known, and the view's turn in r0-r11), holeX the time.
@@ -3318,6 +3327,9 @@ float4 anime_ps(PresentOut i) : SV_Target {
         ab += float2(-4.0, 11.0) * band;
     }
     c = animeRgb(float3(l2, ab));
+    // 3.0.29-beta.40 (Geffen's inn): a lit window's glass (fogColor.w how far, as night_ps) takes no wall's shade -
+    // it came out a pale pink, and the night then darkened it as a wall
+    if (fogColor.w > 0.0) c = lerp(c, was, litGlass(was) * fogColor.w);
     c *= lerp(float3(1.0, 1.0, 1.0), float3(0.34, 0.28, 0.42), saturate(ink * sharpen));
     c += float3(0.80, 0.66, 0.42) * rim;
     // clean blue air far off in the 3D view
@@ -3399,15 +3411,6 @@ bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
 // 0.63, night: the world from its copy (t2) darker and colder - the bright stays (a fire, a lamp, a spark), and the
 // torches' light (after this) shines out of it. sharpen how much (0-1). 0.74: first the time of day's light (twinX,
 // twinY, twinW: its tint, 1 none); 0.79: and the region's look - its tint in that too, its saturation 1 + sourceRect.w.
-// 3.0.29-beta.37: how surely a colour of the day's picture is a lit window's glass (townWindows' line of colours, by
-// its green and blue of its red: a wall between two panes or a yellow leaf is off it)
-float litGlass(float3 c) {
-    float2 k = c.gb / max(c.r, 1e-3);
-    float off = abs(k.y - (0.274 + (k.x - 0.653) * 1.29));
-    return smoothstep(0.80, 0.92, c.r) * (1.0 - smoothstep(0.03, 0.08, off)) * smoothstep(0.58, 0.64, k.x) *
-           (1.0 - smoothstep(0.90, 0.94, k.x));
-}
-
 float4 night_ps(PresentOut i) : SV_Target {
     // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is.
     // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX, holeUy

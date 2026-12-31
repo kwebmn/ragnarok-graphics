@@ -325,6 +325,7 @@ bool Renderer::Impl::applyAnime() {
     }
     c.twin[1] = mapOutdoors ? 1.0f : 0.0f;
     c.hole[2] = overcastNow();  // 3.0.29-beta.18
+    c.fogColor[3] = windowPics.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.40: the lit glass stays as it is
     return worldPass(animePipelines[code], sceneWidth, sceneHeight, c, animeSrv[0], true);
 }
 
