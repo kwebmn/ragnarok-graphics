@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.40 — what's new · 2026-12-31
+
+- Lit windows at night: 64 more house pictures marked - round windows and tower windows of Aldebaran, the towers and windows of Alberta, the rose windows of Geffen and Yuno, portholes and strip windows of Einbroch and Einbech, Amatsu's barred windows, Ayothaya's, the fanlights and door panes of Brasilis.
+- Anime world: a lit window burns as warm as in the usual look: the shade of its wall used to turn it a pale pink.
+
 # uaRO Graphics 3.0.29-beta.39 — what's new · 2026-12-31
 
 - Lit windows at night: 91 more house pictures marked - those that lie both on the houses and on the ground of a map had been missed, as had the bare black openings: Rachel, Veins, Yuno, Alberta, Amatsu, Morroc, Moscovia, Lutie and others.
