@@ -15,6 +15,7 @@
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/map_square.hpp"
 #include "uikit/talk_log.hpp"
 #include "uikit/typed_field.hpp"
 
@@ -35,7 +36,8 @@ class System final : public Rml::SystemInterface {
 public:
     double GetElapsedTime() override { return 0; }
     void JoinPath(Rml::String& out, const Rml::String& document, const Rml::String& path) override {
-        if (path.rfind("uaui:", 0) == 0 || path.rfind("icon:", 0) == 0 || path.rfind("pic:", 0) == 0) {
+        if (path.rfind("uaui:", 0) == 0 || path.rfind("icon:", 0) == 0 || path.rfind("pic:", 0) == 0 ||
+            path.rfind("live:", 0) == 0) {
             out = path;
             return;
         }
@@ -223,6 +225,7 @@ Rml::Context* context(int w, int h) {
         Rml::SetRenderInterface(&g_render);
         Rml::Initialise();
         uagfx::uikit::registerFills();
+        uagfx::uikit::registerMap();
         uagfx::uikit::registerTypedField();
         uagfx::uikit::registerTalkLog();
         g_context = Rml::CreateContext("host", Rml::Vector2i(w, h));

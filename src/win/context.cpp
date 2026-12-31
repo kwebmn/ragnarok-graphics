@@ -1014,7 +1014,6 @@ void Context::endScene() {
         npctagwin::draw(record, *renderer);     // 3.0.11-beta.256: the controller's NPC plate
         expgainwin::draw(record, *renderer);    // 3.0.11-beta.237: a kill's experience over the monster
         castwin::draw(record, *renderer);       // 3.0.11-beta.48: the cast over the hero, under the panels
-        minimapproto::draw(record, *renderer);  // 3.0.11-beta.1: the new minimap (prototype)
         trackerwin::draw(record, *renderer);    // 3.0.11-beta.70: the tracker (under the buffs' tips)
         buffcolumn::draw(record, *renderer);    // 3.0.11-beta.35: the buffs' column under it
         charpanel::draw(record, *renderer);     // 3.0.11-beta.36
@@ -1028,13 +1027,11 @@ void Context::endScene() {
         hotbarwin::draw(record, *renderer);     // 3.0.11-beta.40: the hotbar
         chatwin::draw(record, *renderer);       // 3.0.11-beta.41: the chat
         expbars::draw(record, *renderer);       // 3.0.11-beta.236: the experience's strip at the bottom
-        minimapproto::drawBig(record, *renderer);  // 3.0.11-beta.201: the big map over the panels, under the windows
         if (!picture.empty()) record.putBack(picture);  // 3.0.27-beta.43
         // 3.0.11-beta.108: «Речі», «Характеристики», «Навички», «Спорядження», the NPC talk, the shop and «Довідник»
         // in their stack's order - the last opened or clicked in on top (they were each in a place of its own)
         windowstack::draw(record, *renderer);
         uaui::draw(record, *renderer, uaui::Layer::Windows);  // 3.0.18-beta.27: uaUI's windows over the panels
-        minimapproto::drawBig(record, *renderer, true);  // 3.0.11-beta.260: or over them, raised by a press
         itemswin::drawToast(record, *renderer);   // 3.0.11-beta.112: «+N …» of a thing come into the bag
         loginwin::drawToast(record, *renderer);   // 3.0.11-beta.175: «… додано на полицю»
         loginwin::drawVeil(record, *renderer);    // 3.0.11-beta.203: «Вхід у гру…» over the way in
@@ -1153,8 +1150,6 @@ void Context::present(const Rect& source, bool waitForVblank) {
         g_parts.mark("expgainwin draw", nowMs());
         castwin::draw(record, *renderer);       // 3.0.11-beta.48
         g_parts.mark("castwin draw", nowMs());
-        minimapproto::draw(record, *renderer);  // 3.0.11-beta.1
-        g_parts.mark("minimapproto draw", nowMs());
         trackerwin::draw(record, *renderer);    // 3.0.11-beta.70
         g_parts.mark("trackerwin draw", nowMs());
         buffcolumn::draw(record, *renderer);    // 3.0.11-beta.35
@@ -1181,14 +1176,10 @@ void Context::present(const Rect& source, bool waitForVblank) {
         g_parts.mark("chatwin draw", nowMs());
         expbars::draw(record, *renderer);       // 3.0.11-beta.236
         g_parts.mark("expbars draw", nowMs());
-        minimapproto::drawBig(record, *renderer);  // 3.0.11-beta.201
-        g_parts.mark("minimapproto drawBig", nowMs());
         windowstack::draw(record, *renderer);  // 3.0.11-beta.108
         g_parts.mark("windowstack draw", nowMs());
         uaui::draw(record, *renderer, uaui::Layer::Windows);  // 3.0.18-beta.27
         g_parts.mark("uaui draw", nowMs());
-        minimapproto::drawBig(record, *renderer, true);  // 3.0.11-beta.260
-        g_parts.mark("minimapproto drawBig", nowMs());
         itemswin::drawToast(record, *renderer);  // 3.0.11-beta.112
         g_parts.mark("itemswin drawToast", nowMs());
         loginwin::drawToast(record, *renderer);  // 3.0.11-beta.175

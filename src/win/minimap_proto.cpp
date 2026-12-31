@@ -9,11 +9,14 @@
 #include <ctime>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/game_packets.hpp"
 #include "core/layout.hpp"
+#include "core/minimap_draw.hpp"
 #include "core/minimap_proto.hpp"
 #include "core/net_reconnect.hpp"
 #include "core/mob_search.hpp"
@@ -29,6 +32,7 @@
 #include "core/walk_grid.hpp"
 #include "core/walk_path.hpp"
 #include "pad/win/game_window.hpp"
+#include "uikit/map_square.hpp"
 #include "core/game_camera.hpp"
 #include "win/game_camera.hpp"
 #include "win/guild_card.hpp"
@@ -76,8 +80,6 @@ struct State {
     bool padCross = false;
     minimap::Cell padCell;
     float padFx = 0, padFy = 0;
-    minimap::MapCache mapCache;  // 3.0.13-beta.2
-    int cacheTold = 0;
     // 3.0.11-beta.119 (R-5Z6J2S): a layer switched on the map - wanted so until the settings read again say it
     // (uaro-graphics.ini written at once; the file's next reading a moment later): -1 none, else 0 / 1
     int layerWant[minimap::kLayers] = {-1, -1, -1, -1};
@@ -89,7 +91,8 @@ struct State {
     std::vector<int> netGraph;  // 3.0.11-beta.127: its plate's graph painted (the last minute, ms; -1 a stall)
     std::string clock;          // 3.0.27-beta.11 (idea 14): the clock's words painted; "" none
     bool clockServer = false;   // a click on it: the server's time (Kyiv's)
-    bool on = false, shown = false, dirty = true, upload = true;
+    bool on = false, shown = false;
+    bool dirty = true, turned = true;  // 3.0.29-beta.45: to be drawn anew; the camera or the character turned alone
     int style = -1;  // 3.0.11-beta.47: core/ui_style's generation painted
     bool placedMoved = false;  // 3.0.11-beta.79: moved by the player when last laid out
     minimap::Look look = minimap::Look::Opaque;  // 3.0.11-beta.4: Ctrl+Tab's round
@@ -128,22 +131,17 @@ struct State {
     int clicks = 0;  // kept from the game on this map
     int remade = 0;  // 3.0.11-beta.4: the game made its own again on this map after we hid it (a Ctrl+Tab it saw)
     minimap::Layout layout;
-    panel::Picture picture;
-    // 3.0.18-beta.26: uaUI's minimap - the map's square apart, the frame's words and the graph's bars
-    panel::Picture square;
-    int squareGen = 0, uiGen = 0;
-    bool uiShown = false;
+    minimap::Drawn drawn;  // 3.0.29-beta.45: the map's square (core/minimap_draw)
+    // 3.0.18-beta.26: uaUI's minimap - the frame's words and the graph's bars
+    int uiGen = 0;
     std::vector<minimap::Words> uiWords;
     std::vector<minimap::NetBar> uiBars;
-    bool paintedByUi = false;
     // 3.0.18-beta.42: uaUI's big map - its square apart, its words
     uisheet::Sheet bigSheet;
-    panel::Picture bigSquare;
+    minimap::Drawn bigDrawn;
     int bigGen = 0;
-    bool bigShown = false, bigByUi = false;
     std::vector<minimap::Words> bigUiWords;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0, targetW = 0, targetH = 0;
+    int targetW = 0, targetH = 0;
     float k = 0, scale = 1;
     std::unique_ptr<gamefiles::Reader> files;
     // 3.0.11-beta.6: the hints - from this reference's map, as the switches want them
@@ -183,17 +181,10 @@ struct State {
     int keptSteps = 0;  // the player's cells on it since it was made
     int keptLogged = 0;  // on this map
     // 3.0.11-beta.31 (the owner: «нету возможности карту развернуть на весь екран»): the map big in the middle
-    bool big = false, bigDirty = true, bigUpload = true;
+    bool big = false, bigDirty = true, bigTurned = true;
     bool bigTop = false;  // 3.0.11-beta.260: over the windows
     minimap::Big bigLayout;
     minimap::BigPart bigPart = minimap::BigPart::None;
-    panel::Picture bigMap, bigPicture;  // its map's picture alone (made once a map and a size), and all of it
-    std::string bigMapOf;
-    uint32_t bigTexture = 0;
-    int bigTexW = 0, bigTexH = 0;
-    // 3.0.11-beta.57 (R-T942DZ: in Prontera 108 paintings in 30 s, 183 on prt_fild08 - each step and each degree
-    // the camera turned): painted again at most each kPaintEveryMs, what changed meanwhile in the one after
-    ULONGLONG paintedAt = 0, bigPaintedAt = 0;
     // 3.0.11-beta.71 (the owner: «иконка игрока не поворачивается в сторону куда идешь», «туда куда чар смотрит»): the
     // character's facing (its object + 0x38) - the arrow's way
     float facing = 1e9f, headX = 0, headY = 0;
@@ -227,7 +218,6 @@ struct State {
     std::vector<minimap::Mark> others;
 };
 
-constexpr ULONGLONG kPaintEveryMs = 33;
 constexpr uint32_t kOwnAccount = 0x771F7C;  // 3.0.11-beta.201: the character's account (not its own mate)
 
 State& state() {
@@ -807,14 +797,29 @@ void switchStyle(State& s) {
              written ? " ([interface] minimap_style written)" : " - uaro-graphics.ini could not be written");
 }
 
-minimap::Scene sceneOf(const State& s) {
+// Where the camera looks and the character faces: all that turns (minimap::turn)
+minimap::Scene looksOf(const State& s) {
     minimap::Scene sc;
-    sc.picture = shownPicture(s);  // 3.0.11-beta.72 (no argb: never prepared again at each painting)
-    sc.map = s.size;
-    sc.player = s.cell;
     sc.lookX = s.lookX;
     sc.lookY = s.lookY;
     sc.viewFan = s.show.viewFan;  // 3.0.11-beta.187: [interface] minimap_view
+    sc.headX = s.headX;           // 3.0.11-beta.71: the character's facing
+    sc.headY = s.headY;
+    // 3.0.19-beta.35 (the 3D view's concept: «миникарта с конусом взгляда»): the fan as wide as the 3D view sees
+    // across - its field of view by the picture's sides; the game's own view its own 38 degrees each way
+    if (camera::wideView()) {
+        int gw = 0, gh = 0;
+        if (readGame(0x6EBE1C, &gw, 4) && readGame(0x6EBE20, &gh, 4) && gw > 0 && gh > 0)
+            sc.fanHalf = std::atan(std::tan(camera::fovNow() * 0.5f * 3.14159265f / 180.0f) * float(gw) / float(gh));
+    }
+    return sc;
+}
+
+minimap::Scene sceneOf(const State& s) {
+    minimap::Scene sc = looksOf(s);
+    sc.picture = shownPicture(s);  // 3.0.11-beta.72
+    sc.map = s.size;
+    sc.player = s.cell;
     sc.classicMarks = s.show.classic;  // 3.0.11-beta.222: [interface] minimap_classic
     sc.cells = minimap::cellsAt(s.zoom, s.size);
     sc.marks = s.marks;
@@ -835,15 +840,6 @@ minimap::Scene sceneOf(const State& s) {
     } else if (const refroute::Step* step = s.cellKnown ? routefollow::next(s.follow, s.map) : nullptr) {
         sc.pin = true;
         sc.pinCell = minimap::Cell{step->move.x, step->move.y};
-    }
-    sc.headX = s.headX;  // 3.0.11-beta.71: the character's facing
-    sc.headY = s.headY;
-    // 3.0.19-beta.35 (the 3D view's concept: «миникарта с конусом взгляда»): the fan as wide as the 3D view sees
-    // across - its field of view by the picture's sides; the game's own view its own 38 degrees each way
-    if (camera::wideView()) {
-        int gw = 0, gh = 0;
-        if (readGame(0x6EBE1C, &gw, 4) && readGame(0x6EBE20, &gh, 4) && gw > 0 && gh > 0)
-            sc.fanHalf = std::atan(std::tan(camera::fovNow() * 0.5f * 3.14159265f / 180.0f) * float(gw) / float(gh));
     }
     sc.hoverMark = s.hover;
     sc.hover = s.part;
@@ -907,22 +903,14 @@ void render(State& s) {
     hudedit::place(hudlayout::Part::Minimap, s.k, s.targetW, s.targetH, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     const uicost::Paint cost("minimap", s.layout.w, s.layout.h);  // 3.0.11-beta.55 (beta.57: its size known)
-    s.paintedAt = GetTickCount64();
-    minimap::Scene sc = sceneOf(s);
-    sc.cache = &s.mapCache;  // 3.0.13-beta.2: the map's pixels made once round the view
-    const int madeBefore = s.mapCache.made;
-    minimap::paintMapSquare(s.square, s.layout, sc);
-    if (s.mapCache.made != madeBefore && s.cacheTold < 5) {
-        ++s.cacheTold;
-        LOG_INFO("minimap: the map's pixels made round the view (%dx%d) - the steps copy them out", s.mapCache.w,
-                 s.mapCache.h);
-    }
-    drawWords(s.square, gdiWords(minimap::mapWords(s.layout, sc)));
-    ++s.squareGen;
+    const minimap::Scene sc = sceneOf(s);
+    s.drawn.stretched = partStretch() > 1;
+    minimap::drawSquare(s.drawn, s.layout, sc,
+                        [](panel::Picture& p, const minimap::Words& w) { drawWords(p, gdiWords({w})); });
     s.uiWords = minimap::frameWords(s.layout, sc, t);
     s.uiBars = minimap::netBars(s.layout, sc);
     ++s.uiGen;
-    s.dirty = false;
+    s.dirty = s.turned = false;
 }
 
 void renderBig(State& s) {
@@ -940,21 +928,13 @@ void renderBig(State& s) {
                    14 * s.scale);
     s.bigLayout = minimap::bigLayout(s.targetW, s.targetH, s.scale, s.size, widths, styleWidth);
     const uicost::Paint cost("big map", s.bigLayout.w, s.bigLayout.h);  // 3.0.11-beta.55 (beta.57: its size known)
-    s.bigPaintedAt = GetTickCount64();
-    const int picture = sc.picture ? sc.picture->levels.front().w : 0;  // 3.0.11-beta.72: the game's or the bigger
-    const std::string key = s.map + "|" + std::to_string(s.bigLayout.w) + "x" + std::to_string(s.bigLayout.h) + "|" +
-                            std::to_string(picture) + "|" +
-                            (sc.scheme ? s.schemeKey : std::string());  // 3.0.11-beta.120
-    if (key != s.bigMapOf) {  // the map's picture at its size: made once
-        s.bigMapOf = key;
-        minimap::paintBigMap(s.bigMap, s.bigLayout, sc);
-    }
     const std::string cell = s.cellKnown ? std::to_string(s.cell.x) + ", " + std::to_string(s.cell.y) : "";
-    minimap::paintBigSquare(s.bigSquare, s.bigMap, s.bigLayout, sc);
+    s.bigDrawn.stretched = partStretch() > 1;
+    minimap::drawBig(s.bigDrawn, s.bigLayout, sc);
     s.bigUiWords = minimap::bigWords(s.bigLayout, sc, shortTitle(s, s.map) + " \xC2\xB7 " + s.map, cell, names,
                                      styleName);
     ++s.bigGen;
-    s.bigDirty = false;
+    s.bigDirty = s.bigTurned = false;
 }
 
 bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
@@ -995,7 +975,6 @@ void setBig(State& s, bool open) {
     s.big = open;
     s.bigTop = open;  // 3.0.11-beta.260: opened - over the windows
     s.bigDirty = true;
-    s.bigPaintedAt = 0;  // 3.0.11-beta.57: opened - painted at once
     s.bigPart = minimap::BigPart::None;
     LOG_INFO("minimap: the big map %s", open ? "opened" : "closed");
 }
@@ -1059,7 +1038,6 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
         s.facingLogged = std::min(s.facingLogged, 4);  // 3.0.11-beta.71: a line or two on each map
         loadPicture(s);
         s.dirty = s.bigDirty = true;
-        s.paintedAt = s.bigPaintedAt = 0;  // 3.0.11-beta.57: another map's at once, not the last one's a while
     }
     snowFrame(s, show.winterMonth);  // 3.0.25-beta.7: before the bigger picture is asked
     hdFrame(s, show.hd);  // 3.0.11-beta.72
@@ -1095,7 +1073,7 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
         s.facing = facing;
         s.headX = headE;
         s.headY = headN;
-        s.dirty = s.bigDirty = true;
+        s.turned = s.bigTurned = true;
     }
     float east = 0, north = 0;  // 3.0.11-beta.31: the fan turns as the camera does (by a degree or more)
     if (readLook(east, north) && (std::fabs(east - s.lookX) > 0.017f || std::fabs(north - s.lookY) > 0.017f)) {
@@ -1104,7 +1082,7 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
                      s.map.c_str());
         s.lookX = east;
         s.lookY = north;
-        s.dirty = s.bigDirty = true;
+        s.turned = s.bigTurned = true;
     }
     // 3.0.11-beta.75: its size in «Розміщення інтерфейсу»; a new place lays it out again
     const float scale = uistyle::partScale(k) * hudedit::sizeOf(hudlayout::Part::Minimap);
@@ -1232,17 +1210,16 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
     int hoverLayer = -1;  // 3.0.11-beta.119
     if (windowstack::hudCursor(cx, cy)) {
         const float tx = float(cx) * float(k), ty = float(cy) * float(k);
-        const minimap::Scene sc = sceneOf(s);
         if (s.big) {
             const float bx = tx - float(s.bigLayout.x), by = ty - float(s.bigLayout.y);
             bigPart = minimap::bigPartAt(s.bigLayout, bx, by);
-            if (bigPart == minimap::BigPart::Map) hover = minimap::bigMarkAt(s.bigLayout, sc, bx, by);
+            if (bigPart == minimap::BigPart::Map) hover = minimap::bigMarkAt(s.bigLayout, sceneOf(s), bx, by);
             if (bigPart == minimap::BigPart::Layer) hoverLayer = minimap::bigLayerAt(s.bigLayout, bx, by);
         }
         if (bigPart == minimap::BigPart::None) {
             const float px = tx - float(s.layout.x), py = ty - float(s.layout.y);
             part = minimap::partAt(s.layout, px, py);
-            if (part == minimap::Part::Map) hover = minimap::markAt(s.layout, sc, px, py);
+            if (part == minimap::Part::Map) hover = minimap::markAt(s.layout, sceneOf(s), px, py);
             if (part == minimap::Part::Layer) hoverLayer = minimap::layerAt(s.layout, px, py);
         }
     }
@@ -1341,17 +1318,16 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
         // map the look's (the map's pixels made again on it)
         minimap::setGround(uaui::themed(minimap::kDarkGround & 0xFFFFFFu, uitheme::Group::Hud));
     }
-    if (uaui::ready() != s.paintedByUi) {  // 3.0.18-beta.26: painted for the other way - again, at once
-        s.paintedByUi = uaui::ready();
-        s.dirty = true;
-        s.paintedAt = 0;
-    }
-    // 3.0.11-beta.57: at most each kPaintEveryMs (the first at once)
-    if (s.dirty && (s.paintedAt == 0 || s.picture.width <= 0 || now - s.paintedAt >= kPaintEveryMs)) render(s);
-    else  // 3.0.11-beta.75: known to «Розміщення інтерфейсу» each frame (painted or not)
+    if (s.dirty) {
+        render(s);
+    } else {
+        if (std::exchange(s.turned, false)) minimap::turn(s.drawn, looksOf(s));
+        // 3.0.11-beta.75: known to «Розміщення інтерфейсу» each frame (painted or not)
         hudedit::place(hudlayout::Part::Minimap, s.k, s.targetW, s.targetH, s.layout.w, s.layout.h, s.layout.x,
                        s.layout.y);
-    if (s.big && s.bigDirty && (s.bigPicture.width <= 0 || now - s.bigPaintedAt >= kPaintEveryMs)) renderBig(s);
+    }
+    if (s.big && s.bigDirty) renderBig(s);
+    else if (s.big && std::exchange(s.bigTurned, false)) minimap::turn(s.bigDrawn, looksOf(s));
     s.shown = true;
     block(s, game);
 }
@@ -1365,8 +1341,8 @@ namespace {
 // drawn only (passive): its clicks, wheel, drag and blocker stay this part's
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="mm" data-model="minimap" data-style-width="w + 'px'" data-style-height="h + 'px'" data-style-opacity="op">
-<img class="a" data-attr-src="square" style="left: 0px; top: 0px;" data-style-width="side + 'px'"
-  data-style-height="side + 'px'"/>
+<ua-map id="map" class="a" style="left: 0px; top: 0px;" data-style-width="side + 'px'"
+  data-style-height="side + 'px'"></ua-map>
 <div data-for="b : cards" data-attr-class="'card ' + b.cls" data-style-left="b.x + 'px'" data-style-top="b.y + 'px'"
   data-style-width="b.w + 'px'" data-style-height="b.h + 'px'" data-style-border-radius="b.r + 'px'"
   data-style-border-width="b.e + 'px'" data-style-background-color="ground"></div>
@@ -1412,14 +1388,13 @@ bool operator==(const WordV& a, const WordV& b) {
 struct Ui {
     uaui::Doc doc;
     float w = 0, h = 0, side = 0, op = 1;
-    Rml::String square, ground = "#00000000";  // 3.0.18-beta.76: never an empty style value
+    Rml::String ground = "#00000000";  // 3.0.18-beta.76: never an empty style value
     std::vector<BoxV> cards, boxes, bars;
     std::vector<IconV> icons;
     std::vector<WordV> words;
     int gen = -1;
     std::map<std::string, panel::Picture> made;
     std::map<std::string, std::string> sources;
-    std::string squareSrc;
 };
 
 Ui& ui() {
@@ -1446,11 +1421,11 @@ std::string madeOnce(Ui& u, const std::string& key, int w, int h, F paint) {
     return uaui::picture(&it->second, uaui::stamp(&it->second), u.sources[key]);
 }
 
-bool uiFrame(State& s) {
+void uiFrame(State& s) {
     Ui& u = ui();
-    if (!uaui::ready() || !s.shown || s.look == minimap::Look::Hidden || s.square.width <= 0 || s.layout.w <= 0) {
+    if (!uaui::ready() || !s.shown || s.look == minimap::Look::Hidden || !s.drawn.made || s.layout.w <= 0) {
         u.doc.show(false);
-        return false;
+        return;
     }
     if (!u.doc.made()) {
         u.doc.passive = true;
@@ -1488,7 +1463,6 @@ bool uiFrame(State& s) {
                 m.Bind("h", &u.h);
                 m.Bind("side", &u.side);
                 m.Bind("op", &u.op);
-                m.Bind("square", &u.square);
                 m.Bind("ground", &u.ground);
                 m.Bind("cards", &u.cards);
                 m.Bind("boxes", &u.boxes);
@@ -1496,21 +1470,20 @@ bool uiFrame(State& s) {
                 m.Bind("icons", &u.icons);
                 m.Bind("words", &u.words);
             }))
-            return false;
+            return;
     }
     const float op = s.look == minimap::Look::Faded ? minimap::opacity(s.look) : 1.0f;  // Ctrl+Tab's see-through
     if (s.uiGen != u.gen || op != u.op) {
         u.gen = s.uiGen;
         // 3.0.18-beta.175: what it said before - only what changed said again
         const float wasW = u.w, wasH = u.h, wasSide = u.side, wasOp = u.op;
-        const Rml::String wasSquare = u.square, wasGround = u.ground;
+        const Rml::String wasGround = u.ground;
         const std::vector<BoxV> wasCards = u.cards, wasBoxes = u.boxes, wasBars = u.bars;
         const std::vector<IconV> wasIcons = u.icons;
         const std::vector<WordV> wasWords = u.words;
         const minimap::Layout& L = s.layout;
         const float sc = L.s, edge = std::max(1.0f, sc);
         u.w = float(L.w), u.h = float(L.h), u.side = L.map.w, u.op = op;
-        u.square = uaui::picture(&s.square, s.squareGen, u.squareSrc);
         u.ground = hexOf(0x10141C) + [] {
             char a[4];
             std::snprintf(a, sizeof a, "%02x", int(std::lround(uistyle::panel() * 255)) & 0xFF);
@@ -1606,7 +1579,6 @@ bool uiFrame(State& s) {
         if (u.h != wasH) u.doc.dirty("h");
         if (u.side != wasSide) u.doc.dirty("side");
         if (u.op != wasOp) u.doc.dirty("op");
-        if (u.square != wasSquare) u.doc.dirty("square");
         if (u.ground != wasGround) u.doc.dirty("ground");
         if (u.cards != wasCards) u.doc.dirty("cards");
         if (u.boxes != wasBoxes) u.doc.dirty("boxes");
@@ -1614,9 +1586,9 @@ bool uiFrame(State& s) {
         if (u.icons != wasIcons) u.doc.dirty("icons");
         if (u.words != wasWords) u.doc.dirty("words");
     }
+    uikit::showMap(u.doc.byId("map"), uaui::live(s.drawn.sheet.picture()), s.drawn);
     u.doc.place(s.layout.x, s.layout.y);
     u.doc.show(true);
-    return true;
 }
 
 }  // namespace
@@ -1632,8 +1604,7 @@ static void bigSheet(State& s, uisheet::Content& c) {
     c.rect(c.under, panel::Box{0, 0, float(b.w), float(b.h)}, 12 * sc, kCard, 0.96f, kWhite, 0.14f, edge);
     c.rect(c.under, panel::Box{0, b.header.h - edge, float(b.w), edge}, 0, kWhite, 0.10f);
     if (s.bigPart == minimap::BigPart::Close) c.rect(c.under, b.close, 9 * sc, kWhite, 0.10f);
-    c.icons.push_back(uisheet::Icon{b.map.x, b.map.y, float(s.bigSquare.width), float(s.bigSquare.height), 1,
-                                    s.bigSheet.icon(&s.bigSquare)});
+    c.map.x = b.map.x, c.map.y = b.map.y, c.map.w = b.map.w, c.map.h = b.map.h;
     const minimap::Layers layers = layersOf(s.show);
     const panel::Picture* face = s.kafraFace.width > 0 ? &s.kafraFace : nullptr;
     for (int i = 0; i < minimap::kLayers; ++i) {
@@ -1694,13 +1665,21 @@ static void crossFrame() {
 void frame(HWND game, const Show& show, double k, int targetWidth, int targetHeight) {
     frameInner(game, show, k, targetWidth, targetHeight);
     State& s = state();
-    s.uiShown = uiFrame(s);
-    if (uaui::ready() != s.bigByUi) {  // painted for the other way: again
-        s.bigByUi = uaui::ready();
-        s.bigDirty = true;
+    uiFrame(s);
+    // 3.0.11-beta.260: a window opened (another top of their stack) - the big map under them again
+    static std::optional<winstack::Win> lastTop;
+    const std::optional<winstack::Win> top = windowstack::top();
+    if (top != lastTop && top && s.bigTop) {
+        s.bigTop = false;
+        LOG_INFO("minimap: the big map under the windows (one opened)");
     }
-    s.bigShown = s.bigSheet.frame("big map", s.shown && s.big && s.bigSquare.width > 0 && s.bigGen > 0, true,
-                                  s.bigLayout.x, s.bigLayout.y, s.bigGen, [&](uisheet::Content& c) { bigSheet(s, c); });
+    lastTop = top;
+    if (s.bigSheet.frame("big map", s.shown && s.big && s.bigGen > 0, true, s.bigLayout.x, s.bigLayout.y, s.bigGen,
+                         [&](uisheet::Content& c) { bigSheet(s, c); })) {
+        uikit::showMap(s.bigSheet.doc().byId("map"), uaui::live(s.bigDrawn.sheet.picture()), s.bigDrawn);
+        // 3.0.29-beta.45: over the windows of the stack (theirs 10 and on) or under them, as its clicks go
+        s.bigSheet.doc().raise(s.bigTop ? 80 : 9);
+    }
     crossFrame();  // 3.0.18-beta.133
 }
 
@@ -1717,33 +1696,6 @@ bool key(unsigned vk) {
     static const char* const kNames[] = {"opaque", "see-through", "hidden"};
     LOG_INFO("minimap: Ctrl+Tab - the new minimap %s", kNames[int(s.look)]);
     return true;
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
-// 3.0.11-beta.201 (the tester: «мапа має перекривати всі»): the big map apart - drawn after the panels (the chat, the
-// hotbar, the character's), under the windows
-void drawBig(FrameRecord& record, gpu::Renderer& renderer, bool over) {
-    State& s = state();
-    if (!over) {  // 3.0.11-beta.260: a window opened (another top of their stack) - the map under them again
-        static std::optional<winstack::Win> lastTop;
-        const std::optional<winstack::Win> top = windowstack::top();
-        if (top != lastTop && top && s.bigTop) {
-            s.bigTop = false;
-            LOG_INFO("minimap: the big map under the windows (one opened)");
-        }
-        lastTop = top;
-    }
-    if (over != s.bigTop) return;
-    if (!s.shown || s.k <= 0 || !s.big || s.bigShown || s.bigPicture.width <= 0) return;
-    int cursor = -1, cx = 0, cy = 0;
-    if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
-    drawPart(record, renderer, s.bigPicture, s.bigTexture, s.bigTexW, s.bigTexH, s.bigUpload, s.bigLayout.x,
-             s.bigLayout.y, s.k);
-    if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
 }
 
 bool bigOnTop() {

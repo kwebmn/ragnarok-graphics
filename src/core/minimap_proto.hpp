@@ -181,30 +181,14 @@ struct ZoneMark {
 struct Layers {
     bool on[kLayers] = {true, true, true, true};
 };
-// 3.0.13-beta.2 (reports: the minimap the interface's dearest picture - 150-200 paintings in 30 s, 3.2 ms each, half
-// of it the map's pixels made anew for every step): the map's pixels round the view made once, a margin about it -
-// each painting copies its square out; made anew when the view leaves the margin or the picture or zoom change
 // 3.0.24-beta.55 (the audit 28.11, H4: the light minimap's sides near-black): the map's square's ground where it has
-// no picture - the look's (the light one's light), kDarkGround unless set; a cache made on another remade
+// no picture - the look's (the light one's light), kDarkGround unless set
 constexpr uint32_t kDarkGround = 0xFF141922;
 void setGround(uint32_t argb);
 uint32_t ground();
 
-struct MapCache {
-    std::vector<uint32_t> px;
-    int w = 0, h = 0;
-    float left = 0, top = 0, cellPx = 0;  // the cache's top-left corner in cells, its zoom
-    uint64_t serial = 0;                  // 3.0.23-beta.3: the picture it was made of (MapPicture::serial)
-    uint32_t ground = 0;                  // 3.0.24-beta.55: the ground it was made on
-    int mapW = 0, mapH = 0;
-    int made = 0;  // how many times made (the log, the tests)
-};
-
 struct Scene {
-    MapCache* cache = nullptr;  // 3.0.13-beta.2: the minimap's (none: the pixels made each painting)
-    const std::vector<uint32_t>* argb = nullptr;  // the map's own picture (the game's), the whole map, rows north first
-    int imgW = 0, imgH = 0;
-    const MapPicture* picture = nullptr;  // 3.0.11-beta.72: it prepared (prepare); none: argb's made each painting
+    const MapPicture* picture = nullptr;  // the map's own, the whole map, prepared (prepare); null: the ground alone
     MapSize map;
     Cell player;
     float lookX = 0, lookY = 0;  // where the camera looks along the ground (east, north); 0, 0 not known: a dot
@@ -272,10 +256,9 @@ struct Texts {
 };
 constexpr uint32_t kFoundRgb = 0xFF8A3D;  // 3.0.11-beta.213: a search's marks and its plate's words
 constexpr uint32_t kNetInRgb = 0x6CB8FF, kNetOutRgb = 0xC08CFF;  // 3.0.22-beta.1: the exchange - received, sent
-// 3.0.18-beta.26 (uaUI's minimap): the map's square alone in `out` (L.map's size: its pixels, the marks, the rounded
-// corners); words() split - the Kafras' «K» on the map (the square's pixels) and the rest (the panel's)
-void paintMapSquare(panel::Picture& out, const Layout& L, const Scene& sc);
-std::vector<Words> mapWords(const Layout& L, const Scene& sc);
+constexpr float kCorner = 10;     // the map's square's corners at scale 1 (core/minimap_draw draws the square)
+float radiusOf(const Mark& m, float s);  // a mark's at scale `s` (3.0.11-beta.196: a Kafra's face as big as a member's)
+// The panel's words round the square
 std::vector<Words> frameWords(const Layout& L, const Scene& sc, const Texts& t);
 // the round trip's graph: a bar a reading (the newest at the right end), its colour by the time
 struct NetBar {
@@ -303,11 +286,17 @@ Big bigLayout(int targetW, int targetH, float scale, const MapSize& map, const f
               float styleWidth = 0);
 BigPart bigPartAt(const Big& b, float x, float y);
 int bigLayerAt(const Big& b, float x, float y);  // 3.0.11-beta.119: the layer's chip there, -1 none
-// The map's picture alone at the big map's size (made once a map and a size) and the rest over a copy of it
-void paintBigMap(panel::Picture& out, const Big& b, const Scene& sc);
-// 3.0.18-beta.42 (uaUI's big map): the map's square alone in `out` (b.map's size: the map's picture, the marks, the
-// labels' grounds - paintBig()'s there)
-void paintBigSquare(panel::Picture& out, const panel::Picture& map, const Big& b, const Scene& sc);
+// The whole map in the big map's box: its cells fitted, the box exactly its shape
+View bigView(const Big& b, const Scene& sc);
+// The words beside the marks that always have them (the exits', 3.0.18-beta.240) and the one's under the pointer, on a
+// ground of their own (its corners kLabelCorner at scale 1): one of two that would lie over each other left out
+struct Label {
+    panel::Box box;
+    std::string text;
+    uint32_t rgb = 0;
+};
+constexpr float kLabelCorner = 6;
+std::vector<Label> bigLabels(const Big& b, const Scene& sc);
 std::vector<Words> bigWords(const Big& b, const Scene& sc, const std::string& title, const std::string& cell,
                             const std::string* layerNames = nullptr,  // 3.0.11-beta.119: the chips' words
                             const std::string& styleName = "");       // 3.0.11-beta.120
@@ -327,7 +316,7 @@ View viewOf(const MapView& m, const MapSize& map);
 float mapViewMost(bool sharpPicture);
 void zoomMapView(MapView& m, const MapSize& map, float px, float py, float by, float most);  // round (px, py)
 void panMapView(MapView& m, const MapSize& map, float dx, float dy);                        // by pixels
-void paintMapView(panel::Picture& out, const MapView& m, const Scene& sc);
+std::vector<Label> viewLabels(const MapView& m, const Scene& sc);
 std::vector<Words> mapViewWords(const MapView& m, const Scene& sc);
 int mapViewMarkAt(const MapView& m, const Scene& sc, float x, float y);  // within 12 px of its middle, -1 none
 

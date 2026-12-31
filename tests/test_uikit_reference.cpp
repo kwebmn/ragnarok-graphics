@@ -336,8 +336,7 @@ TEST(uikit_reference_location_map_and_its_npcs) {
     look.layers = {{"NPC", true}, {"Переходи", true}, {"Монстри", false}, {"Ви тут", true}};
     look.mapWords = "<span class=\"ww\" style=\"left: 1px; top: 1px;\">K</span>";
     look.picture = [](const std::string& key) {
-        return key == "mapview" ? std::string("pic:5:1") : key.rfind("ui:", 0) == 0 ? std::string("pic:6:1")
-                                                                                     : std::string();
+        return key.rfind("ui:", 0) == 0 ? std::string("pic:6:1") : std::string();
     };
     ur::Model m;
     m.body = ur::body(p, look);

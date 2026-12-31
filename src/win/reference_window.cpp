@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "core/layout.hpp"
+#include "core/minimap_draw.hpp"
 #include "core/minimap_proto.hpp"
 #include "core/pack_source.hpp"
 #include "core/pad_nav.hpp"
@@ -29,6 +30,7 @@
 #include "core/walk_grid.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/game_window.hpp"
+#include "uikit/map_square.hpp"
 #include "uikit/reference_live.hpp"
 #include "win/chat_window.hpp"
 #include "win/client_tables.hpp"
@@ -161,9 +163,10 @@ struct State {
     std::vector<int> locNpc;           // each mark's NPC (its place in the map's list), -1 a warp
     std::vector<std::string> locDest;  // each mark's warp's map ("" an NPC)
     std::string locMembers;            // the party's members on it (their names, cells, faces) as last drawn
-    panel::Picture locImage;
-    int locPainted = 0, locHover = -1;
-    std::string locSrc, locKey, locWordsRml;
+    minimap::Drawn locDrawn;           // 3.0.29-beta.45: its square (core/minimap_draw), shown by <ua-map id="mimg">
+    bool locWanted = false;            // what it shows changed: to be drawn anew by the next frame()
+    int locHover = -1;
+    std::string locKey, locWordsRml;
     int locW = 0, locH = 0;            // its box
     bool layerMobs = true;             // the owner: all the layers on at first
     bool layerHere = true;             // «Ви тут»: the player and the party's faces (the window's own, as the zones)
@@ -357,10 +360,6 @@ std::string pictureSrc(State& s, const std::string& key) {
     if (key == "world") {
         if (s.worldPicture.width <= 0) return {};
         return uaui::picture(&s.worldPicture, s.worldPainted, s.worldSrc);
-    }
-    if (key == "mapview") {  // 3.0.18-beta.240: the location's map
-        if (s.locImage.width <= 0) return {};
-        return uaui::picture(&s.locImage, s.locPainted, s.locSrc);
     }
     if (s.lineIconsGen != uistyle::generation()) {  // 3.0.24-beta.46: the line icons painted again by the theme
         s.lineIconsGen = uistyle::generation();
@@ -689,8 +688,13 @@ void buildLocationScene(State& s) {
     s.locScene = std::move(sc);
 }
 
-// Painted again when what it shows changed; its element's picture and words then put in place (not the whole body)
-void locationPaint(State& s) {
+// What the map shows changed. Not drawn at once (3.0.29-beta.45): it is drawn into in its place, and what frame() laid
+// out goes to the screen with the game's next picture - a click or the wheel may come between the two
+void locationPaint(State& s) { s.locWanted = true; }
+
+// Drawn anew by frame(), when anything did change; its words then put in place (not the whole body)
+void locationDraw(State& s) {
+    s.locWanted = false;
     if (s.locCode.empty() || s.locW <= 0 || s.locH <= 0) return;
     s.mv.w = s.locW;
     s.mv.h = s.locH;
@@ -704,16 +708,12 @@ void locationPaint(State& s) {
     const std::string key = head + s.locCode + "|" + s.locPictureOf;
     if (key == s.locKey) return;
     s.locKey = key;
-    minimap::paintMapView(s.locImage, s.mv, s.locScene);
-    ++s.locPainted;
-    s.locWordsRml = spansOf(minimap::mapViewWords(s.mv, s.locScene));
-    if (Rml::Element* view = s.win.doc.byId("mview"); view && !s.bodyDirty) {
-        const std::string src = uaui::picture(&s.locImage, s.locPainted, s.locSrc);
-        char size[64];
-        std::snprintf(size, sizeof size, "width: %dpx; height: %dpx;", s.locW, s.locH);
-        view->SetInnerRML("<img id=\"mimg\" src=\"" + ur::escape(src) + "\" style=\"" + size + "\"/>" +
-                          s.locWordsRml);
-    }
+    s.locDrawn.stretched = partStretch() > 1;
+    minimap::drawView(s.locDrawn, s.mv, s.locScene);
+    std::string words = spansOf(minimap::mapViewWords(s.mv, s.locScene));
+    if (words == s.locWordsRml) return;
+    s.locWordsRml = std::move(words);
+    if (Rml::Element* e = s.win.doc.byId("mwords"); e && !s.bodyDirty) e->SetInnerRML(s.locWordsRml);
 }
 
 // The map shown on this page: its picture and marks; a new one at its whole, an NPC's card's «Показати на карті» on
@@ -2016,6 +2016,7 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
         s.iconsMade = icons;
         retirePictures(s);
     }
+    if (s.locWanted) locationDraw(s);
     if (s.bodyNow || (s.bodyDirty && GetTickCount64() - s.bodyAt >= 150)) renderBody(s);  // the scroll stays
     for (auto it = s.retired.begin(); it != s.retired.end();)  // the pictures let go: away once unseen
         it = --it->first <= 0 ? s.retired.erase(it) : it + 1;
@@ -2027,6 +2028,10 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
     const int x = (targetWidth - s.w) / 2, y = (targetHeight - s.h) / 2;
     s.win.frame(true, x, y, -1, nullptr);
     s.shown = s.win.shown;
+    if (s.shown && !s.locCode.empty()) {
+        s.win.doc.layNow();  // a body made in this frame: its map's element is there now
+        uikit::showMap(s.win.doc.byId("mimg"), uaui::live(s.locDrawn.sheet.picture()), s.locDrawn);
+    }
     if (s.shown) block(s, game);
     if (s.shown && (s.padActive || s.padCross)) padShow(s);  // 3.0.18-beta.241
     if (s.shown) keepInRoom(s);  // 3.0.18-beta.248

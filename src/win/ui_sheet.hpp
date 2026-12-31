@@ -72,6 +72,7 @@ struct Content {
     // 3.0.27-beta.57: the plain boxes that move every frame (fill()) - one element for them all, under everything
     std::vector<uikit::Fill> fills;
     std::vector<Box> under, over;
+    Box map;  // 3.0.29-beta.45: a map's square (<ua-map id="map">, uikit/map_square) under `icons`; w 0 none
     std::vector<Icon> icons;
     std::vector<Word> words;
     std::vector<Ring> rings;  // drawn after `under`, before the clipped view and `icons`

@@ -17,6 +17,7 @@
 #include <string>
 
 #include "core/frame.hpp"
+#include "core/live_picture.hpp"
 #include "core/ui_theme.hpp"
 #include "core/window_panel.hpp"
 
@@ -111,6 +112,9 @@ json::Value stillDocs(const std::string& how);
 // A picture of the driver's as an <img> source - «pic:<address>:<generation>»; another generation is another texture
 // (the one of `previous` let go when it changes)
 std::string picture(const panel::Picture* p, int generation, std::string& previous);
+// 3.0.29-beta.45: a picture painted into in its place (core/live_picture) as a source - its texture stays, the
+// rectangles painted since the last frame go to the card. The picture must stand where it is until the game ends
+const std::string& live(LivePicture& picture);
 // 3.0.18-beta.19: a picture's content, roughly (its size and every 97th pixel) - a generation for picture() when its
 // maker draws it again in place
 int stamp(const panel::Picture* p);

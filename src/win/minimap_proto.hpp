@@ -46,12 +46,9 @@ struct Show {
 void frame(HWND game, const Show& show, double k, int targetWidth, int targetHeight);
 // 3.0.11-beta.35: its panel's box in the target while it shows (the buffs' column stands under it); false: not shown
 bool panelBox(int& x, int& y, int& w, int& h);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
-// 3.0.11-beta.201: the big map - after the panels, under the windows (win/context)
 // 3.0.11-beta.260 (the tester: «інвентар та меню нпц перекриває, і клік по мапі не переводить її на передній план»):
-// as a window among them - opened or pressed it comes over the windows, a press in a window or another one opened
-// puts it under them again; drawBig(over) draws it where it stands now (called under and over the windows)
-void drawBig(FrameRecord& record, gpu::Renderer& renderer, bool over = false);
+// the big map as a window among them - opened or pressed it comes over the windows, a press in a window or another one
+// opened puts it under them again
 bool bigOnTop();
 void lowerBig();
 // the mouse of the big map alone while it lies over the windows (before theirs)

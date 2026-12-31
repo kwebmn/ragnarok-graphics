@@ -419,7 +419,7 @@ std::string escape(const std::string& s) {
     return out;
 }
 
-// 3.0.18-beta.240: a location's map - its bar (the layers' chips, the zoom), its box (the window's picture and words)
+// 3.0.18-beta.240: a location's map - its bar (the layers' chips, the zoom), its box (the window's square and words)
 static void mapView(Maker& m, const Look& look) {
     m.o += "<div class=\"rmbar\">";
     for (size_t i = 0; i < look.layers.size(); ++i)
@@ -428,12 +428,11 @@ static void mapView(Maker& m, const Look& look) {
     const std::pair<int, const char*> tools[] = {{-1, "ui:minus"}, {0, "ui:expand"}, {1, "ui:plus"}};
     for (const auto& [by, icon] : tools)
         m.o += "<span class=\"rwtool ctl\" data-mz=\"" + std::to_string(by) + "\">" + m.pic(icon, "ri") + "</span>";
-    const std::string src = look.picture ? look.picture("mapview") : std::string();
     char size[64];
     std::snprintf(size, sizeof size, "width: %dpx; height: %dpx;", std::max(1, look.mapW), std::max(1, look.mapH));
     m.o += std::string("</div><div id=\"mview\" class=\"rmview ctl\" style=\"") + size + "\">" +
-           (src.empty() ? "" : "<img id=\"mimg\" src=\"" + escape(src) + "\" style=\"" + size + "\"/>") +
-           look.mapWords + "</div>";
+           "<ua-map id=\"mimg\" style=\"" + size + "\"></ua-map><div id=\"mwords\">" + look.mapWords +
+           "</div></div>";
 }
 
 std::string body(const refpages::Page& p, const Look& look) {

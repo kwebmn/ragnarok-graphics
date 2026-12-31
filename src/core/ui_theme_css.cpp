@@ -2486,7 +2486,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rlay.on { background-color: #e6cb8a26; color: #e6cb8a; }
 .rfw .rlay:hover { background-color: #ffffff21; }
 .rfw .rmview { display: block; position: relative; overflow: hidden; border-radius: 10dp; border: 1dp #ffffff17; }
-.rfw .rmview img { display: block; }
+.rfw .rmview ua-map { display: block; }
 .rfw .rmside { display: block; flex: 1; margin-left: 14dp; }
 .rfw.narrow .rmrow { flex-direction: column; }
 .rfw.narrow .rmside { margin: 12dp 0 0 0; flex: none; width: 100%; }

@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.45 (core/uaui_pictures)
+        {"still_windows_29b45", "3.0.29-beta.45", "",
+         {"Every window changes in time", "Кожне вікно оновлюється вчасно", "Каждое окно обновляется вовремя"},
+         {"Only the windows in which something changed are drawn anew now. Play as usual: bars, the chat, timers, "
+          "lists under the pointer. A problem - a number, a highlight or a picture that stays old for a second or "
+          "longer.",
+          "Тепер перемальовуються лише ті вікна, де щось змінилося. Грайте як завжди: смуги, чат, таймери, списки під "
+          "курсором. Проблема - число, підсвітка чи картинка лишаються старими секунду й довше.",
+          "Теперь перерисовываются только те окна, где что-то изменилось. Играйте как обычно: полосы, чат, таймеры, "
+          "списки под курсором. Проблема - число, подсветка или картинка остаются старыми секунду и дольше."}},
+        // 3.0.29-beta.45 (core/minimap_draw, uikit/map_square)
+        {"card_maps_29b45", "3.0.29-beta.45", "interface.minimap",
+         {"The minimap and the big map drawn a new way", "Мінікарта й велика карта малюються по-новому",
+          "Миникарта и большая карта рисуются по-новому"},
+         {"Walk, turn the camera, zoom, open the big map and a map in the Reference. A problem - a seam or a stripe "
+          "across the map, a mark aside from its place, the map lagging behind the character.",
+          "Пройдіться, поверніть камеру, змініть масштаб, відкрийте велику карту й карту в «Довіднику». Проблема - шов "
+          "або смуга на карті, значок не на своєму місці, карта відстає від персонажа.",
+          "Пройдитесь, поверните камеру, смените масштаб, откройте большую карту и карту в «Справочнике». Проблема - "
+          "шов или полоса на карте, значок не на своём месте, карта отстаёт от персонажа."}},
         // 3.0.29-beta.44 (win/options_card, win/buff_overlay, core/char_make)
         {"light_windows_29b44", "3.0.29-beta.44", "interface.settings_full",
          {"«Settings» shows each change at once", "«Налаштування» одразу показують зміни",
