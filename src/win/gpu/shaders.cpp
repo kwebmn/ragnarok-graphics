@@ -811,11 +811,14 @@ float3 townWindows(float2 uv, float2 du, float2 dv, float3 wall, float3 own, flo
     float up = abs(across.x * r1 + across.y * r4 + across.z * r7) / max(length(across), 1e-12);
     float lit = uiPixels.z * (1.0 - smoothstep(0.35, 0.6, up));  // an upright face's
     float d = saturate((dot(own, float3(0.299, 0.587, 0.114)) / max(w.a, 0.1) - 0.3) / 0.6);
+    d = lerp(0.5, d, smoothstep(0.12, 0.3, w.a));  // 3.0.29-beta.39: black glass burns evenly, not dark orange
     // 3.0.29-beta.37: along one line of warm colours, orange to pale yellow: by it night_ps (litGlass) knows
     // the glass and leaves it as bright; the picture's darks its orange end, the first of the two tones nearer to it
     float t = (drawn ? 0.42 + 0.38 * saturate((d - 0.3) * 4.0) : 0.06 + 0.84 * d) + 0.10 * w.b;
     float3 glass = lerp(float3(0.95, 0.62, 0.26), float3(1.0, 0.89, 0.58), saturate(t));
-    float3 beside = wall + float3(1.0, 0.77, 0.40) * w.g * 1.1 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
+    // 3.0.29-beta.39: among the glass the bars stand against the light: pale ones shone brighter than the panes
+    float near = w.g * (1.0 - 0.75 * smoothstep(0.35, 0.6, w.g));
+    float3 beside = wall + float3(1.0, 0.77, 0.40) * near * 1.1 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
     return lerp(beside, glass, w.r * lit);
 }
 

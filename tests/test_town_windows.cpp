@@ -6,16 +6,16 @@
 
 using namespace uagfx;
 
-// 3.0.29-beta.36, .38: the towns' windows marked on the game's textures
+// 3.0.29-beta.36-.39: the towns' windows marked on the game's textures
 TEST(town_windows_table_reads_whole) {
-    CHECK_EQ(townwin::count(), 3670);
+    CHECK_EQ(townwin::count(), 4276);
     int with = 0, panes = 0;
     for (int i = 0; i < townwin::count(); ++i) {
         with += townwin::burning(i) > 0;
         panes += townwin::burning(i);
     }
-    CHECK_EQ(with, 592);
-    CHECK(panes > 900 && panes < 1441);  // about two of three
+    CHECK_EQ(with, 683);
+    CHECK(panes > 900 && panes < 1700);  // about two of three
     CHECK_EQ(townwin::find(1, 256, 256), townwin::kUnknown);
     CHECK_EQ(townwin::burning(townwin::kUnknown), 0);
     CHECK(townwin::sized(256, 256) && !townwin::sized(17, 256));
