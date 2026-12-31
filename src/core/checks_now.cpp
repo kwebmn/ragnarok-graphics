@@ -8,6 +8,57 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.57 (win/shop_window on win/placed_part, core/scroll_bar)
+        {"shop_list_29b57", "3.0.29-beta.57", "interface.shop",
+         {"The NPC's shop: a bar beside its lists",
+          "Крамниця NPC: смуга біля списків",
+          "Магазин NPC: полоса у списков"},
+         {"Talk to a shopkeeper with more than ten wares, «Buy»: a bar stands beside the list - pull it, turn the "
+          "wheel. Search for a word nobody sells: it says that nothing was found. Click a ware: its icon and name "
+          "stand still, the headings are over their columns, a long name ends with dots. A problem - a row jumps, a "
+          "heading stands aside, or another ware lands in the cart.",
+          "Поговоріть із крамарем, у якого понад десять товарів, «Купити»: біля списку стоїть смуга - потягніть її, "
+          "покрутіть коліщатко. Пошукайте слово, якого немає: вікно каже, що нічого не знайдено. Клацніть товар: "
+          "його значок і назва стоять на місці, заголовки - над своїми стовпцями, довга назва закінчується крапками. "
+          "Проблема - рядок стрибає, заголовок стоїть збоку або в кошик потрапляє інший товар.",
+          "Поговорите с торговцем, у которого больше десяти товаров, «Купить»: у списка стоит полоса - потяните её, "
+          "покрутите колесо. Поищите слово, которого нет: окно говорит, что ничего не найдено. Щёлкните товар: его "
+          "значок и название стоят на месте, заголовки - над своими столбцами, длинное название кончается точками. "
+          "Проблема - строка прыгает, заголовок стоит в стороне или в корзину попадает другой товар."}},
+        // 3.0.29-beta.57 (core/shop_guard, core/shop_window Clicks)
+        {"shop_sale_29b57", "3.0.29-beta.57", "interface.shop",
+         {"The NPC's shop: asked before a dear thing is sold",
+          "Крамниця NPC: питання перед продажем цінного",
+          "Магазин NPC: вопрос перед продажей ценного"},
+         {"«Sell» in the same window: a click puts one into the cart, a double click all of them - only when both "
+          "presses fall on the same thing. A thing with a card or from +5 up is asked about first, also when its "
+          "amount is typed. With nothing to sell the list says so. A problem - such a thing goes into the cart "
+          "unasked, or a double click takes a thing you did not press.",
+          "«Продати» у тому самому вікні: клік кладе в кошик одну річ, подвійний - усі, і лише коли обидва "
+          "натискання припали на ту саму річ. Про річ із карткою або від +5 вікно спершу питає, навіть коли "
+          "кількість введено. Якщо продавати нічого, список так і каже. Проблема - така річ іде в кошик без питання "
+          "або подвійний клік бере річ, якої ви не натискали.",
+          "«Продать» в том же окне: щелчок кладёт в корзину одну вещь, двойной - все, и только когда оба нажатия "
+          "пришлись на одну и ту же вещь. О вещи с картой или от +5 окно сначала спрашивает, даже когда количество "
+          "введено. Если продавать нечего, список так и говорит. Проблема - такая вещь идёт в корзину без вопроса "
+          "или двойной щелчок берёт вещь, которую вы не нажимали."}},
+        // 3.0.29-beta.57 (win/game_wnd, the drags of win/game_mode)
+        {"game_windows_29b57", "3.0.29-beta.57", "",
+         {"Every window opens and closes as before",
+          "Кожне вікно відкривається і закривається, як раніше",
+          "Каждое окно открывается и закрывается, как раньше"},
+         {"Use the ones you need as always - the chat and whispers, the guild, «Settings», the menu, the choice of "
+          "a character, the hotbar: nothing of the game's old windows shows under them, what you type goes where you "
+          "type it, a thing or a skill dragged out lands where you let it go. A problem - an old window flashes, a "
+          "button or a key does nothing, or a drag is lost.",
+          "Користуйтеся потрібними, як завжди, - чат і шепіт, гільдія, «Налаштування», меню, вибір персонажа, "
+          "панель: старі вікна гри під ними не показуються, слова йдуть туди, де ви їх пишете, а перетягнута річ чи "
+          "навичка лягає там, де ви її відпустили. Проблема - блимає старе вікно, кнопка чи клавіша нічого не робить "
+          "або перетягування губиться.",
+          "Пользуйтесь нужными, как всегда, - чат и шёпот, гильдия, «Настройки», меню, выбор персонажа, панель: "
+          "старые окна игры под ними не показываются, слова идут туда, где вы их пишете, а перетащенная вещь или "
+          "навык ложится там, где вы её отпустили. Проблема - мелькает старое окно, кнопка или клавиша ничего не "
+          "делает или перетаскивание теряется."}},
         // 3.0.29-beta.56 (win/skill_window on win/placed_part, core/window_place Anchor)
         {"skills_list_29b56", "3.0.29-beta.56", "interface.skills",
          {"«Skills»: the list is as tall as its skills",
