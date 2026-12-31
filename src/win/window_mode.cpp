@@ -163,8 +163,9 @@ void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int g
         // GamePoints: from one of the window's messages the thread was per-monitor aware - 1024 x 768 real pixels)
         GamePoints points;
         const RECT at = monitorRect(config.monitor);
-        const int w = config.windowWidth ? config.windowWidth : gameWidth;
-        const int h = config.windowHeight ? config.windowHeight : gameHeight;
+        const ClientSize client = windowClient(config.windowWidth, config.windowHeight, gameWidth, gameHeight,
+                                               at.right - at.left, at.bottom - at.top);
+        const int w = client.width, h = client.height;
         const LONG ws = LONG(WS_OVERLAPPEDWINDOW) | visible;
         SetWindowLongA(hwnd, GWL_STYLE, ws);
         if (placeAware(hwnd, config, w, h, DWORD(ws), DWORD(ex))) return;

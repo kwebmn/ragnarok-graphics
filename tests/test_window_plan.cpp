@@ -61,3 +61,15 @@ TEST(winplan_monitors_are_counted_from_the_main_one) {
     CHECK_EQ(monitorIndex(primary, 3), -1);
     CHECK_EQ(monitorIndex({true}, 1), -1);  // one monitor: there is no second
 }
+
+// 3.0.29-beta.31: a check runs the game in a window though full screen is chosen
+TEST(winplan_window_client_fits_a_full_screen_game) {
+    const ClientSize whole = windowClient(0, 0, 1920, 1080, 2194, 1234);  // 200 % over 4K at 175 %
+    CHECK_EQ(whole.width, 1920);  // room enough: the game's own
+    const ClientSize over = windowClient(0, 0, 2194, 1234, 2194, 1234);
+    CHECK(over.width == 1462 && over.height == 822);
+    const ClientSize asked = windowClient(1024, 768, 2194, 1234, 2194, 1234);
+    CHECK(asked.width == 1024 && asked.height == 768);
+    const ClientSize small = windowClient(0, 0, 1024, 768, 1920, 1080);
+    CHECK(small.width == 1024 && small.height == 768);
+}

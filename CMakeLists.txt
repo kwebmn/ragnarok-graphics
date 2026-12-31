@@ -107,6 +107,10 @@ file(GLOB_RECURSE UAGFX_CORE_SOURCES CONFIGURE_DEPENDS src/core/*.cpp)
 add_library(uagfx_core STATIC ${UAGFX_CORE_SOURCES})
 target_include_directories(uagfx_core PUBLIC src)
 target_compile_options(uagfx_core PRIVATE -Wall -Wextra)
+# 2026-12-31: the host's tests build the core optimised (-O1): the whole run in half a minute, not four
+if(NOT WIN32)
+    target_compile_options(uagfx_core PRIVATE -O1 -Wno-format-truncation)
+endif()
 # 3.0.22-beta.11: the horizon's CPU twin marches rays - optimised in every build (the host's is Debug)
 set_source_files_properties(src/core/horizon_terrain.cpp PROPERTIES COMPILE_OPTIONS "-O2")
 # 3.0.24-beta.59: the real horizon's bake too - the host tests and tools/real_horizon_preview time it as players get it
