@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.36 — what's new · 2026-12-31
+
+- Prontera and Lighthalzen at night: the houses' windows burn - about two of three, in two warm tones, with their frames and curtains to be seen and a weak light on the wall beside them.
+- The anime look has them too (until now its windows stayed dark at night).
+- No more light on a brick or a hole of these towns' walls: their windows are marked by hand.
+
 # uaRO Graphics 3.0.29-beta.35 — what's new · 2026-12-31
 
 - Lit windows at night: a window is lit or dark as a whole, never in pieces.
