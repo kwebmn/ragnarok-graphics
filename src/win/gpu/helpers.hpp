@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <exception>
 #include <functional>
@@ -14,13 +15,13 @@ namespace uagfx::gpu {
 // The helpers of a thread that works in the background (3.0.24-beta.58, the horizon's; 3.0.27-beta.70: the maps'
 // reader's too), below the normal priority - the renderer's own (parallelChunks) are left to its frames: a round runs
 // body(0) to body(count - 1), the caller taking its share too (MinGW here has no std::thread). What a body throws the
-// caller throws, once all of them are out of the round
+// caller throws, once all of them are out of the round. 3.0.29-beta.46: several rounds at a time - a step's on a branch
+// (Branch below) beside the reading thread's, one that a body asks for itself; whoever asks works at its own round
+// alone and waits only for those of it others are at
 class Helpers {
 public:
     explicit Helpers(int n) {
-        go_ = CreateSemaphoreA(nullptr, 0, 64, nullptr);
-        done_ = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        if (!go_ || !done_) return;
+        threads_.reserve(size_t(std::max(n, 0)));  // (nothing throws with a thread of them running)
         for (int k = 0; k < n; ++k)
             if (HANDLE t = CreateThread(nullptr, 0, &main, this, 0, nullptr)) {
                 SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);
@@ -28,39 +29,33 @@ public:
             }
     }
     ~Helpers() {
-        quit_ = 1;
-        if (!threads_.empty()) ReleaseSemaphore(go_, LONG(threads_.size()), nullptr);
+        {
+            Held held(lock_);
+            quit_ = true;
+        }
+        WakeAllConditionVariable(&more_);
         for (HANDLE t : threads_) {
             WaitForSingleObject(t, INFINITE);
             CloseHandle(t);
         }
-        if (go_) CloseHandle(go_);
-        if (done_) CloseHandle(done_);
     }
     Helpers(const Helpers&) = delete;
     Helpers& operator=(const Helpers&) = delete;
     int count() const { return int(threads_.size()); }
-    // one round at a time: what a body of one asks for itself, or another thread meanwhile, who asks does alone
     void run(size_t count, const std::function<void(size_t)>& body) {
-        if (InterlockedExchange(&round_, 1) != 0) {
+        if (count < 2 || threads_.empty()) {
             for (size_t k = 0; k < count; ++k) body(k);
             return;
         }
-        body_ = &body;
-        count_ = count;
-        next_ = 0;
-        failed_ = 0;
-        const LONG helpers = count >= 2 ? LONG(threads_.size()) : 0;
-        if (helpers > 0) {
-            busy_ = helpers;
-            ResetEvent(done_);
-            ReleaseSemaphore(go_, helpers, nullptr);
-        }
-        jobs();
-        if (helpers > 0) WaitForSingleObject(done_, INFINITE);
-        const std::exception_ptr why = std::exchange(why_, nullptr);
-        InterlockedExchange(&round_, 0);
-        if (why) std::rethrow_exception(why);
+        Round round;
+        round.body = &body, round.count = count;
+        Held held(lock_);
+        rounds_.push_back(&round);  // (a throw here: none of them begun)
+        WakeAllConditionVariable(&more_);
+        while (round.next < round.count) one(round);
+        while (round.busy) SleepConditionVariableSRW(&ended_, &lock_, INFINITE, 0);
+        rounds_.erase(std::find(rounds_.begin(), rounds_.end(), &round));
+        if (round.why) std::rethrow_exception(round.why);
     }
     // for core's steps; empty with no helpers. Of use while they are there
     parallel::For asked() {
@@ -69,33 +64,53 @@ public:
     }
 
 private:
+    struct Round {
+        const std::function<void(size_t)>* body = nullptr;
+        size_t count = 0;
+        size_t next = 0, busy = 0;  // the first not begun; how many are being done
+        std::exception_ptr why;
+    };
+    struct Held {
+        explicit Held(SRWLOCK& of) : lock(of) { AcquireSRWLockExclusive(&lock); }
+        ~Held() { ReleaseSRWLockExclusive(&lock); }
+        Held(const Held&) = delete;
+        Held& operator=(const Held&) = delete;
+        SRWLOCK& lock;
+    };
     static DWORD WINAPI main(void* self) {
         Helpers& h = *static_cast<Helpers*>(self);
-        for (;;) {
-            WaitForSingleObject(h.go_, INFINITE);
-            if (h.quit_) return 0;
-            h.jobs();
-            if (InterlockedDecrement(&h.busy_) == 0) SetEvent(h.done_);
+        Held held(h.lock_);
+        while (!h.quit_) {
+            const auto open = std::find_if(h.rounds_.begin(), h.rounds_.end(),
+                                           [](const Round* r) { return r->next < r->count; });
+            if (open != h.rounds_.end()) h.one(**open);
+            else SleepConditionVariableSRW(&h.more_, &h.lock_, INFINITE, 0);
         }
+        return 0;
     }
-    void jobs() {
-        for (;;) {
-            const LONG n = InterlockedIncrement(&next_) - 1;
-            if (n < 0 || size_t(n) >= count_) return;
-            try {
-                (*body_)(size_t(n));
-            } catch (...) {
-                if (InterlockedExchange(&failed_, 1) == 0) why_ = std::current_exception();
-                InterlockedExchange(&next_, LONG(count_));  // the rest of them left
-            }
+    // the round's next one, the lock let go meanwhile; the round stays there while it is being done
+    void one(Round& round) {
+        const size_t k = round.next++;
+        ++round.busy;
+        ReleaseSRWLockExclusive(&lock_);
+        std::exception_ptr why;
+        try {
+            (*round.body)(k);
+        } catch (...) {
+            why = std::current_exception();
         }
+        AcquireSRWLockExclusive(&lock_);
+        if (why) {
+            if (!round.why) round.why = why;
+            round.next = round.count;  // the rest of them left
+        }
+        if (--round.busy == 0 && round.next >= round.count) WakeAllConditionVariable(&ended_);
     }
     std::vector<HANDLE> threads_;
-    HANDLE go_ = nullptr, done_ = nullptr;
-    const std::function<void(size_t)>* body_ = nullptr;
-    size_t count_ = 0;
-    std::exception_ptr why_;
-    volatile LONG round_ = 0, next_ = 0, busy_ = 0, quit_ = 0, failed_ = 0;
+    std::vector<Round*> rounds_;  // on their askers' stacks
+    SRWLOCK lock_ = SRWLOCK_INIT;
+    CONDITION_VARIABLE more_ = CONDITION_VARIABLE_INIT, ended_ = CONDITION_VARIABLE_INIT;
+    bool quit_ = false;
 };
 
 // 3.0.27-beta.70 (F167): a step on a thread of its own while who began it goes on with another, done where it is

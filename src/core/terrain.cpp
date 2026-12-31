@@ -171,14 +171,32 @@ void normalize(float* n) {
     }
 }
 
+// A chunk being made. 3.0.29-beta.46: each part - a layer's texture, its vertices and its quads' indices into them -
+// counted first, then written where it stays in the mesh, by any thread: put together in maps and vectors of their
+// own till then and copied into the mesh, that growing, by one thread (Einbroch's: half of the 165 ms)
+struct Part {
+    int texture = 0;
+    uint8_t layer = kGround;
+    uint32_t vertices = 0, indices = 0;  // counted; then those written so far
+    Vertex* v = nullptr;
+    uint32_t* i = nullptr;
+};
 struct Builder {
     const gnd::Ground& g;
     const Atlas& atlas;
-    struct Part {  // a texture's vertices and its quads' indices into them
-        std::vector<Vertex> vertices;
-        std::vector<uint32_t> indices;
-    };
-    std::map<int, Part> parts, bands, strips;  // by texture: the ground's; 3.0.4-beta.12 the own bands', the strips'
+    std::vector<Part> parts;  // in the order they are drawn: the ground's; 3.0.4-beta.12 the own bands', the strips'
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+
+    Part& part(uint8_t layer, int texture) {
+        for (Part& p : parts)
+            if (p.texture == texture && p.layer == layer) return p;
+        parts.push_back({texture, layer, 0, 0, nullptr, nullptr});
+        return parts.back();
+    }
+    void count(uint8_t layer, int texture, uint32_t vertices, uint32_t indices) {
+        Part& p = part(layer, texture);
+        p.vertices += vertices, p.indices += indices;
+    }
 
     void lightmapUv(uint32_t lightmap, float fu, float fv, float* out) const {
         const int cols = std::max(atlas.width / 8, 1);
@@ -188,8 +206,9 @@ struct Builder {
         out[1] = atlas.height > 0 ? y / float(atlas.height) : 0.0f;
     }
 
+    static void put(Part& p, const Vertex& v) { p.v[p.vertices++] = v; }
     static void quad(Part& p, uint32_t a, uint32_t b, uint32_t c, uint32_t d) {  // a b / c d
-        p.indices.insert(p.indices.end(), {a, b, c, b, d, c});
+        for (const uint32_t at : {a, b, c, b, d, c}) p.i[p.indices++] = at;
     }
 };
 
@@ -204,53 +223,74 @@ std::vector<int> picturesOf(const gnd::Ground& g) {
     return out;
 }
 
-// 3.0.4-beta.12: the strips inside cell (x, y) along its edges with the neighbours that look different (terrain.hpp)
-void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lies, const std::vector<uint8_t>* laid,
-              const std::vector<uint8_t>* resting, const std::vector<int>& pictures) {
-    const gnd::Ground& g = b.g;
-    const auto cellAt = [&](int cx, int cy) -> const gnd::Cell* {
-        if (cx < 0 || cy < 0 || cx >= g.width || cy >= g.height) return nullptr;
-        const gnd::Cell& c = g.cells[size_t(cy) * size_t(g.width) + size_t(cx)];
-        return c.top >= 0 && size_t(c.top) < g.surfaces.size() ? &c : nullptr;
-    };
+const gnd::Cell* cellAt(const gnd::Ground& g, int x, int y) {
+    if (x < 0 || y < 0 || x >= g.width || y >= g.height) return nullptr;
+    const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
+    return c.top >= 0 && size_t(c.top) < g.surfaces.size() ? &c : nullptr;
+}
+int pictureOf(const std::vector<int>& pictures, const gnd::Surface& f) {
+    return f.texture >= 0 && size_t(f.texture) < pictures.size() ? pictures[size_t(f.texture)] : int(f.texture);
+}
+
+// the four ways from a cell: its corners on the shared edge and the neighbour's same corners
+struct Way {
+    int dx, dy, mine[2], theirs[2];
+};
+constexpr Way kWays[4] = {{1, 0, {1, 3}, {0, 2}}, {-1, 0, {0, 2}, {1, 3}},
+                          {0, 1, {2, 3}, {0, 1}}, {0, -1, {0, 1}, {2, 3}}};
+
+// 3.0.4-beta.12: by a bit a way, whether cell (x, y) looks different from the neighbour there - strips along that edge
+// (terrain.hpp)
+uint8_t blendWays(const gnd::Ground& g, int x, int y, const std::vector<uint8_t>* laid,
+                  const std::vector<int>& pictures) {
     const auto handLaid = [&](int cx, int cy) { return laid && (*laid)[size_t(cy) * size_t(g.width) + size_t(cx)]; };
-    const auto pictureOf = [&pictures](const gnd::Surface& f) {
-        return f.texture >= 0 && size_t(f.texture) < pictures.size() ? pictures[size_t(f.texture)] : int(f.texture);
-    };
-    const gnd::Cell* c = cellAt(x, y);
-    if (!c || handLaid(x, y)) return;
+    const gnd::Cell* c = cellAt(g, x, y);
+    if (!c || handLaid(x, y)) return 0;
     const gnd::Surface& s = g.surfaces[size_t(c->top)];
-    const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
-    const float step = 1.0f / float(n);
-    const int rows = (n + 1) / 2;  // the cell's own rows that reach its middle
-    // the four ways: this cell's corners on the shared edge and the neighbour's same corners
-    struct Way {
-        int dx, dy, mine[2], theirs[2];
-    };
-    static const Way kWays[4] = {{1, 0, {1, 3}, {0, 2}}, {-1, 0, {0, 2}, {1, 3}},
-                                 {0, 1, {2, 3}, {0, 1}}, {0, -1, {0, 1}, {2, 3}}};
-    for (const Way& w : kWays) {
+    uint8_t ways = 0;
+    for (int of = 0; of < 4; ++of) {
+        const Way& w = kWays[of];
         const int nx = x + w.dx, ny = y + w.dy;
-        const gnd::Cell* o = cellAt(nx, ny);
+        const gnd::Cell* o = cellAt(g, nx, ny);
         if (!o || handLaid(nx, ny)) continue;
         bool wall = false;  // a step between the two
         for (int k = 0; k < 2; ++k) wall = wall || std::fabs(c->h[w.mine[k]] - o->h[w.theirs[k]]) > 0.05f * g.zoom;
         if (wall) continue;
         const gnd::Surface& t = g.surfaces[size_t(o->top)];
-        const bool one = pictureOf(s) == pictureOf(t);
-        if (one) {  // one texture: a seam only where its coordinates jump at the edge
-            bool alike = true;
+        if (pictureOf(pictures, s) == pictureOf(pictures, t)) {  // one texture: a seam only where its coordinates jump
+            bool alike = true;                                   // at the edge
             for (int k = 0; k < 2; ++k)
                 alike = alike && same(s.u[w.mine[k]], t.u[w.theirs[k]]) && same(s.v[w.mine[k]], t.v[w.theirs[k]]);
             if (alike) continue;
         }
+        ways |= uint8_t(1 << of);
+    }
+    return ways;
+}
+
+// The strips inside cell (x, y) along those edges
+void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lies, uint8_t ways,
+              const std::vector<uint8_t>* resting, const std::vector<int>& pictures) {
+    if (!ways) return;
+    const gnd::Ground& g = b.g;
+    const gnd::Cell* c = cellAt(g, x, y);
+    const gnd::Surface& s = g.surfaces[size_t(c->top)];
+    const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
+    const float step = 1.0f / float(n);
+    const int rows = (n + 1) / 2;  // the cell's own rows that reach its middle
+    for (int of = 0; of < 4; ++of) {
+        if (!(ways >> of & 1)) continue;
+        const Way& w = kWays[of];
+        const int nx = x + w.dx, ny = y + w.dy;
+        const gnd::Surface& t = g.surfaces[size_t(cellAt(g, nx, ny)->top)];
+        const bool one = pictureOf(pictures, s) == pictureOf(pictures, t);
         const bool low = x < nx || (x == nx && y < ny);  // the side whose noise counts up for the other
         // how much a place is the neighbour's: its cells (the neighbour alone where both have one texture) 1 at their
         // middles, bilinear between the cells' middles - 0.5 at the edge, the line rounds the cells' corners off
         const auto theirs = [&](int cx, int cy) {
             if (cx == nx && cy == ny) return 1.0f;
-            const gnd::Cell* k = one ? nullptr : cellAt(cx, cy);
-            return k && pictureOf(g.surfaces[size_t(k->top)]) == pictureOf(t) ? 1.0f : 0.0f;
+            const gnd::Cell* k = one ? nullptr : cellAt(g, cx, cy);
+            return k && pictureOf(pictures, g.surfaces[size_t(k->top)]) == pictureOf(pictures, t) ? 1.0f : 0.0f;
         };
         const auto claim = [&](float fu, float fv) {
             const float gx = float(x) + fu - 0.5f, gy = float(y) + fv - 0.5f;
@@ -276,8 +316,8 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
         // its own band: its texture kept off its rim, over 2 kBand from the edge - whole there, then fading (shade()).
         // Three rows: the edge, kBand where the texture is mirrored back (inset), 2 kBand - with two (beta.12) both
         // took one place of the texture, one column of its texels smeared over the band at every seam
-        Builder::Part& band = b.bands[s.texture];
-        uint32_t first = uint32_t(band.vertices.size());
+        Part& band = b.part(kOwnBand, s.texture);
+        uint32_t first = band.vertices;
         for (int j = 0; j <= 2; ++j)
             for (int i = 0; i <= n; ++i) {
                 int gi = 0, gj = 0;
@@ -290,7 +330,7 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
                 uvAt(s, inset(fu), inset(fv), v.uv);
                 v.color = s.color | 0xFF000000u;
                 v.blend = 0xFF0000u | (low ? 0xFF00u : 0u) | uint32_t(j * 255 / 2);
-                band.vertices.push_back(v);
+                Builder::put(band, v);
             }
         for (int j = 0; j < 2; ++j)
             for (int i = 0; i < n; ++i) {
@@ -299,8 +339,8 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
             }
         // the neighbour's strip on the cell's own grid points (the ground's own, the same arithmetic), its quads split
         // as the ground's: from (gi + 1, gj) to (gi, gj + 1)
-        Builder::Part& strip = b.strips[t.texture];
-        first = uint32_t(strip.vertices.size());
+        Part& strip = b.part(kNeighbour, t.texture);
+        first = strip.vertices;
         for (int j = 0; j <= rows; ++j)
             for (int i = 0; i <= n; ++i) {
                 int gi = 0, gj = 0;
@@ -312,7 +352,7 @@ void blendsOf(Builder& b, const Grid& grid, int x, int y, int n, const Lies& lie
                 const float f = float(j) * step > 0.5f + 1e-4f ? 0.0f : std::clamp(claim(fu, fv), 0.0f, 1.0f);
                 v.color = (s.color & 0xFFFFFFu) | uint32_t(255.0f * f + 0.5f) << 24;
                 v.blend = (low ? 0xFF00u : 0u) | uint32_t(255.0f * float(j) / float(rows) + 0.5f);
-                strip.vertices.push_back(v);
+                Builder::put(strip, v);
             }
         const auto at = [&](int gi, int gj) {  // the strip's point at the cell's grid point
             const int along = w.dx ? gj : gi;
@@ -424,21 +464,9 @@ Atlas lightmapAtlas(const gnd::Ground& g) {
             }
     }
     // 3.0.20-beta.30: the mean of the tops' lightmaps, a cell of one texel all over (the outskirts')
-    double sum[4] = {0, 0, 0, 0};
-    size_t count = 0;
-    for (const gnd::Cell& c : g.cells) {
-        if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
-        const size_t lm = g.surfaces[size_t(c.top)].lightmap;
-        if (lm >= g.lightmaps.size()) continue;
-        const gnd::Lightmap& l = g.lightmaps[lm];
-        for (int k = 0; k < 64; ++k) {
-            sum[0] += l.brightness[k];
-            for (int ch = 0; ch < 3; ++ch) sum[1 + ch] += l.rgb[k * 3 + ch];
-        }
-        count += 64;
-    }
-    const auto mean = [&](int k) { return count ? uint32_t(std::lround(sum[k] / double(count))) : (k ? 0u : 255u); };
-    const uint32_t texel = mean(0) << 24 | mean(1) << 16 | mean(2) << 8 | mean(3);
+    uint8_t mean[4];
+    gnd::meanLight(g, mean);
+    const uint32_t texel = uint32_t(mean[0]) << 24 | uint32_t(mean[1]) << 16 | uint32_t(mean[2]) << 8 | mean[3];
     const size_t i = g.lightmaps.size();
     const int ox = int(i % size_t(cols)) * 8, oy = int(i / size_t(cols)) * 8;
     for (int y = 0; y < 8; ++y)
@@ -472,164 +500,185 @@ Mesh build(const gnd::Ground& g, int subdivide, const Atlas& atlas, const std::v
     const std::vector<int> pictures = picturesOf(g);  // 3.0.27-beta.59
     const float half[2] = {float(g.width) / 2.0f, float(g.height) / 2.0f};
     const float step = 1.0f / float(n), e = 0.05f;
-    struct Made {
-        std::map<int, Builder::Part> layers[3];  // the ground's, its own bands, the strips
-        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    // how far a side stands open at its first end, or - closed there, a triangle (4857 walls of 398 maps) - at the
+    // other; closed at both (89268, the editor's leavings) it is none
+    const auto openOf = [](float a, float b, float d, float e) { return d != a ? d - a : e - b; };
+    const auto sideOf = [&](const gnd::Cell& c, int x, int y, bool right) -> const gnd::Cell* {  // the cell past it
+        const int surface = right ? c.right : c.front;
+        if (surface < 0 || size_t(surface) >= g.surfaces.size() || (right ? x + 1 >= g.width : y + 1 >= g.height))
+            return nullptr;
+        const gnd::Cell& o = g.cells[size_t(right ? y : y + 1) * size_t(g.width) + size_t(right ? x + 1 : x)];
+        const float open = right ? openOf(c.h[3], c.h[1], o.h[2], o.h[0]) : openOf(c.h[2], c.h[3], o.h[0], o.h[1]);
+        return open == 0.0f ? nullptr : &o;
     };
-    const auto makeChunk =
-        [&](int cx0, int cy0, Made& made) {
-            Builder b{g, atlas, {}, {}, {}};
-            const int cx1 = std::min(cx0 + kChunk, g.width), cy1 = std::min(cy0 + kChunk, g.height);
-            for (int y = cy0; y < cy1; ++y)
-                for (int x = cx0; x < cx1; ++x) {
-                    const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
-                    if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) continue;
-                    const gnd::Surface& s = g.surfaces[size_t(c.top)];
-                    const Lies lies = liesAt(g, whole, x, y);
-                    Builder::Part& part = b.parts[s.texture];
-                    const uint32_t first = uint32_t(part.vertices.size());
-                    for (int j = 0; j <= n; ++j)
-                        for (int i = 0; i <= n; ++i) {
-                            const float fu = float(i) * step, fv = float(j) * step;
-                            Vertex v{};
-                            v.pos[0] = (float(x) + fu - half[0]) * g.zoom;
-                            // 3.0.6-beta.3: under a model no higher than the plain cells (its slope taken the same)
-                            const bool keep = underModel(resting, g, x, y, fu, fv);
-                            v.pos[1] = surfaceAt(c, grid, x, y, fu, fv, lies, keep);
-                            v.pos[2] = (float(y) + fv - half[1]) * g.zoom;
-                            v.plain = n > 1 ? plainAt(c, fu, fv) : v.pos[1];
-                            // its slope: the height's change along x and z (world units)
-                            const float u0 = std::max(fu - e, 0.0f), u1 = std::min(fu + e, 1.0f);
-                            const float w0 = std::max(fv - e, 0.0f), w1 = std::min(fv + e, 1.0f);
-                            const float dx = (surfaceAt(c, grid, x, y, u1, fv, lies, keep) -
-                                              surfaceAt(c, grid, x, y, u0, fv, lies, keep)) / ((u1 - u0) * g.zoom);
-                            const float dz = (surfaceAt(c, grid, x, y, fu, w1, lies, keep) -
-                                              surfaceAt(c, grid, x, y, fu, w0, lies, keep)) / ((w1 - w0) * g.zoom);
-                            v.normal[0] = dx, v.normal[1] = -1.0f, v.normal[2] = dz;
-                            normalize(v.normal);
-                            const float top = s.u[0] + (s.u[1] - s.u[0]) * fu, bottom = s.u[2] + (s.u[3] - s.u[2]) * fu;
-                            const float vt = s.v[0] + (s.v[1] - s.v[0]) * fu, vb = s.v[2] + (s.v[3] - s.v[2]) * fu;
-                            v.uv[0] = top + (bottom - top) * fv;
-                            v.uv[1] = vt + (vb - vt) * fv;
-                            b.lightmapUv(s.lightmap, fu, fv, v.lm);
-                            v.color = told ? colours(x, y, Face::Top, i + 2 * j) : s.color;
-                            part.vertices.push_back(v);
-                        }
-                    for (int j = 0; j < n; ++j)
-                        for (int i = 0; i < n; ++i) {
-                            const uint32_t a = first + uint32_t(j * (n + 1) + i);
-                            Builder::quad(part, a, a + 1, a + uint32_t(n + 1), a + uint32_t(n + 2));
-                        }
-                }
-            // The walls as the game has them: between a cell's side and its neighbour's, plain quads - the surface's
-            // corner k on vertex k as uaRO.exe lays them (FUN_004e4190); 3.0.7-beta.2 (R-V6ZHJX «на стенах не должно
-            // быть полос»): a right side from (x + 1, y + 1) to (x + 1, y), not the other way - its picture and its
-            // light had been turned round along it, each of c_tower2's walls lit the other way to the next
-            // colour: the game's light on it (wallLight)
-            // 3.0.20-beta.80: each corner its own colour (wallLight's, by the tops at the corners of the grid)
-            const auto wall = [&](int surface, const float* p0, const float* p1, const float* p2, const float* p3,
-                                  const uint32_t* colours) {
-                if (surface < 0 || size_t(surface) >= g.surfaces.size()) return;
-                // 3.0.27-beta.47: how far it stands open at its first end, or - closed there, a triangle (4857 walls of
-                // 398 maps) - at the other: no face came of the first's nothing, the flat ground's normal, and the wall
-                // was lit as the ground beside it; closed at both (89268, the editor's leavings) it is none
-                const float open = p2[1] != p0[1] ? p2[1] - p0[1] : p3[1] - p1[1];
-                if (open == 0.0f) return;
-                const gnd::Surface& s = g.surfaces[size_t(surface)];
-                const float* p[4] = {p0, p1, p2, p3};
-                float nrm[3] = {-(p1[2] - p0[2]) * open, 0.0f, (p1[0] - p0[0]) * open};  // along it by straight up
-                normalize(nrm);
-                Builder::Part& part = b.parts[s.texture];
-                const uint32_t first = uint32_t(part.vertices.size());
-                for (int k = 0; k < 4; ++k) {
-                    Vertex v{};
-                    std::copy(p[k], p[k] + 3, v.pos);
-                    v.plain = v.pos[1];  // a wall: as it is
-                    std::copy(nrm, nrm + 3, v.normal);
-                    v.uv[0] = s.u[k];
-                    v.uv[1] = s.v[k];
-                    b.lightmapUv(s.lightmap, float(k & 1), float(k >> 1), v.lm);
-                    v.color = colours[k];  // 3.0.7-beta.3: the game's light on it, not the ground's beside it
-                    part.vertices.push_back(v);
-                }
-                Builder::quad(part, first, first + 1, first + 2, first + 3);
-            };
-            for (int y = cy0; y < cy1; ++y)
-                for (int x = cx0; x < cx1; ++x) {
-                    const gnd::Cell& c = g.cells[size_t(y) * size_t(g.width) + size_t(x)];
-                    const float x0 = (float(x) - half[0]) * g.zoom, x1 = x0 + g.zoom;
-                    const float z0 = (float(y) - half[1]) * g.zoom, z1 = z0 + g.zoom;
-                    if (c.right >= 0 && x + 1 < g.width) {  // its right side down (or up) to the next cell's left
-                        const gnd::Cell& r = g.cells[size_t(y) * size_t(g.width) + size_t(x + 1)];
-                        const float a[3] = {x1, c.h[3], z1}, b2[3] = {x1, c.h[1], z0}, d[3] = {x1, r.h[2], z1},
-                                    e2[3] = {x1, r.h[0], z0};
-                        uint32_t lit4[4];
-                        for (int k = 0; k < 4; ++k)
-                            lit4[k] = told ? colours(x, y, Face::Right, k) : wallLight(g, x, y, true, light, k);
-                        wall(c.right, a, b2, d, e2, lit4);
-                    }
-                    if (c.front >= 0 && y + 1 < g.height) {  // its far side to the next row's cell
-                        const gnd::Cell& f = g.cells[size_t(y + 1) * size_t(g.width) + size_t(x)];
-                        const float a[3] = {x0, c.h[2], z1}, b2[3] = {x1, c.h[3], z1}, d[3] = {x0, f.h[0], z1},
-                                    e2[3] = {x1, f.h[1], z1};
-                        uint32_t lit4[4];
-                        for (int k = 0; k < 4; ++k)
-                            lit4[k] = told ? colours(x, y, Face::Far, k) : wallLight(g, x, y, false, light, k);
-                        wall(c.front, a, b2, d, e2, lit4);
-                    }
-                }
-            if (b.parts.empty()) return;
-            if (n > 1)  // 3.0.4-beta.12: the strips between the cells that look different
-                for (int y = cy0; y < cy1; ++y)
-                    for (int x = cx0; x < cx1; ++x)
-                        blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), laid, resting, pictures);
-            made.layers[0].swap(b.parts), made.layers[1].swap(b.bands), made.layers[2].swap(b.strips);
-            for (const auto& layer : made.layers)
-                for (const auto& t : layer)
-                    for (const Vertex& v : t.second.vertices)
-                        for (int k = 0; k < 3; ++k)
-                            made.lo[k] = std::min(made.lo[k], v.pos[k]), made.hi[k] = std::max(made.hi[k], v.pos[k]);
-        };
-    Mesh m;
-    const auto put = [&](int cx0, int cy0, const Made& made) {
-        if (made.layers[0].empty()) return;
-        Chunk ch;
-        ch.cellX = cx0;
-        ch.cellY = cy0;
-        ch.firstVertex = uint32_t(m.vertices.size());
-        ch.firstBatch = uint32_t(m.batches.size());
-        std::copy(made.lo, made.lo + 3, ch.lo), std::copy(made.hi, made.hi + 3, ch.hi);
-        static constexpr uint8_t kLayers[3] = {kGround, kOwnBand, kNeighbour};
-        for (int layer = 0; layer < 3; ++layer)
-            for (const auto& t : made.layers[layer]) {
-                Batch batch;
-                batch.texture = t.first;
-                batch.layer = kLayers[layer];
-                batch.firstVertex = uint32_t(m.vertices.size());
-                batch.vertexCount = uint32_t(t.second.vertices.size());
-                batch.firstIndex = uint32_t(m.indices.size());
-                batch.indexCount = uint32_t(t.second.indices.size());
-                m.vertices.insert(m.vertices.end(), t.second.vertices.begin(), t.second.vertices.end());
-                m.indices.insert(m.indices.end(), t.second.indices.begin(), t.second.indices.end());
-                m.batches.push_back(batch);
-            }
-        ch.vertexCount = uint32_t(m.vertices.size()) - ch.firstVertex;
-        ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
-        m.chunks.push_back(ch);
-    };
-    // 3.0.27-beta.70 (F167): each chunk by itself, into the mesh in their order
+    std::vector<uint8_t> ways(n > 1 ? g.cells.size() : 0, 0);  // 3.0.4-beta.12: the strips between the cells that look
+                                                               // different
     const int across = (g.width + kChunk - 1) / kChunk, along = (g.height + kChunk - 1) / kChunk;
-    constexpr size_t kRound = 128;
-    parallel::inOrder<Made>(
-        run, size_t(std::max(across, 0)) * size_t(std::max(along, 0)), kRound,
-        [&](size_t k) {
-            Made made;
-            makeChunk(int(k % size_t(across)) * kChunk, int(k / size_t(across)) * kChunk, made);
-            return made;
-        },
-        [&](size_t k, Made&& made) {
-            put(int(k % size_t(across)) * kChunk, int(k / size_t(across)) * kChunk, made);
+    const size_t chunks = size_t(std::max(across, 0)) * size_t(std::max(along, 0));
+    const auto cellsOf = [&](size_t k, const auto& body) {
+        const int cx0 = int(k % size_t(across)) * kChunk, cy0 = int(k / size_t(across)) * kChunk;
+        const int cx1 = std::min(cx0 + kChunk, g.width), cy1 = std::min(cy0 + kChunk, g.height);
+        for (int y = cy0; y < cy1; ++y)
+            for (int x = cx0; x < cx1; ++x) body(x, y, g.cells[size_t(y) * size_t(g.width) + size_t(x)]);
+    };
+    const uint32_t un = uint32_t(n), rows = (un + 1) / 2;
+    const auto countChunk = [&](size_t k, Builder& b) {
+        cellsOf(k, [&](int x, int y, const gnd::Cell& c) {
+            if (c.top >= 0 && size_t(c.top) < g.surfaces.size())
+                b.count(kGround, g.surfaces[size_t(c.top)].texture, (un + 1) * (un + 1), 6 * un * un);
+            if (sideOf(c, x, y, true)) b.count(kGround, g.surfaces[size_t(c.right)].texture, 4, 6);
+            if (sideOf(c, x, y, false)) b.count(kGround, g.surfaces[size_t(c.front)].texture, 4, 6);
+            if (n == 1) return;
+            const uint8_t w = ways[size_t(y) * size_t(g.width) + size_t(x)] = blendWays(g, x, y, laid, pictures);
+            for (int of = 0; of < 4; ++of) {
+                if (!(w >> of & 1)) continue;
+                const gnd::Cell* o = cellAt(g, x + kWays[of].dx, y + kWays[of].dy);
+                b.count(kOwnBand, g.surfaces[size_t(c.top)].texture, 3 * (un + 1), 12 * un);
+                b.count(kNeighbour, g.surfaces[size_t(o->top)].texture, (rows + 1) * (un + 1), 6 * rows * un);
+            }
         });
+        std::sort(b.parts.begin(), b.parts.end(), [](const Part& a, const Part& c) {
+            return a.layer != c.layer ? a.layer < c.layer : a.texture < c.texture;
+        });
+    };
+    const auto makeChunk = [&](size_t k, Builder& b) {
+        cellsOf(k, [&](int x, int y, const gnd::Cell& c) {
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return;
+            const gnd::Surface& s = g.surfaces[size_t(c.top)];
+            const Lies lies = liesAt(g, whole, x, y);
+            Part& part = b.part(kGround, s.texture);
+            const uint32_t first = part.vertices;
+            for (int j = 0; j <= n; ++j)
+                for (int i = 0; i <= n; ++i) {
+                    const float fu = float(i) * step, fv = float(j) * step;
+                    Vertex v{};
+                    v.pos[0] = (float(x) + fu - half[0]) * g.zoom;
+                    // 3.0.6-beta.3: under a model no higher than the plain cells (its slope taken the same)
+                    const bool keep = underModel(resting, g, x, y, fu, fv);
+                    v.pos[1] = surfaceAt(c, grid, x, y, fu, fv, lies, keep);
+                    v.pos[2] = (float(y) + fv - half[1]) * g.zoom;
+                    v.plain = n > 1 ? plainAt(c, fu, fv) : v.pos[1];
+                    // its slope: the height's change along x and z (world units)
+                    const float u0 = std::max(fu - e, 0.0f), u1 = std::min(fu + e, 1.0f);
+                    const float w0 = std::max(fv - e, 0.0f), w1 = std::min(fv + e, 1.0f);
+                    const float dx = (surfaceAt(c, grid, x, y, u1, fv, lies, keep) -
+                                      surfaceAt(c, grid, x, y, u0, fv, lies, keep)) / ((u1 - u0) * g.zoom);
+                    const float dz = (surfaceAt(c, grid, x, y, fu, w1, lies, keep) -
+                                      surfaceAt(c, grid, x, y, fu, w0, lies, keep)) / ((w1 - w0) * g.zoom);
+                    v.normal[0] = dx, v.normal[1] = -1.0f, v.normal[2] = dz;
+                    normalize(v.normal);
+                    const float top = s.u[0] + (s.u[1] - s.u[0]) * fu, bottom = s.u[2] + (s.u[3] - s.u[2]) * fu;
+                    const float vt = s.v[0] + (s.v[1] - s.v[0]) * fu, vb = s.v[2] + (s.v[3] - s.v[2]) * fu;
+                    v.uv[0] = top + (bottom - top) * fv;
+                    v.uv[1] = vt + (vb - vt) * fv;
+                    b.lightmapUv(s.lightmap, fu, fv, v.lm);
+                    v.color = told ? colours(x, y, Face::Top, i + 2 * j) : s.color;
+                    Builder::put(part, v);
+                }
+            for (int j = 0; j < n; ++j)
+                for (int i = 0; i < n; ++i) {
+                    const uint32_t a = first + uint32_t(j * (n + 1) + i);
+                    Builder::quad(part, a, a + 1, a + uint32_t(n + 1), a + uint32_t(n + 2));
+                }
+        });
+        // The walls as the game has them: between a cell's side and its neighbour's, plain quads - the surface's
+        // corner k on vertex k as uaRO.exe lays them (FUN_004e4190); 3.0.7-beta.2 (R-V6ZHJX «на стенах не должно
+        // быть полос»): a right side from (x + 1, y + 1) to (x + 1, y), not the other way - its picture and its
+        // light had been turned round along it, each of c_tower2's walls lit the other way to the next
+        // colour: the game's light on it (wallLight)
+        // 3.0.20-beta.80: each corner its own colour (wallLight's, by the tops at the corners of the grid)
+        const auto wall = [&](int surface, const float* p0, const float* p1, const float* p2, const float* p3,
+                              const uint32_t* colours) {
+            // 3.0.27-beta.47: no face came of the first end's nothing, the flat ground's normal, and the wall was lit
+            // as the ground beside it
+            const float open = openOf(p0[1], p1[1], p2[1], p3[1]);
+            const gnd::Surface& s = g.surfaces[size_t(surface)];
+            const float* p[4] = {p0, p1, p2, p3};
+            float nrm[3] = {-(p1[2] - p0[2]) * open, 0.0f, (p1[0] - p0[0]) * open};  // along it by straight up
+            normalize(nrm);
+            Part& part = b.part(kGround, s.texture);
+            const uint32_t first = part.vertices;
+            for (int k = 0; k < 4; ++k) {
+                Vertex v{};
+                std::copy(p[k], p[k] + 3, v.pos);
+                v.plain = v.pos[1];  // a wall: as it is
+                std::copy(nrm, nrm + 3, v.normal);
+                v.uv[0] = s.u[k];
+                v.uv[1] = s.v[k];
+                b.lightmapUv(s.lightmap, float(k & 1), float(k >> 1), v.lm);
+                v.color = colours[k];  // 3.0.7-beta.3: the game's light on it, not the ground's beside it
+                Builder::put(part, v);
+            }
+            Builder::quad(part, first, first + 1, first + 2, first + 3);
+        };
+        cellsOf(k, [&](int x, int y, const gnd::Cell& c) {
+            const float x0 = (float(x) - half[0]) * g.zoom, x1 = x0 + g.zoom;
+            const float z0 = (float(y) - half[1]) * g.zoom, z1 = z0 + g.zoom;
+            if (const gnd::Cell* r = sideOf(c, x, y, true)) {  // its right side down (or up) to the next cell's left
+                const float a[3] = {x1, c.h[3], z1}, b2[3] = {x1, c.h[1], z0}, d[3] = {x1, r->h[2], z1},
+                            e2[3] = {x1, r->h[0], z0};
+                uint32_t lit4[4];
+                for (int of = 0; of < 4; ++of)
+                    lit4[of] = told ? colours(x, y, Face::Right, of) : wallLight(g, x, y, true, light, of);
+                wall(c.right, a, b2, d, e2, lit4);
+            }
+            if (const gnd::Cell* f = sideOf(c, x, y, false)) {  // its far side to the next row's cell
+                const float a[3] = {x0, c.h[2], z1}, b2[3] = {x1, c.h[3], z1}, d[3] = {x0, f->h[0], z1},
+                            e2[3] = {x1, f->h[1], z1};
+                uint32_t lit4[4];
+                for (int of = 0; of < 4; ++of)
+                    lit4[of] = told ? colours(x, y, Face::Far, of) : wallLight(g, x, y, false, light, of);
+                wall(c.front, a, b2, d, e2, lit4);
+            }
+        });
+        if (n > 1)
+            cellsOf(k, [&](int x, int y, const gnd::Cell&) {
+                blendsOf(b, grid, x, y, n, liesAt(g, whole, x, y), ways[size_t(y) * size_t(g.width) + size_t(x)],
+                         resting, pictures);
+            });
+        for (const Part& p : b.parts)
+            for (uint32_t of = 0; of < p.vertices; ++of)
+                for (int a = 0; a < 3; ++a)
+                    b.lo[a] = std::min(b.lo[a], p.v[of].pos[a]), b.hi[a] = std::max(b.hi[a], p.v[of].pos[a]);
+    };
+    std::vector<Builder> made(chunks, Builder{g, atlas, {}});
+    parallel::all(run, chunks, [&](size_t k) { countChunk(k, made[k]); });  // 3.0.27-beta.70 (F167): each by itself
+    Mesh m;
+    uint32_t vertices = 0, indices = 0;
+    for (size_t k = 0; k < chunks; ++k) {
+        Builder& b = made[k];
+        if (b.parts.empty() || b.parts[0].layer != kGround) {
+            b.parts.clear();
+            continue;
+        }
+        Chunk ch{};
+        ch.cellX = int(k % size_t(across)) * kChunk, ch.cellY = int(k / size_t(across)) * kChunk;
+        ch.firstVertex = vertices, ch.firstBatch = uint32_t(m.batches.size());
+        ch.batchCount = uint32_t(b.parts.size());
+        for (const Part& p : b.parts) {
+            m.batches.push_back({p.texture, p.layer, vertices, p.vertices, indices, p.indices});
+            vertices += p.vertices, indices += p.indices;
+        }
+        ch.vertexCount = vertices - ch.firstVertex;
+        m.chunks.push_back(ch);
+    }
+    m.vertices.resize(vertices), m.indices.resize(indices);
+    size_t at = 0;
+    for (Builder& b : made)
+        for (Part& p : b.parts) {
+            const Batch& of = m.batches[at++];
+            p.v = m.vertices.data() + of.firstVertex, p.i = m.indices.data() + of.firstIndex;
+            p.vertices = p.indices = 0;
+        }
+    parallel::all(run, chunks, [&](size_t k) {
+        if (!made[k].parts.empty()) makeChunk(k, made[k]);
+    });
+    at = 0;
+    for (const Builder& b : made)
+        if (!b.parts.empty()) {
+            Chunk& ch = m.chunks[at++];
+            std::copy(b.lo, b.lo + 3, ch.lo), std::copy(b.hi, b.hi + 3, ch.hi);
+        }
     return m;
 }
 

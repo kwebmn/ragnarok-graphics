@@ -7,6 +7,7 @@
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
 #include "sample_files.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -365,4 +366,41 @@ TEST(own_models_a_leafs_shade_packed) {
     for (int n = 0; n < 3; ++n) CHECK(std::abs(got[n] - want[n]) <= 1);
     const float bright[3] = {1.2f, 1.2f, 1.2f};
     CHECK_EQ(own_models::shaded(0xFFFFFFFFu, own_models::packShade(bright)), 0xFFFFFFFFu);  // kept to 255
+}
+
+// 3.0.29-beta.46: a town's models placed by several threads, so many chunks each - the very same mesh, its triangles'
+// sides and its pictures' names
+TEST(own_models_the_very_same_by_several_threads) {
+    const std::vector<uint8_t> b = testfiles::rsmWall();
+    rsm::Model wall, other, bare;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    other = bare = wall;
+    other.textures = {"Roof.bmp", "WALL.BMP", "never.bmp"};  // the second the first model's, one no face names
+    for (size_t f = 0; f < other.faces.size(); ++f)
+        other.faces[f].texture = int(f % 2), other.faces[f].twoSided = f % 2 != 0;
+    for (rsm::Face& f : bare.faces) f.texture = 7;  // no such picture of its own: nothing of it is drawn
+    std::vector<rsw::Model> at(6000);
+    std::vector<const rsm::Model*> files;
+    for (size_t k = 0; k < at.size(); ++k) {
+        rsw::Model& m = at[k];
+        m.pos[0] = float(int(k * 37 % 2000) - 1000), m.pos[2] = float(int(k * 91 % 1600) - 800);
+        m.pos[1] = -float(k % 13);
+        m.rot[k % 3] = float(k % 360);
+        m.scale[0] = k % 5 ? 1.0f : -1.0f;
+        files.push_back(k % 11 == 3 ? nullptr : k % 11 == 5 ? &bare : k % 2 ? &wall : &other);
+    }
+    std::vector<std::string> names;
+    std::vector<uint8_t> sides;
+    const terrain::Mesh one = own_models::place(at, files, 200, 160, 10.0f, names, &sides);
+    CHECK(names.size() == 2 && names[0] == "Roof.bmp" && names[1] == "WALL.BMP");
+    CHECK(one.chunks.size() > 100 && sides.size() == one.indices.size() / 3);
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(4))}) {
+        std::vector<std::string> itsNames;
+        std::vector<uint8_t> itsSides(5, 1);
+        CHECK(sameMesh(own_models::place(at, files, 200, 160, 10.0f, itsNames, &itsSides, run), one));
+        CHECK(itsNames == names && itsSides == sides);
+    }
+    CHECK_EQ(rounds, 1);
 }

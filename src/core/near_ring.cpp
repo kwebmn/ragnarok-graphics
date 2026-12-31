@@ -15,15 +15,50 @@
 #include "core/as_laid.hpp"
 #include "core/outdoors.hpp"
 #include "core/seam_carry.hpp"
+#include "core/slant_sweeps.hpp"
 
 namespace uagfx::nearring {
 namespace {
 
-std::string keyOf(const gnd::Lightmap& l) {
-    std::string k(reinterpret_cast<const char*>(l.brightness), sizeof l.brightness);
-    k.append(reinterpret_cast<const char*>(l.rgb), sizeof l.rgb);
-    return k;
+// 3.0.29-beta.46: a number of all a lightmap's bytes
+uint64_t printOf(const gnd::Lightmap& l) {
+    static_assert(sizeof(gnd::Lightmap) == 256, "its bytes alone");
+    uint64_t words[32], h = 0x9E3779B97F4A7C15ull;
+    std::memcpy(words, &l, sizeof words);
+    for (const uint64_t v : words) {
+        h = (h ^ v) * 0xFF51AFD7ED558CCDull;
+        h ^= h >> 32;
+    }
+    return h;
 }
+
+// the neighbours' lightmaps in the merged ones: one alike to another of theirs once
+class Lights {
+public:
+    explicit Lights(size_t most) {
+        size_t n = 16;
+        while (n < most * 2) n *= 2;
+        slots_.resize(n);
+    }
+    int of(std::vector<gnd::Lightmap>& all, const gnd::Lightmap& one, uint64_t print) {
+        for (size_t at = size_t(print) & (slots_.size() - 1);; at = (at + 1) & (slots_.size() - 1)) {
+            Slot& s = slots_[at];
+            if (s.number < 0) {
+                s.print = print, s.number = int(all.size());
+                all.push_back(one);
+                return s.number;
+            }
+            if (s.print == print && std::memcmp(&all[size_t(s.number)], &one, sizeof one) == 0) return s.number;
+        }
+    }
+
+private:
+    struct Slot {
+        uint64_t print = 0;
+        int number = -1;
+    };
+    std::vector<Slot> slots_;
+};
 
 float smooth(float t) {
     t = std::clamp(t, 0.0f, 1.0f);
@@ -223,17 +258,18 @@ float waterMeetLift(const Merged& m, const gnd::Ground& ours, const Piece& next,
     return (best == surfaces.size() ? ourSurface : surfaces[best]) - next.waterLevel;
 }
 
+static uint32_t lightOf(const gnd::Ground& g, const gnd::Cell& c) {
+    return c.top >= 0 && size_t(c.top) < g.surfaces.size() ? g.surfaces[size_t(c.top)].lightmap : kNoLight;
+}
 std::vector<uint32_t> lightsOf(const gnd::Ground& g) {
     std::vector<uint32_t> of(g.cells.size(), kNoLight);
-    for (size_t i = 0; i < of.size(); ++i) {
-        const int32_t top = g.cells[i].top;
-        if (top >= 0 && size_t(top) < g.surfaces.size()) of[i] = g.surfaces[size_t(top)].lightmap;
-    }
+    for (size_t i = 0; i < of.size(); ++i) of[i] = lightOf(g, g.cells[i]);
     return of;
 }
 
 Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const std::vector<uint8_t>* oursHealed,
-             const gnd::Ground* file, const std::vector<uint8_t>* oursLeft, const std::vector<uint8_t>* oursPits) {
+             const gnd::Ground* file, const std::vector<uint8_t>* oursLeft, const std::vector<uint8_t>* oursPits,
+             const parallel::For& run) {
     Merged m;
     const int w = ours.width, h = ours.height;
     // each piece's first cell in our grid: its middle at ours plus its offset (the game's cells, two a ground cell)
@@ -265,52 +301,34 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
     std::vector<uint8_t> taken(out.cells.size(), 0);
     // ours as they are: its textures, lightmaps and surfaces first, their indices kept
     out.textures = ours.textures;
-    out.lightmaps = ours.lightmaps;
-    out.surfaces = ours.surfaces;
-    std::unordered_map<std::string, int> textureAt, lightmapAt;
+    size_t lights = ours.lightmaps.size() + 1, surfaces = ours.surfaces.size();  // at the most
+    for (const Piece& p : pieces) lights += p.g->lightmaps.size(), surfaces += p.g->surfaces.size();
+    out.lightmaps.reserve(lights), out.surfaces.reserve(surfaces);
+    out.lightmaps.insert(out.lightmaps.end(), ours.lightmaps.begin(), ours.lightmaps.end());
+    out.surfaces.insert(out.surfaces.end(), ours.surfaces.begin(), ours.surfaces.end());
+    std::unordered_map<std::string, int> textureAt;
+    Lights known(lights);
     for (size_t t = 0; t < ours.textures.size(); ++t) textureAt.emplace(ours.textures[t], int(t));
     // 3.0.27-beta.46: a neighbour's lightmap alike to one of ours its own all the same - where the sun's own shadows
     // are drawn ours' are lit in their painted ones (sun_shadows::sunlessRows): 5 % of the neighbours' cells on the 74
     // rings, wholly in a shadow, were lit with them, holes in their painted shadows
     {  // ours' mean cell where terrain::meanLightCell of ours points (the outskirts' light), as lightmapAtlas makes it
-        double sum[4] = {0, 0, 0, 0};
-        size_t count = 0;
-        for (const gnd::Cell& c : ours.cells) {
-            if (c.top < 0 || size_t(c.top) >= ours.surfaces.size()) continue;
-            const size_t lm = ours.surfaces[size_t(c.top)].lightmap;
-            if (lm >= ours.lightmaps.size()) continue;
-            for (int k = 0; k < 64; ++k) {
-                sum[0] += ours.lightmaps[lm].brightness[k];
-                for (int ch = 0; ch < 3; ++ch) sum[1 + ch] += ours.lightmaps[lm].rgb[k * 3 + ch];
-            }
-            count += 64;
-        }
-        const auto mean = [&](int k) {
-            return uint8_t(count ? std::lround(sum[k] / double(count)) : (k ? 0 : 255));
-        };
+        uint8_t mean[4];
+        gnd::meanLight(ours, mean);
         gnd::Lightmap cell;
         for (int k = 0; k < 64; ++k) {
-            cell.brightness[k] = mean(0);
-            for (int ch = 0; ch < 3; ++ch) cell.rgb[k * 3 + ch] = mean(1 + ch);
+            cell.brightness[k] = mean[0];
+            std::copy_n(mean + 1, 3, cell.rgb + k * 3);
         }
         m.meanLight = int(out.lightmaps.size());
         out.lightmaps.push_back(cell);  // not shared: its place is ours.lightmaps.size()
     }
     const bool filed = file && file->width == w && file->height == h && file->cells.size() == ours.cells.size();
-    const std::vector<uint32_t> fileLight = filed ? lightsOf(*file) : std::vector<uint32_t>{};
-    const std::vector<uint32_t> ourLight = filed ? lightsOf(ours) : std::vector<uint32_t>{};
-    for (int j = 0; j < h; ++j)
-        for (int i = 0; i < w; ++i) {
-            const size_t at = size_t(j + m.oy) * size_t(out.width) + size_t(i + m.ox);
-            const size_t from = size_t(j) * size_t(w) + size_t(i);
-            out.cells[at] = ours.cells[from];
-            taken[at] = 1;
-            m.owner[at] = -1;
-            if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
-            if (oursLeft && from < oursLeft->size() && (*oursLeft)[from] && !m.theirs[at]) m.left[at] = 1;
-            if (oursPits && from < oursPits->size() && (*oursPits)[from]) m.pit[at] = 1;  // .50: a way out laid too
-            m.lent[at] = from < fileLight.size() && fileLight[from] != ourLight[from] ? 1 : 0;
-        }
+    // each piece's pictures and lights by the merged one's numbers, its surfaces there with them
+    std::vector<int> surfaceBase(pieces.size());
+    std::vector<uint8_t> lit(pieces.size(), 0);  // its cells' lights as its file has them told
+    m.hung.resize(pieces.size());
+    std::vector<uint64_t> prints;
     for (size_t p = 0; p < pieces.size(); ++p) {
         const gnd::Ground& g = *pieces[p].g;
         std::vector<int> texture(g.textures.size()), lightmap(g.lightmaps.size());
@@ -319,35 +337,55 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
             if (it.second) out.textures.push_back(g.textures[t]);
             texture[t] = it.first->second;
         }
-        for (size_t l = 0; l < g.lightmaps.size(); ++l) {
-            const auto it = lightmapAt.emplace(keyOf(g.lightmaps[l]), int(out.lightmaps.size()));
-            if (it.second) out.lightmaps.push_back(g.lightmaps[l]);
-            lightmap[l] = it.first->second;
-        }
-        const int surfaceBase = int(out.surfaces.size());
-        for (gnd::Surface s : g.surfaces) {
-            if (s.texture >= 0 && size_t(s.texture) < texture.size()) s.texture = int16_t(texture[size_t(s.texture)]);
-            if (s.lightmap < lightmap.size()) s.lightmap = uint32_t(lightmap[s.lightmap]);
-            out.surfaces.push_back(s);
-        }
-        const auto rebased = [&](int32_t s) { return s >= 0 ? s + surfaceBase : -1; };
-        const std::vector<uint32_t> none;
-        const std::vector<uint32_t>& was = pieces[p].light && pieces[p].light->size() == g.cells.size()
-                                               ? *pieces[p].light
-                                               : none;
-        const std::vector<uint32_t> now = was.empty() ? none : lightsOf(g);
-        m.hung.push_back(hungGround(g) ? 1 : 0);  // 3.0.27-beta.58
-        for (int j = 0; j < g.height; ++j)
+        prints.resize(g.lightmaps.size());
+        parallel::inRuns(run, g.lightmaps.size(), 4096, [&](size_t from, size_t to) {
+            for (size_t l = from; l < to; ++l) prints[l] = printOf(g.lightmaps[l]);
+        });
+        for (size_t l = 0; l < g.lightmaps.size(); ++l)
+            lightmap[l] = known.of(out.lightmaps, g.lightmaps[l], prints[l]);
+        surfaceBase[p] = int(out.surfaces.size());
+        out.surfaces.insert(out.surfaces.end(), g.surfaces.begin(), g.surfaces.end());
+        gnd::Surface* const its = out.surfaces.data() + surfaceBase[p];
+        parallel::inRuns(run, g.surfaces.size(), 16384, [&](size_t from, size_t to) {
+            for (size_t k = from; k < to; ++k) {
+                gnd::Surface& s = its[k];
+                if (s.texture >= 0 && size_t(s.texture) < texture.size())
+                    s.texture = int16_t(texture[size_t(s.texture)]);
+                if (s.lightmap < lightmap.size()) s.lightmap = uint32_t(lightmap[s.lightmap]);
+            }
+        });
+        lit[p] = pieces[p].light && pieces[p].light->size() == g.cells.size() ? 1 : 0;
+    }
+    parallel::all(run, pieces.size(), [&](size_t p) { m.hung[p] = hungGround(*pieces[p].g) ? 1 : 0; });  // .27-beta.58
+    // the cells row by row: ours, then the pieces' in their order where no one's before lies
+    const auto rowOf = [&](int y) {
+        const size_t row = size_t(y) * size_t(out.width);
+        if (const int j = y - m.oy; j >= 0 && j < h)
+            for (int i = 0; i < w; ++i) {
+                const size_t at = row + size_t(i + m.ox), from = size_t(j) * size_t(w) + size_t(i);
+                out.cells[at] = ours.cells[from];
+                taken[at] = 1;
+                m.owner[at] = -1;
+                if (oursHealed && from < oursHealed->size() && (*oursHealed)[from]) m.theirs[at] = m.healed[at] = 1;
+                if (oursLeft && from < oursLeft->size() && (*oursLeft)[from] && !m.theirs[at]) m.left[at] = 1;
+                if (oursPits && from < oursPits->size() && (*oursPits)[from]) m.pit[at] = 1;  // .50: a way out laid too
+                m.lent[at] = filed && lightOf(*file, file->cells[from]) != lightOf(ours, ours.cells[from]) ? 1 : 0;
+            }
+        for (size_t p = 0; p < pieces.size(); ++p) {
+            const gnd::Ground& g = *pieces[p].g;
+            const int j = y - m.oy - py[p];
+            if (j < 0 || j >= g.height) continue;
+            const auto rebased = [&](int32_t s) { return s >= 0 ? s + surfaceBase[p] : -1; };
             for (int i = 0; i < g.width; ++i) {
-                const gnd::Cell& c = g.cells[size_t(j) * size_t(g.width) + size_t(i)];
-                const size_t at = size_t(py[p] + m.oy + j) * size_t(out.width) + size_t(px[p] + m.ox + i);
+                const size_t from = size_t(j) * size_t(g.width) + size_t(i);
+                const gnd::Cell& c = g.cells[from];
+                const size_t at = row + size_t(px[p] + m.ox + i);
                 if (c.top < 0) {
                     if (m.hung[p] && !taken[at])  // its walls go down to its own nothing's height (nothingAtLand)
                         for (int k = 0; k < 4; ++k) out.cells[at].h[k] = c.h[k] + pieces[p].lift;
                     continue;
                 }
                 if (taken[at]) continue;  // ours, or a neighbour's before it
-                const size_t from = size_t(j) * size_t(g.width) + size_t(i);
                 if (pieces[p].left && from < pieces[p].left->size() && (*pieces[p].left)[from]) {
                     m.left[at] = 1;
                     continue;
@@ -360,10 +398,14 @@ Merged merge(const gnd::Ground& ours, const std::vector<Piece>& pieces, const st
                 taken[at] = 1;
                 m.theirs[at] = 1;
                 m.owner[at] = int16_t(p);
-                m.lent[at] = from < was.size() && was[from] != now[from] ? 1 : 0;
+                m.lent[at] = lit[p] && (*pieces[p].light)[from] != lightOf(g, c) ? 1 : 0;
                 m.pit[at] = pieces[p].pits && from < pieces[p].pits->size() && (*pieces[p].pits)[from] ? 1 : 0;
             }
-    }
+        }
+    };
+    parallel::inRuns(run, size_t(out.height), 32, [&](size_t from, size_t to) {
+        for (size_t y = from; y < to; ++y) rowOf(int(y));
+    });
     return m;
 }
 
@@ -518,7 +560,8 @@ terrain::Mesh bandWaterOf(const gnd::Ground& file, const gnd::Ground& healed, co
     const auto wetIn = [highest](const gnd::Cell& c) {
         return c.h[0] > highest || c.h[1] > highest || c.h[2] > highest || c.h[3] > highest;
     };
-    gnd::Ground only = file;  // the lids under the water whose file's cell is dry, alone (terrain::water's cells)
+    gnd::Ground only;  // the lids under the water whose file's cell is dry, alone (terrain::water's cells)
+    only.width = w, only.height = h, only.zoom = file.zoom, only.cells = file.cells;
     for (size_t i = 0; i < n; ++i) {
         gnd::Cell& c = only.cells[i];
         const bool lid = band[i] && healed.cells[i].top >= 0 && wetIn(healed.cells[i]) &&
@@ -1294,7 +1337,9 @@ size_t easeBetween(Merged& m, int cells, const std::vector<float>& levels, const
 }
 
 gnd::Ground ringOnly(const Merged& m) {
-    gnd::Ground g = m.g;
+    gnd::Ground g;
+    g.width = m.g.width, g.height = m.g.height, g.zoom = m.g.zoom;
+    g.textures = m.g.textures, g.surfaces = m.g.surfaces, g.cells = m.g.cells;
     for (size_t at = 0; at < g.cells.size(); ++at)
         if (!m.theirs[at]) g.cells[at].top = g.cells[at].front = g.cells[at].right = -1;
     return g;
@@ -1331,15 +1376,23 @@ void moveToOurs(terrain::Mesh& mesh, const Merged& m, const gnd::Ground& ours) {
 }
 
 void appendMesh(terrain::Mesh& to, const terrain::Mesh& from, const std::vector<int>& textures, float dx, float lift,
-                float dz) {
+                float dz, const parallel::For& run) {
     const uint32_t vertexBase = uint32_t(to.vertices.size()), indexBase = uint32_t(to.indices.size());
     const uint32_t batchBase = uint32_t(to.batches.size());
-    for (terrain::Vertex v : from.vertices) {
-        v.pos[0] += dx, v.pos[1] += lift, v.pos[2] += dz;
-        v.plain += lift;
-        to.vertices.push_back(v);
-    }
-    to.indices.insert(to.indices.end(), from.indices.begin(), from.indices.end());  // each its batch's own
+    to.vertices.resize(vertexBase + from.vertices.size());  // (terrain::Mesh's are left as they are till written)
+    parallel::inRuns(run, from.vertices.size(), 16384, [&](size_t k, size_t end) {
+        for (; k < end; ++k) {
+            terrain::Vertex& v = to.vertices[vertexBase + k];
+            v = from.vertices[k];
+            v.pos[0] += dx, v.pos[1] += lift, v.pos[2] += dz;
+            v.plain += lift;
+        }
+    });
+    to.indices.resize(indexBase + from.indices.size());
+    parallel::inRuns(run, from.indices.size(), 131072, [&](size_t k, size_t end) {  // each its batch's own
+        std::copy(from.indices.begin() + ptrdiff_t(k), from.indices.begin() + ptrdiff_t(end),
+                  to.indices.begin() + ptrdiff_t(indexBase + k));
+    });
     for (terrain::Batch b : from.batches) {
         b.firstVertex += vertexBase, b.firstIndex += indexBase;
         if (!textures.empty())
@@ -1671,7 +1724,7 @@ void endWaters(FarGround& f, const std::vector<uint16_t>& count, const std::vect
 FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces, int margin,
                       const std::function<bool(int x, int y)>& alsoLand,
                       const std::function<float(int x, int y)>& landHeight,
-                      const std::function<float(int x, int y)>& landWater) {
+                      const std::function<float(int x, int y)>& landWater, const parallel::For& run) {
     FarGround f;
     f.x0 = -margin, f.y0 = -margin;
     f.w = ours.width + 2 * margin + 1, f.h = ours.height + 2 * margin + 1;
@@ -1694,28 +1747,28 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
         firstCell(ours, p, fx, fy);
         f.boxes.push_back({fx, fy, fx + g.width, fy + g.height});
         // a cell's light: its top's lightmap's mean brightness, against the piece's mean over its topped cells
-        const auto lightOf = [&g](const gnd::Cell& c) {
-            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return 1.0f;
-            const size_t lm = g.surfaces[size_t(c.top)].lightmap;
-            if (lm >= g.lightmaps.size()) return 1.0f;
-            float s = 0.0f;
-            for (const uint8_t v : g.lightmaps[lm].brightness) s += float(v);
-            return s / 64.0f;
+        // (3.0.29-beta.46: each lightmap's told once)
+        struct Light {
+            float mean = 1.0f, drawn = 1.0f;
         };
-        // 3.0.27-beta.62: as it is drawn, 0-1 - none of its outer texels, the makers' black at their map's edge
-        const auto drawnOf = [&g](const gnd::Cell& c) {
-            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return 1.0f;
-            const size_t lm = g.surfaces[size_t(c.top)].lightmap;
-            if (lm >= g.lightmaps.size()) return 1.0f;
-            int s = 0;
+        std::vector<Light> lights(g.lightmaps.size() + 1);  // the last: none
+        for (size_t lm = 0; lm < g.lightmaps.size(); ++lm) {
+            int all = 0, inner = 0;
+            for (const uint8_t v : g.lightmaps[lm].brightness) all += v;
+            lights[lm].mean = float(all) / 64.0f;
             for (int ty = 1; ty < 7; ++ty)
-                for (int tx = 1; tx < 7; ++tx) s += g.lightmaps[lm].brightness[ty * 8 + tx];
-            return float(s) / (36.0f * 255.0f);
+                for (int tx = 1; tx < 7; ++tx) inner += g.lightmaps[lm].brightness[ty * 8 + tx];
+            // 3.0.27-beta.62: as it is drawn, 0-1 - none of its outer texels, the makers' black at their map's edge
+            lights[lm].drawn = float(inner) / (36.0f * 255.0f);
+        }
+        const auto lightOf = [&g, &lights](const gnd::Cell& c) -> const Light& {
+            if (c.top < 0 || size_t(c.top) >= g.surfaces.size()) return lights.back();
+            return lights[std::min<size_t>(g.surfaces[size_t(c.top)].lightmap, lights.size() - 1)];
         };
         double litSum = 0.0;
         size_t litCount = 0;
         for (const gnd::Cell& c : g.cells)
-            if (c.top >= 0) litSum += lightOf(c), ++litCount;
+            if (c.top >= 0) litSum += lightOf(c).mean, ++litCount;
         const float litMean = litCount ? std::max(float(litSum / double(litCount)), 1.0f) : 1.0f;
         const std::vector<uint8_t> border = outskirts::makersBorderOf(g);  // 3.0.27-beta.44: no colour of the land's
         for (int ly = 0; ly < g.height; ++ly)
@@ -1723,7 +1776,8 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 const size_t cellAt = size_t(ly) * size_t(g.width) + size_t(lx);
                 const gnd::Cell& c = g.cells[cellAt];
                 if (c.top < 0 || (p.left && cellAt < p.left->size() && (*p.left)[cellAt])) continue;  // .48: left
-                const float l = std::clamp(lightOf(c) / litMean, 0.3f, 2.0f), its = drawnOf(c);
+                const Light& light = lightOf(c);
+                const float l = std::clamp(light.mean / litMean, 0.3f, 2.0f), its = light.drawn;
                 bool wet = false;  // up is -y: a corner under its water
                 if (p.water)
                     for (const float v : c.h) wet = wet || v > p.waterLevel;
@@ -1771,43 +1825,64 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 d[o] = 0.0f;
                 if (src) (*src)[o] = int32_t(o);
             }
-        const auto step = [&](size_t o, int x, int y, float by) {
-            if (x < 0 || y < 0 || x >= f.w || y >= f.h) {
-                if (offBox && by < d[o]) d[o] = by;  // the box's edge: a source just past it
-                return;
-            }
-            const size_t q = size_t(y) * size_t(f.w) + size_t(x);
+        const auto nearer = [&](size_t o, size_t q, float by) {
             if (d[q] + by < d[o]) {
                 d[o] = d[q] + by;
                 if (src) (*src)[o] = (*src)[q];
             }
         };
+        const auto step = [&](size_t o, int x, int y, float by) {
+            if (x < 0 || y < 0 || x >= f.w || y >= f.h) {
+                if (offBox && by < d[o]) d[o] = by;  // the box's edge: a source just past it
+                return;
+            }
+            nearer(o, size_t(y) * size_t(f.w) + size_t(x), by);
+        };
+        const size_t row = size_t(f.w);
         for (int y = 0; y < f.h; ++y)
             for (int x = 0; x < f.w; ++x) {
-                const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+                const size_t o = size_t(y) * row + size_t(x);
+                if (x > 0 && y > 0 && x + 1 < f.w) {
+                    nearer(o, o - 1, 1.0f), nearer(o, o - row, 1.0f);
+                    nearer(o, o - row - 1, kDiag), nearer(o, o - row + 1, kDiag);
+                    continue;
+                }
                 step(o, x - 1, y, 1.0f), step(o, x, y - 1, 1.0f);
                 step(o, x - 1, y - 1, kDiag), step(o, x + 1, y - 1, kDiag);
             }
         for (int y = f.h - 1; y >= 0; --y)
             for (int x = f.w - 1; x >= 0; --x) {
-                const size_t o = size_t(y) * size_t(f.w) + size_t(x);
+                const size_t o = size_t(y) * row + size_t(x);
+                if (x > 0 && x + 1 < f.w && y + 1 < f.h) {
+                    nearer(o, o + 1, 1.0f), nearer(o, o + row, 1.0f);
+                    nearer(o, o + row + 1, kDiag), nearer(o, o + row - 1, kDiag);
+                    continue;
+                }
                 step(o, x + 1, y, 1.0f), step(o, x, y + 1, 1.0f);
                 step(o, x + 1, y + 1, kDiag), step(o, x - 1, y + 1, kDiag);
             }
     };
+    const auto byRows = [&run, &f](const std::function<void(int y)>& body) {
+        parallel::inRuns(run, size_t(f.h), 32, [&](size_t from, size_t to) {
+            for (size_t y = from; y < to; ++y) body(int(y));
+        });
+    };
     std::vector<uint8_t> land(n, 0);  // theirs or the ring's: no edge between them
-    for (int y = 0; y < f.h; ++y)
+    byRows([&](int y) {
         for (int x = 0; x < f.w; ++x) {
             const size_t o = size_t(y) * size_t(f.w) + size_t(x);
             land[o] = count[o] || (alsoLand && alsoLand(x + f.x0, y + f.y0)) ? 1 : 0;
         }
+    });
     // the gaps closed (land grown by kFarGap, then shrunk by it): theirs - the nearest of theirs' height and light
     {
         std::vector<float> grown, shrunk, toTheirs;
         std::vector<int32_t> nearest;
-        chamfer([&](size_t o) { return land[o] != 0; }, false, grown, nullptr);
-        chamfer([&](size_t o) { return grown[o] > float(kFarGap); }, true, shrunk, nullptr);
-        chamfer([&](size_t o) { return count[o] != 0; }, false, toTheirs, &nearest);
+        parallel::all(run, 2, [&](size_t k) {
+            if (k) return chamfer([&](size_t o) { return count[o] != 0; }, false, toTheirs, &nearest);
+            chamfer([&](size_t o) { return land[o] != 0; }, false, grown, nullptr);
+            chamfer([&](size_t o) { return grown[o] > float(kFarGap); }, true, shrunk, nullptr);
+        });
         for (size_t o = 0; o < n; ++o) {
             if (land[o] || !(grown[o] <= float(kFarGap)) || !(shrunk[o] > float(kFarGap)) || nearest[o] < 0) continue;
             // 3.0.24-beta.90 (R-B5URTU's left: a hole where payon, pay_fild01 and pay_fild07 meet given a far map's
@@ -1867,8 +1942,9 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
     // change carried in from the nearest such corner, none kFarJoin off; a corner under their water kept under it
     if (landHeight) {
         std::vector<float> ring(n, std::nanf(""));
-        for (int y = 0; y < f.h; ++y)
+        byRows([&](int y) {
             for (int x = 0; x < f.w; ++x) ring[size_t(y) * size_t(f.w) + size_t(x)] = landHeight(x + f.x0, y + f.y0);
+        });
         std::vector<float> delta(n, std::nanf(""));
         bool any = false;
         for (int y = 0; y < f.h; ++y)
@@ -1909,22 +1985,18 @@ FarGround farGroundOf(const gnd::Ground& ours, const std::vector<Piece>& pieces,
                 joined[o] = d[o] > 0.0f ? 2 : 1;
                 if (joined[o] == 2) zone.push_back(o);
             }
-            const auto relaxAt = [&](size_t o) {
+            slant::Sweeps sweeps(f.w, f.h);
+            sweeps.reserve(zone.size());
+            for (const size_t o : zone) {
                 const int x = int(o % size_t(f.w)), y = int(o / size_t(f.w));
-                float sum = 0.0f;
-                int k = 0;
-                const auto take = [&](int X, int Y) {
-                    if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) return;
-                    const size_t q = size_t(Y) * size_t(f.w) + size_t(X);
-                    if (joined[q]) sum += carried[q], ++k;
+                const auto near = [&](int X, int Y, uint32_t which) {
+                    if (X < 0 || Y < 0 || X >= f.w || Y >= f.h) return 0u;
+                    return joined[size_t(Y) * size_t(f.w) + size_t(X)] ? which : 0u;
                 };
-                take(x - 1, y), take(x + 1, y), take(x, y - 1), take(x, y + 1);
-                if (k) carried[o] = sum / float(k);
-            };
-            for (int sweep = 0; sweep < kFarSmooth; ++sweep) {
-                for (const size_t o : zone) relaxAt(o);
-                for (auto it = zone.rbegin(); it != zone.rend(); ++it) relaxAt(*it);
+                sweeps.take(x, y, near(x - 1, y, slant::kWest) | near(x + 1, y, slant::kEast) |
+                                      near(x, y - 1, slant::kNorth) | near(x, y + 1, slant::kSouth));
             }
+            sweeps.toMeans(carried, kFarSmooth);
             for (size_t o = 0; o < n; ++o)  // from here on how far each goes down
                 carried[o] = joined[o] ? carried[o] * (1.0f - smooth(d[o] / float(kFarJoin))) : 0.0f;
             const auto quads = [&ours](int x, int y) {

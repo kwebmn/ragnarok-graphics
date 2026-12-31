@@ -77,5 +77,29 @@ void lightWay(int longitude, int latitude, float way[3]);
 // 3.0.1-beta.3 (grass_beds), 3.0.4-beta.14 shared: a point of a model as it stands (core/rsm.hpp's frame) where the map
 // puts it - scaled, turned about y, x and z (degrees), moved to its place
 void placeInMap(const Model& at, float p[3]);
+// 3.0.29-beta.46: the same for many points of one model, bit for bit - its turns' sines worked out once, not a point
+class Placing {
+public:
+    explicit Placing(const Model& at);
+    void put(float p[3]) const {
+        for (int a = 0; a < 3; ++a) p[a] *= at_.scale[a];
+        turn(p, 1);
+        turn(p, 0);
+        turn(p, 2);
+        p[1] += at_.lean[0] * p[0] + at_.lean[1] * p[2];
+        for (int a = 0; a < 3; ++a) p[a] += at_.pos[a];
+    }
+
+private:
+    void turn(float p[3], int axis) const {  // about one axis (0 x, 1 y, 2 z), as the game's matrices turn a model
+        if (at_.rot[axis] == 0.0f) return;
+        const int a = (axis + 1) % 3, b = (axis + 2) % 3;  // y: z, x - so x' = c x + s z, z' = -s x + c z
+        const float c = cos_[axis], s = sin_[axis], u = p[a], v = p[b];
+        p[a] = c * u - s * v;
+        p[b] = s * u + c * v;
+    }
+    const Model& at_;
+    float cos_[3], sin_[3];
+};
 
 }  // namespace uagfx::rsw

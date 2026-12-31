@@ -220,6 +220,8 @@ struct Scene {
     std::vector<ZoneMark> zones;     // 3.0.18-beta.240: the monster zones (the reference's map view)
     int hoverLayer = -1;  // the layer's button or chip under the pointer
     bool scheme = false;  // 3.0.11-beta.120: «Схема» shown (its switch lit)
+    // 3.0.29-beta.46: the words' width as the window draws them, for the labels' grounds (null or < 0: about so)
+    float (*wide)(const std::string& text, float px, bool bold) = nullptr;
 };
 constexpr uint32_t kRouteRgb = 0xF2C14E;  // 3.0.11-beta.31: the way's gold (the concept's; was blue)
 
@@ -295,7 +297,7 @@ struct Label {
     std::string text;
     uint32_t rgb = 0;
 };
-constexpr float kLabelCorner = 6;
+constexpr float kLabelCorner = 6, kLabelPx = 12.5f;
 std::vector<Label> bigLabels(const Big& b, const Scene& sc);
 std::vector<Words> bigWords(const Big& b, const Scene& sc, const std::string& title, const std::string& cell,
                             const std::string* layerNames = nullptr,  // 3.0.11-beta.119: the chips' words

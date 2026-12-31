@@ -367,7 +367,11 @@ std::vector<uint32_t> tintsOf(const nearring::Merged& m, const std::vector<uint8
 Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
            const terrain::Sun& sun, std::function<float(int, int)> seaAt, const std::vector<uint8_t>* filler,
            const landlight::Field* land)
-    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(tintsOf(m, filler, ours, land)) {
+    : Ring(m, ring, ours, sun, std::move(seaAt), tintsOf(m, filler, ours, land)) {}
+
+Ring::Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
+           const terrain::Sun& sun, std::function<float(int, int)> seaAt, std::vector<uint32_t> tints)
+    : m_(m), ring_(ring), ours_(ours), sun_(sun), seaAt_(std::move(seaAt)), tints_(std::move(tints)) {
     if (ours_ && ours_->land.size() != size_t(m.ourWidth + 1) * size_t(m.ourHeight + 1)) ours_ = nullptr;
     const std::vector<uint8_t> black = blackPictures(m.g);
     black_.assign(tints_.size(), 0);
@@ -463,15 +467,19 @@ std::vector<float> hillNormals(const nearring::Merged& m, std::vector<float>& ow
     return all;
 }
 
-void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals) {
+void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals,
+                 const parallel::For& run) {
     const int w = m.g.width, h = m.g.height;
     if (w <= 0 || h <= 0 || m.g.zoom <= 0.0f || normals.size() < size_t(w + 1) * size_t(h + 1) * 3) return;
-    for (terrain::Vertex& v : mesh.vertices) {
-        if (terrain::isWall(v)) continue;
-        const int x = std::clamp(int(std::lround(v.pos[0] / m.g.zoom + 0.5f * float(w))), 0, w);
-        const int y = std::clamp(int(std::lround(v.pos[2] / m.g.zoom + 0.5f * float(h))), 0, h);
-        std::copy_n(&normals[(size_t(y) * size_t(w + 1) + size_t(x)) * 3], 3, v.normal);
-    }
+    parallel::inRuns(run, mesh.vertices.size(), 16384, [&](size_t k, size_t end) {
+        for (; k < end; ++k) {
+            terrain::Vertex& v = mesh.vertices[k];
+            if (terrain::isWall(v)) continue;
+            const int x = std::clamp(int(std::lround(v.pos[0] / m.g.zoom + 0.5f * float(w))), 0, w);
+            const int y = std::clamp(int(std::lround(v.pos[2] / m.g.zoom + 0.5f * float(h))), 0, h);
+            std::copy_n(&normals[(size_t(y) * size_t(w + 1) + size_t(x)) * 3], 3, v.normal);
+        }
+    });
 }
 
 Rim::Rim(const nearring::Merged& m, const gnd::Ground& ring, const Ring& colours, const std::vector<float>* normals,

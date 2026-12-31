@@ -5,6 +5,7 @@
 
 #include "core/gnd.hpp"
 #include "core/parallel.hpp"
+#include "core/raw_memory.hpp"
 
 namespace uagfx::terrain {
 
@@ -56,8 +57,8 @@ struct Chunk {
     uint32_t firstBatch = 0, batchCount = 0;
 };
 struct Mesh {
-    std::vector<Vertex> vertices;
-    std::vector<uint32_t> indices;  // each its batch's
+    std::vector<Vertex, RawMemory<Vertex>> vertices;
+    std::vector<uint32_t, RawMemory<uint32_t>> indices;  // each its batch's
     std::vector<Batch> batches;  // a chunk's, one a texture
     std::vector<Chunk> chunks;
 };

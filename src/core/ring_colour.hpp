@@ -43,6 +43,9 @@ public:
     Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
          const terrain::Sun& sun, std::function<float(int x, int y)> seaAt,
          const std::vector<uint8_t>* filler = nullptr, const landlight::Field* land = nullptr);
+    // 3.0.29-beta.46: the same with its colours worked out before (tintsOf the same filler, ours and land)
+    Ring(const nearring::Merged& m, const gnd::Ground& ring, const groundcolours::Corners* ours,
+         const terrain::Sun& sun, std::function<float(int x, int y)> seaAt, std::vector<uint32_t> tints);
     uint32_t of(int x, int y, terrain::Face face, int corner) const;  // terrain::Colours
     uint32_t tint(int x, int y, int corner) const;  // a top's before the light, a sea's bed as dark as it is drawn
 
@@ -66,7 +69,8 @@ private:
 // the seams; and those given to the ring's mesh (terrain::build of the merged grid, before nearring::moveToOurs) - its
 // tops' vertices, each its corner's; a wall's stays its own (terrain::isWall)
 std::vector<float> hillNormals(const nearring::Merged& m, std::vector<float>& own);
-void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals);
+void giveNormals(terrain::Mesh& mesh, const nearring::Merged& m, const std::vector<float>& normals,
+                 const parallel::For& run = {});
 
 // The ring's corners the land past it begins at (outskirts::Options::ringColour), those by a cell neither the ring's
 // (Merged::covers) nor ours with ground: a corner (our grid) of a height within kRimReach of `height`, the nearest.

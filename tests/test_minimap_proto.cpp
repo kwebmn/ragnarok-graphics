@@ -290,6 +290,44 @@ TEST(minimap_proto_scheme_from_the_walkable_cells) {
     CHECK(lit[0] == minimap::kSchemeWall);
 }
 
+// 3.0.29-beta.46 (seen on .45: a light line along the scheme's top and right on nearly every map): the files' last row
+// and column marked as floor beside walls - walls; a floor that goes on to the map's edge stays
+TEST(minimap_proto_scheme_without_the_files_last_row) {
+    std::vector<uint8_t> cells(25, 0);
+    for (int i = 0; i < 5; ++i) cells[size_t(4 * 5 + i)] = cells[size_t(i * 5 + 4)] = 1;
+    int w = 0, h = 0;
+    std::vector<uint32_t> px = minimap::schemePixels(walkgrid::fromCells(5, 5, cells), nullptr, 2, w, h);
+    CHECK(px == std::vector<uint32_t>(100, minimap::kSchemeWall));
+    cells[2 * 5 + 3] = 1;  // the way east out of the map: (3, 2), then (4, 2)
+    px = minimap::schemePixels(walkgrid::fromCells(5, 5, cells), nullptr, 2, w, h);
+    int walls = 0;
+    for (const uint32_t p : px) walls += p == minimap::kSchemeWall;
+    CHECK_EQ(walls, 100 - 2 * 4);
+    CHECK(px[size_t(4 * w + 9)] != minimap::kSchemeWall);  // the middle row's east end
+}
+
+// 3.0.29-beta.46: a label's ground as wide as its words are drawn (they lay in the middle of a wider one: 7.6 pixels a
+// letter guessed); the window's measure not known - the guess
+TEST(minimap_proto_labels_as_wide_as_their_words) {
+    minimap::Scene sc;
+    sc.map = {200, 200};
+    minimap::Mark m{minimap::Cell{100, 100}, 0, minimap::Glyph::Warp, "\xE2\x86\x92 Izlude"};
+    m.exit = true;
+    sc.marks.push_back(m);
+    minimap::MapView v;
+    v.w = v.h = 600;
+    v.s = 2;
+    std::vector<minimap::Label> l = minimap::viewLabels(v, sc);
+    CHECK(l.size() == 1 && std::abs(l[0].box.w - (8 * 7.6f + 14) * 2) < 0.01f);
+    sc.wide = [](const std::string& text, float px, bool bold) {
+        return text.size() == 10 && px == 25 && bold ? 90.2f : 0.0f;
+    };
+    l = minimap::viewLabels(v, sc);
+    CHECK(l.size() == 1 && l[0].box.w == 91 + 28 && l[0].box.h == 44);
+    sc.wide = [](const std::string&, float, bool) { return -1.0f; };  // not started
+    CHECK(std::abs(minimap::viewLabels(v, sc)[0].box.w - (8 * 7.6f + 14) * 2) < 0.01f);
+}
+
 // 3.0.11-beta.120: the picture's switch - a round button after the layers' in the minimap's top left, a chip after
 // the layers' under the big map
 TEST(minimap_proto_style_switch_places) {

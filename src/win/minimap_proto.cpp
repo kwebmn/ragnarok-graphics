@@ -845,6 +845,7 @@ minimap::Scene sceneOf(const State& s) {
     sc.hover = s.part;
     sc.bigHover = s.bigPart;
     if (!s.net.empty() && !s.netGraph.empty()) sc.netGraph = &s.netGraph;  // 3.0.11-beta.127
+    sc.wide = uaui::textWidth;
     return sc;  // see-through (Ctrl+Tab) with its words: render() fades the whole picture
 }
 

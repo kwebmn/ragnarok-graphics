@@ -685,6 +685,7 @@ void buildLocationScene(State& s) {
             s.locMembers += membersKeyOf(p);
         }
     sc.hoverMark = s.locHover;
+    sc.wide = uaui::textWidth;
     s.locScene = std::move(sc);
 }
 
@@ -1978,7 +1979,9 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
             }
         }
         const float lx = float(cx) * float(k) - lx0, ly = float(cy) * float(k) - ly0;
-        if (pointer && !s.padCross && !s.locDragged && lx >= 0 && ly >= 0 && lx < lw && ly < lh) {
+        // 3.0.29-beta.46: let go, the marks are named again (locDragged stays till the next press)
+        const bool dragged = s.locDrag && s.locDragged;
+        if (pointer && !s.padCross && !dragged && lx >= 0 && ly >= 0 && lx < lw && ly < lh) {
             const int hover = minimap::mapViewMarkAt(s.mv, s.locScene, lx, ly);
             if (hover != s.locHover) {
                 s.locHover = hover;

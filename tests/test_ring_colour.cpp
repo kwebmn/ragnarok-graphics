@@ -13,6 +13,7 @@
 #include "core/own_ground.hpp"
 #include "core/ring_colour.hpp"
 #include "core/terrain.hpp"
+#include "several_threads.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -825,4 +826,38 @@ TEST(ring_colour_the_hills_light_over_the_seam) {
     for (size_t a = 0; a < 3; ++a)
         CHECK_EQ(at.normal[a], normals[(size_t(m.oy + 8) * row + size_t(m.ox + 12)) * 3 + a]);
     CHECK(at.normal[0] < -0.4f);
+}
+
+// 3.0.29-beta.46: the hills' normals given by several threads, and the ring's colours with its tints told before - the
+// very same
+TEST(ring_colour_the_very_same_by_several_threads) {
+    const auto hills = [](int x, int y) { return 9.0f * std::sin(0.7f * float(x)) - 5.0f * std::cos(0.4f * float(y)); };
+    gnd::Ground ours = groundBy(12, 12, hills), east = groundBy(100, 100, hills);
+    for (int k = 0; k < 100; ++k) tintOf(east, k, (k * 7) % 100) = 0xFF405060u + uint32_t(k);
+    const nearring::Merged m = nearring::merge(ours, {{&east, 112.0f, 0.0f, 0.0f}});
+    const gnd::Ground ring = nearring::ringOnly(m);
+    const groundcolours::Corners own = cornersOf(ours);
+    const ringcolour::Ring colours(m, ring, &own, sunHalf(), {});
+    const ringcolour::Ring told(m, ring, &own, sunHalf(), {}, ringcolour::tintsOf(m, nullptr, &own));
+    bool same = true;
+    for (int y = 0; y < m.g.height; ++y)
+        for (int x = 0; x < m.g.width; ++x)
+            for (int c = 0; c < 4; ++c)
+                for (const terrain::Face f : {terrain::Face::Top, terrain::Face::Right, terrain::Face::Far})
+                    same = same && colours.of(x, y, f, c) == told.of(x, y, f, c);
+    CHECK(same);
+    std::vector<float> ourNormals;
+    const std::vector<float> normals = ringcolour::hillNormals(m, ourNormals);
+    const terrain::Mesh flatly = terrain::build(ring, 1, terrain::lightmapAtlas(m.g));
+    CHECK(flatly.vertices.size() > 2 * 16384);  // more than one piece of work
+    terrain::Mesh one = flatly;
+    ringcolour::giveNormals(one, m, normals);
+    CHECK(!sameMesh(one, flatly));
+    int rounds = 0;
+    for (const parallel::For& run : {backwards(&rounds), parallel::For(hostPool(3))}) {
+        terrain::Mesh its = flatly;
+        ringcolour::giveNormals(its, m, normals, run);
+        CHECK(sameMesh(its, one));
+    }
+    CHECK_EQ(rounds, 1);
 }
