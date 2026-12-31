@@ -8,16 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.36, .37 (core/town_windows)
-        {"town_windows_29b37", "3.0.29-beta.37", "effects.night_windows",
-         {"Burning windows of Prontera and Lighthalzen", "Вогні у вікнах Пронтери й Лайтхальцена",
-          "Горящие окна Пронтеры и Лайтхальцена"},
-         {"Prontera or Lighthalzen at night, in the usual and in the anime look: about two windows of three burn, the "
-          "frames and curtains can be seen. A problem - light on a wall, a door or past the frame.",
-          "Пронтера чи Лайтхальцен уночі, у звичайному вигляді й в аніме: горять приблизно два вікна з трьох, видно "
-          "рами й фіранки. Проблема - світло на стіні, дверях чи поза рамою.",
-          "Пронтера или Лайтхальцен ночью, в обычном виде и в аниме: горят примерно два окна из трёх, видны рамы и "
-          "занавески. Проблема - свет на стене, двери или за рамой."}},
+        // 3.0.29-beta.36-.38 (core/town_windows)
+        {"town_windows_29b38", "3.0.29-beta.38", "effects.night_windows",
+         {"Burning windows of every town", "Вогні у вікнах усіх міст", "Горящие окна всех городов"},
+         {"Any town at night, in the usual and in the anime look: about two windows of three burn, the frames and "
+          "curtains can be seen. A problem - light on a wall, a door or past the frame, a town left dark.",
+          "Будь-яке місто вночі, у звичайному вигляді й в аніме: горять приблизно два вікна з трьох, видно рами й "
+          "фіранки. Проблема - світло на стіні, дверях чи поза рамою, місто без вогнів.",
+          "Любой город ночью, в обычном виде и в аниме: горят примерно два окна из трёх, видны рамы и занавески. "
+          "Проблема - свет на стене, двери или за рамой, город без огней."}},
         // 3.0.29-beta.34 (shaders.cpp paneAt)
         {"night_panes_29b34", "3.0.29-beta.34", "effects.night_windows",
          {"Lit windows at night", "Вікна світяться вночі", "Окна светятся ночью"},

@@ -6,22 +6,23 @@
 
 using namespace uagfx;
 
-// 3.0.29-beta.36: the towns' windows marked on the game's textures
+// 3.0.29-beta.36, .38: the towns' windows marked on the game's textures
 TEST(town_windows_table_reads_whole) {
-    CHECK_EQ(townwin::count(), 552);
+    CHECK_EQ(townwin::count(), 3670);
     int with = 0, panes = 0;
     for (int i = 0; i < townwin::count(); ++i) {
         with += townwin::burning(i) > 0;
         panes += townwin::burning(i);
     }
-    CHECK_EQ(with, 138);
-    CHECK(panes > 250 && panes < 416);  // about two of three
+    CHECK_EQ(with, 592);
+    CHECK(panes > 900 && panes < 1441);  // about two of three
     CHECK_EQ(townwin::find(1, 256, 256), townwin::kUnknown);
     CHECK_EQ(townwin::burning(townwin::kUnknown), 0);
     CHECK(townwin::sized(256, 256) && !townwin::sized(17, 256));
 }
 
 TEST(town_windows_picture_has_glass_light_and_every_level) {
+    int pictures = 0, near = 0;
     for (int i = 0; i < townwin::count(); ++i) {
         townwin::Picture p;
         CHECK_EQ(townwin::picture(i, p), townwin::burning(i) > 0);
@@ -35,11 +36,13 @@ TEST(town_windows_picture_has_glass_light_and_every_level) {
         }
         CHECK(glass > 20 && glass < p.levels[0].size() / 3);
         CHECK(beside > glass / 2);
-        CHECK(dark > 0);  // a wall's far parts as they are
+        ++pictures;
+        near += dark == 0;  // small ones: the light reaches every texel
         CHECK_EQ(p.levels.back().size(), size_t(1));
         for (size_t l = 0; l < p.levels.size(); ++l)
             CHECK_EQ(p.levels[l].size(), size_t(std::max(p.width >> l, 1)) * size_t(std::max(p.height >> l, 1)));
     }
+    CHECK(near < pictures / 20);  // a wall's far parts as they are
 }
 
 TEST(town_windows_lit_by_the_night) {
