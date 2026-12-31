@@ -15,6 +15,7 @@
 #include "core/game_camera.hpp"
 #include "core/ground_states.hpp"
 #include "core/near_ring.hpp"
+#include "core/town_windows.hpp"
 #include "core/view3d.hpp"
 #include "core/water.hpp"
 #include "win/gpu/renderer11.hpp"
@@ -156,6 +157,10 @@ bool Renderer11::putOwnLevel(const OwnGround::Picture& p, uint32_t& id, size_t l
         if (looks) {  // the models' leaves: their tints, their look in the anime world
             t.leafy = foliage::leafyTexture(px, w, h, false);
             t.crown = foliage::animeLeaves(px, w, h, t.leafy, false);
+            UploadCmd u;  // 3.0.29-beta.36: a next map's house too
+            u.rect = Rect{0, 0, w, h};
+            u.fullFrom = uint8_t(PixelFormat::A1R5G5B5);
+            t.windows = townwin::ofUpload(u, px, w, h);
         }
     }
     return true;

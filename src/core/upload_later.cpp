@@ -6,6 +6,7 @@
 #include "core/effect_light.hpp"
 #include "core/foliage.hpp"
 #include "core/full_colour.hpp"
+#include "core/town_windows.hpp"
 
 namespace uagfx::uploadlater {
 
@@ -23,6 +24,7 @@ void lookAt(Job&& j, bool aiKey, Looks& out) {
     if (out.pixels.size() < size_t(out.width) * size_t(out.height) || !out.width || !out.height) {
         out.fire = out.light = 0.0f;
         out.leafy = out.crown = false;
+        out.windows = townwin::kUnknown;
         return;
     }
     out.fire = effect_light::fireOf(px, out.width, out.height, out.fireColour);
@@ -30,10 +32,14 @@ void lookAt(Job&& j, bool aiKey, Looks& out) {
     out.leafy = foliage::leafyTexture(px, out.width, out.height, out.spriteCache);
     out.crown = foliage::animeLeaves(px, out.width, out.height, out.leafy, out.spriteCache);
     out.holes = foliage::holesPercent(px, out.width, out.height);  // 3.0.20-beta.61
-    if (!aiKey) return;
+    const bool town = townwin::sized(out.width, out.height);  // 3.0.29-beta.36
+    out.windows = townwin::kUnknown;
+    if (!aiKey && !town) return;
     const uint32_t* texels = full_colour::aiTexels(out.upload, px, out.game);
     if (texels == px) out.game.clear();
-    out.aiKey = ai::keyName(ai::textureKey(texels, out.width, out.height));
+    const ai::TextureKey key = ai::textureKey(texels, out.width, out.height);
+    if (aiKey) out.aiKey = ai::keyName(key);
+    if (town) out.windows = townwin::find(key.hash, out.width, out.height);
 }
 
 bool Queue::push(const UploadCmd& u, const uint32_t* pixels, bool spriteCache, uint32_t serial) {

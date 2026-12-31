@@ -246,6 +246,7 @@ private:
         std::vector<SpriteCell> cells;  // 0.60.1: a sprite cache's cells and what each holds (the shadows)
         bool leafy = false;             // 0.64: leaves (core/foliage.hpp): swayed in the world
         bool crown = false;             // 3.0.29-beta.19: the anime world's leaves (foliage::animeLeaves)
+        int windows = -1;               // 3.0.29-beta.36: its marked windows (core/town_windows), -1 none known
         // 2.5.1: how much its picture looks like fire and its colour, or lights in its own colour (core/effect_light)
         float fire = 0.0f, fireColour[3] = {0, 0, 0};
         float light = 0.0f, lightColour[3] = {0, 0, 0};
@@ -330,6 +331,18 @@ private:
     void handConstants(bool ground, Constants& c) const;
     void drawnState();  // what each of drawn_ps's passes stands on
     void drawnPicturesFrame();
+    // 3.0.29-beta.36 (as Direct3D 12's): the towns' marked windows (town_windows11.cpp)
+    struct WindowPic {
+        ID3D11Texture2D* texture = nullptr;
+        ID3D11ShaderResourceView* srv = nullptr;
+    };
+    std::unordered_map<int, WindowPic> windowPics_;
+    int windowsLeft_ = 0;  // to be made this frame yet
+    std::string windowsMap_;
+    float windowsLit() const;
+    void windowPicturesFrame();
+    void dropWindowPictures();
+    ID3D11ShaderResourceView* windowsOf(const Texture& t);
     bool ensureDrawn(Texture& t, ID3D11ShaderResourceView* source, bool ground);
     static void dropDrawn(Texture& t);
     void materialConstants(bool ground, Constants& c) const;
@@ -1517,8 +1530,8 @@ private:
         ID3D11DepthStencilState* depth = nullptr;
         ID3D11RasterizerState* raster = nullptr;
         ID3D11SamplerState* samplers[2] = {nullptr, nullptr};
-        // 1.14: [2] the material (t2); 2.5.9: [3] the hills' normals (t3)
-        ID3D11ShaderResourceView* srvs[4] = {nullptr, nullptr, nullptr, nullptr};
+        // 1.14: [2] the material (t2); 2.5.9: [3] the hills' normals (t3); 3.0.29-beta.36: [4] a wall's windows (t5)
+        ID3D11ShaderResourceView* srvs[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
         ID3D11InputLayout* layout = nullptr;
         ID3D11VertexShader* vs = nullptr;  // 0.99: the game's draw's, or the water's
         ID3D11PixelShader* ps = nullptr;

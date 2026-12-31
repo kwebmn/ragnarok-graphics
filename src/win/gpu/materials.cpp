@@ -132,8 +132,7 @@ void Renderer::Impl::materialConstants(bool ground, Constants& c) const {
     c.uiPixels[1] = 1.0f;
     // 1.21: the windows lit as the night comes (night_windows; outdoors); 3.0.25-beta.6 (the seasons page's 24): in
     // winter at dusk already (season_windows) - their threshold lower by the snow lying
-    const float early = effects.seasons && effects.seasonWindows ? 0.2f * std::min(mapYear.snow / 0.5f, 1.0f) : 0.0f;
-    if (effects.nightWindows && mapOutdoors) c.uiPixels[2] = std::clamp((night - 0.3f + early) / 0.4f, 0.0f, 1.0f);
+    c.uiPixels[2] = windowsLit();
 }
 
 // 1.15: the way to the sun in the world (up along -y): along the ground where the shadows fall on the screen,
