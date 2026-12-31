@@ -223,6 +223,35 @@ float seaRimUnderWater(const Ground& g, float level) {
     return outlineUnderWater(g, level, in);
 }
 
+int seaRidge(const Ground& g, float level) {
+    if (!groundKnown(g) || std::min(g.width, g.height) <= 4 * kMostFrame) return 0;
+    const auto middle = [&](int x, int y) {  // of a cell: its middle's height
+        float h = 0.0f;
+        heightAt(g, (float(x) + 0.5f - float(g.width) * 0.5f) * g.zoom,
+                 (float(y) + 0.5f - float(g.height) * 0.5f) * g.zoom, h);
+        return h;
+    };
+    int sea = 0, ridges = 0, widths[kMostFrame + 1] = {};
+    const auto look = [&](int x, int y, int dx, int dy) {
+        const float bed = middle(x + dx * kMostFrame, y + dy * kMostFrame);  // up along -y: more is deeper
+        if (!(bed > level + 12.0f)) return;
+        ++sea;
+        const float edge = middle(x, y);
+        if (!(edge < bed - 8.0f) || edge < level - 2.0f) return;
+        int wide = 1;
+        while (wide < kMostFrame && middle(x + dx * wide, y + dy * wide) < bed - 4.0f) ++wide;
+        ++ridges;
+        ++widths[wide];
+    };
+    for (int x = kMostFrame; x < g.width - kMostFrame; ++x) look(x, 0, 0, 1), look(x, g.height - 1, 0, -1);
+    for (int y = kMostFrame; y < g.height - kMostFrame; ++y) look(0, y, 1, 0), look(g.width - 1, y, -1, 0);
+    if (!ridges || ridges * 2 < sea) return 0;
+    int most = 1;
+    for (int k = 2; k <= kMostFrame; ++k)
+        if (widths[k] > widths[most]) most = k;
+    return most;
+}
+
 map::Point outOfWall(const Ground& g, const map::Point& place) {
     float top = 0.0f;
     if (!heightAt(g, place.x, place.z, top) || !(top < place.y - kSetIn)) return place;  // up along -y

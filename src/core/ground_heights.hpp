@@ -55,6 +55,10 @@ float rimUnderWater(const Ground& g, float level);
 // The seasons' test of a sea (no ice on it, its winter sea)
 constexpr int kMostFrame = 8;
 float seaRimUnderWater(const Ground& g, float level);
+// 3.0.29-beta.34 (the check 31.12, Jawaii by night: a light line all across the sea): how many cells wide the ridge is
+// that some makers ring a sea's map with - its last cells raised from the sea's bed to just under the water; 0 none
+// (half the outline over a sea at least)
+int seaRidge(const Ground& g, float level);
 // 3.0.18-beta.191 (R-F7U2Q6 «огонь за стенами не прячится с факлов»): a map torch's place (the file's) out of the wall
 // its makers set it into - a place whose cell's top stands more than kSetIn above it moved across to the nearest side
 // of that cell whose neighbour's top is not (the face it hangs on), half a unit past it; as it was when that side is

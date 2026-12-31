@@ -1972,6 +1972,11 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             float toSun[3] = {0.0f, 0.0f, 0.0f};
             if (outdoors_ && skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);  // 3.0.22-beta.15
         }
+        if (const SeaRidge& ridge = seaRidgeNow(); ridge.wide > 0.0f) {  // 3.0.29-beta.34: in the ripples' free places
+            c.uiPixels[3] = ridge.half[0];
+            c.sourceRect[3] = ridge.half[1];
+            c.sourceClamp[3] = ridge.wide;
+        }
         if (ripplesWanted()) {  // 2.5.2 (draw.cpp 0.94): the three newest steps (x, z, age), one in each free vector
             float* slot[3] = {c.uiPixels, c.sourceRect, c.sourceClamp};
             int n = 0;
@@ -2599,6 +2604,22 @@ bool Renderer11::seaWater() const {
                  seaKept_ ? "sea" : "lake or river (no sea)", double(rim));
     }
     return seaKept_;
+}
+
+// 3.0.29-beta.34: the ridge under the water round the map (core ground_heights::seaRidge), once a map when it is read
+const SeaRidge& Renderer11::seaRidgeNow() const {
+    const ground_heights::Ground* g = mapWorld_.ground();
+    const rsw::World* w = mapWorld_.world();
+    if (seaRidgeOf_ != map_ && g && w) {
+        seaRidgeOf_ = map_;
+        const int cells = w->waterKnown ? ground_heights::seaRidge(*g, w->waterLevel) : 0;
+        seaRidgeKept_ = SeaRidge{{float(g->width) * g->zoom * 0.5f, float(g->height) * g->zoom * 0.5f},
+                             float(cells) * g->zoom};
+        if (cells) LOG_INFO("water: %s's sea has a ridge under it round the map, %d cells wide - seen as its bed",
+                            map_.c_str(), cells);
+    }
+    static const SeaRidge kNone;
+    return seaRidgeOf_ == map_ ? seaRidgeKept_ : kNone;
 }
 
 float Renderer11::iceNow() const {

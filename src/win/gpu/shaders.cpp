@@ -2783,6 +2783,18 @@ float4 water(WaterIn i) {
     float2 dz = float2(ddx(waterZ), ddy(waterZ));  // the water's depth from pixel to pixel (outside any branch)
     float thick = max(bedDepth(sceneDepth.Load(int3(px, 0))) - waterZ, 0.0);
     float kAbsorb = lerp(0.22, 0.012, twinY);
+    // 3.0.29-beta.34 (the check 31.12, Jawaii: a light line all across the sea): the ridge the makers ring a sea's map
+    // with just under the water (core ground_heights::seaRidge; sourceClamp.w its width, uiPixels.w and sourceRect.w
+    // half the map's sides; 0 none) seen as a bed 30 deep, eased in over two cells and out over six past the edge
+    [branch] if (sourceClamp.w > 0.0) {
+        float3 along = normalize(i.world - eye);
+        float2 bedAt = i.world.xz + along.xz * (thick / max(dot(along, float3(r6, r7, r8)), 0.2));
+        float2 off = float2(uiPixels.w, sourceRect.w) - abs(bedAt);
+        float inside = min(off.x, off.y);
+        float ridge = (1.0 - smoothstep(sourceClamp.w, sourceClamp.w + 20.0, inside)) *
+                      smoothstep(-100.0, -40.0, inside);
+        thick = max(thick, 30.0 * ridge / max(along.y, 0.05) * dot(along, float3(r6, r7, r8)));
+    }
     // 3.0.29-beta.10: life's bit 15 the anime world's water, 16 outdoors - its colours by the depth, no dark sea
     bool drawn = (life & 32768) != 0;
     // 3.0.24-beta.129 (core water::bedShows): where the bed comes through a fiftieth at most (deep water) none of its
@@ -2802,6 +2814,7 @@ float4 water(WaterIn i) {
         }
         bed = sceneColor.Load(int3(rp, 0)).rgb;
         path = max(bedZ - waterZ, 0.0);
+        if (sourceClamp.w > 0.0) path = max(path, thick);  // the ridge's depth as told above
         // 0.21: the sun's light focused by the waves on the bed, where it is shallow and light.
         float3 ray = normalize(i.world - eye);
         float2 bedXz = i.world.xz + ray.xz * (path / max(dot(ray, float3(r6, r7, r8)), 0.2));
@@ -6512,6 +6525,54 @@ float matLuma(int2 p, int lod) {
     return dot(tex0.Load(int3(q, at)).rgb, float3(0.299, 0.587, 0.114));
 }
 
+// 3.0.29-beta.34 (the check 31.12, Izlude at night: a banner's folds and the gaps between planks glowed in blocks): a
+// window's pane at a texel of the level `base` - it was any even patch darker than what is about it, in 1466 of 1743
+// pictures of the towns. Now a dark box in a frame: from it to the four sides the dark ends at something clearly
+// lighter, the box 5 to 44 of the game's texels a side, dark and even at its middles and its lower corners (an arch
+// has none above), lighter just past its edges - in 189 of them, the openings of walls. Looked at in steps of two of
+// the game's texels, whatever the picture's size. In step with core material_maps.cpp paneAt.
+float paneAt(int2 p, int base) {
+    float game = min(max(sourceRect.z, sourceRect.w), 256.0);
+    int lod = max(int(floor(log2(max(sourceRect.x, sourceRect.y) * 2.0 / game) + 0.5)), 0);
+    int2 size = max(int2(sourceRect.xy) >> lod, int2(1, 1));
+    int2 q = base > lod ? (p << (base - lod)) + (1 << (base - lod)) / 2 : p >> (lod - base);
+    float here = matLuma(q, lod);
+    if (here >= 0.26) return 0.0;
+    int4 reach = int4(0, 0, 0, 0);  // right, left, down, up
+    [unroll] for (int side = 0; side < 4; ++side) {
+        int2 way = side == 0 ? int2(1, 0) : side == 1 ? int2(-1, 0) : side == 2 ? int2(0, 1) : int2(0, -1);
+        [loop] for (int k = 1; k <= 22; ++k) {
+            int2 to = q + way * k;
+            if (to.x < 0 || to.y < 0 || to.x >= size.x || to.y >= size.y) break;  // the picture's edge is no frame
+            if (matLuma(to, lod) - here > 0.13) {
+                reach[side] = k;
+                break;
+            }
+        }
+    }
+    if (min(min(reach.x, reach.y), min(reach.z, reach.w)) == 0) return 0.0;
+    float wide = float(reach.x + reach.y - 1) * 2.0, high = float(reach.z + reach.w - 1) * 2.0;
+    if (min(wide, high) < 5.0 || max(wide, high) > 44.0 || wide > high * 2.6 || high > wide * 4.0) return 0.0;
+    int x0 = q.x - reach.y, x1 = q.x + reach.x, y0 = q.y - reach.w, y1 = q.y + reach.z;
+    int cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ix = max((x1 - x0) / 5, 1), iy = max((y1 - y0) / 5, 1);
+    int2 inner[7] = {int2(x0 + ix, y1 - iy), int2(x1 - ix, y1 - iy), int2(cx, y0 + iy), int2(cx, cy),
+                     int2(x0 + ix, cy), int2(x1 - ix, cy), int2(cx, y1 - iy)};
+    float least = 1.0, most = 0.0, sum = 0.0;
+    [unroll] for (int a = 0; a < 7; ++a) {
+        float l = matLuma(inner[a], lod);
+        least = min(least, l);
+        most = max(most, l);
+        sum += l;
+    }
+    if (most >= 0.26 || most - least >= 0.13) return 0.0;
+    int2 outer[10] = {int2(x0, cy), int2(x1, cy), int2(cx, y0), int2(cx, y1), int2(x0, y1 - iy), int2(x1, y1 - iy),
+                      int2(x0 - 1, y0 - 1), int2(x1 + 1, y0 - 1), int2(x0 - 1, y1 + 1), int2(x1 + 1, y1 + 1)};
+    int lighter = 0;
+    [unroll] for (int b = 0; b < 10; ++b)
+        if (matLuma(clamp(outer[b], int2(0, 0), size - 1), lod) - sum / 7.0 > 0.12) ++lighter;
+    return lighter >= 9 ? 1.0 : 0.0;
+}
+
 float4 material_ps(PresentOut i) : SV_Target {
     int2 p = int2(i.pos.xy);
     int base = int(uiPixels.z + 0.5), most = base + 5;
@@ -6538,13 +6599,11 @@ float4 material_ps(PresentOut i) : SV_Target {
     float sat = max(rgb.r, max(rgb.g, rgb.b)) - min(rgb.r, min(rgb.g, rgb.b));
     float lum = dot(rgb, float3(0.299, 0.587, 0.114));
     float gloss = min(saturate((0.22 - sat) * 4.0) * smoothstep(0.2, 0.6, lum) * 0.7 * sourceClamp.x, 0.7);
-    // 1.21: a window's pane - an even patch clearly darker than the wall about it: alpha 0.75-1 (gloss stays under
-    // 0.7), lit at night by shade(). 2.7.58 (R-JSBTFQ: a guild's emblem on its flag lit in warm blocks at night - its
-    // black rider an even dark patch on a light field): none in a picture under 64 texels a side (sourceRect.zw the
+    // 1.21: a window's pane: alpha 0.75-1 (gloss stays under 0.7), lit at night by shade(). 2.7.58 (R-JSBTFQ: a guild's
+    // emblem on its flag lit in warm blocks at night): none in a picture under 64 texels a side (sourceRect.zw the
     // game's own size, the AI's copy four times it) - an emblem's 24 in 32, a house's walls 128 and more
-    float local = matLuma(p >> 2, base + 2), wide = matLuma(p >> 4, base + 4);
-    float pane = smoothstep(0.1, 0.2, wide - local) * smoothstep(0.35, 0.22, local) *
-                 smoothstep(0.08, 0.03, abs(lum - local)) * step(64.0, min(sourceRect.z, sourceRect.w));
+    float pane = 0.0;
+    [branch] if (min(sourceRect.z, sourceRect.w) >= 64.0 && lum < 0.34) pane = paneAt(p, base);
     if (pane > 0.3 && sourceClamp.x > 0.0) gloss = 0.75 + 0.25 * pane;
     return float4(n.xy * 0.5 + 0.5, saturate(0.5 + h / weights * 1.6 * sourceClamp.z), gloss);
 }

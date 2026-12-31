@@ -314,6 +314,22 @@ bool Renderer::Impl::seaWater() const {
     return seaKept;
 }
 
+// 3.0.29-beta.34: the ridge under the water round the map (core ground_heights::seaRidge), once a map when it is read
+const SeaRidge& Renderer::Impl::seaRidgeNow() const {
+    const ground_heights::Ground* g = mapWorld.ground();
+    const rsw::World* w = mapWorld.world();
+    if (seaRidgeOf != mapName && g && w) {
+        seaRidgeOf = mapName;
+        const int cells = w->waterKnown ? ground_heights::seaRidge(*g, w->waterLevel) : 0;
+        seaRidge = SeaRidge{{float(g->width) * g->zoom * 0.5f, float(g->height) * g->zoom * 0.5f},
+                             float(cells) * g->zoom};
+        if (cells) LOG_INFO("water: %s's sea has a ridge under it round the map, %d cells wide - seen as its bed",
+                            mapName.c_str(), cells);
+    }
+    static const SeaRidge kNone;
+    return seaRidgeOf == mapName ? seaRidge : kNone;
+}
+
 float Renderer::Impl::iceNow() const {
     if (!effects.seasons || !effects.seasonIce || !mapOutdoors) return 0.0f;
     const float ice = climate::iceIn(climate::of(mapName), mapYear.snow);

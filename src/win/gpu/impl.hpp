@@ -3026,6 +3026,9 @@ struct Renderer::Impl {
     bool seaWater() const;            // the map's water a sea's - its outline a part under it (kept by map)
     mutable std::string seaOf;        // the map seaWater told of
     mutable bool seaKept = false;
+    const SeaRidge& seaRidgeNow() const;  // 3.0.29-beta.34
+    mutable SeaRidge seaRidge;
+    mutable std::string seaRidgeOf;
     bool snowfallTold = false, blizzardTold = false;
     float stepLife() const {
         const float prints = stepKind() == 3 ? 0.9f : stepKind() == 1 ? 25.0f : stepKind() ? 14.0f : 0.0f;

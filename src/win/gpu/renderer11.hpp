@@ -399,6 +399,9 @@ private:
     bool seaWater() const;            // the map's water a sea's (kept by map)
     mutable std::string seaOf_;
     mutable bool seaKept_ = false;
+    const SeaRidge& seaRidgeNow() const;  // 3.0.29-beta.34
+    mutable SeaRidge seaRidgeKept_;
+    mutable std::string seaRidgeOf_;
     bool snowfallTold_ = false, blizzardTold_ = false;
     static constexpr float kRippleLife = 1.6f;
     bool ripplesWanted() const { return effects_.ripples && effects_.water && waterPs_; }

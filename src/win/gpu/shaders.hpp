@@ -17,6 +17,12 @@ void noteSafeShader();
 
 // The shaders' cbuffer Params as the renderers fill it: Direct3D 12's root constants, (0.46) Direct3D 11's constant
 // buffer (its size rounded up to 16 bytes).
+// 3.0.29-beta.34: half the map's sides and the width of the ridge under its sea round them (0 none), world units
+struct SeaRidge {
+    float half[2] = {0.0f, 0.0f};
+    float wide = 0.0f;
+};
+
 struct Constants {
     float targetSize[2];   // 0-1: the target's size in pixels
     // 2-3: colorOp | colorArg1 << 8 | colorArg2 << 16 | alphaOp << 24,

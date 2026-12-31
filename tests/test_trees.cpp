@@ -18,6 +18,7 @@ TEST(trees_seasons_by_the_map_and_the_month) {
     CHECK(trees::seasonOf("prt_fild08", 12) == Season::Rime);  // 3.0.25-beta.4: winter's rime (test_climate)
     CHECK(trees::seasonOf("moc_fild12", 10) == Season::Green);  // the desert's palms do not turn
     CHECK(trees::evergreen("um_fild01") && trees::evergreen("niflheim") && trees::evergreen("gl_church"));
+    CHECK(trees::evergreen("jawaii"));  // 3.0.29-beta.34
     CHECK(!trees::evergreen("pay_fild01") && !trees::evergreen("prontera"));
     CHECK(trees::monthNow() >= 1 && trees::monthNow() <= 12);
 }

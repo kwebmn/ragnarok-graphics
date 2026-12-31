@@ -8,6 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.34 (shaders.cpp paneAt)
+        {"night_panes_29b34", "3.0.29-beta.34", "effects.night_windows",
+         {"Lit windows at night", "Вікна світяться вночі", "Окна светятся ночью"},
+         {"A town at night: only the openings of walls glow, whole. A problem - light patches on flags, planks, roofs "
+          "or bricks, or a town with hardly a lit window.",
+          "Місто вночі: світяться лише отвори в стінах, цілком. Проблема - світлі плями на прапорах, дошках, дахах "
+          "чи цеглі, або в місті майже немає вогників.",
+          "Город ночью: светятся только проёмы в стенах, целиком. Проблема - светлые пятна на флагах, досках, крышах "
+          "или кирпиче, или в городе почти нет огней."}},
         // 3.0.29-beta.27 (own_world11.cpp: the world past the map's edges by Direct3D 11)
         {"edge_world_29b27", "3.0.29-beta.27", "view3d.near_maps",
          {"Direct3D 11: the world past the map's edge", "Direct3D 11: світ за краєм карти",
