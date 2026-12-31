@@ -161,8 +161,8 @@ the rest is in `uaro-graphics\`, and a 2.x install moves there by itself at the 
 
 ## Building from source
 
-The repository keeps every build's archives in its history, about 28 GB; for the code alone take the last commit
-only: `git clone --depth 1 https://github.com/kwebmn/ragnarok-graphics.git`
+The repository is about 80 MB with its whole history. The builds' archives are not in it: each version's are a commit
+of their own under `refs/downloads/VERSION` (the newest twenty kept), which a plain `git clone` does not fetch.
 
 Everything is cross-built on Linux with MinGW-w64; the portable core is tested on Linux.
 

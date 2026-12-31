@@ -32,12 +32,11 @@ namespace uagfx::win::uaui {
 // the bridge (core/uaui_mesh), its words from a GDI glyph atlas in IBM Plex Sans (win/ui_font), its clock, files and
 // log ours, one theme (built in, or uaro-graphics\ui\theme.rcss read again within a second of a change).
 // 3.0.18-beta.11 (the owner: «реализовывай полностью всю концепцию»; docs/superpowers/plans/2026-11-09-uaui-
-// migration.md): the runtime the parts draw by - [interface] uaui. Each frame: begin() before the parts' frames,
+// migration.md): the runtime the parts draw by. Each frame: begin() before the parts' frames,
 // the parts fill their documents' models, end() lays out and renders; draw() puts it into the frame. On the game's
 // thread.
 // 3.0.24-beta.19: `look` - [interface] theme, theme_*, accent (core/config lookOf): a theme a group of windows
-void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight,
-           const uitheme::Look& look);
+void begin(HWND game, unsigned codePage, double k, int targetWidth, int targetHeight, const uitheme::Look& look);
 // 3.0.27-beta.80 (F191): after begin(), for a frame of its own between two presents (a map's loading picture): what was
 // asked for after the last end() - the corners one sizes a part or a window by - is not in it (core partsturn::Asked)
 void anew();

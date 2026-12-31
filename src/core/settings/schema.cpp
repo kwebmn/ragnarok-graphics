@@ -1,15 +1,16 @@
 #include "core/settings/schema.hpp"
 
-#include "core/key_binds.hpp"
-
-#include <cctype>
-
-#include "core/effect_groups.hpp"
-
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+
+#include "core/ai/groups.hpp"
+#include "core/closed_windows.hpp"
+#include "core/effect_groups.hpp"
+#include "core/key_binds.hpp"
+#include "core/ui_theme.hpp"
 
 namespace uagfx::settings {
 
@@ -43,15 +44,109 @@ const std::vector<Text> kKeyChoices = {Text::KeyOff,   Text::KeyCtrlB, Text::Key
                                        Text::KeyCtrlH, Text::KeyCtrlI, Text::KeyCtrlJ, Text::KeyCtrlK,
                                        Text::KeyCtrlL, Text::KeyCtrlN, Text::KeyCtrlU, Text::KeyCtrlY};
 
+namespace {
+
+bool numberIn(const std::string& word, int least, int most, int& out) {
+    char* end = nullptr;
+    const long n = std::strtol(word.c_str(), &end, 10);
+    if (end == word.c_str() || *end != '\0' || n < least || n > most) return false;
+    out = int(n);
+    return true;
+}
+
+// The values with rules of their own (Field::Take and Give), before the lists that name them.
+// [keys]: a walk mode's key by its place on the keyboard (`which`: keybinds::Bind)
+bool takeKey(Config& c, int which, const std::string& low, const std::string&) {
+    const unsigned scan = keybinds::scanOf(low);
+    if (scan) c.keys.scan[which] = scan;
+    return scan != 0;
+}
+std::string giveKey(const Config& c, int which) { return keybinds::tokenOf(c.keys.scan[which]); }
+
+// [debug] log: the log's level has one more below, the errors alone
+bool takeLog(Config& c, int, const std::string& low, const std::string&) {
+    if (low != "normal" && low != "verbose") return false;
+    c.logLevel = low == "verbose" ? LogLevel::Debug : LogLevel::Info;
+    return true;
+}
+std::string giveLog(const Config& c, int) { return c.logLevel == LogLevel::Debug ? "verbose" : "normal"; }
+
+// [interface] colour_<role>: an own colour by its role; accent_colour: «#RRGGBB», black too; «auto»: none
+bool takeColour(Config& c, int which, const std::string& low, const std::string&) {
+    c.uiColours[size_t(which)] = themecolours::parse(low);
+    return true;
+}
+std::string giveColour(const Config& c, int which) {
+    const uint32_t colour = c.uiColours[size_t(which)];
+    return colour ? themecolours::hexOf(colour) : "auto";
+}
+bool takeAccent(Config& c, int, const std::string& low, const std::string&) {
+    c.uiAccentColour = uitheme::accentOf("own", low) || low == "#000000" ? low : std::string();
+    return true;
+}
+std::string giveAccent(const Config& c, int) { return c.uiAccentColour.empty() ? "auto" : c.uiAccentColour; }
+
+// [display] window_width, window_height: the game's own (0) or a real side
+bool takeSide(Config& c, int which, const std::string& low, const std::string&) {
+    int n = 0;
+    if (!numberIn(low, 0, 16384, n) || (n > 0 && n < 320)) return false;
+    (which ? c.windowHeight : c.windowWidth) = n;
+    return true;
+}
+std::string giveSide(const Config& c, int which) { return std::to_string(which ? c.windowHeight : c.windowWidth); }
+
+// [stats] id: this installation's, 8 to 32 hexadecimal digits; none yet
+bool takeStatsId(Config& c, int, const std::string& low, const std::string&) {
+    const bool digits = low.find_first_not_of("0123456789abcdef") == std::string::npos;
+    if (!low.empty() && (!digits || low.size() < 8 || low.size() > 32)) return false;
+    c.statsId = low;
+    return true;
+}
+std::string giveStatsId(const Config& c, int) { return c.statsId; }
+
+// Words of an old file for what has another word now
+struct OldWord {
+    const char* key;
+    const char* was;
+    const char* now;
+};
+constexpr OldWord kOldWords[] = {
+    {"theme", "standard", "dark"},  // 3.0.24-beta.19: two themes of the four
+    {"theme", "classic", "dark"},
+    {"theme", "contrast", "dark"},
+    {"msaa", "1", "0"},  // a factor of one: none
+    {"anisotropy", "1", "0"},
+};
+
+// A word of a choice kept as a number: the number it begins with («2x» 2, «48000»), else its place in the list
+int numberOf(const IniSetting& s, size_t at) {
+    const char* word = s.tokens[at];
+    return *word >= '0' && *word <= '9' ? std::atoi(word) : int(at);
+}
+
+// The place of a word among the setting's own; tokens.size(): not one of them
+size_t placeOf(const IniSetting& s, const std::string& word) {
+    size_t i = 0;
+    while (i < s.tokens.size() && word != s.tokens[i]) ++i;
+    return i;
+}
+
+}  // namespace
+
 const std::vector<IniSetting>& iniSettings() {
-    using E = EffectSettings;  // 2.2.2: [effects] entries bound to their fields
+    using C = Config;  // each row's field (settings/field.hpp)
+    using E = EffectSettings;
+    using A = AiSettings;
+    using N = NotifySettings;
+    using S = SoundSettings;
     // 3.0.24-beta.55 (item 12): a walk mode key's choice - core/key_binds' tokens, their names in kWalkKeyNames' order
     const std::vector<const char*> kWalkKeyTokens(std::begin(keybinds::kTokens), std::end(keybinds::kTokens));
     const std::vector<Text> kWalkKeyNames{Text::KeyGrave, Text::KeySpace, Text::KeyTab, Text::KeyQ, Text::KeyE,
                                           Text::KeyR,     Text::KeyF,     Text::KeyC,   Text::KeyG, Text::KeyT,
                                           Text::KeyZ,     Text::KeyX,     Text::KeyV,   Text::KeyB};
-#define KEY_BIND(name, label)                                                                                          \
-    {"keys", name, Page::Interface, Control::Choice, 0, 0, 0, kWalkKeyTokens, kWalkKeyNames, label, Text::KeysHint, ""}
+#define KEY_BIND(name, label, bind)                                                                                    \
+    {"keys",        name,  Page::Interface, Control::Choice, 0, 0, 0, kWalkKeyTokens, \
+     kWalkKeyNames, label, Text::KeysHint,  "",              {takeKey, giveKey, int(keybinds::Bind::bind)}}
     // 3.0.13-beta.3: the chat's colours (core/chat_panel chatColour)
     const std::vector<const char*> kChatColours{"default", "blue", "green", "yellow",
                                                 "orange",  "pink", "violet", "white"};
@@ -61,654 +156,711 @@ const std::vector<IniSetting>& iniSettings() {
     static const std::vector<IniSetting> list{
         {"renderer", "api", Page::Render, Control::Choice, 0, 0, 0, {"d3d12", "d3d11", "auto", "system"},
          {Text::RenderApiD3d12, Text::RenderApiD3d11, Text::RenderApiAuto, Text::RenderApiSystem}, Text::RenderApi,
-         Text::RenderApiHint, ""},
+         Text::RenderApiHint, "", &C::api, kNextStart},
         // 0.50.2: a card's name as the Renderer page lists them, or auto (a list of its own there, not a text field)
-        {"renderer", "gpu", Page::Render, Control::Line, 0, 0, 0, {}, {}, Text::RenderGpu, Text::RenderGpuHint, ""},
+        {"renderer", "gpu", Page::Render, Control::Line, 0, 0, 0, {}, {}, Text::RenderGpu, Text::RenderGpuHint, "",
+         &C::gpu, kNextStart},
         // 0.51: the Diagnostics page's own check box
         {"report", "auto", Page::Diagnostics, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ReportAuto,
-         Text::ReportAutoHint, ""},
+         Text::ReportAutoHint, "", &C::reportAuto, kNextStart},
         // 3.0.20-beta.60: a lost connection's trail to the developers by itself (core/net_trail.hpp)
         {"report", "disconnects", Page::Diagnostics, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ReportDisconnects,
-         Text::ReportDisconnectsHint, ""},
+         Text::ReportDisconnectsHint, "", &C::reportDisconnects},
         {"stats", "send", Page::Diagnostics, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::StatsSend,
-         Text::StatsSendHint, ""},  // 2.2.1
+         Text::StatsSendHint, "", &C::statsSend},  // 2.2.1
         // 2.9: uaRO Pad inside the driver, on by default; the Main page shows it too
         {"pad", "enabled", Page::Pad, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::PadEnabled, Text::PadEnabledHint,
-         ""},
+         "", &C::padEnabled, kNextStart},
         // 2.11: a direct start of uaRO.exe opens the launcher «Гра» unless this is ticked
         {"launcher", "direct_start", Page::Launcher, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::LauncherDirect,
-         Text::LauncherDirectHint, ""},
+         Text::LauncherDirectHint, "", &C::directStart, kNextStart},
         // 3.0.1-beta.5: our own libraries in place of the game's old ones (core/client_libs.hpp), «Сервіс»
         // 3.0.22-beta.44 (the owner 21.11: «да» - R-6W84UK 2767 MB free with it, 266 without): uaRO.exe large
         // address aware
         {"client", "exe_4gb", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientExe4gb,
-         Text::ClientExe4gbHint, ""},
+         Text::ClientExe4gbHint, "", &C::clientExe4gb, kNextStart},
         {"client", "cps", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientCps, Text::ClientCpsHint,
-         ""},
+         "", &C::clientCps, kNextStart},
         {"client", "bink", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientBink,
-         Text::ClientBinkHint, ""},
+         Text::ClientBinkHint, "", &C::clientBink, kNextStart},
         {"client", "ijl", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientIjl, Text::ClientIjlHint,
-         ""},  // 3.0.1-beta.6
+         "", &C::clientIjl, kNextStart},  // 3.0.1-beta.6
         {"client", "mss", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientMss, Text::ClientMssHint,
-         ""},  // 3.0.1-beta.7
+         "", &C::clientMss, kNextStart},  // 3.0.1-beta.7
         {"client", "roext", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientRoext,
-         Text::ClientRoextHint, ""},  // 3.0.1-beta.8: ROExt's work in the driver; its own rows on «Гра й чат»
+         Text::ClientRoextHint, "",
+         &C::clientRoext, kNextStart},  // 3.0.1-beta.8: ROExt's work in the driver; its own rows on «Гра й чат»
         {"client", "updates", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientUpdates,
-         Text::ClientUpdatesHint, ""},  // 3.0.2-beta.5: the client's graphics updates (updates\)
+         Text::ClientUpdatesHint, "",
+         &C::clientUpdates, kNextStart},  // 3.0.2-beta.5: the client's graphics updates (updates\)
         {"display", "window_lock", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextLock,
-         Text::RoextLockHint, ""},
+         Text::RoextLockHint, "", &gamewindow::Settings::lock, kNextStart},
         {"display", "window_on_top", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextOnTop,
-         Text::RoextOnTopHint, ""},
+         Text::RoextOnTopHint, "", &gamewindow::Settings::onTop, kNextStart},
         {"roext", "mouse_buttons", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextMouse,
-         Text::RoextMouseHint, ""},
+         Text::RoextMouseHint, "", &roext::Settings::mouseButtons, kNextStart},
         {"roext", "alt_f4", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextAltF4, Text::RoextAltF4Hint,
-         ""},
+         "", &roext::Settings::altF4, kNextStart},
         {"roext", "minimize_key", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextMinimize,
-         Text::RoextMinimizeHint, ""},
+         Text::RoextMinimizeHint, "", &roext::Settings::minimizeKey, kNextStart},
         {"roext", "free_cpu", Page::Game, Control::Slider, 0, 1000, 1, {}, {}, Text::RoextFreeCpu,
-         Text::RoextFreeCpuHint, "ms"},
+         Text::RoextFreeCpuHint, "ms", &roext::Settings::freeCpu, kNextStart},
         {"roext", "code_page", Page::Game, Control::Number, -1, 65535, 1, {}, {}, Text::RoextCodePage,
-         Text::RoextCodePageHint, ""},
+         Text::RoextCodePageHint, "", &roext::Settings::codePage, kNextStart},
         {"display", "window_x", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowX,
-         Text::RoextWindowPlaceHint, ""},
+         Text::RoextWindowPlaceHint, "", &gamewindow::Settings::x, kNextStart},
         {"display", "window_y", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowY,
-         Text::RoextWindowPlaceHint, ""},
+         Text::RoextWindowPlaceHint, "", &gamewindow::Settings::y, kNextStart},
         // 3.0.3-beta.2: several game windows at once
         {"windows", "title_name", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsTitleName,
-         Text::WindowsTitleNameHint, ""},
+         Text::WindowsTitleNameHint, "", &C::windowTitleName},
         {"windows", "remember_place", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsRememberPlace,
-         Text::WindowsRememberPlaceHint, ""},
+         Text::WindowsRememberPlaceHint, "", &C::windowRememberPlace},
         {"windows", "start_count", Page::Game, Control::Slider, 1, 8, 1, {}, {}, Text::WindowsStartCount,
-         Text::WindowsStartCountHint, ""},  // 3.0.4-beta.4: a set of game windows by «Грати»
+         Text::WindowsStartCountHint, "", &C::windowStartCount},  // 3.0.4-beta.4: a set of game windows by «Грати»
         {"windows", "switch_keys", Page::Game, Control::Choice, 0, 0, 0, {"all", "back", "off"},
          {Text::WindowsKeysAll, Text::WindowsKeysBack, Text::WindowsKeysOff}, Text::WindowsKeys,
-         Text::WindowsKeysHint, ""},  // 3.0.3-beta.6: the keys that switch the game windows
+         Text::WindowsKeysHint, "", &C::windowKeys},  // 3.0.3-beta.6: the keys that switch the game windows
         // 3.0.11-beta.1: the new interface's minimap prototype (stage 1) - off unless asked for
         {"interface", "minimap", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMinimap,
-         Text::InterfaceMinimapHint, ""},
+         Text::InterfaceMinimapHint, "", &C::newMinimap, kNotInClassic},
         // 3.0.11-beta.6: its hints from the game's reference - each its own switch
         {"interface", "minimap_npcs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapNpcs, Text::InterfaceMinimapNpcsHint, ""},
+         Text::InterfaceMinimapNpcs, Text::InterfaceMinimapNpcsHint, "", &C::minimapNpcs},
         {"interface", "minimap_warps", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapWarps, Text::InterfaceMinimapWarpsHint, ""},
+         Text::InterfaceMinimapWarps, Text::InterfaceMinimapWarpsHint, "", &C::minimapWarps},
         // 3.0.11-beta.123: the server's position fixes of 1-3 cells glided to
         {"interface", "smooth_fixes", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSmoothFixes, Text::InterfaceSmoothFixesHint, ""},
+         Text::InterfaceSmoothFixes, Text::InterfaceSmoothFixesHint, "", &C::smoothFixes, kNotInClassic},
         // 3.0.11-beta.130: the own walk at the click (an experiment, off)
         {"interface", "predict_walk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePredictWalk, Text::InterfacePredictWalkHint, ""},
+         Text::InterfacePredictWalk, Text::InterfacePredictWalkHint, "", &C::predictWalk, kNotInClassic},
         // 3.0.11-beta.122: the round trip to the map server on the minimap's bar
         {"interface", "net_badge", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceNetBadge,
-         Text::InterfaceNetBadgeHint, ""},
+         Text::InterfaceNetBadgeHint, "", &C::netBadge},
         // 3.0.11-beta.120: the maps' picture - the game's own or drawn from the walkable cells
         {"interface", "minimap_style", Page::Interface, Control::Choice, 0, 0, 0, {"picture", "scheme"},
          {Text::MinimapStylePicture, Text::MinimapStyleScheme}, Text::InterfaceMinimapStyle,
-         Text::InterfaceMinimapStyleHint, ""},
+         Text::InterfaceMinimapStyleHint, "", &C::minimapStyle},
         // 3.0.11-beta.119: the Kafras and the party, layers of their own (switched on the maps too)
         {"interface", "minimap_kafra", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapKafra, Text::InterfaceMinimapKafraHint, ""},
+         Text::InterfaceMinimapKafra, Text::InterfaceMinimapKafraHint, "", &C::minimapKafra},
         {"interface", "minimap_party", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapParty, Text::InterfaceMinimapPartyHint, ""},
+         Text::InterfaceMinimapParty, Text::InterfaceMinimapPartyHint, "", &C::minimapParty},
         // 3.0.11-beta.187: the camera's fan round the arrow
         {"interface", "minimap_view", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapView, Text::InterfaceMinimapViewHint, ""},
+         Text::InterfaceMinimapView, Text::InterfaceMinimapViewHint, "", &C::minimapView},
         // 3.0.11-beta.222: the marks as the game drew them
         {"interface", "minimap_classic", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceMinimapClassic, Text::InterfaceMinimapClassicHint, ""},
+         Text::InterfaceMinimapClassic, Text::InterfaceMinimapClassicHint, "", &C::minimapClassic},
         // 3.0.11-beta.236: the experience's bars at the screen's bottom
         {"interface", "exp_bars", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceExpBars,
-         Text::InterfaceExpBarsHint, ""},
+         Text::InterfaceExpBarsHint, "", &C::expBars, kNotInClassic},
         {"interface", "long_chat", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.12
-         Text::InterfaceLongChat, Text::InterfaceLongChatHint, ""},
+         Text::InterfaceLongChat, Text::InterfaceLongChatHint, "", &C::longChat},
         {"interface", "chat_own_line", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.26-beta.3
-         Text::InterfaceChatOwnLine, Text::InterfaceChatOwnLineHint, ""},
+         Text::InterfaceChatOwnLine, Text::InterfaceChatOwnLineHint, "", &C::chatOwnLine},
         {"interface", "chat_look", Page::Interface, Control::Choice, 0, 0, 0, {"classic", "modern"},  // .26-beta.5
-         {Text::ChatLookClassic, Text::ChatLookModern}, Text::InterfaceChatLook, Text::InterfaceChatLookHint, ""},
+         {Text::ChatLookClassic, Text::ChatLookModern}, Text::InterfaceChatLook, Text::InterfaceChatLookHint, "",
+         &C::chatLook},
         {"interface", "chat_mention", Page::Interface, Control::Choice, 0, 0, 2, {"0", "1", "2"},  // .26-beta.6
          {Text::ChatMentionOff, Text::ChatMentionMark, Text::ChatMentionChime}, Text::InterfaceChatMention,
-         Text::InterfaceChatMentionHint, ""},
+         Text::InterfaceChatMentionHint, "", &C::chatMention},
         {"interface", "chat_times", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceChatTimes, Text::InterfaceChatTimesHint, ""},
+         Text::InterfaceChatTimes, Text::InterfaceChatTimesHint, "", &C::chatTimes},
         {"interface", "chat_person_tabs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceChatPersonTabs, Text::InterfaceChatPersonTabsHint, ""},
+         Text::InterfaceChatPersonTabs, Text::InterfaceChatPersonTabsHint, "", &C::chatPersonTabs},
         {"interface", "chat_events_one_row", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // .26-beta.8
-         Text::InterfaceChatEventsOneRow, Text::InterfaceChatEventsOneRowHint, ""},
+         Text::InterfaceChatEventsOneRow, Text::InterfaceChatEventsOneRowHint, "", &C::chatEventsOneRow},
         {"interface", "chat_log", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.3
-         Text::InterfaceChatLog, Text::InterfaceChatLogHint, ""},
+         Text::InterfaceChatLog, Text::InterfaceChatLogHint, "", &C::chatLog},
         {"interface", "skill_jokes", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.8
-         Text::InterfaceSkillJokes, Text::InterfaceSkillJokesHint, ""},
+         Text::InterfaceSkillJokes, Text::InterfaceSkillJokesHint, "", &C::skillJokes},
         {"interface", "swear_filter", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.9
-         Text::InterfaceSwearFilter, Text::InterfaceSwearFilterHint, ""},
+         Text::InterfaceSwearFilter, Text::InterfaceSwearFilterHint, "", &C::swearFilter},
         {"interface", "chat_party", Page::Interface, Control::Choice, 0, 0, 0, kChatColours, kChatColourNames,
-         Text::InterfaceChatColourParty, Text::InterfaceChatColourHint, ""},  // 3.0.13-beta.3
+         Text::InterfaceChatColourParty, Text::InterfaceChatColourHint, "", &C::chatParty},  // 3.0.13-beta.3
         {"interface", "chat_guild", Page::Interface, Control::Choice, 0, 0, 0, kChatColours, kChatColourNames,
-         Text::InterfaceChatColourGuild, Text::InterfaceChatColourHint, ""},  // 3.0.13-beta.3
+         Text::InterfaceChatColourGuild, Text::InterfaceChatColourHint, "", &C::chatGuild},  // 3.0.13-beta.3
         {"interface", "chat_own", Page::Interface, Control::Choice, 0, 0, 0, kChatColours, kChatColourNames,
-         Text::InterfaceChatColourOwn, Text::InterfaceChatColourHint, ""},  // 3.0.13-beta.3
+         Text::InterfaceChatColourOwn, Text::InterfaceChatColourHint, "", &C::chatOwn},  // 3.0.13-beta.3
         {"interface", "chat_others", Page::Interface, Control::Choice, 0, 0, 0, kChatColours, kChatColourNames,
-         Text::InterfaceChatColourOthers, Text::InterfaceChatColourHint, ""},  // 3.0.13-beta.3
+         Text::InterfaceChatColourOthers, Text::InterfaceChatColourHint, "", &C::chatOthers},  // 3.0.13-beta.3
         // 3.0.11-beta.240: the chat's fade when idle
         {"interface", "chat_fade", Page::Interface, Control::Choice, 0, 0, 0, {"12", "30", "0"},
          {Text::InterfaceChatFade12, Text::InterfaceChatFade30, Text::InterfaceChatFadeNever}, Text::InterfaceChatFade,
-         Text::InterfaceChatFadeHint, ""},
+         Text::InterfaceChatFadeHint, "", &C::chatFade},
         // 3.0.11-beta.237: a kill's experience over the monster
         {"interface", "exp_gain", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceExpGain,
-         Text::InterfaceExpGainHint, ""},
+         Text::InterfaceExpGainHint, "", &C::expGain, kNotInClassic},
         {"interface", "minimap_mobs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapMobs, Text::InterfaceMinimapMobsHint, ""},
+         Text::InterfaceMinimapMobs, Text::InterfaceMinimapMobsHint, "", &C::minimapMobs},
         // 3.0.11-beta.72: the maps' pictures four times bigger when the game has them
         {"interface", "minimap_hd", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMinimapHd, Text::InterfaceMinimapHdHint, ""},
+         Text::InterfaceMinimapHd, Text::InterfaceMinimapHdHint, "", &C::minimapHd},
         // 3.0.11-beta.74: the panels' icons from the AI texture pack
         {"interface", "pack_icons", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePackIcons, Text::InterfacePackIconsHint, ""},
+         Text::InterfacePackIcons, Text::InterfacePackIconsHint, "", &C::packIcons},
         // 3.0.11-beta.77: the parts kept where they are
         // 3.0.11-beta.78: each character's own hotkeys bar
         {"interface", "hotbar_per_character", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHotbarOwn, Text::InterfaceHotbarOwnHint, ""},
+         Text::InterfaceHotbarOwn, Text::InterfaceHotbarOwnHint, "", &C::hotbarPerCharacter},
         // 3.0.11-beta.125: the ammo left over the hotbar
         {"interface", "hotbar_ammo", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHotbarAmmo, Text::InterfaceHotbarAmmoHint, ""},
+         Text::InterfaceHotbarAmmo, Text::InterfaceHotbarAmmoHint, "", &C::hotbarAmmo},
         // 3.0.16-beta.8: the gems, stones and spheres the bar's skills spend
         {"interface", "hotbar_supplies", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHotbarSupplies, Text::InterfaceHotbarSuppliesHint, ""},
+         Text::InterfaceHotbarSupplies, Text::InterfaceHotbarSuppliesHint, "", &C::hotbarSupplies},
         // 3.0.27-beta.15 (RO Classic+ idea 12): up to 4 bars, 40 cells, each its shape; the gear sets' chips
         {"interface", "hotbar_next", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHotbarNext, Text::InterfaceHotbarNextHint, ""},
+         Text::InterfaceHotbarNext, Text::InterfaceHotbarNextHint, "", &C::hotbarNext, kNotInClassic},
         {"interface", "hotbar_next_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
          {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarNextShape,
-         Text::InterfaceHotbarShapeHint, ""},
+         Text::InterfaceHotbarShapeHint, "", &C::hotbarNextShape},
         {"interface", "hotbar_third", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHotbarThird, Text::InterfaceHotbarThirdHint, ""},
+         Text::InterfaceHotbarThird, Text::InterfaceHotbarThirdHint, "", &C::hotbarThird, kNotInClassic},
         {"interface", "hotbar_third_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
          {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarThirdShape,
-         Text::InterfaceHotbarShapeHint, ""},
+         Text::InterfaceHotbarShapeHint, "", &C::hotbarThirdShape},
         {"interface", "hotbar_own", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHotbarCells, Text::InterfaceHotbarCellsHint, ""},
+         Text::InterfaceHotbarCells, Text::InterfaceHotbarCellsHint, "", &C::hotbarOwn, kNotInClassic},
         {"interface", "hotbar_own_shape", Page::Interface, Control::Choice, 0, 0, 0, {"row", "column", "block"},
          {Text::HotbarShapeRow, Text::HotbarShapeColumn, Text::HotbarShapeBlock}, Text::InterfaceHotbarCellsShape,
-         Text::InterfaceHotbarShapeHint, ""},
+         Text::InterfaceHotbarShapeHint, "", &C::hotbarOwnShape},
         {"interface", "hotbar_sets", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHotbarSets, Text::InterfaceHotbarSetsHint, ""},
+         Text::InterfaceHotbarSets, Text::InterfaceHotbarSetsHint, "", &C::hotbarSets, kNotInClassic},
         {"interface", "edge_walk", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceEdgeWalk, Text::InterfaceEdgeWalkHint, ""},  // 3.0.27-beta.16 (RO Classic+ idea 22)
+         Text::InterfaceEdgeWalk, Text::InterfaceEdgeWalkHint, "",
+         &C::edgeWalk, kNotInClassic},  // 3.0.27-beta.16 (RO Classic+ idea 22)
         // 3.0.16-beta.13: what a skill lacks, the combo's window, broken gear, the pet's hunger
         {"interface", "skill_needs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSkillNeeds, Text::InterfaceSkillNeedsHint, ""},
+         Text::InterfaceSkillNeeds, Text::InterfaceSkillNeedsHint, "", &C::skillNeeds},
         {"interface", "combo_window", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceComboWindow, Text::InterfaceComboWindowHint, ""},
+         Text::InterfaceComboWindow, Text::InterfaceComboWindowHint, "", &C::comboWindow},
         {"interface", "broken_gear", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceBrokenGear, Text::InterfaceBrokenGearHint, ""},
+         Text::InterfaceBrokenGear, Text::InterfaceBrokenGearHint, "", &C::brokenGear},
         {"interface", "pet_hunger", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePetHunger, Text::InterfacePetHungerHint, ""},
+         Text::InterfacePetHunger, Text::InterfacePetHungerHint, "", &C::petHunger},
         {"interface", "ground_timers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceGroundTimers, Text::InterfaceGroundTimersHint, ""},  // 3.0.16-beta.21
+         Text::InterfaceGroundTimers, Text::InterfaceGroundTimersHint, "",
+         &C::groundTimers, kNotInClassic},  // 3.0.16-beta.21
         // 3.0.11-beta.129: the chime at 10 arrows left and at none
         {"interface", "ammo_sound", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceAmmoSound, Text::InterfaceAmmoSoundHint, ""},
+         Text::InterfaceAmmoSound, Text::InterfaceAmmoSoundHint, "", &C::ammoSound, kNotInClassic},
         {"interface", "item_words", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.28-beta.31
-         Text::InterfaceItemWords, Text::InterfaceItemWordsHint, ""},
+         Text::InterfaceItemWords, Text::InterfaceItemWordsHint, "", &C::itemWords},
         {"interface", "element_colours", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // .144
-         Text::InterfaceElementColours, Text::InterfaceElementColoursHint, ""},
+         Text::InterfaceElementColours, Text::InterfaceElementColoursHint, "", &C::elementColours},
         {"interface", "pad_hints", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.11-beta.86
-         Text::InterfacePadHints, Text::InterfacePadHintsHint, ""},
+         Text::InterfacePadHints, Text::InterfacePadHintsHint, "", &C::padHints, kNotInClassic},
         {"interface", "target_ring", Page::Interface, Control::Choice, 0, 0, 0, {"off", "pad", "always"},  // .87
          {Text::InterfaceTargetRingOff, Text::InterfaceTargetRingPad, Text::InterfaceTargetRingAlways},
-         Text::InterfaceTargetRing, Text::InterfaceTargetRingHint, ""},
+         Text::InterfaceTargetRing, Text::InterfaceTargetRingHint, "", &C::targetRing, kNotInClassic},
         {"interface", "mob_hp", Page::Interface, Control::Choice, 0, 0, 0, {"off", "target", "wounded", "all"},  // .95
          {Text::InterfaceMobHpOff, Text::InterfaceMobHpTarget, Text::InterfaceMobHpWounded, Text::InterfaceMobHpAll},
-         Text::InterfaceMobHp, Text::InterfaceMobHpHint, ""},
+         Text::InterfaceMobHp, Text::InterfaceMobHpHint, "", &C::mobHp, kNotInClassic},
         {"interface", "mob_hp_percent", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.11-beta.293
-         Text::InterfaceMobHpPercent, Text::InterfaceMobHpPercentHint, ""},
+         Text::InterfaceMobHpPercent, Text::InterfaceMobHpPercentHint, "", &C::mobHpPercent},
         {"interface", "screen_shake", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.8
-         Text::InterfaceScreenShake, Text::InterfaceScreenShakeHint, ""},
+         Text::InterfaceScreenShake, Text::InterfaceScreenShakeHint, "", &C::screenShake},
         {"interface", "follow", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.11
-         Text::InterfaceFollow, Text::InterfaceFollowHint, ""},
+         Text::InterfaceFollow, Text::InterfaceFollowHint, "", &C::follow, kNotInClassic},
         {"interface", "esc_cutin", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.10
-         Text::InterfaceEscCutin, Text::InterfaceEscCutinHint, ""},
+         Text::InterfaceEscCutin, Text::InterfaceEscCutinHint, "", &C::escCutin, kNotInClassic},
         {"interface", "quick_teleport", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.7
-         Text::InterfaceQuickTeleport, Text::InterfaceQuickTeleportHint, ""},
+         Text::InterfaceQuickTeleport, Text::InterfaceQuickTeleportHint, "", &C::quickTeleport, kNotInClassic},
         {"interface", "who_hits", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.13
-         Text::InterfaceWhoHits, Text::InterfaceWhoHitsHint, ""},
+         Text::InterfaceWhoHits, Text::InterfaceWhoHitsHint, "", &C::whoHits, kNotInClassic},
         {"interface", "far_bars", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.20-beta.84
-         Text::InterfaceFarBars, Text::InterfaceFarBarsHint, ""},
+         Text::InterfaceFarBars, Text::InterfaceFarBarsHint, "", &C::farBars, kNotInClassic},
         {"interface", "boss_bars", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.13-beta.3
-         Text::InterfaceBossBars, Text::InterfaceBossBarsHint, ""},
+         Text::InterfaceBossBars, Text::InterfaceBossBarsHint, "", &C::bossBars, kNotInClassic},
         {"interface", "pad_tiles", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.11-beta.90
-         Text::InterfacePadTiles, Text::InterfacePadTilesHint, ""},
+         Text::InterfacePadTiles, Text::InterfacePadTilesHint, "", &C::padTiles, kNotInClassic},
         {"interface", "pad_walk", Page::Interface, Control::Choice, 0, 0, 0, {"mouse", "arrow"},  // 3.0.11-beta.88
          {Text::InterfacePadWalkMouse, Text::InterfacePadWalkArrow}, Text::InterfacePadWalk, Text::InterfacePadWalkHint,
-         ""},
+         "", &C::padWalk},
         // 3.0.11-beta.103: the look of the stick's arrow - the doc's variants
         // 3.0.18-beta.125 (the concept «Ігровий інтерфейс»: «Клавіші»): our windows' Ctrl
         // letters
         {"interface", "key_hunt", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyHunt, Text::InterfaceKeyHint, ""},
+         Text::InterfaceKeyHunt, Text::InterfaceKeyHint, "", {&C::ownKeys, int(closedwin::Own::Hunt)}},
         {"interface", "key_mvp", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyMvp, Text::InterfaceKeyHint, ""},
+         Text::InterfaceKeyMvp, Text::InterfaceKeyHint, "", {&C::ownKeys, int(closedwin::Own::Mvp)}},
         {"interface", "key_tracker", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyTracker, Text::InterfaceKeyHint, ""},
+         Text::InterfaceKeyTracker, Text::InterfaceKeyHint, "", {&C::ownKeys, int(closedwin::Own::Tracker)}},
         {"interface", "key_party", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyParty, Text::InterfaceKeyHint, ""},
+         Text::InterfaceKeyParty, Text::InterfaceKeyHint, "", {&C::ownKeys, int(closedwin::Own::Party)}},
         {"interface", "key_recap", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyRecap, Text::InterfaceKeyHint, ""},
+         Text::InterfaceKeyRecap, Text::InterfaceKeyHint, "", {&C::ownKeys, int(closedwin::Own::Recap)}},
         {"interface", "key_collection", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyCollection, Text::InterfaceKeyHint, ""},  // 3.0.25-beta.22
+         Text::InterfaceKeyCollection, Text::InterfaceKeyHint, "",
+         {&C::ownKeys, int(closedwin::Own::Collection)}},  // 3.0.25-beta.22
         {"interface", "key_quests", Page::Interface, Control::Choice, 0, 0, 0, kKeyTokens, kKeyChoices,
-         Text::InterfaceKeyQuests, Text::InterfaceKeyHint, ""},  // 3.0.27-beta.92
+         Text::InterfaceKeyQuests, Text::InterfaceKeyHint, "",
+         {&C::ownKeys, int(closedwin::Own::Quests)}},  // 3.0.27-beta.92
         {"interface", "arrows_walk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.18-beta.207
-         Text::InterfaceArrowsWalk, Text::InterfaceArrowsWalkHint, ""},
+         Text::InterfaceArrowsWalk, Text::InterfaceArrowsWalkHint, "", &C::arrowsWalk, kNotInClassic},
         {"interface", "walk_mode", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.18-beta.208
-         Text::InterfaceWalkMode, Text::InterfaceWalkModeHint, ""},
+         Text::InterfaceWalkMode, Text::InterfaceWalkModeHint, "", &C::walkMode, kNotInClassic},
         {"interface", "space_action", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.18-beta.209
-         Text::InterfaceSpaceAction, Text::InterfaceSpaceActionHint, ""},
+         Text::InterfaceSpaceAction, Text::InterfaceSpaceActionHint, "", &C::spaceAction, kNotInClassic},
         // 3.0.24-beta.55 (item 12): [keys] - the walk mode's keys (core/key_binds: the tokens, their scan codes)
-        KEY_BIND("walk_toggle", Text::KeysToggle), KEY_BIND("attack", Text::KeysAttack),
-        KEY_BIND("pick_up", Text::KeysPickup), KEY_BIND("talk", Text::KeysTalk), KEY_BIND("sit", Text::KeysSit),
-        KEY_BIND("target", Text::KeysTarget), KEY_BIND("camera_left", Text::KeysCameraLeft),
-        KEY_BIND("camera_right", Text::KeysCameraRight),
-        KEY_BIND("friend", Text::KeysFriend),  // 3.0.27-beta.11 (RO Classic+ idea 10)
+        KEY_BIND("walk_toggle", Text::KeysToggle, Toggle), KEY_BIND("attack", Text::KeysAttack, Attack),
+        KEY_BIND("pick_up", Text::KeysPickup, Pickup), KEY_BIND("talk", Text::KeysTalk, Talk),
+        KEY_BIND("sit", Text::KeysSit, Sit), KEY_BIND("target", Text::KeysTarget, Target),
+        KEY_BIND("camera_left", Text::KeysCameraLeft, CameraLeft),
+        KEY_BIND("camera_right", Text::KeysCameraRight, CameraRight),
+        KEY_BIND("friend", Text::KeysFriend, Friend),  // 3.0.27-beta.11 (RO Classic+ idea 10)
         {"interface", "control_hints", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.21-beta.13
-         Text::InterfaceKeyHints, Text::InterfaceKeyHintsHint, ""},
+         Text::InterfaceKeyHints, Text::InterfaceKeyHintsHint, "", &C::keyHints, kNotInClassic},
         {"interface", "walk_arrow", Page::Interface, Control::Choice, 0, 0, 0,
          {"chevrons", "slim", "concept", "ring", "dots", "cell", "off"},
          {Text::WalkArrowChevrons, Text::WalkArrowSlim, Text::WalkArrowConcept, Text::WalkArrowRing,
           Text::WalkArrowDots, Text::WalkArrowCell, Text::WalkArrowOff},
-         Text::InterfaceWalkArrow, Text::InterfaceWalkArrowHint, ""},
+         Text::InterfaceWalkArrow, Text::InterfaceWalkArrowHint, "", &C::walkArrow},
         // 3.0.11-beta.198: the cursor's look - the game's, the interface's dark or light
         {"interface", "cursor", Page::Interface, Control::Choice, 0, 0, 0, {"game", "dark", "light"},
-         {Text::CursorGame, Text::CursorDark, Text::CursorLight}, Text::InterfaceCursor, Text::InterfaceCursorHint, ""},
+         {Text::CursorGame, Text::CursorDark, Text::CursorLight}, Text::InterfaceCursor, Text::InterfaceCursorHint, "",
+         &C::cursorLook, kNotInClassic},
         {"interface", "cursor_now", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCursorNow, Text::InterfaceCursorNowHint, ""},  // 3.0.28-beta.23
+         Text::InterfaceCursorNow, Text::InterfaceCursorNowHint, "", &C::cursorNow},  // 3.0.28-beta.23
         {"interface", "walk_mark", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},  // 3.0.11-beta.105
-         Text::InterfaceWalkMark, Text::InterfaceWalkMarkHint, ""},
+         Text::InterfaceWalkMark, Text::InterfaceWalkMarkHint, "", &C::walkMark, kNotInClassic},
         // 3.0.11-beta.33: the way followed on the ground - footprints, a strip or none
         {"interface", "minimap_way", Page::Interface, Control::Choice, 0, 0, 0, {"steps", "line", "off"},
          {Text::InterfaceMinimapWaySteps, Text::InterfaceMinimapWayLine, Text::InterfaceMinimapWayOff},
-         Text::InterfaceMinimapWay, Text::InterfaceMinimapWayHint, ""},
+         Text::InterfaceMinimapWay, Text::InterfaceMinimapWayHint, "", &C::minimapWay},
         // 3.0.11-beta.35: the buffs - the game's own icons, the driver's column, its row
         {"interface", "buffs", Page::Interface, Control::Choice, 0, 0, 0, {"off", "column", "row"},
          {Text::InterfaceBuffsOff, Text::InterfaceBuffsColumn, Text::InterfaceBuffsRow}, Text::InterfaceBuffs,
-         Text::InterfaceBuffsHint, ""},
+         Text::InterfaceBuffsHint, "", &C::buffs, kWithInterface},
         // 3.0.11-beta.63: what the column does not hold - under «ще N» or in a second column
         {"interface", "buffs_overflow", Page::Interface, Control::Choice, 0, 0, 0, {"more", "column"},
          {Text::InterfaceBuffsOverflowMore, Text::InterfaceBuffsOverflowColumn}, Text::InterfaceBuffsOverflow,
-         Text::InterfaceBuffsOverflowHint, ""},
+         Text::InterfaceBuffsOverflowHint, "", &C::buffsOverflow},
         // 3.0.11-beta.42: the windows
         {"interface", "items", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceItems,
-         Text::InterfaceItemsHint, ""},
+         Text::InterfaceItemsHint, "", &C::itemsWindow, kWithInterface},
         // 3.0.11-beta.186: the line on a thing picked up, in place of the game's box
         {"interface", "item_toast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceItemToast,
-         Text::InterfaceItemToastHint, ""},
+         Text::InterfaceItemToastHint, "", &C::itemToast, kNotInClassic},
         {"interface", "status", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceStatus,
-         Text::InterfaceStatusHint, ""},
+         Text::InterfaceStatusHint, "", &C::statusWindow, kWithInterface},
         {"interface", "skills", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSkills,
-         Text::InterfaceSkillsHint, ""},  // 3.0.11-beta.96
+         Text::InterfaceSkillsHint, "", &C::skillsWindow, kWithInterface},  // 3.0.11-beta.96
         {"interface", "equip", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceEquip,
-         Text::InterfaceEquipHint, ""},  // 3.0.11-beta.97
+         Text::InterfaceEquipHint, "", &C::equipWindow, kWithInterface},  // 3.0.11-beta.97
         {"interface", "npc_talk", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceNpc,
-         Text::InterfaceNpcHint, ""},  // 3.0.11-beta.98
+         Text::InterfaceNpcHint, "", &C::npcWindow, kWithInterface},  // 3.0.11-beta.98
         {"interface", "npc_remember", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNpcRemember, Text::InterfaceNpcRememberHint, ""},  // 3.0.11-beta.255
+         Text::InterfaceNpcRemember, Text::InterfaceNpcRememberHint, "", &C::npcRemember},  // 3.0.11-beta.255
         {"interface", "portraits", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePortraits, Text::InterfacePortraitsHint, ""},  // 3.0.11-beta.273
+         Text::InterfacePortraits, Text::InterfacePortraitsHint, "", &C::portraits},  // 3.0.11-beta.273
         {"interface", "char_carousel", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCarousel, Text::InterfaceCarouselHint, ""},  // 3.0.11-beta.275
+         Text::InterfaceCarousel, Text::InterfaceCarouselHint, "", &C::charCarousel},  // 3.0.11-beta.275
         {"interface", "delay_ring", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceDelayRing, Text::InterfaceDelayRingHint, ""},  // 3.0.11-beta.276
+         Text::InterfaceDelayRing, Text::InterfaceDelayRingHint, "", &C::delayRing, kNotInClassic},  // 3.0.11-beta.276
         {"interface", "death_recap", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceDeathRecap, Text::InterfaceDeathRecapHint, ""},  // 3.0.11-beta.277
+         Text::InterfaceDeathRecap, Text::InterfaceDeathRecapHint, "",
+         &C::deathRecap, kNotInClassic},  // 3.0.11-beta.277
         {"interface", "hunt_panel", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHunt, Text::InterfaceHuntHint, ""},  // 3.0.11-beta.278
+         Text::InterfaceHunt, Text::InterfaceHuntHint, "", &C::huntPanel, kNotInClassic},  // 3.0.11-beta.278
         {"interface", "mob_card", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMobCard, Text::InterfaceMobCardHint, ""},  // 3.0.11-beta.279
+         Text::InterfaceMobCard, Text::InterfaceMobCardHint, "", &C::mobCard, kNotInClassic},  // 3.0.11-beta.279
         {"interface", "mvp_timers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMvp, Text::InterfaceMvpHint, ""},  // 3.0.11-beta.280
+         Text::InterfaceMvp, Text::InterfaceMvpHint, "", &C::mvpTimers, kNotInClassic},  // 3.0.11-beta.280
         {"interface", "potion_warn", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePotionWarn, Text::InterfacePotionWarnHint, ""},  // 3.0.11-beta.281
+         Text::InterfacePotionWarn, Text::InterfacePotionWarnHint, "",
+         &C::potionWarn, kNotInClassic},  // 3.0.11-beta.281
         {"interface", "party_alarm", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePartyAlarm, Text::InterfacePartyAlarmHint, ""},  // 3.0.11-beta.282
+         Text::InterfacePartyAlarm, Text::InterfacePartyAlarmHint, "",
+         &C::partyAlarm, kNotInClassic},  // 3.0.11-beta.282
         {"interface", "drop_names", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceDropNames, Text::InterfaceDropNamesHint, ""},  // 3.0.11-beta.283
+         Text::InterfaceDropNames, Text::InterfaceDropNamesHint, "", &C::dropNames, kNotInClassic},  // 3.0.11-beta.283
         {"interface", "drop_highlight", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceDropHighlight, Text::InterfaceDropHighlightHint, ""},  // 3.0.11-beta.283
+         Text::InterfaceDropHighlight, Text::InterfaceDropHighlightHint, "",
+         &C::dropHighlight, kNotInClassic},  // 3.0.11-beta.283
         {"interface", "layout_per_char", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceLayoutPerChar, Text::InterfaceLayoutPerCharHint, ""},  // 3.0.11-beta.288
+         Text::InterfaceLayoutPerChar, Text::InterfaceLayoutPerCharHint, "", &C::layoutPerChar},  // 3.0.11-beta.288
         // 3.0.27-beta.14 (RO Classic+ idea 11): the layout's grid, the parts not shown framed, its file; the
         // controller's own layout and size
         {"interface", "layout_grid", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceLayoutGrid, Text::InterfaceLayoutGridHint, ""},
+         Text::InterfaceLayoutGrid, Text::InterfaceLayoutGridHint, "", &C::layoutGrid, kNotInClassic},
         {"interface", "layout_grid_step", Page::Interface, Control::Slider, 8, 64, 8, {}, {},
-         Text::InterfaceLayoutGridStep, Text::InterfaceLayoutGridStepHint, " px"},
+         Text::InterfaceLayoutGridStep, Text::InterfaceLayoutGridStepHint, " px", &C::layoutGridStep},
         {"interface", "layout_placeholders", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceLayoutPlaceholders, Text::InterfaceLayoutPlaceholdersHint, ""},
+         Text::InterfaceLayoutPlaceholders, Text::InterfaceLayoutPlaceholdersHint, "",
+         &C::layoutPlaceholders, kNotInClassic},
         {"interface", "layout_file", Page::Interface, Control::Line, 0, 0, 0, {}, {}, Text::InterfaceLayoutFile,
-         Text::InterfaceLayoutFileHint, ""},
+         Text::InterfaceLayoutFileHint, "", &C::layoutFile},
         {"interface", "pad_layout", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePadLayout, Text::InterfacePadLayoutHint, ""},
+         Text::InterfacePadLayout, Text::InterfacePadLayoutHint, "", &C::padLayout, kNotInClassic},
         {"interface", "pad_bigger", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePadBigger, Text::InterfacePadBiggerHint, ""},
+         Text::InterfacePadBigger, Text::InterfacePadBiggerHint, "", &C::padBigger, kNotInClassic},
         {"interface", "homun_ai", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHomunAi, Text::InterfaceHomunAiHint, ""},  // 3.0.11-beta.290
+         Text::InterfaceHomunAi, Text::InterfaceHomunAiHint, "", &C::homunAi},  // 3.0.11-beta.290
         {"interface", "homun_aggressive", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceHomunAggressive, Text::InterfaceHomunAggressiveHint, ""},
+         Text::InterfaceHomunAggressive, Text::InterfaceHomunAggressiveHint, "", &C::homunAggressive},
         {"interface", "homun_defend", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHomunDefend, Text::InterfaceHomunDefendHint, ""},
+         Text::InterfaceHomunDefend, Text::InterfaceHomunDefendHint, "", &C::homunDefend},
         {"interface", "homun_skills", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHomunSkills, Text::InterfaceHomunSkillsHint, ""},
+         Text::InterfaceHomunSkills, Text::InterfaceHomunSkillsHint, "", &C::homunSkills},
         {"interface", "shop", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceShop,
-         Text::InterfaceShopHint, ""},  // 3.0.11-beta.100
+         Text::InterfaceShopHint, "", &C::shopWindow, kWithInterface},  // 3.0.11-beta.100
         {"interface", "storage", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceStorage,
-         Text::InterfaceStorageHint, ""},  // 3.0.11-beta.115
+         Text::InterfaceStorageHint, "", &C::storageWindow, kWithInterface},  // 3.0.11-beta.115
         {"interface", "trade", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTrade,
-         Text::InterfaceTradeHint, ""},  // 3.0.11-beta.116
+         Text::InterfaceTradeHint, "", &C::tradeWindow, kWithInterface},  // 3.0.11-beta.116
         {"interface", "menu", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMenu,
-         Text::InterfaceMenuHint, ""},  // 3.0.11-beta.140
+         Text::InterfaceMenuHint, "", &C::menuWindow, kWithInterface},  // 3.0.11-beta.140
         {"interface", "cards", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCards,
-         Text::InterfaceCardsHint, ""},  // 3.0.11-beta.149
+         Text::InterfaceCardsHint, "", &C::cardWindows, kWithInterface},  // 3.0.11-beta.149
         {"interface", "asks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceAsks,
-         Text::InterfaceAsksHint, ""},  // 3.0.11-beta.150
+         Text::InterfaceAsksHint, "", &C::askWindows, kWithInterface},  // 3.0.11-beta.150
         {"interface", "messages", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMessages,
-         Text::InterfaceMessagesHint, ""},  // 3.0.11-beta.151
+         Text::InterfaceMessagesHint, "", &C::messageBoxes, kWithInterface},  // 3.0.11-beta.151
         {"interface", "login", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceLogin,
-         Text::InterfaceLoginHint, ""},  // 3.0.11-beta.151
+         Text::InterfaceLoginHint, "", &C::loginWindow, kWithInterface},  // 3.0.11-beta.151
         {"interface", "login_status", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceLoginStatus, Text::InterfaceLoginStatusHint, ""},  // 3.0.11-beta.173
+         Text::InterfaceLoginStatus, Text::InterfaceLoginStatusHint, "", &C::loginStatus},  // 3.0.11-beta.173
         {"interface", "login_news", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceLoginNews,
-         Text::InterfaceLoginNewsHint, ""},  // 3.0.11-beta.174
+         Text::InterfaceLoginNewsHint, "", &C::loginNews},  // 3.0.11-beta.174
         {"interface", "login_view", Page::Interface, Control::Choice, 0, 0, 1, {"classic", "shelf", "continue"},
          {Text::LoginViewClassic, Text::LoginViewShelf, Text::LoginViewContinue}, Text::InterfaceLoginView,
-         Text::InterfaceLoginViewHint, ""},  // 3.0.11-beta.177
+         Text::InterfaceLoginViewHint, "", &C::loginView},  // 3.0.11-beta.177
         {"interface", "char_select", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCharSelect, Text::InterfaceCharSelectHint, ""},  // 3.0.11-beta.152
+         Text::InterfaceCharSelect, Text::InterfaceCharSelectHint, "",
+         &C::charSelectWindow, kWithInterface},  // 3.0.11-beta.152
         {"interface", "char_make", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCharMake, Text::InterfaceCharMakeHint, ""},  // 3.0.11-beta.153
+         Text::InterfaceCharMake, Text::InterfaceCharMakeHint, "",
+         &C::charMakeWindow, kWithInterface},  // 3.0.11-beta.153
         {"interface", "cart", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCart,
-         Text::InterfaceCartHint, ""},  // 3.0.11-beta.154
+         Text::InterfaceCartHint, "", &C::cartWindow, kWithInterface},  // 3.0.11-beta.154
         {"interface", "counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCounts,
-         Text::InterfaceCountsHint, ""},  // 3.0.11-beta.155
+         Text::InterfaceCountsHint, "", &C::countWindow, kWithInterface},  // 3.0.11-beta.155
         {"interface", "vending", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceVending,
-         Text::InterfaceVendingHint, ""},  // 3.0.11-beta.156
+         Text::InterfaceVendingHint, "", &C::vendWindow, kWithInterface},  // 3.0.11-beta.156
         {"interface", "picks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfacePicks,
-         Text::InterfacePicksHint, ""},  // 3.0.11-beta.157
+         Text::InterfacePicksHint, "", &C::pickWindows, kWithInterface},  // 3.0.11-beta.157
         {"interface", "party_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePartySetup, Text::InterfacePartySetupHint, ""},  // 3.0.11-beta.158
+         Text::InterfacePartySetup, Text::InterfacePartySetupHint, "",
+         &C::partySetupWindow, kWithInterface},  // 3.0.11-beta.158
         {"interface", "pet", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfacePet,
-         Text::InterfacePetHint, ""},  // 3.0.11-beta.159
+         Text::InterfacePetHint, "", &C::petWindow, kWithInterface},  // 3.0.11-beta.159
         {"interface", "homun", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceHomun,
-         Text::InterfaceHomunHint, ""},  // 3.0.11-beta.160
+         Text::InterfaceHomunHint, "", &C::homunWindow, kWithInterface},  // 3.0.11-beta.160
         {"interface", "merc", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMerc,
-         Text::InterfaceMercHint, ""},  // 3.0.11-beta.161
+         Text::InterfaceMercHint, "", &C::mercWindow, kWithInterface},  // 3.0.11-beta.161
         // 3.0.11-beta.162; 3.0.21-beta.7: «Налаштування» for every look - its switch a diagnostic, its key new
         {"interface", "settings_window", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceOptions, Text::InterfaceOptionsHint, ""},
+         Text::InterfaceOptions, Text::InterfaceOptionsHint, "", &C::optionsWindow, kNotInClassic},
         {"interface", "social", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSocial,
-         Text::InterfaceSocialHint, ""},  // 3.0.11-beta.163
+         Text::InterfaceSocialHint, "", &C::socialWindow, kWithInterface},  // 3.0.11-beta.163
         {"interface", "servers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceServers,
-         Text::InterfaceServersHint, ""},  // 3.0.11-beta.164
+         Text::InterfaceServersHint, "", &C::serverWindow, kWithInterface},  // 3.0.11-beta.164
         {"interface", "guild", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceGuild,
-         Text::InterfaceGuildHint, ""},  // 3.0.11-beta.165
+         Text::InterfaceGuildHint, "", &C::guildWindow, kWithInterface},  // 3.0.11-beta.165
         {"interface", "my_shop", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMyShop,
-         Text::InterfaceMyShopHint, ""},  // 3.0.11-beta.166
+         Text::InterfaceMyShopHint, "", &C::myShopWindow, kWithInterface},  // 3.0.11-beta.166
         {"interface", "vend_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceVendSetup, Text::InterfaceVendSetupHint, ""},  // 3.0.16-beta.33
+         Text::InterfaceVendSetup, Text::InterfaceVendSetupHint, "",
+         &C::vendSetupWindow, kNotInClassic},  // 3.0.16-beta.33
         {"interface", "sale_chime", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSaleChime, Text::InterfaceSaleChimeHint, ""},
+         Text::InterfaceSaleChime, Text::InterfaceSaleChimeHint, "", &C::saleChime},
         {"interface", "whisper_setup", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceWhisperSetup, Text::InterfaceWhisperSetupHint, ""},  // 3.0.11-beta.168
+         Text::InterfaceWhisperSetup, Text::InterfaceWhisperSetupHint, "",
+         &C::whisperSetupWindow, kWithInterface},  // 3.0.11-beta.168
         {"interface", "macros", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceMacros,
-         Text::InterfaceMacrosHint, ""},  // 3.0.11-beta.169
+         Text::InterfaceMacrosHint, "", &C::macroWindow, kWithInterface},  // 3.0.11-beta.169
         {"interface", "tips", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTips,
-         Text::InterfaceTipsHint, ""},  // 3.0.11-beta.204
+         Text::InterfaceTipsHint, "", &C::tipWindow, kWithInterface},  // 3.0.11-beta.204
         {"interface", "loading_bar", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceLoadingBar, Text::InterfaceLoadingBarHint, ""},  // 3.0.18-beta.180
+         Text::InterfaceLoadingBar, Text::InterfaceLoadingBarHint, "",
+         &C::loadingBar, kWithInterface},  // 3.0.18-beta.180
         {"interface", "emotes", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceEmotes,
-         Text::InterfaceEmotesHint, ""},  // 3.0.11-beta.205
+         Text::InterfaceEmotesHint, "", &C::emoteWindow, kWithInterface},  // 3.0.11-beta.205
         {"interface", "commands", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCommands,
-         Text::InterfaceCommandsHint, ""},  // 3.0.11-beta.206
+         Text::InterfaceCommandsHint, "", &C::commandWindow, kWithInterface},  // 3.0.11-beta.206
         {"interface", "chat_rooms", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceChatRooms, Text::InterfaceChatRoomsHint, ""},  // 3.0.11-beta.207
+         Text::InterfaceChatRooms, Text::InterfaceChatRoomsHint, "",
+         &C::chatRoomWindows, kWithInterface},  // 3.0.11-beta.207
         {"interface", "detail_console", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceDetailConsole, Text::InterfaceDetailConsoleHint, ""},  // 3.0.11-beta.209
+         Text::InterfaceDetailConsole, Text::InterfaceDetailConsoleHint, "",
+         &C::detailConsole, kWithInterface},  // 3.0.11-beta.209
         {"interface", "popups", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfacePopups,
-         Text::InterfacePopupsHint, ""},  // 3.0.11-beta.211
+         Text::InterfacePopupsHint, "", &C::popupMenus, kWithInterface},  // 3.0.11-beta.211
         {"interface", "whispers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceWhispers,
-         Text::InterfaceWhispersHint, ""},  // 3.0.11-beta.212
+         Text::InterfaceWhispersHint, "", &C::whisperWindows, kWithInterface},  // 3.0.11-beta.212
         {"interface", "skill_cells", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSkillCells, Text::InterfaceSkillCellsHint, ""},  // 3.0.11-beta.142
+         Text::InterfaceSkillCells, Text::InterfaceSkillCellsHint, "",
+         &C::skillCells, kNotInClassic},  // 3.0.11-beta.142
         {"interface", "mouse_cell", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMouseCell, Text::InterfaceMouseCellHint, ""},  // 3.0.16-beta.7
+         Text::InterfaceMouseCell, Text::InterfaceMouseCellHint, "", &C::mouseCell, kNotInClassic},  // 3.0.16-beta.7
         {"interface", "wall_cell", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceWallCell, Text::InterfaceWallCellHint, ""},  // 3.0.25-beta.3
+         Text::InterfaceWallCell, Text::InterfaceWallCellHint, "", &C::wallCell, kNotInClassic},  // 3.0.25-beta.3
         {"interface", "seamless_maps", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSeamlessMaps, Text::InterfaceSeamlessMapsHint, ""},  // 3.0.25-beta.21
+         Text::InterfaceSeamlessMaps, Text::InterfaceSeamlessMapsHint, "",
+         &C::seamlessMaps, kNotInClassic},  // 3.0.25-beta.21
         {"interface", "kill_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceKillCounts, Text::InterfaceKillCountsHint, ""},  // 3.0.25-beta.22
+         Text::InterfaceKillCounts, Text::InterfaceKillCountsHint, "",
+         &C::killCounts, kNotInClassic},  // 3.0.25-beta.22
         {"interface", "collection", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCollection, Text::InterfaceCollectionHint, ""},  // 3.0.25-beta.22
+         Text::InterfaceCollection, Text::InterfaceCollectionHint, "",
+         &C::collection, kNotInClassic},  // 3.0.25-beta.22
         {"interface", "quests", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceQuests, Text::InterfaceQuestsHint, ""},  // 3.0.27-beta.92
+         Text::InterfaceQuests, Text::InterfaceQuestsHint, "", &C::quests, kNotInClassic},  // 3.0.27-beta.92
         {"interface", "refine_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceRefineChance, Text::InterfaceRefineChanceHint, ""},  // 3.0.25-beta.23
+         Text::InterfaceRefineChance, Text::InterfaceRefineChanceHint, "",
+         &C::refineChance, kNotInClassic},  // 3.0.25-beta.23
         {"interface", "gear_bonuses", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceGearBonuses, Text::InterfaceGearBonusesHint, ""},  // 3.0.27-beta.13 (idea 18)
+         Text::InterfaceGearBonuses, Text::InterfaceGearBonusesHint, "",
+         &C::gearBonuses, kNotInClassic},  // 3.0.27-beta.13 (idea 18)
         {"interface", "taming_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTamingChance, Text::InterfaceTamingChanceHint, ""},  // 3.0.25-beta.23
+         Text::InterfaceTamingChance, Text::InterfaceTamingChanceHint, "",
+         &C::tamingChance, kNotInClassic},  // 3.0.25-beta.23
         {"interface", "pharmacy_chance", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePharmacyChance, Text::InterfacePharmacyChanceHint, ""},  // 3.0.25-beta.23
+         Text::InterfacePharmacyChance, Text::InterfacePharmacyChanceHint, "",
+         &C::pharmacyChance, kNotInClassic},  // 3.0.25-beta.23
         {"interface", "smart_cast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceSmartCast, Text::InterfaceSmartCastHint, ""},  // 3.0.25-beta.24
+         Text::InterfaceSmartCast, Text::InterfaceSmartCastHint, "", &C::smartCast, kNotInClassic},  // 3.0.25-beta.24
         {"interface", "target_skip_taken", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetSkipTaken, Text::InterfaceTargetSkipTakenHint, ""},  // 3.0.27-beta.10 (#291)
+         Text::InterfaceTargetSkipTaken, Text::InterfaceTargetSkipTakenHint, "",
+         &C::targetSkipTaken, kNotInClassic},  // 3.0.27-beta.10 (#291)
         {"interface", "target_skip_plants", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetSkipPlants, Text::InterfaceTargetSkipPlantsHint, ""},  // 3.0.27-beta.10 (#291)
+         Text::InterfaceTargetSkipPlants, Text::InterfaceTargetSkipPlantsHint, "",
+         &C::targetSkipPlants, kNotInClassic},  // 3.0.27-beta.10 (#291)
         {"interface", "target_bosses_first", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetBossesFirst, Text::InterfaceTargetBossesFirstHint, ""},  // 3.0.27-beta.10 (#291)
+         Text::InterfaceTargetBossesFirst, Text::InterfaceTargetBossesFirstHint, "",
+         &C::targetBossesFirst, kNotInClassic},  // 3.0.27-beta.10 (#291)
         {"interface", "heal_lowest", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHealLowest, Text::InterfaceHealLowestHint, ""},  // 3.0.27-beta.10 (#291)
+         Text::InterfaceHealLowest, Text::InterfaceHealLowestHint, "",
+         &C::healLowest, kNotInClassic},  // 3.0.27-beta.10 (#291)
         {"interface", "target_skip_passive", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetSkipPassive, Text::InterfaceTargetSkipPassiveHint, ""},  // 3.0.27-beta.11 (idea 10)
+         Text::InterfaceTargetSkipPassive, Text::InterfaceTargetSkipPassiveHint, "",
+         &C::targetSkipPassive, kNotInClassic},  // 3.0.27-beta.11 (idea 10)
         {"interface", "target_after_kill", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetAfterKill, Text::InterfaceTargetAfterKillHint, ""},  // 3.0.27-beta.11 (idea 10)
+         Text::InterfaceTargetAfterKill, Text::InterfaceTargetAfterKillHint, "",
+         &C::targetAfterKill, kNotInClassic},  // 3.0.27-beta.11 (idea 10)
         {"interface", "head_bar_self", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHeadBarSelf, Text::InterfaceHeadBarSelfHint, ""},  // 3.0.27-beta.12 (idea 8)
+         Text::InterfaceHeadBarSelf, Text::InterfaceHeadBarSelfHint, "",
+         &C::headBarSelf, kNotInClassic},  // 3.0.27-beta.12 (idea 8)
         {"interface", "head_bars_party", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHeadBarsParty, Text::InterfaceHeadBarsPartyHint, ""},  // 3.0.27-beta.12 (idea 8)
+         Text::InterfaceHeadBarsParty, Text::InterfaceHeadBarsPartyHint, "",
+         &C::headBarsParty, kNotInClassic},  // 3.0.27-beta.12 (idea 8)
         {"interface", "head_bar_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHeadBarNumbers, Text::InterfaceHeadBarNumbersHint, ""},  // 3.0.27-beta.12 (idea 8)
+         Text::InterfaceHeadBarNumbers, Text::InterfaceHeadBarNumbersHint, "",
+         &C::headBarNumbers, kNotInClassic},  // 3.0.27-beta.12 (idea 8)
         {"interface", "head_bar_ticks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHeadBarTicks, Text::InterfaceHeadBarTicksHint, ""},  // 3.0.27-beta.12 (idea 8)
+         Text::InterfaceHeadBarTicks, Text::InterfaceHeadBarTicksHint, "",
+         &C::headBarTicks, kNotInClassic},  // 3.0.27-beta.12 (idea 8)
         {"interface", "head_bar_hide_full", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceHeadBarHideFull, Text::InterfaceHeadBarHideFullHint, ""},  // 3.0.27-beta.12 (idea 8)
+         Text::InterfaceHeadBarHideFull, Text::InterfaceHeadBarHideFullHint, "",
+         &C::headBarHideFull, kNotInClassic},  // 3.0.27-beta.12 (idea 8)
         {"interface", "target_of_target", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceTargetOfTarget, Text::InterfaceTargetOfTargetHint, ""},  // 3.0.27-beta.12 (idea 17)
+         Text::InterfaceTargetOfTarget, Text::InterfaceTargetOfTargetHint, "",
+         &C::targetOfTarget, kNotInClassic},  // 3.0.27-beta.12 (idea 17)
         {"interface", "boss_frame", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceBossFrame, Text::InterfaceBossFrameHint, ""},  // 3.0.27-beta.12 (idea 17)
+         Text::InterfaceBossFrame, Text::InterfaceBossFrameHint, "",
+         &C::bossFrame, kNotInClassic},  // 3.0.27-beta.12 (idea 17)
         {"interface", "short_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceShortNumbers, Text::InterfaceShortNumbersHint, ""},  // 3.0.27-beta.12 (idea 15)
+         Text::InterfaceShortNumbers, Text::InterfaceShortNumbersHint, "",
+         &C::shortNumbers, kNotInClassic},  // 3.0.27-beta.12 (idea 15)
         {"interface", "party_frames", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePartyFrames, Text::InterfacePartyFramesHint, ""},  // 3.0.27-beta.13 (idea 16)
+         Text::InterfacePartyFrames, Text::InterfacePartyFramesHint, "",
+         &C::partyFrames, kNotInClassic},  // 3.0.27-beta.13 (idea 16)
         {"interface", "miss_hidden", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMissHidden, Text::InterfaceMissHiddenHint, ""},  // 3.0.27-beta.12 (idea 15)
+         Text::InterfaceMissHidden, Text::InterfaceMissHiddenHint, "",
+         &C::missHidden, kNotInClassic},  // 3.0.27-beta.12 (idea 15)
         {"interface", "number_opacity", Page::Interface, Control::Slider, 30, 100, 10, {}, {},
-         Text::InterfaceNumberOpacity, Text::InterfaceNumberOpacityHint, " %"},  // 3.0.27-beta.12 (idea 15)
+         Text::InterfaceNumberOpacity, Text::InterfaceNumberOpacityHint, " %",
+         &C::numberOpacity, kClamp},  // 3.0.27-beta.12 (idea 15)
         {"interface", "number_motion", Page::Interface, Control::Choice, 0, 0, 0, {"game", "up", "side", "scatter"},
          {Text::InterfaceNumberMotionGame, Text::InterfaceNumberMotionUp, Text::InterfaceNumberMotionSide,
           Text::InterfaceNumberMotionScatter},
-         Text::InterfaceNumberMotion, Text::InterfaceNumberMotionHint, ""},  // 3.0.27-beta.12 (idea 15)
+         Text::InterfaceNumberMotion, Text::InterfaceNumberMotionHint, "",
+         &C::numberMotion, kNotInClassic},  // 3.0.27-beta.12 (idea 15)
         {"interface", "party_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, ""},  // 3.0.27-beta.10 (#292)
+         Text::InterfacePartyMarks, Text::InterfacePartyMarksHint, "",
+         &C::partyMarks, kNotInClassic},  // 3.0.27-beta.10 (#292)
         {"interface", "names_monsters", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNamesMonsters, Text::InterfaceNamesMonstersHint, ""},  // 3.0.27-beta.11 (idea 9)
+         Text::InterfaceNamesMonsters, Text::InterfaceNamesMonstersHint, "",
+         &C::namesMonsters, kNotInClassic},  // 3.0.27-beta.11 (idea 9)
         {"interface", "names_npcs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNamesNpcs, Text::InterfaceNamesNpcsHint, ""},
+         Text::InterfaceNamesNpcs, Text::InterfaceNamesNpcsHint, "", &C::namesNpcs, kNotInClassic},
         {"interface", "names_players", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNamesPlayers, Text::InterfaceNamesPlayersHint, ""},
+         Text::InterfaceNamesPlayers, Text::InterfaceNamesPlayersHint, "", &C::namesPlayers, kNotInClassic},
         {"interface", "names_pets", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNamesPets, Text::InterfaceNamesPetsHint, ""},
+         Text::InterfaceNamesPets, Text::InterfaceNamesPetsHint, "", &C::namesPets, kNotInClassic},
         {"interface", "corner_clock", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceCornerClock, Text::InterfaceCornerClockHint, ""},  // 3.0.27-beta.11 (idea 14)
+         Text::InterfaceCornerClock, Text::InterfaceCornerClockHint, "",
+         &C::cornerClock, kNotInClassic},  // 3.0.27-beta.11 (idea 14)
         {"interface", "server_position", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceServerPosition, Text::InterfaceServerPositionHint, ""},  // 3.0.27-beta.11 (idea 20)
+         Text::InterfaceServerPosition, Text::InterfaceServerPositionHint, "",
+         &C::serverPosition, kNotInClassic},  // 3.0.27-beta.11 (idea 20)
         {"interface", "party_buffs", Page::Interface, Control::Choice, 0, 0, 0, {"all", "mine", "off"},  // .25-beta.24
          {Text::InterfacePartyBuffsAll, Text::InterfacePartyBuffsMine, Text::InterfacePartyBuffsOff},
-         Text::InterfacePartyBuffs, Text::InterfacePartyBuffsHint, ""},
+         Text::InterfacePartyBuffs, Text::InterfacePartyBuffsHint, "", &C::partyBuffs},
         {"interface", "signs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceSigns,
-         Text::InterfaceSignsHint, ""},  // 3.0.16-beta.7
+         Text::InterfaceSignsHint, "", &C::worldSigns, kNotInClassic},  // 3.0.16-beta.7
         {"interface", "ground_counts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceGroundCounts, Text::InterfaceGroundCountsHint, ""},  // 3.0.11-beta.143
+         Text::InterfaceGroundCounts, Text::InterfaceGroundCountsHint, "",
+         &C::groundCounts, kNotInClassic},  // 3.0.11-beta.143
         // 3.0.11-beta.54: the new interface's size
-        {"interface", "size", Page::Interface, Control::Choice, 0, 0, 0, {"auto", "70", "85", "100", "115", "130"},
+        {"interface", "size", Page::Interface, Control::Choice, 50, 150, 0, {"auto", "70", "85", "100", "115", "130"},
          {Text::InterfaceSizeAuto, Text::InterfaceSize70, Text::InterfaceSize85, Text::InterfaceSize100,
           Text::InterfaceSize115, Text::InterfaceSize130},
-         Text::InterfaceSize, Text::InterfaceSizeHint, ""},
+         Text::InterfaceSize, Text::InterfaceSizeHint, "", &C::uiSize, kClamp},
         // 3.0.11-beta.67: the reading windows' text
-        {"interface", "text_size", Page::Interface, Control::Choice, 0, 0, 0, {"80", "90", "100", "115", "130", "150"},
+        {"interface", "text_size", Page::Interface, Control::Choice, 80, 150, 0,
+         {"80", "90", "100", "115", "130", "150"},
          {Text::InterfaceText80, Text::InterfaceText90, Text::InterfaceSize100, Text::InterfaceSize115,
           Text::InterfaceSize130, Text::InterfaceText150},
-         Text::InterfaceTextSize, Text::InterfaceTextSizeHint, ""},
+         Text::InterfaceTextSize, Text::InterfaceTextSizeHint, "", &C::textSize, kClamp},
         // 3.0.15-beta.9: «Речі», the storage and the cart smaller
-        {"interface", "item_windows", Page::Interface, Control::Choice, 0, 0, 0, {"70", "85", "100"},
+        {"interface", "item_windows", Page::Interface, Control::Choice, 60, 100, 0, {"70", "85", "100"},
          {Text::InterfaceSize70, Text::InterfaceSize85, Text::InterfaceSize100}, Text::InterfaceItemWindows,
-         Text::InterfaceItemWindowsHint, ""},
+         Text::InterfaceItemWindowsHint, "", &C::itemWindows, kClamp},
         // 3.0.11-beta.50: the screen's edges red at low HP
         {"interface", "low_hp_edge", Page::Interface, Control::Slider, 0, 100, 10, {}, {}, Text::InterfaceLowHpEdge,
-         Text::InterfaceLowHpEdgeHint, " %"},
+         Text::InterfaceLowHpEdgeHint, " %", &C::lowHpEdge, kClamp | kNotInClassic},
         // 3.0.11-beta.49: the world dimmed under the windows
         // 3.0.11-beta.48: the cast's label over the hero
         {"interface", "cast", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceCast,
-         Text::InterfaceCastHint, ""},
+         Text::InterfaceCastHint, "", &C::castLabel, kWithInterface},
         // 3.0.27-beta.9 (#293, RO Classic+'s cast bars for all): the monsters' and the bosses' casts over them
         {"interface", "monster_casts", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceMonsterCasts, Text::InterfaceMonsterCastsHint, ""},
+         Text::InterfaceMonsterCasts, Text::InterfaceMonsterCastsHint, "", &C::monsterCasts, kNotInClassic},
         // 3.0.11-beta.47: the new interface's grounds
         {"interface", "panel_opacity", Page::Interface, Control::Slider, 50, 100, 5, {}, {},
-         Text::InterfacePanelOpacity, Text::InterfacePanelOpacityHint, " %"},
+         Text::InterfacePanelOpacity, Text::InterfacePanelOpacityHint, " %", &C::hudOpacity, kClamp},
         {"interface", "window_opacity", Page::Interface, Control::Slider, 80, 100, 5, {}, {},
-         Text::InterfaceWindowOpacity, Text::InterfaceWindowOpacityHint, " %"},
+         Text::InterfaceWindowOpacity, Text::InterfaceWindowOpacityHint, " %", &C::windowOpacity, kClamp},
         // 3.0.11-beta.46: the new interface's motion
         {"interface", "animations", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceAnimations,
-         Text::InterfaceAnimationsHint, ""},
+         Text::InterfaceAnimationsHint, "", &C::animations},
         // 3.0.18-beta.7: the RmlUi spike's card (win/uaui)
         // 3.0.18-beta.13: uaUI's theme; 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-
         // design.md): dark or light for the whole interface, a tone per group, the accent
         {"interface", "theme", Page::Interface, Control::Choice, 0, 0, 0, {"dark", "light"},
-         {Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceTheme, Text::InterfaceThemeHint, ""},
+         {Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceTheme, Text::InterfaceThemeHint, "",
+         &C::uiTheme},
         {"interface", "accent", Page::Interface, Control::Choice, 0, 0, 0,
          {"auto", "gold", "blue", "green", "red", "own"},
          {Text::InterfaceAccentAuto, Text::InterfaceAccentGold, Text::InterfaceAccentBlue, Text::InterfaceAccentGreen,
           Text::InterfaceAccentRed, Text::InterfaceAccentOwn},
-         Text::InterfaceAccent, Text::InterfaceAccentHint, ""},
+         Text::InterfaceAccent, Text::InterfaceAccentHint, "", &C::uiAccent},
         // 3.0.27-beta.14 (RO Classic+ idea 13): the own colours by their roles; the role Alt+O's palette paints (its
         // colour_<role> keys written by that palette, no row each); the theme's file last saved or taken
         {"interface", "own_colours", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceOwnColours, Text::InterfaceOwnColoursHint, ""},
+         Text::InterfaceOwnColours, Text::InterfaceOwnColoursHint, "", &C::ownColours, kNotInClassic},
         {"interface", "colour_role", Page::Interface, Control::Choice, 0, 0, 0,
          {"ground", "cells", "insets", "highlight", "edges", "text", "muted", "hp", "sp", "danger", "good", "info"},
          {Text::ColourRoleGround, Text::ColourRoleCells, Text::ColourRoleInsets, Text::ColourRoleHighlight,
           Text::ColourRoleEdges, Text::ColourRoleText, Text::ColourRoleMuted, Text::ColourRoleHp, Text::ColourRoleSp,
           Text::ColourRoleDanger, Text::ColourRoleGood, Text::ColourRoleInfo},
-         Text::InterfaceColourRole, Text::InterfaceColourRoleHint, ""},
+         Text::InterfaceColourRole, Text::InterfaceColourRoleHint, "", &C::colourRole},
         {"interface", "theme_file", Page::Interface, Control::Line, 0, 0, 0, {}, {}, Text::InterfaceThemeFile,
-         Text::InterfaceThemeFileHint, ""},
+         Text::InterfaceThemeFileHint, "", &C::themeFile},
         {"interface", "theme_hud", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceGroupHud,
-         Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceThemeGroupHint, "", {&C::uiGroups, int(uitheme::Group::Hud)}},
         {"interface", "theme_chat", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceGroupChat,
-         Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceThemeGroupHint, "", {&C::uiGroups, int(uitheme::Group::Chat)}},
         {"interface", "theme_items", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceGroupItems,
-         Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceThemeGroupHint, "", {&C::uiGroups, int(uitheme::Group::Items)}},
         {"interface", "theme_trade", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceGroupTrade,
-         Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceThemeGroupHint, "", {&C::uiGroups, int(uitheme::Group::Trade)}},
         {"interface", "theme_windows", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight},
-         Text::InterfaceGroupWindows, Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceGroupWindows, Text::InterfaceThemeGroupHint, "", {&C::uiGroups, int(uitheme::Group::Windows)}},
         {"interface", "theme_settings", Page::Interface, Control::Choice, 0, 0, 0, {"same", "dark", "light"},
          {Text::InterfaceThemeSame, Text::InterfaceThemeDark, Text::InterfaceThemeLight},
-         Text::InterfaceGroupSettings, Text::InterfaceThemeGroupHint, ""},
+         Text::InterfaceGroupSettings, Text::InterfaceThemeGroupHint, "",
+         {&C::uiGroups, int(uitheme::Group::Settings)}},
         // 3.0.18-beta.58
         {"interface", "uaui_motion", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceUauiMotion, Text::InterfaceUauiMotionHint, ""},
+         Text::InterfaceUauiMotion, Text::InterfaceUauiMotionHint, "", &C::uauiMotion},
         // 3.0.18-beta.61
         {"interface", "uaui_effects", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {},
-         Text::InterfaceUauiEffects, Text::InterfaceUauiEffectsHint, ""},
+         Text::InterfaceUauiEffects, Text::InterfaceUauiEffectsHint, "", &C::uauiEffects},
         // 3.0.18-beta.11: uaUI's components' window
         {"interface", "uaui_showcase", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceUauiShowcase, Text::InterfaceUauiShowcaseHint, ""},
+         Text::InterfaceUauiShowcase, Text::InterfaceUauiShowcaseHint, "", &C::uauiShowcase},
         // 3.0.11-beta.41: the chat
         {"interface", "chat", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceChat,
-         Text::InterfaceChatHint, ""},
+         Text::InterfaceChatHint, "", &C::chat, kWithInterface},
         // 3.0.11-beta.40: the hotkeys' bar
         {"interface", "hotbar", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceHotbar,
-         Text::InterfaceHotbarHint, ""},
+         Text::InterfaceHotbarHint, "", &C::hotbar, kWithInterface},
         // 3.0.11-beta.70: the tracker - the pinned quests, way and items
         {"interface", "tracker", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTracker,
-         Text::InterfaceTrackerHint, ""},
+         Text::InterfaceTrackerHint, "", &C::tracker, kWithInterface},
         // 3.0.11-beta.39: the party's panel
         {"interface", "party", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceParty,
-         Text::InterfacePartyHint, ""},
+         Text::InterfacePartyHint, "", &C::partyPanel, kWithInterface},
         // 3.0.11-beta.38: the target's card
         {"interface", "target", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceTarget,
-         Text::InterfaceTargetHint, ""},
+         Text::InterfaceTargetHint, "", &C::targetCard, kWithInterface},
         // 3.0.11-beta.36: the character block - the game's own window, with bars, with rings
         {"interface", "character", Page::Interface, Control::Choice, 0, 0, 0, {"off", "bars", "rings"},
          {Text::InterfaceCharacterOff, Text::InterfaceCharacterBars, Text::InterfaceCharacterRings},
-         Text::InterfaceCharacter, Text::InterfaceCharacterHint, ""},
+         Text::InterfaceCharacter, Text::InterfaceCharacterHint, "", &C::character, kWithInterface},
         // 3.0.21-beta.12: the 3D view's two icons in the character block's second row
         {"interface", "view3d_buttons", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceView3dButtons, Text::InterfaceView3dButtonsHint, ""},
+         Text::InterfaceView3dButtons, Text::InterfaceView3dButtonsHint, "", &C::view3dButtons, kNotInClassic},
         // 3.0.27-beta.86: a new level's buttons beside the block in place of the game's «UP» pictures
         {"interface", "level_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceLevelMarks, Text::InterfaceLevelMarksHint, ""},
+         Text::InterfaceLevelMarks, Text::InterfaceLevelMarksHint, "", &C::levelMarks, kNotInClassic},
         // 3.0.27-beta.89: «Что дальше», the newcomer's card
         {"interface", "next_step", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::InterfaceNextStep, Text::InterfaceNextStepHint, ""},
+         Text::InterfaceNextStep, Text::InterfaceNextStepHint, "", &C::nextStep, kNotInClassic},
         // 3.0.11-beta.7: «Довідник» - Ctrl+F in the game
         {"interface", "reference", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceReference,
-         Text::InterfaceReferenceHint, ""},
+         Text::InterfaceReferenceHint, "", &C::referenceWindow, kNotInClassic},
         // 3.0.24-beta.2: Alt+O's «Просто / Повністю»
         {"interface", "settings_full", Page::Interface, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::SimpleFull,
-         Text::SimpleFullHint, ""},
+         Text::SimpleFullHint, "", &C::settingsFull},
         // 3.0.3-beta.8: the game windows' panel in the game's picture - a section of its own («Панель вікон»)
         {"panel", "show", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsPanel,
-         Text::WindowsPanelHint, ""},
+         Text::WindowsPanelHint, "", &C::panelShow, kNotInClassic},
         {"panel", "layout", Page::Game, Control::Choice, 0, 0, 0, {"row", "column", "icons"},  // 3.0.3-beta.11: icons
          {Text::WindowsPanelRow, Text::WindowsPanelColumn, Text::WindowsPanelIcons}, Text::WindowsPanelLayout,
-         Text::WindowsPanelLayoutHint, ""},
+         Text::WindowsPanelLayoutHint, "", &C::panelLayout},
         {"panel", "size", Page::Game, Control::Slider, 50, 150, 5, {}, {}, Text::WindowsPanelSize,  // 3.0.21-beta.15
-         Text::WindowsPanelSizeHint, " %"},
+         Text::WindowsPanelSizeHint, " %", &C::panelSize, kClamp},
         {"panel", "opacity", Page::Game, Control::Slider, 40, 100, 10, {}, {}, Text::PanelOpacity,
-         Text::PanelOpacityHint, " %"},
+         Text::PanelOpacityHint, " %", &C::panelOpacity, kClamp},
         // 3.0.4-beta.5: the camera - building maps as free as outdoors (a section of its own, «Камера»)
         {"camera", "indoor", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraIndoor,
-         Text::CameraIndoorHint, ""},
+         Text::CameraIndoorHint, "", &C::cameraIndoor, kNotInClassic},
         // 3.0.4-beta.17: the camera no further out than the character is drawn (R-35N5QN)
         {"camera", "zoom_limit", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraZoomLimit,
-         Text::CameraZoomLimitHint, ""},
+         Text::CameraZoomLimitHint, "", &C::cameraZoomLimit, kNotInClassic},
         // 3.0.11-beta.184 (R-ANMTEJ): the camera's zoom and tilt kept between the games
         {"camera", "remember", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraRemember,
-         Text::CameraRememberHint, ""},
+         Text::CameraRememberHint, "", &C::cameraRemember},
         // 3.0.13-beta.5 (the owner's pick 15 of «50 идей»): how near the horizon Shift tilts the camera
         {"camera", "tilt", Page::Game, Control::Choice, 0, 0, 0, {"game", "lower", "ground"},
          {Text::CameraTiltGame, Text::CameraTiltLower, Text::CameraTiltGround}, Text::CameraTilt,
-         Text::CameraTiltHint, ""},
+         Text::CameraTiltHint, "", &C::cameraTilt},
         {"camera", "smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraSmooth,
-         Text::CameraSmoothHint, ""},  // 3.0.27-beta.11 (RO Classic+ idea 19)
+         Text::CameraSmoothHint, "", &C::cameraSmooth, kNotInClassic},  // 3.0.27-beta.11 (RO Classic+ idea 19)
         {"camera", "even", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraEven, Text::CameraEvenHint,
-         ""},  // 3.0.28-beta.5
+         "", &C::cameraEven},  // 3.0.28-beta.5
         // 3.0.19-beta.10: the 3D view (Ctrl+Shift+V) - a section of its own, «3D-режим»
         {"view3d", "fov_first", Page::Game, Control::Slider, 50, 100, 5, {}, {}, Text::View3dFovFirst,
-         Text::View3dFovFirstHint, "°"},
+         Text::View3dFovFirstHint, "°", &C::view3dFovFirst, kClamp},
         {"view3d", "fov_behind", Page::Game, Control::Slider, 40, 90, 5, {}, {}, Text::View3dFovBehind,
-         Text::View3dFovBehindHint, "°"},
+         Text::View3dFovBehindHint, "°", &C::view3dFovBehind, kClamp},
         {"view3d", "mouse", Page::Game, Control::Slider, 25, 300, 25, {}, {}, Text::View3dMouse, Text::View3dMouseHint,
-         " %"},
+         " %", &C::view3dMouse, kClamp},
         // 3.0.19-beta.24: how far the 3D view sees (the game culls its world there; the haze whole)
         {"view3d", "distance", Page::Game, Control::Slider, 800, 1500, 100, {}, {}, Text::View3dDistance,
-         Text::View3dDistanceHint, ""},
+         Text::View3dDistanceHint, "", &C::view3dDistance, kClamp},
         // 3.0.19-beta.32 (the concept's decision 4): a dungeon's vault from its relief mirrored up
         {"view3d", "vault", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dVault,
          Text::View3dVaultHint, "", &E::caveVault},
@@ -749,14 +901,14 @@ const std::vector<IniSetting>& iniSettings() {
         // distance (core realhz::raiseOf's k; 0 or 1: none) - the strip baked anew, its key holds it
         {"view3d", "far_landmarks", Page::Game, Control::Choice, 0, 4, 1, {"0", "2", "3", "4"},
          {Text::FarLandmarksOff, Text::FarLandmarks2, Text::FarLandmarks3, Text::FarLandmarks4},
-         Text::View3dFarLandmarks, Text::View3dFarLandmarksHint, "", nullptr, &E::farLandmarks},
+         Text::View3dFarLandmarks, Text::View3dFarLandmarksHint, "", &E::farLandmarks},
         // 3.0.24-beta.62 (the owner: «всем»): the neighbouring maps in 3D past the map's edge (core/near_ring)
         {"view3d", "near_maps", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dNearMaps,
          Text::View3dNearMapsHint, "", &E::nearMaps},
         {"view3d", "near_maps_normal", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsNormal,
          Text::View3dNearMapsNormalHint, "", &E::nearMapsNormal},  // 3.0.27-beta.16 (RO Classic+ idea 21)
         {"view3d", "near_maps_light", Page::Game, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::View3dNearMapsLight,
-         Text::View3dNearMapsLightHint, ""},  // 3.0.27-beta.95 (F175)
+         Text::View3dNearMapsLightHint, "", &C::nearMapsLight},  // 3.0.27-beta.95 (F175)
         {"view3d", "edge_land", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dEdgeLand,
          Text::View3dEdgeLandHint, "", &E::edgeLand},  // 3.0.27-beta.96 (F223)
         // 3.0.27-beta.69: the next map's world read while the player walks to its portal (core/next_map)
@@ -799,7 +951,7 @@ const std::vector<IniSetting>& iniSettings() {
         {"view3d", "hide_part", Page::Debug, Control::Choice, 0, 6, 1, {"0", "1", "2", "3", "4", "5", "6"},
          {Text::HidePartNone, Text::HidePartRing, Text::HidePartOutskirts, Text::HidePartTheirWater,
           Text::HidePartOurWater, Text::HidePartFrame, Text::HidePartFarModels},
-         Text::View3dHidePart, Text::View3dHidePartHint, "", nullptr, &E::hidePart},
+         Text::View3dHidePart, Text::View3dHidePartHint, "", &E::hidePart},
         // 3.0.19-beta.33 (the owner: «я так траву в 3д и не увидел»): the grass as blades in the world
         {"view3d", "grass", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dGrass,
          Text::View3dGrassHint, "", &E::grass3d},
@@ -824,164 +976,166 @@ const std::vector<IniSetting>& iniSettings() {
          Text::View3dCrownVolumeHint, "", &E::crownVolume},
         // 3.0.19-beta.36 (the concept's threat's arc): a red arc on the side one out of sight hits from
         {"view3d", "threat", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dThreat,
-         Text::View3dThreatHint, ""},
+         Text::View3dThreatHint, "", &C::view3dThreat},
         // 3.0.24-beta.116 (the 3D combat concept: «уголки или кольцо… выбор в настройках»): the crosshair's look
         {"view3d", "crosshair", Page::Game, Control::Choice, 0, 0, 0, {"corners", "ring"},
          {Text::View3dCrosshairCorners, Text::View3dCrosshairRing}, Text::View3dCrosshair, Text::View3dCrosshairHint,
-         ""},
+         "", &C::view3dCrosshair},
         // 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): monsters in one cell drawn apart, on
         {"view3d", "fan", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFan, Text::View3dFanHint,
-         ""},
+         "", &C::view3dFan},
         // 3.0.19-beta.36 (the owner: «автонаводка на мобов раздражает»): the crosshair's pull, off
         {"view3d", "aim_pull", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dAimPull,
-         Text::View3dAimPullHint, ""},
+         Text::View3dAimPullHint, "", &C::view3dAimPull},
         // 3.0.19-beta.39 (the owner's «делаем все по порядку»): standing, the character turned where the camera looks
         {"view3d", "face", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFace, Text::View3dFaceHint,
-         ""},
+         "", &C::view3dFace},
         // 3.0.19-beta.54 (the owner: «может персонажа по центру поставить в 3д?»): behind, the camera over the shoulder
         {"view3d", "shoulder", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dShoulder,
-         Text::View3dShoulderHint, ""},
+         Text::View3dShoulderHint, "", &C::view3dShoulder},
         // 3.0.20-beta.4 (stage 2b of «Модели нашим рендером»): the game's still models by the renderer
         {"view3d", "own_models", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dOwnModels,
-         Text::View3dOwnModelsHint, ""},
+         Text::View3dOwnModelsHint, "", &C::view3dOwnModels},
         // 3.0.19-beta.42 (the owner's «делаем все по порядку»: the speed): the game's far ground cells less often
         {"view3d", "fast_ground", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFastGround,
-         Text::View3dFastGroundHint, ""},
+         Text::View3dFastGroundHint, "", &C::view3dFastGround},
         // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 1 - the cinema camera): the free camera's speed and smoothness
         {"view3d", "free_speed", Page::Game, Control::Slider, 10, 300, 10, {}, {}, Text::View3dFreeSpeed,
-         Text::View3dFreeSpeedHint, " %"},
+         Text::View3dFreeSpeedHint, " %", &C::view3dFreeSpeed, kClamp},
         {"view3d", "free_smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dFreeSmooth,
-         Text::View3dFreeSmoothHint, ""},
+         Text::View3dFreeSmoothHint, "", &C::view3dFreeSmooth},
         // 3.0.24-beta.127: the view behind and from the eyes following the mouse evenly
         {"view3d", "mouse_smooth", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::View3dMouseSmooth,
-         Text::View3dMouseSmoothHint, ""},
+         Text::View3dMouseSmoothHint, "", &C::view3dMouseSmooth},
         // 3.0.4-beta.6: the time left on the buff icons
         {"buffs", "timers", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::BuffTimers,
-         Text::BuffTimersHint, ""},
+         Text::BuffTimersHint, "", &C::buffTimers, kNotInClassic},
         {"buffs", "eaten", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::BuffEaten,  // 3.0.29-beta.1
-         Text::BuffEatenHint, ""},
+         Text::BuffEatenHint, "", &C::buffEaten},
         // 3.0.4-beta.3: notifications while the game is behind other windows - a section of its own («Сповіщення»)
-        {"notify", "on", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyOn, Text::NotifyOnHint, ""},
+        {"notify", "on", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyOn, Text::NotifyOnHint, "",
+         &N::on},
         {"notify", "whisper", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyWhisper,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::whisper},
         {"notify", "party", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyParty,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::party},
         {"notify", "trade", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyTrade,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::trade},
         {"notify", "guild", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyGuild,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::guild},
         {"notify", "friend", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyFriend,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::friendAsk},
         {"notify", "death", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyDeath,
-         Text::NotifyKindHint, ""},
+         Text::NotifyKindHint, "", &N::death},
         // 3.0.7-beta.6 (the user chose 1, 5, 6, 7, 8, 9, 10 «и чтобы это в конфигураторе настраивалось»)
         {"notify", "attack", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyAttack,
-         Text::NotifyAttackHint, ""},
+         Text::NotifyAttackHint, "", &N::attack},
         // 3.0.7-beta.7 (the user: «надо сделать чтобы когда хп и сп восстановились»)
         {"notify", "recovered", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyRecovered,
-         Text::NotifyRecoveredHint, ""},
+         Text::NotifyRecoveredHint, "", &N::recovered},
         {"notify", "recovered_percent", Page::Game, Control::Slider, kRecoveredLeast, kRecoveredMost, 5, {}, {},
-         Text::NotifyRecoveredPercent, Text::NotifyRecoveredPercentHint, " %"},
+         Text::NotifyRecoveredPercent, Text::NotifyRecoveredPercentHint, " %", &N::recoveredPercent, kClamp},
         {"notify", "buff_ending", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyBuffEnding,
-         Text::NotifyBuffEndingHint, ""},
+         Text::NotifyBuffEndingHint, "", &N::buffEnding},
         {"notify", "buff_seconds", Page::Game, Control::Slider, kBuffSecondsLeast, kBuffSecondsMost, 1, {}, {},
-         Text::NotifyBuffSeconds, Text::NotifyBuffSecondsHint, " s"},
+         Text::NotifyBuffSeconds, Text::NotifyBuffSecondsHint, " s", &N::buffSeconds, kClamp},
         {"notify", "party_death", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyPartyDeath,
-         Text::NotifyPartyDeathHint, ""},
+         Text::NotifyPartyDeathHint, "", &N::partyDeath},
         {"notify", "party_low_hp", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyPartyLowHp,
-         Text::NotifyPartyLowHpHint, ""},
+         Text::NotifyPartyLowHpHint, "", &N::partyLowHp},
         {"notify", "party_hp", Page::Game, Control::Slider, kPartyHpLeast, kPartyHpMost, 5, {}, {},
-         Text::NotifyPartyHp, Text::NotifyPartyHpHint, " %"},
+         Text::NotifyPartyHp, Text::NotifyPartyHpHint, " %", &N::partyHp, kClamp},
         {"notify", "party_chat", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyPartyChat,
-         Text::NotifyChatHint, ""},
+         Text::NotifyChatHint, "", &N::partyChat},
         {"notify", "guild_chat", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyGuildChat,
-         Text::NotifyChatHint, ""},
+         Text::NotifyChatHint, "", &N::guildChat},
         {"notify", "mention", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyMention,
-         Text::NotifyMentionHint, ""},
+         Text::NotifyMentionHint, "", &N::mention},
         {"notify", "disconnect", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyDisconnect,
-         Text::NotifyDisconnectHint, ""},
+         Text::NotifyDisconnectHint, "", &N::disconnect},
         {"notify", "sound", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifySound,
-         Text::NotifySoundHint, ""},
+         Text::NotifySoundHint, "", &N::sound},
         // 3.0.9-beta.4: the developer answered a report
         {"notify", "report_answer", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::NotifyAnswer,
-         Text::NotifyAnswerHint, ""},
+         Text::NotifyAnswerHint, "", &N::reportAnswer},
         {"renderer", "bridge", Page::Render, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RenderBridge,
-         Text::RenderBridgeHint, ""},
+         Text::RenderBridgeHint, "", &C::bridge, kNextStart},
         // 2.12: Direct3D 11 without the risky parts, also by itself after two failed starts (core/safe_mode)
         // 3.0.19-beta.9 (R-T8FGMM): a laptop's two cards - the frames through the one the screen hangs off
         {"renderer", "cross_present", Page::Render, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::RenderCrossPresent,
-         Text::RenderCrossPresentHint, ""},
+         Text::RenderCrossPresentHint, "", &C::crossPresent},
         // 3.0.27-beta.9 (#290, RO Classic+'s gpuprio.c): the 64-bit renderer first at the card, the game in front
         {"renderer", "gpu_priority", Page::Render, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RenderGpuPriority,
-         Text::RenderGpuPriorityHint, ""},
+         Text::RenderGpuPriorityHint, "", &C::gpuPriority},
         {"renderer", "safe_mode", Page::Render, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::RenderSafeMode,
-         Text::RenderSafeModeHint, ""},
+         Text::RenderSafeModeHint, "", &C::safeMode, kNextStart},
         {"renderer", "remix", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RenderRemix,
-         Text::RenderRemixHint, ""},
+         Text::RenderRemixHint, "", &C::remix, kNextStart},
         {"quality", "super_light", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualitySuperLight,
-         Text::QualitySuperLightHint, ""},  // 2.5.20: first - over the rest of the page
+         Text::QualitySuperLightHint, "", &C::superLight},  // 2.5.20: first - over the rest of the page
         {"display", "high_resolution", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityHighRes,
-         Text::QualityHighResHint, ""},
+         Text::QualityHighResHint, "", &C::highResolution},
         {"quality", "render_scale", Page::Quality, Control::Slider, 50, 200, 10, {}, {}, Text::QualityRenderScale,
-         Text::QualityRenderScaleHint, " %"},
+         Text::QualityRenderScaleHint, " %", &C::renderScale},
         {"quality", "finer", Page::Quality, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::QualityFiner,
-         Text::QualityFinerHint, ""},  // 3.0.28-beta.3
+         Text::QualityFinerHint, "", &C::finer},  // 3.0.28-beta.3
         {"quality", "world_scale", Page::Quality, Control::Slider, 50, 100, 5, {}, {}, Text::QualityWorldScale,
-         Text::QualityWorldScaleHint, " %"},  // 2.5.16
+         Text::QualityWorldScaleHint, " %", &C::worldScale},  // 2.5.16
         {"quality", "full_colour", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityFullColour,
-         Text::QualityFullColourHint, ""},  // 2.5.18
+         Text::QualityFullColourHint, "", &C::fullColour},  // 2.5.18
         {"quality", "batch_ground", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityBatchGround,
-         Text::QualityBatchGroundHint, ""},  // 3.0.19-beta.50
+         Text::QualityBatchGroundHint, "", &C::batchGround},  // 3.0.19-beta.50
         {"quality", "sharpen", Page::Quality, Control::Slider, 0, 100, 5, {}, {}, Text::QualitySharpen,
-         Text::QualitySharpenHint, ""},
+         Text::QualitySharpenHint, "", &C::sharpen},
         {"display", "ui_filter", Page::Quality, Control::Choice, 0, 0, 0, {"sharp", "smooth"},
-         {Text::UiSharp, Text::UiSmooth}, Text::QualityUiFilter, Text::QualityUiFilterHint, ""},
+         {Text::UiSharp, Text::UiSmooth}, Text::QualityUiFilter, Text::QualityUiFilterHint, "", &C::uiFilter},
         {"display", "hdr", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityHdr,
-         Text::QualityHdrHint, ""},
+         Text::QualityHdrHint, "", &C::hdr, kNextStart},
         // 3.0.26-beta.20 (R-WCCPRM): how much brighter than white the brightest places go in HDR
         {"display", "hdr_highlights", Page::Quality, Control::Slider, 0, 100, 10, {}, {}, Text::QualityHdrHighlights,
-         Text::QualityHdrHighlightsHint, " %"},
+         Text::QualityHdrHighlightsHint, " %", &C::hdrHighlights},
         {"display", "ui_native", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityUiNative,
-         Text::QualityUiNativeHint, ""},
+         Text::QualityUiNativeHint, "", &C::uiNative, kNextStart},
         {"display", "crisp_text", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::QualityCrispText,
-         Text::QualityCrispTextHint, ""},
+         Text::QualityCrispTextHint, "", &C::crispText},
         {"display", "crisp_numbers", Page::Quality, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.18-beta.178
-         Text::QualityCrispNumbers, Text::QualityCrispNumbersHint, ""},
+         Text::QualityCrispNumbers, Text::QualityCrispNumbersHint, "", &C::crispNumbers},
         {"display", "number_style", Page::Quality, Control::Choice, 0, 0, 0, {"game", "bold", "gold"},  // .25-beta.25
          {Text::QualityNumberStyleGame, Text::QualityNumberStyleBold, Text::QualityNumberStyleGold},
-         Text::QualityNumberStyle, Text::QualityNumberStyleHint, ""},
+         Text::QualityNumberStyle, Text::QualityNumberStyleHint, "", &C::numberStyle, kNotInClassic},
         {"display", "window_art", Page::Quality, Control::Choice, 0, 0, 0, {"xbr", "ai", "pixels"},
          {Text::WindowArtXbr, Text::WindowArtAi, Text::WindowArtPixels}, Text::QualityWindowArt,
-         Text::QualityWindowArtHint, ""},
+         Text::QualityWindowArtHint, "", &C::windowArt},
         {"display", "dpi_aware", Page::Quality, Control::Choice, 0, 0, 0, {"auto", "1", "0"},  // 3.0.22-beta.6
          {Text::DpiAwareAuto, Text::DpiAwareOn, Text::DpiAwareOff}, Text::QualityDpiAware, Text::QualityDpiAwareHint,
-         ""},
+         "", &C::dpiAware, kNextStart},
         {"quality", "dlss", Page::Smoothing, Control::Choice, 0, 0, 0,
          {"off", "dlaa", "quality", "balanced", "performance", "ultra", "custom"},
          {Text::SmoothOff, Text::DlssDlaa, Text::DlssQuality, Text::DlssBalanced, Text::DlssPerformance,
           Text::DlssUltra, Text::DlssCustom},
-         Text::SmoothDlss, Text::SmoothDlssHint, ""},
+         Text::SmoothDlss, Text::SmoothDlssHint, "", &C::dlss, kNextStart},
         // 2.4.2: DLSS at the player's own size and its network
         {"quality", "dlss_scale", Page::Smoothing, Control::Slider, 33, 100, 1, {}, {}, Text::DlssScale,
-         Text::DlssScaleHint, " %"},
+         Text::DlssScaleHint, " %", &C::dlssScale, kNextStart},
         {"quality", "dlss_width", Page::Smoothing, Control::Number, 0, 16384, 1, {}, {}, Text::DlssWidth,
-         Text::DlssSizeHint, ""},
+         Text::DlssSizeHint, "", &C::dlssWidth, kNextStart},
         {"quality", "dlss_height", Page::Smoothing, Control::Number, 0, 16384, 1, {}, {}, Text::DlssHeight,
-         Text::DlssSizeHint, ""},
+         Text::DlssSizeHint, "", &C::dlssHeight, kNextStart},
         {"quality", "dlss_model", Page::Smoothing, Control::Choice, 0, 0, 0, {"auto", "k", "j", "l", "m"},
          {Text::DlssModelAuto, Text::DlssModelK, Text::DlssModelJ, Text::DlssModelL, Text::DlssModelM},
-         Text::DlssModel, Text::DlssModelHint, ""},
+         Text::DlssModel, Text::DlssModelHint, "", &C::dlssModel, kNextStart},
         {"quality", "dlss_wait", Page::Smoothing, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::DlssWait,
-         Text::DlssWaitHint, ""},  // 3.0.27-beta.95 (F174)
+         Text::DlssWaitHint, "", &C::dlssWait, kNextStart},  // 3.0.27-beta.95 (F174)
         {"quality", "taa", Page::Smoothing, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::SmoothTaa,
-         Text::SmoothTaaHint, ""},
+         Text::SmoothTaaHint, "", &C::taa},
         {"quality", "msaa", Page::Smoothing, Control::Choice, 0, 0, 0, {"0", "2", "4", "8"},
-         {Text::SmoothOff, Text::Factor2, Text::Factor4, Text::Factor8}, Text::SmoothMsaa, Text::SmoothMsaaHint, ""},
+         {Text::SmoothOff, Text::Factor2, Text::Factor4, Text::Factor8}, Text::SmoothMsaa, Text::SmoothMsaaHint, "",
+         &C::msaa},
         {"quality", "alpha_to_coverage", Page::Smoothing, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::SmoothA2c,
-         Text::SmoothA2cHint, ""},
+         Text::SmoothA2cHint, "", &C::alphaToCoverage},
         {"quality", "anisotropy", Page::Smoothing, Control::Choice, 0, 0, 0, {"0", "2", "4", "8", "16"},
          {Text::SmoothOff, Text::Factor2, Text::Factor4, Text::Factor8, Text::Factor16}, Text::SmoothAniso,
-         Text::SmoothAnisoHint, ""},
+         Text::SmoothAnisoHint, "", &C::anisotropy},
         {"effects", "smooth_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSmoothLight,
          Text::FxSmoothLightHint, "", &E::smoothLight},
         {"effects", "torch", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxTorch, Text::FxTorchHint,
@@ -989,46 +1143,46 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "torch_flame", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxTorchFlame,
          Text::FxTorchFlameHint, "", &E::torchFlame},
         {"effects", "torch_brightness", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxTorchBrightness,
-         Text::FxTorchBrightnessHint, " %", nullptr, &E::torchBrightness},
+         Text::FxTorchBrightnessHint, " %", &E::torchBrightness},
         {"effects", "torch_glow", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxTorchGlow,
-         Text::FxTorchGlowHint, " %", nullptr, &E::torchGlow},
+         Text::FxTorchGlowHint, " %", &E::torchGlow},
         {"effects", "torch_light", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxTorchLight,
-         Text::FxTorchLightHint, " %", nullptr, &E::torchLight},
+         Text::FxTorchLightHint, " %", &E::torchLight},
         {"effects", "torch_flicker", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxTorchFlicker,
-         Text::FxTorchFlickerHint, " %", nullptr, &E::torchFlicker},
+         Text::FxTorchFlickerHint, " %", &E::torchFlicker},
         // 3.0.16-beta.16: the torches' and the lamps' shadows (core/point_shadows.hpp)
         {"effects", "torch_shadows", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxTorchShadows,
          Text::FxTorchShadowsHint, "", &E::torchShadows},
         {"effects", "torch_shadows_strength", Page::Effects, Control::Slider, 0, 100, 10, {}, {},
-         Text::FxTorchShadowsStrength, Text::FxTorchShadowsStrengthHint, " %", nullptr, &E::torchShadowsStrength},
+         Text::FxTorchShadowsStrength, Text::FxTorchShadowsStrengthHint, " %", &E::torchShadowsStrength},
         {"effects", "torch_leaf_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxTorchLeafLight, Text::FxTorchLeafLightHint, "", &E::torchLeafLight},  // 3.0.16-beta.30
         {"effects", "smoke", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSmoke, Text::FxSmokeHint,
          "", &E::smoke},
         {"effects", "smoke_density", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxSmokeDensity,
-         Text::FxSmokeDensityHint, " %", nullptr, &E::smokeDensity},
+         Text::FxSmokeDensityHint, " %", &E::smokeDensity},
         {"effects", "lamps", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxLamps, Text::FxLampsHint,
          "", &E::lamps},
         {"effects", "lamps_light", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxLampsLight,
-         Text::FxLampsLightHint, " %", nullptr, &E::lampsLight},
+         Text::FxLampsLightHint, " %", &E::lampsLight},
         {"effects", "ao", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAo, Text::FxAoHint, "",
          &E::ao},
         {"effects", "ao_strength", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxAoStrength,
-         Text::FxAoStrengthHint, " %", nullptr, &E::aoStrength},
+         Text::FxAoStrengthHint, " %", &E::aoStrength},
         {"effects", "ao_size", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxAoSize, Text::FxAoSizeHint,
-         " %", nullptr, &E::aoSize},
+         " %", &E::aoSize},
         {"effects", "glow", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGlow, Text::FxGlowHint,
          "", &E::glow},
         {"effects", "glow_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxGlowStrength,
-         Text::FxGlowStrengthHint, " %", nullptr, &E::glowStrength},
+         Text::FxGlowStrengthHint, " %", &E::glowStrength},
         {"effects", "glow_size", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxGlowSize,
-         Text::FxGlowSizeHint, " %", nullptr, &E::glowSize},
+         Text::FxGlowSizeHint, " %", &E::glowSize},
         {"effects", "glow_light", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxGlowLight,
-         Text::FxGlowLightHint, " %", nullptr, &E::glowLight},
+         Text::FxGlowLightHint, " %", &E::glowLight},
         {"effects", "fire_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFireLight,
          Text::FxFireLightHint, "", &E::fireLight},
         {"effects", "fire_light_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxFireLightStrength, Text::FxFireLightStrengthHint, " %", nullptr, &E::fireLightStrength},
+         Text::FxFireLightStrength, Text::FxFireLightStrengthHint, " %", &E::fireLightStrength},
         {"effects", "skill_colours", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSkillColours,
          Text::FxSkillColoursHint, "", &E::skillColours},
         {"effects", "light_orbs", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxLightOrbs,
@@ -1082,51 +1236,51 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "aura_portals", Page::Effects, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FxAuraPortals,
          Text::FxAuraPortalsHint, "", &E::auraPortals},  // 3.0.13-beta.15
         {"effects", "aura_brightness", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxAuraBrightness,
-         Text::FxAuraBrightnessHint, " %", nullptr, &E::auraBrightness},
+         Text::FxAuraBrightnessHint, " %", &E::auraBrightness},
         {"effects", "skills_soft", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSkillsSoft,
          Text::FxSkillsSoftHint, "", &E::skillsSoft},
         {"effects", "skill_brightness", Page::Effects, Control::Slider, 0, 100, 5, {}, {}, Text::FxSkillBrightness,
-         Text::FxSkillBrightnessHint, " %", nullptr, &E::skillBrightness},
+         Text::FxSkillBrightnessHint, " %", &E::skillBrightness},
         {"effects", "fireflies", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFireflies,
          Text::FxFirefliesHint, "", &E::fireflies},
         {"effects", "fireflies_brightness", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxFirefliesBrightness, Text::FxFirefliesBrightnessHint, " %", nullptr, &E::firefliesBrightness},
+         Text::FxFirefliesBrightness, Text::FxFirefliesBrightnessHint, " %", &E::firefliesBrightness},
         {"effects", "firefly_dots", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFireflyDots,
          Text::FxFireflyDotsHint, "", &E::fireflyDots},  // 3.0.7-beta.3: a part of fireflies
         {"effects", "map_glows", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMapGlows,
          Text::FxMapGlowsHint, "", &E::mapGlows},
         {"effects", "map_glows_brightness", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxMapGlowsBrightness, Text::FxMapGlowsBrightnessHint, " %", nullptr, &E::mapGlowsBrightness},
+         Text::FxMapGlowsBrightness, Text::FxMapGlowsBrightnessHint, " %", &E::mapGlowsBrightness},
         {"effects", "map_glow_orbs", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMapGlowOrbs,
          Text::FxMapGlowOrbsHint, "", &E::mapGlowOrbs},  // 3.0.7-beta.1: a part of map_glows
         {"effects", "rays", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRays, Text::FxRaysHint,
          "", &E::rays},
         {"effects", "rays_brightness", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxRaysBrightness,
-         Text::FxRaysBrightnessHint, " %", nullptr, &E::raysBrightness},
+         Text::FxRaysBrightnessHint, " %", &E::raysBrightness},
         {"effects", "lava", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxLava, Text::FxLavaHint,
          "", &E::lava},
         {"effects", "lava_brightness", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxLavaBrightness,
-         Text::FxLavaBrightnessHint, " %", nullptr, &E::lavaBrightness},
+         Text::FxLavaBrightnessHint, " %", &E::lavaBrightness},
         {"effects", "actor_shadows", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxActorShadows,
          Text::FxActorShadowsHint, "", &E::actorShadows},
         {"effects", "actor_shadows_strength", Page::Effects, Control::Slider, 0, 100, 5, {}, {},
-         Text::FxActorShadowsStrength, Text::FxActorShadowsStrengthHint, " %", nullptr, &E::actorShadowsStrength},
+         Text::FxActorShadowsStrength, Text::FxActorShadowsStrengthHint, " %", &E::actorShadowsStrength},
         {"effects", "actor_shadows_spot", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxActorShadowsSpot, Text::FxActorShadowsSpotHint, "", &E::actorShadowsSpot},  // 2.6.15
         {"effects", "heat", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxHeat, Text::FxHeatHint,
          "", &E::heat},
         {"effects", "heat_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxHeatStrength,
-         Text::FxHeatStrengthHint, " %", nullptr, &E::heatStrength},
+         Text::FxHeatStrengthHint, " %", &E::heatStrength},
         {"effects", "portals", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPortals,
          Text::FxPortalsHint, "", &E::portals},
         {"effects", "portals_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxPortalsStrength,
-         Text::FxPortalsStrengthHint, " %", nullptr, &E::portalsStrength},
+         Text::FxPortalsStrengthHint, " %", &E::portalsStrength},
         {"effects", "portal_new", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPortalNew,
          Text::FxPortalNewHint, "", &E::portalNew},  // 2.7.48: a part of portals
         {"effects", "weather", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxWeather,
          Text::FxWeatherHint, "", &E::weather},
         {"effects", "weather_amount", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxWeatherAmount,
-         Text::FxWeatherAmountHint, " %", nullptr, &E::weatherAmount},
+         Text::FxWeatherAmountHint, " %", &E::weatherAmount},
         {"effects", "anime", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnime, Text::FxAnimeHint,
          "", &E::anime},  // 3.0.29-beta.4
         {"effects", "anime_drawn", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeDrawn,
@@ -1140,45 +1294,45 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "anime_leaves", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxAnimeLeaves,
          Text::FxAnimeLeavesHint, "", &E::animeLeaves},
         {"effects", "anime_lines", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxAnimeLines,
-         Text::FxAnimeLinesHint, " %", nullptr, &E::animeLines},
+         Text::FxAnimeLinesHint, " %", &E::animeLines},
         {"effects", "grade", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGrade, Text::FxGradeHint,
          "", &E::grade},
         {"effects", "grade_saturation", Page::Effects, Control::Slider, 0, 200, 5, {}, {}, Text::FxGradeSaturation,
-         Text::FxGradeSaturationHint, " %", nullptr, &E::gradeSaturation},
+         Text::FxGradeSaturationHint, " %", &E::gradeSaturation},
         {"effects", "grade_contrast", Page::Effects, Control::Slider, 50, 150, 2, {}, {}, Text::FxGradeContrast,
-         Text::FxGradeContrastHint, " %", nullptr, &E::gradeContrast},
+         Text::FxGradeContrastHint, " %", &E::gradeContrast},
         {"effects", "grade_brightness", Page::Effects, Control::Slider, 50, 150, 2, {}, {}, Text::FxGradeBrightness,
-         Text::FxGradeBrightnessHint, " %", nullptr, &E::gradeBrightness},
+         Text::FxGradeBrightnessHint, " %", &E::gradeBrightness},
         {"effects", "grade_warmth", Page::Effects, Control::Slider, 0, 100, 5, {}, {}, Text::FxGradeWarmth,
-         Text::FxGradeWarmthHint, " %", nullptr, &E::gradeWarmth},
+         Text::FxGradeWarmthHint, " %", &E::gradeWarmth},
         {"effects", "grade_vignette", Page::Effects, Control::Slider, 0, 100, 5, {}, {}, Text::FxGradeVignette,
-         Text::FxGradeVignetteHint, " %", nullptr, &E::gradeVignette},
+         Text::FxGradeVignetteHint, " %", &E::gradeVignette},
         {"effects", "foliage", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFoliage,
          Text::FxFoliageHint, "", &E::foliage},
         {"effects", "foliage_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxFoliageStrength,
-         Text::FxFoliageStrengthHint, " %", nullptr, &E::foliageStrength},
+         Text::FxFoliageStrengthHint, " %", &E::foliageStrength},
         {"effects", "soft_particles", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSoftParticles,
          Text::FxSoftParticlesHint, "", &E::softParticles},
         {"effects", "rim_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRimLight,
          Text::FxRimLightHint, "", &E::rimLight},
         {"effects", "rim_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxRimStrength,
-         Text::FxRimStrengthHint, " %", nullptr, &E::rimStrength},
+         Text::FxRimStrengthHint, " %", &E::rimStrength},
         {"effects", "motes", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMotes,
          Text::FxMotesHint, "", &E::motes},
         {"effects", "motes_amount", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxMotesAmount,
-         Text::FxMotesAmountHint, " %", nullptr, &E::motesAmount},
+         Text::FxMotesAmountHint, " %", &E::motesAmount},
         {"effects", "relief", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRelief,
          Text::FxReliefHint, "", &E::relief},
         {"effects", "relief_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxReliefStrength,
-         Text::FxReliefStrengthHint, " %", nullptr, &E::reliefStrength},
+         Text::FxReliefStrengthHint, " %", &E::reliefStrength},
         {"effects", "floor_reflections", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxFloorReflections, Text::FxFloorReflectionsHint, "", &E::floorReflections},
         {"effects", "floor_reflect_strength", Page::Effects, Control::Slider, 0, 100, 5, {}, {},
-         Text::FxFloorReflectStrength, Text::FxFloorReflectStrengthHint, " %", nullptr, &E::floorReflectStrength},
+         Text::FxFloorReflectStrength, Text::FxFloorReflectStrengthHint, " %", &E::floorReflectStrength},
         {"effects", "shafts", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxShafts,
          Text::FxShaftsHint, "", &E::shafts},
         {"effects", "shafts_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxShaftsStrength,
-         Text::FxShaftsStrengthHint, " %", nullptr, &E::shaftsStrength},
+         Text::FxShaftsStrengthHint, " %", &E::shaftsStrength},
         {"effects", "shafts_lamps", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxShaftsLamps,
          Text::FxShaftsLampsHint, "", &E::shaftsLamps},  // 3.0.7-beta.5: a part of shafts
         {"effects", "day_cycle", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxDayCycle,
@@ -1188,11 +1342,11 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "bloom", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxBloom,
          Text::FxBloomHint, "", &E::bloom},
         {"effects", "bloom_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxBloomStrength,
-         Text::FxBloomStrengthHint, " %", nullptr, &E::bloomStrength},
+         Text::FxBloomStrengthHint, " %", &E::bloomStrength},
         {"effects", "region_looks", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRegionLooks,
          Text::FxRegionLooksHint, "", &E::regionLooks},
         {"effects", "region_looks_strength", Page::Effects, Control::Slider, 0, 100, 10, {}, {},
-         Text::FxRegionLooksStrength, Text::FxRegionLooksStrengthHint, " %", nullptr, &E::regionLooksStrength},
+         Text::FxRegionLooksStrength, Text::FxRegionLooksStrengthHint, " %", &E::regionLooksStrength},
         {"effects", "footprints", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFootprints,
          Text::FxFootprintsHint, "", &E::footprints},
         {"effects", "storms", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxStorms,
@@ -1200,11 +1354,11 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "grass", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGrass,
          Text::FxGrassHint, "", &E::grass},
         {"effects", "grass_amount", Page::Effects, Control::Slider, 0, 100, 5, {}, {}, Text::FxGrassAmount,
-         Text::FxGrassAmountHint, " %", nullptr, &E::grassAmount},
+         Text::FxGrassAmountHint, " %", &E::grassAmount},
         {"effects", "skill_sparks", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSkillSparks,
          Text::FxSkillSparksHint, "", &E::skillSparks},
         {"effects", "skill_sparks_amount", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxSkillSparksAmount, Text::FxSkillSparksAmountHint, " %", nullptr, &E::skillSparksAmount},
+         Text::FxSkillSparksAmount, Text::FxSkillSparksAmountHint, " %", &E::skillSparksAmount},
         {"effects", "map_fade", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMapFade,
          Text::FxMapFadeHint, "", &E::mapFade},
         {"effects", "no_game_fog", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxNoGameFog,
@@ -1220,7 +1374,7 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "moon_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMoonLight,
          Text::FxMoonLightHint, "", &E::moonLight},  // 2.7.18
         {"effects", "moon_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxMoonStrength,
-         Text::FxMoonStrengthHint, " %", nullptr, &E::moonStrength},
+         Text::FxMoonStrengthHint, " %", &E::moonStrength},
         {"effects", "fireflies_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxFirefliesLight,
          Text::FxFirefliesLightHint, "", &E::firefliesLight},  // 2.7.18: a part of night_fireflies
         {"effects", "moon_beams", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMoonBeams,
@@ -1286,98 +1440,98 @@ const std::vector<IniSetting>& iniSettings() {
          {"auto", "off", "weak", "medium", "strong", "custom"},
          {Text::FxPresetAuto, Text::FxPresetOff, Text::FxPresetWeak, Text::FxPresetMedium, Text::FxPresetStrong,
           Text::FxPresetCustom},
-         Text::FxPreset, Text::FxPresetHint, ""},
+         Text::FxPreset, Text::FxPresetHint, "", &E::preset},
         // 2.6.22: the groups by what the eye is on (core/effect_groups.hpp), a strength where they have one
         {"effects", "group_time", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupTime,
-         Text::FxGroupTimeHint, ""},
+         Text::FxGroupTimeHint, "", {&E::groups, effect_groups::Time}},
         {"effects", "group_weather", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupWeather,
-         Text::FxGroupWeatherHint, ""},
+         Text::FxGroupWeatherHint, "", {&E::groups, effect_groups::Weather}},
         {"effects", "group_weather_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Weather}},
         {"effects", "group_characters", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupCharacters,
-         Text::FxGroupCharactersHint, ""},
+         Text::FxGroupCharactersHint, "", {&E::groups, effect_groups::Characters}},
         {"effects", "group_characters_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Characters}},
         {"effects", "group_skill_effects", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
-         Text::FxGroupSkillEffects, Text::FxGroupSkillEffectsHint, ""},
+         Text::FxGroupSkillEffects, Text::FxGroupSkillEffectsHint, "", {&E::groups, effect_groups::SkillEffects}},
         {"effects", "group_skill_effects_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::SkillEffects}},
         {"effects", "group_fire", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupFire,
-         Text::FxGroupFireHint, ""},
+         Text::FxGroupFireHint, "", {&E::groups, effect_groups::Fire}},
         {"effects", "group_fire_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Fire}},
         {"effects", "group_lights", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupLights,
-         Text::FxGroupLightsHint, ""},
+         Text::FxGroupLightsHint, "", {&E::groups, effect_groups::Lights}},
         {"effects", "group_lights_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Lights}},
         {"effects", "group_ground", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupGround,
-         Text::FxGroupGroundHint, ""},
+         Text::FxGroupGroundHint, "", {&E::groups, effect_groups::Ground}},
         {"effects", "group_ground_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Ground}},
         {"effects", "group_plants", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupPlants,
-         Text::FxGroupPlantsHint, ""},
+         Text::FxGroupPlantsHint, "", {&E::groups, effect_groups::Plants}},
         {"effects", "group_plants_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Plants}},
         {"effects", "group_waters", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupWaters,
-         Text::FxGroupWatersHint, ""},
+         Text::FxGroupWatersHint, "", {&E::groups, effect_groups::Waters}},
         {"effects", "group_waters_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Waters}},
         {"effects", "group_creatures", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupCreatures,
-         Text::FxGroupCreaturesHint, ""},
+         Text::FxGroupCreaturesHint, "", {&E::groups, effect_groups::Creatures}},
         {"effects", "group_caves", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupCaves,
-         Text::FxGroupCavesHint, ""},
+         Text::FxGroupCavesHint, "", {&E::groups, effect_groups::Caves}},
         {"effects", "group_sky", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupSky,
-         Text::FxGroupSkyHint, ""},
+         Text::FxGroupSkyHint, "", {&E::groups, effect_groups::Sky}},
         {"effects", "group_sky_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Sky}},
         {"effects", "group_screen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupScreen,
-         Text::FxGroupScreenHint, ""},
+         Text::FxGroupScreenHint, "", {&E::groups, effect_groups::Screen}},
         {"effects", "group_screen_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %"},
+         Text::FxGroupStrength, Text::FxGroupStrengthHint, " %", {&E::groupStrength, effect_groups::Screen}},
         {"effects", "group_game_fixes", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroupGameFixes,
-         Text::FxGroupGameFixesHint, ""},
+         Text::FxGroupGameFixesHint, "", {&E::groups, effect_groups::GameFixes}},
         {"effects", "tier", Page::Effects, Control::Choice, 0, 0, 0, {"auto", "classic", "remaster"},
-         {Text::FxTierAuto, Text::FxTierClassic, Text::FxTierRemaster}, Text::FxTier, Text::FxTierHint, ""},
+         {Text::FxTierAuto, Text::FxTierClassic, Text::FxTierRemaster}, Text::FxTier, Text::FxTierHint, "", &E::tier},
         // 2.6.11: the time of day for all that goes by the hour (core/daylight.hpp Clock)
         {"effects", "clock", Page::Effects, Control::Choice, 0, 0, 0,
          {"auto", "server", "dawn", "morning", "day", "sunset", "night", "deep_night"},  // 2.6.19, 2.7.16
          {Text::FxClockAuto, Text::FxClockServer, Text::FxClockDawn, Text::FxClockMorning, Text::FxClockDay,
           Text::FxClockSunset, Text::FxClockNight, Text::FxClockDeepNight},
-         Text::FxClock, Text::FxClockHint, ""},
+         Text::FxClock, Text::FxClockHint, "", &E::clock},
         // 3.0.18-beta.183: every class's skills - the game's own, the game's sharp, redrawn, redrawn soft
         {"effects", "skill_looks", Page::Effects, Control::Choice, 0, 0, 0, {"original", "improved", "redrawn", "soft"},
          {Text::FxSkillLooksOriginal, Text::FxSkillLooksImproved, Text::FxSkillLooksRedrawn, Text::FxSkillLooksSoft},
-         Text::FxSkillLooks, Text::FxSkillLooksHint, ""},
+         Text::FxSkillLooks, Text::FxSkillLooksHint, "", &E::skillLooks},
         // 2.6.22: the season for all that goes by the year (core/seasons.hpp Choice)
         {"effects", "season", Page::Effects, Control::Choice, 0, 0, 0, {"auto", "spring", "summer", "autumn", "winter"},
          {Text::FxSeasonAuto, Text::FxSeasonSpring, Text::FxSeasonSummer, Text::FxSeasonAutumn, Text::FxSeasonWinter},
-         Text::FxSeason, Text::FxSeasonHint, ""},
+         Text::FxSeason, Text::FxSeasonHint, "", &E::season},
         // 3.0.25-beta.6: the holiday (core/holiday.hpp) - its days by the calendar, always, never
         {"effects", "holiday", Page::Effects, Control::Choice, 0, 0, 0, {"auto", "always", "never"},
          {Text::FxHolidayAuto, Text::FxHolidayAlways, Text::FxHolidayNever}, Text::FxHoliday, Text::FxHolidayHint,
-         ""},
+         "", &E::holiday},
         // 3.0.22-beta.24 (the owner 19.11 «делай 1-4», 2, 3): Ctrl+Shift+T's minutes a second; the year's change
         // seconds
         {"effects", "timelapse_speed", Page::Effects, Control::Slider, 1, 60, 1, {}, {}, Text::FxTimelapseSpeed,
-         Text::FxTimelapseSpeedHint, "", nullptr, &E::timelapseSpeed},
+         Text::FxTimelapseSpeedHint, "", &E::timelapseSpeed},
         {"effects", "season_fade", Page::Effects, Control::Slider, 0, 120, 5, {}, {}, Text::FxSeasonFade,
-         Text::FxSeasonFadeHint, " s", nullptr, &E::seasonFade},
+         Text::FxSeasonFadeHint, " s", &E::seasonFade},
         // 2.6.22: the weather for all that goes by it (core/weather.hpp Choice)
         {"effects", "weather_kind", Page::Effects, Control::Choice, 0, 0, 0,
          {"auto", "clear", "rain", "snow", "leaves", "sand"},
          {Text::FxWeatherKindAuto, Text::FxWeatherKindClear, Text::FxWeatherKindRain, Text::FxWeatherKindSnow,
           Text::FxWeatherKindLeaves, Text::FxWeatherKindSand},
-         Text::FxWeatherKind, Text::FxWeatherKindHint, ""},
+         Text::FxWeatherKind, Text::FxWeatherKindHint, "", &E::weatherKind},
         {"effects", "materials", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxMaterials,
          Text::FxMaterialsHint, "", &E::materials},
         {"effects", "materials_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {}, Text::FxMaterialsStrength,
-         Text::FxMaterialsStrengthHint, " %", nullptr, &E::materialsStrength},
+         Text::FxMaterialsStrengthHint, " %", &E::materialsStrength},
         {"effects", "ground_seams", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxGroundSeams,
          Text::FxGroundSeamsHint, "", &E::groundSeams},
         {"effects", "smooth_hills", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSmoothHills,
          Text::FxSmoothHillsHint, "", &E::smoothHills},
         {"effects", "smooth_hills_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxSmoothHillsStrength, Text::FxSmoothHillsStrengthHint, " %", nullptr, &E::smoothHillsStrength},
+         Text::FxSmoothHillsStrength, Text::FxSmoothHillsStrengthHint, " %", &E::smoothHillsStrength},
         {"effects", "own_ground", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxOwnGround,
          Text::FxOwnGroundHint, "", &E::ownGround},  // 3.0.4-beta.10: the own world's prototype
         {"effects", "own_far_models", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxOwnFarModels,
@@ -1391,7 +1545,7 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "sprite_light", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSpriteLight,
          Text::FxSpriteLightHint, "", &E::spriteLight},
         {"effects", "sprite_light_strength", Page::Effects, Control::Slider, 0, 200, 10, {}, {},
-         Text::FxSpriteLightStrength, Text::FxSpriteLightStrengthHint, " %", nullptr, &E::spriteLightStrength},
+         Text::FxSpriteLightStrength, Text::FxSpriteLightStrengthHint, " %", &E::spriteLightStrength},
         {"effects", "seasons", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxSeasons,
          Text::FxSeasonsHint, "", &E::seasons},
         {"effects", "rain_wet", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxRainWet,
@@ -1525,10 +1679,10 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "season_road_ripples", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::FxSeasonRoadRipples, Text::FxSeasonRoadRipplesHint, "", &E::seasonRoadRipples},
         {"effects", "season_drift_height", Page::Effects, Control::Slider, 25, 200, 25, {}, {},
-         Text::FxSeasonDriftHeight, Text::FxSeasonDriftHeightHint, " %", nullptr, &E::seasonDriftHeight},
+         Text::FxSeasonDriftHeight, Text::FxSeasonDriftHeightHint, " %", &E::seasonDriftHeight},
         {"effects", "season_road_snow", Page::Effects, Control::Choice, 0, 0, 0, {"as_now", "sunk", "banks"},
          {Text::FxRoadSnowAsNow, Text::FxRoadSnowSunk, Text::FxRoadSnowBanks}, Text::FxSeasonRoadSnow,
-         Text::FxSeasonRoadSnowHint, ""},
+         Text::FxSeasonRoadSnowHint, "", &E::seasonRoadSnow},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,
@@ -1550,762 +1704,509 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "dragonflies", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxDragonflies,
          Text::FxDragonfliesHint, "", &E::dragonflies},
         {"effects", "night_strength", Page::Effects, Control::Slider, 0, 100, 5, {}, {}, Text::FxNightStrength,
-         Text::FxNightStrengthHint, " %", nullptr, &E::nightStrength},
+         Text::FxNightStrengthHint, " %", &E::nightStrength},
         {"effects", "water", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxWater, Text::FxWaterHint,
          "", &E::water},
         {"effects", "water_waves", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxWaterWaves,
-         Text::FxWaterWavesHint, " %", nullptr, &E::waterWaves},
+         Text::FxWaterWavesHint, " %", &E::waterWaves},
         {"effects", "water_reflections", Page::Effects, Control::Slider, 0, 100, 10, {}, {},
-         Text::FxWaterReflections, Text::FxWaterReflectionsHint, " %", nullptr, &E::waterReflections},
+         Text::FxWaterReflections, Text::FxWaterReflectionsHint, " %", &E::waterReflections},
         {"effects", "water_clarity", Page::Effects, Control::Slider, 0, 100, 10, {}, {}, Text::FxWaterClarity,
-         Text::FxWaterClarityHint, " %", nullptr, &E::waterClarity},
-        {"ai", "enabled", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiEnable, Text::AiEnableHint, ""},
-        {"ai", "ground", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiGround, Text::AiGroundHint, ""},
+         Text::FxWaterClarityHint, " %", &E::waterClarity},
+        {"ai", "enabled", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiEnable, Text::AiEnableHint, "",
+         &A::enabled, kAiKind},
+        {"ai", "ground", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiGround, Text::AiGroundHint, "",
+         &A::ground, kAiKind},
         {"ai", "objects", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiObjects, Text::AiObjectsHint,
-         ""},
+         "", &A::objects, kAiKind},
         {"ai", "monsters", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiSprites, Text::AiSpritesHint,
-         ""},
-        {"ai", "players", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiPlayers, Text::AiPlayersHint, ""},
-        {"ai", "npcs", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiNpcs, Text::AiNpcsHint, ""},
-        {"ai", "items", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiItems, Text::AiItemsHint, ""},
-        {"ai", "dyes", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiDyes, Text::AiDyesHint, ""},
+         "", &A::monsters, kAiKind},
+        {"ai", "players", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiPlayers, Text::AiPlayersHint, "",
+         &A::players, kAiKind},
+        {"ai", "npcs", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiNpcs, Text::AiNpcsHint, "",
+         &A::npcs, kAiKind},
+        {"ai", "items", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiItems, Text::AiItemsHint, "",
+         &A::items, kAiKind},
+        {"ai", "dyes", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiDyes, Text::AiDyesHint, "",
+         &A::dyes, kAiKind},
         {"ai", "effects", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiEffects, Text::AiEffectsHint,
-         ""},
-        {"ai", "icons", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiIcons, Text::AiIconsHint, ""},
+         "", &A::effects, kAiKind},
+        {"ai", "icons", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiIcons, Text::AiIconsHint, "",
+         &A::icons, kAiKind},
         {"ai", "ui_pieces", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiUiPieces, Text::AiUiPiecesHint,
-         ""},
+         "", &A::uiPieces, kNextStart},
         {"ai", "model", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiModelWorld, Text::AiModelWorldHint, ""},
+         Text::AiModelWorld, Text::AiModelWorldHint, "", &A::model, kNextStart},
         {"ai", "sprite_model", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiModelSprites, Text::AiModelSpritesHint, ""},
+         Text::AiModelSprites, Text::AiModelSpritesHint, "", &A::spriteModel, kNextStart},
         // 1.6.3: small pictures by a model of their own
         {"ai", "small_pictures", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiSmall, Text::AiSmallHint,
-         ""},
-        {"ai", "small_side", Page::Ai, Control::Number, 16, 256, 1, {}, {}, Text::AiSmallSide, Text::AiSmallHint, ""},
+         "", &A::smallPictures, kNextStart},
+        {"ai", "small_side", Page::Ai, Control::Number, 16, 256, 1, {}, {}, Text::AiSmallSide, Text::AiSmallHint, "",
+         &A::smallSide, kNextStart},
         {"ai", "small_model", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi}, Text::AiSmallModel,
-         Text::AiSmallHint, ""},
+         Text::AiSmallHint, "", &A::smallModel, kNextStart},
         // 1.6: a model for each group of pictures; 2.5.28: 38 of them (core/ai/groups.hpp)
         {"ai", "model_ground_town", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGroundTown, Text::AiGroupModelHint, ""},
+         Text::AiGroupGroundTown, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::GroundTown)}, kNextStart},
         {"ai", "model_ground_field", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGroundField, Text::AiGroupModelHint, ""},
+         Text::AiGroupGroundField, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::GroundField)}, kNextStart},
         {"ai", "model_ground_dungeon", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGroundDungeon, Text::AiGroupModelHint, ""},
+         Text::AiGroupGroundDungeon, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::GroundDungeon)}, kNextStart},
         {"ai", "model_ground_indoor", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGroundIndoor, Text::AiGroupModelHint, ""},
+         Text::AiGroupGroundIndoor, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::GroundIndoor)}, kNextStart},
         {"ai", "model_ground_other", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGroundOther, Text::AiGroupModelHint, ""},
+         Text::AiGroupGroundOther, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::GroundOther)}, kNextStart},
         {"ai", "model_buildings_town", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupBuildingsTown, Text::AiGroupModelHint, ""},
+         Text::AiGroupBuildingsTown, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::BuildingsTown)}, kNextStart},
         {"ai", "model_models_field", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupModelsField, Text::AiGroupModelHint, ""},
+         Text::AiGroupModelsField, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ModelsField)}, kNextStart},
         {"ai", "model_models_dungeon", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupModelsDungeon, Text::AiGroupModelHint, ""},
+         Text::AiGroupModelsDungeon, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ModelsDungeon)}, kNextStart},
         {"ai", "model_furniture", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupFurniture, Text::AiGroupModelHint, ""},
+         Text::AiGroupFurniture, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Furniture)}, kNextStart},
         {"ai", "model_models_other", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupModelsOther, Text::AiGroupModelHint, ""},
+         Text::AiGroupModelsOther, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ModelsOther)}, kNextStart},
         {"ai", "model_trees", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupTrees, Text::AiGroupModelHint, ""},
+         Text::AiGroupTrees, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Trees)}, kNextStart},
         {"ai", "model_plants", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupPlants, Text::AiGroupModelHint, ""},
+         Text::AiGroupPlants, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Plants)}, kNextStart},
         {"ai", "model_water", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupWater, Text::AiGroupModelHint, ""},
+         Text::AiGroupWater, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Water)}, kNextStart},
         {"ai", "model_bodies", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupBodies, Text::AiGroupModelHint, ""},
+         Text::AiGroupBodies, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Bodies)}, kNextStart},
         {"ai", "model_mounted", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupMounted, Text::AiGroupModelHint, ""},
+         Text::AiGroupMounted, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Mounted)}, kNextStart},
         {"ai", "model_heads", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupHeads, Text::AiGroupModelHint, ""},
+         Text::AiGroupHeads, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Heads)}, kNextStart},
         {"ai", "model_weapons", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupWeapons, Text::AiGroupModelHint, ""},
+         Text::AiGroupWeapons, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Weapons)}, kNextStart},
         {"ai", "model_shields", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupShields, Text::AiGroupModelHint, ""},
+         Text::AiGroupShields, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Shields)}, kNextStart},
         {"ai", "model_headgear", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupHeadgear, Text::AiGroupModelHint, ""},
+         Text::AiGroupHeadgear, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Headgear)}, kNextStart},
         {"ai", "model_garments", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupGarments, Text::AiGroupModelHint, ""},
+         Text::AiGroupGarments, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Garments)}, kNextStart},
         {"ai", "model_monsters", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupMonsters, Text::AiGroupModelHint, ""},
+         Text::AiGroupMonsters, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Monsters)}, kNextStart},
         {"ai", "model_bosses", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupBosses, Text::AiGroupModelHint, ""},
+         Text::AiGroupBosses, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Bosses)}, kNextStart},
         {"ai", "model_homunculi", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupHomunculi, Text::AiGroupModelHint, ""},
+         Text::AiGroupHomunculi, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Homunculi)}, kNextStart},
         {"ai", "model_npcs", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupNpcs, Text::AiGroupModelHint, ""},
+         Text::AiGroupNpcs, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Npcs)}, kNextStart},
         {"ai", "model_items_ground", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupItems, Text::AiGroupModelHint, ""},
+         Text::AiGroupItems, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ItemsGround)}, kNextStart},
         {"ai", "model_item_icons", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupItemIcons, Text::AiGroupModelHint, ""},
+         Text::AiGroupItemIcons, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ItemIcons)}, kNextStart},
         {"ai", "model_item_pictures", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupItemPictures, Text::AiGroupModelHint, ""},
+         Text::AiGroupItemPictures, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::ItemPictures)}, kNextStart},
         {"ai", "model_card_pictures", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupCardPictures, Text::AiGroupModelHint, ""},
+         Text::AiGroupCardPictures, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::CardPictures)}, kNextStart},
         {"ai", "model_skill_animations", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupSkillAnimations, Text::AiGroupModelHint, ""},
+         Text::AiGroupSkillAnimations, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::SkillAnimations)}, kNextStart},
         {"ai", "model_effect_sprites", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupEffectSprites, Text::AiGroupModelHint, ""},
+         Text::AiGroupEffectSprites, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::EffectSprites)}, kNextStart},
         {"ai", "model_emotions", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupEmotions, Text::AiGroupModelHint, ""},
+         Text::AiGroupEmotions, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Emotions)}, kNextStart},
         {"ai", "model_cursor", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupCursor, Text::AiGroupModelHint, ""},
+         Text::AiGroupCursor, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Cursor)}, kNextStart},
         {"ai", "model_windows", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupWindows, Text::AiGroupModelHint, ""},
+         Text::AiGroupWindows, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Windows)}, kNextStart},
         {"ai", "model_menu_icons", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupMenuIcons, Text::AiGroupModelHint, ""},
+         Text::AiGroupMenuIcons, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::MenuIcons)}, kNextStart},
         {"ai", "model_portraits", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupPortraits, Text::AiGroupModelHint, ""},
+         Text::AiGroupPortraits, Text::AiGroupModelHint, "",
+         {&A::models, int(ai::Group::Portraits)}, kNextStart},
         {"ai", "model_maps", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupMaps, Text::AiGroupModelHint, ""},
+         Text::AiGroupMaps, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Maps)}, kNextStart},
         {"ai", "model_loading", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupLoading, Text::AiGroupModelHint, ""},
+         Text::AiGroupLoading, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Loading)}, kNextStart},
         {"ai", "model_login", Page::Ai, Control::Choice, 0, 0, 0, {"general", "anime", "anime6b", "gameai"},
          {Text::AiModelGeneral, Text::AiModelAnime, Text::AiModelAnime6b, Text::AiModelGameAi},
-         Text::AiGroupLogin, Text::AiGroupModelHint, ""},
-        {"ai", "denoise", Page::Ai, Control::Slider, 0, 100, 5, {}, {}, Text::AiDenoise, Text::AiDenoiseHint, " %"},
+         Text::AiGroupLogin, Text::AiGroupModelHint, "", {&A::models, int(ai::Group::Login)}, kNextStart},
+        {"ai", "denoise", Page::Ai, Control::Slider, 0, 100, 5, {}, {}, Text::AiDenoise, Text::AiDenoiseHint, " %",
+         &A::denoise, kNextStart},
         {"ai", "scale", Page::Ai, Control::Choice, 0, 0, 0, {"4", "2"}, {Text::AiScale4, Text::AiScale2},
-         Text::AiScale, Text::AiScaleHint, ""},
-        {"ai", "budget", Page::Ai, Control::Number, 1, 20, 1, {}, {}, Text::AiBudget, Text::AiBudgetHint, ""},
-        {"ai", "min_size", Page::Ai, Control::Number, 16, 1024, 1, {}, {}, Text::AiSizes, Text::AiSizesHint, ""},
-        {"ai", "max_size", Page::Ai, Control::Number, 16, 1024, 1, {}, {}, Text::AiSizes, Text::AiSizesHint, ""},
+         Text::AiScale, Text::AiScaleHint, "", &A::scale, kNextStart},
+        {"ai", "budget", Page::Ai, Control::Number, 1, 20, 1, {}, {}, Text::AiBudget, Text::AiBudgetHint, "",
+         &A::budget, kNextStart},
+        {"ai", "min_size", Page::Ai, Control::Number, 16, 1024, 1, {}, {}, Text::AiSizes, Text::AiSizesHint, "",
+         &A::minSize, kNextStart},
+        {"ai", "max_size", Page::Ai, Control::Number, 16, 1024, 1, {}, {}, Text::AiSizes, Text::AiSizesHint, "",
+         &A::maxSize, kNextStart},
         {"ai", "compress", Page::Ai, Control::Choice, 0, 0, 0, {"auto", "on", "off"},
-         {Text::AiCompressAuto, Text::AiCompressOn, Text::AiCompressOff}, Text::AiCompress, Text::AiCompressHint, ""},
-        {"ai", "ahead", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiAhead, Text::AiAheadHint, ""},
+         {Text::AiCompressAuto, Text::AiCompressOn, Text::AiCompressOff}, Text::AiCompress, Text::AiCompressHint, "",
+         &A::compress, kNextStart},
+        {"ai", "ahead", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiAhead, Text::AiAheadHint, "",
+         &A::ahead, kNextStart},
         {"ai", "generate", Page::Ai, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::AiGenerate, Text::AiGenerateHint,
-         ""},
+         "", &A::generate, kNextStart},
         {"frames", "vsync", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesVsync,
-         Text::FramesVsyncHint, ""},
+         Text::FramesVsyncHint, "", &C::vsync},
         {"frames", "frame_generation", Page::Frames, Control::Choice, 0, 0, 0, {"off", "2x", "3x", "4x"},
          {Text::SmoothOff, Text::Factor2, Text::Times3, Text::Factor4}, Text::FramesGeneration,
-         Text::FramesGenerationHint, ""},
+         Text::FramesGenerationHint, "", &C::frameGeneration, kNextStart},
         {"frames", "reflex", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesReflex,
-         Text::FramesReflexHint, ""},  // 2.5.26
+         Text::FramesReflexHint, "", &C::reflex, kNextStart},  // 2.5.26
         {"frames", "reflex_yield", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesReflexYield,
-         Text::FramesReflexYieldHint, ""},  // 3.0.28-beta.18
+         Text::FramesReflexYieldHint, "", &C::reflexYield},  // 3.0.28-beta.18
         {"frames", "fast_cells", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFastCells,
-         Text::FramesFastCellsHint, ""},  // 3.0.28-beta.21
+         Text::FramesFastCellsHint, "", &C::fastCells},  // 3.0.28-beta.21
         {"frames", "third_list", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesThirdList,
-         Text::FramesThirdListHint, ""},  // 3.0.28-beta.23
+         Text::FramesThirdListHint, "", &C::thirdList},  // 3.0.28-beta.23
         {"frames", "fps_counter", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesFpsCounter,
-         Text::FramesFpsCounterHint, ""},
+         Text::FramesFpsCounterHint, "", &C::fpsCounter},
         {"frames", "fps_limit", Page::Frames, Control::Number, 0, 1000, 1, {}, {}, Text::FramesFpsLimit,
-         Text::FramesFpsLimitHint, ""},
+         Text::FramesFpsLimitHint, "", &C::fpsLimit},
         {"frames", "by_screen", Page::Frames, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FramesByScreen,
-         Text::FramesByScreenHint, ""},  // 3.0.28-beta.3
+         Text::FramesByScreenHint, "", &C::framesByScreen},  // 3.0.28-beta.3
         {"frames", "save_power", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesSavePower,
-         Text::FramesSavePowerHint, ""},
+         Text::FramesSavePowerHint, "", &C::savePower},
         {"frames", "battery_saver", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesBattery,
-         Text::FramesBatteryHint, ""},  // 2.5.20
+         Text::FramesBatteryHint, "", &C::batterySaver},  // 2.5.20
         {"windows", "others_light", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsOthersLight,
-         Text::WindowsOthersLightHint, ""},  // 3.0.3-beta.3: several game windows
+         Text::WindowsOthersLightHint, "", &C::windowOthersLight},  // 3.0.3-beta.3: several game windows
         {"frames", "battery_fps", Page::Frames, Control::Slider, 15, 60, 5, {}, {}, Text::FramesBatteryFps,
-         Text::FramesBatteryFpsHint, ""},
+         Text::FramesBatteryFpsHint, "", &C::batteryFps},
         {"frames", "keep_effects", Page::Frames, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FramesKeepEffects,
-         Text::FramesKeepEffectsHint, ""},  // 3.0.23-beta.2
+         Text::FramesKeepEffectsHint, "", &C::keepEffects},  // 3.0.23-beta.2
         {"frames", "keep_world", Page::Frames, Control::Check, 0, 1, 0, {"0", "1"}, {}, Text::FramesKeepWorld,
-         Text::FramesKeepWorldHint, ""},  // 3.0.28-beta.1
+         Text::FramesKeepWorldHint, "", &C::keepWorld},  // 3.0.28-beta.1
         {"frames", "keep_fps", Page::Frames, Control::Number, 0, 240, 1, {}, {}, Text::FramesKeepFps,
-         Text::FramesKeepFpsHint, ""},
+         Text::FramesKeepFpsHint, "", &C::keepFps},
         {"frames", "light_skills", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesLightSkills,
-         Text::FramesLightSkillsHint, ""},  // 3.0.18-beta.186
+         Text::FramesLightSkillsHint, "", &C::lightSkills},  // 3.0.18-beta.186
         {"frames", "allow_tearing", Page::Frames, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FramesTearing,
-         Text::FramesTearingHint, ""},
+         Text::FramesTearingHint, "", &C::allowTearing, kNextStart},
         // 0.91: the game's sound through the driver
         {"sound", "rate", Page::Sound, Control::Choice, 0, 0, 0, {"0", "44100", "48000"},
          {Text::GfxSoundRateGame, Text::GfxSoundRate44, Text::GfxSoundRate48}, Text::GfxSoundRate,
-         Text::GfxSoundRateHint, ""},
+         Text::GfxSoundRateHint, "", &S::rate, kNextStart},
         {"sound", "voices", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundVoices,
-         Text::GfxSoundVoicesHint, ""},
+         Text::GfxSoundVoicesHint, "", &S::voices, kNextStart},
         {"sound", "background", Page::Sound, Control::Slider, 0, 100, 5, {}, {}, Text::GfxSoundBackground,
-         Text::GfxSoundBackgroundHint, "%"},
+         Text::GfxSoundBackgroundHint, "%", &S::background, kNextStart},
         {"windows", "others_music", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsOthersMusic,
-         Text::WindowsOthersMusicHint, ""},  // 3.0.3-beta.3: several game windows
+         Text::WindowsOthersMusicHint, "", &C::windowOthersMusic},  // 3.0.3-beta.3: several game windows
         {"windows", "others_sounds", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsOthersSounds,
-         Text::WindowsOthersSoundsHint, ""},  // 3.0.3-beta.9
+         Text::WindowsOthersSoundsHint, "", &C::windowOthersSounds},  // 3.0.3-beta.9
         {"sound", "limiter", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundLimiter,
-         Text::GfxSoundLimiterHint, ""},
+         Text::GfxSoundLimiterHint, "", &S::limiter, kNextStart},
         {"sound", "stereo", Page::Sound, Control::Slider, 0, 100, 5, {}, {}, Text::GfxSoundStereo,
-         Text::GfxSoundStereoHint, "%"},  // 0.92
+         Text::GfxSoundStereoHint, "%", &S::stereo, kNextStart},  // 0.92
         {"sound", "stereo_flip", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundStereoFlip,
-         Text::GfxSoundStereoFlipHint, ""},  // 3.0.11-beta.301: it was in the file alone
+         Text::GfxSoundStereoFlipHint, "", &S::stereoFlip, kNextStart},  // 3.0.11-beta.301: it was in the file alone
         {"sound", "steal", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundSteal,
-         Text::GfxSoundStealHint, ""},
+         Text::GfxSoundStealHint, "", &S::steal, kNextStart},
         {"sound", "crossfade", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundCrossfade,
-         Text::GfxSoundCrossfadeHint, ""},
+         Text::GfxSoundCrossfadeHint, "", &S::crossfade, kNextStart},
         {"sound", "engine", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundEngine,
-         Text::GfxSoundEngineHint, ""},  // 1.1
+         Text::GfxSoundEngineHint, "", &S::engine, kNextStart},  // 1.1
         {"sound", "reverb", Page::Sound, Control::Slider, 0, 100, 5, {}, {}, Text::GfxSoundReverb,
-         Text::GfxSoundReverbHint, "%"},
+         Text::GfxSoundReverbHint, "%", &S::reverb, kNextStart},
         {"sound", "headphones", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundHeadphones,
-         Text::GfxSoundHeadphonesHint, ""},  // 1.2
+         Text::GfxSoundHeadphonesHint, "", &S::headphones, kNextStart},  // 1.2
         {"sound", "duck", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundDuck,
-         Text::GfxSoundDuckHint, ""},  // 1.3
+         Text::GfxSoundDuckHint, "", &S::duck, kNextStart},  // 1.3
         // 3.0.4-beta.7: the maps' own sounds
         {"sound", "ambience", Page::Sound, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::GfxSoundAmbience,
-         Text::GfxSoundAmbienceHint, ""},
+         Text::GfxSoundAmbienceHint, "", &S::ambience},
         {"sound", "ambience_volume", Page::Sound, Control::Slider, 0, 100, 5, {}, {}, Text::GfxSoundAmbienceVolume,
-         Text::GfxSoundAmbienceVolumeHint, "%"},
+         Text::GfxSoundAmbienceVolumeHint, "%", &S::ambienceVolume},
         // 3.0.4-beta.1: the output device - the page's own list of Windows' devices (app/page_settings.cpp)
         {"sound", "output", Page::Sound, Control::Line, 0, 0, 0, {}, {}, Text::SoundOutput, Text::SoundOutputHint,
-         ""},
+         "", &S::output},
         // 2.6: the Debug page - the log, the profiler and X-ray from the Diagnostics page, then the test switches
         // the ini alone held before
         {"connection", "patient_entry", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnPatientEntry,
-         Text::ConnPatientEntryHint, ""},  // 2.6.17
+         Text::ConnPatientEntryHint, "", &ConnectionSettings::patientEntry},  // 2.6.17
         {"connection", "entry_pause", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnEntryPause,
-         Text::ConnEntryPauseHint, ""},
+         Text::ConnEntryPauseHint, "", &ConnectionSettings::entryPause},
         {"connection", "auto_relogin", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnectionAutoRelogin,
-         Text::ConnectionAutoReloginHint, ""},  // 3.0.22-beta.3
+         Text::ConnectionAutoReloginHint, "", &ConnectionSettings::autoRelogin},  // 3.0.22-beta.3
         {"connection", "patient_link", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ConnPatientLink,
-         Text::ConnPatientLinkHint, ""},  // 3.0.27-beta.9 (#289)
+         Text::ConnPatientLinkHint, "", &ConnectionSettings::patientLink},  // 3.0.27-beta.9 (#289)
         {"debug", "log", Page::Debug, Control::Check, 0, 1, 1, {"normal", "verbose"}, {}, Text::DiagVerboseLog,
-         Text::DiagVerboseLogHint, ""},
+         Text::DiagVerboseLogHint, "", {takeLog, giveLog}},
         {"debug", "profile", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DiagProfile,
-         Text::DiagProfileHint, ""},
+         Text::DiagProfileHint, "", &C::profile},
         {"debug", "xray", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DiagXray,
-         Text::DiagXrayHint, ""},  // 2.3
+         Text::DiagXrayHint, "", &C::xray},  // 2.3
         {"debug", "seams_view", Page::Debug, Control::Choice, 0, 0, 0, {"0", "1", "2"},  // 2.7.8
          {Text::DebugSeamsOff, Text::DebugSeamsColour, Text::DebugSeamsOnTop}, Text::DebugSeams,
-         Text::DebugSeamsHint, ""},
+         Text::DebugSeamsHint, "", &C::seamsView},
         {"debug", "weak_card", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugWeakCard,
-         Text::DebugWeakCardHint, ""},  // 3.0.4-beta.35
+         Text::DebugWeakCardHint, "", &C::weakCard, kNextStart},  // 3.0.4-beta.35
         {"quality", "dlss_jitter", Page::Debug, Control::Check, 0, 1, 1, {"normal", "inverted"}, {},
-         Text::DebugDlssJitter, Text::DebugDlssJitterHint, ""},
+         Text::DebugDlssJitter, Text::DebugDlssJitterHint, "", &C::dlssJitterInverted, kNextStart},
         {"quality", "dlss_motion", Page::Debug, Control::Check, 0, 1, 1, {"normal", "inverted"}, {},
-         Text::DebugDlssMotion, Text::DebugDlssMotionHint, ""},
+         Text::DebugDlssMotion, Text::DebugDlssMotionHint, "", &C::dlssMotionInverted, kNextStart},
         {"renderer", "bridge_present", Page::Debug, Control::Choice, 0, 0, 0, {"auto", "window", "composition"},
          {Text::DebugPresentAuto, Text::DebugPresentWindow, Text::DebugPresentComposition}, Text::DebugPresent,
-         Text::DebugPresentHint, ""},
+         Text::DebugPresentHint, "", &C::bridgePresent, kNextStart},
         {"renderer", "bridge_dpi_scale", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugDpiScale,
-         Text::DebugDpiScaleHint, ""},
+         Text::DebugDpiScaleHint, "", &C::bridgeDpiScale, kNextStart},
         {"debug", "shader_variants", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugVariants,
-         Text::DebugVariantsHint, ""},
+         Text::DebugVariantsHint, "", &C::shaderVariants, kNextStart},
         {"debug", "record_scene", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugRecordScene,
-         Text::DebugRecordSceneHint, ""},  // 3.0.17-beta.7
+         Text::DebugRecordSceneHint, "", &C::recordScene, kNextStart},  // 3.0.17-beta.7
         {"debug", "record_effects", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugRecordEffects,
-         Text::DebugRecordEffectsHint, ""},  // 3.0.28-beta.39
+         Text::DebugRecordEffectsHint, "", &C::recordEffects},  // 3.0.28-beta.39
         {"debug", "state_cache", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugStateCache,
-         Text::DebugStateCacheHint, ""},
+         Text::DebugStateCacheHint, "", &C::stateCache, kNextStart},
         {"debug", "merge_draws", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugMergeDraws,
-         Text::DebugMergeDrawsHint, ""},
+         Text::DebugMergeDrawsHint, "", &C::mergeDraws, kNextStart},
         {"debug", "fast_pick", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugFastPick,
-         Text::DebugFastPickHint, ""},
+         Text::DebugFastPickHint, "", &C::fastPick, kNextStart},
         {"debug", "fast_ftol", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugFastFtol,
-         Text::DebugFastFtolHint, ""},
+         Text::DebugFastFtolHint, "", &C::fastFtol, kNextStart},
         {"debug", "text_sizes", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugTextSizes,
-         Text::DebugTextSizesHint, ""},  // 3.0.28-beta.37
+         Text::DebugTextSizesHint, "", &C::textSizes},  // 3.0.28-beta.37
         {"debug", "fast_textures", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugFastTextures,
-         Text::DebugFastTexturesHint, ""},
+         Text::DebugFastTexturesHint, "", &C::fastTextures, kNextStart},
         {"debug", "quick_acks", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugQuickAcks,
-         Text::DebugQuickAcksHint, ""},  // 3.0.11-beta.128
+         Text::DebugQuickAcksHint, "", &C::quickAcks},  // 3.0.11-beta.128
         {"debug", "login_mark", Page::Debug, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::DebugLoginMark,
-         Text::DebugLoginMarkHint, ""},  // 3.0.24-beta.139
+         Text::DebugLoginMarkHint, "", &C::loginMark},  // 3.0.24-beta.139
         // 3.0.22-beta.32 (the owner 20.11: «пускай будет мсп у всех»): the MCP server for an AI helper
         {"mcp", "enabled", Page::Diagnostics, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::McpEnabled,
-         Text::McpEnabledHint, ""},
+         Text::McpEnabledHint, "", &C::mcpEnabled},
         {"mcp", "port", Page::Diagnostics, Control::Number, 1024, 65535, 1, {}, {}, Text::McpPort, Text::McpPortHint,
-         ""},
+         "", &C::mcpPort},
     };
     return list;
 }
 
-const IniSetting* findSetting(const std::string& sectionKey) {
-    // 2.2.2: by an index made once - parseConfig asks for each [effects] line now
-    static const std::unordered_map<std::string, const IniSetting*> index = [] {
-        std::unordered_map<std::string, const IniSetting*> m;
-        for (const IniSetting& s : iniSettings()) m.emplace(std::string(s.section) + "." + s.key, &s);
+const std::vector<IniSetting>& hiddenKeys() {
+    using C = Config;
+    const auto key = [](const char* section, const char* name, Control control, int min, int max,
+                        std::vector<const char*> tokens, Field field, int marks = 0) {
+        IniSetting s{};
+        s.section = section;
+        s.key = name;
+        s.page = kNoPage;
+        s.control = control;
+        s.min = min;
+        s.max = max;
+        s.tokens = std::move(tokens);
+        s.field = field;
+        s.marks = uint8_t(marks);
+        return s;
+    };
+    const auto flag = [&key](const char* section, const char* name, Field field, int marks = 0) {
+        return key(section, name, Control::Check, 0, 1, {"0", "1"}, field, marks);
+    };
+    static const std::vector<IniSetting> list = [&] {
+        std::vector<IniSetting> v{
+            // the game's window: the Screen page writes them from its own plan (spec §5.3)
+            key("display", "mode", Control::Choice, 0, 0, {"auto", "window", "borderless"}, &C::mode, kNextStart),
+            key("display", "monitor", Control::Number, 0, 16, {}, &C::monitor, kNextStart),
+            key("display", "window_width", Control::Number, 0, 16384, {}, {takeSide, giveSide, 0}, kNextStart),
+            key("display", "window_height", Control::Number, 0, 16384, {}, {takeSide, giveSide, 1}, kNextStart),
+            key("display", "game_width", Control::Number, 0, 100000, {}, &gamewindow::Settings::width, kNextStart),
+            key("display", "game_height", Control::Number, 0, 100000, {}, &gamewindow::Settings::height, kNextStart),
+            flag("renderer", "bridge_wine", &C::bridgeWine, kNextStart),  // 3.0.4-beta.8
+            key("utility", "language", Control::Choice, 0, 0, {"uk", "ru", "en"}, &C::language),
+            key("utility", "mode", Control::Choice, 0, 0, {"player", "developer"}, &C::developer, kQuiet),  // 2.15
+            key("stats", "id", Control::Line, 0, 0, {}, {takeStatsId, giveStatsId}, kQuiet),
+            flag("interface", "lock_parts", &C::lockLayout),  // 3.0.11-beta.77; 3.0.18-beta.119: by hand only
+            key("interface", "accent_colour", Control::Line, 0, 0, {}, {takeAccent, giveAccent}),
+            // the game windows' panel as it was left: hidden (Ctrl+Alt+0), dragged
+            flag("panel", "hidden", &C::panelHidden),
+            key("panel", "place", Control::Line, 0, 0, {}, &C::panelPlace),
+        };
+        static std::vector<std::string> names;  // the keys' own words below, kept for as long as the list
+        names.reserve(themecolours::kRoles + size_t(ai::kFamilies) + 2 * size_t(kOldEffectGroups));
+        const auto named = [](std::string name) {
+            names.push_back(std::move(name));
+            return names.back().c_str();
+        };
+        for (int r = 0; r < int(themecolours::kRoles); ++r)  // 3.0.27-beta.14 (idea 13): the own colours
+            v.push_back(key("interface", named(std::string("colour_") + themecolours::keyOf(themecolours::Role(r))),
+                            Control::Line, 0, 0, {}, {takeColour, giveColour, r}));
+        for (int f = 0; f < ai::kFamilies; ++f) {  // 2.5.28: a family's model ([ai] model_world ...), a file of before
+            const char* const word = ai::familyName(ai::Family(f));
+            ai::Group g;
+            if (!ai::parseGroup(word, g))
+                v.push_back(key("ai", named(std::string("model_") + word), Control::Choice, 0, 0,
+                                {"general", "anime", "anime6b", "gameai"}, {&AiSettings::familyModels, f}, kNextStart));
+        }
+        for (int g = 0; g < kOldEffectGroups; ++g) {  // 2.6.22: the ten groups before, held until written out
+            const std::string word = std::string("group_") + effect_groups::oldGroupWord(g);
+            v.push_back(flag("effects", named(word), {&EffectSettings::legacyGroups, g}, kQuiet));
+            v.push_back(key("effects", named(word + "_strength"), Control::Slider, 0, 200, {},
+                            {&EffectSettings::legacyStrength, g}, kQuiet));
+        }
+        return v;
+    }();
+    return list;
+}
+
+const std::vector<const IniSetting*>& everyKey() {
+    static const std::vector<const IniSetting*> list = [] {
+        std::vector<const IniSetting*> v;
+        v.reserve(iniSettings().size() + hiddenKeys().size());
+        for (const IniSetting& s : iniSettings()) v.push_back(&s);
+        for (const IniSetting& s : hiddenKeys()) v.push_back(&s);
+        return v;
+    }();
+    return list;
+}
+
+const std::vector<const IniSetting*>& effectKeys() {
+    static const std::vector<const IniSetting*> list = [] {
+        std::vector<const IniSetting*> v;
+        for (const IniSetting* s : everyKey())
+            if (s->field.ofEffects()) v.push_back(s);
+        return v;
+    }();
+    return list;
+}
+
+int indexOf(const std::string& sectionKey) {
+    static const std::unordered_map<std::string, int> index = [] {
+        std::unordered_map<std::string, int> m;
+        for (size_t i = 0; i < everyKey().size(); ++i) m.emplace(settings::sectionKey(*everyKey()[i]), int(i));
         return m;
     }();
     const auto it = index.find(sectionKey);
-    return it == index.end() ? nullptr : it->second;
+    return it == index.end() ? -1 : it->second;
+}
+
+const IniSetting* findKey(const std::string& sectionKey) {
+    const int at = indexOf(sectionKey);
+    return at < 0 ? nullptr : everyKey()[size_t(at)];
+}
+
+const IniSetting* findSetting(const std::string& sectionKey) {
+    const IniSetting* s = findKey(sectionKey);
+    return s && s->page != kNoPage ? s : nullptr;
 }
 
 std::string sectionKey(const IniSetting& s) { return std::string(s.section) + "." + s.key; }
 
+bool takeWord(const IniSetting& s, const std::string& low, const std::string& raw, Config& c) {
+    const Field& f = s.field;
+    if (f.kind() == Field::Kind::Own) return f.take(c, low, raw);
+    if (s.control == Control::Line) {  // as written: a card's name, a file's
+        f.word(c) = low == "auto" ? std::string() : raw;
+        return true;
+    }
+    size_t at = placeOf(s, low);
+    for (const OldWord& w : kOldWords)
+        if (at == s.tokens.size() && low == w.was && std::strcmp(s.key, w.key) == 0) at = placeOf(s, w.now);
+    if (at == s.tokens.size() && (low == "on" || low == "true")) at = placeOf(s, "1");
+    if (at == s.tokens.size() && (low == "off" || low == "false")) at = placeOf(s, "0");
+    if (at < s.tokens.size()) {
+        switch (f.kind()) {
+            case Field::Kind::Word: f.word(c) = s.tokens[at]; break;
+            case Field::Kind::Letter: f.set(c, at ? std::toupper(static_cast<unsigned char>(*s.tokens[at])) : 0); break;
+            case Field::Kind::Choice: f.set(c, int(at)); break;
+            default: f.set(c, numberOf(s, at)); break;
+        }
+        return true;
+    }
+    if (f.kind() != Field::Kind::Number || s.min >= s.max) return false;
+    int n = 0;
+    const bool clamp = (s.marks & kClamp) != 0;
+    if (!numberIn(low, clamp ? -100000 : s.min, clamp ? 100000 : s.max, n)) return false;
+    f.set(c, std::clamp(n, s.min, s.max));
+    return true;
+}
+
 std::string tokenOf(const IniSetting& s, const Config& c) {
-    if (s.flag) return c.effects.*s.flag ? s.tokens[1] : s.tokens[0];  // 2.2.2: [effects] by the entry's field
-    if (s.number) return std::to_string(c.effects.*s.number);
-    const std::string k = sectionKey(s);
-    if (k == "renderer.api") return apiToken(c.api);
-    if (k == "renderer.gpu") return c.gpu.empty() ? "auto" : c.gpu;
-    if (k == "report.auto") return c.reportAuto ? "1" : "0";
-    if (k == "report.disconnects") return c.reportDisconnects ? "1" : "0";  // 3.0.20-beta.60
-    if (k == "pad.enabled") return c.padEnabled ? "1" : "0";  // 2.9
-    if (k == "launcher.direct_start") return c.directStart ? "1" : "0";  // 2.11
-    if (k == "client.exe_4gb") return c.clientExe4gb ? "1" : "0";  // 3.0.22-beta.44
-    if (k == "client.cps") return c.clientCps ? "1" : "0";  // 3.0.1-beta.5
-    if (k == "client.bink") return c.clientBink ? "1" : "0";
-    if (k == "client.ijl") return c.clientIjl ? "1" : "0";  // 3.0.1-beta.6
-    if (k == "client.mss") return c.clientMss ? "1" : "0";  // 3.0.1-beta.7
-    if (k == "client.roext") return c.clientRoext ? "1" : "0";  // 3.0.1-beta.8
-    if (k == "client.updates") return c.clientUpdates ? "1" : "0";  // 3.0.2-beta.5
-    if (k == "display.window_lock") return c.gameWindow.lock ? "1" : "0";
-    if (k == "display.window_on_top") return c.gameWindow.onTop ? "1" : "0";
-    if (k == "roext.mouse_buttons") return c.roext.mouseButtons ? "1" : "0";
-    if (k == "roext.alt_f4") return c.roext.altF4 ? "1" : "0";
-    if (k == "roext.minimize_key") return c.roext.minimizeKey ? "1" : "0";
-    if (k == "roext.free_cpu") return std::to_string(c.roext.freeCpu);
-    if (k == "roext.code_page") return std::to_string(c.roext.codePage);
-    if (k == "display.window_x") return std::to_string(c.gameWindow.x);
-    if (k == "display.window_y") return std::to_string(c.gameWindow.y);
-    if (k == "windows.title_name") return c.windowTitleName ? "1" : "0";  // 3.0.3-beta.2
-    if (k == "windows.remember_place") return c.windowRememberPlace ? "1" : "0";
-    if (k == "windows.others_light") return c.windowOthersLight ? "1" : "0";  // 3.0.3-beta.3
-    if (k == "windows.others_music") return c.windowOthersMusic ? "1" : "0";
-    if (k == "windows.others_sounds") return c.windowOthersSounds ? "1" : "0";  // 3.0.3-beta.9
-    if (k == "windows.switch_keys") return windowKeysToken(c.windowKeys);  // 3.0.3-beta.6
-    if (k.rfind("keys.", 0) == 0)  // 3.0.24-beta.55: the walk mode's keys
-        for (int b = 0; b < keybinds::kBinds; ++b)
-            if (k.compare(5, std::string::npos, keybinds::settingKey(keybinds::Bind(b))) == 0)
-                return keybinds::tokenOf(c.keys.scan[b]);
-    if (k == "panel.show") return c.panelShow ? "1" : "0";  // 3.0.3-beta.8
-    if (k == "interface.minimap") return c.newMinimap ? "1" : "0";  // 3.0.11-beta.1
-    if (k == "interface.minimap_npcs") return c.minimapNpcs ? "1" : "0";  // 3.0.11-beta.6
-    if (k == "interface.minimap_warps") return c.minimapWarps ? "1" : "0";
-    if (k == "interface.minimap_mobs") return c.minimapMobs ? "1" : "0";
-    if (k == "interface.net_badge") return c.netBadge ? "1" : "0";  // 3.0.11-beta.122
-    if (k == "interface.smooth_fixes") return c.smoothFixes ? "1" : "0";  // 3.0.11-beta.123
-    if (k == "interface.predict_walk") return c.predictWalk ? "1" : "0";  // 3.0.11-beta.130
-    if (k == "interface.minimap_style") return mapStyleToken(c.minimapStyle);  // 3.0.11-beta.120
-    if (k == "interface.minimap_kafra") return c.minimapKafra ? "1" : "0";  // 3.0.11-beta.119
-    if (k == "interface.minimap_view") return c.minimapView ? "1" : "0";    // 3.0.11-beta.187
-    if (k == "interface.minimap_classic") return c.minimapClassic ? "1" : "0";  // 3.0.11-beta.222
-    if (k == "interface.exp_bars") return c.expBars ? "1" : "0";                // 3.0.11-beta.236
-    if (k == "interface.exp_gain") return c.expGain ? "1" : "0";                // 3.0.11-beta.237
-    if (k == "interface.chat_fade") return std::to_string(c.chatFade);          // 3.0.11-beta.240
-    if (k == "interface.long_chat") return c.longChat ? "1" : "0";              // 3.0.13-beta.12
-    if (k == "interface.chat_own_line") return c.chatOwnLine ? "1" : "0";       // 3.0.26-beta.3
-    if (k == "interface.chat_look") return chatLookToken(c.chatLook);           // 3.0.26-beta.5
-    if (k == "interface.chat_mention") return std::to_string(c.chatMention);   // 3.0.26-beta.6
-    if (k == "interface.chat_times") return c.chatTimes ? "1" : "0";
-    if (k == "interface.chat_person_tabs") return c.chatPersonTabs ? "1" : "0";
-    if (k == "interface.chat_events_one_row") return c.chatEventsOneRow ? "1" : "0";  // 3.0.26-beta.8
-    if (k == "interface.chat_log") return c.chatLog ? "1" : "0";                // 3.0.13-beta.3
-    if (k == "interface.skill_jokes") return c.skillJokes ? "1" : "0";          // 3.0.13-beta.8
-    if (k == "interface.swear_filter") return c.swearFilter ? "1" : "0";        // 3.0.13-beta.9
-    if (k == "interface.chat_party") return c.chatParty;                        // 3.0.13-beta.3
-    if (k == "interface.chat_guild") return c.chatGuild;
-    if (k == "interface.chat_own") return c.chatOwn;
-    if (k == "interface.chat_others") return c.chatOthers;
-    if (k == "interface.minimap_party") return c.minimapParty ? "1" : "0";
-    if (k == "interface.minimap_hd") return c.minimapHd ? "1" : "0";        // 3.0.11-beta.72
-    if (k == "interface.pack_icons") return c.packIcons ? "1" : "0";        // 3.0.11-beta.74
-    if (k == "interface.hotbar_per_character") return c.hotbarPerCharacter ? "1" : "0";  // 3.0.11-beta.78
-    if (k == "interface.hotbar_ammo") return c.hotbarAmmo ? "1" : "0";                    // 3.0.11-beta.125
-    if (k == "interface.item_words") return c.itemWords ? "1" : "0";  // 3.0.28-beta.31
-    if (k == "interface.element_colours") return c.elementColours ? "1" : "0";  // 3.0.18-beta.144
-    if (k == "interface.ammo_sound") return c.ammoSound ? "1" : "0";                      // 3.0.11-beta.129
-    if (k == "interface.pad_hints") return c.padHints ? "1" : "0";                         // 3.0.11-beta.86
-    if (k == "interface.target_ring") return targetRingToken(c.targetRing);                // 3.0.11-beta.87
-    if (k == "interface.mob_hp") return mobHpToken(c.mobHp);                               // 3.0.11-beta.95
-    if (k == "interface.mob_hp_percent") return c.mobHpPercent ? "1" : "0";                // 3.0.11-beta.293
-    if (k == "interface.screen_shake") return c.screenShake ? "1" : "0";                   // 3.0.13-beta.8
-    if (k == "interface.follow") return c.follow ? "1" : "0";                              // 3.0.13-beta.11
-    if (k == "interface.esc_cutin") return c.escCutin ? "1" : "0";                         // 3.0.13-beta.10
-    if (k == "interface.quick_teleport") return c.quickTeleport ? "1" : "0";               // 3.0.13-beta.7
-    if (k == "interface.who_hits") return c.whoHits ? "1" : "0";                           // 3.0.13-beta.13
-    if (k == "interface.far_bars") return c.farBars ? "1" : "0";                           // 3.0.20-beta.84
-    if (k == "interface.boss_bars") return c.bossBars ? "1" : "0";                         // 3.0.13-beta.3
-    if (k == "interface.pad_walk") return padWalkToken(c.padWalk);                         // 3.0.11-beta.88
-    if (k == "interface.walk_arrow") return walkLookToken(c.walkArrow);                    // 3.0.11-beta.103
-    if (k.rfind("interface.key_", 0) == 0) {  // 3.0.18-beta.125: our windows' Ctrl letters
-        const std::string w = k.substr(14);
-        const closedwin::Own o = w == "hunt" ? closedwin::Own::Hunt : w == "mvp" ? closedwin::Own::Mvp
-                                 : w == "tracker" ? closedwin::Own::Tracker : w == "party" ? closedwin::Own::Party
-                                 : w == "collection" ? closedwin::Own::Collection  // 3.0.25-beta.22
-                                 : w == "quests" ? closedwin::Own::Quests
-                                                     : closedwin::Own::Recap;
-        const char ch = c.ownKeys[size_t(o)];
-        return ch ? std::string(1, char(std::tolower(ch))) : std::string("off");
+    const Field& f = s.field;
+    switch (f.kind()) {
+        case Field::Kind::None: return "";
+        case Field::Kind::Own: return f.give(c);
+        case Field::Kind::Word: {
+            if (!f.word(c).empty()) return f.word(c);
+            // nothing said: «auto» for a line; a group of the AI pictures shows the model it comes out with
+            const int group = f.placeIn(&AiSettings::models);
+            return group >= 0 ? c.ai.modelFor(ai::Group(group)) : s.control == Control::Line ? "auto" : "";
+        }
+        case Field::Kind::Letter: {
+            const int letter = f.value(c);
+            return letter ? std::string(1, char(std::tolower(letter))) : s.tokens[0];
+        }
+        case Field::Kind::Choice: {
+            const size_t at = size_t(f.value(c));
+            return at < s.tokens.size() ? s.tokens[at] : s.tokens[0];
+        }
+        default: break;
     }
-    if (k == "interface.cursor_now") return c.cursorNow ? "1" : "0";  // 3.0.28-beta.23
-    if (k == "interface.cursor") return cursorLookToken(c.cursorLook);                     // 3.0.11-beta.198
-    if (k == "interface.walk_mark") return c.walkMark ? "1" : "0";                         // 3.0.11-beta.105
-    if (k == "interface.arrows_walk") return c.arrowsWalk ? "1" : "0";  // 3.0.18-beta.207
-    if (k == "interface.walk_mode") return c.walkMode ? "1" : "0";      // 3.0.18-beta.208
-    if (k == "interface.control_hints") return c.keyHints ? "1" : "0";      // 3.0.21-beta.13
-    if (k == "interface.space_action") return c.spaceAction ? "1" : "0";  // 3.0.18-beta.209
-    if (k == "interface.pad_tiles") return c.padTiles ? "1" : "0";                         // 3.0.11-beta.90
-    if (k == "interface.minimap_way") return wayOnGroundToken(c.minimapWay);  // 3.0.11-beta.33
-    if (k == "interface.buffs") return buffsLookToken(c.buffs);               // 3.0.11-beta.35
-    if (k == "interface.buffs_overflow") return buffsOverflowToken(c.buffsOverflow);  // 3.0.11-beta.63
-    if (k == "interface.character") return characterLookToken(c.character);  // 3.0.11-beta.36
-    if (k == "interface.view3d_buttons") return c.view3dButtons ? "1" : "0";  // 3.0.21-beta.12
-    if (k == "interface.level_marks") return c.levelMarks ? "1" : "0";  // 3.0.27-beta.86
-    if (k == "interface.next_step") return c.nextStep ? "1" : "0";  // 3.0.27-beta.89
-    if (k == "interface.target") return c.targetCard ? "1" : "0";              // 3.0.11-beta.38
-    if (k == "interface.party") return c.partyPanel ? "1" : "0";               // 3.0.11-beta.39
-    if (k == "interface.tracker") return c.tracker ? "1" : "0";                // 3.0.11-beta.70
-    if (k == "interface.hotbar") return c.hotbar ? "1" : "0";                  // 3.0.11-beta.40
-    if (k == "interface.chat") return c.chat ? "1" : "0";                      // 3.0.11-beta.41
-    if (k == "interface.items") return c.itemsWindow ? "1" : "0";              // 3.0.11-beta.42
-    if (k == "interface.item_toast") return c.itemToast ? "1" : "0";           // 3.0.11-beta.186
-    if (k == "interface.status") return c.statusWindow ? "1" : "0";
-    if (k == "interface.skills") return c.skillsWindow ? "1" : "0";  // 3.0.11-beta.96
-    if (k == "interface.equip") return c.equipWindow ? "1" : "0";    // 3.0.11-beta.97
-    if (k == "interface.npc_talk") return c.npcWindow ? "1" : "0";   // 3.0.11-beta.98
-    if (k == "interface.npc_remember") return c.npcRemember ? "1" : "0";  // 3.0.11-beta.255
-    if (k == "interface.portraits") return c.portraits ? "1" : "0";  // 3.0.11-beta.273
-    if (k == "interface.char_carousel") return c.charCarousel ? "1" : "0";  // 3.0.11-beta.275
-    if (k == "interface.delay_ring") return c.delayRing ? "1" : "0";  // 3.0.11-beta.276
-    if (k == "interface.death_recap") return c.deathRecap ? "1" : "0";  // 3.0.11-beta.277
-    if (k == "interface.hunt_panel") return c.huntPanel ? "1" : "0";  // 3.0.11-beta.278
-    if (k == "interface.mob_card") return c.mobCard ? "1" : "0";  // 3.0.11-beta.279
-    if (k == "interface.mvp_timers") return c.mvpTimers ? "1" : "0";  // 3.0.11-beta.280
-    if (k == "interface.potion_warn") return c.potionWarn ? "1" : "0";  // 3.0.11-beta.281
-    if (k == "interface.party_alarm") return c.partyAlarm ? "1" : "0";  // 3.0.11-beta.282
-    if (k == "interface.drop_names") return c.dropNames ? "1" : "0";  // 3.0.11-beta.283
-    if (k == "interface.drop_highlight") return c.dropHighlight ? "1" : "0";  // 3.0.11-beta.283
-    if (k == "interface.layout_per_char") return c.layoutPerChar ? "1" : "0";  // 3.0.11-beta.288
-    if (k == "interface.homun_ai") return c.homunAi ? "1" : "0";  // 3.0.11-beta.290
-    if (k == "interface.homun_aggressive") return c.homunAggressive ? "1" : "0";
-    if (k == "interface.homun_defend") return c.homunDefend ? "1" : "0";
-    if (k == "interface.homun_skills") return c.homunSkills ? "1" : "0";
-    if (k == "interface.shop") return c.shopWindow ? "1" : "0";      // 3.0.11-beta.100
-    if (k == "interface.storage") return c.storageWindow ? "1" : "0";  // 3.0.11-beta.115
-    if (k == "interface.trade") return c.tradeWindow ? "1" : "0";      // 3.0.11-beta.116
-    if (k == "interface.menu") return c.menuWindow ? "1" : "0";        // 3.0.11-beta.140
-    if (k == "interface.cards") return c.cardWindows ? "1" : "0";      // 3.0.11-beta.149
-    if (k == "interface.asks") return c.askWindows ? "1" : "0";        // 3.0.11-beta.150
-    if (k == "interface.messages") return c.messageBoxes ? "1" : "0";  // 3.0.11-beta.151
-    if (k == "interface.login") return c.loginWindow ? "1" : "0";
-    if (k == "interface.login_status") return c.loginStatus ? "1" : "0";  // 3.0.11-beta.173
-    if (k == "interface.login_news") return c.loginNews ? "1" : "0";      // 3.0.11-beta.174
-    if (k == "interface.login_view") return loginview::token(c.loginView);  // 3.0.11-beta.177
-    if (k == "interface.char_select") return c.charSelectWindow ? "1" : "0";  // 3.0.11-beta.152
-    if (k == "interface.char_make") return c.charMakeWindow ? "1" : "0";      // 3.0.11-beta.153
-    if (k == "interface.cart") return c.cartWindow ? "1" : "0";               // 3.0.11-beta.154
-    if (k == "interface.counts") return c.countWindow ? "1" : "0";            // 3.0.11-beta.155
-    if (k == "interface.vending") return c.vendWindow ? "1" : "0";            // 3.0.11-beta.156
-    if (k == "interface.picks") return c.pickWindows ? "1" : "0";             // 3.0.11-beta.157
-    if (k == "interface.party_setup") return c.partySetupWindow ? "1" : "0";  // 3.0.11-beta.158
-    if (k == "interface.pet") return c.petWindow ? "1" : "0";                 // 3.0.11-beta.159
-    if (k == "interface.homun") return c.homunWindow ? "1" : "0";             // 3.0.11-beta.160
-    if (k == "interface.merc") return c.mercWindow ? "1" : "0";               // 3.0.11-beta.161
-    if (k == "interface.settings_window") return c.optionsWindow ? "1" : "0";  // 3.0.11-beta.162 (.7: its key)
-    if (k == "interface.social") return c.socialWindow ? "1" : "0";           // 3.0.11-beta.163
-    if (k == "interface.servers") return c.serverWindow ? "1" : "0";          // 3.0.11-beta.164
-    if (k == "interface.guild") return c.guildWindow ? "1" : "0";             // 3.0.11-beta.165
-    if (k == "interface.my_shop") return c.myShopWindow ? "1" : "0";          // 3.0.11-beta.166
-    if (k == "interface.vend_setup") return c.vendSetupWindow ? "1" : "0";    // 3.0.16-beta.33
-    if (k == "interface.sale_chime") return c.saleChime ? "1" : "0";
-    if (k == "interface.whisper_setup") return c.whisperSetupWindow ? "1" : "0";  // 3.0.11-beta.168
-    if (k == "interface.macros") return c.macroWindow ? "1" : "0";            // 3.0.11-beta.169
-    if (k == "interface.tips") return c.tipWindow ? "1" : "0";                // 3.0.11-beta.204
-    if (k == "interface.loading_bar") return c.loadingBar ? "1" : "0";        // 3.0.18-beta.180
-    if (k == "interface.emotes") return c.emoteWindow ? "1" : "0";            // 3.0.11-beta.205
-    if (k == "interface.commands") return c.commandWindow ? "1" : "0";        // 3.0.11-beta.206
-    if (k == "interface.chat_rooms") return c.chatRoomWindows ? "1" : "0";    // 3.0.11-beta.207
-    if (k == "interface.detail_console") return c.detailConsole ? "1" : "0";  // 3.0.11-beta.209
-    if (k == "interface.popups") return c.popupMenus ? "1" : "0";             // 3.0.11-beta.211
-    if (k == "interface.whispers") return c.whisperWindows ? "1" : "0";       // 3.0.11-beta.212
-    if (k == "interface.skill_cells") return c.skillCells ? "1" : "0";  // 3.0.11-beta.142
-    if (k == "interface.mouse_cell") return c.mouseCell ? "1" : "0";    // 3.0.16-beta.7
-    if (k == "interface.wall_cell") return c.wallCell ? "1" : "0";      // 3.0.25-beta.3
-    if (k == "interface.seamless_maps") return c.seamlessMaps ? "1" : "0";  // 3.0.25-beta.21
-    if (k == "interface.kill_counts") return c.killCounts ? "1" : "0";      // 3.0.25-beta.22
-    if (k == "interface.collection") return c.collection ? "1" : "0";       // 3.0.25-beta.22
-    if (k == "interface.quests") return c.quests ? "1" : "0";               // 3.0.27-beta.92
-    if (k == "interface.refine_chance") return c.refineChance ? "1" : "0";      // 3.0.25-beta.23
-    if (k == "interface.gear_bonuses") return c.gearBonuses ? "1" : "0";        // 3.0.27-beta.13 (idea 18)
-    if (k == "interface.taming_chance") return c.tamingChance ? "1" : "0";      // 3.0.25-beta.23
-    if (k == "interface.pharmacy_chance") return c.pharmacyChance ? "1" : "0";  // 3.0.25-beta.23
-    if (k == "interface.smart_cast") return c.smartCast ? "1" : "0";            // 3.0.25-beta.24
-    if (k == "interface.target_skip_taken") return c.targetSkipTaken ? "1" : "0";      // 3.0.27-beta.10 (#291)
-    if (k == "interface.target_skip_plants") return c.targetSkipPlants ? "1" : "0";    // 3.0.27-beta.10 (#291)
-    if (k == "interface.target_bosses_first") return c.targetBossesFirst ? "1" : "0";  // 3.0.27-beta.10 (#291)
-    if (k == "interface.heal_lowest") return c.healLowest ? "1" : "0";                 // 3.0.27-beta.10 (#291)
-    if (k == "interface.target_skip_passive") return c.targetSkipPassive ? "1" : "0";  // 3.0.27-beta.11 (idea 10)
-    if (k == "interface.target_after_kill") return c.targetAfterKill ? "1" : "0";      // 3.0.27-beta.11 (idea 10)
-    if (k == "interface.head_bar_self") return c.headBarSelf ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
-    if (k == "interface.head_bars_party") return c.headBarsParty ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
-    if (k == "interface.head_bar_numbers") return c.headBarNumbers ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
-    if (k == "interface.head_bar_ticks") return c.headBarTicks ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
-    if (k == "interface.head_bar_hide_full") return c.headBarHideFull ? "1" : "0";  // 3.0.27-beta.12 (idea 8)
-    if (k == "interface.target_of_target") return c.targetOfTarget ? "1" : "0";      // 3.0.27-beta.12 (idea 17)
-    if (k == "interface.boss_frame") return c.bossFrame ? "1" : "0";                 // 3.0.27-beta.12 (idea 17)
-    if (k == "interface.short_numbers") return c.shortNumbers ? "1" : "0";           // 3.0.27-beta.12 (idea 15)
-    if (k == "interface.miss_hidden") return c.missHidden ? "1" : "0";               // 3.0.27-beta.12 (idea 15)
-    if (k == "interface.layout_grid") return c.layoutGrid ? "1" : "0";  // 3.0.27-beta.14 (idea 11)
-    if (k == "interface.layout_grid_step") return std::to_string(c.layoutGridStep);
-    if (k == "interface.layout_placeholders") return c.layoutPlaceholders ? "1" : "0";
-    if (k == "interface.layout_file") return c.layoutFile.empty() ? "auto" : c.layoutFile;
-    if (k == "interface.pad_layout") return c.padLayout ? "1" : "0";
-    if (k == "interface.pad_bigger") return c.padBigger ? "1" : "0";
-    if (k == "interface.own_colours") return c.ownColours ? "1" : "0";  // 3.0.27-beta.14 (idea 13)
-    if (k == "interface.colour_role") return c.colourRole;
-    if (k == "interface.theme_file") return c.themeFile.empty() ? "auto" : c.themeFile;
-    if (k == "interface.party_frames") return c.partyFrames ? "1" : "0";             // 3.0.27-beta.13 (idea 16)
-    if (k == "interface.number_opacity") return std::to_string(c.numberOpacity);     // 3.0.27-beta.12 (idea 15)
-    if (k == "interface.number_motion") return numberMotionToken(c.numberMotion);    // 3.0.27-beta.12 (idea 15)
-    if (k == "interface.party_marks") return c.partyMarks ? "1" : "0";                 // 3.0.27-beta.10 (#292)
-    if (k == "interface.names_monsters") return c.namesMonsters ? "1" : "0";           // 3.0.27-beta.11 (idea 9)
-    if (k == "interface.names_npcs") return c.namesNpcs ? "1" : "0";
-    if (k == "interface.names_players") return c.namesPlayers ? "1" : "0";
-    if (k == "interface.names_pets") return c.namesPets ? "1" : "0";
-    if (k == "interface.corner_clock") return c.cornerClock ? "1" : "0";              // 3.0.27-beta.11 (idea 14)
-    if (k == "interface.server_position") return c.serverPosition ? "1" : "0";        // 3.0.27-beta.11 (idea 20)
-    if (k == "interface.party_buffs") return partyBuffsToken(c.partyBuffs);     // 3.0.25-beta.24
-    if (k == "interface.hotbar_supplies") return c.hotbarSupplies ? "1" : "0";  // 3.0.16-beta.8
-    if (k == "interface.hotbar_next") return c.hotbarNext ? "1" : "0";  // 3.0.27-beta.15 (idea 12)
-    if (k == "interface.hotbar_third") return c.hotbarThird ? "1" : "0";
-    if (k == "interface.hotbar_own") return c.hotbarOwn ? "1" : "0";
-    if (k == "interface.hotbar_sets") return c.hotbarSets ? "1" : "0";
-    if (k == "interface.edge_walk") return c.edgeWalk ? "1" : "0";  // 3.0.27-beta.16 (idea 22)
-    if (k == "interface.hotbar_next_shape") return c.hotbarNextShape;
-    if (k == "interface.hotbar_third_shape") return c.hotbarThirdShape;
-    if (k == "interface.hotbar_own_shape") return c.hotbarOwnShape;
-    if (k == "interface.skill_needs") return c.skillNeeds ? "1" : "0";  // 3.0.16-beta.13
-    if (k == "interface.combo_window") return c.comboWindow ? "1" : "0";
-    if (k == "interface.broken_gear") return c.brokenGear ? "1" : "0";
-    if (k == "interface.pet_hunger") return c.petHunger ? "1" : "0";
-    if (k == "interface.ground_timers") return c.groundTimers ? "1" : "0";  // 3.0.16-beta.21
-    if (k == "interface.signs") return c.worldSigns ? "1" : "0";        // 3.0.16-beta.7
-    if (k == "interface.ground_counts") return c.groundCounts ? "1" : "0";  // 3.0.11-beta.143
-    if (k == "interface.animations") return c.animations ? "1" : "0";  // 3.0.11-beta.46
-    if (k == "interface.uaui_motion") return c.uauiMotion ? "1" : "0";  // 3.0.18-beta.58
-    if (k == "interface.uaui_effects") return c.uauiEffects ? "1" : "0";  // 3.0.18-beta.61
-    if (k == "interface.uaui_showcase") return c.uauiShowcase ? "1" : "0";  // 3.0.18-beta.11
-    if (k == "interface.theme") return c.uiTheme;  // 3.0.18-beta.13
-    if (k == "interface.accent") return c.uiAccent;  // 3.0.24-beta.19
-    for (int g = 0; g < uitheme::kGroups; ++g)
-        if (k == themeGroupKey(uitheme::Group(g))) return c.uiGroups[size_t(g)];
-    if (k == "interface.panel_opacity") return std::to_string(c.hudOpacity);  // 3.0.11-beta.47
-    if (k == "interface.cast") return c.castLabel ? "1" : "0";                 // 3.0.11-beta.48
-    if (k == "interface.monster_casts") return c.monsterCasts ? "1" : "0";     // 3.0.27-beta.9 (#293)
-    if (k == "interface.low_hp_edge") return std::to_string(c.lowHpEdge);      // 3.0.11-beta.50
-    if (k == "interface.size") return c.uiSize > 0 ? std::to_string(c.uiSize) : "auto";  // 3.0.11-beta.54
-    if (k == "interface.text_size") return std::to_string(c.textSize);  // 3.0.11-beta.67
-    if (k == "interface.item_windows") return std::to_string(c.itemWindows);  // 3.0.15-beta.9
-    if (k == "interface.window_opacity") return std::to_string(c.windowOpacity);
-    if (k == "interface.reference") return c.referenceWindow ? "1" : "0";  // 3.0.11-beta.7
-    if (k == "interface.settings_full") return c.settingsFull ? "1" : "0";  // 3.0.24-beta.2
-    if (k == "windows.start_count") return std::to_string(c.windowStartCount);  // 3.0.4-beta.4
-    if (k == "camera.indoor") return c.cameraIndoor ? "1" : "0";                // 3.0.4-beta.5
-    if (k == "camera.zoom_limit") return c.cameraZoomLimit ? "1" : "0";         // 3.0.4-beta.17
-    if (k == "camera.remember") return c.cameraRemember ? "1" : "0";            // 3.0.11-beta.184
-    if (k == "camera.tilt") return c.cameraTilt;                                // 3.0.13-beta.5
-    if (k == "camera.smooth") return c.cameraSmooth ? "1" : "0";               // 3.0.27-beta.11 (idea 19)
-    if (k == "view3d.fov_first") return std::to_string(c.view3dFovFirst);       // 3.0.19-beta.10
-    if (k == "view3d.fov_behind") return std::to_string(c.view3dFovBehind);
-    if (k == "view3d.mouse") return std::to_string(c.view3dMouse);
-    if (k == "view3d.distance") return std::to_string(c.view3dDistance);
-    if (k == "view3d.threat") return c.view3dThreat ? "1" : "0";  // 3.0.19-beta.36
-    if (k == "view3d.aim_pull") return c.view3dAimPull ? "1" : "0";
-    if (k == "view3d.crosshair") return crosshairToken(c.view3dCrosshair);  // 3.0.24-beta.116
-    if (k == "view3d.fan") return c.view3dFan ? "1" : "0";                  // 3.0.24-beta.118
-    if (k == "view3d.face") return c.view3dFace ? "1" : "0";  // 3.0.19-beta.39
-    if (k == "view3d.shoulder") return c.view3dShoulder ? "1" : "0";  // 3.0.19-beta.54
-    if (k == "view3d.own_models") return c.view3dOwnModels ? "1" : "0";  // 3.0.20-beta.4
-    if (k == "view3d.fast_ground") return c.view3dFastGround ? "1" : "0";  // 3.0.19-beta.42
-    if (k == "view3d.free_speed") return std::to_string(c.view3dFreeSpeed);  // 3.0.22-beta.24
-    if (k == "view3d.free_smooth") return c.view3dFreeSmooth ? "1" : "0";
-    if (k == "view3d.mouse_smooth") return c.view3dMouseSmooth ? "1" : "0";  // 3.0.24-beta.127
-    if (k == "buffs.eaten") return c.buffEaten ? "1" : "0";  // 3.0.29-beta.1
-    if (k == "buffs.timers") return c.buffTimers ? "1" : "0";                   // 3.0.4-beta.6
-    if (k.compare(0, 7, "notify.") == 0) {                   // 3.0.4-beta.3
-        const NotifySettings& n = c.notify;
-        const std::string w = k.substr(7);
-        if (w == "buff_seconds") return std::to_string(n.buffSeconds);  // 3.0.7-beta.6
-        if (w == "party_hp") return std::to_string(n.partyHp);
-        if (w == "recovered_percent") return std::to_string(n.recoveredPercent);  // 3.0.7-beta.7
-        for (size_t i = 0; i < kNotifyBoxCount; ++i)
-            if (w == kNotifyBoxes[i].key) return n.*kNotifyBoxes[i].field ? "1" : "0";
-        return "0";
-    }
-    if (k == "panel.layout") return panelLayoutToken(c.panelLayout);
-    if (k == "panel.size") return std::to_string(c.panelSize);
-    if (k == "panel.opacity") return std::to_string(c.panelOpacity);
-    if (k == "renderer.safe_mode") return c.safeMode ? "1" : "0";  // 2.12
-    if (k == "stats.send") return c.statsSend ? "1" : "0";
-    if (k == "renderer.bridge") return c.bridge ? "1" : "0";
-    if (k == "renderer.cross_present") return c.crossPresent ? "1" : "0";  // 3.0.19-beta.9
-    if (k == "renderer.gpu_priority") return c.gpuPriority ? "1" : "0";  // 3.0.27-beta.9 (#290)
-    if (k == "renderer.remix") return c.remix ? "1" : "0";
-    if (k == "display.high_resolution") return c.highResolution ? "1" : "0";
-    if (k == "quality.render_scale") return std::to_string(c.renderScale);
-    if (k == "quality.world_scale") return std::to_string(c.worldScale);  // 2.5.16
-    if (k == "quality.full_colour") return c.fullColour ? "1" : "0";        // 2.5.18
-    if (k == "quality.batch_ground") return c.batchGround ? "1" : "0";      // 3.0.19-beta.50
-    if (k == "quality.super_light") return c.superLight ? "1" : "0";        // 2.5.20
-    if (k == "frames.battery_saver") return c.batterySaver ? "1" : "0";
-    if (k == "frames.battery_fps") return std::to_string(c.batteryFps);
-    if (k == "quality.sharpen") return std::to_string(c.sharpen);
-    if (k == "display.ui_filter") return uiFilterToken(c.uiFilter);
-    if (k == "display.window_art") return windowArtToken(c.windowArt);
-    if (k == "display.dpi_aware") return dpiAwareToken(c.dpiAware);  // 3.0.22-beta.6
-    if (k == "display.crisp_text") return c.crispText ? "1" : "0";
-    if (k == "display.crisp_numbers") return c.crispNumbers ? "1" : "0";  // 3.0.18-beta.178
-    if (k == "display.number_style") return numberStyleToken(c.numberStyle);  // 3.0.25-beta.25
-    if (k == "quality.dlss") return c.dlss;
-    if (k == "quality.dlss_scale") return std::to_string(c.dlssScale);  // 2.4.2
-    if (k == "quality.dlss_width") return std::to_string(c.dlssWidth);
-    if (k == "quality.dlss_height") return std::to_string(c.dlssHeight);
-    if (k == "quality.dlss_model") return c.dlssModel;
-    if (k == "quality.dlss_wait") return c.dlssWait ? "1" : "0";             // 3.0.27-beta.95
-    if (k == "view3d.near_maps_light") return c.nearMapsLight ? "1" : "0";  // 3.0.27-beta.95
-    if (k == "quality.msaa") return std::to_string(c.msaa);
-    if (k == "quality.taa") return c.taa ? "1" : "0";
-    if (k == "quality.alpha_to_coverage") return c.alphaToCoverage ? "1" : "0";
-    const AiSettings& a = c.ai;
-    if (k == "ai.enabled") return a.enabled ? "1" : "0";
-    if (k == "ai.ground") return a.ground ? "1" : "0";
-    if (k == "ai.objects") return a.objects ? "1" : "0";
-    if (k == "ai.monsters") return a.monsters ? "1" : "0";
-    if (k == "ai.players") return a.players ? "1" : "0";
-    if (k == "ai.npcs") return a.npcs ? "1" : "0";
-    if (k == "ai.items") return a.items ? "1" : "0";
-    if (k == "ai.effects") return a.effects ? "1" : "0";
-    if (k == "ai.icons") return a.icons ? "1" : "0";
-    if (k == "ai.ui_pieces") return a.uiPieces ? "1" : "0";
-    if (k == "ai.model") return a.model;
-    if (k == "ai.sprite_model") return a.spriteModel;
-    if (k == "ai.small_pictures") return a.smallPictures ? "1" : "0";  // 1.6.3
-    if (k == "ai.small_side") return std::to_string(a.smallSide);
-    if (k == "ai.small_model") return a.smallModel;
-    if (k.rfind("ai.model_", 0) == 0) {  // 1.6: a group's, as it comes out (its own, or model / sprite_model)
-        ai::Group g;
-        if (ai::parseGroup(k.substr(9), g)) return a.modelFor(g);
-    }
-    if (k == "ai.denoise") return std::to_string(a.denoise);
-    if (k == "ai.scale") return std::to_string(a.scale);
-    if (k == "ai.budget") return std::to_string(a.budget);
-    if (k == "ai.min_size") return std::to_string(a.minSize);
-    if (k == "ai.max_size") return std::to_string(a.maxSize);
-    if (k == "ai.ahead") return a.ahead ? "1" : "0";
-    if (k == "ai.dyes") return a.dyes ? "1" : "0";  // 2.5.23
-    if (k == "ai.compress") return a.compress;
-    if (k == "ai.generate") return a.generate ? "1" : "0";
-    if (k == "quality.anisotropy") return std::to_string(c.anisotropy);
-    if (k == "effects.preset") return effect_groups::presetToken(c.effects.preset);  // 2.2
-    for (int g = 0; g < kEffectGroups; ++g) {
-        const std::string word = std::string("effects.group_") + effect_groups::groupWord(g);
-        if (k == word) return c.effects.groups[g] ? "1" : "0";
-        if (k == word + "_strength") return std::to_string(c.effects.groupStrength[g]);
-    }
-    if (k == "effects.tier") return c.effects.tier == 1 ? "classic" : c.effects.tier == 2 ? "remaster" : "auto";
-    if (k == "effects.clock")  // 2.6.11
-        return s.tokens[c.effects.clock > 0 && c.effects.clock < int(s.tokens.size()) ? size_t(c.effects.clock) : 0];
-    if (k == "effects.skill_looks")  // 3.0.18-beta.183
-        return s.tokens[c.effects.skillLooks >= 0 && c.effects.skillLooks < int(s.tokens.size())
-                            ? size_t(c.effects.skillLooks)
-                            : size_t(kSkillSoft)];
-    if (k == "effects.season")  // 2.6.22
-        return s.tokens[c.effects.season > 0 && c.effects.season < int(s.tokens.size()) ? size_t(c.effects.season) : 0];
-    if (k == "effects.holiday")  // 3.0.25-beta.6
-        return s.tokens[c.effects.holiday > 0 && c.effects.holiday < int(s.tokens.size()) ? size_t(c.effects.holiday)
-                                                                                           : 0];
-    if (k == "effects.season_road_snow")  // 3.0.25-beta.35
-        return s.tokens[c.effects.seasonRoadSnow > 0 && c.effects.seasonRoadSnow < int(s.tokens.size())
-                            ? size_t(c.effects.seasonRoadSnow)
-                            : 0];
-    if (k == "effects.weather_kind")  // 2.6.22
-        return s.tokens[c.effects.weatherKind > 0 && c.effects.weatherKind < int(s.tokens.size())
-                            ? size_t(c.effects.weatherKind)
-                            : 0];
-    if (k == "frames.vsync") return c.vsync ? "1" : "0";
-    if (k == "frames.fps_limit") return std::to_string(c.fpsLimit);
-    if (k == "frames.keep_fps") return std::to_string(c.keepFps);
-    if (k == "frames.keep_effects") return c.keepEffects ? "1" : "0";  // 3.0.23-beta.2
-    if (k == "frames.keep_world") return c.keepWorld ? "1" : "0";      // 3.0.28-beta.1
-    if (k == "frames.by_screen") return c.framesByScreen ? "1" : "0";  // 3.0.28-beta.3
-    if (k == "camera.even") return c.cameraEven ? "1" : "0";
-    if (k == "quality.finer") return c.finer ? "1" : "0";
-    if (k == "frames.light_skills") return c.lightSkills ? "1" : "0";  // 3.0.18-beta.186
-    if (k == "debug.profile") return c.profile ? "1" : "0";
-    if (k == "debug.xray") return c.xray ? "1" : "0";  // 2.3
-    if (k == "debug.seams_view") return std::to_string(c.seamsView >= 0 && c.seamsView <= 2 ? c.seamsView : 0);
-    if (k == "debug.weak_card") return c.weakCard ? "1" : "0";  // 3.0.4-beta.35
-    if (k == "frames.save_power") return c.savePower ? "1" : "0";
-    if (k == "frames.fps_counter") return c.fpsCounter ? "1" : "0";
-    if (k == "connection.patient_entry") return c.connection.patientEntry ? "1" : "0";  // 2.6.17
-    if (k == "connection.auto_relogin") return c.connection.autoRelogin ? "1" : "0";  // 3.0.22-beta.3
-    if (k == "connection.patient_link") return c.connection.patientLink ? "1" : "0";  // 3.0.27-beta.9 (#289)
-    if (k == "connection.entry_pause") return c.connection.entryPause ? "1" : "0";
-    if (k == "display.ui_native") return c.uiNative ? "1" : "0";
-    if (k == "display.hdr") return c.hdr ? "1" : "0";
-    if (k == "display.hdr_highlights") return std::to_string(c.hdrHighlights);  // 3.0.26-beta.20
-    if (k == "frames.frame_generation") return c.frameGeneration ? std::to_string(c.frameGeneration) + "x" : "off";
-    if (k == "frames.allow_tearing") return c.allowTearing ? "1" : "0";
-    if (k == "frames.reflex") return c.reflex ? "1" : "0";  // 2.5.26
-    if (k == "frames.reflex_yield") return c.reflexYield ? "1" : "0";  // 3.0.28-beta.18
-    if (k == "frames.fast_cells") return c.fastCells ? "1" : "0";      // 3.0.28-beta.21
-    if (k == "frames.third_list") return c.thirdList ? "1" : "0";      // 3.0.28-beta.23
-    if (k == "sound.rate") return std::to_string(c.sound.rate);  // 0.91
-    if (k == "sound.voices") return c.sound.voices ? "1" : "0";
-    if (k == "sound.background") return std::to_string(c.sound.background);
-    if (k == "sound.limiter") return c.sound.limiter ? "1" : "0";
-    if (k == "sound.stereo") return std::to_string(c.sound.stereo);  // 0.92
-    if (k == "sound.stereo_flip") return c.sound.stereoFlip ? "1" : "0";  // 3.0.11-beta.301
-    if (k == "sound.steal") return c.sound.steal ? "1" : "0";
-    if (k == "sound.crossfade") return c.sound.crossfade ? "1" : "0";
-    if (k == "sound.engine") return c.sound.engine ? "1" : "0";  // 1.1
-    if (k == "sound.reverb") return std::to_string(c.sound.reverb);
-    if (k == "sound.headphones") return c.sound.headphones ? "1" : "0";  // 1.2
-    if (k == "sound.duck") return c.sound.duck ? "1" : "0";              // 1.3
-    if (k == "sound.output") return c.sound.output.empty() ? "auto" : c.sound.output;  // 3.0.4-beta.1
-    if (k == "sound.ambience") return c.sound.ambience ? "1" : "0";                    // 3.0.4-beta.7
-    if (k == "sound.ambience_volume") return std::to_string(c.sound.ambienceVolume);
-    if (k == "debug.log") return c.logLevel == LogLevel::Debug ? "verbose" : "normal";
-    // 2.6: the Debug page's test switches
-    if (k == "quality.dlss_jitter") return c.dlssJitterInverted ? "inverted" : "normal";
-    if (k == "quality.dlss_motion") return c.dlssMotionInverted ? "inverted" : "normal";
-    if (k == "renderer.bridge_present") return c.bridgePresent;
-    if (k == "renderer.bridge_dpi_scale") return c.bridgeDpiScale ? "1" : "0";
-    if (k == "debug.shader_variants") return c.shaderVariants ? "1" : "0";
-    if (k == "debug.record_scene") return c.recordScene ? "1" : "0";
-    if (k == "debug.record_effects") return c.recordEffects ? "1" : "0";
-    if (k == "debug.state_cache") return c.stateCache ? "1" : "0";
-    if (k == "debug.merge_draws") return c.mergeDraws ? "1" : "0";
-    if (k == "debug.fast_pick") return c.fastPick ? "1" : "0";
-    if (k == "debug.fast_ftol") return c.fastFtol ? "1" : "0";
-    if (k == "debug.text_sizes") return c.textSizes ? "1" : "0";  // 3.0.28-beta.37
-    if (k == "debug.fast_textures") return c.fastTextures ? "1" : "0";
-    if (k == "debug.quick_acks") return c.quickAcks ? "1" : "0";  // 3.0.11-beta.128
-    if (k == "debug.login_mark") return c.loginMark ? "1" : "0";  // 3.0.24-beta.139
-    if (k == "mcp.enabled") return c.mcpEnabled ? "1" : "0";     // 3.0.22-beta.32
-    if (k == "mcp.port") return std::to_string(c.mcpPort);
-    return "";
+    const int v = f.value(c);
+    for (size_t i = 0; i < s.tokens.size(); ++i)
+        if (numberOf(s, i) == v) return s.tokens[i];
+    return std::to_string(v);
+}
+
+const char* choiceToken(const char* sectionKey, int value) {
+    const IniSetting* s = findKey(sectionKey);
+    return s && size_t(value) < s->tokens.size() ? s->tokens[size_t(value)] : "";
 }
 
 bool validToken(const IniSetting& s, const std::string& token) {

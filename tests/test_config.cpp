@@ -86,7 +86,7 @@ TEST(config_window_art) {
     CHECK(parseConfig("[display]\nwindow_art = pixels\n").windowArt == WindowArt::Pixels);
     CHECK(parseConfig("[display]\nwindow_art = xbr\n").windowArt == WindowArt::Xbr);
     CHECK(parseConfig("[display]\nwindow_art = blurry\n").windowArt == WindowArt::Xbr);
-    CHECK(std::string(windowArtToken(WindowArt::Pixels)) == "pixels");
+    CHECK(std::string(settings::choiceToken("display.window_art", int(WindowArt::Pixels))) == "pixels");
 }
 
 TEST(config_ai_denoise_is_a_percent) {
@@ -230,12 +230,14 @@ TEST(config_a_section_may_come_twice) {
 }
 
 TEST(config_ai_sprites_by_their_kind) {
-    // 0.16: monsters, players, NPCs and items each have a key; 0.13-0.15's "sprites" sets all four only where none
-    // of them is in the file.
+    // 0.16: monsters, players, NPCs and items each have a key; 0.13-0.15's "sprites" is every kind's the file does not
+    // name (3.0.29-beta.48: as any other old key; before - none's where one of them was named).
     const AiSettings a = parseConfig("[ai]\nmonsters = 1\nplayers = 0\nnpcs = 1\n").ai;
     CHECK(a.monsters && !a.players && a.npcs && !a.items && a.sprites());
-    const AiSettings b = parseConfig("[ai]\nsprites = 1\nplayers = 0\n").ai;  // one new key: the old one is ignored
-    CHECK(!b.monsters && !b.players && !b.npcs && !b.items);
+    const AiSettings b = parseConfig("[ai]\nsprites = 1\nplayers = 0\n").ai;
+    CHECK(b.monsters && !b.players && b.npcs && b.items);
+    const AiSettings after = parseConfig("[ai]\nplayers = 0\nsprites = 1\n").ai;  // in any order
+    CHECK(after.monsters && !after.players);
     CHECK(parseConfig("[ai]\nsprites = 0\n").ai.sprites() == false);
     CHECK(!AiSettings().sprites());
 }
@@ -940,7 +942,7 @@ TEST(config_crisp_storm_gust) {
     const settings::IniSetting* s = settings::findSetting("effects.crisp_storm_gust");
     CHECK(s != nullptr);
     if (!s) return;
-    CHECK(s->page == settings::Page::Effects && s->control == settings::Control::Check && s->flag != nullptr);
+    CHECK(s->page == settings::Page::Effects && s->control == settings::Control::Check && s->field.ofEffects());
     CHECK(settings::hiddenEffect("effects.crisp_storm_gust"));  // 3.0.18-beta.183: skill_looks «improved» its row
     CHECK(parseConfig("[effects]\npreset = strong\n").effects.crispStormGust == false);
 }
@@ -1372,7 +1374,7 @@ TEST(config_reads_the_cast_label) {
 // file's dim_world read and dropped, no switch in the app
 TEST(config_drops_the_world_dim) {
     CHECK(settings::findSetting("interface.dim_world") == nullptr);
-    CHECK(noUi("dim_world = 1\n").uaui == noUi("").uaui);  // read, nothing kept
+    CHECK(settings::indexOf("interface.dim_world") < 0);
 }
 
 // 3.0.11-beta.50 (the concept's low HP): [interface] low_hp_edge 0-100 - none unless asked for
@@ -2153,14 +2155,6 @@ TEST(config_interface_vend_setup) {
     CHECK(liveUpdate(noUi(""), noUi("vend_setup = 1\n")).next.vendSetupWindow);
 }
 
-// 3.0.18-beta.68 (stage 6, the owner's word): the new interface library on unless the file turns it off
-TEST(config_has_the_new_interface_library_on_by_default) {
-    CHECK(noUi("").uaui);
-    CHECK(!noUi("uaui = 0\n").uaui);
-    // 3.0.18-beta.75 (stage 6): no switch in the app - uaUI draws the new interface always
-    CHECK(settings::findSetting("interface.uaui") == nullptr);
-}
-
 // 3.0.18-beta.125 (the concept «Ігровий інтерфейс», item 2: «Клавіші»): [interface]
 // key_hunt, key_mvp, key_tracker, key_party, key_recap - Ctrl and a letter the game leaves free, or off; rows of the
 // schema, applied at once
@@ -2499,8 +2493,8 @@ TEST(config_reads_the_chat_look) {
     CHECK(noUi("chat_look = modern\n").chatLook == ChatLook::Modern);
     CHECK(noUi("chat_look = classic\n").chatLook == ChatLook::Classic);
     CHECK(noUi("chat_look = other\n").chatLook == ChatLook::Classic);
-    CHECK(std::string(chatLookToken(ChatLook::Modern)) == "modern");
-    CHECK(std::string(chatLookToken(ChatLook::Classic)) == "classic");
+    CHECK(std::string(settings::choiceToken("interface.chat_look", int(ChatLook::Modern))) == "modern");
+    CHECK(std::string(settings::choiceToken("interface.chat_look", int(ChatLook::Classic))) == "classic");
 }
 
 // 3.0.26-beta.6 (the chat's way B, stage 5a): [interface] chat_mention (0 off, 1 the mark, 2 the mark and a chime),

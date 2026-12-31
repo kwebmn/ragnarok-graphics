@@ -37,6 +37,10 @@ mcp::CallResult drag(const Game& g, double x, double y, double x2, double y2, in
 mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches, bool ctrl);
 // 3.0.24-beta.53 (item 15): UTF-8 words typed as the game's characters (`codePage`) - its window's WM_CHAR each, as
 // the keyboard's letters come after TranslateMessage; never an Enter (core/mcp checks it)
+// 3.0.29-beta.48: told by a message of our own, a WM_CHAR from the window's procedure on (win/window_switch) - Windows
+// reads a WM_CHAR posted by another thread by that thread's keyboard layout and gives it by the game's: «мікрофон»
+// typed from an English one came as «i?e?ioii»
+constexpr UINT kTyped = WM_APP + 0x3A8;
 mcp::CallResult type(const Game& g, const std::string& utf8, unsigned codePage);
 // 3.0.27-beta.86: a controller's `buttons` (uapad::PadButton) pressed and let go `times` in a row, each held `holdMs`;
 // the controller stays plugged in for kPadStaysMs after it

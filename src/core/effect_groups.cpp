@@ -345,7 +345,8 @@ std::vector<settings::IniEdit> settleLegacy(const EffectSettings& e, int card) {
         EffectSettings scaled = e;
         scale(scaled, s, e.legacyStrength[s.group]);
         for (const settings::IniSetting& row : settings::iniSettings())
-            if (row.number == s.value) out.push_back({"effects", row.key, std::to_string(scaled.*s.value)});
+            if (row.field == settings::Field(s.value))
+                out.push_back({"effects", row.key, std::to_string(scaled.*s.value)});
     }
     for (const settings::IniEdit& gone : oldGroupLinesOut()) out.push_back(gone);
     return out;

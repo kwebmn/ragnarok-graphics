@@ -52,7 +52,7 @@ enum class PadWalk : uint8_t { Mouse, Arrow };
 // [interface] walk_arrow - the look of the stick's arrow on the ground, the variants of the doc «Стрелка хода с
 // контроллера - варианты»: chevrons (its advice, B), a slim tapered arrow (A), beta.102's arrow of the concept, a ring
 // round the feet with a pointer (C), dots of the way (D), the cell alone (E), none
-enum class WalkLook : uint8_t { Off, Chevrons, Slim, Concept, Ring, Dots, Cell };
+enum class WalkLook : uint8_t { Chevrons, Slim, Concept, Ring, Dots, Cell, Off };
 // 3.0.11-beta.198 (the tester: «курсор миші стандартний не дуже підходить в загальний стиль»; the owner: «да, сделай
 // возможность курсор менять»): [interface] cursor - the game's own cursor, or the interface's: dark glass in a gold
 // edge, or white in a dark one (core/cursor_art)
@@ -71,7 +71,7 @@ enum class CharacterLook : uint8_t { Off, Bars, Rings };
 enum class WindowArt { Xbr, Ai, Pixels };
 // 3.0.22-beta.6 (idea 10, core/dpi_aware): the game's window per-monitor DPI aware - where Windows' scaling leaves it
 // short of the monitor in full screen (auto), always, never
-enum class DpiAware : uint8_t { Off, On, Auto };
+enum class DpiAware : uint8_t { Auto, On, Off };
 
 // [ai] (0.12; 0.11's [quality] ai_textures, ai_budget and ai_denoise are read when [ai] has no such key): the world's
 // textures enlarged by a neural network (Real-ESRGAN): 0.48 - the pictures of the texture pack uaro-textures.zip next
@@ -869,13 +869,6 @@ struct NotifySettings {
     int recoveredPercent = 100;
     bool reportAnswer = true;  // 3.0.9-beta.4: the developer answered a report (the game's card when in front)
 };
-// [notify]'s boxes by their ini words (3.0.7-beta.6: one list for the file, the configurator and the live update)
-struct NotifyBox {
-    const char* key;
-    bool NotifySettings::*field;
-};
-extern const NotifyBox kNotifyBoxes[];
-extern const size_t kNotifyBoxCount;
 constexpr int kBuffSecondsLeast = 3, kBuffSecondsMost = 60, kPartyHpLeast = 10, kPartyHpMost = 90;
 constexpr int kRecoveredLeast = 50, kRecoveredMost = 100;
 // 2.6.17: [connection] - the legacy client's way onto a map (core/map_entry.hpp, win/map_entry_hook.hpp)
@@ -1422,11 +1415,7 @@ struct Config {
     bool monsterCasts = false;
     // 3.0.11-beta.50: [interface] low_hp_edge 0-100 - the screen's edges red at low HP, its strength (0: none)
     int lowHpEdge = 0;
-    // 3.0.18-beta.7: [interface] uaui - the RmlUi spike (Claude Doc «Концепция: единая библиотека интерфейса»); since
-    // 3.0.18-beta.11 the new interface's parts moved to uaUI drawn by it (win/uaui), its cost in the log; off unless
-    // asked for; 3.0.18-beta.68 (the owner's stage 6: «сделай 1,2,3,4,5,6») on by default
-    bool uaui = true;
-    // 3.0.18-beta.11: [interface] uaui_showcase - uaUI's components in one window, for the developers (with uaui on)
+    // 3.0.18-beta.11: [interface] uaui_showcase - uaUI's components in one window, for the developers
     bool uauiShowcase = false;
     // 3.0.18-beta.61: [interface] uaui_effects (uaUI)
     bool uauiEffects = false;
@@ -1691,8 +1680,6 @@ struct Config {
 Config parseConfig(const std::string& text);
 // 3.0.24-beta.19: the interface's look ([interface] theme, theme_*, accent, accent_colour) for core/ui_theme
 uitheme::Look lookOf(const Config& c);
-// "interface.theme_hud"... for a group (uitheme::Group's order)
-const char* themeGroupKey(uitheme::Group g);
 // 3.0.22-beta.25 (the owner 19.11: «когда нажимаю паузу ... надо переводить полностью в режим старого клиента, с
 // интерфейсом итд»): the old client's interface - every part of the driver's off (the new windows, the bars, the
 // minimap, the cursor, the cell, the hints, the walk by keys, the camera's freedoms), so the game's own windows come
@@ -1712,27 +1699,22 @@ bool aiCellShown(uint8_t source, uint8_t kinds, uint8_t sprites);
 // without (its pictures were never read). Every other change of a kind shows at once (2.2.2: a kind of sprites alone
 // too - the cells of the sprite cache that hold it).
 bool aiWaits(const std::string& key, const AiSettings& started, const AiSettings& now);
-const char* apiToken(Api a);
-const char* displayModeToken(DisplayMode m);
-const char* uiFilterToken(UiFilter f);
-const char* windowKeysToken(WindowKeys k);  // 3.0.3-beta.6
-const char* wayOnGroundToken(WayOnGround w);  // 3.0.11-beta.33
-const char* mapStyleToken(MapStyle m);         // 3.0.11-beta.120
-const char* chatLookToken(ChatLook l);         // 3.0.26-beta.5
-const char* targetRingToken(TargetRing r);    // 3.0.11-beta.87
-const char* mobHpToken(MobHp m);              // 3.0.11-beta.95
-const char* partyBuffsToken(PartyBuffs b);    // 3.0.25-beta.24
-const char* numberStyleToken(NumberStyle s);  // 3.0.25-beta.25
-const char* numberMotionToken(NumberMotion m);  // 3.0.27-beta.12
-const char* crosshairToken(CrosshairStyle s);  // 3.0.24-beta.116
-const char* padWalkToken(PadWalk w);          // 3.0.11-beta.88
-const char* walkLookToken(WalkLook w);        // 3.0.11-beta.103
-const char* cursorLookToken(CursorLook l);    // 3.0.11-beta.198
-const char* buffsLookToken(BuffsLook b);       // 3.0.11-beta.35
-const char* buffsOverflowToken(BuffsOverflow b);  // 3.0.11-beta.63
-const char* characterLookToken(CharacterLook c);  // 3.0.11-beta.36
-const char* panelLayoutToken(PanelLayout l);  // 3.0.3-beta.7
-const char* windowArtToken(WindowArt a);
-const char* dpiAwareToken(DpiAware a);  // "0", "1", "auto"
+const char* apiToken(Api v);
+const char* displayModeToken(DisplayMode v);
+const char* uiFilterToken(UiFilter v);
+const char* windowKeysToken(WindowKeys v);
+const char* walkLookToken(WalkLook v);
+const char* cursorLookToken(CursorLook v);
+const char* targetRingToken(TargetRing v);
+const char* partyBuffsToken(PartyBuffs v);
+const char* numberStyleToken(NumberStyle v);
+const char* numberMotionToken(NumberMotion v);
+const char* mobHpToken(MobHp v);
+const char* wayOnGroundToken(WayOnGround v);
+const char* buffsLookToken(BuffsLook v);
+const char* buffsOverflowToken(BuffsOverflow v);
+const char* characterLookToken(CharacterLook v);
+const char* panelLayoutToken(PanelLayout v);
+const char* dpiAwareToken(DpiAware v);
 
 }  // namespace uagfx

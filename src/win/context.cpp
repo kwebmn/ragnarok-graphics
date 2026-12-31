@@ -919,7 +919,7 @@ bool Context::drawOwnParts() {
         case partsturn::Parts::All: return false;
         case partsturn::Parts::LoadingBar:
             if (partsK_ <= 0.0) break;  // no present yet
-            uaui::begin(window, true, gameCodePage(config), partsK_, partsW_, partsH_, interfaceLook());
+            uaui::begin(window, gameCodePage(config), partsK_, partsW_, partsH_, interfaceLook());
             uaui::anew();  // 3.0.27-beta.80 (F191): the bar alone, not a panel's size corner under the pointer
             loadingbarwin::frame(interfaceConfig().loadingBar, partsK_, partsW_, partsH_);
             uaui::end();
@@ -1500,7 +1500,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     uaui::setMotion(config.uauiMotion);  // 3.0.18-beta.58
     uaui::setEffects(config.uauiEffects);  // 3.0.18-beta.61
     // 3.0.18-beta.75 (stage 6): uaUI always - the old painters are gone ([interface] uaui read and dropped)
-    uaui::begin(window, true, gameCodePage(config), pk, pw, ph,
+    uaui::begin(window, gameCodePage(config), pk, pw, ph,
                 interfaceLook());  // 3.0.18-beta.11: uaUI's frame, its parts next
     partsK_ = pk, partsW_ = pw, partsH_ = ph;
     partsTurn_.laid(whereNow());  // 3.0.27-beta.79 (F189)

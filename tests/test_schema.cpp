@@ -1,3 +1,4 @@
+#include <cstring>
 #include <fstream>
 #include <sstream>
 
@@ -175,7 +176,7 @@ TEST(schema_far_landmarks) {
     CHECK(s && s->tokens.size() == 4 && s->choices.size() == 4);
     CHECK(s && std::string(s->tokens[0]) == "0" && std::string(s->tokens[1]) == "2" &&
           std::string(s->tokens[2]) == "3" && std::string(s->tokens[3]) == "4");
-    CHECK(s && s->number == &EffectSettings::farLandmarks);
+    CHECK(s && s->field == Field(&EffectSettings::farLandmarks));
     CHECK(s && tokenOf(*s, parseConfig("")) == "4");
     for (const char* word : {"0", "2", "3", "4"})
         CHECK(s && tokenOf(*s, parseConfig(std::string("[view3d]\nfar_landmarks = ") + word + "\n")) == word);
@@ -193,7 +194,7 @@ TEST(schema_far_landmarks) {
 // at first, right after the landmarks' raise
 TEST(schema_near_maps) {
     const IniSetting* s = findSetting("view3d.near_maps");
-    CHECK(s && s->page == Page::Game && s->control == Control::Check && s->flag == &EffectSettings::nearMaps);
+    CHECK(s && s->page == Page::Game && s->control == Control::Check && s->field == Field(&EffectSettings::nearMaps));
     CHECK(s && tokenOf(*s, parseConfig("")) == "1");
     CHECK(s && tokenOf(*s, parseConfig("[view3d]\nnear_maps = 0\n")) == "0");
     const std::vector<IniSetting>& all = iniSettings();
@@ -225,4 +226,45 @@ TEST(schema_every_choice_s_words_are_whole) {
     CHECK_EQ(choiceWord(Lang::En, *preset, 0, 2), std::string("Auto: Medium"));
     CHECK_EQ(choiceWord(Lang::En, *preset, 0, 0), std::string("Auto: Low"));
     CHECK_EQ(choiceWord(Lang::Ru, *preset, 0, 3), std::string("Авто: Высокие"));
+}
+
+// 3.0.29-beta.48 (the code audit's task 14): one row a setting - where it lives, its words, whether it waits for the
+// next start; the file's reading, the settings' windows, a change in a running game and the renderer go by it
+TEST(settings_every_key_has_a_place_of_its_own) {
+    const std::vector<const settings::IniSetting*>& all = settings::everyKey();
+    CHECK(all.size() > 750);
+    std::string none, shared, twice;
+    for (size_t i = 0; i < all.size(); ++i) {
+        const std::string key = settings::sectionKey(*all[i]);
+        if (all[i]->field.kind() == settings::Field::Kind::None) none += key + " ";
+        if (settings::indexOf(key) != int(i)) twice += key + " ";
+        for (size_t k = 0; k < i; ++k)
+            if (all[i]->field == all[k]->field) shared += settings::sectionKey(*all[k]) + "=" + key + " ";
+    }
+    CHECK_EQ(none, std::string());
+    CHECK_EQ(shared, std::string());
+    CHECK_EQ(twice, std::string());
+}
+
+// a word the setting does not have changes nothing (before: some went to their least or their first)
+TEST(settings_a_wrong_word_changes_nothing) {
+    std::string moved;
+    for (const settings::IniSetting* s : settings::everyKey()) {
+        if (s->control == settings::Control::Line || s->field.kind() == settings::Field::Kind::Own) continue;
+        const Config was = parseConfig("");
+        const Config c = parseConfig(std::string("[") + s->section + "]\n" + s->key + " = what?\n");
+        if (!s->field.same(was, c)) moved += settings::sectionKey(*s) + " ";
+    }
+    CHECK_EQ(moved, std::string());
+}
+
+// 3.0.29-beta.48: a switch of [effects] is off in effectsOff without a line written for it
+TEST(settings_effects_off_turns_every_switch_off) {
+    const EffectSettings off = effectsOff();
+    std::string on;
+    for (const settings::IniSetting* s : settings::effectKeys())
+        if (std::strcmp(s->section, "effects") == 0 && s->field.kind() == settings::Field::Kind::Flag &&
+            std::strncmp(s->key, "group_", 6) != 0 && s->field.value(off))
+            on += settings::sectionKey(*s) + " ";
+    CHECK_EQ(on, std::string());
 }

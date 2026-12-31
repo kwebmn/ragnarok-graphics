@@ -183,7 +183,7 @@ TEST(config_view3d_crown_volume_off_by_default_and_live) {
     CHECK(!parseConfig("").effects.crownVolume);
     CHECK(parseConfig("[view3d]\ncrown_volume = 1\n").effects.crownVolume);
     const settings::IniSetting* row = settings::findSetting("view3d.crown_volume");
-    CHECK(row && row->flag == &EffectSettings::crownVolume);
+    CHECK(row && row->field == settings::Field(&EffectSettings::crownVolume));
 }
 
 // 3.0.24-beta.128 (R-SJR7U5 «трава в воздухе»: plates of leaves over a bush on Payon's ridge against the sky): only a

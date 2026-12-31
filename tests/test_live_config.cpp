@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "core/daylight.hpp"
 #include "core/live_config.hpp"
@@ -24,12 +25,11 @@ TEST(live_config_applies_what_can_change_in_a_running_game) {
     CHECK_EQ(u.next.fpsLimit, 45);
     CHECK(u.next.logLevel == LogLevel::Debug);
     CHECK(u.waiting.empty());
-    CHECK_EQ(u.applied.size(), size_t(8));
-    CHECK(u.applied[0] == "high_resolution 1 -> 0");
-    CHECK(u.applied[1] == "ui_filter sharp -> smooth");
-    CHECK(u.applied[3] == "render_scale 100 -> 150");
-    CHECK(u.applied[4] == "sharpen 50 -> 80");
-    CHECK(u.applied[7] == "log normal -> verbose");
+    const std::vector<std::string> told = {  // in the settings' order
+        "high_resolution 1 -> 0", "render_scale 100 -> 150", "sharpen 50 -> 80", "ui_filter sharp -> smooth",
+        "crisp_text 1 -> 0", "vsync 1 -> 0", "fps_limit 60 -> 45", "log normal -> verbose"
+    };
+    CHECK(u.applied == told);
 }
 
 TEST(live_config_keeps_start_up_keys_until_the_next_start) {
@@ -42,9 +42,10 @@ TEST(live_config_keeps_start_up_keys_until_the_next_start) {
     CHECK_EQ(u.next.monitor, 0);
     CHECK_EQ(u.next.windowWidth, 0);
     CHECK(!u.next.allowTearing);
-    CHECK_EQ(u.waiting.size(), size_t(5));
-    CHECK(u.waiting[0] == "mode");
-    CHECK(u.waiting[4] == "allow_tearing");
+    const std::vector<std::string> told = {  // the keys no page shows after the settings' own
+        "frames.allow_tearing", "display.mode", "display.monitor", "display.window_width", "display.window_height"
+    };
+    CHECK(u.waiting == told);
 }
 
 TEST(live_config_an_unchanged_file_changes_nothing) {
@@ -81,11 +82,13 @@ TEST(live_config_ai_waits_for_the_next_start) {
         liveUpdate(running, parseConfig("[ai]\nenabled = 1\nmonsters = 1\nmodel = anime\nscale = 2\nbudget = 4\n"));
     CHECK(u.applied.empty());
     CHECK(u.next.ai == running.ai);
-    CHECK_EQ(u.waiting.size(), size_t(5));
-    CHECK(u.waiting[0] == "ai.enabled");
-    CHECK(u.waiting[1] == "ai.monsters");
-    CHECK(u.waiting[2] == "ai.model");
-    CHECK(u.waiting[4] == "ai.budget");
+    // 3.0.29-beta.48: a group with no model of its own goes with the common one - told by it, waiting with it
+    const std::vector<std::string> told = {"ai.enabled", "ai.monsters", "ai.model", "ai.scale", "ai.budget"};
+    CHECK(u.waiting == told);
+    CHECK(waitsForStart("ai.model_ground_town", running, *u.next.written));
+    CHECK(!waitsForStart("ai.model_bodies", running, *u.next.written));  // the sprites have a common one of their own
+    const Config own = parseConfig("[ai]\nmodel_ground_town = anime\n");
+    CHECK(liveUpdate(running, own).waiting == std::vector<std::string>{"ai.model_ground_town"});
 }
 
 TEST(live_config_effects_apply_now) {
@@ -385,19 +388,14 @@ TEST(live_config_every_setting_kept_among_the_effects_applies_alone) {
     std::string lost;
     int looked = 0;
     for (const settings::IniSetting& k : settings::iniSettings()) {
-        if (!k.flag && !k.number) continue;
+        if (!k.field.ofEffects()) continue;
         ++looked;
         const Config running = parseConfig("");
         Config file = running;
-        if (k.flag) {
-            file.effects.*k.flag = !(running.effects.*k.flag);
-        } else {
-            const int now = running.effects.*k.number;
-            file.effects.*k.number = now == k.max ? k.min : k.max;
-        }
+        const int now = k.field.value(running);
+        k.field.set(file, now == 0 ? 1 : 0);
         const LiveUpdate u = liveUpdate(running, file);
-        const bool taken = k.flag ? u.next.effects.*k.flag == file.effects.*k.flag
-                                  : u.next.effects.*k.number == file.effects.*k.number;
+        const bool taken = k.field.value(u.next) == k.field.value(file) && k.field.value(file) != now;
         if (u.applied.empty() || !taken) lost += settings::sectionKey(k) + " ";
     }
     CHECK(looked > 100);
@@ -416,7 +414,7 @@ TEST(live_config_far_landmarks_applies_now) {
 
 // 3.0.24-beta.64 (the full check over the MCP, 29.11 - its level A on the laptop: view3d.free_speed, free_smooth and
 // windows.start_count «not taken»): every setting Alt+O says applies at once (appliesNow) reaches the running settings
-// when the file changes - liveUpdate copies each one by hand, and those three were left out
+// when the file changes - liveUpdate copied each one by hand then, and those three were left out
 TEST(live_every_setting_said_at_once_is_taken) {
     const Config running = parseConfig("");
     std::vector<std::string> missed;

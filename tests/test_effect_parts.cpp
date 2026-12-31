@@ -97,16 +97,14 @@ TEST(effect_settings_compare_every_field) {
     // 2.4: the comparison left out every field since 1.9 - a change of one of them alone never reached the 64-bit
     // renderer (Remote::setEffects sends only what differs): the seasons off in the console did nothing under DLSS
     int fields = 0;
-    for (const IniSetting& s : iniSettings()) {
-        if (std::string(s.section) != "effects" || (!s.flag && !s.number)) continue;
+    for (const settings::IniSetting* s : settings::effectKeys()) {
         EffectSettings a, b;
-        if (s.flag) b.*s.flag = !(a.*s.flag);
-        if (s.number) b.*s.number = a.*s.number == s.min ? s.max : s.min;
+        s->field.set(b, s->field.value(a) == 0 ? 1 : 0);
         ++fields;
-        if (a == b) std::printf("  not compared: effects.%s\n", s.key);
+        if (a == b) std::printf("  not compared: %s.%s\n", s->section, s->key);
         CHECK(a != b);
     }
-    CHECK(fields >= 100);
+    CHECK(fields >= 280);
 }
 
 TEST(effect_new_trees_are_gone) {

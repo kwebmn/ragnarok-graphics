@@ -53,7 +53,7 @@ TEST(config_reflex_on_by_default_and_waits_for_a_restart) {
     const Config off = parseConfig("[frames]\nreflex = 0\n");
     CHECK(!off.reflex);
     const LiveUpdate u = liveUpdate(parseConfig(""), off);
-    CHECK(u.waiting.size() == 1 && u.waiting[0] == "reflex");
+    CHECK(u.waiting.size() == 1 && u.waiting[0] == "frames.reflex");
     CHECK(u.next.reflex);  // as the game started
 }
 

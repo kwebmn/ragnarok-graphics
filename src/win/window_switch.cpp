@@ -52,6 +52,7 @@
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
 #include "win/log_slot.hpp"
+#include "win/mcp_input.hpp"
 #include "win/notifier.hpp"
 #include "win/party_marks.hpp"
 #include "win/edge_walk.hpp"
@@ -225,6 +226,7 @@ keychars::Press g_press;
 int g_lettersKept = 0;
 
 LRESULT CALLBACK gameProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
+    if (m == mcpinput::kTyped) m = WM_CHAR;  // 3.0.29-beta.48: a letter of the MCP's `type`
     watchInput(m, wp, lp);  // 3.0.16-beta.4
     if (m == WM_KEYDOWN) g_press = keychars::pressed(static_cast<unsigned long long>(lp), GetTickCount64(), false);
     // 3.0.18-beta.207: the window lost the keys - an arrow held stops walking

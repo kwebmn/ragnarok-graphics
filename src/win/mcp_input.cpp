@@ -120,7 +120,7 @@ mcp::CallResult type(const Game& g, const std::string& utf8, unsigned codePage) 
     bool posted = n > 0;
     for (const char c : bytes) {
         if (static_cast<unsigned char>(c) < 0x20) continue;  // never a control character (Enter would send)
-        posted = PostMessageA(g.window, WM_CHAR, WPARAM(static_cast<unsigned char>(c)), LPARAM(1)) && posted;
+        posted = PostMessageA(g.window, kTyped, WPARAM(static_cast<unsigned char>(c)), LPARAM(1)) && posted;
     }
     Sleep(60);  // the game takes them at its next frame
     LOG_INFO("mcp: %d character(s) typed inside the game%s", n, posted ? "" : " - not posted");

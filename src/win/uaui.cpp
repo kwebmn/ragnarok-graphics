@@ -146,7 +146,7 @@ struct Geometry {
 
 
 struct State {
-    bool started = false, failed = false, on = false, inWorld = false, dragging = false;
+    bool started = false, failed = false, inWorld = false, dragging = false;
     bool leftDown = false, rightDown = false;  // 3.0.18-beta.22: a press taken by uaUI, its release ours too
     Rml::Context* context = nullptr;
     HWND game = nullptr;
@@ -1436,7 +1436,7 @@ void disc(std::vector<Point>& pts, std::vector<int>& ix, float x, float y, float
 
 bool sceneReady() {
     const State& s = state();
-    return s.started && s.on;
+    return s.started;
 }
 
 bool residual(const panel::Picture& pic) {
@@ -1588,7 +1588,7 @@ void drawScene(FrameRecord& record, gpu::Renderer& renderer, const panel::Pictur
 
 bool ready() {
     const State& s = state();
-    return s.started && s.on && s.inWorld;
+    return s.started && s.inWorld;
 }
 
 namespace {
@@ -1628,7 +1628,7 @@ void targetSize(int& w, int& h) { w = state().targetW, h = state().targetH; }
 // arrows, Backspace, Delete, Home, End, Ctrl+A/C/V/X; Esc or Enter lets it go
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
-    if (!s.started || !s.context || !s.on) return false;
+    if (!s.started || !s.context) return false;
     Rml::Element* f = s.context->GetFocusElement();
     if (!f) return false;
     const Rml::String tag = f->GetTagName();
@@ -1694,7 +1694,7 @@ float themeEdge() { return state().themes[size_t(uitheme::Group::Windows)].edge;
 
 bool readyAnywhere() {
     const State& s = state();
-    return s.started && s.on && s.k > 0 && s.targetW > 0 && s.targetH > 0;
+    return s.started && s.k > 0 && s.targetW > 0 && s.targetH > 0;
 }
 
 float dp() { return uistyle::partScale(state().k); }
@@ -1999,23 +1999,17 @@ void themeFrame(State& s, const uitheme::Look& look, bool lookAtFile) {
 void noteUnrecorded(int w, int h) { ++state().unrecorded[{w, h}]; }
 
 
-void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight,
-           const uitheme::Look& look) {
+void begin(HWND game, unsigned codePage, double k, int targetWidth, int targetHeight, const uitheme::Look& look) {
     State& s = state();
     s.game = game;
     s.codePage = codePage;
     s.k = k;
     s.targetW = targetWidth;
     s.targetH = targetHeight;
-    const bool world = inGameWorld() && k > 0 && targetWidth > 0 && targetHeight > 0;
-    if (on != s.on) {
-        LOG_INFO("uaui: [interface] uaui = %d", on ? 1 : 0);
-        uistyle::bump();  // 3.0.18-beta.12: every part paints again - recorded, or painted as before
-    }
-    s.on = on;
+    const bool sized = k > 0 && targetWidth > 0 && targetHeight > 0, world = inGameWorld() && sized;
     s.inWorld = world;
-    if (on && k > 0 && targetWidth > 0 && targetHeight > 0) start(s);
-    if (on && s.started) {
+    if (sized) start(s);
+    if (s.started) {
         static ULONGLONG lookedAt = 0;
         const ULONGLONG t = GetTickCount64();
         themeFrame(s, look, t - lookedAt >= 1000);
@@ -2031,7 +2025,7 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         }
     }
     // 3.0.18-beta.57: the parts' plates measured by the letters drawn - every part lays out again when that changes
-    const panel::Measure measure = on && s.started ? panel::Measure(textWidth) : nullptr;
+    const panel::Measure measure = s.started ? panel::Measure(textWidth) : nullptr;
     static panel::Measure measuring = nullptr;
     if (measure != measuring) {
         measuring = measure;
@@ -2041,7 +2035,7 @@ void begin(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     // 3.0.18-beta.16 (the owner: «надо вообщето Переписывать 73 части в разметку RmlUi вручную»; R-ZK9ZK9, the game
     // gone after «Довідник» recorded): the parts' pictures no longer recorded - each part moves to RmlUi by hand
     panel::setRecording(false);
-    if (!on || !s.started || !readyAnywhere()) {
+    if (!s.started || !readyAnywhere()) {
         for (Doc* d : s.docs) d->show(false);
         uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, nullptr, nullptr, false);
         return;

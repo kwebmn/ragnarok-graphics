@@ -457,10 +457,14 @@ TEST(bridge_map_warps_cross) {
 // too): every switch and number of the effects the settings' schema binds crosses, each with a value not its default
 TEST(bridge_every_effect_setting_crosses) {
     EffectSettings e;
-    for (const settings::IniSetting& s : settings::iniSettings()) {
-        if (s.flag) e.*s.flag = !(e.*s.flag);
-        if (s.number) e.*s.number = e.*s.number == s.max ? s.min : s.max;
+    int other = 0;
+    for (const settings::IniSetting* s : settings::effectKeys()) {
+        const int was = s->field.value(e);  // a choice: a place in its list
+        const bool choice = !s->tokens.empty() && s->min == s->max;
+        s->field.set(e, choice ? (was + 1) % int(s->tokens.size()) : was == s->max ? s->min : s->max);
+        other += s->field.value(e) != was ? 1 : 0;
     }
+    CHECK_EQ(other, int(settings::effectKeys().size()));
     // 3.0.25-beta.9 (the desktop check 9.12: no garlands under Direct3D 12 with «Holiday» → «Always»): the choices
     // the 64-bit renderer goes by cross too
     e.holiday = 1;
@@ -480,20 +484,12 @@ TEST(bridge_every_effect_setting_crosses) {
     EffectSettings called = got;  // a press of the key alone is a change to send
     called.sleighShift += 1000;
     CHECK(!(called == got));
-    size_t checked = 0;
-    for (const settings::IniSetting& s : settings::iniSettings()) {
-        if (s.flag) {
-            ++checked;
-            if (got.*s.flag != e.*s.flag) std::printf("    not across: %s\n", settings::sectionKey(s).c_str());
-            CHECK(got.*s.flag == e.*s.flag);
-        }
-        if (s.number) {
-            ++checked;
-            if (got.*s.number != e.*s.number) std::printf("    not across: %s\n", settings::sectionKey(s).c_str());
-            CHECK_EQ(got.*s.number, e.*s.number);
-        }
+    for (const settings::IniSetting* s : settings::effectKeys()) {
+        if (s->field.value(got) == s->field.value(e)) continue;
+        std::printf("    not across: %s\n", settings::sectionKey(*s).c_str());
+        CHECK_EQ(s->field.value(got), s->field.value(e));
     }
-    CHECK(checked > 150);
+    CHECK(settings::effectKeys().size() > 280);
     CHECK(got.held == e.held && got.seasonFade == e.seasonFade);
     // an older driver's shorter message: what it sent read, the rest as it was
     std::vector<uint8_t> shorter(bytes.begin(), bytes.begin() + 40);

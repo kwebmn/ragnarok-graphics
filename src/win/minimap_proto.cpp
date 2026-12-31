@@ -1602,7 +1602,7 @@ static void bigSheet(State& s, uisheet::Content& c) {
     const float sc = b.s, edge = std::max(1.0f, sc);
     constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kDark = 0x0B0E14, kAccent = 0xC9A55B;
     c.w = float(b.w), c.h = float(b.h);
-    c.rect(c.under, panel::Box{0, 0, float(b.w), float(b.h)}, 12 * sc, kCard, 0.96f, kWhite, 0.14f, edge);
+    c.rect(c.under, panel::Box{0, 0, float(b.w), float(b.h)}, 12 * sc, kCard, 1.0f, kWhite, 0.14f, edge);
     c.rect(c.under, panel::Box{0, b.header.h - edge, float(b.w), edge}, 0, kWhite, 0.10f);
     if (s.bigPart == minimap::BigPart::Close) c.rect(c.under, b.close, 9 * sc, kWhite, 0.10f);
     c.map.x = b.map.x, c.map.y = b.map.y, c.map.w = b.map.w, c.map.h = b.map.h;

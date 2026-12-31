@@ -8,6 +8,19 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.48 (core/settings/schema: a setting is one row)
+        {"settings_table_29b48", "3.0.29-beta.48", "",
+         {"Every setting is as you left it", "Кожне налаштування лишилося, як було",
+          "Каждая настройка осталась, как была"},
+         {"The file of settings is read by new code. Look whether the picture, the windows and the sound are as before "
+          "the update, change something here and in the launcher, start the game again. A problem - a setting that "
+          "turned back or changed by itself, or does nothing.",
+          "Файл налаштувань тепер читає новий код. Подивіться, чи картинка, вікна й звук такі, як до оновлення, "
+          "змініть щось тут і в лаунчері, запустіть гру знову. Проблема - налаштування повернулося або змінилося "
+          "саме, або нічого не робить.",
+          "Файл настроек теперь читает новый код. Посмотрите, такие ли картинка, окна и звук, как до обновления, "
+          "измените что-нибудь здесь и в лаунчере, запустите игру снова. Проблема - настройка вернулась или "
+          "изменилась сама, или ничего не делает."}},
         // 3.0.29-beta.47 (core/settings/auto_setup bridgeOnce)
         {"own_process_29b47", "3.0.29-beta.47", "renderer.bridge",
          {"The picture drawn beside the game", "Картинку малює окрема програма", "Картинку рисует отдельная программа"},

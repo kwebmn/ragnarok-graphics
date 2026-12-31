@@ -5,7 +5,7 @@
 - The big map: on narrow maps the buttons no longer hang outside of the window.
 - The launcher takes a new version only from a list signed by us: a changed or substituted one is refused, and it says so.
 - An error in background work (a map's picture, a report being sent, the check for updates) is now written into the log with its name; it no longer closes the game or leaves it waiting without end.
-- The update is 2.6 MB smaller: it carries the notes of the last five releases with their betas, not of all the years.
+- The update is 2.5 MB smaller: it carries the notes of the last five releases with their betas, not of all the years.
 
 # uaRO Graphics 3.0.29-beta.46 — what's new · 2026-12-31
 

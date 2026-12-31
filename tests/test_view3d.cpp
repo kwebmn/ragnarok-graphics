@@ -1182,7 +1182,7 @@ TEST(catch_zone_takes_46px_at_720) {
 TEST(config_view3d_crosshair_corners_by_default) {
     CHECK(parseConfig("").view3dCrosshair == CrosshairStyle::Corners);
     CHECK(parseConfig("[view3d]\ncrosshair = ring\n").view3dCrosshair == CrosshairStyle::Ring);
-    CHECK(std::string(crosshairToken(CrosshairStyle::Ring)) == "ring");
+    CHECK(std::string(settings::choiceToken("view3d.crosshair", int(CrosshairStyle::Ring))) == "ring");
     const settings::IniSetting* row = settings::findSetting("view3d.crosshair");
     CHECK(row != nullptr);
     CHECK(appliesNow("view3d.crosshair"));
