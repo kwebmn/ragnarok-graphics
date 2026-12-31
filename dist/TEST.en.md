@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.34 — what's new · 2026-12-31
+
+- A slow graphics card keeps the anime world: «Keep the frame rate» first turns off «Drawn by hand» alone, the anime world itself goes last.
+- Windows at night: only the openings of walls glow. Light patches on flags, planks, roofs and bricks are gone.
+- Jawaii: no light line across the sea near the map's edge; its palms stay green in autumn.
+
 # uaRO Graphics 3.0.29-beta.33 — what's new · 2026-12-31
 
 - The game's window is made in one place of the driver now, without the ROExt layer: its frame, place and size are in `[display]` (`window_lock`, `window_on_top`, `window_x`, `window_y`, `game_width`, `game_height`). The old values of `[roext]` move there by themselves. The mouse, the keys and the code page work as before.
