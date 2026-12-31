@@ -359,7 +359,9 @@ void Context::noteUsage(bool foreground, long outWidth, long outHeight, const Gp
         }
         u.aiKinds = enhanced_ ? aiKindsShown(config.aiNow) : 0;
         u.aiModel = config.ai.model + "/" + config.ai.spriteModel;
-        u.fpsLimit = config.fpsLimit;  // 2.2.2
+        // 2.2.2; 3.0.29-beta.43: the one in force - 30 on the battery ([frames] battery_fps): two players at 27-32
+        // frames looked held back by their computers
+        u.fpsLimit = light::fpsLimit(config.fpsLimit, light_);
         u.vsync = config.vsync;
         u.safe = usageSafe_;
         usageSetup_ = u;
@@ -371,6 +373,10 @@ void Context::noteUsage(bool foreground, long outWidth, long outHeight, const Gp
         usageSafe_ = gpu->safeShaders > 0;
     }
     std::string lines;
+    if (light_.battery != usageBattery_) {  // 3.0.29-beta.43
+        usageBattery_ = light_.battery;
+        usage_.change(usageBattery_ ? "battery 0 -> 1" : "battery 1 -> 0", lines);
+    }
     usage_.frame(seconds, outdoors(map_), gpuMs, usageSetup_, lines);
     writeUsage(lines);
 }

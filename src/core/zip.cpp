@@ -61,6 +61,17 @@ std::string normalName(const std::string& name) {
     return out;
 }
 
+bool staysInside(const std::string& name) {
+    if (name.empty() || name.find(':') != std::string::npos) return false;
+    for (size_t at = 0; at <= name.size();) {
+        const size_t end = std::min(name.find('\\', at), name.size());
+        // a part of dots and spaces alone: «..», and what Windows makes of «.. »; an empty one: the root, a server
+        if (name.find_first_not_of(". ", at) >= end) return false;
+        at = end + 1;
+    }
+    return true;
+}
+
 bool Index::open(const std::string& path, const std::function<bool(const std::string&)>& keep, std::string& error) {
     return open(path, keep, error, nullptr);
 }
@@ -91,6 +102,7 @@ bool Index::openBytes(std::string bytes, const std::function<bool(const std::str
 bool Index::scan(uint64_t size, const ReadAt& readAt, const std::function<bool(const std::string&)>& keep,
                  std::string& error, const Rest& rest) {
     const std::string& path = path_;
+    length_ = size;
     // The end of the central directory: in the last 64 KB and 22 bytes (its comment at most 65535).
     const uint64_t tail = std::min<uint64_t>(size, 65557);
     std::vector<uint8_t> t(size_t(tail), 0);
@@ -117,7 +129,7 @@ bool Index::scan(uint64_t size, const ReadAt& readAt, const std::function<bool(c
         dirSize = get64(z + 40);
         dirAt = get64(z + 48);
     }
-    if (dirAt + dirSize > size) {
+    if (dirAt > size || dirSize > size - dirAt) {
         error = path + ": a damaged central directory";
         return false;
     }
@@ -155,13 +167,15 @@ bool Index::scan(uint64_t size, const ReadAt& readAt, const std::function<bool(c
         en.size = get32(h + 24);
         en.local = get32(h + 42);
         // zip64: the sizes and the offset that do not fit come in the extra field 1, in this order.
-        for (size_t x = 46 + nameLen; x + 4 <= size_t(46) + nameLen + extraLen;) {
+        const size_t extraEnd = size_t(46) + nameLen + extraLen;
+        for (size_t x = 46 + nameLen; x + 4 <= extraEnd;) {
             const uint16_t id = get16(h + x), len = get16(h + x + 2);
             if (id == 1) {
                 size_t at = x + 4;
-                if (en.size == 0xFFFFFFFF && at + 8 <= x + 4 + len) en.size = get64(h + at), at += 8;
-                if (en.compressed == 0xFFFFFFFF && at + 8 <= x + 4 + len) en.compressed = get64(h + at), at += 8;
-                if (en.local == 0xFFFFFFFF && at + 8 <= x + 4 + len) en.local = get64(h + at);
+                const size_t end = std::min(at + len, extraEnd);  // 3.0.29-beta.43: a damaged one's length
+                if (en.size == 0xFFFFFFFF && at + 8 <= end) en.size = get64(h + at), at += 8;
+                if (en.compressed == 0xFFFFFFFF && at + 8 <= end) en.compressed = get64(h + at), at += 8;
+                if (en.local == 0xFFFFFFFF && at + 8 <= end) en.local = get64(h + at);
             }
             x += 4 + len;
         }
@@ -191,6 +205,11 @@ bool Index::read(const Place& en, std::vector<uint8_t>& out, std::string& error)
     if ((en.method != 0 && en.method != 8) || en.size > (uint64_t(256) << 20) ||
         en.compressed > (uint64_t(256) << 20)) {
         error = name + ": not stored or deflated, or too big";
+        return false;
+    }
+    // 3.0.29-beta.43: before memory is taken for them - no more than the archive holds, than deflate can give
+    if (en.compressed > length_ || en.size > en.compressed * 1032 + 64) {
+        error = name + ": a damaged entry";
         return false;
     }
     File file;

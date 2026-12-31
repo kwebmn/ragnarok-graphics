@@ -12,6 +12,8 @@ namespace uagfx::zip {
 // 0.25: reading the client's zip archives (DATA.INI lists them with its GRF; data.zip holds the maps): the central
 // directory's entries a filter keeps, read by name - stored or deflated, zip64 too. Read-only.
 std::string normalName(const std::string& name);  // lower case, backslashes: as the game names its files
+// 3.0.29-beta.43: a normal name that unpacks into the folder it is given - no «..», drive, stream or root in it
+bool staysInside(const std::string& name);
 
 // 3.0.11-beta.76: where an entry is in its archive (what read() needs of it)
 struct Place {
@@ -51,6 +53,7 @@ private:
     using Entry = Place;
     std::string path_;
     std::shared_ptr<const std::string> bytes_;  // openBytes'; else the file at path_
+    uint64_t length_ = 0;                       // 3.0.29-beta.43: of the archive when its directory was read
     std::unordered_map<std::string, Entry> entries_;
 };
 

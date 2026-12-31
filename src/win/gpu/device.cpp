@@ -398,7 +398,10 @@ const char* const kCpuPartNames[Renderer::Impl::kCpuParts] = {
     "the game's models for the far models' colours", "the characters' shadows",
     "the game's models by us", "their leaves (a tree a draw)",  // 3.0.20-beta.9; 3.0.20-beta.16
     "the own ground's chunks (their colours too)", "the own ground put into draws", "the models past the far plane",
-    "the own ground uploaded and drawn"};  // 3.0.20-beta.18
+    "the own ground uploaded and drawn",  // 3.0.20-beta.18
+    // 3.0.29-beta.43: the passes begun by a draw of the game's (Impl::timed)
+    "the strips over its ground's seams", "the shading, shadows and sky under the characters", "the grass",
+    "the anime look", "the passes over the world"};
 
 }  // namespace
 
@@ -520,8 +523,11 @@ void Renderer::Impl::noteGpuFrame() {
         // 3.0.19-beta.26: the draws' own handling (the parts above are inside the draws), the uploads, the submit;
         // what is left: the present's passes (the effects over the world, DLSS, the haze, the interface's) -
         // 3.0.20-beta.36 without the wait for the card (the line above's, R-G8FGSV: 1.23 of «the rest»'s 2.22 ms)
-        const LONGLONG drawsOwn = std::max<LONGLONG>(drawsTicks - known, 0);
-        const LONGLONG around = drawsTicks + geometryTicks + texturesTicks + submitTicks + fenceTicks;
+        // 3.0.29-beta.43: the parts outside the draws (DLSS: the world's passes at the present) out of the rest instead
+        const LONGLONG drawsOwn = std::max<LONGLONG>(drawsTicks - partsInDraws, 0);
+        const LONGLONG around = drawsTicks + geometryTicks + texturesTicks + submitTicks + fenceTicks +
+                                std::max<LONGLONG>(known - partsInDraws, 0);
+        partsInDraws = 0;
         if (!parts.empty())
             LOG_INFO("CPU: of the drawing a frame - %s; the game's draws themselves %.2f, their vertices' upload %.2f, "
                      "textures' uploads %.2f, the list's submit %.2f; the rest (the present's passes) %.2f ms",
@@ -593,6 +599,7 @@ void Renderer::Impl::notePace(bool counts) {
     n.geometry = geometryTicks;
     n.textures = texturesTicks;
     n.draws = drawsTicks;
+    n.inDraws = partsInDraws;
     n.submit = submitTicks;
     std::copy(cpuPartTicks, cpuPartTicks + kCpuParts, n.parts);
     n.card = fenceTicks;  // 3.0.19-beta.52
@@ -631,14 +638,16 @@ void Renderer::Impl::notePace(bool counts) {
             }
         }
         const double draws = ms(n.draws, b.draws), geometry = ms(n.geometry, b.geometry);
+        const double inDraws = ms(n.inDraws, b.inDraws), outside = std::max(known - inDraws, 0.0);
         const double textures = ms(n.textures, b.textures), submit = ms(n.submit, b.submit);
         const std::pair<const char*, double> around[] = {
-            {"the game's draws themselves", std::max(draws - known, 0.0)},
+            {"the game's draws themselves", std::max(draws - inDraws, 0.0)},
             {"their vertices' upload", geometry},
             {"textures' uploads", textures},
             {"the list's submit", submit},
             // 3.0.20-beta.36: without the wait for the card (in the drawing, apart in f.card)
-            {"the present's passes", std::max(f.drawing - draws - geometry - textures - submit - f.card, 0.0)}};
+            {"the present's passes",
+             std::max(f.drawing - draws - geometry - textures - submit - f.card - outside, 0.0)}};
         for (const auto& [name, partMs] : around)
             if (partMs > f.partMs) {
                 f.partMs = partMs;
@@ -3641,10 +3650,11 @@ void Renderer::execute(const FrameRecord& record) {
                 const LONGLONG partsBefore = m.partsNow();
                 m.draw(record, d);
                 QueryPerformanceCounter(&to);
-                const LONGLONG spent = to.QuadPart - from.QuadPart;
+                const LONGLONG spent = to.QuadPart - from.QuadPart, parts = m.partsNow() - partsBefore;
                 m.drawsTicks += spent;
+                m.partsInDraws += parts;
                 if (m.mapLoad.going()) m.mapLoad.note(loadparts::Note::Draws, msOf(spent), 1);  // 3.0.27-beta.75 (F180)
-                m.kindTicks[kind] += std::max<LONGLONG>(spent - (m.partsNow() - partsBefore), 0);
+                m.kindTicks[kind] += std::max<LONGLONG>(spent - parts, 0);
                 ++m.kindDraws[kind];
                 if (m.looking && s.ui) m.lookedInterface += covered::pixels(record, d, m.gameWidth, m.gameHeight);
                 break;
@@ -3654,8 +3664,10 @@ void Renderer::execute(const FrameRecord& record) {
     renderplace::step(renderplace::kAfterDraws);
     {
         Impl::CpuTime t(m.drawsTicks);  // 3.0.20-beta.37: the casters noted, in the draws' time as before
+        const LONGLONG partsBefore = m.partsNow();
         m.flushCasters();
         m.flushOwnNotes(nullptr);  // 3.0.20-beta.38: the game's ground noted after the own ground was drawn
+        m.partsInDraws += m.partsNow() - partsBefore;
     }
     m.ownState.notes.clear();
     m.ownState.notesRec = nullptr;

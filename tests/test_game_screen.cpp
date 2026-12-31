@@ -39,6 +39,21 @@ TEST(game_screen_what_the_game_writes_goes_to_the_file) {
     CHECK(!takeScreenWrite(s, "HEIGHT", RegValue::sz("x")) && s.height == 1080);  // not a number: the registry's
 }
 
+// 3.0.29-beta.43 (31.12, the owner's PC): full screen chosen in the launcher and [display] mode = window: the driver's
+// window, but the game knew itself in full screen and minimised it whenever another program came to the front
+TEST(game_screen_a_window_by_the_ini_is_one_for_the_game_too) {
+    GameScreen file;
+    file.fullscreen = true, file.width = 2194, file.height = 1234;
+    const GameScreen told = toldScreen(file, true);
+    CHECK(!told.fullscreen && told.width == 2194 && told.height == 1234);
+    CHECK(toldScreen(file, false).fullscreen);
+    // the game writes back what it was told: the launcher's own choice stays in the file, a new size is taken
+    GameScreen kept = file;
+    CHECK(takeScreenWrite(kept, "ISFULLSCREENMODE", RegValue::dword(0), true) && kept.fullscreen);
+    CHECK(takeScreenWrite(kept, "WIDTH", RegValue::dword(1600), true) && kept.width == 1600);
+    CHECK(takeScreenWrite(kept, "ISFULLSCREENMODE", RegValue::dword(0)) && !kept.fullscreen);
+}
+
 TEST(game_screen_of_the_registry) {
     GameRegistry r;
     r.personal.exists = true;

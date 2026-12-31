@@ -140,6 +140,10 @@ bool unpackBytes(std::string bytes, const std::wstring& to, std::wstring& error)
     removeTree(to);
     for (const std::string& name : z.names()) {
         if (name.empty() || name.back() == '\\') continue;
+        if (!zip::staysInside(name)) {  // 3.0.29-beta.43: into `to` alone, whatever the package names
+            error = L"the package has a file outside its folder: " + wide(name);
+            return false;
+        }
         std::vector<uint8_t> data;
         const std::wstring path = join(to, wide(name));
         if (!z.read(name, data, e) || !makeFolders(path.substr(0, path.find_last_of(L'\\'))) ||

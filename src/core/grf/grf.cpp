@@ -32,6 +32,22 @@ bool seek(FILE* f, uint64_t at) {
 }
 
 bool readAt(FILE* f, uint64_t at, void* data, size_t n) { return seek(f, at) && std::fread(data, 1, n, f) == n; }
+
+// 3.0.29-beta.43 (the code audit 31.12: a damaged archive's sizes asked for up to 4 GB): what a size written in the
+// archive may be, before memory is taken for it - the bytes at `at` within the file; a stream's contents no more than
+// deflate can give (258 bytes for two bits)
+bool within(FILE* f, uint64_t at, uint64_t n) {
+#ifdef _WIN32
+    if (_fseeki64(f, 0, SEEK_END) != 0) return false;
+    const int64_t length = _ftelli64(f);
+#else
+    if (fseeko(f, 0, SEEK_END) != 0) return false;
+    const int64_t length = int64_t(ftello(f));
+#endif
+    return length >= 0 && at <= uint64_t(length) && n <= uint64_t(length) - at;
+}
+bool canGive(uint64_t compressed, uint64_t size) { return size <= compressed * 1032 + 64; }
+
 bool writeAt(FILE* f, uint64_t at, const void* data, size_t n) {
     return seek(f, at) && std::fwrite(data, 1, n, f) == n;
 }
@@ -144,6 +160,11 @@ bool Archive::readTable(const std::string& path, std::string& error) {
         return false;
     }
     const uint32_t packed = get32(sizes), unpacked = get32(sizes + 4);
+    if (!within(file_, at + 8, packed) || !canGive(packed, unpacked)) {
+        error = path + ": damaged file table";
+        close();
+        return false;
+    }
     std::vector<uint8_t> z(packed), table(unpacked);
     mz_ulong n = unpacked;
     if (!readAt(file_, at + 8, z.data(), z.size()) ||
@@ -230,6 +251,10 @@ bool Archive::fetch(const std::string& name, Stored& out, std::string& error) {
         error = name + " is a folder or encrypted";
         return false;
     }
+    if (!within(file_, kHeader + e->offset, e->aligned)) {
+        error = name + ": damaged data";
+        return false;
+    }
     out.name = name;
     out.entry = *e;
     out.bytes.resize(e->aligned);
@@ -239,12 +264,13 @@ bool Archive::fetch(const std::string& name, Stored& out, std::string& error) {
 }
 
 bool Archive::unpack(const Stored& stored, std::vector<uint8_t>& out, std::string& error) {
-    out.resize(stored.entry.size);
-    mz_ulong n = stored.entry.size;
-    if (stored.entry.compressed <= stored.bytes.size() &&
-        mz_uncompress(out.data(), &n, stored.bytes.data(), mz_ulong(stored.entry.compressed)) == MZ_OK &&
-        n == stored.entry.size)
-        return true;
+    if (stored.entry.compressed <= stored.bytes.size() && canGive(stored.entry.compressed, stored.entry.size)) {
+        out.resize(stored.entry.size);
+        mz_ulong n = stored.entry.size;
+        if (mz_uncompress(out.data(), &n, stored.bytes.data(), mz_ulong(stored.entry.compressed)) == MZ_OK &&
+            n == stored.entry.size)
+            return true;
+    }
     error = stored.name + ": damaged data";
     return false;
 }
@@ -310,8 +336,9 @@ bool Archive::copyTo(std::FILE* out, const std::function<bool(const std::string&
     std::vector<uint8_t> data;
     for (const auto& o : order) {
         Entry e = entries_->at(o.second);
-        data.resize(e.aligned);
-        if (!readAt(file_, kHeader + e.offset, data.data(), data.size())) {
+        const bool there = within(file_, kHeader + e.offset, e.aligned);
+        data.resize(there ? e.aligned : 0);
+        if (!there || !readAt(file_, kHeader + e.offset, data.data(), data.size())) {
             error = "cannot read " + o.second;
             copy.file_ = nullptr;
             return false;

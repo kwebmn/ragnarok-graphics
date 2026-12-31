@@ -1125,11 +1125,12 @@ struct Renderer::Impl {
     // far plane, uploaded and drawn
     enum CpuPart { kCpuGroundNotes, kCpuCasters, kCpuOwnGroundNotes, kCpuOwnGround, kCpuOwnWater, kCpuOwnModelNotes,
                    kCpuActorShadows, kCpuGameModels, kCpuGameLeaves, kCpuOwnChunks, kCpuOwnDraws, kCpuFarModels,
-                   kCpuOwnUpload, kCpuParts };
+                   kCpuOwnUpload, kCpuSeams, kCpuUnder, kCpuGrass, kCpuAnime, kCpuOver, kCpuParts };
     // 3.0.19-beta.26 (R-24ZKYP: «the rest» 9.7-11.7 ms): the record's parts around them - the vertices' upload, the
     // textures' uploads, the draws (with the parts above in them), the list's submit; the rest: the present's passes
     LONGLONG geometryTicks = 0, texturesTicks = 0, drawsTicks = 0, submitTicks = 0;
     LONGLONG cpuPartTicks[kCpuParts] = {};
+    LONGLONG partsInDraws = 0;  // 3.0.29-beta.43: of them within the game's draws (drawsTicks)
     // 3.0.20-beta.37 (the owner's «6,7,8,9», 9): the game's draws' own work by their kind (without the parts above in
     // them) - which of them the renderer's thread spends «the game's draws themselves» on
     enum DrawKind { kKindUi, kKindGround, kKindSolid, kKindQuads, kKindEffects, kKindBlended, kDrawKinds };
@@ -1146,6 +1147,7 @@ struct Renderer::Impl {
     struct PaceMarks {
         LONGLONG at = 0, cpu = 0, pacer = 0, swap = 0, reflex = 0, geometry = 0, textures = 0, draws = 0, submit = 0;
         LONGLONG parts[kCpuParts] = {};
+        LONGLONG inDraws = 0;                       // 3.0.29-beta.43: partsInDraws
         LONGLONG card = 0;                          // 3.0.19-beta.52: fenceTicks
         LONGLONG idle = 0;                          // 3.0.28-beta.47: idleTicks
         uint64_t runCycles = 0, runTsc = 0;         // runCycles, runTsc
@@ -1189,6 +1191,19 @@ struct Renderer::Impl {
             start.QuadPart = 0;
         }
     };
+
+    // 3.0.29-beta.43 (the code audit 31.12: Morroc's 47-126 ms were «the game's draws themselves» in the log, the
+    // strips of its seams in truth): a pass begun from within the game's draws - its time its part's, but for what
+    // the parts it calls count themselves. For a pass that is due: the clock is not asked at each draw
+    bool timed(CpuPart part, bool (Impl::*pass)()) {
+        const LONGLONG before = partsNow();
+        LARGE_INTEGER from, to;
+        QueryPerformanceCounter(&from);
+        const bool ok = (this->*pass)();
+        QueryPerformanceCounter(&to);
+        cpuPartTicks[part] += std::max<LONGLONG>(to.QuadPart - from.QuadPart - (partsNow() - before), 0);
+        return ok;
+    }
 
     // 3.0.27-beta.72 (F176): a stretch of a map's load noted by its kind; between the loads nothing is asked
     struct LoadNote {
@@ -2009,7 +2024,10 @@ struct Renderer::Impl {
     void useOwnCells();
     void hillsConstants(Constants& c) const;
     void sunInWorld(float out[3]) const;  // the way to the sun (as the materials find it), up along -y
-    bool seamsDue() const { return seamsWanted() && !seamsDone && !groundTris.empty() && !ownState.frame; }
+    bool seamsDue() const { return seamsHere() && !seamsDone && !groundTris.empty() && !ownState.frame; }
+    // 3.0.29-beta.43: over the game's ground now - not in the 3D view while our own is on its way (core/put_up)
+    bool seamsHere() const { return seamsWanted() && !ownGroundComing(); }
+    bool ownGroundComing() const;
     void noteGround(const FrameRecord& rec, const DrawCmd& d);
     bool applySeams();  // once a frame, the ground drawn; false: lost
     // 3.0.4-beta.10 (the user: «сделай 1»): the own ground (own_ground.cpp) - the map's ground from its .gnd

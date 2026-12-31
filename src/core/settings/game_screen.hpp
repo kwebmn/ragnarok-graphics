@@ -27,7 +27,12 @@ const std::vector<std::string>& screenValueNames();
 bool screenValue(const GameScreen& s, const std::string& name, RegValue& out);
 // A write of the game's own (its options): the size or the mode into `s`; BITPERPIXEL and the device's taken as
 // they are (the driver's are fixed); false for any other name or a value of another type
-bool takeScreenWrite(GameScreen& s, const std::string& name, const RegValue& v);
+// 3.0.29-beta.43 `window`: the game was told a window by the ini (toldScreen) - its mode not kept, the file's stays
+bool takeScreenWrite(GameScreen& s, const std::string& name, const RegValue& v, bool window = false);
+// 3.0.29-beta.43 (31.12, the owner's PC): the screen the game is told of. `window`, [display] mode = window: a window
+// for the game too, whatever the launcher has - told full screen it minimised the driver's window whenever another
+// program came to the front
+GameScreen toldScreen(GameScreen file, bool window);
 // The screen the game reads in the key now (WIDTH, HEIGHT, ISFULLSCREENMODE), none without a size
 std::optional<GameScreen> screenOf(const GameRegistry& r);
 

@@ -3,10 +3,12 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 #include <string>
 #include <vector>
 
 #include "core/zip.hpp"
+#include "fail_alloc.hpp"
 #include "test.hpp"
 #include "zip_fixture.hpp"
 
@@ -121,4 +123,60 @@ TEST(zip_tells_an_entry_size) {
     CHECK(z.sizeOf("data\\a.gnd", size));
     CHECK_EQ(size, uint64_t(3000));
     CHECK(!z.sizeOf("data\\b.gnd", size));
+}
+
+namespace {
+
+// An archive of one entry, «a.bin» of 200 bytes deflated, one field of its directory changed: `bytes` of `v` at `at`
+std::string odd(size_t at, uint32_t v, int bytes) {
+    std::string z = fixture::zipBytes({fixture::item("a.bin", std::string(200, 'x'), true)});
+    const size_t dir = z.rfind("PK\x01\x02");
+    for (int i = 0; i < bytes; ++i) z[dir + at + size_t(i)] = char(uint8_t(v >> (8 * i)));
+    return z;
+}
+
+// 0 refused, 1 read, 2 asked for more than 1 MB at once
+int withLittleMemory(const std::string& archive) {
+    const t::LimitAllocations little(1 << 20);
+    zip::Index z;
+    std::string error;
+    std::vector<uint8_t> out;
+    try {
+        const bool open = z.openBytes(archive, [](const std::string&) { return true; }, error);
+        return open && z.read("a.bin", out, error) ? 1 : 0;
+    } catch (const std::bad_alloc&) {
+        return 2;
+    }
+}
+
+}  // namespace
+
+// 3.0.29-beta.43 (the code audit 31.12): the sizes of a damaged archive against what it has
+TEST(zip_a_damaged_archives_sizes_take_no_memory) {
+    CHECK_EQ(withLittleMemory(odd(24, 200, 4)), 1);
+    CHECK_EQ(withLittleMemory(odd(20, 200u << 20, 4)), 0);  // its data longer than the archive
+    CHECK_EQ(withLittleMemory(odd(24, 200u << 20, 4)), 0);  // larger than its data gives
+}
+
+TEST(zip_a_damaged_extra_field_is_read_no_further_than_it_goes) {
+    // zip64's field of 65535 bytes in an entry whose extra fields are 4: its sizes stood in the bytes after it
+    std::string z = fixture::zipBytes({fixture::item("a.bin", "text")});
+    const size_t dir = z.rfind("PK\x01\x02"), end = z.rfind("PK\x05\x06");
+    z.insert(end, std::string("\x01\x00\xff\xff", 4));
+    z[dir + 30] = 4;                                          // the extra fields' length
+    for (int i = 0; i < 4; ++i) z[dir + 24 + size_t(i)] = char(0xFF);  // «its size in the extra field»
+    z[end + 4 + 12] = char(z[end + 4 + 12] + 4);              // the directory's length
+    zip::Index index;
+    std::string error;
+    CHECK(index.openBytes(z, [](const std::string&) { return true; }, error));
+    uint64_t size = 0;
+    CHECK(index.sizeOf("a.bin", size) && size == 0xFFFFFFFFull);  // not known: refused when it is read
+}
+
+TEST(zip_a_name_that_stays_in_its_folder) {
+    for (const char* good : {"a.txt", "data\\texture\\a.bmp", "uaro-graphics\\dlss\\x.dll", "a..b\\c", "..a", ".x\\y"})
+        CHECK(zip::staysInside(good));
+    for (const char* bad : {"", "..", "..\\a", "a\\..\\..\\b", "a\\..", "\\a", "\\\\server\\a", "c:\\a", "c:a",
+                            "a.txt:b", "a\\.. \\b", "a\\\\b", ". \\a"})
+        CHECK(!zip::staysInside(bad));
 }

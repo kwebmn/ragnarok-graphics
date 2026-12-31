@@ -60,11 +60,12 @@ bool readSpr(const std::string& bytes, Sprite& out) {
         im.w = int(in.u(2));
         im.h = int(in.u(2));
         if (im.w < 0 || im.h < 0 || im.w > kMostSide || im.h > kMostSide) return false;
-        im.argb.assign(size_t(im.w) * size_t(im.h), 0);
-        const size_t want = im.argb.size();
+        const size_t want = size_t(im.w) * size_t(im.h);
         if (version >= 0x201) {  // RLE: a zero and how many zeros; anything else itself
             const size_t packed = in.u(2);
-            if (!in.has(packed)) return false;
+            // 3.0.29-beta.43: a pair gives 255 pixels at most - a big picture of a few bytes is a damaged file's
+            if (!in.has(packed) || want > packed * 128 + 4096) return false;
+            im.argb.assign(want, 0);
             size_t p = 0, i = in.at, end = in.at + packed;
             while (i < end && p < want) {
                 const unsigned char c = static_cast<unsigned char>(bytes[i++]);
@@ -78,6 +79,7 @@ bool readSpr(const std::string& bytes, Sprite& out) {
             in.at = end;
         } else {
             if (!in.has(want)) return false;
+            im.argb.assign(want, 0);
             for (size_t p = 0; p < want; ++p) im.argb[p] = colour(static_cast<unsigned char>(bytes[in.at + p]));
             in.at += want;
         }

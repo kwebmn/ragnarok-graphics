@@ -320,6 +320,20 @@ void Renderer::Impl::expectNextMap() {
 // At the picture's first ground draw of the game's: the map's own ground read (MapWorld), its textures made and their
 // pictures put up - a few a frame, the full colours with their mipmaps (the AI textures know them by their 16-bit
 // texels, as the game's), the lightmaps in strips. True: drawn this picture in place of the game's.
+// 3.0.29-beta.43 (core/put_up comesSoon): this map's own ground is read or going up - the game's meanwhile
+bool Renderer::Impl::ownGroundComing() const {
+    putup::Coming c;
+    c.wide = camera::wideView();
+    c.wanted = ownGroundWanted();
+    if (!c.wide || !c.wanted) return false;
+    const OwnGround* g = mapWorld.ownGround();
+    c.reading = mapWorld.reading();
+    c.read = g && ownSet(*g) && !g->wallsOnly && !g->nearOnly;  // as prepareOwnGround takes it
+    c.up = g && ownState.serial == g->serial && ownState.up;
+    c.refused = g && ownState.serial == g->serial && ownState.refused;
+    return putup::comesSoon(c);
+}
+
 bool Renderer::Impl::prepareOwnGround() {
     MapWorld::Settings wanted;  // 3.0.27-beta.77 (F185): all at once, the map read again where they ask for it
     wanted.ownGround = effects.ownGround;

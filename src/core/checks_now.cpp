@@ -8,6 +8,15 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.43 (core/put_up comesSoon)
+        {"teleport_jerks_29b43", "3.0.29-beta.43", "view3d.near_maps",
+         {"No jerks after a teleport", "Без ривків після телепорту", "Без рывков после телепорта"},
+         {"The 3D view: teleport to a town and turn the camera at once - the picture goes evenly. A problem - a series "
+          "of jerks in the first seconds, or the ground blinking when it is changed for the driver's own.",
+          "3D-режим: телепортуйтеся в місто й одразу покрутіть камеру - картинка йде рівно. Проблема - низка ривків у "
+          "перші секунди або земля блимає, коли її змінює власна земля драйвера.",
+          "3D-режим: телепортируйтесь в город и сразу покрутите камеру - картинка идёт ровно. Проблема - череда рывков "
+          "в первые секунды или земля мигает, когда её сменяет своя земля драйвера."}},
         // 3.0.29-beta.36-.39 (core/town_windows)
         {"town_windows_29b42", "3.0.29-beta.42", "effects.night_windows",
          {"Burning windows of every town", "Вогні у вікнах усіх міст", "Горящие окна всех городов"},

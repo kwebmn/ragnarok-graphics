@@ -174,3 +174,25 @@ TEST(put_up_the_long_ones_apart) {
     now.first = true;  // the map's first picture: all of it, no one sees it come later
     CHECK(!putup::apart(now));
 }
+
+// 3.0.29-beta.43: the strips over the game's ground's seams wait for our own ground in the 3D view - they are worked
+// out anew each picture the camera moves (Morroc after a teleport: 21 pictures of 31-136 ms in 2.3 s)
+TEST(put_up_the_own_ground_comes_soon) {
+    putup::Coming c;
+    c.wide = c.wanted = true;
+    CHECK(!putup::comesSoon(c));  // a map of no file, or «Своя земля» not made for it: the game's ground stays
+    c.reading = true;
+    CHECK(putup::comesSoon(c));
+    c.reading = false, c.read = true;
+    CHECK(putup::comesSoon(c));  // read, on its way up
+    c.up = true;
+    CHECK(!putup::comesSoon(c));
+    c.up = false, c.refused = true;
+    CHECK(!putup::comesSoon(c));  // the card has no room for it: the game's ground stays, its seams with it
+    c.refused = false, c.wide = false;
+    CHECK(!putup::comesSoon(c));  // from above: 5 ms, close to the eye - as ever
+    c.wide = true, c.wanted = false;
+    CHECK(!putup::comesSoon(c));  // «Своя земля» off
+    c.wanted = true, c.reading = true, c.refused = true, c.read = false;
+    CHECK(putup::comesSoon(c));  // the map before was refused, this one is being read
+}

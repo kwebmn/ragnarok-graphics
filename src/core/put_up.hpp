@@ -59,4 +59,18 @@ struct Pause {
 };
 bool uses(const Pause& p);  // there is some of the new world to take or to put up, now or in a moment
 
+// 3.0.29-beta.43 (the code audit 31.12; the owner's log: Morroc entered with no read ahead, 21 pictures of 31-136 ms in
+// its first 2.3 s and none after them): the strips over the seams of the game's ground are worked out anew each picture
+// the camera moves - 35 ms over the 3D view's 20 000 triangles. In the 3D view they wait while our own ground is on its
+// way: it comes with its own seams in a second or two. From above (2 500 triangles, 5 ms) as ever
+struct Coming {
+    bool wide = false;     // the 3D view
+    bool wanted = false;   // «Своя земля», by the settings and the view
+    bool reading = false;  // a read under way: this map's, or this one's with other settings
+    bool read = false;     // this map's, its ground whole (not its walls or its ring alone)
+    bool up = false;       // all of it on the card
+    bool refused = false;  // the card has had no room for it
+};
+bool comesSoon(const Coming& c);
+
 }  // namespace uagfx::putup
