@@ -1718,38 +1718,52 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
                border: 0.0833rem #ffffff26; background-color: #00000059; box-sizing: border-box; }
 .shl .search.typing { border-color: #c9a55b99; }
 .shl .search img { display: block; width: 1.25rem; height: 1.25rem; margin-right: 0.5833rem; }
-.shl .search .q { font-size: 1.0417rem; color: #eef2f8; }
-.shl .search .q.qh { font-size: 1rem; color: #7e889a; }
-.shl .caret { display: block; width: 0.125rem; height: 1.3333rem; margin-left: 0.0833rem; background-color: #eef2f8; }
+/* 3.0.29-beta.57: a field as every other (uikit/typed_field) - the caret in sight at the end of long words */
+.shl .q { display: block; flex: 1; height: 1.6667rem; line-height: 1.6667rem; overflow: hidden;
+    text-overflow: ellipsis; font-size: 1.0417rem; color: #eef2f8; }
+.shl .q.typed { text-overflow: clip; }
+.shl .qh { font-size: 1rem; color: #7e889a; }
+.shl .caret { width: 0.125rem; height: 1.3333rem; margin-left: 0.0833rem; }
+.shl .am .caret { display: block; }
 .shl .lh, .shl .ch { display: flex; align-items: center; height: 1.8333rem; margin-top: 0.6667rem;
-    padding: 0 0.8333rem 0 0.5rem;
+    padding: 0 0.9583rem 0 0.4583rem;
                      font-size: 0.9167rem; color: #7e889a; border-bottom: 0.0833rem #ffffff14; box-sizing: border-box; }
-.shl .ch { padding-right: 0.5rem; }
+.shl .ch { padding-right: 0.625rem; }
 .shl .hw { display: block; flex: 1; }
 .shl .hp2 { display: block; width: 9.1667rem; text-align: right; margin-right: 1rem; }
 .shl .hwt { display: block; width: 5.3333rem; text-align: right; }
-.shl .ha { display: block; width: 10rem; text-align: center; }
-.shl .hs { display: block; width: 7.5rem; text-align: right; margin: 0 3rem 0 0.8333rem; }
+.shl .ha { display: block; width: 8.6667rem; text-align: center; }
+.shl .hs { display: block; width: 7.5rem; text-align: right; margin: 0 2.5rem 0 0.8333rem; }
 .shl .wlist { display: block; position: relative; height: 29.1667rem; }
 .shl .cart { display: block; position: relative; height: 17.5rem; }
-.shl .wait, .shl .none { display: block; margin: 0.5rem; font-size: 1.0417rem; color: #9aa3b5; }
-.shl .none { font-size: 1rem; color: #7e889a; }
+.shl .none { display: block; margin: 0.5rem; font-size: 1rem; color: #7e889a; }
+.shl .wlist .none { font-size: 1.0417rem; color: #9aa3b5; }
 .shl .wr, .shl .line { display: flex; align-items: center; position: relative; height: 2.9167rem;
-    padding: 0 0.8333rem 0 0.3333rem;
-                       border-radius: 0.5rem; border: 0.125rem #00000000; border-bottom: 0.0833rem #ffffff0d;
-                       box-sizing: border-box; }
-.shl .line { padding-right: 0.5rem; }
-.shl .unused { visibility: hidden; }
+    padding: 0.125rem 0.9583rem 0 0.4583rem; border-radius: 0.5rem; border-bottom: 0.0833rem #ffffff0d;
+    box-sizing: border-box; }
+.shl .line { padding-right: 0.625rem; }
 .shl .wr.hot, .shl .line.hot { background-color: #ffffff0f; }
-.shl .wr.framed, .shl .line.framed { border: 0.125rem #f3c653e6; background-color: #c9a55b14; }
-.shl .wr.incart { border-left: 0.2083rem #f3c653e6; }
+/* 3.0.29-beta.57: the frame and the mark of what is in the cart lie over the row - as its own borders they moved its
+   icon and its name aside */
+.shl .fr, .shl .inc { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    border-radius: 0.5rem; box-sizing: border-box; }
+.shl .fr { border: 0.125rem #f3c653e6; background-color: #c9a55b14; }
+.shl .inc { border-left: 0.2083rem #f3c653e6; }
+/* ... and more wares than rows: a bar beside them, in the space between the columns */
+.shl .bar { display: block; position: absolute; top: 0; right: -1.1667rem; width: 1.1667rem; height: 100%; }
+.shl .tr, .shl .th { display: block; position: absolute; left: 0.4167rem; width: 0.4167rem; border-radius: 0.2083rem; }
+.shl .tr { top: 0; height: 100%; background-color: #ffffff0d; }
+.shl .th { background-color: #ffffff47; }
+.shl .bar.hot .th { background-color: #ffffff70; }
 .shl .ic { display: flex; justify-content: center; align-items: center; width: 2.5rem; height: 2.5rem;
     margin-right: 0.8333rem; }
 .shl .ic img { display: block; }
-.shl .wn, .shl .ln { display: block; flex: 1; font-size: 1.0417rem; color: #eef2f8; white-space: nowrap;
-                     overflow: hidden; }
-.shl .wn.unknown { color: #9aa3b5; }
-.shl .mk { margin: 0 0.6667rem 0 0.5rem; font-size: 0.9583rem; font-weight: bold; color: #f3c653; }
+.shl .nm { display: flex; align-items: center; flex: 1; font-size: 1.0417rem; color: #eef2f8; overflow: hidden; }
+.shl .nm.unknown { color: #9aa3b5; }
+.shl .wn, .shl .ln { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shl .ln { flex: 1; font-size: 1.0417rem; color: #eef2f8; }
+.shl .cnt { display: block; flex-shrink: 0; margin-left: 0.4167rem; white-space: nowrap; }
+.shl .mk { flex-shrink: 0; margin: 0 0.6667rem 0 0.5rem; font-size: 0.9583rem; font-weight: bold; color: #f3c653; }
 .shl .pr { display: block; width: 9.1667rem; text-align: right; margin-right: 1rem; font-size: 1.0417rem;
     color: #eef2f8; }
 .shl .wt { display: block; width: 5.3333rem; text-align: right; font-size: 1rem; color: #7e889a; }
@@ -1776,8 +1790,6 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .shl .tv.red { color: #ff8a80; }
 .shl .tv.amber { color: #f5bd4f; }
 .shl .acts { display: flex; flex-wrap: wrap; margin-top: 0.8333rem; }
-/* 3.0.24-beta.21: «Усе з «Різне»» - the sale's whole «Різне» into the cart (on the next line when no room) */
-.shl .clr.etc { color: #eef2f8; }
 .shl .go { display: flex; align-items: center; height: 3rem; padding: 0 1.1667rem 0 1.6667rem; border-radius: 0.6667rem;
            border: 0.0833rem #ffffff1a; background-color: #ffffff12; color: #7e889a; box-sizing: border-box; }
 .shl .go.ok { border-color: #f3c653; background-color: #f3c653; color: #1a1408; }
@@ -1795,7 +1807,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .shl .clr.hot { background-color: #ffffff24; }
 .shl .note { display: block; height: 1.5rem; line-height: 1.5rem; margin-top: 0.5rem; font-size: 0.9167rem;
     color: #7e889a; }
-.shl .note.edit { color: #f3c653; }
+.shl .note.told { color: #f3c653; }
 .shl .foot { display: flex; justify-content: flex-start; align-items: center; height: 3.3333rem; margin-top: 0.8333rem;
              padding: 0 1.3333rem; border-top: 0.0833rem #ffffff14; }
 .shl .foot.pad { justify-content: flex-end; }

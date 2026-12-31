@@ -11,6 +11,7 @@
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "uikit/window_bits.hpp"
 
 namespace uagfx::win {
 
@@ -53,13 +54,13 @@ struct LivePart {
     }
     // A picture of the driver's own (a controller's glyph) made once by `paint`, as uisheet::Sheet::made
     std::string made(const std::string& key, int w, int h, const std::function<void(panel::Picture&)>& paint) {
-        auto it = pictures.find(key);
-        if (it == pictures.end()) {
+        auto it = drawn.find(key);
+        if (it == drawn.end()) {
             panel::Picture p;
             p.width = std::max(1, w), p.height = std::max(1, h);
             p.px.assign(size_t(p.width) * size_t(p.height), 0u);
             paint(p);
-            it = pictures.emplace(key, std::move(p)).first;
+            it = drawn.emplace(key, std::move(p)).first;
         }
         return uaui::picture(&it->second, uaui::stamp(&it->second), sources["m:" + key]);
     }
@@ -72,6 +73,10 @@ struct LivePart {
         const std::string key = "pad" + std::to_string(button) + look + std::to_string(iw) + 'x' + std::to_string(ih);
         return made(key, iw, ih, [&](panel::Picture& p) { paintPadBadge(p, button, sony, h); });
     }
+    uikit::Sources pictures(bool sony) {  // ... as its module asks for them
+        return {[this](const panel::Picture* p) { return icon(p); },
+                [this, sony](int button, float high, float& wide) { return badge(button, high, sony, wide); }};
+    }
     // 3.0.24-beta.19: in its document's group's theme (made before `fill` is called)
     std::string ground() const {
         return uisheet::Sheet::ground(0x10141C, uistyle::window(), uitheme::groupOf(doc.name));
@@ -81,7 +86,7 @@ struct LivePart {
     Model model;
     int gen = -1;
     std::map<std::string, std::string> sources;
-    std::map<std::string, panel::Picture> pictures;
+    std::map<std::string, panel::Picture> drawn;
 };
 
 }  // namespace uagfx::win

@@ -12325,6 +12325,10 @@ constexpr Entry kTexts[] = {
      "Партнёр не может взять столько зени"},
     // 3.0.29-beta.56: the controller's X in the skills' plan
     {Text::SkillsPadLower, "−1 level", "−1 рівень", "−1 уровень"},
+    // 3.0.29-beta.57: the sale's list with nothing in it
+    {Text::ShopNothingToSell, "Nothing to sell. What is worn or starred is not listed here.",
+     "Продавати нічого. Вдягнуте й «Обране» сюди не потрапляють.",
+     "Продавать нечего. Надетое и «Избранное» сюда не попадают."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

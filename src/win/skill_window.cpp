@@ -96,12 +96,8 @@ struct Window final : PlacedPart<sl::Model, kw::Layout, sl::rml, sl::bind, sl::r
         const auto make = [this] { return kw::layout(scale, data, show); };
         lay(key(), make);
         if (show.pad && kw::inSight(show, data, layout)) lay(key(), make);
-        give(key(), [this](sl::Model& m) {
-            const sl::Sources from{
-                [this](const panel::Picture* p) { return live.icon(p); },
-                [this](int button, float high, float& wide) { return live.badge(button, high, show.sony, wide); }};
-            sl::fill(m, layout, data, show, words(), from);
-        });
+        give(key(),
+             [this](sl::Model& m) { sl::fill(m, layout, data, show, words(), live.pictures(show.sony)); });
     }
 
     void closed() {

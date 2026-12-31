@@ -44,6 +44,7 @@ int slotsOf(int id);
 // 3.0.18-beta.142 (the owner: «все» - the windows' audit): a thing's item card by its ITEM_INFO in the game (a list
 // node's +8) - the game's own card (UI window 0xC, its message 0x18), drawn in the new look; false: not made
 bool showItem(uint32_t itemInfo);
+uint32_t itemOpen();  // the game's window of the item card open now, ours in its place or not; 0: none
 // 3.0.11-beta.195 (the tester: «опис скілів тепер не почитати»): a skill's card by its number, as the game's skill
 // tree and hotbar open it on a right click; asked of the same skill again - closed (false)
 bool showSkill(int id);

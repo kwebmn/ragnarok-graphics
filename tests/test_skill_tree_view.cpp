@@ -321,7 +321,7 @@ TEST(skill_tree_view_scroll_bars_by_the_mouse) {
     CHECK_EQ(sh.treeX, 0.0f);
     skillwin::barTo(sh, d, L, false, L.scroll.x, L.scroll.y + L.scroll.h);  // one row high: nowhere to go
     CHECK_EQ(sh.treeY, 0.0f);
-    const skillwin::Thumb thumb = skillwin::thumbOf(L, d, true);
+    const scrollbar::Thumb thumb = skillwin::thumbOf(L, d, true);
     CHECK(thumb.at == 0 && std::abs(thumb.size - L.view.w / L.plan.w) < 1e-4f);
     CHECK_EQ(skillwin::thumbOf(L, d, false).size, 0.0f);
 }

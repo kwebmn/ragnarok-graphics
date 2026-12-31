@@ -870,6 +870,8 @@ bool showSkill(int id) {
     return true;
 }
 
+uint32_t itemOpen() { return kGame[int(Kind::Item)].now(); }
+
 bool showItem(uint32_t itemInfo) {
     const uint32_t window = itemInfo ? gamewnd::make(kItemCardWindow) : 0;
     if (window) gamewnd::tell(window, kShowItem, int(itemInfo));

@@ -137,9 +137,8 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .closes(CLOSED_BY(equipwin, Close))
         .takes(equipwin::drop)
         .sized("equip"),
-    WINDOW(Shop, shopwin, "the shop")
+    PLACED(Shop, shopwin, "the shop")
         .keys(shopwin::key)
-        .moves([](int x, int y, bool) { shopwin::moveTo(x, y); })
         .sized("shop", Corner::Rows, 10),  // core/shop_window kListRows
     CARD(Npc, npcwin, "the NPC talk").keys(npcwin::key).sized("npc"),
     Row{Win::Reference, "«Довідник»", Blocker::Reference, referencewin::isOpen, referencewin::box, referencewin::draw,

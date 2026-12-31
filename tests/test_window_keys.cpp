@@ -8,6 +8,7 @@
 
 #include "core/equip_window.hpp"
 #include "core/hash64.hpp"
+#include "core/shop_window.hpp"
 #include "core/skill_window.hpp"
 #include "core/stat_window.hpp"
 #include "core/trade_window.hpp"
@@ -239,4 +240,61 @@ TEST(window_keys_what_the_skills_window_shows) {
         [](S& s) { s.hover = {Part::Plus, 1}; },
     };
     CHECK_EQ(unseen(S{}, all), 0);
+}
+
+TEST(window_keys_the_npcs_shop) {
+    using D = shopwin::Data;
+    D d;
+    d.wares.resize(2);
+    d.cart = {{0, 1}};
+    CHECK_EQ(unseen(d, Changes<D>{
+        [](D& o) { o.tab = shopwin::Tab::Sell; },
+        [](D& o) { o.name = "Tool Dealer"; },
+        [](D& o) { o.place = "prontera"; },
+        [](D& o) { o.zeny = 901; },
+        [](D& o) { o.weight = 902; },
+        [](D& o) { o.weightMost = 903; },
+        [](D& o) { o.waiting = true; },
+        [](D& o) { o.wares.emplace_back(); },
+        [](D& o) { o.wares[1].id = 904; },
+        [](D& o) { o.wares[1].price = 905; },
+        [](D& o) { o.wares[1].weight = 906; },
+        [](D& o) { o.wares[1].count = 907; },
+        [](D& o) { o.wares[1].refine = 908; },
+        [](D& o) { o.wares[1].identified = false; },
+        [](D& o) { o.wares[1].name = "Red Potion"; },
+        [](D& o) { o.wares[1].icon = &picture(); },
+        [](D& o) { o.wares[1].type = 909; },
+        [](D& o) { o.wares[1].cards = 910; },
+        [](D& o) { o.wares[1].place = 911; },
+        [](D& o) { o.cart.push_back({1, 1}); },
+        [](D& o) { o.cart[0].ware = 1; },
+        [](D& o) { o.cart[0].amount = 912; },
+    }), 0);
+}
+
+TEST(window_keys_what_the_shop_shows) {
+    using S = shopwin::Show;
+    CHECK_EQ(unseen(S{}, Changes<S>{
+        [](S& s) { s.over.part = shopwin::Part::Ware; },
+        [](S& s) { s.over.index = 901; },
+        [](S& s) { s.rows = 902; },
+        [](S& s) { s.scroll = 903; },
+        [](S& s) { s.cartScroll = 904; },
+        [](S& s) { s.typing = true; },
+        [](S& s) { s.caretOn = true; },
+        [](S& s) { s.search.text = "wing"; },
+        [](S& s) { s.search.all = true; },
+        [](S& s) { s.pad = true; },
+        [](S& s) { s.sony = true; },
+        [](S& s) { s.keys = true; },
+        [](S& s) { s.cartFocus = true; },
+        [](S& s) { s.framed = true; },
+        [](S& s) { s.ware = 905; },
+        [](S& s) { s.line = 906; },
+        [](S& s) { s.edit.ware = 907; },
+        [](S& s) { s.edit.digits = "12"; },
+        [](S& s) { s.edit.before = 908; },
+        [](S& s) { s.said = "a card in it"; },
+    }), 0);
 }

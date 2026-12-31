@@ -13,7 +13,7 @@ namespace {
 
 // At scale 1, as the styles have them (ui_theme_css `.skl`): a row of the list, the tree's view
 constexpr float kRow = 46, kViewW = 676, kViewH = kRows * kRow - 10;
-constexpr float kNotch = 60, kEdge = 12, kLeastThumb = 0.05f;  // ... of its track
+constexpr float kNotch = 60, kEdge = 12;
 constexpr int kNotchRows = 3;
 const std::string kDot = " \xC2\xB7 ";
 
@@ -264,24 +264,30 @@ void wheel(Show& sh, const Data& d, const Layout& L, bool up, bool shift) {
     scrollTree(sh, L, level ? by : 0, level ? 0 : by);
 }
 
-Thumb thumbOf(const Layout& L, const Data& d, bool level) {
-    float view = float(L.shown), whole = float(countOf(d, L.tab)), at = float(L.first), most = float(lastFirst(d, L));
-    if (L.tree && level) view = L.view.w, whole = L.plan.w, at = L.scrollX, most = L.maxX;
-    if (L.tree && !level) view = L.view.h, whole = L.plan.h, at = L.scrollY, most = L.maxY;
-    if (most <= 0 || (level && !L.tree)) return {};
-    const float size = std::clamp(view / whole, kLeastThumb, 1.0f);
-    return {(1 - size) * at / most, size};
+namespace {
+
+struct Seen {  // of the list its rows, of the tree its pixels
+    float from = 0, view = 0, whole = 0;
+};
+Seen seenOf(const Layout& L, const Data& d, bool level) {
+    if (L.tree) return level ? Seen{L.scrollX, L.view.w, L.plan.w} : Seen{L.scrollY, L.view.h, L.plan.h};
+    return level ? Seen{} : Seen{float(L.first), float(L.shown), float(countOf(d, L.tab))};
+}
+
+}  // namespace
+
+scrollbar::Thumb thumbOf(const Layout& L, const Data& d, bool level) {
+    const auto [from, view, whole] = seenOf(L, d, level);
+    return scrollbar::thumb(from, view, whole);
 }
 
 void barTo(Show& sh, const Data& d, const Layout& L, bool level, float x, float y) {
     const panel::Box& b = level ? L.scrollH : L.scroll;
-    const Thumb thumb = thumbOf(L, d, level);
-    if (thumb.size <= 0 || b.w <= 0 || b.h <= 0) return;
-    const float at = level ? (x - b.x) / b.w : (y - b.y) / b.h;
-    const float part = std::clamp((at - thumb.size / 2) / std::max(0.001f, 1 - thumb.size), 0.0f, 1.0f);
-    if (!L.tree) sh.scroll = int(std::lround(part * float(lastFirst(d, L))));
-    else if (level) sh.treeX = part * L.maxX / L.s;
-    else sh.treeY = part * L.maxY / L.s;
+    if (b.w <= 0 || b.h <= 0 || thumbOf(L, d, level).size <= 0) return;
+    const Seen seen = seenOf(L, d, level);
+    const float to = scrollbar::brought(level ? (x - b.x) / b.w : (y - b.y) / b.h, seen.view, seen.whole);
+    if (!L.tree) sh.scroll = int(std::lround(to));
+    else (level ? sh.treeX : sh.treeY) = to / L.s;
 }
 
 int treeStep(const Layout& L, int from, int dx, int dy) {

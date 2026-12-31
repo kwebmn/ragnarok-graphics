@@ -10,7 +10,6 @@
 #include "core/settings/strings.hpp"
 #include "core/ui_theme.hpp"
 #include "uikit/hits.hpp"
-#include "uikit/model.hpp"
 
 namespace uagfx::uikit::equip {
 namespace {
@@ -102,7 +101,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
                 "element", &SlotV::element, "ele", &SlotV::ele);
     rows<PickV>(c, "index", &PickV::index, "icon", &PickV::icon, "name", &PickV::name, "hot", &PickV::hot, "focus",
                 &PickV::focus, "iconW", &PickV::iconW, "iconH", &PickV::iconH);
-    rows<PadV>(c, "glyph", &PadV::glyph, "words", &PadV::words, "w", &PadV::w, "h", &PadV::h);
+    bits(c);
     c.Bind("base", &m.base);
     c.Bind("ground", &m.ground);
     c.Bind("title", &m.title);
@@ -251,13 +250,8 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
     m.pad = sh.pad;
     m.padItems.clear();
     if (!sh.pad) return;
-    for (const ew::PadHint& hint : ew::padHints(d, sh, t)) {
-        PadV v;
-        v.h = std::round(17 * scale);
-        v.glyph = from.badge(int(hint.button), v.h, v.w);
-        v.words = *hint.words;
-        m.padItems.push_back(v);
-    }
+    for (const ew::PadHint& hint : ew::padHints(d, sh, t))
+        m.padItems.push_back(button(from, hint.button, *hint.words, scale));
 }
 
 bool refit(Rml::ElementDocument* doc, ew::Layout& L) {

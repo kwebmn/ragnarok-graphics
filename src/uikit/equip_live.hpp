@@ -3,10 +3,8 @@
 #include <string>
 #include <vector>
 
-#include <RmlUi/Core/DataModelHandle.h>
-#include <RmlUi/Core/Types.h>
-
 #include "core/equip_window.hpp"
+#include "uikit/window_bits.hpp"
 
 namespace Rml {
 class ElementDocument;
@@ -32,10 +30,6 @@ struct PickV {
     Rml::String icon, name;
     bool hot = false, focus = false;
     float iconW = 0, iconH = 0;
-};
-struct PadV {
-    Rml::String glyph, words;
-    float w = 0, h = 0;
 };
 // 3.0.18-beta.220 (the owner: «сделай явно чтобы было понятно»): a set as a row - a number, its things' icons and
 // names, «Надягти» (or «✓ Надіто»), «Зберегти надіте», «Очистити»
@@ -66,14 +60,12 @@ struct Model {
     std::vector<SlotV> left, right;
     SlotV ammo;
     std::vector<PickV> picks;
-    std::vector<PadV> padItems;
+    std::vector<ButtonV> padItems;
     std::vector<SetRowV> setRows;
     Rml::String setsTitle, setsNote, putWord, wornWord, keepWord, clearWord;
 };
-struct Sources {  // the pictures as RmlUi's sources
-    std::function<std::string(const panel::Picture*)> icon;
-    std::function<std::string(int button, float h, float& w)> badge;  // the controller's button `h` high, its width
-    std::function<std::string(int side)> mount;                      // the sign's picture
+struct Sources : uikit::Sources {
+    std::function<std::string(int side)> mount;  // the sign's picture
 };
 
 const char* rml();

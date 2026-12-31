@@ -135,7 +135,7 @@ TEST(ui_scopes_the_markup_is_found) {
     CHECK(docs.size() > 40);
     const auto shop = std::find_if(docs.begin(), docs.end(), [](const Doc& d) { return d.body.count("shl"); });
     CHECK(shop != docs.end() && std::any_of(shop->elements.begin(), shop->elements.end(), [](const auto& c) {
-              return c.count("wr") && c.count("framed");
+              return c.count("wr") && c.count("hot");
           }));
     const std::vector<std::set<std::string>> leads = themeLeads();
     CHECK(std::count(leads.begin(), leads.end(), std::set<std::string>{"shl"}) > 10);

@@ -76,7 +76,7 @@ struct Window {
     ~Window() { rmlhost::close(doc); }
     void lay() {
         L = kw::layout(scale, d, sh);
-        const sl::Sources from = {[](const panel::Picture*) { return std::string("icon"); },
+        const uikit::Sources from = {[](const panel::Picture*) { return std::string("icon"); },
                                   [](int, float h, float& w) {
                                       w = h;
                                       return std::string("badge");

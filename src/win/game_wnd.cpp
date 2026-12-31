@@ -10,7 +10,7 @@
 namespace uagfx::win::gamewnd {
 namespace {
 
-constexpr uint32_t kSendMsg = 0x94, kDrop = 0x2C;  // in a window's table
+constexpr uint32_t kSendMsg = 0x94, kDrop = 0x2C, kMove = 0x18;  // in a window's table
 constexpr uint32_t kFind = 0x4D1CB0, kMake = 0x4D42D0, kDelete = 0x4D1E60, kSetFocus = 0x4CE510;  // the manager's
 constexpr uint32_t kFocused = kManager + 0x6C;  // the field the keys go to
 constexpr uint32_t kPush = 0x4DB310, kMessage = 0x504FB0;  // a word to the chat; msgstringtable's line
@@ -20,6 +20,7 @@ constexpr int32_t kOff = -4000;                 // an x off any screen
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = char(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y, uint32_t drag);
+using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* words, int colour, int more);
 using MessageFn = const char*(__cdecl*)(int line);
@@ -41,6 +42,17 @@ bool Known::take(uint32_t drag, int x, int y) const {
 int tell(uint32_t window, int msg, int a, int b, int c, uint32_t sender) {
     const uint32_t table = window ? read32(window) : 0, send = table ? read32(table + kSendMsg) : 0;
     return send ? reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, sender, msg, a, b, c) : 0;
+}
+
+Rect rectOf(uint32_t window) {
+    Rect r;
+    return window && readGame(window + kRect, &r, sizeof r) ? r : Rect{};
+}
+
+bool move(uint32_t window, int x, int y) {
+    const uint32_t table = window ? read32(window) : 0, own = table ? read32(table + kMove) : 0;
+    if (own) reinterpret_cast<MoveFn>(uintptr_t(own))(window, x, y);
+    return own != 0;
 }
 
 void chatLine(const char* words, int colour, bool shown) {

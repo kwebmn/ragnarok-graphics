@@ -51,7 +51,7 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     // .98: the NPC talk's own footer; .100: the shop's
     // 3.0.11-beta.258: over the talk too while the game's number field is open (its digits' hint)
     const bool talk = npcwin::shown() && !npcwin::numberOpen();
-    if (on && game && k > 0 && targetWidth > 0 && targetHeight > 0 && !talk && !shopwin::shown())
+    if (on && game && k > 0 && targetWidth > 0 && targetHeight > 0 && !talk && !shopwin::window().shown)
         for (const uapad::HintPart& p : uapad::runtime::hints()) {
             ph::Part part{p.before, {}, p.words};
             for (uint16_t b : p.buttons) {

@@ -216,7 +216,7 @@ TEST(skill_window_the_lists_bar_by_the_mouse) {
     sh.rows = 5;
     skillwin::Layout L = skillwin::layout(1, d, sh);
     L.scroll = {400, 100, 5, 200};  // as the document places it
-    const skillwin::Thumb top = skillwin::thumbOf(L, d, false);
+    const scrollbar::Thumb top = skillwin::thumbOf(L, d, false);
     CHECK(top.at == 0 && std::abs(top.size - 0.25f) < 1e-4f);  // five of twenty
     skillwin::barTo(sh, d, L, false, 402, 300);
     CHECK_EQ(sh.scroll, 15);

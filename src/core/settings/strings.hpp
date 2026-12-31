@@ -1346,6 +1346,7 @@ enum class Text : uint16_t {
     StorageGuild, StashOther,  // 3.0.29-beta.53
     TradeZenyRefused,  // 3.0.29-beta.54
     SkillsPadLower,  // 3.0.29-beta.56
+    ShopNothingToSell,  // 3.0.29-beta.57
     Count
 };
 

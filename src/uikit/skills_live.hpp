@@ -1,12 +1,9 @@
 #pragma once
-#include <functional>
 #include <string>
 #include <vector>
 
-#include <RmlUi/Core/DataModelHandle.h>
-#include <RmlUi/Core/Types.h>
-
 #include "core/skill_window.hpp"
+#include "uikit/window_bits.hpp"
 
 namespace Rml {
 class ElementDocument;
@@ -53,13 +50,6 @@ struct FactsV {
     std::vector<SpV> sp;
     std::vector<Rml::String> desc;
 };
-struct BarV {  // a scroll bar's thumb, per cent of its track; size 0: none
-    float at = 0, size = 0;
-};
-struct PadV {
-    Rml::String glyph, words;
-    float w = 0, h = 0;
-};
 struct Model {
     float base = 12, side = 32;  // the window's scale in pixels as 12 of its own (its sizes in rem); an icon's pixels
     Rml::String ground = "#00000000", title, hotkey, planWord, listWord, treeWord, notice, points, planned, drag;
@@ -72,11 +62,7 @@ struct Model {
     float sheetX = 0, sheetY = 0;  // the tree's sheet, moved in its view
     FactsV facts;
     BarV up, level;
-    std::vector<PadV> padItems;
-};
-struct Sources {  // the pictures as RmlUi's sources
-    std::function<std::string(const panel::Picture*)> icon;
-    std::function<std::string(int button, float h, float& w)> badge;  // the controller's button `h` high, its width
+    std::vector<ButtonV> padItems;
 };
 
 const char* rml();

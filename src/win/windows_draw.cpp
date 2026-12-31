@@ -26,6 +26,7 @@
 #include "win/char_block.hpp"
 #include "win/context.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/chat_window.hpp"
 #include "win/hotbar.hpp"
 #include "win/log.hpp"
@@ -249,11 +250,9 @@ void shrinkGauges(uint32_t manager, size_t from) {
 // them on the screen now - the game's own point (+ 0x98, + 0x9C) and scale (+ 0x48) are its render's, an older
 // frame's for an actor the game did not draw. Behind the eye, behind the ground or a model, or the character left
 // out - not drawn (their shown flags put back after the game's draw)
-using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
 constexpr uint32_t kActorWords = 0x214, kActorNameUnder = 0x94, kActorPoint = 0x98;
 constexpr uint32_t kModeHoverName = 0x2DC, kModeHovered = 0x314, kModeNamePlace = 0x40C;
 constexpr uint32_t kSpriteScale = 0x695798, kSpriteNorm = 0x6D5EFC, kOwnAccount = 0x771F7C;
-constexpr uint32_t kWindowMove = 0x18;  // the window's vtable: Move(x, y), as the game moves them
 // their classes (FUN_004418f0; FUN_005674f0 by the name's place: FUN_00441bf0's, or its subclass for 2 and 3) - a
 // pointer of another kind at an actor's + 0x214 (a ground item's) never taken for one
 constexpr uint32_t kWordsClass = 0x696068, kNameClass = 0x696100, kNameSideClass = 0x69F3F4;
@@ -267,12 +266,7 @@ bool shownWindow(uint32_t w, uint32_t wantClass, uint32_t orClass = 0) {
 }
 
 void moveWindow(uint32_t w, worldwords::Point to) {
-    int32_t box[2] = {};
-    uint32_t table = 0, move = 0;
-    if (!readGame(w + kWindowBox, box, sizeof box) || (box[0] == to.x && box[1] == to.y) || !readGame(w, &table, 4) ||
-        !table || !readGame(table + kWindowMove, &move, 4) || !move)
-        return;
-    reinterpret_cast<MoveFn>(uintptr_t(move))(w, to.x, to.y);
+    if (const gamewnd::Rect r = gamewnd::rectOf(w); r.x != to.x || r.y != to.y) gamewnd::move(w, to.x, to.y);
 }
 
 // any words over a head shown now (most frames none: the actors not walked)

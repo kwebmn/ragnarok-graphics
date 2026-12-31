@@ -49,9 +49,6 @@ constexpr uint8_t kTakeBytes[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10, 0x8B, 0x81
 constexpr int kShiftMany = 10;
 constexpr ULONGLONG kRefusedMs = 5000;
 using ListFn = void(__attribute__((thiscall)) *)(uint32_t session, const uint8_t* info);
-// 3.0.18-beta.138 (the owner: a thing not seen into): a ware's item card - the game's own (UI window 0xC, its
-// message 0x18 an ITEM_INFO: the session's list node's, as «Обмін» shows its things), drawn in the new look
-constexpr int kItemCard = 0xC, kShowItem = 0x18;
 
 // 3.0.18-beta.89 (live windows, group 3): another player's shop a live window - its wares by flexbox with − /
 // +, the sum, RmlUi's clicks
@@ -179,10 +176,9 @@ void showCard(State& s, int row, const char* by) {
         return;
     }
     const gameitem::Thing& t = s.things[size_t(row)];
-    const uint32_t window = gamewnd::make(kItemCard);
-    if (window) gamewnd::tell(window, kShowItem, int(t.at));
+    const bool made = infocardwin::showItem(t.at);
     if (s.cardsTold++ < 10)
-        LOG_INFO("vending: #%d's card (%s)%s", t.id, by, window ? "" : " - the game's item card window not made");
+        LOG_INFO("vending: #%d's card (%s)%s", t.id, by, made ? "" : " - the game's item card window not made");
 }
 
 // The session's own add or take of a thing, `n` of it; the purchase window's list and total made again from its

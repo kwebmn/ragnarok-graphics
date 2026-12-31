@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/pad_glyphs.hpp"
+#include "core/scroll_bar.hpp"
 #include "core/skill_tree_view.hpp"
 #include "core/window_panel.hpp"
 
@@ -140,10 +141,7 @@ void scrollTree(Show& sh, const Layout& L, float dx, float dy);
 void wheel(Show& sh, const Data& d, const Layout& L, bool up, bool shift);
 // 3.0.11-beta.245 (R-YCYYXU: «скрол не крутится внизу»): a scroll bar taken at (x, y) - its thumb's middle goes there
 void barTo(Show& sh, const Data& d, const Layout& L, bool level, float x, float y);
-struct Thumb {
-    float at = 0, size = 0;  // shares of its track
-};
-Thumb thumbOf(const Layout& L, const Data& d, bool level);  // size 0: nothing to scroll
+scrollbar::Thumb thumbOf(const Layout& L, const Data& d, bool level);
 // 3.0.11-beta.227: the skill the controller goes to in the tree - the nearest that way, across counted twice
 int treeStep(const Layout& L, int from, int dx, int dy);
 

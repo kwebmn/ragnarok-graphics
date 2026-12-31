@@ -122,14 +122,11 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         figure();
         look();
         give(Key64().all(ew::keyOf(data), ew::keyOf(show)).value(), [this](el::Model& m) {
-            const el::Sources from{
-                [this](const panel::Picture* p) { return live.icon(p); },
-                [this](int button, float high, float& wide) { return live.badge(button, high, show.sony, wide); },
-                [this](int side) {
-                    return live.made("mount" + std::to_string(side), side, side, [](panel::Picture& p) {
-                        mounticon::paint(p.px, p.width, p.height, kSignGold);
-                    });
-                }};
+            const el::Sources from{live.pictures(show.sony), [this](int side) {
+                return live.made("mount" + std::to_string(side), side, side, [](panel::Picture& p) {
+                    mounticon::paint(p.px, p.width, p.height, kSignGold);
+                });
+            }};
             el::fill(m, data, show, words(), scale, from);
         });
     }

@@ -37,6 +37,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/hud_edit.hpp"
 #include "win/item_net.hpp"
 #include "win/log.hpp"
@@ -82,7 +83,7 @@ using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const
 constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78;
 constexpr uint32_t kSavedX = kWindowMgr + 4, kSavedY = kWindowMgr + 8, kShownChoice = kWindowMgr + 0x10;
 constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr uint32_t kShown = 0x38, kRect = 0x14, kMoveSlot = 0x18, kMove = 0x45E880;
+constexpr uint32_t kShown = 0x38, kRect = 0x14;
 constexpr uint32_t kWordsEdit = 0x68, kNameEdit = 0x6C, kWordsClass = 0x696438, kNameClass = 0x696394;
 constexpr uint32_t kGetText = 0x443300, kCaretAt = 0x4C, kSetTextSlot = 0x98, kSetText = 0x446210;
 // 3.0.13-beta.12: the words' field's own SetText (its class 0x696438's vtable + 0x98) - not the name's 0x446210: the
@@ -96,7 +97,6 @@ constexpr int kAway = -4000;  // the game's chat window's x while the new one sh
 using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
-using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
 
 constexpr size_t kMostLines = 400, kMostBattle = 300, kMostPending = 512;
 constexpr ULONGLONG kQuietMs = 12000, kBlinkMs = 530, kKillExpMs = 2500, kHitKeepMs = 20000;
@@ -550,12 +550,6 @@ uint32_t gameChat() {
     return w && read32(w) == kChatClass ? w : 0;
 }
 
-bool moveWindow(uint32_t window, int x, int y) {
-    if (read32(read32(window) + kMoveSlot) != kMove) return false;
-    reinterpret_cast<MoveFn>(uintptr_t(kMove))(window, x, y);
-    return true;
-}
-
 // The game's chat window out of sight while the new one shows (shown all the same: its edit takes the IME's words as
 // it draws); back where the game keeps it after
 void holdOldChat(State& s, bool on) {
@@ -570,7 +564,7 @@ void holdOldChat(State& s, bool on) {
     int32_t r[4] = {0, 0, 0, 0};
     if (!readGame(chat + kRect, r, sizeof r)) return;
     if (on) {
-        if (r[0] != kAway && moveWindow(chat, kAway, r[1])) {
+        if (r[0] != kAway && gamewnd::move(chat, kAway, r[1])) {
             if (!s.moved)
                 LOG_INFO("chat: the game's chat window (%d, %d) moved off the screen - its input works on for the new "
                          "chat", r[0], r[1]);
@@ -578,7 +572,7 @@ void holdOldChat(State& s, bool on) {
         }
         if (!read32(chat + kShown) && write32(chat + kShown, 1)) s.forced = true;
     } else if (s.moved) {
-        moveWindow(chat, int(read32(kSavedX)), int(read32(kSavedY)));
+        gamewnd::move(chat, int(read32(kSavedX)), int(read32(kSavedY)));
         if (s.forced) write32(chat + kShown, read32(kShownChoice) ? 1 : 0);
         s.moved = s.forced = false;
         LOG_INFO("chat: the game's chat window back at its place");

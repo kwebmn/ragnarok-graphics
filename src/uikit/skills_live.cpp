@@ -9,7 +9,6 @@
 #include "core/settings/strings.hpp"
 #include "core/skill_plan.hpp"
 #include "uikit/hits.hpp"
-#include "uikit/model.hpp"
 
 namespace uagfx::uikit::skills {
 namespace {
@@ -163,13 +162,12 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
                 &LinkV::met);
     rows<NeedV>(c, "name", &NeedV::name, "have", &NeedV::have, "met", &NeedV::met);
     rows<SpV>(c, "words", &SpV::words, "now", &SpV::now, "planned", &SpV::planned);
-    rows<PadV>(c, "glyph", &PadV::glyph, "words", &PadV::words, "w", &PadV::w, "h", &PadV::h);
+    bits(c);
     c.RegisterArray<std::vector<Rml::String>>();
     if (auto f = c.RegisterStruct<FactsV>())
         members(f, "name", &FactsV::name, "level", &FactsV::level, "info", &FactsV::info, "opens", &FactsV::opens,
                 "path", &FactsV::path, "learned", &FactsV::learned, "planned", &FactsV::planned, "dear",
                 &FactsV::dear, "needs", &FactsV::needs, "sp", &FactsV::sp, "desc", &FactsV::desc);
-    if (auto b = c.RegisterStruct<BarV>()) members(b, "at", &BarV::at, "size", &BarV::size);
     c.Bind("base", &m.base);
     c.Bind("side", &m.side);
     c.Bind("ground", &m.ground);
@@ -285,8 +283,7 @@ void fill(Model& m, const kw::Layout& L, const kw::Data& d, const kw::Show& sh, 
                                l.met});
     }
     m.sheetX = -L.scrollX, m.sheetY = -L.scrollY;
-    const kw::Thumb up = kw::thumbOf(L, d, false), level = kw::thumbOf(L, d, true);
-    m.up = {100 * up.at, 100 * up.size}, m.level = {100 * level.at, 100 * level.size};
+    m.up = bar(kw::thumbOf(L, d, false)), m.level = bar(kw::thumbOf(L, d, true));
 
     m.free = d.points > 0;
     m.points = kw::pointsText(d, t);
@@ -297,13 +294,8 @@ void fill(Model& m, const kw::Layout& L, const kw::Data& d, const kw::Show& sh, 
     m.applyOn = skillplan::cost(d) > 0 && !sh.applying;
     m.padItems.clear();
     if (!sh.pad) return;
-    for (const kw::PadHint& hint : kw::padHints(d, sh, t)) {
-        PadV v;
-        v.h = std::round(17 * s);
-        v.glyph = from.badge(int(hint.button), v.h, v.w);
-        v.words = *hint.words;
-        m.padItems.push_back(v);
-    }
+    for (const kw::PadHint& hint : kw::padHints(d, sh, t))
+        m.padItems.push_back(button(from, hint.button, *hint.words, s));
 }
 
 bool refit(Rml::ElementDocument* doc, kw::Layout& L) {
