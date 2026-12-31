@@ -13,6 +13,8 @@ struct Place {
     float x = 0, y = 0;
     void stand(panel::Standing& s, int screenW, int screenH) const;
     void from(int left, int top, const panel::Standing& s, int screenW, int screenH);  // put there: its shares now
+    // 3.0.29-beta.54: sized by the player, `was` before and `now` after it - its top left corner where it was
+    Place sized(const panel::Standing& was, const panel::Standing& now, int screenW, int screenH) const;
     // its line of the window's file, «at 0.3000 0.2300»; false: another line, or no shares in it - what stood is kept
     bool read(const std::string& line);
     std::string line() const;

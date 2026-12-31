@@ -8,6 +8,32 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.54 (win/trade_window offerZeny, core/trade_window ZenyOffer)
+        {"trade_zeny_29b54", "3.0.29-beta.54", "",
+         {"Trade: the sum of zeny can be changed", "«Обмін»: суму зені можна змінити",
+          "«Обмен»: сумму зени можно изменить"},
+         {"In a trade with a friend type a sum and press Enter: the friend sees it at once. Type another one - more or "
+          "less - and add a thing after it: the friend sees each change. After «Ready» your own sum still shows right. "
+          "A problem - a new sum or a thing does not reach the friend, or your sum shows wrong.",
+          "В обміні з другом наберіть суму й натисніть Enter: друг бачить її одразу. Наберіть іншу - більшу чи меншу - "
+          "і додайте після неї річ: друг бачить кожну зміну. Після «Готово» ваша сума показана правильно. Проблема - "
+          "нова сума або річ не доходить до друга чи ваша сума показана неправильно.",
+          "В обмене с другом наберите сумму и нажмите Enter: друг видит её сразу. Наберите другую - больше или "
+          "меньше - и добавьте после неё вещь: друг видит каждое изменение. После «Готово» ваша сумма показана "
+          "верно. Проблема - новая сумма или вещь не доходит до друга либо ваша сумма показана неверно."}},
+        // 3.0.29-beta.54 (win/placed_window Sizing, core/window_stack Docking)
+        {"window_corner_29b54", "3.0.29-beta.54", "",
+         {"A window stands still while you pull its corner", "Вікно стоїть на місці, коли тягнете його за кут",
+          "Окно стоит на месте, когда тянете его за угол"},
+         {"Pull the bottom right corner of «Status», «Trade», «Items», «Storage» or «Cart», or turn the wheel over it "
+          "with Ctrl held: the top left corner stays where it was. A problem - the window slides away while its size "
+          "changes, or stands elsewhere when opened again.",
+          "Потягніть за правий нижній кут «Характеристик», «Обміну», «Речей», «Складу» чи «Візка» або покрутіть над "
+          "вікном коліщатко з Ctrl: лівий верхній кут лишається на місці. Проблема - вікно з'їжджає, коли змінюється "
+          "розмір, або наступного разу відкривається в іншому місці.",
+          "Потяните за правый нижний угол «Характеристик», «Обмена», «Вещей», «Склада» или «Тележки» либо покрутите "
+          "над окном колесо с Ctrl: левый верхний угол остаётся на месте. Проблема - окно съезжает, когда меняется "
+          "размер, или в следующий раз открывается в другом месте."}},
         // 3.0.29-beta.53 (core/stash_book storageOf: the two come by the same packets)
         {"guild_storage_29b53", "3.0.29-beta.53", "",
          {"The guild's storage is told from your own", "Склад гільдії відрізняється від свого",

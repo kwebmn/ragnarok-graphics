@@ -138,6 +138,10 @@ Bytes tradeOk() { return Bytes{0xeb, 0x00}; }
 Bytes tradeCancel() { return Bytes{0xed, 0x00}; }
 Bytes tradeCommit() { return Bytes{0xef, 0x00}; }
 
+Bytes tradeZeny(uint32_t sum) {
+    return Bytes{0xe8, 0x00, 0, 0, uint8_t(sum), uint8_t(sum >> 8), uint8_t(sum >> 16), uint8_t(sum >> 24)};
+}
+
 Bytes drop(uint16_t index, uint16_t amount) {
     Bytes b(10, 0);
     b[0] = 0x16, b[1] = 0x01;

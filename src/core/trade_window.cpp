@@ -11,25 +11,18 @@
 namespace uagfx::tradewin {
 namespace {
 
-using itemwin::Align;
-using itemwin::Words;
-
 // Its sizes at scale 1: 520 wide; the title 46, a side's head 26, cells 40 five a row 8 apart (two rows), the zeny row
 // 34, the warning 22, the buttons 34, the hint 24; the two sides 16 apart
 constexpr float kW = 520, kTitleH = 46, kHeadH = 26, kCell = 40, kGap = 8, kZenyH = 34, kWarnH = 22, kButtonH = 34;
 constexpr float kHintH = 24, kSide = 18, kSidesGap = 16;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kGold2 = 0xC9A55B;
-constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A, kGreen = 0x5FD08A, kRed = 0xFF7D6E;
 
-std::string tipFirstOf(const Thing& x) {
+}  // namespace
+
+std::string tipFirst(const Thing& x) {
     std::string s = x.refine > 0 ? "+" + std::to_string(x.refine) + " " + x.name : x.name;
     if (x.count > 1) s += " \xC3\x97" + itemwin::grouped(x.count);
     return s;
 }
-
-}  // namespace
-
-std::string tipFirst(const Thing& x) { return tipFirstOf(x); }
 
 // Every member by its name in the three keys: a new one does not compile till it is counted
 uint64_t keyOf(const Side& side) {
@@ -52,8 +45,8 @@ uint64_t keyOf(const Show& sh) {
 }
 
 uint64_t keyOf(const Texts& t) {
-    const auto& [title, partner, you, zeny, ready, trade, cancel, late, hint, info] = t;
-    return Key64().all(title, partner, you, zeny, ready, trade, cancel, late, hint, info).value();
+    const auto& [title, partner, you, zeny, ready, trade, cancel, late, refused, hint, info] = t;
+    return Key64().all(title, partner, you, zeny, ready, trade, cancel, late, refused, hint, info).value();
 }
 
 bool Late::any() const { return zeny || std::any_of(std::begin(slots), std::end(slots), [](bool b) { return b; }); }
@@ -79,6 +72,15 @@ Late lateBefore(const Changed& c, uint32_t readyMs, Late was) {
     for (int i = 0; i < kSlots; ++i) was.slots[i] = was.slots[i] || fresh(c.slots[i]);
     was.zeny = was.zeny || fresh(c.zeny);
     return was;
+}
+
+long long ZenyOffer::sumOf(const std::string& typed, long long have) const {
+    const long long sum = std::min(std::atoll(typed.c_str()), have);
+    return sum > 0 && sum != now() ? sum : 0;
+}
+
+void ZenyOffer::refused() {
+    if (!sent_.empty()) sent_.erase(std::max_element(sent_.begin(), sent_.end()));
 }
 
 bool canReady(const Side& me) { return !me.ready; }

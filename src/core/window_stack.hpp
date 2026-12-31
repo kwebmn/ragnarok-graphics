@@ -93,6 +93,7 @@ public:
         Win partner = Win::Equip;        // the one that stands beside the bag with both open
         std::optional<Box> bag, beside;  // where they are; none: not open
         bool bagDragged = false, besideDragged = false;
+        bool besideSized = false;        // its corner pulled: it stands still, the bag gives way
         bool apart = false;              // Shift
         bool opened = false;             // one of the two just now
     };

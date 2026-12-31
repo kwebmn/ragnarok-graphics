@@ -118,7 +118,7 @@ std::vector<Docking::Move> Docking::frame(const Now& now, int screenW, int scree
         return moves;
     }
     Pair to;
-    if (now.besideDragged && !now.bagDragged) {
+    if ((now.besideDragged || now.besideSized) && !now.bagDragged) {
         to = docked(*beside, *bag, opposite(side_), screenW, screenH);
         std::swap(to.leader, to.follower);
     } else {

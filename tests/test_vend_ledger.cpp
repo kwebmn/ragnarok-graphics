@@ -61,6 +61,12 @@ TEST(trade_packets_the_buttons) {
     CHECK(itempackets::tradeCommit() == (itempackets::Bytes{0xef, 0x00}));
 }
 
+// 3.0.29-beta.54: the zeny offered - tradeadditem 0x00e8, 8 bytes: the place 0 (a thing's index else), the sum
+TEST(trade_packets_the_zeny) {
+    CHECK(itempackets::tradeZeny(1200000) == (itempackets::Bytes{0xe8, 0x00, 0, 0, 0x80, 0x4f, 0x12, 0x00}));
+    CHECK(itempackets::tradeZeny(1) == (itempackets::Bytes{0xe8, 0x00, 0, 0, 1, 0, 0, 0}));
+}
+
 // 3.0.24-beta.32 (the server's vending tax taken since its fix of 27.11): «Зароблено» what the server paid - the
 // character's zeny risen right before a sale's 0x0137 (one rise a buyer's whole purchase, its places after it); a sale
 // with no rise seen by the server's arithmetic

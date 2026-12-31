@@ -28,7 +28,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 </div><div class="zrow" data-hit="zrow"><span class="zl">{{zenyWord}}</span><div class="zfield" data-if="!sd.them"
   data-hit="zeny" data-class-typing="typing"><span class="zv">{{sd.zeny}}</span><span class="caret"
   data-if="caret"></span></div><span class="zv them" data-if="sd.them"
-  data-class-late="sd.lateZeny">{{sd.zeny}}</span></div></div></div>
+  data-class-late="sd.lateZeny">{{sd.zeny}}</span></div></div><div class="line" data-hit="line"></div></div>
 <div class="warn" data-hit="warn" data-class-hide="warn == ''">{{warn}}</div>
 <div class="btns"><div class="btn" data-for="b, i : buttons" data-hit="button" data-attr-data-index="i"
   data-class-main="b.main" data-class-hot="b.hot" data-class-off="!b.on">{{b.label}}</div></div>
@@ -141,7 +141,7 @@ void fill(Model& m, const tw::Side& me, const tw::Side& them, const tw::Show& sh
             if (x->refine > 0) c.refine = "+" + std::to_string(x->refine);
         }
     }
-    m.warn = sh.late.any() ? t.late : "";
+    m.warn = sh.late.any() ? t.late : t.refused;
     m.hint = me.ready ? "" : t.hint;
     const bool on[3] = {tw::canReady(me), tw::canTrade(me, them, sh.traded), true};
     const std::string labels[3] = {t.ready, t.trade, t.cancel};

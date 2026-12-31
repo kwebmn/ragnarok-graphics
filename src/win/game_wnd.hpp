@@ -18,6 +18,9 @@ struct Known {
     bool take(uint32_t drag, int x = 0, int y = 0) const;
 };
 
+// The chat's (its line's field at +0x68, the whisper's name at +0x6C)
+constexpr Known kChat{kManager + 0x84, 0x697D78, 0x45EF90};
+
 // A message to it by its own SendMsg, `sender` the control it comes from; what it answers, 0 without a window
 int tell(uint32_t window, int msg, int a = 0, int b = 0, int c = 0, uint32_t sender = 0);
 inline int press(uint32_t window, int id, int b = 0) { return tell(window, kButton, id, b); }

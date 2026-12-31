@@ -66,7 +66,6 @@ constexpr GameAsk kAsks[] = {
      Text::AskAlliance, Text::AskAllianceAny}};
 constexpr uint32_t kAllianceAsker = 0x60, kEdit = 0x60;  // an input's field at the same place
 constexpr int kAllianceWindow = 0x48, kOk = 0x76;
-constexpr ULONGLONG kNameMs = 60000;
 // 3.0.11-beta.155: the game's «how many» window (UI window 0xF, «UIItemDropCntWnd» - 6 / 0x76 its only button, OK; what
 // it is for + 0x30 - 0 the ground, 6 the bag, 7 the storage, 8 the cart ...) - made once and shown or hidden (the
 // manager's FUN_004d4090(0xF, 1 / 0)); the most from the game mode's drag (its count + 0x33C, as the game fills the
@@ -76,11 +75,6 @@ constexpr uint32_t kCountFor = 0x30, kShowWindow = 0x4D4090, kDragCount = 0x33C;
 constexpr uint32_t kDragPlace = 0x330;  // 3.0.18-beta.156: the drag's thing's place (FUN_005707d0 0x3C: [0xCC])
 constexpr int kCountWindow = 0xF, kEndDragMsg = 0x13;
 using ShowFn = int(__attribute__((thiscall)) *)(uint32_t manager, int id, int show);
-
-struct Named {
-    std::string name;  // in the game's code page
-    ULONGLONG at = 0;
-};
 
 // 3.0.24-beta.7: «Скільки штук» of the driver's own (askCount) - no game window behind it
 struct OwnCount {
@@ -120,7 +114,9 @@ struct State : LiveCard {
     ac::Kind kind = ac::Kind::Trade;  // what the card shows now, the game's window it is of
     uint32_t window = 0;
     int most = 0;                                    // a count's
-    Named names[size_t(ac::Kind::Alliance) + 1];     // who asked last, by the kind
+    // Who asked last, by the kind (the game's code page): a request's packet comes before its window, so the name is
+    // that of the one shown, however long it waits (3.0.29-beta.54: forgotten after a minute before)
+    std::string names[size_t(ac::Kind::Alliance) + 1];
     uint32_t allianceAsker = 0;  // 3.0.27-beta.4: 0x0171's asker (the game's window keeps it too)
     int told = 0;
 };
@@ -278,10 +274,9 @@ void fill(State& s, const GameAsk* ask) {
         message = s.most < most.stack ? settings::fmt(say(Text::CountFits), {std::to_string(s.most), stack})
                                       : settings::fmt(say(Text::CountHint), {stack});
     } else {
-        const Named& n = s.names[size_t(s.kind)];
-        const bool known = !n.name.empty() && GetTickCount64() - n.at < kNameMs;
+        const std::string& who = s.names[size_t(s.kind)];
         title = say(ask->title);
-        message = known ? settings::fmt(say(ask->named), {utf8Of(widened(n.name, s.codePage))}) : say(ask->any);
+        message = who.empty() ? say(ask->any) : settings::fmt(say(ask->named), {utf8Of(widened(who, s.codePage))});
     }
     if (input && !s.own) s.typed = gameedit::read(read32(s.window + kEdit), s.codePage);
     uikit::put(s.live.doc, "buttons", s.buttons, askButtons(s.kind, uapad::runtime::navLook().shown));
@@ -298,9 +293,7 @@ void fill(State& s, const GameAsk* ask) {
 
 void packet(const packets::Event& e) {
     State& s = state();
-    const auto named = [&s](ac::Kind kind, const std::string& name) {
-        s.names[size_t(kind)] = Named{name, GetTickCount64()};
-    };
+    const auto named = [&s](ac::Kind kind, const std::string& name) { s.names[size_t(kind)] = name; };
     if (const auto* t = std::get_if<packets::TradeRequest>(&e)) named(ac::Kind::Trade, t->from);
     else if (const auto* p = std::get_if<packets::PartyInvite>(&e)) named(ac::Kind::Party, p->party);
     else if (const auto* g = std::get_if<packets::GuildInvite>(&e)) named(ac::Kind::Guild, g->guild);

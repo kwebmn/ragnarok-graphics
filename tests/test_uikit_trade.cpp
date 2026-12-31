@@ -3,6 +3,7 @@
 
 #include "rml_host.hpp"
 #include "test.hpp"
+#include "uikit/hits.hpp"
 #include "uikit/trade_live.hpp"
 
 using namespace uagfx;
@@ -53,6 +54,17 @@ TEST(uikit_trade_refit_finds_cells_field_and_buttons) {
     CHECK(std::abs(L.cells[5].x - L.cells[0].x) < 0.5f);
     CHECK(L.cells[10].x > L.cells[4].x + L.cells[4].w);  // the partner's side on the right
     CHECK(std::abs(L.cells[10].y - L.cells[0].y) < 0.5f);
+    // 3.0.29-beta.54: the line between the sides 7 or more off your fifth cell, field and «Готово» pill and off the
+    // partner's first cell
+    const std::vector<uikit::Placed> line = uikit::placesOf(d, "line");
+    CHECK_EQ(line.size(), size_t(1));
+    if (!line.empty()) {
+        const panel::Box& l = line.front().box;
+        CHECK(l.x - (L.cells[4].x + L.cells[4].w) >= 7 && l.x - (L.zenyField.x + L.zenyField.w) >= 7);
+        CHECK(l.x - (L.mineHead.x + L.mineHead.w) >= 7);
+        CHECK(L.cells[10].x - (l.x + l.w) >= 7 && L.theirHead.x - (l.x + l.w) >= 7);
+        CHECK(L.cells[14].x + L.cells[14].w < L.w - 17 && L.theirZeny.x + L.theirZeny.w < L.w - 17);
+    }
     for (int i : {0, 4, 9, 10, 16, 19}) {
         const panel::Box p = mid(L.cells[i]);
         const tw::Hit h = tw::hitTest(L, p.x, p.y);
@@ -77,5 +89,13 @@ TEST(uikit_trade_refit_finds_cells_field_and_buttons) {
     CHECK(tl::refit(d, L));
     CHECK_EQ(L.h, height);
     CHECK_EQ(m.warn, std::string("Змінено після вашого «Готово»"));
+    // 3.0.29-beta.54: a sum the server did not take - its words at the same place, the partner's changes before them
+    tw::Texts said = texts();
+    said.refused = "Партнер не може взяти стільки зені";
+    tl::fill(m, me, them, sh, said, 1, [](const panel::Picture*) { return std::string(); });
+    CHECK_EQ(m.warn, std::string("Змінено після вашого «Готово»"));
+    sh.late.zeny = false;
+    tl::fill(m, me, them, sh, said, 1, [](const panel::Picture*) { return std::string(); });
+    CHECK_EQ(m.warn, said.refused);
     rmlhost::close(d);
 }

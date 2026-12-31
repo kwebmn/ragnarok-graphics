@@ -46,6 +46,26 @@ TEST(window_place_taken_from_where_it_was_put) {
     CHECK(at.x >= 0 && at.x <= 1 && at.y >= 0 && at.y <= 1);
 }
 
+// 3.0.29-beta.54 (seen live 31.12: «Характеристики» pulled smaller by its corner went from 330, 310 to 385, 425 - its
+// share of a larger free room): a window sized by the player keeps its top left corner
+TEST(window_place_of_a_window_sized_by_the_player) {
+    const panel::Standing was = sized(1006, 770), small = sized(855, 655), large = sized(1300, 900);
+    winplace::Place at;
+    at.from(330, 200, was, 1920, 1080);
+    panel::Standing s = small;
+    at.sized(was, small, 1920, 1080).stand(s, 1920, 1080);
+    CHECK_EQ(s.x, 330);
+    CHECK_EQ(s.y, 200);
+    s = large;  // no room under it any more: whole on the screen all the same
+    at.sized(was, large, 1920, 1080).stand(s, 1920, 1080);
+    CHECK_EQ(s.x, 330);
+    CHECK_EQ(s.y, 180);
+    s = was;
+    at.sized(was, was, 1920, 1080).stand(s, 1920, 1080);
+    CHECK_EQ(s.x, 330);
+    CHECK_EQ(s.y, 200);
+}
+
 TEST(window_place_kept_as_a_line) {
     winplace::Place at{0.1234f, 0.9f};
     CHECK_EQ(at.line(), std::string("at 0.1234 0.9000\n"));  // as the files of the versions before

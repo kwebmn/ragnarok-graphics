@@ -2,13 +2,13 @@
 
 #include <algorithm>
 
-#include "core/game_edit.hpp"
 #include "win/code_page.hpp"
 #include "win/game_memory.hpp"
 
 namespace uagfx::win::gameedit {
 namespace {
 constexpr uint32_t kGetText = 0x443300, kLength = 0x88, kCaret = 0x4C, kAnchor = 0x48, kMost = 255;
+constexpr uint32_t kSetTextSlot = 0x98;  // in its class's table: each class of fields has its own (R-U5M8GQ)
 using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 }  // namespace
@@ -32,14 +32,8 @@ gamefield::Field hidden(uint32_t edit, const char* star) {
     return gamefield::stars(letters, read32(edit + kCaret), read32(edit + kAnchor), star);
 }
 
-namespace {
-uint32_t setText(uint32_t edit) { return edit ? read32(read32(edit) + uagfx::gameedit::kSetTextSlot) : 0; }
-}  // namespace
-
-bool known(uint32_t edit) { return uagfx::gameedit::setTextFor(setText(edit)) != 0; }
-
 void set(uint32_t edit, const std::string& text) {
-    const uint32_t fn = setText(edit);
+    const uint32_t fn = edit ? read32(read32(edit) + kSetTextSlot) : 0;
     if (fn) reinterpret_cast<SetTextFn>(uintptr_t(fn))(edit, text.c_str());
 }
 

@@ -124,6 +124,7 @@ struct Context::Present {
 void Context::present(const Rect& source, bool waitForVblank) {
     Present p{source, waitForVblank};
     endFrame(p);
+    partMark("the frame handed over");  // 3.0.29-beta.54: this and the next four were told as the buffs' times
     if (!renderer) return;
     watchSettings();
     updateLight();  // 2.5.20
@@ -137,6 +138,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     p.out = window ? clientPixels(window, config.highResolution) : SIZE{shadow.width(), shadow.height()};
     askShot(p);
     sizePicture(p);
+    partMark("the game's rules and sizes");
     layInterface(p);
     passView(p);
     followMap(waitForVblank);
@@ -240,10 +242,12 @@ void Context::takeKeys(Present& p) {
         LOG_INFO("photo mode: %s (Ctrl+Alt+F12)", photo_ ? "on - the game's interface, the cursor and the panel hidden"
                                                          : "off");
     }
+    partMark("settings, window and keys");
     // 3.0.22-beta.32 (the owner 20.11: «пускай будет мсп у всех»): [mcp] - the MCP server for an AI helper; its calls
     // run here, on the game's thread (win/context_mcp)
     mcpFrame(true);
     checkFrame(false);  // 3.0.24-beta.57: the full check's jobs (win/context_check)
+    partMark("mcp");
     // 3.0.13-beta.16: a big shot - three frames at 200 % without the interface, the last one saved
     if (bigShotKey_.pressed(p.keys.ctrlAlt(VK_F11)) && bigShot_ == 0 && enhanced_) {
         bigShot_ = 3;
@@ -411,6 +415,7 @@ void Context::layInterface(const Present& p) {
     const Config& ui = interfaceConfig();
     if (window)
         windowSwitch_.frame(window, mainWindow_, enhanced_ ? config : classic_, p.k, p.width, p.height, gameFullscreen);
+    partMark("window switch");
     // 3.0.4-beta.6: the buffs' times on the game's icons - none while the buffs' column hides them (3.0.11-beta.35)
     buffoverlay::frame(ui.buffTimers && !buffcolumn::hidingGameIcons(), float(p.k));
     partMark("buffoverlay");

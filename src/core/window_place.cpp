@@ -20,6 +20,14 @@ void Place::from(int left, int top, const panel::Standing& s, int screenW, int s
     y = std::clamp(float(top) / float(std::max(1, screenH - s.h)), 0.0f, 1.0f);
 }
 
+Place Place::sized(const panel::Standing& was, const panel::Standing& now, int screenW, int screenH) const {
+    panel::Standing stood = was;
+    stand(stood, screenW, screenH);
+    Place after;
+    after.from(stood.x, stood.y, now, screenW, screenH);
+    return after;
+}
+
 bool Place::read(const std::string& line) {
     float a = 0, b = 0;
     if (std::sscanf(line.c_str(), "at %f %f", &a, &b) != 2) return false;

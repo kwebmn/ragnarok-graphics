@@ -1,8 +1,6 @@
 // 3.0.11-beta.116 (the windows plan's stage 7, «Обмін»): the trade redrawn (core/trade_window) - two sides of ten
 // cells, the zeny under each, the buttons by the trade's state, the partner's changes after your «Готово» in red
-#include <algorithm>
 #include <string>
-#include <vector>
 
 #include "core/trade_window.hpp"
 #include "test.hpp"
@@ -10,21 +8,6 @@
 using namespace uagfx;
 
 namespace {
-
-tradewin::Texts tradeTexts() {
-    tradewin::Texts t;
-    t.title = "Обмін";
-    t.partner = "Ліра";
-    t.you = "Ви";
-    t.zeny = "Зені";
-    t.ready = "Готово";
-    t.trade = "Обмін";
-    t.cancel = "Скасувати";
-    t.late = "Змінено після вашого «Готово»";
-    t.hint = "Перетягніть речі з «Речі» або двічі клацніть";
-    t.info = "ПКМ — картка";
-    return t;
-}
 
 tradewin::Thing thing(int id, int count, const std::string& name) {
     tradewin::Thing x;
@@ -34,10 +17,6 @@ tradewin::Thing thing(int id, int count, const std::string& name) {
     return x;
 }
 
-bool hasWords(const std::vector<itemwin::Words>& w, const std::string& s) {
-    return std::any_of(w.begin(), w.end(), [&](const itemwin::Words& x) { return x.text == s; });
-}
-
 }  // namespace
 
 TEST(trade_window_layout_two_sides) {
@@ -45,6 +24,9 @@ TEST(trade_window_layout_two_sides) {
     CHECK(L.w > 0 && L.h > 0);
     CHECK(L.cells[0].x < L.cells[10].x && L.cells[4].x + L.cells[4].w <= L.cells[10].x);  // yours left of theirs
     CHECK(L.cells[5].y > L.cells[0].y && L.cells[15].y > L.cells[10].y);                    // two rows of five
+    const float line = (L.mineHead.x + L.mineHead.w + L.theirHead.x) / 2;  // the line between them, 8 off both
+    CHECK(line - (L.cells[4].x + L.cells[4].w) >= 7.9f && line - (L.zenyField.x + L.zenyField.w) >= 7.9f);
+    CHECK(L.cells[10].x - line >= 7.9f);
     CHECK(L.buttons[0].x < L.buttons[1].x && L.buttons[1].x < L.buttons[2].x);
     const auto at = [&](const panel::Box& b) { return tradewin::hitTest(L, b.x + b.w / 2, b.y + b.h / 2); };
     CHECK(at(L.cells[0]).part == tradewin::Part::Cell && at(L.cells[0]).index == 0);
@@ -63,6 +45,62 @@ TEST(trade_window_buttons_by_the_trades_state) {
     CHECK(!tradewin::canReady(me) && !tradewin::canTrade(me, them, false));  // the partner not ready yet
     them.ready = true;
     CHECK(tradewin::canTrade(me, them, false) && !tradewin::canTrade(me, them, true));  // pressed once
+}
+
+// 3.0.29-beta.54 (seen live 31.12): zeny offered by the game's own field stopped the trade - no other sum, no thing
+// could be offered after it, as the game waits for an answer the server gives only at «Готово». Ours is a packet of
+// our own: the whole sum each time (the server keeps the last), a refused one taken back
+TEST(trade_zeny_offered_again_and_lowered) {
+    tradewin::ZenyOffer z;
+    CHECK_EQ(z.now(), 0LL);
+    CHECK_EQ(z.sumOf("", 500), 0LL);     // nothing typed
+    CHECK_EQ(z.sumOf("10", 500), 10LL);
+    CHECK_EQ(z.sumOf("900", 500), 500LL);  // no more than there is
+    CHECK_EQ(z.sumOf("9999999999", 2000000000), 2000000000LL);
+    CHECK_EQ(z.sumOf("10", 0), 0LL);
+    z.sent(10);
+    CHECK_EQ(z.now(), 10LL);
+    CHECK_EQ(z.sumOf("10", 500), 0LL);  // the server has it already
+    CHECK_EQ(z.sumOf("15", 500), 15LL);
+    z.sent(15);
+    CHECK_EQ(z.sumOf("5", 500), 5LL);  // less than before
+    z.sent(5);
+    CHECK_EQ(z.now(), 5LL);
+    z.clear();  // another trade
+    CHECK_EQ(z.now(), 0LL);
+}
+
+// The server says no only to a sum past what the partner can hold, and says nothing to one it takes: of the sums sent
+// the greatest is the refused one, whatever was sent after it
+TEST(trade_zeny_a_refused_sum_is_taken_back) {
+    tradewin::ZenyOffer z;
+    z.sent(10);
+    z.sent(900000000);
+    z.refused();
+    CHECK_EQ(z.now(), 10LL);
+    z.sent(900000000);
+    z.sent(20);  // typed before the answer came
+    z.refused();
+    CHECK_EQ(z.now(), 20LL);
+    z.refused();
+    z.refused();
+    CHECK_EQ(z.now(), 0LL);
+    z.refused();  // none left: nothing happens
+    CHECK_EQ(z.now(), 0LL);
+}
+
+// What is shown as yours: the offer, the game's own sum once it has one (from «Готово» on); what the game is to add at
+// the server's answer to «Готово» - it adds what it sent last, a thing's count too (one carrot made a zeny of it)
+TEST(trade_zeny_the_games_own_sums) {
+    tradewin::ZenyOffer z;
+    CHECK_EQ(z.shown(0), 0LL);
+    CHECK_EQ(z.toAdd(0), 0LL);  // none offered: nothing of a thing's count
+    z.sent(1500);
+    CHECK_EQ(z.shown(0), 1500LL);
+    CHECK_EQ(z.toAdd(0), 1500LL);
+    CHECK_EQ(z.shown(1500), 1500LL);
+    CHECK_EQ(z.toAdd(1500), 0LL);  // counted already
+    CHECK_EQ(z.shown(70), 70LL);   // offered by the game's own window
 }
 
 TEST(trade_window_the_partners_changes_after_your_ready) {

@@ -44,6 +44,7 @@ windowsizes::Cells cellsOf(winstack::Win w);
 // 3.0.24-beta.52 (the audit 28.11, item 10): a list window's («Навички», the NPC's shop) rows by its corner; the step
 // set by setCellStep - a row's height
 int rowsOf(winstack::Win w);
+uint64_t sizeStamp(winstack::Win w);  // 3.0.29-beta.54: all three as one number - another: the player sized it
 void setCellStep(winstack::Win w, float px);
 // 3.0.22-beta.39 (the MCP's `windows`): the stack's windows, the top first, with their boxes (the target's
 // pixels); the window whose corner grip is shown and the one pulled; the game's cursor there

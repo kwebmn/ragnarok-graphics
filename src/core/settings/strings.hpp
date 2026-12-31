@@ -1344,6 +1344,7 @@ enum class Text : uint16_t {
     WhyNotSigned,  // 3.0.29-beta.47
     SettingsInLauncher, SettingsLauncherPage,  // 3.0.29-beta.49
     StorageGuild, StashOther,  // 3.0.29-beta.53
+    TradeZenyRefused,  // 3.0.29-beta.54
     Count
 };
 

@@ -6589,19 +6589,20 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceTradeHint,
      "The trade between players in the new look: «Trade» with your side and the partner's - ten cells each, the zeny "
      "under each - and «Items» opened beside it. Drag things from «Items» onto your side or double click them; type "
-     "the zeny in your field (Enter shows it to the partner). «Ready» locks your offer, «Trade» completes it once both "
-     "are ready. What the partner adds or changes after your «Ready» turns red with a warning. The controller: A - "
-     "the next step, Y - the card, B - cancel. Off: the game's own window.",
+     "the zeny in your field (Enter shows it to the partner, the sum can be changed later). «Ready» locks your "
+     "offer, «Trade» completes it once both are ready. What the partner adds or changes after your «Ready» turns red "
+     "with a warning. The controller: A - the next step, Y - the card, B - cancel. Off: the game's own window.",
      "Обмін між гравцями в новому вигляді: «Обмін» із вашим боком і боком партнера — по десять клітинок і зені під "
      "ними, — а «Речі» відкриваються поруч. Перетягніть речі з «Речі» на свій бік або клацніть по них двічі; зені "
-     "введіть у своє поле (Enter показує їх партнерові). «Готово» фіксує вашу пропозицію, «Обмін» завершує, коли "
-     "обидва готові. Що партнер додав чи змінив після вашого «Готово», стає червоним із попередженням. Контролер: A — "
-     "наступний крок, Y — картка, B — скасувати. Вимкнено — вікно самої гри.",
+     "введіть у своє поле (Enter показує їх партнерові, суму потім можна змінити). «Готово» фіксує вашу пропозицію, "
+     "«Обмін» завершує, коли обидва готові. Що партнер додав чи змінив після вашого «Готово», стає червоним із "
+     "попередженням. Контролер: A — наступний крок, Y — картка, B — скасувати. Вимкнено — вікно самої гри.",
      "Обмен между игроками в новом виде: «Обмен» с вашей стороной и стороной партнёра — по десять ячеек и зени под "
      "ними, — а «Вещи» открываются рядом. Перетащите вещи из «Вещи» на свою сторону или дважды щёлкните по ним; зени "
-     "введите в своё поле (Enter показывает их партнёру). «Готово» фиксирует ваше предложение, «Обмен» завершает, "
-     "когда оба готовы. Что партнёр добавил или изменил после вашего «Готово», становится красным с предупреждением. "
-     "Контроллер: A — следующий шаг, Y — карточка, B — отменить. Выключено — окно самой игры."},
+     "введите в своё поле (Enter показывает их партнёру, сумму потом можно изменить). «Готово» фиксирует ваше "
+     "предложение, «Обмен» завершает, когда оба готовы. Что партнёр добавил или изменил после вашего «Готово», "
+     "становится красным с предупреждением. Контроллер: A — следующий шаг, Y — карточка, B — отменить. Выключено — "
+     "окно самой игры."},
     {Text::TradeTitle, "Trade", "Обмін", "Обмен"},
     {Text::TradeYou, "You", "Ви", "Вы"},
     {Text::TradeZeny, "Zeny", "Зені", "Зени"},
@@ -12320,6 +12321,9 @@ constexpr Entry kTexts[] = {
      "Настройки лаунчера, страница «{1}»"},
     {Text::StorageGuild, "Guild storage", "Склад гільдії", "Склад гильдии"},  // 3.0.29-beta.53
     {Text::StashOther, "another account", "інший акаунт", "другой аккаунт"},
+    // 3.0.29-beta.54: said when the server does not take the zeny offered in a trade
+    {Text::TradeZenyRefused, "The partner cannot hold this much zeny", "Партнер не може взяти стільки зені",
+     "Партнёр не может взять столько зени"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

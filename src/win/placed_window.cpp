@@ -26,6 +26,7 @@ bool PlacedWindow::open(bool something, HWND game, double pixels, int w, int h) 
     fresh = shown && !was;
     if (!shown) {
         if (was) keepMouse(false);
+        if (sizing_) sizing_.reset(), keep();
         moving = false;
         return false;
     }
@@ -41,7 +42,25 @@ bool PlacedWindow::open(bool something, HWND game, double pixels, int w, int h) 
     }
     if (fresh) now_ = own_;
     if (moving && windrag::lost(title_, buttonHeld(), GetTickCount64())) letGo();
+    const uint64_t size = windowstack::sizeStamp(win);
+    if (size != size_) {
+        if (!fresh && !sizing_) sizing_ = Sizing{own_, now_, stands()};
+        size_ = size;
+    } else if (sizing_ && !windowstack::pulled(win)) {
+        sizing_.reset();
+        keep();
+    }
     return true;
+}
+
+// ... its top left corner still where it was, the player sizing it: its share of the room left free is another then
+void PlacedWindow::stand() {
+    panel::Standing& s = stands();
+    if (sizing_) {
+        own_ = sizing_->own.sized(sizing_->was, s, targetW, targetH);
+        now_ = sizing_->now.sized(sizing_->was, s, targetW, targetH);
+    }
+    now_.stand(s, targetW, targetH);
 }
 
 void PlacedWindow::settle() {

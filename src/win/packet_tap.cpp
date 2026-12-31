@@ -15,6 +15,7 @@
 #include "win/chances_watch.hpp"
 #include "win/collection_watch.hpp"
 #include "win/tk_mission.hpp"
+#include "win/trade_window.hpp"
 #include "win/upkeep_watch.hpp"
 #include "win/packet_tap.hpp"
 #include "win/holiday_hats.hpp"
@@ -185,6 +186,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     upkeepwatch::packet(id, packet);              // 3.0.16-beta.13: broken gear, the pet's and homunculus's hunger
     tkmissionwin::packet(id, packet);             // 3.0.22-beta.4: the Taekwon mission's monster
     itemnet::packet(id, packet);                  // 3.0.24-beta.4: the things as the server tells them
+    tradewin::packet(id, packet);                 // 3.0.29-beta.54: the zeny offered in a trade
     socialcardwin::rawPacket(id, packet);         // 3.0.24-beta.27: the friends' accounts (the party's invite)
     playlimitwin::packet(id, packet);             // 3.0.24-beta.31: the server's daily play-time limit
     const packets::Event e = packets::parse(packet, kReadable);

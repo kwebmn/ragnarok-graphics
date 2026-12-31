@@ -153,7 +153,7 @@ struct Stats final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::re
     bool plansRead = false;
     std::string owner;
     uint64_t keptPlan = 0;
-    int planFor = -1;  // .268: the level and the free points the plan was last made from
+    uint64_t planFor = 0;  // .268: the stats, the level and the free points the plan was last made from; 0 none
 
     void frame(HWND wnd, bool now, double pixels, int w, int h) {
         turn(now, "stats: [interface] status");
@@ -200,10 +200,10 @@ struct Stats final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::re
             const sw::SavedPlan was = kept == plans.end() ? sw::SavedPlan{} : kept->second;
             show.plan = was.plan, show.aspdGoal = was.aspdGoal;
             keptPlan = key();
-            planFor = -1;
+            planFor = 0;
             if (kept != plans.end() && tell()) LOG_INFO("stats: the kept plan taken (level %d)", was.plan.level);
         }
-        const int from = data.baseLevel * 1000 + data.free;
+        const uint64_t from = Key64().all(data.base, data.baseLevel, data.free).value();
         if (show.plan.level < data.baseLevel || planFor != from) {
             show.plan = sw::planAfter(data, show.plan);
             planFor = from;

@@ -44,9 +44,14 @@ struct VendRow {
 };
 Bytes openVending(const std::string& sign, const std::vector<VendRow>& rows);
 // 3.0.24-beta.24 ([interface] trade_packets): the trade's buttons - «Готово» 0x00eb, «Скасувати» 0x00ed, «Обмін»
-// 0x00ef; the server answers both sides (0x00ec, 0x00ee, 0x00f0). The things and the zeny offered stay the game's
-// own: it keeps what it offered and applies it at the server's 0x00ea (uaRO.exe 0x586cf6), so ours would leave its
-// trade's lists and the zeny shown wrong
+// 0x00ef; the server answers both sides (0x00ec, 0x00ee, 0x00f0). The things offered stay the game's own: it keeps
+// what it offered and puts it into its trade's lists at the server's 0x00ea
+Bytes tradeOk();
+Bytes tradeCancel();
+Bytes tradeCommit();
+// 3.0.29-beta.54: ... the zeny ours too - tradeadditem 0x00e8, 8 bytes: a thing's index at 2 (0: zeny), the sum at 4 -
+// the whole of it, the server keeps the last one (tradewin::ZenyOffer)
+Bytes tradeZeny(uint32_t sum);
 // 3.0.24-beta.27 ([interface] party_invite): the party's invite of an account (0x00fc, 6 bytes); the server answers
 // the game (0x00fd) and asks the invited (0x00fe)
 Bytes partyInvite(uint32_t account);
@@ -57,9 +62,6 @@ Bytes partyInviteByName(const std::string& gameName);
 // 0x00d4); one let through again (the game's «/in Name») - 0x00cf <name>.24B <type>.B, type 1 (0 refuses: «/ex»)
 Bytes whisperListAsk();
 Bytes whisperAllow(const std::string& gameName);
-Bytes tradeOk();
-Bytes tradeCancel();
-Bytes tradeCommit();
 Bytes drop(uint16_t index, uint16_t amount);
 Bytes equip(uint16_t index, uint16_t places);
 Bytes unequip(uint16_t index);

@@ -47,6 +47,28 @@ struct Changed {
 Changed stamp(const Side& before, const Side& now, uint32_t nowMs, Changed was);
 Late lateBefore(const Changed& c, uint32_t readyMs, Late was);
 std::string tipFirst(const Thing& x);  // 3.0.18-beta.95: a pointed thing's tip, its first line
+
+// 3.0.29-beta.54 (seen live 31.12: zeny offered, and nothing more could be - neither another sum nor a thing): your
+// zeny in the trade, offered by our own packet - the whole sum each time, the server keeps the last one, tells the
+// partner and answers only to refuse it (uAthena trade_tradeadditem). The game's own field waited after a sum for an
+// answer that comes with «Готово» alone, and let every offer go till then
+class ZenyOffer {
+public:
+    long long now() const { return sent_.empty() ? 0 : sent_.back(); }  // what the server has of yours
+    // The sum of the digits typed, `have` at most; 0: nothing to send - none typed, or the server has it already
+    long long sumOf(const std::string& typed, long long have) const;
+    void sent(long long sum) { sent_.push_back(sum); }
+    void refused();  // of those sent the greatest: past what the partner can hold
+    void clear() { sent_.clear(); }
+    // With the zeny the game itself has as offered by you, from «Готово» on (0 before): what is shown as yours, and
+    // what the game is to add to its own then - it would add what it sent last, a thing's count too
+    long long shown(long long games) const { return games ? games : now(); }
+    long long toAdd(long long games) const { return now() > games ? now() - games : 0; }
+
+private:
+    std::vector<long long> sent_;
+};
+
 bool canReady(const Side& me);                                  // not pressed yet
 bool canTrade(const Side& me, const Side& them, bool traded);  // both ready, «Обмін» not pressed yet
 
@@ -55,6 +77,7 @@ struct Texts {
     std::string you, zeny;       // «Ви», «Зені»
     std::string ready, trade, cancel;  // the buttons and the marks: «Готово», «Обмін», «Скасувати»
     std::string late;   // «Змінено після вашого «Готово»»
+    std::string refused;  // the sum the server did not take, said in the same place; empty: none
     std::string hint;   // «Перетягніть речі з «Речі» або двічі клацніть»
     std::string info;   // the tip's: «ПКМ — картка»
 };
@@ -91,21 +114,4 @@ struct Hit {
     int index = -1;  // a cell's (0-19), a button's (0-2)
 };
 Hit hitTest(const Layout& L, float x, float y);
-
-// 3.0.18-beta.28 (uaUI's trade): the parts paint() draws, placed - the window's pixels; w 0: not there
-struct CellView {
-    panel::Box box, count;  // the cell, the count's plate
-    bool thing = false, hot = false, late = false;
-    const panel::Picture* icon = nullptr;
-    float iconX = 0, iconY = 0, iconOpacity = 1;
-};
-struct ButtonView {
-    bool on = false, main = false, hot = false;  // pressable, the next step (gold), pointed at
-};
-struct View {
-    panel::Box ready[2], dropping, divider, caret, tip;
-    CellView cells[2 * kSlots];
-    ButtonView buttons[3];
-    bool late = false;  // the warning's plate
-};
 }  // namespace uagfx::tradewin

@@ -1,6 +1,8 @@
 #pragma once
 #include <windows.h>
 
+#include <cstdint>
+#include <optional>
 #include <string>
 
 #include "core/window_drag.hpp"
@@ -67,7 +69,7 @@ protected:
     virtual const panel::Picture* carried() { return nullptr; }  // what is dragged out of it: its icon at the cursor
     virtual std::string keptLines() const { return {}; }         // the rest of its file, after its place
     virtual void keptLine(const std::string&) {}
-    void stand() { now_.stand(stands(), targetW, targetH); }     // its layout made anew: in its place at once
+    void stand();  // its layout made anew: in its place at once
     // The game's cursor over it, in its own pixels; false: elsewhere, or it is dragged by its title
     bool pointed(float& x, float& y);
     const char* name() const { return kept_.log; }
@@ -80,6 +82,13 @@ private:
     void keepMouse(bool here);
     const Kept& kept_;
     winplace::Place own_, now_;  // in its file; where it stands (another when it gave way to a docked one)
+    // 3.0.29-beta.54: the player sizes it (its corner, Ctrl and the wheel) - where it stood and how large it was before
+    struct Sizing {
+        winplace::Place own, now;
+        panel::Standing was;
+    };
+    std::optional<Sizing> sizing_;
+    uint64_t size_ = 0;  // its own size as one number: another - it is being sized
     bool read_ = false;
     windrag::Press title_;
     float grabX_ = 0, grabY_ = 0;

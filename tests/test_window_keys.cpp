@@ -125,6 +125,6 @@ TEST(window_keys_the_trades_words) {
                              [](T& t) { t.title = "a"; }, [](T& t) { t.partner = "a"; }, [](T& t) { t.you = "a"; },
                              [](T& t) { t.zeny = "a"; }, [](T& t) { t.ready = "a"; }, [](T& t) { t.trade = "a"; },
                              [](T& t) { t.cancel = "a"; }, [](T& t) { t.late = "a"; }, [](T& t) { t.hint = "a"; },
-                             [](T& t) { t.info = "a"; }}),
+                             [](T& t) { t.info = "a"; }, [](T& t) { t.refused = "a"; }}),
              0);
 }

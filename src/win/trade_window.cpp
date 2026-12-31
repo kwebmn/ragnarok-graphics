@@ -1,10 +1,9 @@
 #include "win/trade_window.hpp"
 
-#include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <string>
 
+#include "core/bytes.hpp"
 #include "core/hash64.hpp"
 #include "core/hover_tip.hpp"
 #include "core/item_packets.hpp"
@@ -18,7 +17,6 @@
 #include "pad/win/runtime.hpp"
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
-#include "win/game_edit.hpp"
 #include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
@@ -41,21 +39,24 @@ using settings::Text;
 using tw::Part;
 
 // uaRO.exe's trade window (UI window 0x1F, made at the trade's start - 0x00e7 result 3 - and deleted at its end): its
-// drop takes a bag thing's drag, asks how many of a stack, refuses once locked; its zeny field (+0x6C) and the arrow
-// beside it (its button 0xA0); the partner's name (an std::string: c_str +0xA0, length +0xA4); the locks (+0x70 yours
-// by the server, +0x74 the partner's, +0x78 your «OK» pressed, +0x7C «Trade» pressed)
+// drop takes a bag thing's drag, asks how many of a stack, refuses once locked; its zeny field (+0x6C); the partner's
+// name (an std::string: c_str +0xA0, length +0xA4); the locks (+0x70 yours by the server, +0x74 the partner's, +0x78
+// your «OK» pressed, +0x7C «Trade» pressed)
 constexpr gamewnd::Known kTrade{gamewnd::kManager + 0x10C, 0x699A98, 0x4840C0, 0x4848A0};
 constexpr uint32_t kZenyEdit = 0x6C, kMineLocked = 0x70, kTheirsLocked = 0x74, kOkPressed = 0x78, kTraded = 0x7C;
 constexpr uint32_t kNameAt = 0xA0, kNameLength = 0xA4;
-constexpr int kZenyArrow = 0xA0;
 // The session's trade: your ten ITEM_INFOs (a slot empty with its count 0) and the partner's, the zeny offered by each;
 // your zeny. The game mode's message 0x11 - a bag thing's drag begun, as «Речі»'s press - and its drag (the kind first)
 constexpr uint32_t kSession = 0x771148, kMine = kSession + 0x1290, kTheirs = kSession + 0x1560;
 constexpr uint32_t kMineZeny = kSession + 0x1830, kTheirZeny = kSession + 0x1834, kZenyNow = 0x772038;
 constexpr int kBagDragMsg = 0x11, kBagDrag = 1;
 constexpr uint32_t kDragInfo = 0x32C;
+// How many of what it offered last (the mode's message 0x38: a thing's, the zeny's) - at the server's 0x00ea with the
+// place 0 the game adds it to your zeny offered and takes it from your zeny shown (uaRO.exe 0x586CF6)
+constexpr uint32_t kOfferedLast = 0x10C;
+constexpr int kTakeKeysMsg = 0x36;  // the game's chat: its line the keys' again
 
-constexpr ULONGLONG kReadMs = 200, kBlinkMs = 530;
+constexpr ULONGLONG kReadMs = 200, kBlinkMs = 530, kRefusedMs = 6000;
 constexpr size_t kMostDigits = 10;
 enum Button { Ready, Trade, Cancel };  // as core/trade_window has them
 
@@ -71,6 +72,8 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
     bool wasReady = false;  // ... your «Готово» seen on the last read
     std::string partner;
     long long zenyNow = 0;
+    tw::ZenyOffer zeny;        // yours, offered by our own packets
+    ULONGLONG refusedAt = 0;  // ... the last sum the server did not take
     ULONGLONG readAt = 0;
     tw::Show show;
     HoverTip tip;  // the cell pointed at - its tip
@@ -87,7 +90,7 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
             return hide();
         }
         const ULONGLONG t = GetTickCount64();
-        if (fresh) begun();
+        if (fresh) begun(window);
         if (fresh || t - readAt >= kReadMs) {
             readAt = t;
             read(window);
@@ -106,7 +109,8 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
         if (tipX != live.model.tipX || tipY != live.model.tipY) live.doc.dirty("tipX"), live.doc.dirty("tipY");
     }
 
-    void begun() {  // the partner's changes watched anew
+    void begun(uint32_t window) {  // the partner's changes watched anew
+        keysToChat(window);
         bagAsked = true;
         changed = tw::Changed{};
         wasReady = false;
@@ -114,6 +118,16 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
         partner.clear();
         show = tw::Show{};
         padFocus = 0;
+    }
+
+    // The game gives its own zeny field, unseen under ours, the keys at the start (uaRO.exe 0x4835FE; R-U5M8GQ): back
+    // to the chat's line, as the game itself does when the field goes
+    void keysToChat(uint32_t window) {
+        const uint32_t edit = read32(window + kZenyEdit);
+        if (!edit || gamewnd::focused() != edit) return;
+        gamewnd::unfocus();
+        gamewnd::tell(gamewnd::kChat.now(), kTakeKeysMsg);
+        if (tell()) LOG_INFO("trade: the keys taken from the game's own zeny field, back to the chat");
     }
 
     // What is pointed at, by the mouse or the controller
@@ -146,7 +160,7 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
     void read(uint32_t window) {
         readSide(kMine, me);
         readSide(kTheirs, them);
-        me.zeny = int32_t(read32(kMineZeny));
+        me.zeny = zeny.shown(int32_t(read32(kMineZeny)));
         them.zeny = int32_t(read32(kTheirZeny));
         zenyNow = int32_t(read32(kZenyNow));
         me.ready = read32(window + kMineLocked) != 0 || read32(window + kOkPressed) != 0;
@@ -178,6 +192,7 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
         t.trade = say(Text::TradeDo);
         t.cancel = say(Text::TradeCancel);
         t.late = say(Text::TradeLate);
+        if (refusedAt && GetTickCount64() - refusedAt < kRefusedMs) t.refused = say(Text::TradeZenyRefused);
         t.hint = say(Text::TradeHint);
         t.info = say(Text::ItemsInfo);
         if (!padNow) return t;
@@ -188,27 +203,36 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
 
     // ---- what is done in it ----
 
-    // The zeny typed, by the game's own field and its arrow, which adds the field's number to what is offered: the game
-    // keeps what it offered and takes it from the zeny shown at the server's 0x00ea (uaRO.exe 0x586CF6) - a packet of
-    // ours would leave its sums wrong. The things stay the game's drop for the same reason
+    // The zeny typed - the whole sum, by our own packet: shown to the partner at once, not locked; another may follow
+    // it, a lesser one too (3.0.29-beta.54; the game's own field let nothing more be offered after the first). The
+    // things stay the game's drop, which puts what it offered into its trade's lists itself
     void offerZeny() {
-        const long long want = show.typed.empty() ? me.zeny : std::atoll(show.typed.c_str());
-        const long long more = std::clamp(want - me.zeny, 0LL, std::max(0LL, zenyNow));
+        const long long sum = zeny.sumOf(show.typed, zenyNow);
         show.typing = false;
         show.typed.clear();
-        if (more <= 0) return;
-        const uint32_t window = kTrade.now(), edit = window ? read32(window + kZenyEdit) : 0;
-        if (!gameedit::known(edit)) {  // its arrow would offer what the field itself holds
-            if (tell()) LOG_ERROR("trade: the game's zeny field not known - the zeny typed not offered");
+        if (sum <= 0) return;
+        const bool sent = itemnet::sendOwn(itempackets::tradeZeny(uint32_t(sum)));
+        if (sent) zeny.sent(sum);
+        readAt = refusedAt = 0;
+        if (tell()) LOG_INFO("trade: %lld zeny offered - %s", sum, sent ? "by our own packet" : "no connection");
+    }
+
+    // 0x00ea: the server's word on what was offered at a place (0: the zeny; 0 taken, else not), before the game reads
+    // it. Of the zeny it says only that it did not take it - and that it did at «Готово», when the game counts it as
+    // given: by its own number of the last thing offered, so ours is put there first
+    void answered(int place, int refused) {
+        readAt = 0;
+        if (place != 0 || !on) return;
+        if (refused) {
+            zeny.refused();
+            refusedAt = GetTickCount64();
+            if (tell()) LOG_INFO("trade: the zeny offered not taken by the server - %lld as before", zeny.now());
             return;
         }
-        // 3.0.25-beta.18 (R-U5M8GQ): the game gives it the keys at the start, and its words are the keyboard's then
-        if (gamewnd::focused() == edit) gamewnd::unfocus();
-        gameedit::set(edit, std::to_string(more));
-        gamewnd::press(window, kZenyArrow);
-        if (kTrade.now() == window && read32(window + kZenyEdit) == edit) gameedit::set(edit, "");
-        readAt = 0;
-        if (tell()) LOG_INFO("trade: %lld zeny more offered, by the game's own field", more);
+        const long long add = zeny.toAdd(int32_t(read32(kMineZeny)));
+        const uint32_t mode = gamemode::now();
+        const bool told = mode && write32(mode + kOfferedLast, uint32_t(add));
+        if (tell()) LOG_INFO("trade: «Готово» taken - %lld zeny of yours%s", add, told ? "" : " (the game not told)");
     }
 
     // 3.0.24-beta.24: «Готово», «Обмін» and «Скасувати» by our own packets (0x00eb, 0x00ef, 0x00ed) - the server
@@ -352,6 +376,12 @@ bool key(UINT m, WPARAM wp, LPARAM) { return state().key(m, wp); }
 bool drop(int x, int y, uint32_t drag) { return state().drop(x, y, drag); }
 
 bool put(int index, int count) { return state().put(index, count); }
+
+void packet(uint16_t id, const uint8_t* p) {
+    Window& s = state();
+    if (id == 0x00ea) return s.answered(bytes::rd16(p, 2), p[4]);
+    if (id == 0x00e7 || id == 0x00ee || id == 0x00f0) s.zeny.clear();  // one begun, given up, done
+}
 
 void beforeGameDraw() {
     Window& s = state();

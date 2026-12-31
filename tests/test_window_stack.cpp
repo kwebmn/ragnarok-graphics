@@ -184,6 +184,29 @@ TEST(window_docking_keeps_where_the_player_drags_the_two) {
     CHECK_EQ(p.beside->x, 100);
 }
 
+// 3.0.29-beta.54: the one sized by its corner keeps its top left, the other gives it room - for now only
+TEST(window_docking_the_one_sized_stands_still) {
+    using winstack::Box;
+    using winstack::Win;
+    Pair p;
+    p.bag = Box{900, 200, 600, 700}, p.beside = Box{450, 200, 450, 600};
+    winstack::Docking::Now now;
+    now.opened = true;
+    CHECK_EQ(p.frame(now), size_t(0));  // side by side already
+    now.opened = false, now.besideSized = true;
+    p.beside->w = 550;  // the left one pulled wider: the bag goes right
+    p.frame(now);
+    CHECK(same(*p.beside, Box{450, 200, 550, 600}) && same(*p.bag, Box{1000, 200, 600, 700}));
+    p.beside->w = 500;
+    p.frame(now);
+    CHECK(same(*p.beside, Box{450, 200, 500, 600}) && same(*p.bag, Box{950, 200, 600, 700}));
+    now.besideSized = false;  // let go
+    CHECK_EQ(p.frame(now), size_t(0));
+    p.beside.reset();  // closed: the bag back where it was
+    p.frame(now);
+    CHECK(same(*p.bag, Box{900, 200, 600, 700}) && p.kept.empty());
+}
+
 // The storage opened with the equipment docked: the bag goes to it from its own place, and back there after it
 TEST(window_docking_another_beside_the_bag) {
     using winstack::Box;

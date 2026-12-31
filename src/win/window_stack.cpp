@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "core/hash64.hpp"
 #include "core/window_sizes.hpp"
 #include "pad/win/game_window.hpp"
 #include "win/chat_window.hpp"
@@ -46,6 +47,7 @@ struct Sizing {
     bool read = false;
     windowsizes::Sizes sizes;
     std::optional<Win> pulling;  // its corner held
+    std::optional<Win> wheeled;  // sized by the wheel since the last frame
     float from = 1, w0 = 0, h0 = 0, x0 = 0, y0 = 0;
     windowsizes::Cells fromCells{};                    // 3.0.24-beta.48: a grid window's cells when pressed
     int fromRows = 0;                                  // 3.0.24-beta.52: a list window's rows when pressed
@@ -100,6 +102,8 @@ void dockFrame(State& s, bool opened, int targetW, int targetH) {
     if (boxOf(Win::Items, bag)) now.bag = bag;
     if (boxOf(now.partner, beside)) now.beside = beside;
     now.bagDragged = of(Win::Items).moving(), now.besideDragged = of(now.partner).moving();
+    now.besideSized = sizing().pulling == now.partner || sizing().wheeled == now.partner;
+    sizing().wheeled.reset();
     now.apart = GetAsyncKeyState(VK_SHIFT) & 0x8000;
     const std::optional<winstack::Side> before = s.docking.side();
     for (const winstack::Docking::Move& m : s.docking.frame(now, targetW, targetH)) of(m.win).moveTo(m.x, m.y, m.keep);
@@ -295,6 +299,11 @@ int rowsOf(winstack::Win w) {  // 3.0.24-beta.52
     return key && isList(w) ? sizing().sizes.rows(key, of(w).rows) : of(w).rows;
 }
 
+uint64_t sizeStamp(winstack::Win w) {
+    const windowsizes::Cells c = cellsOf(w);
+    return Key64().all(sizeOf(w), c.columns, c.rows, rowsOf(w)).value();
+}
+
 void setCellStep(winstack::Win w, float px) {
     if (size_t(w) < size_t(winstack::kWins)) sizing().step[size_t(w)] = px;
 }
@@ -351,6 +360,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 if (!key) break;
                 const int notches = GET_WHEEL_DELTA_WPARAM(wp) / WHEEL_DELTA;
                 z.sizes.set(key, windowsizes::wheeled(z.sizes.of(key), notches));
+                z.wheeled = w;
                 writeFileAtomic(gameDir() + "\\uaro-graphics\\window-sizes.txt", z.sizes.text());
                 LOG_INFO("windows: %s scaled to %.0f %% (Ctrl and the wheel)", key, double(z.sizes.of(key) * 100));
                 result = 0;
