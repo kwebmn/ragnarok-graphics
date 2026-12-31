@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.49 — what's new · 2026-12-31
+
+- Maps: the code that reads a map's land, the neighbouring maps and the water past their edges was one function of 3300 lines; now it is laid out in steps, each in its own place. The picture is the same: 123 readings of maps were compared with the last beta byte by byte.
+- The search in the settings (Alt+O) now also names what can only be changed in the launcher: under what it found stands "In the launcher, before the game starts" with the setting's name and its page. "64-bit", for one, used to find nothing.
+- The same search answers about five times faster (measured on our computer).
+
 # uaRO Graphics 3.0.29-beta.48 — what's new · 2026-12-31
 
 - Settings: each is now described once in the code, not in five places, so that none can be forgotten when something changes. For you everything is as before, your settings file reads the same.
