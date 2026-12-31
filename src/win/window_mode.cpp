@@ -16,6 +16,7 @@
 #include "win/iat.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/roext.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -267,6 +268,8 @@ SetContextFn g_setContext = nullptr;
 DpiAware g_dpiMode = DpiAware::Auto;
 int g_dpiMonitor = 0;
 
+UINT g_makingDpi = 0;  // the monitor's, while an aware window is made in window mode
+
 HWND WINAPI createAware(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
                         HMENU menu, HINSTANCE inst, LPVOID param) {
     if (!roext::isGameWindow(ex, style, parent != nullptr, menu != nullptr, param != nullptr))
@@ -283,22 +286,30 @@ HWND WINAPI createAware(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, i
     if (full == 0 && dpi > 96) {  // 3.0.29-beta.30: asked in points, made in pixels - the game reads the points back
         RECT frame{0, 0, 0, 0};
         AdjustWindowRectEx(&frame, style, FALSE, ex);
-        SIZE outer{};
-        if (outerPixels(w - (frame.right - frame.left), h - (frame.bottom - frame.top), style, ex, dpi, outer)) {
-            LOG_INFO("window: %dx%d points with its frame made %ldx%ld real pixels", w, h, outer.cx, outer.cy);
-            w = outer.cx, h = outer.cy;
-            if (x != CW_USEDEFAULT) x = dpiaware::toPixels(x, dpi);
-            if (y != CW_USEDEFAULT) y = dpiaware::toPixels(y, dpi);
-        }
+        g_makingDpi = dpi;
+        if (!roextSizesWindow())  // else [roext]'s size, put right by the hook that says it (win/roext)
+            awarePlace(w - (frame.right - frame.left), h - (frame.bottom - frame.top), style, ex, x, y, w, h);
     }
     const DPI_AWARENESS_CONTEXT old = g_setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     const HWND made = g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
     if (old) g_setContext(old);
+    g_makingDpi = 0;
     LOG_INFO("window: the game's window is %s", made ? windowDpiAwareness(made) : "not made");
     return made;
 }
 
 }  // namespace
+
+bool awarePlace(int clientW, int clientH, DWORD style, DWORD ex, int& x, int& y, int& w, int& h) {
+    SIZE outer{};
+    if (!g_makingDpi || !outerPixels(clientW, clientH, style, ex, g_makingDpi, outer)) return false;
+    LOG_INFO("window: a picture of %dx%d points at %u dpi - made %ldx%ld real pixels with its frame", clientW, clientH,
+             g_makingDpi, outer.cx, outer.cy);
+    w = outer.cx, h = outer.cy;
+    if (x != CW_USEDEFAULT) x = dpiaware::toPixels(x, g_makingDpi);
+    if (y != CW_USEDEFAULT) y = dpiaware::toPixels(y, g_makingDpi);
+    return true;
+}
 
 void installDpiAware() {
     if (!GetModuleHandleA("dinput.dll")) return;  // the game alone, as installRoext

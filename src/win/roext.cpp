@@ -16,6 +16,7 @@
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
+#include "win/window_mode.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -69,6 +70,9 @@ HWND WINAPI createWindow(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, 
         y = p.y;
         w = p.width;
         h = p.height;
+        // 3.0.29-beta.32 (the owner's 1920 x 1080 at 175 % came out 1100 x 617): the size is in points, an aware window
+        // is made in the monitor's pixels - here, the last to say it
+        if (roextSizesWindow()) awarePlace(g_s.windowWidth, g_s.windowHeight, p.style, p.exStyle, x, y, w, h);
     }
     g_window = g_create(p.exStyle, cls, name, p.style, x, y, w, h, nullptr, nullptr, inst, nullptr);
     char line[160];
@@ -199,6 +203,8 @@ HANDLE WINAPI setClipboard(UINT format, HANDLE data) {
 }
 
 }  // namespace
+
+bool roextSizesWindow() { return g_create && g_s.windowWidth && g_s.windowHeight; }
 
 void installRoext() {
     // the game alone (it imports DINPUT.dll; ROExt, loaded through DirectInput, never ran in setup.exe)
