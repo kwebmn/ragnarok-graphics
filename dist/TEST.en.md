@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.35 — what's new · 2026-12-31
+
+- Lit windows at night: a window is lit or dark as a whole, never in pieces.
+
 # uaRO Graphics 3.0.29-beta.34 — what's new · 2026-12-31
 
 - A slow graphics card keeps the anime world: «Keep the frame rate» first turns off «Drawn by hand» alone, the anime world itself goes last.
