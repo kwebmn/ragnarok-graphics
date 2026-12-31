@@ -18,6 +18,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/talk_rows.hpp"
@@ -36,14 +37,8 @@ namespace {
 
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the windows' list (a ring of {next, prev, window} at the manager's + 0x38), a whisper window's class,
-// SendMsg, place, width, partner, edit and list box; the manager's keys and SetFocus
-constexpr uint32_t kWindowMgr = 0x727ED8, kWindowsList = kWindowMgr + 0x38, kWhisperClass = 0x699BC8;
-constexpr uint32_t kWhisperSend = 0x4869E0, kSendMsgSlot = 0x94, kRect = 0x14, kWidth = 0x1C, kPartner = 0x64;
-constexpr uint32_t kEdit = 0x84, kLinesBox = 0x88, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr int kButtonMsg = 6, kSend = 0x76, kClose = 0x87, kAway = -4000, kMostWindows = 512;
+constexpr uint32_t kWidth = 0x1C, kPartner = 0x64, kLinesBox = 0x88;  // uaRO.exe's whisper window: its fields
 constexpr uint32_t kCard = 0x10141C, kText = 0xEEF2F8;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 // 3.0.27-beta.85 (F204, F205): the card a live window as the others are - before, a sheet by core/whisper_card with the
 // last eight rows of the talk, in the colours of the game's white window. wh_act: 0 its field, 1 «Надіслати», 2 its
@@ -65,8 +60,7 @@ enum Act { kTypeHere, kSendIt, kShutIt };
 struct One {
     uint32_t window = 0;
     int slot = 0;  // its place in the cascade, kept while it lives
-    int oldX = 0;
-    bool moved = false;
+    gamewnd::Away game;
 };
 
 // A place in the cascade: its document, a window of the game's shown by it after another (never let go - a uaUI
@@ -105,36 +99,10 @@ std::string text(const State& s, uint32_t at) {
     return utf8Of(widened(buf, s.codePage));
 }
 
-// The game's whisper windows in its list now
-std::vector<uint32_t> gameWhispers() {
-    std::vector<uint32_t> out;
-    const uint32_t head = read32(kWindowsList);
-    size_t seen = 0;
-    for (uint32_t node = head ? read32(head) : 0; node && node != head && seen < size_t(kMostWindows);
-         node = read32(node)) {
-        ++seen;
-        const uint32_t w = read32(node + 8);
-        if (w && read32(w) == kWhisperClass && read32(kWhisperClass + kSendMsgSlot) == kWhisperSend) out.push_back(w);
-    }
-    return out;
-}
-
-void hold(One& o, bool on) {
-    const int32_t x = int32_t(read32(o.window + kRect));
-    if (on && x != kAway) {
-        o.oldX = x;
-        write32(o.window + kRect, uint32_t(kAway));
-        o.moved = true;
-    } else if (!on && (o.moved || x == kAway)) {
-        write32(o.window + kRect, uint32_t(o.moved && o.oldX != kAway ? o.oldX : 40));
-        o.moved = false;
-    }
-}
-
 // The cards follow the game's windows: gone ones out, new ones on top (each in the first free place of the cascade);
 // the game's out of sight while the cards are on
 void sync(State& s, bool on, bool world) {
-    const std::vector<uint32_t> windows = world ? gameWhispers() : std::vector<uint32_t>{};
+    const std::vector<uint32_t> windows = world ? gamewnd::kWhispers.all() : std::vector<uint32_t>{};
     std::vector<One> kept;
     for (One& o : s.cards)
         if (std::find(windows.begin(), windows.end(), o.window) != windows.end()) kept.push_back(o);
@@ -148,7 +116,7 @@ void sync(State& s, bool on, bool world) {
                      on ? "the new card shows it" : "the game's own");
         }
     s.cards = std::move(kept);
-    for (One& o : s.cards) hold(o, on && world);
+    for (One& o : s.cards) o.game.hold(o.window, on && world, nullptr);
 }
 
 Pane* paneOf(State& s, const One& o) {
@@ -161,23 +129,17 @@ void act(int slot, int what) {
     const auto o = std::find_if(s.cards.begin(), s.cards.end(), [&](const One& c) { return c.slot == slot; });
     if (o == s.cards.end()) return;
     const uint32_t window = o->window;
-    const std::vector<uint32_t> open = gameWhispers();  // closed by the last press, no frame since: nothing there
+    const std::vector<uint32_t> open = gamewnd::kWhispers.all();  // closed by the last press, no frame since: not there
     if (std::find(open.begin(), open.end(), window) == open.end()) return;
-    const auto button = [&](int id) {
-        reinterpret_cast<SendMsgFn>(uintptr_t(kWhisperSend))(window, 0, kButtonMsg, id, 0, 0);
-    };
     switch (what) {
-        case kTypeHere:
-            if (const uint32_t edit = read32(window + kEdit))
-                reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
-            break;
+        case kTypeHere: gamewnd::focus(read32(window + gamewnd::kWhisperLineAt)); break;
         case kSendIt:
             if (s.told++ < 30) LOG_INFO("whispers: sent (the window's 0x76)");
-            button(kSend);
+            gamewnd::press(window, gamewnd::kOk);
             break;
         case kShutIt:
             if (s.told++ < 30) LOG_INFO("whispers: a window closed (0x87)");
-            button(kClose);
+            gamewnd::press(window, gamewnd::kClose);
             break;
         default: break;
     }
@@ -235,7 +197,7 @@ void show(State& s, const One& o, bool top) {
     constexpr auto kGroup = uitheme::Group::Chat;
     if (p.talk.frame(*d.doc(), said, uaui::themed(kCard, kGroup), uaui::themed(kText, kGroup), talkNewer))
         d.dirty("talk"), d.dirty("talk_newer");
-    const uint32_t edit = read32(o.window + kEdit);
+    const uint32_t edit = read32(o.window + gamewnd::kWhisperLineAt);
     const gamefield::Field typed = gameedit::read(edit, s.codePage);
     const auto told = [&](Rml::String& was, const std::string& now, const char* variable) {
         if (was != now) was = now, d.dirty(variable);
@@ -244,7 +206,7 @@ void show(State& s, const One& o, bool top) {
     told(p.input, typed.text, "input");
     told(p.send, say(settings::Text::WhisperCardSend), "send");
     told(p.ground, uisheet::Sheet::ground(kCard, uistyle::window(), kGroup), "ground");
-    const bool focus = edit && read32(kFocus) == edit;
+    const bool focus = edit && gamewnd::focused() == edit;
     if (focus != p.focus) p.focus = focus, d.dirty("focus");
     if (p.caret.renew(focus ? &typed : nullptr, GetTickCount64())) gameedit::dirty(d);
     const auto place = [&](int w, int h) {

@@ -12,7 +12,6 @@ namespace uagfx::pickcard {
 // things not known yet (UI window 0x49) and a card's list of the things it goes into (0x4A) - as one card in style A:
 // its title and a line under it, a row a thing (its icon, its name), the chosen one outlined in gold, OK and cancel
 // the game's own buttons. The parts that need no Windows; the window win/pick_card.
-constexpr int kOkButton = 0x76, kCancelButton = 0x77;
 struct Entry {
     std::string name;  // UTF-8
     int refine = 0;

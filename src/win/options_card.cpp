@@ -33,6 +33,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -59,16 +60,14 @@ namespace {
 namespace oc = uagfx::optionscard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the options window (where the manager keeps it, its class's vtable, its SendMsg), a window's shown
-// flag; the switches the game keeps (in our toggles' order: the music off - inverted -, the sounds, the snaps, opaque)
-// and the window's volumes (the music's +0x74, the sounds' +0x70); its refresh message (0x3c: the controls from them)
-constexpr uint32_t kWindowMgr = 0x727ED8, kOptionsAt = kWindowMgr + 0x98, kOptionsClass = 0x698830;
-constexpr uint32_t kOptionsSend = 0x473DD0, kShown = 0x38, kSendMsgSlot = 0x94;
+// uaRO.exe's: the options window; the switches the game keeps (in our toggles' order: the music off - inverted -, the
+// sounds, the snaps, opaque) and the window's volumes (the music's +0x74, the sounds' +0x70); its refresh message
+// (0x3c: the controls from them)
+constexpr gamewnd::Known kOptions{gamewnd::kManager + 0x98, 0x698830, 0x473DD0};
 constexpr uint32_t kFlags[6] = {0x772D28, 0x6B8320, 0x77196C, 0x771968, 0x771960, 0x77195C};
 constexpr uint32_t kVolumes[2] = {0x74, 0x70};
-constexpr int kButtonMsg = 6, kRefresh = 0x3C, kPadStep = 8;
-constexpr uint32_t kMakeWindow = 0x4D42D0;  // 3.0.18-beta.122: the windows' manager's MakeWindow (UI window 0xD)
-constexpr int kOptionsWindow = 0xD;
+constexpr int kRefresh = 0x3C, kPadStep = 8;
+constexpr int kOptionsWindow = 0xD;  // 3.0.18-beta.122: its number for the manager to make it
 
 // 3.0.21-beta.3: the window's markup and model are uikit's (uikit/options_live: laid out by RmlUi on the host's
 // tests too)
@@ -115,7 +114,7 @@ struct State {
     int warnTold = 0;
     WindowShadow shadow;
     bool on = false, shown = false;
-    uint32_t hidden = 0;
+    gamewnd::Behind game{kOptions, "options: the game's options window"};
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
     oc::Values values;
@@ -138,25 +137,6 @@ int navEntry(const State& s) { return s.m.sec - navOff(s); }
 State& state() {
     static State s;
     return s;
-}
-
-uint32_t gameOptions() {
-    const uint32_t w = read32(kOptionsAt);
-    return w && read32(w) == kOptionsClass && read32(read32(w) + kSendMsgSlot) == kOptionsSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("options: the game's options window hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
 }
 
 oc::Values valuesOf(uint32_t window) {
@@ -195,13 +175,12 @@ void hide(State& s) {
 void setVolume(State& s, int i, int volume);  // 3.0.24-beta.50: the switch and its slider as one
 
 void toggle(State& s, int i) {
-    const uint32_t window = gameOptions();
+    const uint32_t window = kOptions.now();
     const uint32_t box = window && i >= 0 && i < 6 ? read32(window + oc::kToggleAt[i]) : 0;
     if (!box) return;
     const bool now = !s.values.on[i];
-    const auto send = reinterpret_cast<SendMsgFn>(uintptr_t(kOptionsSend));
-    send(window, box, kButtonMsg, oc::kCheckMsg, now ? 1 : 0, 0);
-    send(window, 0, kRefresh, 0, 0, 0);  // its own checkboxes from the game's switches again
+    gamewnd::tell(window, gamewnd::kButton, oc::kCheckMsg, now ? 1 : 0, 0, box);
+    gamewnd::tell(window, kRefresh);  // its own checkboxes from the game's switches again
     if (s.told++ < 40) LOG_INFO("options: switch %d %s (its checkbox's 0x93)", i, now ? "on" : "off");
     s.values = valuesOf(window);
     // 3.0.24-beta.50 (the audit 28.11, item 11): a sound switched on at 0 heard - its slider half way
@@ -212,12 +191,12 @@ void toggle(State& s, int i) {
 }
 
 void setVolume(State& s, int i, int volume) {
-    const uint32_t window = gameOptions();
+    const uint32_t window = kOptions.now();
     const uint32_t slider = window && i >= 0 && i < 2 ? read32(window + oc::kSliderAt[i]) : 0;
     if (!slider) return;
     const int target = std::clamp(volume, 0, oc::kVolumeMost), by = target - s.values.volume[i];
     if (!by) return;
-    reinterpret_cast<SendMsgFn>(uintptr_t(kOptionsSend))(window, slider, oc::kStepMsg, by, 0, 0);
+    gamewnd::tell(window, oc::kStepMsg, by, 0, 0, slider);
     if (s.told++ < 40) LOG_INFO("options: volume %d to %d (its slider's message 8 by %d)", i, target, by);
     s.values = valuesOf(window);
     // 3.0.24-beta.50 (the audit 28.11, item 11: «Музика» on and silent): the slider to 0 switches the sound off, up
@@ -226,10 +205,10 @@ void setVolume(State& s, int i, int volume) {
 }
 
 void closeIt(State& s) {
-    const uint32_t window = gameOptions();
+    const uint32_t window = kOptions.now();
     if (!window) return;
     if (s.told++ < 40) LOG_INFO("options: closed (the window's 0x87)");
-    reinterpret_cast<SendMsgFn>(uintptr_t(kOptionsSend))(window, 0, kButtonMsg, oc::kCloseButton, 0, 0);
+    gamewnd::press(window, gamewnd::kClose);
 }
 
 }  // namespace
@@ -240,9 +219,7 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
         s.on = on;
         LOG_INFO("options: [interface] settings_window = %d", on ? 1 : 0);  // 3.0.21-beta.7: its key now
     }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameOptions() : 0;
-    if (world) hold(s, window, on);
+    const uint32_t window = s.game.hold(on);
     if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         return;
@@ -1071,7 +1048,7 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameOptions(), true);
+    if (s.on) s.game.hold(true);
 }
 
 bool box(int& x, int& y, int& w, int& h) {
@@ -1108,19 +1085,15 @@ bool available() {
 bool toggleOpen(const char* why) {
     State& s = state();
     if (!available()) return false;
-    if (gameOptions()) {
-        closeIt(s);
-    } else {  // the game's own window made (its Alt+O): the new look shows it
-        using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
-        reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kOptionsWindow);
-    }
-    LOG_INFO("options: «Налаштування» %s (%s)", gameOptions() ? "opened" : "closed", why);
+    if (kOptions.now()) closeIt(s);
+    else gamewnd::make(kOptionsWindow);  // the game's own (its Alt+O): the new look shows it
+    LOG_INFO("options: «Налаштування» %s (%s)", kOptions.now() ? "opened" : "closed", why);
     return true;
 }
 
 bool open(const char* why) {
     if (!available()) return false;
-    if (gameOptions()) return true;  // open already: left so
+    if (kOptions.now()) return true;  // open already: left so
     return toggleOpen(why);
 }
 

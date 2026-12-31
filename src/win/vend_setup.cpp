@@ -42,9 +42,8 @@ constexpr gamewnd::Known kShop{gamewnd::kManager + 0x148, 0x69BA68, 0x4BFE40};
 constexpr gamewnd::Known kStock{gamewnd::kManager + 0x144, 0x69B808, 0x4B8760};
 constexpr uint32_t kSignEdit = 0x70, kPriceEdits = 0x7C, kPlaces = 0xB0;
 constexpr uint32_t kSession = 0x771148, kCartList = kSession + 0xF70, kSaleList = kSession + 0xF94;
-constexpr uint32_t kDragInfo = 0x32C;
-constexpr int kOk = 0x76, kCancel = 0x77, kDropMsg = 0x26;
-constexpr int kCartDrag = 0x5D, kSaleDrag = 0x5E, kEndDrag = 0x13, kCartKind = 0xB, kSaleKind = 10;
+constexpr int kDropMsg = 0x26;
+constexpr int kCartDrag = 0x5D, kSaleDrag = 0x5E, kCartKind = 0xB, kSaleKind = 10;
 constexpr int kMostPlaces = 13;  // the price edits the window has (FUN_004bfe40's drop: 0 .. 0xC)
 
 // 3.0.18-beta.90 (live windows, group 3): setting up one's shop a live window - the cart and the sale side by side
@@ -264,7 +263,7 @@ void openOwn(State& s, uint32_t window) {
     }
     const std::string sign = gameedit::raw(read32(window + kSignEdit));
     const std::vector<itempackets::VendRow> rows = vs::rowsOf(s.sale.rows);
-    gamewnd::press(window, kCancel);
+    gamewnd::press(window, gamewnd::kCancel);
     const bool sent = itemnet::openShop(sign, rows);
     if (s.told++ < 30)
         LOG_INFO("vend setup: «Відкрити лавку» by our own packet 0x01b2 - %zu thing(s), %s", rows.size(),
@@ -274,7 +273,7 @@ void openOwn(State& s, uint32_t window) {
 void button(State& s, int which) {
     const uint32_t window = kShop.now();
     if (!window) return;
-    if (which == kOk) {
+    if (which == gamewnd::kOk) {
         remember(s);  // 3.0.24-beta.23
         return openOwn(s, window);  // our own packet (the game's own «Відкрити лавку» gone 3.0.26-beta.32)
     }
@@ -289,9 +288,9 @@ void move(State& s, bool toSale, int place) {
     const uint32_t mode = gamemode::now();
     if (!target || !mode) return;
     gamemode::send(mode, toSale ? kCartDrag : kSaleDrag, place);
-    const int kind = int32_t(read32(mode + kDragInfo));
+    const int kind = gamemode::dragOf(gamemode::dragAt(mode)).kind;
     if (kind != (toSale ? kCartKind : kSaleKind)) {
-        gamemode::tell(kEndDrag);
+        gamemode::endDrag();
         if (s.told++ < 30) LOG_INFO("vend setup: the thing %d not moved - the game's drag kind %d", place, kind);
         return;
     }
@@ -348,8 +347,8 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
             if (e.GetParameter<int>("button", 0) == 1 && row >= 0 && size_t(row) < infos.size())
                 infocardwin::showItem(infos[size_t(row)]);
         });
-        uikit::on(m, "vt_open", [&s] { button(s, kOk); });
-        uikit::on(m, "vt_cancel", [&s] { button(s, kCancel); });
+        uikit::on(m, "vt_open", [&s] { button(s, gamewnd::kOk); });
+        uikit::on(m, "vt_cancel", [&s] { button(s, gamewnd::kCancel); });
         uikit::on(m, "vt_sign", [&s] { typeSign(s, "the sign"); });
         uikit::on(m, "vt_cart", [&s](int row) { putUp(s, row); });
         uikit::on(m, "vt_price", [&s](int row) { typePrice(s, row, "a price"); });
@@ -408,15 +407,15 @@ void padCommand(PadCommand c) {
             if (s.told++ < 30) LOG_INFO("vend setup: the pad set a price to %s", digits.c_str());
             break;
         }
-        case PadCommand::Open: button(s, kOk); break;
-        case PadCommand::Cancel: button(s, kCancel); break;
+        case PadCommand::Open: button(s, gamewnd::kOk); break;
+        case PadCommand::Cancel: button(s, gamewnd::kCancel); break;
     }
 }
 
 bool close() {
     State& s = state();
     if (!s.shown) return false;
-    button(s, kCancel);
+    button(s, gamewnd::kCancel);
     return true;
 }
 

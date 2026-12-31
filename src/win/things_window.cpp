@@ -13,7 +13,6 @@
 #include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_camera.hpp"
-#include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/held_button.hpp"
 #include "win/info_card.hpp"
@@ -34,11 +33,6 @@ namespace iw = uagfx::itemwin;
 using itemactions::Kind;
 using itemstate::Where;
 using settings::Text;
-
-// uaRO.exe's: its drag (its kind, 1 a thing of the bag; its place at +4, how many at +0x10); the game mode's message
-// that ends it; the close button of its windows
-constexpr uint32_t kBagDrag = 1;
-constexpr int kEndDrag = 0x13, kCloseButton = 0x87;
 
 constexpr uint64_t kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes of UTF-8: 24 letters of any language
@@ -453,7 +447,7 @@ void ThingsWindow::use(int cell, const char* how) {
     if (const iw::Item* it = shownAt(cell); it && to) send(*it, *to, how);
 }
 
-void ThingsWindow::closeIt() { gamewnd::press(about.game.now(), kCloseButton); }
+void ThingsWindow::closeIt() { gamewnd::press(about.game.now(), gamewnd::kClose); }
 
 bool ThingsWindow::card(int cell) {
     const int at = shownItems[size_t(cell)];
@@ -466,11 +460,11 @@ bool ThingsWindow::card(int cell) {
 bool ThingsWindow::drop(int gameX, int gameY, uint32_t drag) {
     if (!over(gameX, gameY)) return false;
     readAt = 0;
-    if (about.takes && drag && read32(drag) == kBagDrag) {
-        const int place = int(read32(drag + 4)), count = int(read32(drag + 0x10));
-        gamemode::tell(kEndDrag, 0, 0);
-        const char* did = moveThing(*about.takes, place, count, true).words;
-        if (tell()) LOG_INFO("%s: the bag's thing at %d (x%d) let go over it - %s", about.name, place, count, did);
+    if (const gamemode::Drag of = gamemode::dragOf(drag); about.takes && of.kind == gamemode::kBagThing) {
+        gamemode::endDrag();
+        const char* did = moveThing(*about.takes, of.place, of.count, true).words;
+        if (tell())
+            LOG_INFO("%s: the bag's thing at %d (x%d) let go over it - %s", about.name, of.place, of.count, did);
         return true;
     }
     if (!about.game.take(drag)) return false;

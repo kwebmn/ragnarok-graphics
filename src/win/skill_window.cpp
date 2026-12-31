@@ -42,10 +42,9 @@ using settings::Text;
 
 // uaRO.exe's skill tree (UI window 0x25)
 constexpr gamewnd::Known kTree{gamewnd::kManager + 0x118, 0x69B9D0, 0x4BDD90};
-constexpr int kCloseButton = 0x87;
 // The game mode's messages, as that window sends them: a point into a skill (its id: 0x0112 to the server), one used
-// (its record, the level), its drag begun (its id, its name, the level) and let go at the cursor
-constexpr int kRaiseMsg = 0x4A, kUseMsg = 0x7E, kDragMsg = 0x51, kLetGoMsg = 0x12;
+// (its record, the level), its drag begun (its id, its name, the level)
+constexpr int kRaiseMsg = 0x4A, kUseMsg = 0x7E, kDragMsg = 0x51;
 
 constexpr ULONGLONG kReadMs = 200;
 constexpr const char* kPad = "the controller:";
@@ -173,7 +172,7 @@ struct Window final : PlacedPart<sl::Model, kw::Layout, sl::rml, sl::bind, sl::r
 
     // ---- what is done in it ----
 
-    void close() { gamewnd::press(kTree.now(), kCloseButton); }
+    void close() { gamewnd::press(kTree.now(), gamewnd::kClose); }
 
     void toTop() { show.focus = show.scroll = 0, show.treeX = show.treeY = 0; }
 
@@ -400,9 +399,7 @@ struct Window final : PlacedPart<sl::Model, kw::Layout, sl::rml, sl::bind, sl::r
         windrag::clear();
         const kw::Skill* k = skilltreeview::find(data, id);
         const std::optional<gameskill::Skill> now = gameskill::find(id);
-        int cx = 0, cy = 0;
-        const bool sent = k && now && now->nameAt && readGameCursor(cx, cy) &&
-                          gamemode::tell(kDragMsg, id, int(now->nameAt), k->use) && gamemode::tell(kLetGoMsg, cx, cy);
+        const bool sent = k && now && now->nameAt && gamemode::dropAtCursor(kDragMsg, id, int(now->nameAt), k->use);
         if (tell())
             LOG_INFO("skills: %s dragged and let go - %s", k ? k->aegis.c_str() : "?",
                      sent ? "by the game's own drop" : "not dropped");

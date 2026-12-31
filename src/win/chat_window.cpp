@@ -74,17 +74,12 @@ using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const
 
 // Its callers by where they return to: core/chat_panel sourceOf (3.0.26-beta.2: the guild's words fixed)
 
-// The windows' manager: its chat window (UI window 1, its class's vtable; its place the manager keeps at +4, +8 and
-// whether the player shows it at +0x10), the control with the keys (+0x6C, FUN_004ce510 gives them); a window's shown
-// flag and place, the chat window's Move (vtable + 0x18, FUN_0045e880); its edits - the words (+0x68, 70 letters) and
-// the whisper's name (+0x6C): GetText FUN_00443300 (while it has the keys the IME's words into it first), the caret
-// after it at +0x4C (the IME's +0x48), SetText at the name's vtable + 0x98 (FUN_00446210); the send mode DAT_00772d60
-// (0 near, 1 the party, 2 the guild), the battle mode and its typing
-constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78;
-constexpr uint32_t kSavedX = kWindowMgr + 4, kSavedY = kWindowMgr + 8, kShownChoice = kWindowMgr + 0x10;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr uint32_t kShown = 0x38, kRect = 0x14;
-constexpr uint32_t kWordsEdit = 0x68, kNameEdit = 0x6C, kWordsClass = 0x696438, kNameClass = 0x696394;
+// The windows' manager's: the chat window's place (+4, +8) and whether the player shows it (+0x10); its edits - the
+// words' (70 letters) and the whisper's name's: GetText FUN_00443300 (while it has the keys the IME's words into it
+// first), the caret after it at +0x4C (the IME's +0x48), SetText at the name's vtable + 0x98 (FUN_00446210); the send
+// mode DAT_00772d60 (0 near, 1 the party, 2 the guild), the battle mode and its typing
+constexpr uint32_t kSavedX = gamewnd::kManager + 4, kSavedY = gamewnd::kManager + 8;
+constexpr uint32_t kShownChoice = gamewnd::kManager + 0x10, kWordsClass = 0x696438, kNameClass = 0x696394;
 constexpr uint32_t kGetText = 0x443300, kCaretAt = 0x4C, kSetTextSlot = 0x98, kSetText = 0x446210;
 // 3.0.13-beta.12: the words' field's own SetText (its class 0x696438's vtable + 0x98) - not the name's 0x446210: the
 // checks for that one on the words' field never passed (the «/p» line and the menu's «/ex» left the field as it was)
@@ -96,10 +91,9 @@ constexpr uint32_t kOwnAccount = 0x771F7C;
 constexpr int kAway = -4000;  // the game's chat window's x while the new one shows
 using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 constexpr size_t kMostLines = 400, kMostBattle = 300, kMostPending = 512;
-constexpr ULONGLONG kQuietMs = 12000, kBlinkMs = 530, kKillExpMs = 2500, kHitKeepMs = 20000;
+constexpr ULONGLONG kBlinkMs = 530, kKillExpMs = 2500, kHitKeepMs = 20000;
 constexpr ULONGLONG kServerExpMs = 120000;  // 3.0.12-beta.3
 
 struct Raw {
@@ -545,15 +539,10 @@ void take(State& s) {
     s.pending.clear();
 }
 
-uint32_t gameChat() {
-    const uint32_t w = read32(kChatAt);
-    return w && read32(w) == kChatClass ? w : 0;
-}
-
 // The game's chat window out of sight while the new one shows (shown all the same: its edit takes the IME's words as
 // it draws); back where the game keeps it after
 void holdOldChat(State& s, bool on) {
-    const uint32_t chat = gameChat();
+    const uint32_t chat = gamewnd::kChat.now();
     if (!chat) {
         if (on && !s.oldTold) {
             s.oldTold = true;
@@ -561,19 +550,18 @@ void holdOldChat(State& s, bool on) {
         }
         return;
     }
-    int32_t r[4] = {0, 0, 0, 0};
-    if (!readGame(chat + kRect, r, sizeof r)) return;
+    const gamewnd::Rect r = gamewnd::rectOf(chat);
     if (on) {
-        if (r[0] != kAway && gamewnd::move(chat, kAway, r[1])) {
+        if (r.x != kAway && gamewnd::move(chat, kAway, r.y)) {
             if (!s.moved)
                 LOG_INFO("chat: the game's chat window (%d, %d) moved off the screen - its input works on for the new "
-                         "chat", r[0], r[1]);
+                         "chat", r.x, r.y);
             s.moved = true;
         }
-        if (!read32(chat + kShown) && write32(chat + kShown, 1)) s.forced = true;
+        if (!read32(chat + gamewnd::kShown) && write32(chat + gamewnd::kShown, 1)) s.forced = true;
     } else if (s.moved) {
         gamewnd::move(chat, int(read32(kSavedX)), int(read32(kSavedY)));
-        if (s.forced) write32(chat + kShown, read32(kShownChoice) ? 1 : 0);
+        if (s.forced) write32(chat + gamewnd::kShown, read32(kShownChoice) ? 1 : 0);
         s.moved = s.forced = false;
         LOG_INFO("chat: the game's chat window back at its place");
     }
@@ -586,10 +574,10 @@ std::string editText(uint32_t edit) {
 
 // 3.0.13-beta.12 (pick 21 of «50 идей»): [interface] long_chat - the game's field takes kChatLongest letters (its
 // edit's most, +0x54, 70 the game's own); Enter on a longer line sends all its pieces but the last through the chat
-// window's own Enter (its message 6 with the field's 0x76, vtable + 0x94, FUN_0045ef90: the field's words read,
-// the field emptied, sent by the channel or the whisper set) - the last left in the field for the game's own Enter
-constexpr uint32_t kEditMost = 0x54, kWindowMsgSlot = 0x94, kWindowMsg = 0x45EF90, kEnterMsg = 6, kWordsId = 0x76;
-using WindowMsgFn = int(__attribute__((thiscall)) *)(uint32_t window, uint32_t from, int msg, int a, int b, int c);
+// window's own Enter (its field's OK, FUN_0045ef90: the field's words read, the field emptied, sent by the channel or
+// the whisper set) - the last left in the field for the game's own Enter
+constexpr uint32_t kEditMost = 0x54;
+void enter(uint32_t chat, uint32_t words) { gamewnd::tell(chat, gamewnd::kButton, gamewnd::kOk, 0, 0, words); }
 
 uint32_t wordsEdit();
 
@@ -607,26 +595,25 @@ void putLine(State& s, uint32_t words, const std::string& line) {
 void sendLong(State& s, uint32_t words) {
     const std::string text = editText(words);
     if (text.size() <= cp::kChatPiece || text[0] == '/') return;  // the game's own line, or a command
-    const uint32_t chat = gameChat();
-    if (!chat || read32(read32(chat) + kWindowMsgSlot) != kWindowMsg || !setTextOf(words))
-        return;
+    const uint32_t chat = gamewnd::kChat.now();
+    if (!chat || !setTextOf(words)) return;
     const std::vector<std::string> parts = cp::pieces(text, cp::kChatPiece);
     if (parts.size() < 2) return;
     for (size_t i = 0; i + 1 < parts.size(); ++i) {
         reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, parts[i].c_str());
-        reinterpret_cast<WindowMsgFn>(uintptr_t(kWindowMsg))(chat, words, kEnterMsg, kWordsId, 0, 0);
+        enter(chat, words);
     }
     reinterpret_cast<SetTextFn>(uintptr_t(setTextOf(words)))(words, parts.back().c_str());
     if (s.longTold++ < 10) LOG_INFO("chat: a long line (%zu bytes) sent as %zu", text.size(), parts.size());
 }
 
 uint32_t wordsEdit() {
-    const uint32_t chat = gameChat(), e = chat ? read32(chat + kWordsEdit) : 0;
+    const uint32_t chat = gamewnd::kChat.now(), e = chat ? read32(chat + gamewnd::kChatLineAt) : 0;
     return e && read32(e) == kWordsClass ? e : 0;
 }
 
 uint32_t nameEdit() {
-    const uint32_t chat = gameChat(), e = chat ? read32(chat + kNameEdit) : 0;
+    const uint32_t chat = gamewnd::kChat.now(), e = chat ? read32(chat + gamewnd::kChatNameAt) : 0;
     return e && read32(e) == kNameClass ? e : 0;
 }
 
@@ -643,7 +630,7 @@ chatkeys::Facts facts(const State& s) {
     chatkeys::Facts f;
     f.world = inGameWorld();
     f.shown = s.on;
-    const uint32_t focus = read32(kFocus);
+    const uint32_t focus = gamewnd::focused();
     f.otherField = focus != 0 && focus != wordsEdit();
     f.nameField = focus != 0 && focus == nameEdit();  // 3.0.26-beta.8: the battle mode's Space kept there too
     f.nameTyped = f.nameField && !editText(focus).empty();  // 3.0.26-beta.31: Enter there - the words next
@@ -700,14 +687,14 @@ bool arrowsFree() {
 }
 
 bool focusInChat() {
-    const uint32_t focus = read32(kFocus);
+    const uint32_t focus = gamewnd::focused();
     return focus == 0 || focus == wordsEdit() || focus == nameEdit();
 }
 
 // 3.0.26-beta.27 (the MCP check 15.12: «Te» typed into the whisper's name field came nowhere in the walk mode): the
 // world's keys leave the name field its letters, Space and arrows (core chatpanel::worldKeys)
 bool keysToWorld() {
-    const uint32_t focus = read32(kFocus);
+    const uint32_t focus = gamewnd::focused();
     const cp::Focus f = focus == 0              ? cp::Focus::None
                         : focus == wordsEdit() ? cp::Focus::Words
                         : focus == nameEdit()  ? cp::Focus::Name
@@ -790,7 +777,7 @@ void readInput(State& s) {
     }
     if (const uint32_t name = nameEdit()) {
         in.whisper = utf8(s, editText(name));
-        in.whisperFocus = read32(kFocus) == name;
+        in.whisperFocus = gamewnd::focused() == name;
     }
     const uint32_t mode = read32(kMode);
     in.mode = mode <= 2 ? int(mode) : 0;
@@ -807,7 +794,7 @@ void readInput(State& s) {
 }
 
 void giveKeys(uint32_t control) {
-    if (control) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, control);
+    gamewnd::focus(control);
 }
 
 // The whisper's name into the game's field (its own SetText, the field's words as the game's code page has them)
@@ -1151,8 +1138,8 @@ void editKey(State& s, Key k, bool shift) {
 // Ctrl+Enter set for these words and put back after, as 3.0.11-beta.240's. False: the game's Enter is to go on.
 // `to`: 0 the line's own channel, 1 the party, 2 the guild
 bool sendOwn(State& s, int to, bool byWindow = false) {
-    const uint32_t words = wordsEdit(), chat = gameChat();
-    if (!words || !chat || !setTextOf(words) || read32(read32(chat) + kWindowMsgSlot) != kWindowMsg) {
+    const uint32_t words = wordsEdit(), chat = gamewnd::kChat.now();
+    if (!words || !chat || !setTextOf(words)) {
         if (s.sendTold++ < 3)
             LOG_INFO("chat: the game's field or its Enter not where this build has them - the line kept, not sent");
         return true;
@@ -1203,7 +1190,7 @@ bool sendOwn(State& s, int to, bool byWindow = false) {
     const size_t byEnter = allByWindow ? parts.size() : parts.size() - 1;
     for (size_t i = 0; i < byEnter; ++i) {
         put(parts[i]);
-        reinterpret_cast<WindowMsgFn>(uintptr_t(kWindowMsg))(chat, words, kEnterMsg, kWordsId, 0, 0);
+        enter(chat, words);
     }
     if (s.sendTold++ < 20)
         LOG_INFO("chat: the own line sent - %zu bytes as %zu message(s) to %s", typed.size(), parts.size(),
@@ -1493,7 +1480,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         setName(s, s.restoreName);
     }
     if (s.searching) {  // 3.0.11-beta.284: the field shows the search's words
-        if (wordsEdit() == 0 || read32(kFocus) != wordsEdit()) {
+        if (wordsEdit() == 0 || gamewnd::focused() != wordsEdit()) {
             s.searching = false;
             s.search.clear();
             s.key.clear();
@@ -1511,12 +1498,12 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const ULONGLONG now = GetTickCount64();
     if (s.backAt && now - s.backAt >= 60) {  // 3.0.22-beta.48: Backspace's after
         const uint32_t words = wordsEdit();
-        const bool focus = words && read32(kFocus) == words;
+        const bool focus = words && gamewnd::focused() == words;
         const int len = words ? int(editText(words).size()) : -1;
         ++s.backTold;
         LOG_INFO("chat: Backspace - the field %s the keys (%s before), its words %d bytes (%d before), the focus at "
                  "0x%X, the field 0x%X", focus ? "has" : "lost", s.backFocus ? "had" : "had not", len, s.backLen,
-                 read32(kFocus), words);
+                 gamewnd::focused(), words);
         s.backAt = 0;
     }
     int cx = 0, cy = 0;
@@ -2299,7 +2286,7 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
     // field focused nearly always, so Ctrl+F was the chat's search and «Довідник» never came): the chat's search only
     // with words typed in its field; else Ctrl+F is «Довідник»'s
     const bool inField = ownLine(s) ? caretIn(s)  // 3.0.26-beta.3: while the keys are the chat's
-                                    : words && read32(kFocus) == words && !editText(words).empty();
+                                    : words && gamewnd::focused() == words && !editText(words).empty();
     const bool ctrl = GetKeyState(VK_CONTROL) < 0, alt = GetKeyState(VK_MENU) < 0;
     const auto close = [&](const char* why) {
         s.searching = false;
@@ -2416,7 +2403,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     if (m == WM_KEYDOWN && GetKeyState(VK_CONTROL) < 0 && GetKeyState(VK_MENU) >= 0 &&
         (wp == 'V' || wp == 'C' || wp == 'X') && s.on && inGameWorld()) {
         const uint32_t words = wordsEdit();
-        if (words && read32(kFocus) == words && setTextOf(words)) {
+        if (words && gamewnd::focused() == words && setTextOf(words)) {
             const std::string now = editText(words);
             if (wp == 'V') {
                 const std::string paste =
@@ -2456,7 +2443,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     if (s.shown && (wp == VK_UP || wp == VK_DOWN || wp == VK_PRIOR || wp == VK_NEXT || wp == VK_END) &&
         GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0) {
         const uint32_t words = wordsEdit();
-        const bool keys = words && read32(kFocus) == words;
+        const bool keys = words && gamewnd::focused() == words;
         // 3.0.23-beta.14: ↑ ↓ only with the chat taken up (in play the game's field always has the keys: they walk);
         // 3.0.24-beta.46 (the owner: «как в оригинале»): there they walk the lines sent before (cp::LineHistory) as the
         // original's line does - the messages scroll by PgUp, PgDn, End and the wheel
@@ -2483,7 +2470,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     // field's focus and words before, told the next frame after
     if (wp == VK_BACK && s.backTold < 12) {
         const uint32_t words = wordsEdit();
-        s.backFocus = words && read32(kFocus) == words;
+        s.backFocus = words && gamewnd::focused() == words;
         s.backLen = words ? int(editText(words).size()) : -1;
         s.backAt = GetTickCount64();
     }
@@ -2491,7 +2478,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     // game's field, its channel (or whisper's name) set for them; the game sends as its own, the channel put back after
     if (wp == VK_RETURN && m == WM_KEYDOWN && s.shown) {
         const uint32_t words = wordsEdit();
-        if (words && read32(kFocus) == words) {
+        if (words && gamewnd::focused() == words) {
             // 3.0.24-beta.47: a party's or a guild's line with none goes nowhere (the game would say it near)
             const std::string typed = utf8(s, editText(words));
             cp::Command asked;
@@ -2533,15 +2520,15 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
                                                                                                    : "the guild");
             }
         }
-        if (s.longLines && words && read32(kFocus) == words) sendLong(s, words);  // 3.0.13-beta.12
+        if (s.longLines && words && gamewnd::focused() == words) sendLong(s, words);  // 3.0.13-beta.12
         return false;  // the game's Enter sends
     }
     if (wp == VK_TAB && m == WM_KEYDOWN && GetKeyState(VK_CONTROL) >= 0 && GetKeyState(VK_MENU) >= 0 && s.shown) {
         const uint32_t words = wordsEdit();
-        if (!words || read32(kFocus) != words) {  // the name's field: the game's own Tab
+        if (!words || gamewnd::focused() != words) {  // the name's field: the game's own Tab
             // 3.0.26-beta.29 (the MCP check 15.12): the game moves the caret to the words; a name typed opens the
             // walk mode's typing as the own line's Tab does (cp::typeAfterName) - the words typed next, not walking
-            if (words && read32(kFocus) == nameEdit() && cp::typeAfterName(s.input)) walkmodewin::typeNow();
+            if (words && gamewnd::focused() == nameEdit() && cp::typeAfterName(s.input)) walkmodewin::typeNow();
             return false;
         }
         nextChannel(s);

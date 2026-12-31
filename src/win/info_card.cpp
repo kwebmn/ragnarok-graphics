@@ -65,7 +65,7 @@ using uapad::gamewindow::Blocker;
 // them)
 constexpr gamewnd::Known kGame[2] = {{gamewnd::kManager + 0xC8, 0x698D88, 0x478300},
                                      {gamewnd::kManager + 0xD4, 0x698EB8, 0x479910}};
-constexpr int kItemCardWindow = 0xC, kShowItem = 0x18, kCloseButton = 0x87;
+constexpr int kItemCardWindow = 0xC, kShowItem = 0x18;
 constexpr int kSkillCardWindow = 0x2E, kShowSkill = 0x3D;
 // The item card's ITEM_INFO at +0x60: its count +0x10, its slots' four cards +0x1C, its number's words (an MSVC 6
 // std::string: its text +0x30, its length +0x34), identified +0x3C, refined +0x40. The skill card's skill: its name
@@ -801,7 +801,7 @@ void close(Kind kind) {
     const uint32_t window = kGame[kind == Kind::Item ? 0 : 1].now();
     if (!window) return;
     LOG_INFO("cards: %s closed - the game's own close (its message 6, 0x87)", nameOf(kind));
-    gamewnd::press(window, kCloseButton);
+    gamewnd::press(window, gamewnd::kClose);
     hide(o, kind);
 }
 

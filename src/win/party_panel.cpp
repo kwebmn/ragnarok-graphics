@@ -55,8 +55,6 @@ namespace {
 namespace pp = uagfx::partypanel;
 
 constexpr uint32_t kOwnAccount = 0x771F7C;
-// The game's Basic Info window (UI window 0) when the character block is off: the panel under it
-constexpr uint32_t kBasicInfo = 0x727ED8 + 0x90, kShown = 0x38, kRect = 0x14;
 constexpr int kLow = 30;  // per cent: red under it (as [notify] party_hp's default)
 // 3.0.11-beta.82 (the owner's 2): the game mode waiting for a skill's target (its class's vtable; FUN_00561c20 - a
 // click on a character): its state +0x3C4 (1 a place, 2 an enemy, 4 a friend), the skill +0x3C8, its range +0x3CC, its
@@ -264,10 +262,8 @@ void hide(State& s) {
 int topOf(double k, float scale) {
     int x = 0, y = 0, w = 0, h = 0;
     if (charpanel::panelBox(x, y, w, h)) return y + h + int(std::lround(8 * scale));
-    const uint32_t window = read32(kBasicInfo);
-    int32_t r[4] = {0, 0, 0, 0};
-    if (window && read32(window + kShown) && readGame(window + kRect, r, sizeof r) && r[3] > 0 && r[1] + r[3] < 400)
-        return int(std::lround(double(r[1] + r[3]) * k)) + int(std::lround(8 * scale));
+    if (const int bottom = charpanel::gameBottom(); bottom > 0 && bottom < 400)
+        return int(std::lround(double(bottom) * k)) + int(std::lround(8 * scale));
     return int(std::lround(10 * scale));
 }
 

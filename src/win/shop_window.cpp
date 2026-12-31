@@ -61,7 +61,7 @@ constexpr gamewnd::Known kSold{gamewnd::kManager + 0xF4, 0x69B6D8, 0x4B6B70};
 constexpr gamewnd::Known kBar{gamewnd::kManager + 0xD0, 0x6988C8};
 constexpr uint32_t kNpc = 0x60;         // the choice's: whose it is
 constexpr uint32_t kPlayersCart = 0xA0;  // the bought's: not 0 - of another player's shop, not of an NPC's
-constexpr int kCancel = 0x77, kToSell = 0x9D, kToBuy = 0x9E;  // their buttons
+constexpr int kToSell = 0x9D, kToBuy = 0x9E;  // their buttons
 // The game mode's messages: the sale's or the purchase's list asked of the NPC (the packet 0x00c5)
 constexpr int kAskSell = 0x28, kAskBuy = 0x29;
 // 3.0.25-beta.2 (R-GX33QA: «персонаж не може двигатись» after a purchase): the deal's end, as the game's own cart ends
@@ -192,7 +192,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
     void close(const char* by) {
         const Deal deal = dealNow();
         const uint32_t its = deal.cart() ? deal.cart() : deal.choice;
-        gamewnd::press(its, kCancel);
+        gamewnd::press(its, gamewnd::kCancel);
         await(false);
         if (tell()) LOG_INFO("shop: %s - %s", by, its ? "the deal closed by its own cancel" : "no deal to close");
     }
@@ -204,7 +204,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
             if (tell()) LOG_INFO("shop: %s - the other tab needs the NPC, not known", by);
             return;
         }
-        gamewnd::press(dealNow().cart(), kCancel);
+        gamewnd::press(dealNow().cart(), gamewnd::kCancel);
         const bool asked = gamemode::tell(want == Tab::Sell ? kAskSell : kAskBuy, int(npc_));
         want_ = data.tab = want;
         await(asked);

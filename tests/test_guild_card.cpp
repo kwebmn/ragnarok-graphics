@@ -132,7 +132,7 @@ guildtabs::Member listed(const char* name, uint32_t character, uint32_t exp, int
 
 // The guild's windows (FUN_004d42d0 0x3C-0x41): where the manager keeps each (+0x170 on, 4 apart)
 TEST(guild_card_the_games_windows) {
-    CHECK(gc::kWindows == 6 && gc::kFirstAt == 0x170 && gc::kCloseButton == 0x87);
+    CHECK(gc::kWindows == 6 && gc::kFirstAt == 0x170);
     CHECK(gc::allowed(0, 0) && !gc::allowed(1, 0) && gc::allowed(1, 0x57) && !gc::allowed(5, 0x57));
     CHECK(gc::allowed(5, 0xD7) && gc::isMaster(0xD7) && !gc::isMaster(0x57));
 }

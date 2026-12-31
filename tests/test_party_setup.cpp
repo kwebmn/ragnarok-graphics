@@ -18,7 +18,7 @@ std::pair<float, float> mid(const panel::Box& b) { return {b.x + b.w / 2, b.y + 
 }  // namespace
 
 TEST(party_setup_the_games_ids) {
-    CHECK(partysetup::kChooseMsg == 0x95 && partysetup::kOkButton == 0x76 && partysetup::kCancelButton == 0x77);
+    CHECK(partysetup::kChooseMsg == 0x95);
     // the choices' values and their radio buttons (the window's ints: the buttons' pointers, then the value)
     CHECK(partysetup::kRows[0].buttons == 0x60 && partysetup::kRows[0].value == 0x68);  // the experience
     CHECK(partysetup::kRows[1].buttons == 0x6C && partysetup::kRows[1].value == 0x74);  // the things picked up

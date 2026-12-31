@@ -1,6 +1,7 @@
 #include "win/window_stack.hpp"
 #include "win/card_drag.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/merc_card.hpp"
 
 #include <windowsx.h>
@@ -44,22 +45,17 @@ namespace {
 namespace mc = uagfx::merccard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the mercenary window (where the manager keeps it, its class's vtable, its SendMsg), a window's shown
-// flag; the mercenary as the game keeps it: its name (24 bytes), the stats (ATK MATK HIT CRIT DEF MDEF FLEE, ints), the
-// attack delay, its class (-1 while nothing is known), level, HP, its most, SP, its most, loyalty, summons, kills, the
-// contract's end (a 32-bit time_t)
-constexpr uint32_t kWindowMgr = 0x727ED8, kMercAt = kWindowMgr + 0x1EC, kMercClass = 0x6982D0;
-constexpr uint32_t kMercSend = 0x468100, kShown = 0x38, kSendMsgSlot = 0x94;
+// uaRO.exe's: the mercenary window; the mercenary as the game keeps it: its name (24 bytes), the stats (ATK MATK HIT
+// CRIT DEF MDEF FLEE, ints), the attack delay, its class (-1 while nothing is known), level, HP, its most, SP, its
+// most, loyalty, summons, kills, the contract's end (a 32-bit time_t)
+constexpr gamewnd::Known kMerc{gamewnd::kManager + 0x1EC, 0x6982D0, 0x468100};
 constexpr uint32_t kName = 0x772EE0, kStats = 0x772F00, kDelay = 0x772F1C, kClass = 0x772F20, kLevel = 0x772F24;
 constexpr uint32_t kHp = 0x772F28, kMaxHp = 0x772F2C, kSp = 0x772F30, kMaxSp = 0x772F34, kLoyalty = 0x772F38;
 constexpr uint32_t kSummons = 0x772F3C, kKills = 0x772F40, kEnds = 0x772F48;
-constexpr int kButtonMsg = 6;
-// 3.0.11-beta.216: the game's «a mercenary hired» flag (its Ctrl+R looks at it), the window's number, the manager's
-// DeleteWindow / MakeWindow (thiscall, the window's number); the mercenaries' classes
-constexpr uint32_t kHired = 0x772F64, kDeleteWindow = 0x4D1E60, kMakeWindow = 0x4D42D0;
+// 3.0.11-beta.216: the game's «a mercenary hired» flag (its Ctrl+R looks at it), the window's number, the mercenaries'
+// classes
+constexpr uint32_t kHired = 0x772F64;
 constexpr int kMercWindow = 0x84, kFirstClass = 6017, kLastClass = 6046;
-using DeleteFn = bool(__attribute__((thiscall)) *)(uint32_t manager, int id);
-using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 
 struct State {
     CardDrag move;  // 3.0.18-beta.92: moved by its empty part
@@ -68,8 +64,8 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
+    gamewnd::Behind behind{kMerc, "merc: the game's mercenary window"};
     bool on = false, shown = false;
-    uint32_t hidden = 0;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -98,25 +94,6 @@ State& state() {
 std::vector<mercpacket::Skill>& seenSkills() {  // 3.0.11-beta.218
     static std::vector<mercpacket::Skill> v;
     return v;
-}
-
-uint32_t gameMerc() {
-    const uint32_t w = read32(kMercAt);
-    return w && read32(w) == kMercClass && read32(read32(w) + kSendMsgSlot) == kMercSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("merc: the game's mercenary window hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
 }
 
 mc::Info infoOf(const State& s) {
@@ -235,11 +212,11 @@ void endPress(State& s, float tx, float ty) {
 }
 
 void press(State& s, mc::Button b) {
-    const uint32_t window = gameMerc();
+    const uint32_t window = kMerc.now();
     if (!window) return;
     const char* const names[3] = {"its skills", "dismiss (the game asks first)", "close"};
     if (s.told++ < 30) LOG_INFO("merc: %s - the window's 0x%X", names[int(b)], unsigned(mc::gameButton(b)));
-    reinterpret_cast<SendMsgFn>(uintptr_t(kMercSend))(window, 0, kButtonMsg, mc::gameButton(b), 0, 0);
+    gamewnd::press(window, mc::gameButton(b));
     s.key.clear();
 }
 
@@ -254,9 +231,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.key.clear();
         LOG_INFO("merc: [interface] merc = %d", on ? 1 : 0);
     }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameMerc() : 0;
-    if (world) hold(s, window, on);
+    const uint32_t window = s.behind.hold(on);
     if (!on || !window || int32_t(read32(kClass)) == -1 || !game || k <= 0 || targetWidth <= 0 ||
         targetHeight <= 0) {
         hide(s);
@@ -377,7 +352,7 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameMerc(), true);
+    if (s.on) s.behind.hold(true);
 }
 
 void padCommand(PadCommand c) {
@@ -528,12 +503,12 @@ bool hired() {
 
 bool toggleCard() {
     if (!inGameWorld()) return false;
-    if (reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kMercWindow)) {
+    if (gamewnd::remove(kMercWindow)) {
         LOG_INFO("merc: its card closed from the block (the game's window 0x84 deleted)");
         return true;
     }
     if (!read32(kHired)) return false;
-    const uint32_t made = reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kMercWindow);
+    const uint32_t made = gamewnd::make(kMercWindow);
     LOG_INFO("merc: its card opened from the block (the game's window 0x84 %s)", made ? "made" : "not made");
     return made != 0;
 }
@@ -557,7 +532,7 @@ static void blockFrameInner(HWND game, bool on, unsigned codePage, double k, int
     s.targetH = targetHeight;
     s.info = blockInfo(codePage);
     blockPlace(s);
-    s.show.open = gameMerc() != 0;
+    s.show.open = kMerc.now() != 0;
     s.show.hover = false;
     int cx = 0, cy = 0;
     if (windowstack::hudCursor(cx, cy))

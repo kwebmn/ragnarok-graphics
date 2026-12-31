@@ -20,6 +20,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/head_picture.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -39,16 +40,11 @@ namespace {
 namespace cm = uagfx::charmake;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the character make - the manager's windows' list (a node: next +0, previous +4, the window +8), the
-// window's class's vtable (its constructor FUN_0045b7b0) and SendMsg; its name field (an edit control: its words
-// FUN_00443300, thiscall), the stats, the hair's style and colour; the manager's control with the keys (+ 0x6C) and
-// its SetFocus; the account's sex (as the character block reads it)
-constexpr uint32_t kWindowMgr = 0x727ED8, kList = 0x38, kMakeClass = 0x697C3C, kMakeSend = 0x45C5F0;
-constexpr uint32_t kNameEdit = 0x60, kStats = 0xC6, kHair = 0x9A, kColour = 0xAA, kRect = 0x14, kSendMsgSlot = 0x94;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kSex = 0x772DEC;
-constexpr int kButtonMsg = 6, kAway = -4000;
-constexpr size_t kMostWindows = 128;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+// uaRO.exe's: the character make (its constructor FUN_0045b7b0); its name field (an edit control: its words
+// FUN_00443300, thiscall), the stats, the hair's style and colour; the account's sex (as the character block reads it)
+constexpr gamewnd::Listed kMake{0x697C3C, 0x45C5F0};
+constexpr const char* kMakeWindow = "character make: the game's window";
+constexpr uint32_t kNameEdit = 0x60, kStats = 0xC6, kHair = 0x9A, kColour = 0xAA, kSex = 0x772DEC;
 
 // 3.0.18-beta.106 (the owner: «делай 1-3», the login screens): the character make live - the face, the hair's and
 // the colour's ‹ ›, the name's field (the game's own, focused by a click), the three pairs' + with their bars,
@@ -114,10 +110,11 @@ struct State {
     int focusNo = -1;
     std::string liveKey;
     WindowShadow shadow;
-    bool on = false, shown = false, moved = false;
+    gamewnd::Away game;
+    bool on = false, shown = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0, oldX = 0;
+    int targetW = 0, targetH = 0;
     uint32_t window = 0;
     cm::Fields fields;
     std::map<std::tuple<int, int, int, int>, panel::Picture> faces;  // by sex, hair, colour, side
@@ -130,37 +127,7 @@ State& state() {
     return s;
 }
 
-// The character make in the manager's list (it is kept nowhere else); none in the world
-uint32_t gameMake() {
-    if (inGameWorld()) return 0;
-    const uint32_t head = read32(kWindowMgr + kList);
-    if (!head) return 0;
-    uint32_t node = read32(head);
-    for (size_t n = 0; n < kMostWindows && node && node != head; ++n) {
-        const uint32_t w = read32(node + 8);
-        if (w && read32(w) == kMakeClass && read32(read32(w) + kSendMsgSlot) == kMakeSend) return w;
-        node = read32(node);
-    }
-    return 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved)
-            LOG_INFO("character make: the game's window off the screen for the new one (its field keeps the keys)");
-        s.moved = true;
-    } else if (!on && s.moved) {
-        write32(window + kRect, uint32_t(s.oldX));
-        s.moved = false;
-    }
-}
+uint32_t gameMake() { return inGameWorld() ? 0 : kMake.now(); }  // none in the world: the list not walked
 
 uint16_t read16(uint32_t at) {
     uint16_t v = 0;
@@ -172,7 +139,7 @@ cm::Fields fieldsOf(State& s, uint32_t window) {
     const uint32_t edit = read32(window + kNameEdit);
     s.typed = gameedit::read(edit, s.codePage);
     f.name = s.typed.text;
-    f.focus = edit && read32(kFocus) == edit;
+    f.focus = edit && gamewnd::focused() == edit;
     uint8_t stats[6] = {};
     if (readGame(window + kStats, stats, sizeof stats))
         for (int i = 0; i < 6; ++i) f.stats[i] = stats[i];
@@ -225,18 +192,14 @@ void send(State& s, int id, int times, const char* what) {
     const uint32_t window = gameMake();
     if (!window) return;
     if (s.told++ < 40) LOG_INFO("character make: %s - the game's 0x%X%s", what, unsigned(id), times > 1 ? " x8" : "");
-    const auto fn = reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)));
-    for (int i = 0; i < times; ++i) fn(window, 0, kButtonMsg, id, 0, 0);
+    for (int i = 0; i < times; ++i) gamewnd::press(window, id);
 }
 
 void act(State& s, cm::Part p, int index) {
     switch (p) {
-        case cm::Part::Name: {
-            const uint32_t window = gameMake();
-            const uint32_t edit = window ? read32(window + kNameEdit) : 0;
-            if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
+        case cm::Part::Name:
+            if (const uint32_t window = gameMake()) gamewnd::focus(read32(window + kNameEdit));
             break;
-        }
         case cm::Part::HairBefore: send(s, cm::hairButton(false), 1, "the hair before"); break;
         case cm::Part::HairAfter: send(s, cm::hairButton(true), 1, "the hair after"); break;
         case cm::Part::ColourBefore:
@@ -251,8 +214,8 @@ void act(State& s, cm::Part p, int index) {
             if (cm::canMove(s.fields, index, toLeft)) send(s, cm::pointButton(index, toLeft), 1, "a point moved");
             break;
         }
-        case cm::Part::Make: send(s, cm::kMakeButton, 1, "«Створити»"); break;
-        case cm::Part::Cancel: send(s, cm::kCancelButton, 1, "«Скасувати»"); break;
+        case cm::Part::Make: send(s, gamewnd::kOk, 1, "«Створити»"); break;
+        case cm::Part::Cancel: send(s, gamewnd::kCancel, 1, "«Скасувати»"); break;
         case cm::Part::None: break;
     }
 }
@@ -268,7 +231,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         LOG_INFO("character make: [interface] char_make = %d", on ? 1 : 0);
     }
     const uint32_t window = gameMake();
-    hold(s, window, on);
+    s.game.hold(window, on, kMakeWindow);
     if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         s.window = 0;
@@ -411,7 +374,7 @@ bool shown() { return state().shown; }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on) hold(s, gameMake(), true);
+    if (s.on) s.game.hold(gameMake(), true, kMakeWindow);
 }
 
 void padCommand(PadCommand c) {

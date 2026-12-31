@@ -16,7 +16,7 @@ namespace uagfx::guildcard {
 // «все делай»): rebuilt as «Навички» is - a head, six tabs underlined, a list with a side panel, a foot. The parts that
 // need no Windows: the tabs' views (what each shows, from the game's guild object, its members' list and the server's
 // packets), the window's size before RmlUi lays it out, the hit test over RmlUi's boxes.
-constexpr int kWindows = 6, kCloseButton = 0x87;
+constexpr int kWindows = 6;
 constexpr uint32_t kFirstAt = 0x170;  // the manager's place of the first of them (4 apart)
 enum class Tab : uint8_t { Info, Members, Positions, Skills, Expelled, Notice };
 // 3.0.11-beta.210: a click switches the game's own tab (its message 0x45; the game checks the rights, 0x0168 bits)

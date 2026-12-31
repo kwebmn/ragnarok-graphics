@@ -32,7 +32,7 @@ constexpr uint32_t kTabsAt = 0x60, kTabChosen = 0x30;
 constexpr uint32_t kSession = 0x771148, kSwitches = kSession + 0x1914, kCommands = kSession + 0x1924;
 constexpr uint32_t kStates = kSession + 0x1934, kKeys = kSession + 0x1944;
 constexpr uint32_t kKeyHandler = 0x4D96E0;
-constexpr int kCloseButton = 0x87, kCommandMsg = 0x2F, kHi = 0x96, kAsAlt = 10000, kMost = 64;
+constexpr int kCommandMsg = 0x2F, kHi = 0x96, kAsAlt = 10000, kMost = 64;
 constexpr int kWindows = 2;  // the tab of the windows' keys, after the switches' and the commands'
 using KeyFn = int(__attribute__((thiscall)) *)(uint32_t manager, int key, int how);
 
@@ -195,7 +195,7 @@ bool close() {
     const uint32_t w = kList.now();
     if (!s.shown || !w) return false;
     if (s.told++ < 30) LOG_INFO("commands: closed (the window's 0x87)");
-    gamewnd::press(w, kCloseButton);
+    gamewnd::press(w, gamewnd::kClose);
     return true;
 }
 

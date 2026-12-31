@@ -9,7 +9,7 @@ namespace uagfx::petcard {
 // with the game's five words each, its four commands the window's own menu choices (message 0x27: 0 feed - the game
 // asks first, 1 perform, 2 the accessory off, 3 back into the egg), ✕ its close (6 / 0x87). The parts that need no
 // Windows; the window win/pet_card.
-constexpr int kMenuMsg = 0x27, kCloseButton = 0x87;
+constexpr int kMenuMsg = 0x27;
 struct Info {
     std::string name;  // UTF-8
     int level = 0, hunger = 0, intimacy = 0;

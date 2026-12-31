@@ -8,7 +8,6 @@
 #include "core/pet_card.hpp"
 #include "core/settings/strings.hpp"
 #include "win/code_page.hpp"
-#include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_wnd.hpp"
 #include "win/live_card.hpp"
@@ -87,7 +86,7 @@ void closeIt(State& s) {
     const uint32_t window = kPet.now();
     if (!window) return;
     if (s.told++ < 30) LOG_INFO("pet: closed (the window's 0x87)");
-    gamewnd::press(window, pt::kCloseButton);
+    gamewnd::press(window, gamewnd::kClose);
 }
 
 void words(State& s) {

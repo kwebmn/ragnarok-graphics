@@ -15,6 +15,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -26,16 +27,7 @@
 namespace uagfx::win::oskwin {
 namespace {
 
-// uaRO.exe's: the chat window (its words' edit, its SendMsg), the chat room (its edit), the whisper windows (in the
-// windows' list, their edits); the manager's control with the keys and its SetFocus; an edit's longest words
-// (+ 0x54)
-constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatWords = 0x68;
-constexpr uint32_t kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomEdit = 0x94;
-constexpr uint32_t kWindowsList = kWindowMgr + 0x38, kWhisperClass = 0x699BC8, kWhisperEdit = 0x84;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510, kLongest = 0x54;
-constexpr uint32_t kSendMsgSlot = 0x94;
-constexpr int kButtonMsg = 6, kEnter = 0x76;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+constexpr uint32_t kLongest = 0x54;  // uaRO.exe's: an edit's longest words
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the keyboard drawn by uaUI
@@ -66,44 +58,31 @@ State& state() {
     return s;
 }
 
-uint32_t chatWindow() {
-    const uint32_t w = read32(kChatAt);
-    return w && read32(w) == kChatClass ? w : 0;
-}
-
 // The line with the keys among the ones the keyboard knows (a whisper card's, the room's, the chat's), its window;
 // none - the chat's, given the keys
 void pickLine(State& s) {
-    const uint32_t focus = read32(kFocus);
+    const uint32_t focus = gamewnd::focused();
     s.edit = s.owner = 0;
     if (focus) {
-        const uint32_t room = read32(kRoomAt);
-        if (room && read32(room) == kRoomClass && read32(room + kRoomEdit) == focus) {
+        const uint32_t room = gamewnd::kRoom.now();
+        if (room && read32(room + gamewnd::kRoomLineAt) == focus) s.owner = room;
+        for (const uint32_t w : gamewnd::kWhispers.all())
+            if (!s.owner && read32(w + gamewnd::kWhisperLineAt) == focus) s.owner = w;
+        if (s.owner) {
             s.edit = focus;
-            s.owner = room;
             return;
         }
-        const uint32_t head = read32(kWindowsList);
-        size_t seen = 0;
-        for (uint32_t node = head ? read32(head) : 0; node && node != head && seen < 512; node = read32(node), ++seen) {
-            const uint32_t w = read32(node + 8);
-            if (w && read32(w) == kWhisperClass && read32(w + kWhisperEdit) == focus) {
-                s.edit = focus;
-                s.owner = w;
-                return;
-            }
-        }
     }
-    const uint32_t chat = chatWindow();
+    const uint32_t chat = gamewnd::kChat.now();
     if (!chat) return;
     if (chatwin::ownLineOn()) {  // 3.0.26-beta.3: the chat's own line (core/chat_line), sent by the chat window's Enter
         s.own = s.chatOwn = true;
         s.field = Field{chatwin::ownLineText, chatwin::setOwnLineText, chatwin::sendOwnLine, chatline::kMost};
         return;
     }
-    s.edit = read32(chat + kChatWords);
+    s.edit = read32(chat + gamewnd::kChatLineAt);
     s.owner = chat;
-    if (s.edit && s.edit != focus) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, s.edit);
+    if (s.edit != focus) gamewnd::focus(s.edit);
 }
 
 size_t letters(const std::string& utf8) {
@@ -154,8 +133,7 @@ void send(State& s) {
     }
     if (!s.owner) return;
     if (s.told++ < 30) LOG_INFO("keyboard: the line sent (its window's Enter)");
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(s.owner) + kSendMsgSlot)))(s.owner, 0, kButtonMsg, kEnter, 0,
-                                                                                   0);
+    gamewnd::press(s.owner, gamewnd::kOk);
     close();
 }
 
@@ -217,10 +195,10 @@ void open() {
     s.own = s.chatOwn = false;
     pickLine(s);
     s.key.clear();
-    LOG_INFO("keyboard: open - typing into %s", s.chatOwn                 ? "the chat's own line"
-                                                : !s.owner                  ? "nothing (no chat line)"
-                                                : s.owner == chatWindow()   ? "the chat's line"
-                                                                            : "a card's line");
+    LOG_INFO("keyboard: open - typing into %s", s.chatOwn                         ? "the chat's own line"
+                                                : !s.owner                        ? "nothing (no chat line)"
+                                                : s.owner == gamewnd::kChat.now() ? "the chat's line"
+                                                                                  : "a card's line");
 }
 
 void openFor(const Field& f) {

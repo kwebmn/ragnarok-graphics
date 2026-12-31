@@ -2,7 +2,6 @@
 
 #include <windows.h>
 
-#include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 
@@ -12,7 +11,7 @@ namespace {
 constexpr uint32_t kHomunList = 0x771438, kMercList = 0x771444, kSession = 0x771148;
 constexpr uint32_t kHomunUses = kSession + 0x574, kMercUses = kSession + 0x584;
 constexpr int kHomunFirst = 8000, kMercFirst = 0x2008, kMostUses = 256;
-constexpr int kUseMsg = 0x7E, kHomunDrag = 0xCB, kMercDrag = 0x10B, kDropMsg = 0x12;
+constexpr int kUseMsg = 0x7E, kHomunDrag = 0xCB, kMercDrag = 0x10B;
 constexpr size_t kMostSkills = 40;
 
 // Where its use level is kept (0: none - the array not made, or the id out of it)
@@ -54,12 +53,9 @@ bool use(Who w, const GameSkill& k, int level) {
 
 const char* drop(Who w, const GameSkill& k, int level) {
     if (!k.node || level <= 0) return "not dropped (not a skill to use)";
-    int cx = 0, cy = 0;
-    if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!gamemode::tell(w == Who::Homun ? kHomunDrag : kMercDrag, k.id, int(k.node + 0x24), level))
-        return "not dropped (the game mode not found)";
-    gamemode::tell(kDropMsg, cx, cy, 0);
-    return "let go through the game's own drop";
+    return gamemode::dropAtCursor(w == Who::Homun ? kHomunDrag : kMercDrag, k.id, int(k.node + 0x24), level)
+               ? "let go through the game's own drop"
+               : "not dropped (no world, or no cursor)";
 }
 
 }  // namespace uagfx::win::companionwin

@@ -51,7 +51,6 @@ TEST(char_make_hair_buttons) {
     CHECK(charmake::hairButton(true) == 0xa0 && charmake::hairButton(false) == 0xa1);
     CHECK(charmake::kColourButton == 0xd5);
     CHECK(charmake::colourPresses(true) == 1 && charmake::colourPresses(false) == 8);
-    CHECK(charmake::kMakeButton == 0x76 && charmake::kCancelButton == 0x77);
 }
 
 // 3.0.18-beta.228 (the keyboard concept, stage 5: the character make by the keys): ↑ ↓ go round the rows - the name

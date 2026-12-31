@@ -1,4 +1,5 @@
 #include "win/key_nav.hpp"
+#include "win/game_wnd.hpp"
 #include "win/key_walk.hpp"
 #include "win/sleigh_key.hpp"
 #include "win/time_lapse.hpp"
@@ -172,20 +173,13 @@ struct BattleTyping {
 };
 BattleTyping holdBattleTyping(UINT m) {
     constexpr uint32_t kBattle = 0x772D54, kTyping = 0x772D58, kService = 0x74B560;
-    constexpr uint32_t kWindowMgr = 0x727ED8, kFocus = kWindowMgr + 0x6C, kChat = kWindowMgr + 0x84;
     BattleTyping b;
     if (m != WM_CHAR) return b;
-    uint32_t battle = 0, typing = 0, service = 0, focus = 0, chat = 0;
+    uint32_t battle = 0, typing = 0, service = 0;
     if (!readGame(kBattle, &battle, 4) || !battle || !readGame(kTyping, &typing, 4) || !typing) return b;
     if (!readGame(kService, &service, 4) || service == 0xD) return b;  // there the game's own way: once
-    readGame(kFocus, &focus, 4);
-    readGame(kChat, &chat, 4);
-    uint32_t chatWords = 0, chatOther = 0;
-    if (chat) {
-        readGame(chat + 0x68, &chatWords, 4);
-        readGame(chat + 0x6C, &chatOther, 4);
-    }
-    if (!focus || (chat && (focus == chatWords || focus == chatOther))) return b;  // the chat's own field: once
+    const uint32_t focus = gamewnd::focused();
+    if (!focus || gamewnd::chatHasKeys()) return b;  // the chat's own field: once
     static int told = 0;
     if (told++ < 3) LOG_INFO("input: the battle mode's typing on - a letter for the field 0x%X put in once", focus);
     *reinterpret_cast<volatile uint32_t*>(uintptr_t(kTyping)) = 0;
@@ -203,16 +197,11 @@ struct BattleEnter {
 };
 BattleEnter holdBattleEnter(UINT m, WPARAM wp) {
     constexpr uint32_t kBattle = 0x772D54, kTyping = 0x772D58;
-    constexpr uint32_t kWindowMgr = 0x727ED8, kFocus = kWindowMgr + 0x6C, kChat = kWindowMgr + 0x84;
     BattleEnter b;
     if (m != WM_KEYDOWN || wp != VK_RETURN) return b;
-    uint32_t battle = 0, focus = 0, chat = 0, chatWords = 0, chatOther = 0;
-    if (!readGame(kBattle, &battle, 4) || !battle || !readGame(kFocus, &focus, 4) || !focus) return b;
-    if (readGame(kChat, &chat, 4) && chat) {
-        readGame(chat + 0x68, &chatWords, 4);
-        readGame(chat + 0x6C, &chatOther, 4);
-    }
-    if (focus == chatWords || focus == chatOther) return b;  // the chat's own Enter: its typing on or off
+    uint32_t battle = 0;
+    if (!readGame(kBattle, &battle, 4) || !battle || !gamewnd::focused()) return b;
+    if (gamewnd::chatHasKeys()) return b;  // the chat's own Enter: its typing on or off
     if (!readGame(kTyping, &b.typing, 4)) return b;
     b.held = true;
     return b;

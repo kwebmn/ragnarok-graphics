@@ -133,3 +133,37 @@ TEST(window_list_one_not_written) {
     held.giveBack({0x20000}, f.show());
     CHECK(f.written == 0);
 }
+
+TEST(window_list_each_goes_on_until_told) {  // 3.0.29-beta.57: the walk every other of them was written by hand
+    const Memory m = listOf({kOther, kWait, kOther, kWait});
+    std::vector<uint32_t> seen;
+    uagfx::windowlist::each(kList, m, [&](uint32_t w) {
+        seen.push_back(w);
+        return false;
+    });
+    CHECK((seen == std::vector<uint32_t>{0x10000, 0x20000, 0x30000, 0x40000}));
+    seen.clear();
+    uagfx::windowlist::each(kList, m, [&](uint32_t w) {
+        seen.push_back(w);
+        return m(w) == kWait;  // the first of a class: enough
+    });
+    CHECK((seen == std::vector<uint32_t>{0x10000, 0x20000}));
+}
+
+TEST(window_list_each_ends_in_a_broken_ring) {
+    Memory m = listOf({kOther, kWait});
+    m.at[kHead + 0x20] = kHead + 0x10;  // the last node points at the first, never at the head again
+    m.at[kHead + 0x10 + 8] = 0;         // a node without a window: passed by
+    size_t seen = 0;
+    uagfx::windowlist::each(kList, m, [&](uint32_t w) {
+        CHECK_EQ(w, uint32_t(0x20000));
+        ++seen;
+        return false;
+    });
+    CHECK_EQ(seen, uagfx::windowlist::kMost / 2);
+    uagfx::windowlist::each(0x300, m, [&](uint32_t) {  // no list there
+        ++seen;
+        return true;
+    });
+    CHECK_EQ(seen, uagfx::windowlist::kMost / 2);
+}

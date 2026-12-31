@@ -10,6 +10,6 @@ using namespace uagfx;
 // writes them, 6 / 0x87 closes it
 TEST(macro_card_the_windows_fields) {
     CHECK(macrocard::kFields == 10 && macrocard::kFirstField == 0x64);
-    CHECK(macrocard::kSaveMsg == 0 && macrocard::kCloseButton == 0x87);
+    CHECK(macrocard::kSaveMsg == 0);
     CHECK(macrocard::keyName(0) == "Alt+1" && macrocard::keyName(8) == "Alt+9" && macrocard::keyName(9) == "Alt+0");
 }

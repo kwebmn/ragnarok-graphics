@@ -95,9 +95,16 @@ namespace {
 // windows, under the driver's; then the rest with theirs held at 0
 // 3.0.11-beta.195 (the tester: a skill's shout over a monk's head over «Навички»): the words over the heads and the
 // chat rooms' and shops' signs with them (core/world_windows)
-constexpr uint32_t kWindowsList = 0x38, kWindowShown = 0x38;
-constexpr size_t kMostWindows = 512;
+constexpr uint32_t kWindowShown = gamewnd::kShown;
 int g_gaugesTold = 0;
+
+uint32_t word(uint32_t at) { return *reinterpret_cast<const uint32_t*>(uintptr_t(at)); }
+
+// The windows of its list, read as its own draw reads them a moment later: within its call
+template <class F>
+void eachWindow(uint32_t manager, F&& f) {
+    windowlist::each(manager + (gamewnd::kWindows - gamewnd::kManager), word, f);
+}
 
 // 3.0.19-beta.17 (R-9KRT3M, R-TNAYJF: the character left out by the 3D view, its HP/SP bar hanging in the air): the
 // character's own bar - the game mode's + 0x2E8 (FUN_005707d0 makes it; the others' are their actors' own) - held
@@ -111,9 +118,9 @@ void holdOwnGauge(std::vector<std::pair<uint32_t, int32_t>>& held, const char* w
     uint32_t gauge = 0;
     if (!mode || !readGame(mode + kModeOwnGauge, &gauge, 4) || !gauge) return;
     int32_t shown = 0;
-    if (!readGame(gauge + 0x38, &shown, 4) || !shown) return;
+    if (!readGame(gauge + kWindowShown, &shown, 4) || !shown) return;
     held.emplace_back(gauge, shown);
-    *reinterpret_cast<int32_t*>(uintptr_t(gauge + 0x38)) = 0;
+    *reinterpret_cast<int32_t*>(uintptr_t(gauge + kWindowShown)) = 0;
     if (g_ownGaugeTold < 3) {
         ++g_ownGaugeTold;
         LOG_INFO("windows draw: the character's own HP/SP bar left out - %s", why);
@@ -148,21 +155,17 @@ bool worldGauge(uint32_t window, uint32_t tip) {
 // and the signs over the characters - their shown flags held at 0 (kept in `held` to put back)
 template <typename IsHeld>  // 3.0.27-beta.43: those it says so of
 size_t holdWhere(uint32_t manager, std::vector<std::pair<uint32_t, int32_t>>& held, const IsHeld& isHeld) {
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    size_t seen = 0, others = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
+    size_t others = 0;
+    eachWindow(manager, [&](uint32_t w) {
         auto* shown = reinterpret_cast<int32_t*>(uintptr_t(w + kWindowShown));
-        if (!w || !*shown) continue;
-        if (!isHeld(w)) {
+        if (*shown && isHeld(w)) {
+            held.emplace_back(w, *shown);
+            *shown = 0;
+        } else if (*shown) {
             ++others;
-            continue;
         }
-        held.emplace_back(w, *shown);
-        *shown = 0;
-    }
+        return false;
+    });
     return others;  // the shown ones left drawn
 }
 size_t holdShown(uint32_t manager, bool gauges, std::vector<std::pair<uint32_t, int32_t>>& held) {
@@ -203,20 +206,14 @@ void shrinkGauges(uint32_t manager, size_t from) {
     const float scale = farbars::scaleNow();
     if (!(scale < 1.0f)) return;
     std::vector<std::array<int, 4>> boxes;
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    size_t seen = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
-        if (!w || !*reinterpret_cast<const int32_t*>(uintptr_t(w + kWindowShown)) ||
-            !gaugescale::gaugeClass(*reinterpret_cast<const uint32_t*>(uintptr_t(w))))
-            continue;
+    eachWindow(manager, [&](uint32_t w) {
         std::array<int, 4> box{};
-        if (readGame(w + kWindowBox, box.data(), sizeof box) && box[2] > 0 && box[3] > 0 && box[2] <= 512 &&
+        if (word(w + kWindowShown) && gaugescale::gaugeClass(word(w)) &&
+            readGame(w + kWindowBox, box.data(), sizeof box) && box[2] > 0 && box[3] > 0 && box[2] <= 512 &&
             box[3] <= 64)
             boxes.push_back(box);
-    }
+        return false;
+    });
     uint32_t list[2] = {};
     if (boxes.empty() || !interfaceList(list)) return;
     const std::vector<std::array<float, 2>> anchors = gaugescale::anchors(boxes);
@@ -271,14 +268,9 @@ void moveWindow(uint32_t w, worldwords::Point to) {
 
 // any words over a head shown now (most frames none: the actors not walked)
 bool anyWords(uint32_t manager) {
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    size_t seen = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        if (shownWindow(*reinterpret_cast<const uint32_t*>(uintptr_t(node + 8)), kWordsClass)) return true;
-    }
-    return false;
+    bool any = false;
+    eachWindow(manager, [&](uint32_t w) { return any = shownWindow(w, kWordsClass); });
+    return any;
 }
 
 void placeWorldWords(uint32_t manager, std::vector<std::pair<uint32_t, int32_t>>& hidden) {
@@ -374,15 +366,11 @@ void placeShopSigns(uint32_t manager) {
         !readGame(kSpriteNorm, &norm, 4))
         return;
     std::vector<uint32_t> shops;
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    size_t seen = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
+    eachWindow(manager, [&](uint32_t w) {
         uint32_t table = 0;
-        if (w && readGame(w, &table, 4) && table == uagfx::worldsigns::kShopClass) shops.push_back(w);
-    }
+        if (readGame(w, &table, 4) && table == uagfx::worldsigns::kShopClass) shops.push_back(w);
+        return false;
+    });
     if (shops.empty()) return;
     static std::vector<ActorAt> actors;
     readActors(actors);
@@ -430,7 +418,6 @@ void keepGameWindowsApart(uint32_t manager) {
     static std::vector<uint32_t> before;
     static int told = 0;
     std::vector<uint32_t> now;
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
     uint32_t renderer = 0;
     int32_t size[2] = {};
     RECT client{};
@@ -440,18 +427,14 @@ void keepGameWindowsApart(uint32_t manager) {
                        client.bottom > 0;
     std::vector<windowsapart::Box> panels;
     bool panelsRead = false;
-    size_t seen = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
+    eachWindow(manager, [&](uint32_t w) {
         uint32_t table = 0;
         int32_t shown = 0;
-        if (!w || !readGame(w, &table, 4) || !readGame(w + kWindowShown, &shown, 4) || !shown ||
+        if (!readGame(w, &table, 4) || !readGame(w + kWindowShown, &shown, 4) || !shown ||
             worldwindows::staysPut(table) || table == kNameClass || table == kNameSideClass)
-            continue;
+            return false;
         now.push_back(w);
-        if (!known || std::find(before.begin(), before.end(), w) != before.end()) continue;
+        if (!known || std::find(before.begin(), before.end(), w) != before.end()) return false;
         if (!panelsRead) {
             panelsRead = true;
             const float sx = float(size[0]) / float(client.right), sy = float(size[1]) / float(client.bottom);
@@ -461,39 +444,36 @@ void keepGameWindowsApart(uint32_t manager) {
                 if (!uapad::gamewindow::blockerRect(uapad::gamewindow::Blocker(b), r) || r.right <= r.left ||
                     r.bottom <= r.top)
                     continue;
-                const int w = int(float(r.right - r.left) * sx), h = int(float(r.bottom - r.top) * sy);
-                panels.push_back(windowsapart::Box{int(float(r.left) * sx), int(float(r.top) * sy), w, h});
+                const int wide = int(float(r.right - r.left) * sx), high = int(float(r.bottom - r.top) * sy);
+                panels.push_back(windowsapart::Box{int(float(r.left) * sx), int(float(r.top) * sy), wide, high});
             }
         }
         int32_t box[4] = {};
-        if (!readGame(w + kWindowBox, box, sizeof box)) continue;
+        if (!readGame(w + kWindowBox, box, sizeof box)) return false;
         bool moved = false;
         const windowsapart::Box to =
             windowsapart::apart(windowsapart::Box{box[0], box[1], box[2], box[3]}, panels, size[0], size[1], moved);
-        if (!moved) continue;
+        if (!moved) return false;
         moveWindow(w, worldwords::Point{to.x, to.y});
         if (told++ < 8)
             LOG_INFO("windows: the game's window (class 0x%X, %dx%d) opened over the driver's panels at %d, %d - moved "
                      "to %d, %d", table, box[2], box[3], box[0], box[1], to.x, to.y);
-    }
+        return false;
+    });
     before.swap(now);
 }
 
 // 3.0.16-beta.7: [interface] signs - the shops' and the chat rooms' signs drawn anew (win/world_signs): their shown
 // flags held at 0 through both passes of the game's draw (kept in `held` to put back - the clicks still find them)
 void holdSigns(uint32_t manager, std::vector<std::pair<uint32_t, int32_t>>& held) {
-    const uint32_t head = *reinterpret_cast<const uint32_t*>(uintptr_t(manager + kWindowsList));
-    size_t seen = 0;
-    for (uint32_t node = head ? *reinterpret_cast<const uint32_t*>(uintptr_t(head)) : 0;
-         node && node != head && seen < kMostWindows; node = *reinterpret_cast<const uint32_t*>(uintptr_t(node))) {
-        ++seen;
-        const uint32_t w = *reinterpret_cast<const uint32_t*>(uintptr_t(node + 8));
-        if (!w) continue;
+    eachWindow(manager, [&](uint32_t w) {
         auto* shown = reinterpret_cast<int32_t*>(uintptr_t(w + kWindowShown));
-        if (!*shown || !worldsigns::take(w)) continue;
-        held.emplace_back(w, *shown);
-        *shown = 0;
-    }
+        if (*shown && worldsigns::take(w)) {
+            held.emplace_back(w, *shown);
+            *shown = 0;
+        }
+        return false;
+    });
 }
 
 void putBack(std::vector<std::pair<uint32_t, int32_t>>& held) {

@@ -9,8 +9,6 @@
 
 using namespace uagfx;
 
-TEST(my_shop_the_windows_close) { CHECK(myshop::kCloseButton == 0x87); }
-
 // What is still for sale is worth: each left times its price
 TEST(my_shop_worth_left) {
     std::vector<myshop::Row> r(2);

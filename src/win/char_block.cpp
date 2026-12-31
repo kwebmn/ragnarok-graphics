@@ -1,6 +1,7 @@
 #include "win/upkeep_watch.hpp"
 #include "win/char_block.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/own_windows.hpp"
 
 #include <windowsx.h>
@@ -54,19 +55,15 @@ namespace {
 
 namespace cb = uagfx::charblock;
 
-// uaRO.exe's: the windows' manager and its UI window 0 (Basic Info: its class's vtable, its shown flag the manager
-// draws it and gives it the mouse by - FUN_004cd720, FUN_004cea60 -, its SendMsg FUN_0046c980: message 6 a button's)
-constexpr uint32_t kWindowMgr = 0x727ED8, kBasicInfo = kWindowMgr + 0x90, kBasicInfoClass = 0x6984A0;
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kSendMsg = 0x46C980;
-constexpr int kButtonMsg = 6;
+// uaRO.exe's UI window 0, Basic Info
+constexpr gamewnd::Known kBasicInfo{gamewnd::kManager + 0x90, 0x6984A0, 0x46C980};
 // 3.0.27-beta.86 (F208): the «UP» buttons the game shows after a new level - UI windows 0x15 (the base's) and 0x31 (the
 // job's), each one button 0x7E, which opens «Status» or «Skills» (the windows' maker 0x4D42D0 takes the «UP» away as it
 // makes that window, whoever asked for it)
-struct LevelWindow {
-    uint32_t at, cls, sendMsg;
-};
-constexpr LevelWindow kLevelWindow[2] = {{kWindowMgr + 0xE4, 0x69C158, 0x4878F0},
-                                         {kWindowMgr + 0xE8, 0x69C1F0, 0x487960}};
+constexpr gamewnd::Known kLevelWindow[2] = {{gamewnd::kManager + 0xE4, 0x69C158, 0x4878F0},
+                                            {gamewnd::kManager + 0xE8, 0x69C1F0, 0x487960}};
+constexpr const char* kLevelWindowIs[2] = {"character: the game's «UP» button (base)",
+                                           "character: the game's «UP» button (job)"};
 constexpr int kLevelButton = 0x7E;
 // The session's character: its class, its sex (+0x1CA4, which GetSex FUN_006425b0 keeps in +0x770), its head and
 // hair colour (its head's sprite: win/head_picture)
@@ -81,13 +78,14 @@ constexpr int kHpEverySec = 6, kSpEverySec = 8;
 constexpr int kHpRecovery = 4, kSpRecovery = 9, kSpiritualCadence = 260, kMeditatio = 363, kNinpou = 533;
 constexpr ULONGLONG kCostMs = 4000, kCostFadeMs = 1000, kFightIdleMs = 8000;
 constexpr ULONGLONG kWarnMs = 2000;  // the low HP warning's
-constexpr ULONGLONG kTipMs = 400, kPressMs = 160;  // 3.0.11-beta.51: the concept's tip after 0.4 s; a press shown
+constexpr ULONGLONG kTipMs = 400;  // 3.0.11-beta.51: the concept's tip
 // 3.0.11-beta.114 (the concept «Концепция окон и инвентаря», question 10 «можна»): the ammo worn running low on the
 // info line - read by win/ammo_watch (3.0.11-beta.125: shared with the hotbar's pill)
 
 struct State {
     CharacterLook look = CharacterLook::Off;
-    bool shown = false, stateRead = false, hidOld = false, oldTold = false;
+    gamewnd::Hidden game, gameLevels[2];
+    bool shown = false, stateRead = false, oldTold = false;
     cb::View view = cb::View::Full;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -130,7 +128,7 @@ struct State {
     double basePerHour = -1, jobPerHour = -1;
     int keysLogged = 0;
     bool uiShown = false;  // 3.0.18-beta.17: drawn by uaUI this frame
-    bool levelMarks = true, hidLevel[2] = {};  // 3.0.27-beta.86
+    bool levelMarks = true;  // 3.0.27-beta.86
 };
 
 State& state() {
@@ -146,70 +144,31 @@ int ownOverweight() {
     return t.on(36) ? 2 : t.on(35) ? 1 : 0;
 }
 
-// UI window 0 when it is the Basic Info window of this build
-uint32_t basicInfo() {
-    const uint32_t window = read32(kBasicInfo);
-    return window && read32(window) == kBasicInfoClass ? window : 0;
-}
-
-// Its shown flag held: 0 while the block shows (each frame - the game shows it again on a new map), 1 back
+// The game's own windows out of sight while the block shows, each frame: the game shows Basic Info again on a new map
 void holdGameWindow(State& s, bool hide) {
-    const uint32_t window = basicInfo();
-    if (!window) {
-        if (hide && !s.oldTold) {
-            s.oldTold = true;
-            LOG_INFO("character: the game's Basic Info window is not where this build has it - it stays as it is");
-        }
-        return;
+    const uint32_t window = kBasicInfo.now();
+    if (!window && hide && !s.oldTold) {
+        s.oldTold = true;
+        LOG_INFO("character: the game's Basic Info window is not where this build has it - it stays as it is");
     }
-    const uint32_t shown = read32(window + kShown);
-    if (hide && shown != 0 && write32(window + kShown, 0)) {
-        if (!s.hidOld) LOG_INFO("character: the game's Basic Info window hidden for the block (its shown flag 0)");
-        s.hidOld = true;
-    } else if (!hide && s.hidOld && shown == 0) {
-        write32(window + kShown, 1);
-        s.hidOld = false;
-        LOG_INFO("character: the game's Basic Info window back");
-    }
-}
-
-uint32_t levelWindow(int i) {  // 3.0.27-beta.86: 0 - no new level, or not this build's window
-    const uint32_t window = read32(kLevelWindow[i].at);
-    return window && read32(window) == kLevelWindow[i].cls &&
-                   read32(kLevelWindow[i].cls + kSendMsgSlot) == kLevelWindow[i].sendMsg
-               ? window
-               : 0;
+    s.game.hold(window, hide, "character: the game's Basic Info window");
 }
 
 void holdLevelWindows(State& s, bool hide) {
-    for (int i = 0; i < 2; ++i) {
-        const uint32_t window = levelWindow(i);
-        if (!window) {
-            s.hidLevel[i] = false;
-        } else if (hide && read32(window + kShown) != 0 && write32(window + kShown, 0)) {
-            if (!s.hidLevel[i])
-                LOG_INFO("character: the game's «UP» button (%s) hidden for the block's own", i ? "job" : "base");
-            s.hidLevel[i] = true;
-        } else if (!hide && s.hidLevel[i]) {
-            write32(window + kShown, 1);
-            s.hidLevel[i] = false;
-        }
-    }
+    for (int i = 0; i < 2; ++i) s.gameLevels[i].hold(kLevelWindow[i].now(), hide, kLevelWindowIs[i]);
 }
 
-bool pressLevel(int i) {
-    const uint32_t window = levelWindow(i);
-    if (window)
-        reinterpret_cast<SendMsgFn>(uintptr_t(kLevelWindow[i].sendMsg))(window, 0, kButtonMsg, kLevelButton, 0, 0);
+bool pressLevel(int i) {  // 3.0.27-beta.86; false: no new level, or not this build's window
+    const uint32_t window = kLevelWindow[i].now();
+    gamewnd::press(window, kLevelButton);
     return window != 0;
 }
 
-// One of the Basic Info window's buttons, as its own: its SendMsg (message 6) with the button's command
+// One of the Basic Info window's buttons, as its own
 bool press(int command) {
-    const uint32_t window = basicInfo();
-    if (!window || read32(read32(window) + kSendMsgSlot) != kSendMsg) return false;
-    reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kButtonMsg, command, 0, 0);
-    return true;
+    const uint32_t window = kBasicInfo.now();
+    gamewnd::press(window, command);
+    return window != 0;
 }
 
 void readState(State& s) {
@@ -1015,8 +974,8 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     d.zeny = st.zeny;
     d.statusPoints = st.statusPoints;
     d.skillPoints = st.skillPoints;  // 3.0.11-beta.141
-    d.newBase = levelMarks && levelWindow(0) != 0;
-    d.newJob = levelMarks && levelWindow(1) != 0;
+    d.newBase = levelMarks && kLevelWindow[0].now() != 0;
+    d.newJob = levelMarks && kLevelWindow[1].now() != 0;
     d.portrait = s.portrait.width > 0 ? &s.portrait : nullptr;
     const ULONGLONG now = GetTickCount64();
     // 3.0.11-beta.141: the experience in the game's numbers, gained as it plays (another character: counted anew), its
@@ -1234,11 +1193,17 @@ void beforeGameDraw() {
 
 bool pressGame(int command) { return press(command); }
 
+int gameBottom() {
+    const uint32_t window = kBasicInfo.now();
+    const gamewnd::Rect r = gamewnd::rectOf(window);
+    return window && read32(window + gamewnd::kShown) && r.h > 0 ? r.y + r.h : 0;
+}
+
 bool gameOpen(int command) {
-    const uint32_t at = command == 0x81   ? kWindowMgr + 0x94
-                        : command == 0x82 ? kWindowMgr + 0x118
-                        : command == 0x7F ? kWindowMgr + 0x98
-                        : command == 0x85 ? kWindowMgr + 0x11C
+    const uint32_t at = command == 0x81   ? gamewnd::kManager + 0x94
+                        : command == 0x82 ? gamewnd::kManager + 0x118
+                        : command == 0x7F ? gamewnd::kManager + 0x98
+                        : command == 0x85 ? gamewnd::kManager + 0x11C
                                           : 0;
     return at && inGameWorld() && read32(at) != 0;
 }

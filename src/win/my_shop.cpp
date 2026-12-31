@@ -127,7 +127,7 @@ void closeShop(State& s) {
     const uint32_t window = kShop.now();
     if (!window) return;
     if (s.told++ < 30) LOG_INFO("my shop: «Закрити лавку» - the window's 0x87 (the game closes the shop)");
-    gamewnd::press(window, ms::kCloseButton);
+    gamewnd::press(window, gamewnd::kClose);
 }
 
 // What the markup shows of it

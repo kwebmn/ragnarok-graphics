@@ -15,7 +15,7 @@ constexpr uint32_t kFind = 0x4D1CB0, kMake = 0x4D42D0, kDelete = 0x4D1E60, kSetF
 constexpr uint32_t kFocused = kManager + 0x6C;  // the field the keys go to
 constexpr uint32_t kPush = 0x4DB310, kMessage = 0x504FB0;  // a word to the chat; msgstringtable's line
 constexpr int kChatLine = 1, kChatShown = 3;
-constexpr int32_t kOff = -4000;                 // an x off any screen
+constexpr int32_t kOff = -4000, kBack = 40;     // an x off any screen; where one never seen by us is put
 
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = char(__attribute__((thiscall)) *)(uint32_t manager, int id);
@@ -27,10 +27,37 @@ using MessageFn = const char*(__cdecl*)(int line);
 
 }  // namespace
 
+bool Known::is(uint32_t window) const {
+    return window && read32(window) == cls && (!send || read32(cls + kSendMsg) == send) &&
+           (!drop || read32(cls + kDrop) == drop);
+}
+
 uint32_t Known::now() const {
     const uint32_t w = read32(at);
-    if (!w || read32(w) != cls) return 0;
-    return (!send || read32(cls + kSendMsg) == send) && (!drop || read32(cls + kDrop) == drop) ? w : 0;
+    return is(w) ? w : 0;
+}
+
+std::vector<uint32_t> Listed::all() const {
+    std::vector<uint32_t> out;
+    each([&](uint32_t w) {
+        if (Known{0, cls, send}.is(w)) out.push_back(w);
+        return false;
+    });
+    return out;
+}
+
+uint32_t Listed::now() const {
+    uint32_t first = 0;
+    each([&](uint32_t w) {
+        if (Known{0, cls, send}.is(w)) first = w;
+        return first != 0;
+    });
+    return first;
+}
+
+bool chatHasKeys() {
+    const uint32_t field = focused(), chat = field ? kChat.now() : 0;
+    return chat && (field == read32(chat + kChatLineAt) || field == read32(chat + kChatNameAt));
 }
 
 bool Known::take(uint32_t drag, int x, int y) const {
@@ -102,21 +129,19 @@ uint32_t Behind::hold(bool ours) {
     return window;
 }
 
-void Away::hold(uint32_t window, bool ours, const char* what) {
-    if (!window) {
-        away_ = false;
-        return;
-    }
+bool Away::hold(uint32_t window, bool ours, const char* what) {
+    if (!window) return away_ = false;
     const int32_t x = int32_t(read32(window + kRect));
     if (ours && x != kOff) {
         x_ = x;
         write32(window + kRect, uint32_t(kOff));
         if (!away_ && what) LOG_INFO("%s off the screen for ours (its fields keep the keys)", what);
         away_ = true;
-    } else if (!ours && away_) {
-        write32(window + kRect, uint32_t(x_));
+    } else if (!ours && (away_ || x == kOff)) {
+        write32(window + kRect, uint32_t(away_ ? x_ : kBack));
         away_ = false;
     }
+    return away_;
 }
 
 }  // namespace uagfx::win::gamewnd

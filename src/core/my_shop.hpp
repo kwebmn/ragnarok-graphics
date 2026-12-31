@@ -12,7 +12,6 @@ namespace uagfx::myshop {
 // (UI window 0x2D, FUN_004b0a60) as a card in style A: the shop's sign, a row a thing still for sale (its icon, its
 // name, its price, how many are left), what is left is worth, «Закрити лавку» the window's own close (6 / 0x87: the
 // game mode's 0x5a closes the shop). The parts that need no Windows; the window win/my_shop.
-constexpr int kCloseButton = 0x87;
 struct Row {
     std::string name;  // UTF-8
     int refine = 0, left = 0;

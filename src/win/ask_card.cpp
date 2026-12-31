@@ -65,15 +65,14 @@ constexpr GameAsk kAsks[] = {
     {ac::Kind::Alliance, {gamewnd::kManager + 0x138, 0x697EA8, 0x462A40}, "a guild's alliance", Text::AskAllianceTitle,
      Text::AskAlliance, Text::AskAllianceAny}};
 constexpr uint32_t kAllianceAsker = 0x60, kEdit = 0x60;  // an input's field at the same place
-constexpr int kAllianceWindow = 0x48, kOk = 0x76;
+constexpr int kAllianceWindow = 0x48;
 // 3.0.11-beta.155: the game's «how many» window (UI window 0xF, «UIItemDropCntWnd» - 6 / 0x76 its only button, OK; what
 // it is for + 0x30 - 0 the ground, 6 the bag, 7 the storage, 8 the cart ...) - made once and shown or hidden (the
 // manager's FUN_004d4090(0xF, 1 / 0)); the most from the game mode's drag (its count + 0x33C, as the game fills the
 // field)
 constexpr gamewnd::Known kCount{gamewnd::kManager + 0xA0, 0x69B2B0, 0x4AD2E0};
-constexpr uint32_t kCountFor = 0x30, kShowWindow = 0x4D4090, kDragCount = 0x33C;
-constexpr uint32_t kDragPlace = 0x330;  // 3.0.18-beta.156: the drag's thing's place (FUN_005707d0 0x3C: [0xCC])
-constexpr int kCountWindow = 0xF, kEndDragMsg = 0x13;
+constexpr uint32_t kCountFor = 0x30, kShowWindow = 0x4D4090;
+constexpr int kCountWindow = 0xF;
 using ShowFn = int(__attribute__((thiscall)) *)(uint32_t manager, int id, int show);
 
 // 3.0.24-beta.7: «Скільки штук» of the driver's own (askCount) - no game window behind it
@@ -148,7 +147,7 @@ void hold(State& s, bool on) {
 // +0x330) in the storage or the cart, its weight the item DB's (the reference pack); -1 unknown
 int fitNow(uint32_t mode, uint32_t purpose) {
     if (!mode || purpose != 6) return -1;
-    const uint16_t place = uint16_t(read32(mode + kDragPlace));
+    const uint16_t place = uint16_t(gamemode::dragOf(gamemode::dragAt(mode)).place);
     const itemstate::State& things = itemnet::state();
     const itemstate::Item* thing = things.find(itemstate::Where::Storage, place);
     if (!thing) thing = things.find(itemstate::Where::Cart, place);
@@ -167,7 +166,8 @@ struct Most {
 };
 Most mostOf(uint32_t count) {
     const uint32_t mode = gamemode::now();
-    return mode ? Most{int(read32(mode + kDragCount)), fitNow(mode, read32(count + kCountFor))} : Most{};
+    return mode ? Most{gamemode::dragOf(gamemode::dragAt(mode)).count, fitNow(mode, read32(count + kCountFor))}
+                : Most{};
 }
 
 Text countTitle(uint32_t purpose) {
@@ -192,7 +192,7 @@ Text countTitle(uint32_t purpose) {
 
 // 3.0.11-beta.155: a count given up - the game's drag ended (its mode's 0x13) and its window hidden, as nothing taken
 void cancelCount(State& s) {
-    gamemode::tell(kEndDragMsg);
+    gamemode::endDrag();
     reinterpret_cast<ShowFn>(uintptr_t(kShowWindow))(gamewnd::kManager, kCountWindow, 0);
     if (s.told++ < 30) LOG_INFO("asks: the game's «how many» given up - its drag ended, its window hidden");
 }
@@ -216,7 +216,7 @@ void takeQuick(State& s, int value) {
     if (!window) return;
     setCount(window, std::to_string(value));
     if (s.told++ < 30) LOG_INFO("asks: the game's «how many» - %d chosen, its OK", value);
-    gamewnd::press(window, kOk);
+    gamewnd::press(window, gamewnd::kOk);
 }
 
 // 3.0.27-beta.4 (the owner 15.12: «делай на своих пакетах»): an alliance answered by our own 0x0172 to the asker the
@@ -240,7 +240,7 @@ void press(State& s, ac::Button b) {
         if (refused) return cancelCount(s);
         if (s.typed.text.empty() && s.most > 0) setCount(window, std::to_string(s.most));  // 3.0.15-beta.7
         if (s.told++ < 30) LOG_INFO("asks: the game's «how many» - typed, OK (0x76)");
-        gamewnd::press(window, kOk);
+        gamewnd::press(window, gamewnd::kOk);
         return;
     }
     const GameAsk* const ask = asked();

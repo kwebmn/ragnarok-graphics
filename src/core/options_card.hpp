@@ -12,7 +12,7 @@ namespace uagfx::optionscard {
 // by a step). The parts that need no Windows; the words by GDI (win/options_card).
 constexpr uint32_t kToggleAt[6] = {0x7C, 0x78, 0x80, 0x84, 0x88, 0x8C};  // the window's checkboxes' pointers
 constexpr uint32_t kSliderAt[2] = {0x68, 0x6C};                          // its sliders' (the music's, the sounds')
-constexpr int kCheckMsg = 0x93, kStepMsg = 8, kCloseButton = 0x87, kVolumeMost = 127;
+constexpr int kCheckMsg = 0x93, kStepMsg = 8, kVolumeMost = 127;
 
 struct Values {
     bool on[6] = {false, false, false, false, false, false};  // music, sounds, attack / skill / item snap, opaque

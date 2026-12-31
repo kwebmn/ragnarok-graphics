@@ -1,5 +1,6 @@
 #include "win/card_drag.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/guild_card.hpp"
 
 #include <windowsx.h>
@@ -54,21 +55,23 @@ namespace gc = uagfx::guildcard;
 namespace gs = uagfx::guildskills;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the guild's six windows (their classes' vtables and SendMsgs, in the manager from + 0x170), a window's
-// shown flag; the guild object: its name's, master's and territory's words (a string's pointer and count), its
-// numbers (the level, the members of the most, the average level, the experience and the next, the tax points), its
-// members' list (a node: next +0, the member +8 - the account +0, the character +4, its name's words +0xC / +0x10,
-// job +0x20, title +0x30 / +0x34, level +0x3C, online +0x58)
-constexpr uint32_t kWindowMgr = 0x727ED8, kShown = 0x38, kSendMsgSlot = 0x94;
-constexpr uint32_t kClasses[gc::kWindows] = {0x69A988, 0x69AAC8, 0x69AB64, 0x69ACA4, 0x69AD40, 0x69ADDC};
-constexpr uint32_t kSends[gc::kWindows] = {0x49D980, 0x4A1A50, 0x4A3630, 0x4A5920, 0x4A6AF0, 0x4A7580};
+// uaRO.exe's: the guild's six windows, a tab each; the guild object: its name's, master's and territory's words (a
+// string's pointer and count), its numbers (the level, the members of the most, the average level, the experience and
+// the next, the tax points), its members' list (a node: next +0, the member +8 - the account +0, the character +4, its
+// name's words +0xC / +0x10, job +0x20, title +0x30 / +0x34, level +0x3C, online +0x58)
+constexpr gamewnd::Known tabWindow(int tab, uint32_t cls, uint32_t send) {
+    return {gamewnd::kManager + gc::kFirstAt + 4 * uint32_t(tab), cls, send};
+}
+constexpr gamewnd::Known kTabWindows[gc::kWindows] = {
+    tabWindow(0, 0x69A988, 0x49D980), tabWindow(1, 0x69AAC8, 0x4A1A50), tabWindow(2, 0x69AB64, 0x4A3630),
+    tabWindow(3, 0x69ACA4, 0x4A5920), tabWindow(4, 0x69AD40, 0x4A6AF0), tabWindow(5, 0x69ADDC, 0x4A7580)};
+constexpr const char* kGuildWindow = "guild: the game's guild window";
 constexpr uint32_t kName = 0x74B654, kMaster = 0x74B664, kTerritory = 0x74B6A8, kLevel = 0x74B690;
 constexpr uint32_t kMost = 0x74B69C, kAverage = 0x74B6A0, kExp = 0x74B6B4, kNextExp = 0x74B6B8, kTax = 0x74B6C0;
 constexpr uint32_t kMembers = 0x74B70C, kMember = 8;
 constexpr uint32_t kRights = 0x74B6D0;  // 3.0.11-beta.210: the tabs' rights (FUN_0049c4d0 checks them)
 // 3.0.19-beta.1: the guild's id and its emblem's (the packet 0x01B6's +2 and +0x2A, kept by FUN_00590c60)
 constexpr uint32_t kGuildId = 0x74B6D4, kEmblemId = 0x74B6D8;
-constexpr int kButtonMsg = 6;
 constexpr size_t kMostMembers = 100;
 // 3.0.11-beta.220: the game mode's SendMsg (FUN_005707d0, its vtable + 0x14) - 0x4A raises a skill (the packet 0x0112,
 // the server's guild_skillup for the guild's 10000 on)
@@ -77,10 +80,10 @@ constexpr int kRaiseMsg = 0x4A;
 // std::list at the session + 0x2E4 (FUN_00642940; its count + 0x2E8), a node's record at +8 (an 8-int record: the id
 // +4, its kind +8, level +0xC, SP +0x10, «can rise» +0x14, range +0x18, its name +0x1C); the points left 0x771FA8 (the
 // 0x0162 handler's); its window's «use» = the game mode's 0x7E (the record, the level - FUN_004a5920's 0x3A), a drag
-// onto the hotbar 0x51 (id, name, level) let go by 0x12 at the cursor (as «Навички»); the player's own account
+// onto the hotbar 0x51 (id, name, level; as «Навички»); the player's own account
 constexpr uint32_t kSession = 0x771148, kGuildSkills = kSession + 0x2E4, kGuildPoints = 0x771FA8;
 constexpr uint32_t kOwnAccount = 0x771F7C;
-constexpr int kUseMsg = 0x7E, kDragMsg = 0x51, kDropMsg = 0x12;
+constexpr int kUseMsg = 0x7E, kDragMsg = 0x51;
 // 3.0.18-beta.141: the game's friend request by a name (FUN_004cec50: the name's 24 bytes - the packet 0x0202)
 constexpr uint32_t kAddFriend = 0x4CEC50;
 using AddFriendFn = void(__attribute__((stdcall)) *)(const char* name24);
@@ -105,7 +108,7 @@ struct State {
     WindowShadow shadow;
     bool on = false, shown = false;
     bool barDrag = false;  // 3.0.23-beta.15: the members' bar held
-    uint32_t hidden = 0;
+    gamewnd::Hidden game;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -155,13 +158,11 @@ State& state() {
 
 // The guild's tab open now (its window), 0 none; `tab` its number
 uint32_t gameGuild(int* tab = nullptr) {
-    for (int i = 0; i < gc::kWindows; ++i) {
-        const uint32_t w = read32(kWindowMgr + gc::kFirstAt + 4 * uint32_t(i));
-        if (w && read32(w) == kClasses[i] && read32(read32(w) + kSendMsgSlot) == kSends[i]) {
+    for (int i = 0; i < gc::kWindows; ++i)
+        if (const uint32_t w = kTabWindows[i].now()) {
             if (tab) *tab = i;
             return w;
         }
-    }
     return 0;
 }
 
@@ -171,23 +172,9 @@ void switchTab(State& s, int tab) {
     const uint32_t window = gameGuild(&now);
     if (!window || tab == now || !gc::allowed(tab, read32(kRights))) return;
     if (s.told++ < 30) LOG_INFO("guild: the game's tab %d", tab);
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)))(window, 0, gc::kTabMsg, tab, 0, 0);
+    gamewnd::tell(window, gc::kTabMsg, tab);
     s.show.typing = false;
     s.key.clear();
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("guild: the game's guild window hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
 }
 
 std::string text(const State& s, uint32_t ptr, uint32_t len) {
@@ -583,16 +570,13 @@ void useSkill(State& s, int id, const char* by) {
                  sent ? "as the game's own window (0x7E)" : "not sent (not in the game's list)");
 }
 
-// A skill dragged out and let go: the game's drag of it begun (0x51) and let go where the game's cursor is (0x12)
+// A skill dragged out and let go
 const char* dropSkill(State& s, int id) {
     const gs::Row* r = rowOf(s, id);
     const GuildSkill* k = skillOf(s, id);
     if (!r || !r->usable || !k || !k->name) return "not dropped (not one to use)";
-    int cx = 0, cy = 0;
-    if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!gamemode::tell(kDragMsg, id, int(k->name), k->level)) return "not dropped (the game mode not found)";
-    gamemode::tell(kDropMsg, cx, cy, 0);
-    return "let go through the game's own drop";
+    return gamemode::dropAtCursor(kDragMsg, id, int(k->name), k->level) ? "let go through the game's own drop"
+                                                                        : "not dropped (no world, or no cursor)";
 }
 
 // 3.0.11-beta.271: the notice edited on the card - saved through the game mode's message 0x83 (the guild, the subject,
@@ -674,8 +658,7 @@ void closeIt(State& s) {
     const uint32_t window = gameGuild();
     if (!window) return;
     if (s.told++ < 30) LOG_INFO("guild: closed (the open tab's 0x87)");
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)))(window, 0, kButtonMsg,
-                                                                                   gc::kCloseButton, 0, 0);
+    gamewnd::press(window, gamewnd::kClose);
     s.key.clear();
 }
 
@@ -901,7 +884,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     // 3.0.11-beta.220: all six tabs the card's; 3.0.27-beta.4: the positions edited on it too - never the game's own
     if (s.noGuild && (!world || !on || read32(kGuildId) || window)) s.noGuild = false;  // 3.0.22-beta.27
     const bool ours = window || s.noGuild;
-    if (world) hold(s, window, on && ours);
+    if (world) s.game.hold(window, on && ours, kGuildWindow);
     if (!on || !ours || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         return;
@@ -1412,25 +1395,20 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
 // its list (+0x38) until the next frame, drawn with the loading screen. The card on: those hidden, the world loaded
 // or not
 void hideDeleted(State& s) {
-    const uint32_t head = read32(kWindowMgr + 0x38);
-    size_t seen = 0;
-    for (uint32_t node = head ? read32(head) : 0; node && node != head && seen < 512; node = read32(node), ++seen) {
-        const uint32_t w = read32(node + 8);
-        if (!w || !read32(w + kShown)) continue;
-        for (int i = 0; i < gc::kWindows; ++i) {
-            if (read32(w) != kClasses[i] || read32(read32(w) + kSendMsgSlot) != kSends[i]) continue;
-            const bool deleted = read32(kWindowMgr + gc::kFirstAt + 4 * uint32_t(i)) != w;  // out of its place
-            if (deleted && write32(w + kShown, 0) && s.deletedTold++ < 5)
+    gamewnd::each([&](uint32_t w) {
+        if (!read32(w + gamewnd::kShown)) return false;
+        for (int i = 0; i < gc::kWindows; ++i)
+            if (kTabWindows[i].is(w) && kTabWindows[i].now() != w && write32(w + gamewnd::kShown, 0) &&
+                s.deletedTold++ < 5)
                 LOG_INFO("guild: the game's guild window %d being deleted (a map's start) hidden", i);
-            break;
-        }
-    }
+        return false;
+    });
 }
 
 void beforeGameDraw() {
     State& s = state();
     if (!s.on) return;  // 3.0.27-beta.2: the world loaded or not
-    hold(s, gameGuild(), true);  // 3.0.27-beta.4: never shown for editing any more
+    s.game.hold(gameGuild(), true, kGuildWindow);  // 3.0.27-beta.4: never shown for editing any more
     hideDeleted(s);
 }
 

@@ -12,7 +12,7 @@ namespace uagfx::partysetup {
 // shared; the things picked up and their sharing: each takes or shared), each choice its own radio button's
 // (message 6 / 0x95 from that button: the game checks the leader), OK and cancel its own buttons. The parts that need
 // no Windows; the words by GDI (win/party_setup).
-constexpr int kChooseMsg = 0x95, kOkButton = 0x76, kCancelButton = 0x77;
+constexpr int kChooseMsg = 0x95;
 struct GameRow {
     uint32_t buttons;  // the window's two radio buttons' pointers (choice 0 at +0, 1 at +4)
     uint32_t value;    // the chosen one (0 or 1)

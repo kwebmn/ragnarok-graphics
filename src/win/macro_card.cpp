@@ -67,7 +67,7 @@ void saveAndClose(State& s, const char* by) {
     if (!window) return;
     if (s.told++ < 15) LOG_INFO("macros: kept (the window's Enter writes them) and closed (its 0x87) by %s", by);
     gamewnd::tell(window, mc::kSaveMsg);
-    gamewnd::press(kMacros.now(), mc::kCloseButton);
+    gamewnd::press(kMacros.now(), gamewnd::kClose);
 }
 
 }  // namespace

@@ -36,7 +36,7 @@ using sw::Part;
 // uaRO.exe's: its window (UI window 0xB) and that one's close button; the game mode's message 0x20 - a stat's point
 // (13 STR .. 18 LUK, 1)
 constexpr gamewnd::Known kStats{gamewnd::kManager + 0x80, 0x698700, 0x4722A0};
-constexpr int kCloseButton = 0x87, kRaiseMsg = 0x20, kFirstStat = 13;
+constexpr int kRaiseMsg = 0x20, kFirstStat = 13;
 constexpr ULONGLONG kReadMs = 200;
 
 constexpr PlacedWindow::Kept kKept{"stats", layout::kStatsState, {0.57f, 0.2f}, uistyle::readingScale};
@@ -215,7 +215,7 @@ struct Stats final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::re
         if (tell()) LOG_INFO("stats: %s +1 by %s %s", sw::kNames[stat], how, sent ? "asked" : "not asked");
     }
 
-    void close() { gamewnd::press(kStats.now(), kCloseButton); }
+    void close() { gamewnd::press(kStats.now(), gamewnd::kClose); }
 
     bool mouse(HWND wnd, UINT m, LPARAM lp, LRESULT& result) {
         float x = 0, y = 0;

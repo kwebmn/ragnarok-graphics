@@ -19,7 +19,7 @@ TEST(pet_card_states_as_the_game_has_them) {
 // Its commands: the window's menu choices 0-3; the accessory off only with one worn
 TEST(pet_card_commands_are_the_windows) {
     using C = petcard::Command;
-    CHECK(petcard::kMenuMsg == 0x27 && petcard::kCloseButton == 0x87);
+    CHECK(petcard::kMenuMsg == 0x27);
     CHECK(petcard::gameChoice(C::Feed) == 0 && petcard::gameChoice(C::Perform) == 1);
     CHECK(petcard::gameChoice(C::Unequip) == 2 && petcard::gameChoice(C::Egg) == 3);
     petcard::Info i;

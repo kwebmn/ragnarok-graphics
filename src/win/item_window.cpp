@@ -43,8 +43,7 @@ using winstack::Win;
 constexpr int kGameWindow = 8;
 // uaRO.exe's: its box of a thing picked up, 180 x 32 at the top's middle (UI window 0x3A), shown by the pickup's packet
 constexpr gamewnd::Known kPickedBox{gamewnd::kManager + 0x16C, 0x698960};
-// ... the world mode's messages: a card to be put into a slot, a drag of the bag's begun, and let go at the cursor
-constexpr int kCard = 0x88, kDrag = 0x11, kLetGo = 0x12;
+constexpr int kCard = 0x88;  // ... the world mode's message: a card to be put into a slot
 constexpr uint64_t kConfirmMs = 3000, kToastMs = 2000;
 constexpr int kMostGains = 40;  // told the log a game
 
@@ -284,9 +283,7 @@ struct State final : ThingsWindow {
                                      [place](int n) { itemnet::drop(place, uint32_t(n)); });
             else itemnet::drop(place, 1);
         } else {  // onto a window of the game's, or a part of ours it knows (win/world_mouse): the hotbar, the gear
-            int x = 0, y = 0;
-            if (!readGameCursor(x, y) || !gamemode::tell(kDrag, it.index, it.count)) did = "left";
-            else gamemode::tell(kLetGo, x, y);
+            if (!gamemode::dropAtCursor(gamemode::kBagDrag, it.index, it.count)) did = "left";
         }
         if (tell()) LOG_INFO("items: #%d x%d dragged - %s", it.id, it.count, did);
     }

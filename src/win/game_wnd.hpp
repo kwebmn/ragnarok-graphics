@@ -1,6 +1,11 @@
 #pragma once
 #include <cstdint>
 #include <string>
+#include <utility>
+#include <vector>
+
+#include "core/window_list.hpp"
+#include "win/game_memory.hpp"
 
 // 3.0.29-beta.51 (the audit 31.12, task 16): the game's own windows - found where its window manager keeps them, told
 // as their own buttons tell them, kept out of sight while ours stand for them. Each of ours had all of it of its own
@@ -8,19 +13,40 @@
 namespace uagfx::win::gamewnd {
 
 constexpr uint32_t kManager = 0x727ED8;          // g_windowMgr
+constexpr uint32_t kWindows = kManager + 0x38;   // the list of them all (core/window_list)
 constexpr uint32_t kRect = 0x14, kShown = 0x38;  // a window's x, y, width and height; its shown flag
 constexpr int kButton = 6;                       // what its button tells it, the button's id after it
+constexpr int kOk = 0x76, kCancel = 0x77;        // ... of most: OK, a typed line's Enter too; the refusal
+constexpr int kClose = 0x87;                     // ... its cross
 
 // A window by where the manager keeps it, its class's table and that one's SendMsg and drop (0: any)
 struct Known {
     uint32_t at = 0, cls = 0, send = 0, drop = 0;
-    uint32_t now() const;  // 0: none, or another build's
+    bool is(uint32_t window) const;  // of that class, of this build
+    uint32_t now() const;            // 0: none, or another build's
     // The game's drag let go over it, at its x, y: its own drop does with it what it does; false: not there
     bool take(uint32_t drag, int x = 0, int y = 0) const;
 };
 
-// The chat's (its line's field at +0x68, the whisper's name at +0x6C)
-constexpr Known kChat{kManager + 0x84, 0x697D78, 0x45EF90};
+// One the manager keeps no place of: looked for in its list
+struct Listed {
+    uint32_t cls = 0, send = 0;
+    std::vector<uint32_t> all() const;  // the last opened last
+    uint32_t now() const;               // the first of them, 0: none
+};
+
+// Every window of the game's in turn, the last opened last: f(window) - true: enough
+template <class F>
+void each(F&& f) {
+    windowlist::each(kWindows, [](uint32_t at) { return read32(at); }, std::forward<F>(f));
+}
+
+// Those with a line to send: the chat's, a room's, each whisper's - and where each keeps its line's field; the chat's
+// other field, the whisper's name
+constexpr Known kChat{kManager + 0x84, 0x697D78, 0x45EF90}, kRoom{kManager + 0x104, 0x697E10, 0x460DD0};
+constexpr Listed kWhispers{0x699BC8, 0x4869E0};
+constexpr uint32_t kChatLineAt = 0x68, kChatNameAt = 0x6C, kRoomLineAt = 0x94, kWhisperLineAt = 0x84;
+bool chatHasKeys();  // one of the chat's two
 
 // A message to it by its own SendMsg, `sender` the control it comes from; what it answers, 0 without a window
 int tell(uint32_t window, int msg, int a = 0, int b = 0, int c = 0, uint32_t sender = 0);
@@ -69,10 +95,12 @@ private:
     Hidden hidden_;
 };
 
-// Kept off the screen instead: its fields go on with the game's keys (a hidden window's do not)
+// Kept off the screen instead: its fields go on with the game's keys (a hidden window's do not). One the game opened
+// off the screen by itself - it remembers where ours left the last - comes back to where it can be seen
 class Away {
 public:
-    void hold(uint32_t window, bool ours, const char* what);
+    bool hold(uint32_t window, bool ours, const char* what);  // it is away now
+    int x() const { return x_; }                              // where it stood
 
 private:
     bool away_ = false;

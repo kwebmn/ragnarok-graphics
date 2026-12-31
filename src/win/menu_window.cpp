@@ -19,7 +19,7 @@
 #include "win/char_select.hpp"
 #include "win/death_recap_watch.hpp"
 #include "win/game_camera.hpp"
-#include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -37,25 +37,24 @@ namespace {
 
 namespace mw = uagfx::menuwin;
 
-// uaRO.exe's: the windows' manager's three - the menu (UI window 0x30), the death (0x13) and the death with a Token
-// of Siegfried (0x88): where each is kept, its class's vtable and its SendMsg (message 6: a button pressed, its id)
+// uaRO.exe's three - the death (UI window 0x13), the death with a Token of Siegfried (0x88) and the menu (0x30), looked
+// at in this order: the menu cannot be opened while dead
 struct GameWindow {
     mw::Kind kind;
-    uint32_t at, cls, send;
+    gamewnd::Known known;
 };
-constexpr uint32_t kWindowMgr = 0x727ED8;
-constexpr GameWindow kWindows[] = {{mw::Kind::Alive, kWindowMgr + 0xD8, 0x699248, 0x47D550},
-                                   {mw::Kind::Dead, kWindowMgr + 0xDC, 0x6992E0, 0x47D9F0},
-                                   {mw::Kind::DeadToken, kWindowMgr + 0x218, 0x69A8E8, 0x49B990}};
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94;
-constexpr int kButtonMsg = 6;
+constexpr GameWindow kWindows[] = {{mw::Kind::Dead, {gamewnd::kManager + 0xDC, 0x6992E0, 0x47D9F0}},
+                                   {mw::Kind::DeadToken, {gamewnd::kManager + 0x218, 0x69A8E8, 0x49B990}},
+                                   {mw::Kind::Alive, {gamewnd::kManager + 0xD8, 0x699248, 0x47D550}}};
+constexpr const char* kGameWindow = "menu: the game's window";
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    bool on = false, shown = false, hid = false, padNow = false;
+    gamewnd::Hidden game;
+    bool on = false, shown = false, padNow = false;
     bool recapOn = true;  // 3.0.11-beta.277: [interface] death_recap
     std::string recapTitle;
     std::vector<std::string> recap;
@@ -80,33 +79,14 @@ State& state() {
     return s;
 }
 
-// The game's menu or death window made now (the death's first: the menu cannot be opened while dead), its kind
+// The game's menu or death window made now, its kind
 uint32_t gameWindow(mw::Kind& kind) {
-    for (const GameWindow& g : {kWindows[1], kWindows[2], kWindows[0]}) {
-        const uint32_t w = read32(g.at);
-        if (w && read32(w) == g.cls && read32(read32(w) + kSendMsgSlot) == g.send) {
+    for (const GameWindow& g : kWindows)
+        if (const uint32_t w = g.known.now()) {
             kind = g.kind;
             return w;
         }
-    }
     return 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.hid = false;
-        return;
-    }
-    if (on) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && !s.hid) {
-            LOG_INFO("menu: the game's window hidden for the new menu (its shown flag 0)");
-            s.hid = true;
-        }
-    } else if (s.hid) {
-        write32(window + kShown, 1);
-        s.hid = false;
-        LOG_INFO("menu: the game's window back");
-    }
 }
 
 mw::Texts texts(bool pad) {
@@ -201,9 +181,8 @@ void press(State& s, int row) {
     if (mw::ours(a)) asked() = a;
     // 3.0.18-beta.226: «Змінити акаунт» - the character select the game opens left by its «Назад» (the login)
     if (a == mw::Action::Account || a == mw::Action::CharSelect) charselectwin::toLogin(a == mw::Action::Account);
-    const uint32_t send = read32(read32(window) + kSendMsgSlot);
     if (s.told++ < 30) LOG_INFO("menu: «%s» pressed - the game's button 0x%X", nameOf(a), unsigned(id));
-    reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, 0, kButtonMsg, id, 0, 0);
+    gamewnd::press(window, id);
     s.key.clear();
 }
 
@@ -227,7 +206,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const bool world = inGameWorld();
     mw::Kind kind = mw::Kind::Alive;
     const uint32_t window = world ? gameWindow(kind) : 0;
-    if (world) hold(s, window, on);
+    if (world) s.game.hold(window, on, kGameWindow);
     if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         s.window = 0;
@@ -403,7 +382,7 @@ void beforeGameDraw() {
     State& s = state();
     if (!s.on || !inGameWorld()) return;
     mw::Kind kind = mw::Kind::Alive;
-    if (const uint32_t window = gameWindow(kind)) hold(s, window, true);
+    if (const uint32_t window = gameWindow(kind)) s.game.hold(window, true, kGameWindow);
 }
 
 void padCommand(PadCommand c) {

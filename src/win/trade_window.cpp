@@ -46,11 +46,9 @@ constexpr gamewnd::Known kTrade{gamewnd::kManager + 0x10C, 0x699A98, 0x4840C0, 0
 constexpr uint32_t kZenyEdit = 0x6C, kMineLocked = 0x70, kTheirsLocked = 0x74, kOkPressed = 0x78, kTraded = 0x7C;
 constexpr uint32_t kNameAt = 0xA0, kNameLength = 0xA4;
 // The session's trade: your ten ITEM_INFOs (a slot empty with its count 0) and the partner's, the zeny offered by each;
-// your zeny. The game mode's message 0x11 - a bag thing's drag begun, as «Речі»'s press - and its drag (the kind first)
+// your zeny
 constexpr uint32_t kSession = 0x771148, kMine = kSession + 0x1290, kTheirs = kSession + 0x1560;
 constexpr uint32_t kMineZeny = kSession + 0x1830, kTheirZeny = kSession + 0x1834, kZenyNow = 0x772038;
-constexpr int kBagDragMsg = 0x11, kBagDrag = 1;
-constexpr uint32_t kDragInfo = 0x32C;
 // How many of what it offered last (the mode's message 0x38: a thing's, the zeny's) - at the server's 0x00ea with the
 // place 0 the game adds it to your zeny offered and takes it from your zeny shown (uaRO.exe 0x586CF6)
 constexpr uint32_t kOfferedLast = 0x10C;
@@ -266,9 +264,10 @@ struct Window final : PlacedPart<tl::Model, tw::Layout, tl::rml, tl::bind, tl::r
     bool put(int index, int count) {
         const uint32_t mode = gamemode::now();
         if (!shown || !mode || me.ready || !kTrade.now()) return false;
-        gamemode::send(mode, kBagDragMsg, index, count);
+        gamemode::send(mode, gamemode::kBagDrag, index, count);
         readAt = 0;
-        return read32(mode + kDragInfo) == kBagDrag && kTrade.take(mode + kDragInfo);
+        const uint32_t drag = gamemode::dragAt(mode);
+        return gamemode::dragOf(drag).kind == gamemode::kBagThing && kTrade.take(drag);
     }
 
     bool drop(int gameX, int gameY, uint32_t drag) {

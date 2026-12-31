@@ -19,6 +19,7 @@
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/talk_rows.hpp"
@@ -38,23 +39,17 @@ namespace {
 namespace rc = uagfx::roomcard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the room window (where the manager keeps it, its class's vtable, its SendMsg; its place, title, open
-// flag, count, places, edit, list boxes - their words' and colours' firsts and pasts); an edit's words, the manager's
-// keys and SetFocus; the game mode (its messages: 0x34 kick, 0x33 the owner; its room's settings at + 0x394);
-// MakeWindow; the manager's «add a friend»
-constexpr uint32_t kWindowMgr = 0x727ED8, kRoomAt = kWindowMgr + 0x104, kRoomClass = 0x697E10, kRoomSend = 0x460DD0;
-constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kWidth = 0x1C, kTitle = 0x64, kOpen = 0x80, kCount = 0x84;
-constexpr uint32_t kLimit = 0x88;
-constexpr uint32_t kEdit = 0x94, kLinesBox = 0x98, kMembersBox = 0x9C, kWords = 0x58, kColours = 0x94;
-constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr uint32_t kRoomSetup = 0x394;
-constexpr uint32_t kMakeWindow = 0x4D42D0, kAddFriend = 0x4CEC50;
-constexpr int kButtonMsg = 6, kLeave = 0x87, kKick = 0x34, kGiveOwner = 0x33, kSetupWindow = 0x1E, kSetupMsg = 0x22;
+// uaRO.exe's: the room window's width, title, open flag, count, places, list boxes - their words' and colours' firsts
+// and pasts; the game mode's messages (0x34 kick, 0x33 the owner; its room's settings at + 0x394); the settings' window
+// and what it is told; the manager's «add a friend»
+constexpr const char* kRoomWindow = "chat rooms: the game's room window";
+constexpr uint32_t kWidth = 0x1C, kTitle = 0x64, kOpen = 0x80, kCount = 0x84, kLimit = 0x88;
+constexpr uint32_t kLinesBox = 0x98, kMembersBox = 0x9C, kWords = 0x58, kColours = 0x94;
+constexpr uint32_t kRoomSetup = 0x394, kAddFriend = 0x4CEC50;
+constexpr int kKick = 0x34, kGiveOwner = 0x33, kSetupWindow = 0x1E, kSetupMsg = 0x22;
 constexpr uint32_t kOwnerColour = 0x808000;
 constexpr uint32_t kCard = 0x10141C, kText = 0xEEF2F8;
-constexpr int kAway = -4000, kMostMembers = 32;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
-using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
+constexpr int kMostMembers = 32;
 using FriendFn = void(__attribute__((thiscall)) *)(uint32_t manager, const char* name);
 
 // 3.0.18-beta.87 (live windows, group 2): the chat room a live window - its lines and members in flex columns,
@@ -102,10 +97,11 @@ struct State {
     gamefield::Caret caret;
     int chosen = -1;
     WindowShadow shadow;
-    bool on = false, shown = false, moved = false;
+    gamewnd::Away game;
+    bool on = false, shown = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0, oldX = 0;
+    int targetW = 0, targetH = 0;
     uint32_t window = 0;
     std::vector<uint32_t> names;  // the members' words in the game's memory (its own strings), as the card lists them
     rc::Card card;
@@ -117,36 +113,11 @@ State& state() {
     return s;
 }
 
-uint32_t gameRoom() {
-    const uint32_t w = read32(kRoomAt);
-    return w && read32(w) == kRoomClass && read32(kRoomClass + kSendMsgSlot) == kRoomSend ? w : 0;
-}
-
 std::string text(const State& s, uint32_t at) {
     char buf[128] = {};
     if (!at || !readGame(at, buf, sizeof buf - 1)) return "";
     buf[sizeof buf - 1] = 0;
     return utf8Of(widened(buf, s.codePage));
-}
-
-// The game's window out of sight while the card shows (its place kept; one opened at the place this left - the game
-// keeps its rooms' place - put back where it can be seen)
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved) LOG_INFO("chat rooms: the game's room window off the screen for the new card (its line keeps the "
-                               "keys)");
-        s.moved = true;
-    } else if (!on && (s.moved || x == kAway)) {
-        write32(window + kRect, uint32_t(s.moved && s.oldX != kAway ? s.oldX : 40));
-        s.moved = false;
-    }
 }
 
 // The members' list box: its words (and colours) - the game's strings' addresses kept for the members' actions
@@ -184,10 +155,10 @@ void readCard(State& s, uint32_t window) {
         if (owner && !me.empty() && c.members.back().name == me) c.mine = true;
     }
     if (c.chosen >= int(c.members.size())) c.chosen = -1;
-    const uint32_t edit = read32(window + kEdit);
+    const uint32_t edit = read32(window + gamewnd::kRoomLineAt);
     s.typed = gameedit::read(edit, s.codePage);
     c.input = s.typed.text;
-    c.focus = edit && read32(kFocus) == edit;
+    c.focus = edit && gamewnd::focused() == edit;
 }
 
 rc::Texts texts() {
@@ -219,31 +190,26 @@ void hide(State& s) {
 std::string readOwnNameUtf8(const State& s) { return utf8Of(widened(readOwnName(), s.codePage)); }  // .147
 
 void act(State& s, const rc::Hit& h) {
-    const uint32_t w = gameRoom();
+    const uint32_t w = gamewnd::kRoom.now();
     if (!w) return;
     rc::Card& c = s.card;
     const int chosen = c.chosen;
     const uint32_t name = chosen >= 0 && chosen < int(s.names.size()) ? s.names[size_t(chosen)] : 0;
     switch (h.part) {
         case rc::Part::Member: c.chosen = h.index == c.chosen ? -1 : h.index; break;
-        case rc::Part::Input: {
-            const uint32_t edit = read32(w + kEdit);
-            if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
-            break;
-        }
+        case rc::Part::Input: gamewnd::focus(read32(w + gamewnd::kRoomLineAt)); break;
         case rc::Part::Leave:
         case rc::Part::Close:
             if (s.told++ < 30) LOG_INFO("chat rooms: left the room (the window's 0x87)");
-            reinterpret_cast<SendMsgFn>(uintptr_t(kRoomSend))(w, 0, kButtonMsg, kLeave, 0, 0);
+            gamewnd::press(w, gamewnd::kClose);
             break;
         case rc::Part::Setup: {
             const uint32_t mode = gamemode::standing();
             if (!mode || !c.mine) break;
-            const uint32_t setup = reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kSetupWindow);
+            const uint32_t setup = gamewnd::make(kSetupWindow);
             if (!setup) break;
             if (s.told++ < 30) LOG_INFO("chat rooms: the room's settings opened (UI window 0x1E)");
-            reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(setup) + kSendMsgSlot)))(
-                setup, 0, kSetupMsg, int(mode + kRoomSetup), 0, 0);
+            gamewnd::tell(setup, kSetupMsg, int(mode + kRoomSetup));
             break;
         }
         case rc::Part::Kick:
@@ -259,7 +225,7 @@ void act(State& s, const rc::Hit& h) {
         case rc::Part::Friend:
             if (!name) break;
             if (s.told++ < 30) LOG_INFO("chat rooms: a member asked to be a friend");
-            reinterpret_cast<FriendFn>(uintptr_t(kAddFriend))(kWindowMgr,
+            reinterpret_cast<FriendFn>(uintptr_t(kAddFriend))(gamewnd::kManager,
                                                               reinterpret_cast<const char*>(uintptr_t(name)));
             c.chosen = -1;
             break;
@@ -275,8 +241,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.codePage = codePage;
     s.on = on;
     const bool world = inGameWorld();
-    const uint32_t window = world ? gameRoom() : 0;
-    if (world) hold(s, window, on);
+    const uint32_t window = world ? gamewnd::kRoom.now() : 0;
+    if (world) s.game.hold(window, on, kRoomWindow);
     if (window != s.window) {
         s.window = window;
         s.card.chosen = -1;
@@ -414,7 +380,7 @@ bool shown() { return state().shown; }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameRoom(), true);
+    if (s.on && inGameWorld()) s.game.hold(gamewnd::kRoom.now(), true, kRoomWindow);
 }
 
 bool box(int& x, int& y, int& w, int& h) {

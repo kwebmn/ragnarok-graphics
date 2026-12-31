@@ -15,6 +15,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -32,11 +33,10 @@ namespace {
 namespace ps = uagfx::partysetup;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the window (where the manager keeps it, its class's vtable, its SendMsg), a window's shown flag; the
-// session's party (+0xFB0: 0 while one is being made) and the leader's flag (the 0x0101/0x00fb the game keeps)
-constexpr uint32_t kWindowMgr = 0x727ED8, kSetupAt = kWindowMgr + 0x158, kSetupClass = 0x699B30, kSetupSend = 0x485650;
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kParty = 0x771148 + 0xFB0, kLeader = 0x772D34;
-constexpr int kButtonMsg = 6;
+// uaRO.exe's: the window; the session's party (+0xFB0: 0 while one is being made) and the leader's flag (the
+// 0x0101/0x00fb the game keeps)
+constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x158, 0x699B30, 0x485650};
+constexpr uint32_t kParty = 0x771148 + 0xFB0, kLeader = 0x772D34;
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.37: the window drawn by uaUI
@@ -44,8 +44,8 @@ struct State {
     bool sheetShown = false;
     WindowShadow shadow;
     CardDrag drag;  // 3.0.11-beta.270
+    gamewnd::Behind game{kSetup, "party setup: the game's «Config Party»"};
     bool on = false, shown = false;
-    uint32_t hidden = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
     ps::Show show;
@@ -61,25 +61,6 @@ struct State {
 State& state() {
     static State s;
     return s;
-}
-
-uint32_t gameSetup() {
-    const uint32_t w = read32(kSetupAt);
-    return w && read32(w) == kSetupClass && read32(read32(w) + kSendMsgSlot) == kSetupSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("party setup: the game's «Config Party» hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
 }
 
 ps::Texts texts() {
@@ -120,10 +101,10 @@ void hide(State& s) {
 }
 
 void send(State& s, uint32_t sender, int id, const char* what) {
-    const uint32_t window = gameSetup();
+    const uint32_t window = kSetup.now();
     if (!window) return;
     if (s.told++ < 30) LOG_INFO("party setup: %s - the game's 0x%X", what, unsigned(id));
-    reinterpret_cast<SendMsgFn>(uintptr_t(kSetupSend))(window, sender, kButtonMsg, id, 0, 0);
+    gamewnd::tell(window, gamewnd::kButton, id, 0, 0, sender);
     s.key.clear();
 }
 
@@ -136,7 +117,7 @@ uint32_t radio(uint32_t window, int row, int choice) {
 }
 
 void choose(State& s, int row, int choice) {
-    const uint32_t window = gameSetup();
+    const uint32_t window = kSetup.now();
     if (!window || row < 0 || row > 2 || choice < 0 || choice > 1) return;
     if (!ps::changeable(s.show, row)) return;  // 3.0.11-beta.200: the things' as the party was made
     const uint32_t button = radio(window, row, choice);
@@ -162,9 +143,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.key.clear();
         LOG_INFO("party setup: [interface] party_setup = %d", on ? 1 : 0);
     }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameSetup() : 0;
-    if (world) hold(s, window, on);
+    const uint32_t window = s.game.hold(on);
     if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         return;
@@ -309,8 +288,8 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     const ps::Hit h = ps::hitTest(s.layout, lx, ly);
     switch (h.part) {
         case ps::Part::Choice: choose(s, h.row, h.choice); break;
-        case ps::Part::Ok: send(s, 0, ps::kOkButton, "OK"); break;
-        case ps::Part::Cancel: send(s, 0, ps::kCancelButton, "cancel"); break;
+        case ps::Part::Ok: send(s, 0, gamewnd::kOk, "OK"); break;
+        case ps::Part::Cancel: send(s, 0, gamewnd::kCancel, "cancel"); break;
         case ps::Part::None: s.drag.begin(tx, ty); break;  // .270: dragged by its empty part
     }
     return true;
@@ -321,13 +300,13 @@ bool shown() { return state().shown; }
 bool close() {
     State& s = state();
     if (!s.shown) return false;
-    send(s, 0, ps::kCancelButton, "Esc - cancel");
+    send(s, 0, gamewnd::kCancel, "Esc - cancel");
     return true;
 }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameSetup(), true);
+    if (s.on) s.game.hold(true);
 }
 
 void padCommand(PadCommand c) {
@@ -342,8 +321,8 @@ void padCommand(PadCommand c) {
             if (row < 0) row = 0;
             choose(s, row, c == PadCommand::Right ? 1 : 0);
             break;
-        case PadCommand::Ok: send(s, 0, ps::kOkButton, "the controller's OK"); break;
-        case PadCommand::Cancel: send(s, 0, ps::kCancelButton, "the controller's cancel"); break;
+        case PadCommand::Ok: send(s, 0, gamewnd::kOk, "the controller's OK"); break;
+        case PadCommand::Cancel: send(s, 0, gamewnd::kCancel, "the controller's cancel"); break;
     }
     s.key.clear();
 }

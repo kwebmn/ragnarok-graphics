@@ -10,10 +10,6 @@
 
 using namespace uagfx;
 
-TEST(pick_card_buttons_are_the_games) {
-    CHECK(pickcard::kOkButton == 0x76 && pickcard::kCancelButton == 0x77);
-}
-
 // 3.0.11-beta.171 (the login concept: «Выбор сервера: пропускаем»): the server select with one row is chosen and
 // confirmed at once - the game shows it even for one (uaRO HD's sclientinfo has one connection), after the login
 // the char servers' list too; two rows and more wait for the player

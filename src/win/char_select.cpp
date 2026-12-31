@@ -21,6 +21,7 @@
 #include "win/char_diary.hpp"
 #include "win/char_figure.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/login_card.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -40,14 +41,14 @@ namespace {
 namespace cs = uagfx::charselect;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the character select - where the manager keeps it, its class's vtable, its SendMsg; the place chosen,
-// the page, the pages (1, or 3 - its constructor FUN_00458960), the places' controls; the game mode (its SendMsg at its
-// vtable + 0x14: message 8 with a place's number looks for the character on it - CHARACTER_INFO + 0x68 - 0 none,
-// FUN_005a23e0); the account's sex (as the character block reads it)
-constexpr uint32_t kWindowMgr = 0x727ED8, kSelectAt = kWindowMgr + 0x20C, kSelectClass = 0x697BA0;
-constexpr uint32_t kSelectSend = 0x45AE20, kChosen = 0x8F0, kPage = 0x8F4, kPages = 0x8F8, kPlaces = 0x918;
-constexpr uint32_t kRect = 0x14, kSendMsgSlot = 0x94, kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kSex = 0x772DEC;
-constexpr int kButtonMsg = 6, kPlaceClick = 0x8A, kInfoMsg = 8, kAway = -4000;
+// uaRO.exe's: the character select; the place chosen, the page, the pages (1, or 3 - its constructor FUN_00458960), the
+// places' controls; the game mode (its SendMsg at its vtable + 0x14: message 8 with a place's number looks for the
+// character on it - CHARACTER_INFO + 0x68 - 0 none, FUN_005a23e0); the account's sex (as the character block reads it)
+constexpr gamewnd::Known kSelect{gamewnd::kManager + 0x20C, 0x697BA0, 0x45AE20};
+constexpr const char* kSelectWindow = "characters: the game's character select";
+constexpr uint32_t kChosen = 0x8F0, kPage = 0x8F4, kPages = 0x8F8, kPlaces = 0x918;
+constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kSex = 0x772DEC;
+constexpr int kPlaceClick = 0x8A, kInfoMsg = 8;
 using ModeMsgFn = uint32_t(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 struct State {
@@ -57,10 +58,11 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    bool on = false, shown = false, moved = false;
+    gamewnd::Away game;
+    bool on = false, shown = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0, oldX = 0;
+    int targetW = 0, targetH = 0;
     uint32_t window = 0;
     std::vector<cs::Slot> slots;
     cs::Texts words;
@@ -91,28 +93,6 @@ struct State {
 State& state() {
     static State s;
     return s;
-}
-
-uint32_t gameSelect() {
-    const uint32_t w = read32(kSelectAt);
-    return w && read32(w) == kSelectClass && read32(read32(w) + kSendMsgSlot) == kSelectSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved) LOG_INFO("characters: the game's character select off the screen for the new one");
-        s.moved = true;
-    } else if (!on && s.moved) {
-        write32(window + kRect, uint32_t(s.oldX));
-        s.moved = false;
-    }
 }
 
 // The character on a place (of all pages) as the game mode gives it: its record in the server's list
@@ -220,15 +200,15 @@ std::string nameAt(const State& s, int index) {
 }
 
 void send(State& s, uint32_t sender, int id, const char* what) {
-    const uint32_t window = gameSelect();
+    const uint32_t window = kSelect.now();
     if (!window) return;
     if (s.told++ < 40) LOG_INFO("characters: %s - the game's 0x%X", what, unsigned(id));
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)))(window, sender, kButtonMsg, id, 0, 0);
+    gamewnd::tell(window, gamewnd::kButton, id, 0, 0, sender);
     s.key.clear();
 }
 
 void choose(State& s, int place) {
-    const uint32_t window = gameSelect();
+    const uint32_t window = kSelect.now();
     if (!window || place < 0 || place > 2) return;
     const uint32_t control = read32(window + kPlaces + 4 * uint32_t(place));
     if (control) send(s, control, kPlaceClick, "a place chosen");
@@ -357,8 +337,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.key.clear();
         LOG_INFO("characters: [interface] char_select = %d", on ? 1 : 0);
     }
-    const uint32_t window = gameSelect();
-    hold(s, window, on);
+    const uint32_t window = kSelect.now();
+    s.game.hold(window, on, kSelectWindow);
     if (window) s.chosen = chosenOf(s, window);  // 3.0.11-beta.175: the shelf's last character
     if (s.toLoginAt && toLoginFrame(s, window)) {  // 3.0.18-beta.226: «Змінити акаунт» - not shown, left
         hide(s);
@@ -525,11 +505,11 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
 
 bool shown() { return state().shown; }
 
-bool gameUp() { return gameSelect() != 0; }
+bool gameUp() { return kSelect.now() != 0; }
 
 bool makeFirst() {
     State& s = state();
-    if (!gameSelect()) return false;
+    if (!kSelect.now()) return false;
     s.makeWanted = true;
     s.wanted.clear();
     s.wantedAt = GetTickCount64();
@@ -539,7 +519,7 @@ bool makeFirst() {
 
 bool enterByName(const std::string& name) {
     State& s = state();
-    if (!gameSelect() || name.empty()) return false;
+    if (!kSelect.now() || name.empty()) return false;
     s.wanted = name;
     s.wantedAt = GetTickCount64();
     s.stepAt = 0;
@@ -556,7 +536,7 @@ void toLogin(bool on) {  // 3.0.18-beta.226
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on) hold(s, gameSelect(), true);
+    if (s.on) s.game.hold(kSelect.now(), true, kSelectWindow);
 }
 
 void padCommand(PadCommand c) {

@@ -20,7 +20,6 @@
 #include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/collection_watch.hpp"
-#include "win/game_camera.hpp"
 #include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
@@ -50,11 +49,7 @@ using settings::Text;
 
 // uaRO.exe's equipment window (UI window 10)
 constexpr gamewnd::Known kEquip{gamewnd::kManager + 0x94, 0x698668, 0x470F90, 0x46F550};
-constexpr int kCloseButton = 0x87;
-// The game mode's messages: a worn thing's drag begun (where it is worn), a drag let go at the cursor, a drag over;
-// the drag's kind for a thing of the bag, its place after it
-constexpr int kWornDragMsg = 0x16, kLetGoMsg = 0x12, kDragEndMsg = 0x13;
-constexpr uint32_t kBagDrag = 1, kDragPlace = 4;
+constexpr int kWornDragMsg = 0x16;  // the game mode's message: a worn thing's drag begun (where it is worn)
 // 3.0.18-beta.114 (the owner: «нету кнопки для анманта пеко итд»): the game's window's one button (0xB6) - by the
 // character's options the mode's message for the cart, the falcon or the Peco, each its 0x012a to the server. With
 // one's own shop open the game says its line in the chat instead
@@ -239,7 +234,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
 
     // ---- what is done in it ----
 
-    void close() { gamewnd::press(kEquip.now(), kCloseButton); }
+    void close() { gamewnd::press(kEquip.now(), gamewnd::kClose); }
 
     // A thing of the bag put on: into `slot` - its place alone when the thing goes there: told both rings' (or an
     // assassin's two hands) the server chooses by itself -, below 0 where it goes
@@ -374,9 +369,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         if (slot < 0) return;  // a click
         windrag::clear();
         const ew::Worn& w = data.slots[slot];
-        int cx = 0, cy = 0;
-        const bool sent = w.index > 0 && readGameCursor(cx, cy) && gamemode::tell(kWornDragMsg, int(w.location)) &&
-                          gamemode::tell(kLetGoMsg, cx, cy);
+        const bool sent = w.index > 0 && gamemode::dropAtCursor(kWornDragMsg, int(w.location));
         gear::changed();
         if (tell())
             LOG_INFO("equip: #%d dragged and let go - %s", w.id, sent ? "by the game's own drop" : "not dropped");
@@ -387,11 +380,11 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
     bool drop(int gameX, int gameY, uint32_t drag) {
         if (!over(gameX, gameY)) return false;
         gear::changed();
-        if (!drag || read32(drag) != kBagDrag) return kEquip.take(drag);
-        const int index = int(read32(drag + kDragPlace));
+        const gamemode::Drag of = gamemode::dragOf(drag);
+        if (of.kind != gamemode::kBagThing) return kEquip.take(drag);
         const ew::Hit hit = ew::hitTest(layout, float(gameX) * k - float(layout.x), float(gameY) * k - float(layout.y));
-        gamemode::tell(kDragEndMsg);
-        putOn(index, hit.part == Part::Slot ? hit.index : -1, "a drag let go over it");
+        gamemode::endDrag();
+        putOn(of.place, hit.part == Part::Slot ? hit.index : -1, "a drag let go over it");
         return true;
     }
 

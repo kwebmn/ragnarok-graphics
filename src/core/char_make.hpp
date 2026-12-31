@@ -43,7 +43,6 @@ panel::Picture hexPicture(const int stats[6], int side);
 int hairButton(bool after);                            // 0xa0 the style after (1-23, round), 0xa1 before
 constexpr int kColourButton = 0xd5;                    // the colour on (0-8, round)
 int colourPresses(bool after);                         // 1, or 8 for the one before
-constexpr int kMakeButton = 0x76, kCancelButton = 0x77;
 
 struct Texts {
     std::string title, name, nameHint, hair, colour, pairsHint, make, cancel;

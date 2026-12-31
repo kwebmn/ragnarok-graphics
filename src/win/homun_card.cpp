@@ -1,4 +1,5 @@
 #include "win/game_mode.hpp"
+#include "win/game_wnd.hpp"
 #include "win/window_stack.hpp"
 #include "win/card_drag.hpp"
 #include "win/game_memory.hpp"
@@ -39,16 +40,13 @@ namespace {
 namespace hc = uagfx::homuncard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the homunculus window (where the manager keeps it, its class's vtable, its SendMsg), a window's shown
-// flag; the homunculus as the game keeps it (the server's 0x022e): its name (24 bytes), level, the stats (ATK MATK HIT
-// CRIT DEF MDEF FLEE, ints), the attack delay, HP, its most, SP, its most, the experience, its most, fullness,
-// closeness (the level -1 while nothing is known)
-constexpr uint32_t kWindowMgr = 0x727ED8, kHomunAt = kWindowMgr + 0x1E4, kHomunClass = 0x6981A0;
-constexpr uint32_t kHomunSend = 0x467210, kShown = 0x38, kSendMsgSlot = 0x94;
+// uaRO.exe's: the homunculus window; the homunculus as the game keeps it (the server's 0x022e): its name (24 bytes),
+// level, the stats (ATK MATK HIT CRIT DEF MDEF FLEE, ints), the attack delay, HP, its most, SP, its most, the
+// experience, its most, fullness, closeness (the level -1 while nothing is known)
+constexpr gamewnd::Known kHomun{gamewnd::kManager + 0x1E4, 0x6981A0, 0x467210};
 constexpr uint32_t kName = 0x772E38, kStats = 0x772E58, kDelay = 0x772E74, kKnown = 0x772E78, kLevel = 0x772E7C;
 constexpr uint32_t kHp = 0x772E80, kMaxHp = 0x772E84, kSp = 0x772E88, kMaxSp = 0x772E8C, kExp = 0x772E90;
 constexpr uint32_t kMaxExp = 0x772E94, kHunger = 0x772E98, kIntimacy = 0x772EA0;
-constexpr int kButtonMsg = 6;
 // 3.0.11-beta.221: its skills as the game keeps them (the server's 0x0235, FUN_005891e0: a std::list at 0x771438, a
 // node's record at +8 - 1, the id, its kind, level, SP, can rise, range, its name), its skill points (0x022e's at 67);
 // the game mode's SendMsg - 0x4A raises a skill (0x0112), 0x7E uses one (a record, the level: as the game's own skills
@@ -64,8 +62,8 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
+    gamewnd::Behind behind{kHomun, "homun: the game's homunculus window"};
     bool on = false, shown = false;
-    uint32_t hidden = 0;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -91,25 +89,6 @@ struct State {
 State& state() {
     static State s;
     return s;
-}
-
-uint32_t gameHomun() {
-    const uint32_t w = read32(kHomunAt);
-    return w && read32(w) == kHomunClass && read32(read32(w) + kSendMsgSlot) == kHomunSend ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (on && window) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && s.hidden != window) {
-            LOG_INFO("homun: the game's homunculus window hidden for the new card (its shown flag 0)");
-            s.hidden = window;
-        }
-    } else if (window && s.hidden == window) {
-        write32(window + kShown, 1);
-        s.hidden = 0;
-    } else if (!window) {
-        s.hidden = 0;
-    }
 }
 
 hc::Info infoOf(const State& s) {
@@ -234,11 +213,11 @@ void hide(State& s) {
 }
 
 void press(State& s, hc::Button b) {
-    const uint32_t window = gameHomun();
+    const uint32_t window = kHomun.now();
     if (!window) return;
     const char* const names[4] = {"feed", "its skills", "delete (the game asks first)", "close"};
     if (s.told++ < 30) LOG_INFO("homun: %s - the window's 0x%X", names[int(b)], unsigned(hc::gameButton(b)));
-    reinterpret_cast<SendMsgFn>(uintptr_t(kHomunSend))(window, 0, kButtonMsg, hc::gameButton(b), 0, 0);
+    gamewnd::press(window, hc::gameButton(b));
     s.key.clear();
 }
 
@@ -253,9 +232,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         s.key.clear();
         LOG_INFO("homun: [interface] homun = %d", on ? 1 : 0);
     }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameHomun() : 0;
-    if (world) hold(s, window, on);
+    const uint32_t window = s.behind.hold(on);
     if (!on || !window || int32_t(read32(kKnown)) == -1 || !game || k <= 0 || targetWidth <= 0 ||
         targetHeight <= 0) {
         hide(s);
@@ -380,7 +357,7 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) hold(s, gameHomun(), true);
+    if (s.on) s.behind.hold(true);
 }
 
 void padCommand(PadCommand c) {

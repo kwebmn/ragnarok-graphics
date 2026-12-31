@@ -8,16 +8,25 @@
 // read through `read` - 32 bits at an address, 0 where nothing can be read. No Windows here: a test gives its own.
 namespace uagfx::windowlist {
 
-constexpr size_t kMost = 512;  // more than the game ever has: a broken ring's walk ends here
+constexpr size_t kMost = 4096;  // more than the game ever has: a broken ring's walk ends here
 
-// The windows of a class (their first 32 bits its table's address), in the list's order: the last opened last
-template <class Read>
-std::vector<uint32_t> ofClass(uint32_t listAt, uint32_t cls, Read&& read) {
-    std::vector<uint32_t> out;
+// Every window of it in turn, the last opened last: f(window) - true: enough
+template <class Read, class F>
+void each(uint32_t listAt, Read&& read, F&& f) {
     const uint32_t head = read(listAt);
     size_t seen = 0;
     for (uint32_t node = head ? read(head) : 0; node && node != head && seen < kMost; node = read(node), ++seen)
-        if (const uint32_t w = read(node + 8); w && read(w) == cls) out.push_back(w);
+        if (const uint32_t w = read(node + 8); w && f(w)) return;
+}
+
+// The windows of a class (their first 32 bits its table's address), in the list's order
+template <class Read>
+std::vector<uint32_t> ofClass(uint32_t listAt, uint32_t cls, Read&& read) {
+    std::vector<uint32_t> out;
+    each(listAt, read, [&](uint32_t w) {
+        if (read(w) == cls) out.push_back(w);
+        return false;
+    });
     return out;
 }
 

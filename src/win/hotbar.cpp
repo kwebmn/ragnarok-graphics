@@ -71,18 +71,13 @@ namespace hb = uagfx::hotbar;
 // +8 - and a skill's level), the row shown (F12 goes round them, FUN_004d8f10) and the battle mode's flag
 constexpr uint32_t kSession = 0x771148, kSlotNames = kSession + 0x314, kSlotLevels = kSession + 0x4C4;
 constexpr uint32_t kRow = 0x771458, kBattle = 0x772D54;
-// The windows' manager: its bar (UI window 0x24, its class's vtable; FUN_004d42d0 makes it in the list always), the
-// player's own choice for it (+1000, SHORTCUTWNDINFO_SHOW), its windows' list; a window's shown flag and place; the
-// bar's SendMsg FUN_0046e470 (message 0x29: a slot used - its cell, in the battle mode its row)
-constexpr uint32_t kWindowMgr = 0x727ED8, kBar = kWindowMgr + 0x9C, kBarClass = 0x6985D0;
-constexpr uint32_t kBarChoice = kWindowMgr + 1000;
-constexpr uint32_t kWindows = 0x38, kShown = 0x38, kRect = 0x14, kSendMsgSlot = 0x94, kSendMsg = 0x46E470;
+// The game's bar (UI window 0x24, FUN_004d42d0 makes it in the list always; its message 0x29: a slot used - its cell,
+// in the battle mode its row; its drop's x and y the window's own - FUN_0046ebe0 finds a cell by x 4 + 29 a cell, y
+// 0-23 - and the slot the row shown's), the player's own choice for it (the manager's + 1000, SHORTCUTWNDINFO_SHOW)
+constexpr gamewnd::Known kBar{gamewnd::kManager + 0x9C, 0x6985D0, 0x46E470, 0x46DAE0};
+constexpr uint32_t kBarChoice = gamewnd::kManager + 1000;
 constexpr int kUseMsg = 0x29, kSlots = 27;
-// The bar's drop (FUN_0046dae0, its class's slot + 0x2C; its x and y the window's own - FUN_0046ebe0 finds a cell by
-// x 4 + 29 a cell, y 0-23 - and the slot the row shown's)
-constexpr uint32_t kDropSlot = 0x2C, kBarDrop = 0x46DAE0;
 constexpr int kCellX0 = 4, kCellW = 29, kCellY = 12;
-using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 // 3.0.11-beta.147: a cell's card - the bar's right click (FUN_0046e2e0, its class's slot + 0x80: a skill's description
 // window 0x2E told 0x3D, an item's card 0xC told 0x18; its x and y the window's own as the drop's)
 constexpr uint32_t kInfoSlot = 0x80, kBarInfo = 0x46E2E0;
@@ -107,7 +102,6 @@ constexpr ULONGLONG kUnseenUpMs = 250;  // the button up this long with no messa
 constexpr uint32_t kBarIds = 0x64, kBarIsSkill = 0xD0;
 constexpr uint32_t kModeClass = 0x69F388, kWaitState = 0x3C4, kWaitSkill = 0x3C8, kChatTyping = 0x772D58;
 constexpr ULONGLONG kReadMs = 150, kPressMs = 160;
-constexpr size_t kMostNodes = 1024;
 constexpr ULONGLONG kAsideMs = 1500;  // 3.0.11-beta.117: a window over its place this long moves it aside
 // 3.0.11-beta.78 (the owner: «на панели скилов не те скилы появляются, с других аккаунтов, плюс появляются те которых
 // на чаре нету»): the game keeps its bar in the registry by the character's place on the selection screen
@@ -300,16 +294,10 @@ std::string readText(uint32_t object) {  // an MSVC 6 std::string
     return readGame(ptr, out.data(), len) ? out : "";
 }
 
-// The game's bar when it is that window of this build
-uint32_t gameBar() {
-    const uint32_t window = read32(kBar);
-    return window && read32(window) == kBarClass ? window : 0;
-}
-
 // Its shown flag held: 0 while this bar shows (each frame - the game shows it again on a new map and on F12); off -
 // back as the player had it
 void holdGameBar(State& s, bool on) {
-    const uint32_t window = gameBar();
+    const uint32_t window = kBar.now();
     if (!window) {
         if (on && !s.oldTold) {
             s.oldTold = true;
@@ -317,15 +305,15 @@ void holdGameBar(State& s, bool on) {
         }
         return;
     }
-    const uint32_t shown = read32(window + kShown);
+    const uint32_t shown = read32(window + gamewnd::kShown);
     if (on) {
-        if (shown && write32(window + kShown, 0)) {
+        if (shown && write32(window + gamewnd::kShown, 0)) {
             if (!s.hid) LOG_INFO("hotbar: the game's hotkeys bar hidden for the new one (its shown flag 0)");
             s.hid = true;
         }
     } else if (s.hid) {
         const uint32_t want = read32(kBarChoice) ? 1 : 0;
-        if (shown != want) write32(window + kShown, want);
+        if (shown != want) write32(window + gamewnd::kShown, want);
         s.hid = false;
         LOG_INFO("hotbar: the game's hotkeys bar back as the player had it (%s)", want ? "shown" : "closed");
     }
@@ -404,8 +392,7 @@ void putBar(const hb::Bar& bar) {
             reinterpret_cast<SetItemFn>(uintptr_t(kSetItem))(kSession, v.c_str(), j);  // "" - "nothing"
     }
     write8(kRow, row < 3 ? row : 0);
-    if (const uint32_t window = gameBar())
-        reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kRefreshMsg, 0, 0, 0);
+    gamewnd::tell(kBar.now(), kRefreshMsg);
 }
 
 // The character's bar kept: the file read again first (another game window keeps its characters' there too)
@@ -545,7 +532,7 @@ void ownBar(State& s, bool own, unsigned codePage) {
 }
 
 void readSlots(State& s) {
-    const uint32_t bar = gameBar();
+    const uint32_t bar = kBar.now();
     for (int j = 0; j < kSlots; ++j) {
         s.slots[j].what = hb::slotOf(readText(kSlotNames + 16 * uint32_t(j)));
         const int level = int(read32(kSlotLevels + 4 * uint32_t(j)));
@@ -800,8 +787,7 @@ std::vector<hb::Supply> suppliesOf(State& s) {
 // The game's shown windows over the box (the target's pixels), and the new chat (3.0.11-beta.41): the right edge and
 // the top of those; false none (3.0.11-beta.117: `what` - which, for the log)
 bool windowsOver(const State& s, float x0, float y0, float x1, float y1, float& right, float& top, std::string& what) {
-    const uint32_t head = read32(kWindowMgr + kWindows), bar = gameBar();
-    if (!head || s.k <= 0) return false;
+    if (s.k <= 0) return false;
     bool any = false;
     int cx = 0, cy = 0, cw = 0, ch = 0;
     if (chatwin::panelBox(cx, cy, cw, ch) && float(cx) < x1 && float(cx + cw) > x0 && float(cy) < y1 &&
@@ -811,24 +797,23 @@ bool windowsOver(const State& s, float x0, float y0, float x1, float y1, float& 
         any = true;
         what = "the new chat";
     }
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        const uint32_t window = read32(node + 8);
-        int32_t r[4] = {0, 0, 0, 0};
-        if (!window || window == bar || !read32(window + kShown) || !readGame(window + kRect, r, sizeof r)) continue;
-        const float wx0 = float(r[0]) * s.k, wy0 = float(r[1]) * s.k;
-        const float wx1 = float(r[0] + r[2]) * s.k, wy1 = float(r[1] + r[3]) * s.k;
-        if (r[2] <= 0 || r[3] <= 0 || wx0 >= x1 || wx1 <= x0 || wy0 >= y1 || wy1 <= y0) continue;
+    gamewnd::each([&, bar = kBar.now()](uint32_t window) {
+        if (window == bar || !read32(window + gamewnd::kShown)) return false;
+        const gamewnd::Rect r = gamewnd::rectOf(window);
+        const float wx0 = float(r.x) * s.k, wy0 = float(r.y) * s.k;
+        const float wx1 = float(r.x + r.w) * s.k, wy1 = float(r.y + r.h) * s.k;
+        if (r.w <= 0 || r.h <= 0 || wx0 >= x1 || wx1 <= x0 || wy0 >= y1 || wy1 <= y0) return false;
         // a screen's own; 3.0.18-beta.220 (R-BJZH75): the name under the cursor neither
-        if (!hb::asideFor(read32(window), wx1 - wx0, wy1 - wy0, float(s.targetW), float(s.targetH))) continue;
+        if (!hb::asideFor(read32(window), wx1 - wx0, wy1 - wy0, float(s.targetW), float(s.targetH))) return false;
         right = any ? std::max(right, wx1) : wx1;
         top = any ? std::min(top, wy0) : wy0;
         any = true;
         char text[96];
-        std::snprintf(text, sizeof text, "the game's window (its class 0x%X at %d, %d %dx%d)", read32(window), r[0],
-                      r[1], r[2], r[3]);
+        std::snprintf(text, sizeof text, "the game's window (its class 0x%X at %d, %d %dx%d)", read32(window), r.x,
+                      r.y, r.w, r.h);
         what = text;
-    }
+        return false;
+    });
     return any;
 }
 
@@ -1379,13 +1364,13 @@ void hide(State& s) {
 // A game's slot (0-26) used as its key would: the bar's message 0x29 (its cell, its row); the normal mode's row the
 // game takes as shown - 3.0.27-beta.15: the slot's for the call's while (the more bars' rows)
 bool useGame(const State& s, int slot) {
-    const uint32_t window = gameBar();
-    if (slot < 0 || slot >= kSlots || !window || read32(read32(window) + kSendMsgSlot) != kSendMsg) return false;
+    const uint32_t window = kBar.now();
+    if (slot < 0 || slot >= kSlots || !window) return false;
     uint8_t row = 0;
     readGame(kRow, &row, 1);
     const bool battle = s.mode == hb::Mode::Battle, swap = !battle && row != uint8_t(slot / 9);
     if (swap) write8(kRow, uint8_t(slot / 9));
-    reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kUseMsg, slot % 9, battle ? slot / 9 : 0, 0);
+    gamewnd::tell(window, kUseMsg, slot % 9, battle ? slot / 9 : 0);
     if (swap) write8(kRow, row);
     return true;
 }
@@ -1393,7 +1378,7 @@ bool useGame(const State& s, int slot) {
 // 3.0.11-beta.147: a slot's card as the game's own bar shows it on a right click (its row the slot's for the call's
 // while, as the drop's)
 bool cardGame(int slot) {
-    const uint32_t bar = gameBar();
+    const uint32_t bar = kBar.now();
     if (slot < 0 || slot >= kSlots || !bar || read32(read32(bar) + kInfoSlot) != kBarInfo) return false;
     uint8_t row = 0;
     readGame(kRow, &row, 1);
@@ -1405,12 +1390,12 @@ bool cardGame(int slot) {
 }
 
 // A drag let go on a game's slot: given to the game's bar as on its own cell (its row the slot's for the drop's while)
-void dropGame(uint32_t bar, int slot, uint32_t drag) {
+void dropGame(int slot, uint32_t drag) {
     uint8_t row = 0;
     readGame(kRow, &row, 1);
     const uint8_t want = uint8_t(slot / 9);
     if (want != row) write8(kRow, want);
-    reinterpret_cast<DropFn>(uintptr_t(kBarDrop))(bar, kCellX0 + kCellW * (slot % 9) + kCellW / 2, kCellY, drag);
+    kBar.take(drag, kCellX0 + kCellW * (slot % 9) + kCellW / 2, kCellY);
     if (want != row) write8(kRow, row);
 }
 
@@ -2002,15 +1987,14 @@ bool drop(int x, int y, uint32_t drag) {
     if (u.bar < 0 || u.hit.part != hb::Part::Cell) return false;
     const int slot = slotAt(s, u.bar, u.hit.cell);
     const std::string key = keyOf(s, u.hit.cell, u.bar);
-    const uint32_t bar = gameBar();
-    if (slot < 0 || !bar || read32(read32(bar) + kDropSlot) != kBarDrop) {
+    if (slot < 0 || !kBar.now()) {
         LOG_INFO("hotbar: a drop on the cell %s not taken - the game's bar is not where this build has it",
                  key.c_str());
         return false;
     }
     s.readAt = 0;  // its slots read again at once
     if (slot < kSlots) {
-        dropGame(bar, slot, drag);
+        dropGame(slot, drag);
         LOG_INFO("hotbar: a drop on the cell %s (the game's slot %d) given to the game's bar as on its own cell",
                  key.c_str(), slot);
         return true;
@@ -2029,7 +2013,7 @@ bool drop(int x, int y, uint32_t drag) {
         scratch.levels[size_t(j)] = 0;
     }
     putBar(scratch);
-    dropGame(bar, at, drag);
+    dropGame(at, drag);
     const hb::Bar after = barNow();
     putBar(before);
     const std::string& value = after.slots[size_t(at)];
@@ -2090,8 +2074,7 @@ void wheelLevel(State& s, int slot, int step, const std::string& name) {
         write8(kRow, uint8_t(slot / 9));
         reinterpret_cast<SetLevelFn>(uintptr_t(kSetLevel))(kSession, want, slot);
         write8(kRow, row < 3 ? row : 0);
-        if (const uint32_t window = gameBar())
-            reinterpret_cast<SendMsgFn>(uintptr_t(kSendMsg))(window, 0, kRefreshMsg, 0, 0, 0);
+        gamewnd::tell(kBar.now(), kRefreshMsg);
     }
     at.level = want;
     s.key.clear();

@@ -30,6 +30,7 @@
 #include "win/game_edit.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/map_entry_hook.hpp"
@@ -62,24 +63,19 @@ namespace {
 namespace lc = uagfx::logincard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the login window - where the manager keeps it, its class's vtable, its SendMsg (message 6 with a button's
-// id); its two fields (an edit control each: its words FUN_00443300, their count FUN_00443330 - thiscall; the letter it
-// draws in their place + 0x50 - the password's '*'), «Запам'ятати»; the manager's control with the keys (+ 0x6C) and
-// its SetFocus. 3.0.11-beta.170 (R-4TNJP8): the account + 0x60, the password + 0x64 - told by the mask, not assumed
-constexpr uint32_t kWindowMgr = 0x727ED8, kLoginAt = kWindowMgr + 0x88, kLoginClass = 0x697A70, kLoginSend = 0x457280;
-constexpr uint32_t kFirstField = 0x60, kSecondField = 0x64, kMaskAt = 0x50;
-constexpr uint32_t kRemember = 0x68, kRect = 0x14, kSendMsgSlot = 0x94;
-constexpr uint32_t kTextLength = 0x443330, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr int kButtonMsg = 6;
+// uaRO.exe's: the login window; its two fields (an edit control each: its words FUN_00443300, their count FUN_00443330;
+// the letter it draws in their place + 0x50 - the password's '*'), «Запам'ятати». 3.0.11-beta.170 (R-4TNJP8): the
+// account + 0x60, the password + 0x64 - told by the mask, not assumed
+constexpr gamewnd::Known kLogin{gamewnd::kManager + 0x88, 0x697A70, 0x457280};
+constexpr const char* kLoginWindow = "login: the game's login window";
+constexpr uint32_t kFirstField = 0x60, kSecondField = 0x64, kMaskAt = 0x50, kRemember = 0x68, kTextLength = 0x443330;
 // 3.0.11-beta.173: the game's chosen login server (FUN_004F3A10 from sclientinfo's connection): its address and port
 // words
 constexpr uint32_t kServerAddress = 0x6BD370, kServerPort = 0x6BD374;
 constexpr ULONGLONG kRetryForMs = 10 * 60 * 1000;  // a login not answered tried again for 10 minutes at most
-constexpr int kAway = -4000;
 const wchar_t kRegister[] = L"https://uaro.kiev.ua/account/register";
 const wchar_t kForgot[] = L"https://uaro.kiev.ua/account/forgot";  // 3.0.11-beta.172: a refused password's action
 using LengthFn = int(__attribute__((thiscall)) *)(uint32_t edit);
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 
 // 3.0.11-beta.203: the veil while the login enters the game by itself (core/enter_veil)
 struct Veil {
@@ -104,12 +100,12 @@ struct State {
     bool sheetShown = false;
     Veil veil;  // 3.0.11-beta.203
     WindowShadow shadow;
-    bool on = false, shown = false, moved = false;
+    gamewnd::Away game;
+    bool on = false, shown = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     bool winter = false;  // 3.0.25-beta.7: the snow falling over it (setWinter)
     int targetW = 0, targetH = 0;
-    int oldX = 0;
     uint32_t window = 0;
     lc::FieldPlaces places;
     bool toldPlaces = false, toldUnknown = false;
@@ -183,11 +179,6 @@ State& state() {
     return s;
 }
 
-uint32_t gameLogin() {
-    const uint32_t w = read32(kLoginAt);
-    return w && read32(w) == kLoginClass && read32(read32(w) + kSendMsgSlot) == kLoginSend ? w : 0;
-}
-
 // Which field is which: the one the game masks is the password's (none or both masked - not known)
 lc::FieldPlaces placesOf(uint32_t window) {
     const uint32_t first = read32(window + kFirstField), second = read32(window + kSecondField);
@@ -195,31 +186,12 @@ lc::FieldPlaces placesOf(uint32_t window) {
     return lc::fieldPlaces(kFirstField, read32(first + kMaskAt), kSecondField, read32(second + kMaskAt));
 }
 
-// Off the screen while ours shows (its fields keep the keys); back when ours is off
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.moved = false;
-        return;
-    }
-    const int32_t x = int32_t(read32(window + kRect));
-    if (on && x != kAway) {
-        s.oldX = x;
-        write32(window + kRect, uint32_t(kAway));
-        if (!s.moved)
-            LOG_INFO("login: the game's login window off the screen for the new one (its fields keep the keys)");
-        s.moved = true;
-    } else if (!on && s.moved) {
-        write32(window + kRect, uint32_t(s.oldX));
-        s.moved = false;
-    }
-}
-
 lc::Fields fieldsOf(const State& s, uint32_t window) {
     lc::Fields f;
     const uint32_t account = read32(window + s.places.account), password = read32(window + s.places.password);
     f.account = gameedit::read(account, s.codePage).text;
     if (password) f.passwordLength = reinterpret_cast<LengthFn>(uintptr_t(kTextLength))(password);
-    const uint32_t focus = read32(kFocus);
+    const uint32_t focus = gamewnd::focused();
     f.focus = focus && focus == account    ? lc::Focus::Account
               : focus && focus == password ? lc::Focus::Password
                                            : lc::Focus::None;
@@ -336,15 +308,12 @@ void caretOf(State& s) {
 // fields (none focused meanwhile: the focused field's words would come from the keys' buffer) and its Enter
 // The game's login window's fields set (its own SetText: the keys go on as typed), the focus off them
 void putFields(const State& s, uint32_t window, const std::string& account, const std::string& password) {
-    reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, 0);
+    gamewnd::unfocus();
     gameedit::set(read32(window + s.places.account), account);
     gameedit::set(read32(window + s.places.password), password);
 }
 
-void pressEnter(uint32_t window) {
-    reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)))(window, 0, kButtonMsg,
-                                                                                 lc::gameButton(lc::Part::Enter), 0, 0);
-}
+void pressEnter(uint32_t window) { gamewnd::press(window, lc::gameButton(lc::Part::Enter)); }
 
 void sendAgain(State& s, uint32_t window) {
     putFields(s, window, s.tryAccount, s.tryPassword);
@@ -537,7 +506,7 @@ void press(State& s, lc::Part p) {
         s.key.clear();
         return;
     }
-    const uint32_t window = gameLogin();
+    const uint32_t window = kLogin.now();
     if (!window) return;
     if (p == lc::Part::ErrorAction) {  // 3.0.11-beta.172: what to do about a refusal
         const bool create = s.errorAction == loginerr::Action::CreateAccount;
@@ -549,8 +518,7 @@ void press(State& s, lc::Part p) {
     if (p == lc::Part::Account || p == lc::Part::Password) {  // the keys to that field
         const lc::FieldPlaces places = placesOf(window);
         if (!places.known()) return;
-        const uint32_t edit = read32(window + (p == lc::Part::Account ? places.account : places.password));
-        if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
+        gamewnd::focus(read32(window + (p == lc::Part::Account ? places.account : places.password)));
         s.key.clear();
         return;
     }
@@ -595,7 +563,6 @@ void press(State& s, lc::Part p) {
     }
     const int id = lc::gameButton(p);
     if (!id) return;
-    const uint32_t send = read32(read32(window) + kSendMsgSlot);
     const int b = p == lc::Part::Remember ? (read32(window + kRemember) ? 0 : 1) : 0;  // the box: its new state
     if (p == lc::Part::Enter) s.error.clear();  // a new try: the last refusal gone
     if (s.told++ < 30)
@@ -603,7 +570,7 @@ void press(State& s, lc::Part p) {
                                                        : p == lc::Part::Exit   ? "«Вийти»"
                                                                                : "«Запам'ятати логін»",
                  unsigned(id));
-    reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, 0, kButtonMsg, id, b, 0);
+    gamewnd::press(window, id, b);
     s.key.clear();
 }
 
@@ -612,7 +579,7 @@ void press(State& s, lc::Part p) {
 void act(State& s, const loginshelfwin::Asked& a) {
     using A = loginshelfwin::Act;
     accounts::Shelf& shelf = accountsstore::shelf();
-    const uint32_t window = gameLogin();
+    const uint32_t window = kLogin.now();
     const shelfmerge::Row* r = loginshelfwin::row(a.index);  // 3.0.11-beta.181: this computer's or the site's
     accounts::Account account;
     if (r && r->local >= 0 && r->local < int(shelf.list.size())) {
@@ -641,7 +608,7 @@ void act(State& s, const loginshelfwin::Asked& a) {
             loginshelfwin::classic(true);
             if (window && s.places.known()) {
                 putFields(s, window, std::string(), std::string());
-                reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, read32(window + s.places.account));
+                gamewnd::focus(read32(window + s.places.account));
             }
             LOG_INFO("login: the card for %s", a.act == A::Add ? "a login to add" : "another login");
             break;
@@ -649,7 +616,7 @@ void act(State& s, const loginshelfwin::Asked& a) {
             loginshelfwin::classic(true);
             if (r && window && s.places.known()) {
                 putFields(s, window, r->login, std::string());
-                reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, read32(window + s.places.password));
+                gamewnd::focus(read32(window + s.places.password));
             }
             break;
         case A::Create: press(s, lc::Part::Register); break;  // 3.0.11-beta.181: in the client when the site can
@@ -714,19 +681,19 @@ void dropFrame(State& s) {
 void dropPick(State& s, int row) {
     s.dropOpen = false;
     s.key.clear();
-    const uint32_t window = gameLogin();
+    const uint32_t window = kLogin.now();
     const accounts::Shelf& shelf = accountsstore::shelf();
     if (!window || !s.places.known()) return;
     if (row >= 0 && row < int(shelf.list.size())) {
         const accounts::Account& a = shelf.list[size_t(row)];
         const bool password = !a.password.empty() && !a.refused;
         putFields(s, window, a.login, password ? a.password : std::string());
-        reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, read32(window + s.places.password));
+        gamewnd::focus(read32(window + s.places.password));
         LOG_INFO("login: ▾ - the shelf's %016llx put into the fields%s",
                  (unsigned long long)accounts::loginHash(a.login), password ? "" : " (its password to type)");
     } else {
         putFields(s, window, std::string(), std::string());
-        reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, read32(window + s.places.account));
+        gamewnd::focus(read32(window + s.places.account));
     }
 }
 
@@ -895,7 +862,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
         s.key.clear();
         LOG_INFO("login: [interface] login = %d", on ? 1 : 0);
     }
-    const uint32_t window = gameLogin();
+    const uint32_t window = kLogin.now();
     if (s.hadWindow && !window) {  // 3.0.11-beta.173: the window gone - the login sent (or the game left it)
         s.tryAccount = s.seenAccount;
         s.tryPassword = s.seenPassword;
@@ -925,7 +892,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
     const bool take = on && s.places.known();
     if (!on) s.tookLast = false;
     if (take && window) s.tookLast = true;
-    hold(s, window, take);
+    s.game.hold(window, take, kLoginWindow);
     if (!take || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         s.window = 0;
@@ -1308,7 +1275,7 @@ bool toastMouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
 
 bool loginWith(const accounts::Account& a, bool stopAtSelect, const std::string& character) {
     State& s = state();
-    const uint32_t window = gameLogin();
+    const uint32_t window = kLogin.now();
     if (!window || !s.places.known() || a.login.empty()) return false;
     const unsigned long long hash = accounts::loginHash(a.login);
     bool busy = false;  // 3.0.11-beta.178: played in another game window - its login there would throw it out
@@ -1320,7 +1287,7 @@ bool loginWith(const accounts::Account& a, bool stopAtSelect, const std::string&
     s.key.clear();
     if (!p.enterAtOnce) {  // the card shows it: its password to type, or «Увійти» pressed knowingly (another window)
         loginshelfwin::classic(true);
-        reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, read32(window + s.places.password));
+        gamewnd::focus(read32(window + s.places.password));
         if (!character.empty() && !busy) {  // 3.0.11-beta.181: entered with it once its password is typed
             s.oneClick = a.login;
             s.autoName = character;
@@ -1384,7 +1351,7 @@ const std::string& account() { return state().lastTyped; }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && s.places.known()) hold(s, gameLogin(), true);
+    if (s.on && s.places.known()) s.game.hold(kLogin.now(), true, kLoginWindow);
 }
 
 bool key(UINT m, WPARAM wp, LPARAM lp) {

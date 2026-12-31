@@ -39,7 +39,7 @@ using settings::Text;
 constexpr gamewnd::Known kThings{gamewnd::kManager + 0x14C, 0x69B510, 0x4B1F50};
 constexpr gamewnd::Known kPurchase{gamewnd::kManager + 0x154, 0x69B640, 0x4B5170};
 constexpr uint32_t kShopAccount = 0xA0;
-constexpr int kCancelButton = 0x77, kRefresh = 0x17;
+constexpr int kRefresh = 0x17;
 // The session: the shop's things and the purchase; the purchase's own add and take (thiscall: the session, an
 // ITEM_INFO - matched by its number's words, its count added or taken) and their first bytes; the character's zeny
 constexpr uint32_t kSession = 0x771148, kThingsList = kSession + 0xF64, kPurchaseList = kSession + 0xF88;
@@ -235,8 +235,8 @@ void cancel(State& s) {
     if (!w) return;
     if (s.told++ < 40)
         LOG_INFO("vending: «Скасувати» - the game's purchase window's 0x%X (%d things, %lld zeny)",
-                 unsigned(kCancelButton), int(s.rows.size()), vs::total(s.rows));
-    gamewnd::press(w, kCancelButton);
+                 unsigned(gamewnd::kCancel), int(s.rows.size()), vs::total(s.rows));
+    gamewnd::press(w, gamewnd::kCancel);
 }
 
 // 3.0.24-beta.18 (items via packets, stage 4 «Лавка»): «Купити» - the chosen things in our own purchasereq (0x0134:

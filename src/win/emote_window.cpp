@@ -41,15 +41,13 @@ namespace {
 namespace ec = uagfx::emotecard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the emotion list (where the manager keeps it, its class's vtable, its SendMsg; its shown flag, the
-// emotion it uses, its list of commands - the first, past the last) and its use (thiscall: x, y - a y past its title
-// uses + 0x60's); the chat window (where, its class, its SendMsg: 6 / 0x76 its Enter) and the macros' window
-constexpr uint32_t kWindowMgr = 0x727ED8, kEmoteAt = kWindowMgr + 0x1AC, kEmoteClass = 0x69C320;
-constexpr uint32_t kEmoteSend = 0x4521D0, kEmoteUse = 0x452540, kSendMsgSlot = 0x94, kUseSlot = 0x68;
-constexpr uint32_t kShown = 0x38, kChosen = 0x60, kFirst = 0x6C, kPast = 0x70;
-constexpr uint32_t kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatSend = 0x45EF90;
-constexpr uint32_t kMacrosAt = kWindowMgr + 0x1A8;
-constexpr int kButtonMsg = 6, kCloseButton = 0x87, kChatEnter = 0x76, kPastTitle = 0xD9;
+// uaRO.exe's: the emotion list (the emotion it uses, its list of commands - the first, past the last) and its use
+// (thiscall: x, y - a y past its title uses + 0x60's); where the macros' window is kept
+constexpr gamewnd::Known kEmotes{gamewnd::kManager + 0x1AC, 0x69C320, 0x4521D0};
+constexpr const char* kEmotesWindow = "emotions: the game's emotion list";
+constexpr uint32_t kEmoteUse = 0x452540, kUseSlot = 0x68, kChosen = 0x60, kFirst = 0x6C, kPast = 0x70;
+constexpr uint32_t kMacrosAt = gamewnd::kManager + 0x1A8;
+constexpr int kPastTitle = 0xD9;
 // The pictures: 이팩트\emotion.spr by 이팩트\emotion_index3.act (CP949), an action each in the list's order
 const std::string kEffects = "data\\sprite\\\xC0\xCC\xC6\xD1\xC6\xAE\\";
 using UseFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y);
@@ -82,7 +80,8 @@ struct State {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    bool on = false, shown = false, hid = false;
+    gamewnd::Hidden game;
+    bool on = false, shown = false;
     unsigned codePage = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
@@ -109,11 +108,8 @@ State& state() {
 }
 
 uint32_t gameEmotes() {
-    const uint32_t w = read32(kEmoteAt);
-    return w && read32(w) == kEmoteClass && read32(kEmoteClass + kSendMsgSlot) == kEmoteSend &&
-                   read32(kEmoteClass + kUseSlot) == kEmoteUse
-               ? w
-               : 0;
+    const uint32_t w = kEmotes.now();
+    return w && read32(kEmotes.cls + kUseSlot) == kEmoteUse ? w : 0;
 }
 
 using headpicture::readFile;
@@ -209,12 +205,12 @@ void use(State& s, int i, bool send) {
         if (s.told++ < 30) LOG_INFO("emotions: %s into the macros' field (that window open) - not sent", what);
         return;
     }
-    const uint32_t chat = read32(kChatAt);
-    if (!chat || read32(chat) != kChatClass || read32(kChatClass + kSendMsgSlot) != kChatSend) {
+    const uint32_t chat = gamewnd::kChat.now();
+    if (!chat) {
         if (s.told++ < 30) LOG_INFO("emotions: %s - no chat window to send it from", what);
         return;
     }
-    reinterpret_cast<SendMsgFn>(uintptr_t(kChatSend))(chat, 0, kButtonMsg, kChatEnter, 0, 0);
+    gamewnd::press(chat, gamewnd::kOk);
     if (s.told++ < 30) LOG_INFO("emotions: %s sent at once (a double click: the chat's Enter after it)", what);
 }
 
@@ -230,12 +226,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         LOG_INFO("emotions: [interface] emotes = %d", on ? 1 : 0);
     }
     const uint32_t window = gameEmotes();
-    if (window) {  // the game's window hidden while ours shows; back when ours is off
-        if (on && read32(window + kShown) && write32(window + kShown, 0)) s.hid = true;
-        else if (!on && s.hid && write32(window + kShown, 1)) s.hid = false;
-    } else {
-        s.hid = false;
-    }
+    s.game.hold(window, on, kEmotesWindow);
     if (!on || !window || !inGameWorld() || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         return;
@@ -450,16 +441,14 @@ bool close() {
     const uint32_t w = gameEmotes();
     if (!s.shown || !w) return false;
     if (s.told++ < 30) LOG_INFO("emotions: closed (the window's 0x87)");
-    reinterpret_cast<SendMsgFn>(uintptr_t(kEmoteSend))(w, 0, kButtonMsg, kCloseButton, 0, 0);
+    gamewnd::press(w, gamewnd::kClose);
     s.key.clear();
     return true;
 }
 
 void beforeGameDraw() {
     State& s = state();
-    if (!s.on) return;
-    const uint32_t w = gameEmotes();
-    if (w && read32(w + kShown) && write32(w + kShown, 0)) s.hid = true;
+    if (s.on) s.game.hold(gameEmotes(), true, kEmotesWindow);
 }
 
 bool box(int& x, int& y, int& w, int& h) {

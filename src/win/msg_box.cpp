@@ -48,7 +48,7 @@ constexpr int kNoServerLine = 1;
 // 3.0.11-beta.196 (the tester: «віконечко пліс вейт, теж треба в загальний стиль переробити» - and the ones «при зміні
 // на "інший персонаж"»): the game's own «Please wait...» - UI window 6 (class 0x698370, MakeWindow puts it in the
 // manager's list + 0x38 with no field of its own; its words msgstringtable's 0x79) - as the wait's card too
-constexpr uint32_t kPleaseWaitClass = 0x698370, kWindowsList = gamewnd::kManager + 0x38;
+constexpr gamewnd::Listed kPleaseWait{0x698370};
 constexpr int kPleaseWaitLine = 0x79;
 constexpr int kMostWaitsTold = 12;
 using ErrorFn = int(__attribute__((thiscall)) *)(uint32_t manager, const char* text, int kind, int a, int b, int c);
@@ -211,11 +211,6 @@ uint32_t gameBox(bool& wait) {
     return wait || cls == kErrorClass ? b : 0;
 }
 
-// The game's «Please wait...» windows in its list, shown or held hidden by the card - the last opened last
-std::vector<uint32_t> pleaseWaits() {
-    return windowlist::ofClass(kWindowsList, kPleaseWaitClass, [](uint32_t at) { return read32(at); });
-}
-
 bool showWait(uint32_t w, bool on) { return write32(w + gamewnd::kShown, on ? 1 : 0); }
 
 // 3.0.27-beta.80 (F192): every one of them out of sight - the choice of a character opens one (0x5A17F5), the map
@@ -308,7 +303,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.game.hold(box, on, nullptr);
     // 3.0.18-beta.4 (the tester: «все ще трапляються старі «Please wait...», на аккаунтах на які раніше не заходив»):
     // the game's «Please wait...» windows hidden whatever box the card shows, given back when the card is off
-    const std::vector<uint32_t> waits = pleaseWaits();
+    const std::vector<uint32_t> waits = kPleaseWait.all();
     if (on) hideWaits(s, waits);
     else s.waits.giveBack(waits, showWait);
     if (!box && !waits.empty()) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
@@ -355,7 +350,7 @@ void beforeGameDraw() {
     if (!s.on) return;
     bool wait = false;
     s.game.hold(gameBox(wait), true, nullptr);
-    hideWaits(s, pleaseWaits());  // 3.0.11-beta.196
+    hideWaits(s, kPleaseWait.all());  // 3.0.11-beta.196
 }
 
 void padCommand(PadCommand c) {

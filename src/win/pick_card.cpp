@@ -302,7 +302,7 @@ void press(State& s, int id) {
     uint32_t window = 0;
     const GamePick* const pick = gamePick(window);
     if (!pick) return;
-    const bool ok = id == pc::kOkButton;
+    const bool ok = id == gamewnd::kOk;
     if (ok && chosenOf(window, pick->kind) < 0) return;  // nothing chosen: the game's ignores it
     const uint32_t mode = gamemode::standing();
     if (pick->kind == Kind::Cart) {  // 3.0.18-beta.1: the chosen cart as its button sends it, then the window closed
@@ -385,8 +385,8 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
             if (e.GetParameter<int>("button", 0) == 1 && row >= 0 && size_t(row) < s.entries.size())
                 infocardwin::showItem(s.entries[size_t(row)].info);
         });
-        uikit::on(m, "pk_ok", [&s] { press(s, pc::kOkButton); });
-        uikit::on(m, "pk_cancel", [&s] { press(s, pc::kCancelButton); });
+        uikit::on(m, "pk_ok", [&s] { press(s, gamewnd::kOk); });
+        uikit::on(m, "pk_cancel", [&s] { press(s, gamewnd::kCancel); });
     });
     const bool world = inGameWorld();
     uint32_t window = 0;
@@ -428,7 +428,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
                                       [&s](const EntryView& v) { return v.index == s.selected; });
         const bool chat = chatwin::engaged() || !chatwin::inputEmpty() || !chatwin::keysToWorld();
         if (m != WM_KEYDOWN || wp != VK_RETURN || !pc::enterPicks(seen ? s.selected : -1, s.typing, chat)) return false;
-        press(s, pc::kOkButton);
+        press(s, gamewnd::kOk);
         return true;
     }
     if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
@@ -463,7 +463,7 @@ bool key(UINT m, WPARAM wp, LPARAM) {
 bool close() {
     State& s = state();
     if (!s.shown) return false;
-    press(s, pc::kCancelButton);
+    press(s, gamewnd::kCancel);
     return true;
 }
 
@@ -485,8 +485,8 @@ void padCommand(PadCommand c) {
         case PadCommand::Down:
             choose(s, std::max(0, pc::stepShown(pc::shownOf(s.entries, s.search), s.selected, 1)));
             break;
-        case PadCommand::Ok: press(s, pc::kOkButton); break;
-        case PadCommand::Cancel: press(s, pc::kCancelButton); break;
+        case PadCommand::Ok: press(s, gamewnd::kOk); break;
+        case PadCommand::Cancel: press(s, gamewnd::kCancel); break;
         case PadCommand::Card:  // 3.0.18-beta.142
             if (s.selected >= 0 && s.selected < n)
                 infocardwin::showItem(s.entries[size_t(s.selected)].info);

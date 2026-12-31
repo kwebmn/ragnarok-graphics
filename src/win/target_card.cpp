@@ -4,6 +4,7 @@
 #include "win/collection_watch.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
+#include "win/game_wnd.hpp"
 #include "win/own_windows.hpp"
 
 #include <windowsx.h>
@@ -53,8 +54,6 @@ constexpr uint32_t kOwnAccount = 0x771F7C;
 // The world's actors (FUN_004ebd10: a list at world + 0x18, each node's actor at +8, its id at +0x208) and an actor's
 // class (FUN_0054aee0: +0x20C); the game mode's world at +0xC4
 constexpr uint32_t kWorld = 0xC4, kActors = 0x18, kActorId = 0x208, kActorClass = 0x20C;
-// The game's windows (g_windowMgr's list at +0x38, each node's window at +8): shown (+0x38), x, y, w, h (+0x14..+0x20)
-constexpr uint32_t kWindowMgr = 0x727ED8, kWindows = 0x38, kShown = 0x38, kRect = 0x14;
 constexpr ULONGLONG kForgetMs = 12000;  // no hit with it this long: no target
 constexpr size_t kMostNodes = 4096;
 
@@ -137,17 +136,14 @@ int classOf(uint32_t id) {
 
 // The lowest bottom (the game's pixels) of the game's shown windows over the box (x0..x1, y0..y1); 0 none
 int windowsOver(int x0, int y0, int x1, int y1) {
-    const uint32_t head = read32(kWindowMgr + kWindows);
-    if (!head) return 0;
     int bottom = 0;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        const uint32_t window = read32(node + 8);
-        int32_t r[4] = {0, 0, 0, 0};
-        if (!window || !read32(window + kShown) || !readGame(window + kRect, r, sizeof r)) continue;
-        if (r[2] <= 0 || r[3] <= 0 || r[0] >= x1 || r[0] + r[2] <= x0 || r[1] >= y1 || r[1] + r[3] <= y0) continue;
-        bottom = std::max(bottom, r[1] + r[3]);
-    }
+    gamewnd::each([&](uint32_t window) {
+        if (!read32(window + gamewnd::kShown)) return false;
+        const gamewnd::Rect r = gamewnd::rectOf(window);
+        if (r.w > 0 && r.h > 0 && r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0)
+            bottom = std::max(bottom, r.y + r.h);
+        return false;
+    });
     return bottom;
 }
 

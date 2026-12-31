@@ -22,12 +22,11 @@ namespace {
 namespace pc = uagfx::pickcard;
 using settings::Text;
 
-// uaRO.exe's: the manager's windows' list (a node: next +0, the window +8), the server select's class and SendMsg,
-// its list control and that control's items (16 bytes each: the words' pointer +4, their count +8), their end, the
-// chosen one
-constexpr uint32_t kList = gamewnd::kManager + 0x38, kServerClass = 0x6979D8, kServerSend = 0x4563C0;
-constexpr uint32_t kControl = 0x60, kItems = 0x58, kItemsEnd = 0x5C, kChosen = 0x64, kSendMsgSlot = 0x94;
-constexpr size_t kMostWindows = 128, kMostServers = 32;
+// uaRO.exe's: the server select, its list control and that control's items (16 bytes each: the words' pointer +4, their
+// count +8), their end, the chosen one
+constexpr gamewnd::Listed kServers{0x6979D8, 0x4563C0};
+constexpr uint32_t kControl = 0x60, kItems = 0x58, kItemsEnd = 0x5C, kChosen = 0x64;
+constexpr size_t kMostServers = 32;
 constexpr const char* kServersWindow = "servers: the game's server select";
 
 // 3.0.18-beta.106 (the owner: «делай 1-3», the login screens): the server select live - its rows clicked (a double
@@ -62,19 +61,7 @@ State& state() {
     return s;
 }
 
-// The server select in the manager's list (kept nowhere else); none in the world
-uint32_t gameServers() {
-    if (inGameWorld()) return 0;
-    const uint32_t head = read32(kList);
-    if (!head) return 0;
-    uint32_t node = read32(head);
-    for (size_t n = 0; n < kMostWindows && node && node != head; ++n) {
-        const uint32_t w = read32(node + 8);
-        if (w && read32(w) == kServerClass && read32(read32(w) + kSendMsgSlot) == kServerSend) return w;
-        node = read32(node);
-    }
-    return 0;
-}
+uint32_t gameServers() { return inGameWorld() ? 0 : kServers.now(); }  // none in the world: the list not walked
 
 std::vector<std::string> readServers(const State& s, uint32_t control) {
     std::vector<std::string> out;
@@ -107,9 +94,9 @@ void choose(State& s, int row) {
 
 void press(State& s, int id) {
     const uint32_t window = gameServers();
-    if (!window || (id == pc::kOkButton && s.selected < 0)) return;
+    if (!window || (id == gamewnd::kOk && s.selected < 0)) return;
     if (s.told++ < 30)
-        LOG_INFO("servers: %s - the game's 0x%X", id == pc::kOkButton ? "«Далі»" : "«Назад»", unsigned(id));
+        LOG_INFO("servers: %s - the game's 0x%X", id == gamewnd::kOk ? "«Далі»" : "«Назад»", unsigned(id));
     gamewnd::press(window, id);
 }
 
@@ -130,8 +117,8 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         m.Bind("empty", &s.empty);
         m.Bind("selected", &s.selected);
         uikit::on(m, "sv_choose", [&s](int row) { choose(s, row); });
-        uikit::on(m, "sv_ok", [&s] { press(s, pc::kOkButton); });
-        uikit::on(m, "sv_cancel", [&s] { press(s, pc::kCancelButton); });
+        uikit::on(m, "sv_ok", [&s] { press(s, gamewnd::kOk); });
+        uikit::on(m, "sv_cancel", [&s] { press(s, gamewnd::kCancel); });
     });
     const uint32_t window = gameServers(), control = window ? read32(window + kControl) : 0;
     s.game.hold(window, on, kServersWindow);
@@ -149,7 +136,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     if (only && !std::exchange(s.pressed, true)) {  // 3.0.11-beta.171: the only one - on at once
         LOG_INFO("servers: the only server - chosen at once");
         choose(s, 0);
-        press(s, pc::kOkButton);
+        press(s, gamewnd::kOk);
     }
     if (!s.open(s.window && !only, game, k, targetWidth, targetHeight)) return;
     if (s.fresh || another) LOG_INFO("servers: the game's server select - the new card shows it");
@@ -171,8 +158,8 @@ void padCommand(PadCommand c) {
     switch (c) {
         case PadCommand::Up: choose(s, std::max(0, s.selected - 1)); break;
         case PadCommand::Down: choose(s, std::min(n - 1, s.selected + 1)); break;
-        case PadCommand::Ok: press(s, pc::kOkButton); break;
-        case PadCommand::Back: press(s, pc::kCancelButton); break;
+        case PadCommand::Ok: press(s, gamewnd::kOk); break;
+        case PadCommand::Back: press(s, gamewnd::kCancel); break;
     }
 }
 

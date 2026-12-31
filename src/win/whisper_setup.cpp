@@ -4,7 +4,6 @@
 #include <vector>
 
 #include "core/settings/strings.hpp"
-#include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_wnd.hpp"
 #include "win/live_card.hpp"
@@ -21,7 +20,7 @@ using settings::Text;
 constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x18C, 0x69BC4C, 0x4C4010};
 constexpr uint32_t kBoxes[3] = {0x64, 0x68, 0x6C}, kFlags[3] = {0x771950, 0x771958, 0x771954};
 constexpr Text kWords[3] = {Text::WhisperStrangers, Text::WhisperFriends, Text::WhisperSound};
-constexpr int kCheckMsg = 0x93, kCloseButton = 0x87;
+constexpr int kCheckMsg = 0x93;
 
 // 3.0.18-beta.87 (live windows, group 2): the whisper setup's switches a live window
 const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
@@ -62,7 +61,7 @@ void flip(State& s, int i) {
     if (s.told++ < 30) LOG_INFO("whisper setup: switch %d %s (its checkbox's 0x93)", i, now ? "on" : "off");
 }
 
-void closeIt() { gamewnd::press(kSetup.now(), kCloseButton); }
+void closeIt() { gamewnd::press(kSetup.now(), gamewnd::kClose); }
 
 }  // namespace
 

@@ -27,7 +27,7 @@ constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x100, 0x699A00, 0x482A20};
 constexpr const char* kRoomWindow = "chat rooms: the game's room window";
 constexpr uint32_t kTitleEdit = 0x70, kPasswordEdit = 0x74, kRadios = 0x78, kRadioChosen = 0x8C, kComboFor = 0x90;
 constexpr uint32_t kPlaces = 0x94, kPlacesList = 0xC0;
-constexpr int kOk = 0x76, kCancel = 0x77, kRadioMsg = 0x95, kPickMsg = 0x27;
+constexpr int kRadioMsg = 0x95, kPickMsg = 0x27;
 
 // 3.0.18-beta.87 (live windows, group 2): a chat room's setup a live window - its fields the game's, its chips
 // and ticks RmlUi's clicks
@@ -109,10 +109,11 @@ void pick(State& s, Part part, int index) {
             gamewnd::focus(read32(w + kPasswordEdit));
             break;
         case Part::Create:
-            send(s, 0, gamewnd::kButton, kOk, "«Створити» - the window's OK (the game checks and sends)");
+            send(s, 0, gamewnd::kButton, gamewnd::kOk,
+                 "«Створити» - the window's OK (the game checks and sends)");
             break;
         case Part::Cancel:
-        case Part::Close: send(s, 0, gamewnd::kButton, kCancel, "cancelled (the window's 0x77)"); break;
+        case Part::Close: send(s, 0, gamewnd::kButton, gamewnd::kCancel, "cancelled (the window's 0x77)"); break;
     }
 }
 
@@ -182,7 +183,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 bool close() {
     State& s = state();
     if (!s.shown || !gameRoom()) return false;
-    send(s, 0, gamewnd::kButton, kCancel, "Esc - cancelled (the window's 0x77)");
+    send(s, 0, gamewnd::kButton, gamewnd::kCancel, "Esc - cancelled (the window's 0x77)");
     return true;
 }
 

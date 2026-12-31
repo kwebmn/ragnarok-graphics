@@ -16,6 +16,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/osk_window.hpp"
 #include "win/picture_draw.hpp"
@@ -30,13 +31,7 @@ namespace {
 
 namespace cw = uagfx::chatwheel;
 
-// uaRO.exe's: the chat window (where the manager keeps it, its class, its SendMsg: 6 / 0x76 its Enter), its words'
-// and whisper name's edits; the send mode (0 near, 1 the party, 2 the guild); the manager's SetFocus
-constexpr uint32_t kWindowMgr = 0x727ED8, kChatAt = kWindowMgr + 0x84, kChatClass = 0x697D78, kChatSend = 0x45EF90;
-constexpr uint32_t kWords = 0x68, kName = 0x6C, kSendMode = 0x772D60;
-constexpr uint32_t kSetFocus = 0x4CE510, kSendMsgSlot = 0x94;
-constexpr int kButtonMsg = 6, kEnter = 0x76;
-using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+constexpr uint32_t kSendMode = 0x772D60;  // uaRO.exe's: 0 near, 1 the party, 2 the guild
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the wheel drawn by uaUI
@@ -75,17 +70,12 @@ std::string fmt(std::string form, const std::vector<std::string>& v) {
     return form;
 }
 
-uint32_t gameChat() {
-    const uint32_t w = read32(kChatAt);
-    return w && read32(w) == kChatClass && read32(kChatClass + kSendMsgSlot) == kChatSend ? w : 0;
-}
-
 // A line through the game's own chat line and its Enter, on `channel` (a command whatever the whisper's name); the
 // player's own words, the whisper's name and the send mode put back after
 bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
-    const uint32_t chat = gameChat();
+    const uint32_t chat = gamewnd::kChat.now();
     if (!chat || gameText.empty()) return false;
-    const uint32_t words = read32(chat + kWords), name = read32(chat + kName);
+    const uint32_t words = read32(chat + gamewnd::kChatLineAt), name = read32(chat + gamewnd::kChatNameAt);
     if (!words) return false;
     const std::string keptWords = gameedit::raw(words), keptName = gameedit::raw(name);
     const uint32_t keptMode = read32(kSendMode);
@@ -94,7 +84,7 @@ bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
         if (!keptName.empty()) gameedit::set(name, "");
     }
     gameedit::set(words, gameText);
-    reinterpret_cast<SendMsgFn>(uintptr_t(kChatSend))(chat, 0, kButtonMsg, kEnter, 0, 0);
+    gamewnd::press(chat, gamewnd::kOk);
     gameedit::set(words, keptWords);
     if (!command) {
         if (!keptName.empty()) gameedit::set(name, keptName);
@@ -105,9 +95,8 @@ bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
 
 // Windows' voice typing into the chat's line (Win+H while the game's window is in front)
 void voice(State& s) {
-    const uint32_t chat = gameChat();
-    const uint32_t words = chat ? read32(chat + kWords) : 0;
-    if (words) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, words);
+    const uint32_t chat = gamewnd::kChat.now();
+    if (chat) gamewnd::focus(read32(chat + gamewnd::kChatLineAt));
     INPUT in[4] = {};
     for (INPUT& i : in) i.type = INPUT_KEYBOARD;
     in[0].ki.wVk = VK_LWIN;
