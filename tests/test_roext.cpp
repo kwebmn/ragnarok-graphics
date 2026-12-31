@@ -24,85 +24,48 @@ roext::Message msg(uint32_t message, uint32_t wParam, int32_t lParam = 0) { retu
 
 TEST(roext_reads_dinput8_ini_as_roext) {
     const roext::Settings c = roext::fromDinput8Ini(kClientIni);
-    CHECK(c.windowLock && !c.windowOnTop && !c.mouseButtons && !c.altF4 && !c.minimizeKey);
+    const gamewindow::Settings cw = roext::windowFromDinput8Ini(kClientIni);
+    CHECK(cw.lock && !cw.onTop && !c.mouseButtons && !c.altF4 && !c.minimizeKey);
     CHECK(c.freeCpu == 4 && c.codePage == -1);
-    CHECK(c.windowWidth == 1600 && c.windowHeight == 863 && c.windowX == 0 && c.windowY == 0);
+    CHECK(cw.width == 1600 && cw.height == 863 && cw.x == 0 && cw.y == 0);
     // a key not there: ROExt's own default (its mouse buttons on, 250 ms), case of no matter, the width up to 4
     const roext::Settings d = roext::fromDinput8Ini("[roext]\nwindowwidth = 1601\nWindowHeight=700 ; a note\n");
-    CHECK(d.mouseButtons && d.windowLock && d.freeCpu == 250 && d.codePage == -1);
-    CHECK(d.windowWidth == 1604 && d.windowHeight == 700);
+    const gamewindow::Settings dw =
+        roext::windowFromDinput8Ini("[roext]\nwindowwidth = 1601\nWindowHeight=700 ; a note\n");
+    CHECK(dw.lock && d.mouseButtons && d.freeCpu == 250 && d.codePage == -1);
+    CHECK(dw.width == 1604 && dw.height == 700);
     CHECK(roext::fromDinput8Ini("[ROExt]\nAutoFreeCPU = 0\n").freeCpu == 0);
     CHECK(roext::fromDinput8Ini("[ROExt]\nAutoFreeCPU = 1\n").freeCpu == 250);
     CHECK(roext::fromDinput8Ini("[ROExt]\nAutoFreeCPU = -5\n").freeCpu == 250);
     CHECK(roext::fromDinput8Ini("[ROExt]\nCodePage = 65001\nRemapAltF4 = 2\n").codePage == 65001);
     CHECK(roext::fromDinput8Ini("[ROExt]\nRemapAltF4 = 2\n").altF4);  // anything but 0 is on
-    CHECK(roext::fromDinput8Ini("[Other]\nWindowLock = 0\n").windowLock);  // another section's: not ROExt's
-    CHECK(roext::fromDinput8Ini("[ROExt]\nWindowLock =\n").windowLock);  // an empty value: the default
-    CHECK(!roext::fromDinput8Ini("[ROExt]\nWindowLock = 0 ; off\n").windowLock);
+    CHECK(roext::windowFromDinput8Ini("[Other]\nWindowLock = 0\n").lock);  // another section's: not ROExt's
+    CHECK(roext::windowFromDinput8Ini("[ROExt]\nWindowLock =\n").lock);  // an empty value: the default
+    CHECK(!roext::windowFromDinput8Ini("[ROExt]\nWindowLock = 0 ; off\n").lock);
     CHECK(roext::fromDinput8Ini("").mouseButtons);  // no file: ROExt's own defaults
 }
 
 TEST(roext_settings_go_into_uaro_graphics_ini) {
     roext::Settings s;
-    CHECK(s.windowWidth == 1600 && s.windowHeight == 863);  // the client's own dinput8.ini
-    s.windowLock = false;
+    gamewindow::Settings w;
+    CHECK(w.width == 1600 && w.height == 863);  // the client's own dinput8.ini
+    w.lock = false;
     s.mouseButtons = true;
     s.freeCpu = 10;
     s.codePage = 1251;
-    s.windowWidth = 1280;
+    w.width = 1280;
     std::vector<settings::IniEdit> edits;
+    for (const auto& kv : gamewindow::iniValues(w)) edits.push_back({"display", kv.first, kv.second});
     for (const auto& kv : roext::iniValues(s)) edits.push_back({"roext", kv.first, kv.second});
     const std::string ini = settings::applyIniEdits("", edits);
     const auto keys = settings::readIni(ini);
-    CHECK_EQ(keys.at("roext.window_lock"), std::string("0"));
+    CHECK_EQ(keys.at("display.window_lock"), std::string("0"));
     CHECK_EQ(keys.at("roext.mouse_buttons"), std::string("1"));
     CHECK_EQ(keys.at("roext.free_cpu"), std::string("10"));
     CHECK_EQ(keys.at("roext.code_page"), std::string("1251"));
-    CHECK_EQ(keys.at("roext.window_width"), std::string("1280"));
-    CHECK(keys.count("roext.alt_f4") && keys.count("roext.minimize_key") && keys.count("roext.window_on_top"));
-    CHECK(keys.count("roext.window_x") && keys.count("roext.window_y") && keys.count("roext.window_height"));
-}
-
-// The game's main window as uaRO.exe makes it: windowed or full screen, nothing else
-TEST(roext_knows_the_games_window) {
-    CHECK(roext::isGameWindow(0, 0x02C20000, false, false, false));  // clip children, caption, minimize box
-    CHECK(roext::isGameWindow(0, 0x02CA0000, false, false, false));  // and the system menu
-    CHECK(roext::isGameWindow(0, 0x80020000, false, false, false));  // full screen: a popup
-    CHECK(!roext::isGameWindow(0x8, 0x02C20000, false, false, false));
-    CHECK(!roext::isGameWindow(0, 0x02C20000, true, false, false));
-    CHECK(!roext::isGameWindow(0, 0x02C20000, false, true, false));
-    CHECK(!roext::isGameWindow(0, 0x02C20000, false, false, true));
-    CHECK(!roext::isGameWindow(0, 0x10CF0000, false, false, false));  // an overlapped window of another kind
-}
-
-TEST(roext_plans_the_window) {
-    const int work[4] = {0, 0, 1921, 1040};  // the work area: all but the taskbar
-    roext::Settings s;  // locked, no size of its own
-    s.windowWidth = s.windowHeight = 0;
-    CHECK_EQ(roext::styleOf(s), 0x860A0000u);
-    roext::WindowPlan p = roext::windowPlan(s, work, 16, 39);
-    CHECK(p.style == 0x860A0000u && p.exStyle == 0 && p.place);
-    CHECK(p.x == 0 && p.y == 0 && p.width == 1924 && p.height == 1040);  // the width up to 4, as ROExt
-    s.windowWidth = 1600;  // the client's own dinput8.ini: both sizes set - they win over the work area
-    s.windowHeight = 863;
-    p = roext::windowPlan(s, work, 0, 0);  // a borderless window: no frame
-    CHECK(p.place && p.x == 0 && p.y == 0 && p.width == 1600 && p.height == 863);
-    s.windowWidth = s.windowHeight = 0;
-    s.windowOnTop = true;
-    CHECK_EQ(roext::windowPlan(s, work, 16, 39).exStyle, 0x8u);  // WS_EX_TOPMOST
-    s.windowLock = false;
-    s.windowOnTop = false;
-    CHECK_EQ(roext::styleOf(s), 0x06CA0000u);
-    p = roext::windowPlan(s, work, 16, 39);  // no size of its own: the game's
-    CHECK(p.style == 0x06CA0000u && !p.place);
-    s.windowX = 100;
-    s.windowY = 50;
-    s.windowWidth = 1600;
-    s.windowHeight = 863;
-    p = roext::windowPlan(s, work, 16, 39);  // the client area 1600 x 863, the frame around it
-    CHECK(p.place && p.x == 100 && p.y == 50 && p.width == 1616 && p.height == 902);
-    s.windowHeight = 0;
-    CHECK(!roext::windowPlan(s, work, 16, 39).place);  // one size alone: ignored
+    CHECK_EQ(keys.at("display.game_width"), std::string("1280"));
+    CHECK(keys.count("roext.alt_f4") && keys.count("roext.minimize_key") && keys.count("display.window_on_top"));
+    CHECK(keys.count("display.window_x") && keys.count("display.window_y") && keys.count("display.game_height"));
 }
 
 TEST(roext_waits_behind_another_window_but_not_while_a_map_loads) {

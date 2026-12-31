@@ -95,9 +95,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::ClientRoextHint, ""},  // 3.0.1-beta.8: ROExt's work in the driver; its own rows on «Гра й чат»
         {"client", "updates", Page::Service, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::ClientUpdates,
          Text::ClientUpdatesHint, ""},  // 3.0.2-beta.5: the client's graphics updates (updates\)
-        {"roext", "window_lock", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextLock,
+        {"display", "window_lock", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextLock,
          Text::RoextLockHint, ""},
-        {"roext", "window_on_top", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextOnTop,
+        {"display", "window_on_top", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextOnTop,
          Text::RoextOnTopHint, ""},
         {"roext", "mouse_buttons", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::RoextMouse,
          Text::RoextMouseHint, ""},
@@ -109,9 +109,9 @@ const std::vector<IniSetting>& iniSettings() {
          Text::RoextFreeCpuHint, "ms"},
         {"roext", "code_page", Page::Game, Control::Number, -1, 65535, 1, {}, {}, Text::RoextCodePage,
          Text::RoextCodePageHint, ""},
-        {"roext", "window_x", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowX,
+        {"display", "window_x", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowX,
          Text::RoextWindowPlaceHint, ""},
-        {"roext", "window_y", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowY,
+        {"display", "window_y", Page::Game, Control::Number, -100000, 100000, 1, {}, {}, Text::RoextWindowY,
          Text::RoextWindowPlaceHint, ""},
         // 3.0.3-beta.2: several game windows at once
         {"windows", "title_name", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::WindowsTitleName,
@@ -1885,15 +1885,15 @@ std::string tokenOf(const IniSetting& s, const Config& c) {
     if (k == "client.mss") return c.clientMss ? "1" : "0";  // 3.0.1-beta.7
     if (k == "client.roext") return c.clientRoext ? "1" : "0";  // 3.0.1-beta.8
     if (k == "client.updates") return c.clientUpdates ? "1" : "0";  // 3.0.2-beta.5
-    if (k == "roext.window_lock") return c.roext.windowLock ? "1" : "0";
-    if (k == "roext.window_on_top") return c.roext.windowOnTop ? "1" : "0";
+    if (k == "display.window_lock") return c.gameWindow.lock ? "1" : "0";
+    if (k == "display.window_on_top") return c.gameWindow.onTop ? "1" : "0";
     if (k == "roext.mouse_buttons") return c.roext.mouseButtons ? "1" : "0";
     if (k == "roext.alt_f4") return c.roext.altF4 ? "1" : "0";
     if (k == "roext.minimize_key") return c.roext.minimizeKey ? "1" : "0";
     if (k == "roext.free_cpu") return std::to_string(c.roext.freeCpu);
     if (k == "roext.code_page") return std::to_string(c.roext.codePage);
-    if (k == "roext.window_x") return std::to_string(c.roext.windowX);
-    if (k == "roext.window_y") return std::to_string(c.roext.windowY);
+    if (k == "display.window_x") return std::to_string(c.gameWindow.x);
+    if (k == "display.window_y") return std::to_string(c.gameWindow.y);
     if (k == "windows.title_name") return c.windowTitleName ? "1" : "0";  // 3.0.3-beta.2
     if (k == "windows.remember_place") return c.windowRememberPlace ? "1" : "0";
     if (k == "windows.others_light") return c.windowOthersLight ? "1" : "0";  // 3.0.3-beta.3

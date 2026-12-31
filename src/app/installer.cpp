@@ -199,6 +199,20 @@ std::string gradeAsGame(const std::string& text) {
 
 }  // namespace
 
+namespace {
+
+// 3.0.29-beta.33: an older version over this one reads the game's window's settings in [roext]
+void windowKeysFor(const std::wstring& dir, const std::string& version) {
+    if (version.empty() || !update::newer("3.0.29-beta.33", update::bare(version))) return;
+    const std::wstring path = ourFile(dir, layout::File::Ini);
+    std::string ini;
+    if (!readFile(path, ini)) return;
+    const std::string back = gamewindow::keysBack(ini);
+    if (back != ini) writeFileAtomic(path, back);
+}
+
+}  // namespace
+
 Result putPackage(const std::wstring& dir, const std::wstring& staged, bool repair) {
     const std::wstring work = join(dir, wide(layout::kUpdateWork));
     const std::wstring previousNew = join(work, L"previous"), replaced = join(work, L"replaced");
@@ -256,6 +270,7 @@ Result putPackage(const std::wstring& dir, const std::wstring& staged, bool repa
     removeTree(replaced);
     r.log.push_back("installer: " + std::to_string(put) + " file(s) put, " + std::to_string(kept) +
                     " kept in uaro-graphics\\previous");
+    windowKeysFor(dir, versionOf(dir));
     return r;
 }
 
@@ -299,6 +314,7 @@ Result rollBack(const std::wstring& dir) {
         if (fileExists(to) && !j.move(to, join(rolled, relative))) return failed(j, L"cannot replace " + to);
         if (!j.move(join(previous, relative), to)) return failed(j, L"cannot put back " + to);
     }
+    windowKeysFor(dir, versionOf(dir));
     removeTree(previous);
     removeTree(rolled);  // the running uaro-graphics.exe among them stays until the next update's start
     Result r;
@@ -337,6 +353,11 @@ Result finishInstall(const std::wstring& dir, bool scripts) {
         if (stepped != settingsText && writeFileAtomic(ini, stepped))
             r.log.push_back("installer: the colour's old shipped saturation and contrast - as the game's, 100 %");
     }
+    if (readFile(ini, settingsText)) {  // 3.0.29-beta.33: the game's window, [display]'s now
+        const std::string moved = gamewindow::keysMoved(settingsText);
+        if (moved != settingsText && writeFileAtomic(ini, moved))
+            r.log.push_back("installer: the game's window's settings from [roext] into [display]");
+    }
     const std::string version = versionOf(dir);
     // 3.0.0-beta.2: a beta build puts the install on «Бета» (a tester joins so); a release build leaves the channel
     std::string current;
@@ -366,8 +387,10 @@ void bringRoextSettings(const std::wstring& dir, Result& r) {
     std::vector<settings::IniEdit> edits;
     for (const auto& kv : roext::iniValues(roext::fromDinput8Ini(roextIni)))
         edits.push_back({"roext", kv.first, kv.second});
+    for (const auto& kv : gamewindow::iniValues(roext::windowFromDinput8Ini(roextIni)))
+        edits.push_back({"display", kv.first, kv.second});
     r.log.push_back(writeFileAtomic(path, settings::applyIniEdits(ini, edits))
-                        ? "installer: ROExt's settings (dinput8.ini) in uaro-graphics.ini [roext]"
+                        ? "installer: ROExt's settings (dinput8.ini) in uaro-graphics.ini"
                         : "installer: cannot write ROExt's settings into uaro-graphics.ini");
 }
 

@@ -384,7 +384,7 @@ std::vector<Group> build() {
                          B("interface.pad_walk"), D("interface.walk_arrow", "interface.pad_walk"),
                          D("interface.walk_mark", "interface.pad_walk")}));
     out.push_back(group(Area::Controls, Text::RoextHeading,
-                        {B("roext.window_lock"), B("roext.window_on_top"), B("roext.mouse_buttons"),
+                        {B("display.window_lock"), B("display.window_on_top"), B("roext.mouse_buttons"),
                          D("roext.alt_f4"), D("roext.minimize_key"), D("roext.free_cpu"), X("roext.code_page")}));
     // --- «Звук і сповіщення»
     out.push_back(group(Area::Sound, Text::PageSound,
@@ -491,7 +491,7 @@ std::vector<Group> build() {
                          diag("debug.record_effects"),  // 3.0.28-beta.39
                          diag("debug.login_mark"),  // 3.0.24-beta.139
                          diag("quality.dlss_jitter"), diag("quality.dlss_motion"), diag("renderer.bridge_present"),
-                         diag("renderer.bridge_dpi_scale"), diag("roext.window_x"), diag("roext.window_y"),
+                         diag("renderer.bridge_dpi_scale"), diag("display.window_x"), diag("display.window_y"),
                          diag("ai.generate")}));
     // The effects hidden behind «Вигляд умінь» that no group's member is (the mages' parts): the file's alone, with
     // the skills

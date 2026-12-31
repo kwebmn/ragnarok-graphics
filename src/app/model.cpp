@@ -206,9 +206,8 @@ void Model::load() {
     if (s.roextModule < 0 && s.config.clientRoext && roextAside) {
         s.roextInDriver = true;
         s.roext.active = true;
-        s.roext.lock = s.config.roext.windowLock;
-        if (s.config.roext.windowWidth > 0 && s.config.roext.windowHeight > 0)
-            s.roext.size = {s.config.roext.windowWidth, s.config.roext.windowHeight};
+        s.roext.lock = s.config.gameWindow.lock;
+        if (s.config.gameWindow.sized()) s.roext.size = {s.config.gameWindow.width, s.config.gameWindow.height};
     }
     for (const CompatEntry& e : readCompat(paths_.game))
         for (const std::string& f : parseLayers(e.flags).flags) s.compat.push_back(CompatFlag{e.allUsers, f});
@@ -486,10 +485,10 @@ std::wstring Model::apply(Lang l) {
             if (p.writesRoext && now_.roextModule >= 0)
                 roext = {{"ROExt", "WindowWidth", num(p.game.width)}, {"ROExt", "WindowHeight", num(p.game.height)}};
             if (p.unlocks && now_.roextModule >= 0) roext.push_back({"ROExt", "WindowLock", "0"});  // 3.0.22-beta.35
-            if (p.writesRoext && now_.roextInDriver) {  // 3.0.1-beta.8: the driver's [roext]
-                ini.push_back({"roext", "window_width", num(p.game.width)});
-                ini.push_back({"roext", "window_height", num(p.game.height)});
-                if (p.unlocks) ini.push_back({"roext", "window_lock", "0"});  // 3.0.22-beta.35: with its frame
+            if (p.writesRoext && now_.roextInDriver) {  // the driver makes the window
+                ini.push_back({"display", "game_width", num(p.game.width)});
+                ini.push_back({"display", "game_height", num(p.game.height)});
+                if (p.unlocks) ini.push_back({"display", "window_lock", "0"});  // 3.0.22-beta.35: with its frame
             }
         }
     }

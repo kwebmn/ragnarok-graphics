@@ -56,9 +56,6 @@ int profileInt(const std::map<std::string, std::string>& keys, const char* key, 
 std::string num(int v) { return std::to_string(v); }
 std::string flag(bool v) { return v ? "1" : "0"; }
 
-constexpr uint32_t kLocked = 0x860A0000u;    // WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_SYSMENU | min box
-constexpr uint32_t kCaptioned = 0x06CA0000u;  // WS_CLIPSIBLINGS | WS_CLIPCHILDREN | WS_CAPTION | WS_SYSMENU | min box
-
 }  // namespace
 
 Settings fromDinput8Ini(const std::string& text) {
@@ -67,52 +64,28 @@ Settings fromDinput8Ini(const std::string& text) {
     s.minimizeKey = profileInt(k, "MinimizeKey", 0) != 0;
     s.mouseButtons = profileInt(k, "RemapMouseButtons", 1) != 0;
     s.altF4 = profileInt(k, "RemapAltF4", 0) != 0;
-    s.windowOnTop = profileInt(k, "WindowOnTop", 0) != 0;
-    s.windowLock = profileInt(k, "WindowLock", 1) != 0;
-    s.windowX = profileInt(k, "WindowPosX", 0);
-    s.windowY = profileInt(k, "WindowPosY", 0);
-    s.windowWidth = (profileInt(k, "WindowWidth", 0) + 3) & ~3;
-    s.windowHeight = profileInt(k, "WindowHeight", 0);
     const int cpu = profileInt(k, "AutoFreeCPU", 1);
     s.freeCpu = cpu == 0 ? 0 : cpu <= 1 ? 250 : cpu;
     s.codePage = profileInt(k, "CodePage", -1);
     return s;
 }
 
+gamewindow::Settings windowFromDinput8Ini(const std::string& text) {
+    const std::map<std::string, std::string> k = roextKeys(text);
+    gamewindow::Settings s;
+    s.onTop = profileInt(k, "WindowOnTop", 0) != 0;
+    s.lock = profileInt(k, "WindowLock", 1) != 0;
+    s.x = profileInt(k, "WindowPosX", 0);
+    s.y = profileInt(k, "WindowPosY", 0);
+    s.width = (profileInt(k, "WindowWidth", 0) + 3) & ~3;
+    s.height = profileInt(k, "WindowHeight", 0);
+    return s;
+}
+
 std::vector<std::pair<std::string, std::string>> iniValues(const Settings& s) {
-    return {{"window_lock", flag(s.windowLock)},     {"window_on_top", flag(s.windowOnTop)},
-            {"window_x", num(s.windowX)},            {"window_y", num(s.windowY)},
-            {"window_width", num(s.windowWidth)},    {"window_height", num(s.windowHeight)},
-            {"mouse_buttons", flag(s.mouseButtons)}, {"alt_f4", flag(s.altF4)},
+    return {{"mouse_buttons", flag(s.mouseButtons)}, {"alt_f4", flag(s.altF4)},
             {"minimize_key", flag(s.minimizeKey)},   {"free_cpu", num(s.freeCpu)},
             {"code_page", num(s.codePage)}};
-}
-
-bool isGameWindow(uint32_t exStyle, uint32_t style, bool parent, bool menu, bool param) {
-    if (exStyle != 0 || parent || menu || param) return false;
-    return (style & ~0x00080000u) == 0x02C20000u || style == 0x80020000u;  // the system menu or not; full screen
-}
-
-uint32_t styleOf(const Settings& s) { return s.windowLock ? kLocked : kCaptioned; }
-
-WindowPlan windowPlan(const Settings& s, const int workArea[4], int frameWidth, int frameHeight) {
-    WindowPlan p;
-    p.style = styleOf(s);
-    p.exStyle = s.windowOnTop ? 0x8u : 0u;  // WS_EX_TOPMOST
-    if (s.windowWidth && s.windowHeight) {  // ROExt's DllMain: its size goes past the lock's work area
-        p.place = true;
-        p.x = s.windowX;
-        p.y = s.windowY;
-        p.width = ((s.windowWidth + 3) & ~3) + frameWidth;
-        p.height = s.windowHeight + frameHeight;
-    } else if (s.windowLock) {
-        p.place = true;
-        p.x = workArea[0];
-        p.y = workArea[1];
-        p.width = (workArea[2] - workArea[0] + 3) & ~3;
-        p.height = workArea[3] - workArea[1];
-    }
-    return p;
 }
 
 bool transform(Message& m, const Settings& s, bool ctrlDown) {

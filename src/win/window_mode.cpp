@@ -8,7 +8,7 @@
 #include "core/config.hpp"
 #include "core/dpi_aware.hpp"
 #include "core/layout.hpp"
-#include "core/roext.hpp"
+#include "core/game_window.hpp"
 #include "core/settings/screen.hpp"
 #include "core/window_plan.hpp"
 #include "win/dpi.hpp"
@@ -268,50 +268,68 @@ SetContextFn g_setContext = nullptr;
 DpiAware g_dpiMode = DpiAware::Auto;
 int g_dpiMonitor = 0;
 
-UINT g_makingDpi = 0;  // the monitor's, while an aware window is made in window mode
+gamewindow::Settings g_window;
 
-HWND WINAPI createAware(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
-                        HMENU menu, HINSTANCE inst, LPVOID param) {
-    if (!roext::isGameWindow(ex, style, parent != nullptr, menu != nullptr, param != nullptr))
+// The outer size of a clientW x clientH points' picture, and its place, in the monitor's pixels
+void inPixels(int clientW, int clientH, DWORD style, DWORD ex, UINT dpi, int& x, int& y, int& w, int& h) {
+    SIZE outer{};
+    if (!outerPixels(clientW, clientH, style, ex, dpi, outer)) return;
+    LOG_INFO("window: a picture of %dx%d points at %u dpi - made %ldx%ld real pixels with its frame", clientW, clientH,
+             dpi, outer.cx, outer.cy);
+    w = outer.cx, h = outer.cy;
+    if (x != CW_USEDEFAULT) x = dpiaware::toPixels(x, dpi);
+    if (y != CW_USEDEFAULT) y = dpiaware::toPixels(y, dpi);
+}
+
+SIZE frameOf(DWORD style, DWORD ex) {
+    RECT r{0, 0, 0, 0};
+    AdjustWindowRectEx(&r, style, FALSE, ex);
+    return {r.right - r.left, r.bottom - r.top};
+}
+
+// 3.0.29-beta.33: the game's window made - the one place that says its frame, place, size and DPI awareness
+HWND WINAPI createGameWindow(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
+                             HMENU menu, HINSTANCE inst, LPVOID param) {
+    if (!gamewindow::isGameWindow(ex, style, parent != nullptr, menu != nullptr, param != nullptr))
         return g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
     RECT mon{};
     const UINT dpi = monitorDpi(g_dpiMonitor, mon);
     const int full = gameFullScreen(), mw = int(mon.right - mon.left), mh = int(mon.bottom - mon.top);
-    const bool aware = dpiaware::wanted(g_dpiMode, full, mw, mh, dpi);
+    const bool aware = g_setContext && dpiaware::wanted(g_dpiMode, full, mw, mh, dpi);
     LOG_INFO("window: [display] dpi_aware = %s - %s, the monitor %dx%d at %u dpi%s: the game's window %s",
              dpiAwareToken(g_dpiMode), full == 1 ? "full screen" : full == 0 ? "a window" : "the mode not read",
              mw, mh, dpi, dpiaware::inexact(mw, mh, dpi) ? " (not whole points)" : "",
              aware ? "made per-monitor DPI aware" : "as Windows scales it");
-    if (!aware) return g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    if (full == 0 && dpi > 96) {  // 3.0.29-beta.30: asked in points, made in pixels - the game reads the points back
-        RECT frame{0, 0, 0, 0};
-        AdjustWindowRectEx(&frame, style, FALSE, ex);
-        g_makingDpi = dpi;
-        if (!roextSizesWindow())  // else [roext]'s size, put right by the hook that says it (win/roext)
-            awarePlace(w - (frame.right - frame.left), h - (frame.bottom - frame.top), style, ex, x, y, w, h);
+    const SIZE asked = frameOf(style, ex);  // round the picture the game asks for
+    const DPI_AWARENESS_CONTEXT old = aware ? g_setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) : nullptr;
+    int clientW = w - int(asked.cx), clientH = h - int(asked.cy);
+    bool points = true;  // the size is in points; the work area comes in the window's own
+    if (roextWorks()) {
+        RECT work{};
+        SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);  // after the awareness: in its pixels
+        const int area[4] = {work.left, work.top, work.right, work.bottom};
+        const SIZE frame = frameOf(gamewindow::styleOf(g_window), 0);
+        const gamewindow::Plan p = gamewindow::plan(g_window, area, int(frame.cx), int(frame.cy));
+        style = p.style, ex = p.exStyle;
+        if (p.place) {
+            x = p.x, y = p.y, w = p.width, h = p.height;
+            clientW = g_window.width, clientH = g_window.height;
+            points = g_window.sized();
+        }
     }
-    const DPI_AWARENESS_CONTEXT old = g_setContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    if (aware && points && full == 0 && dpi > 96) inPixels(clientW, clientH, style, ex, dpi, x, y, w, h);
+    if (roextWorks()) roextTakes(nullptr);
     const HWND made = g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
+    if (roextWorks()) roextTakes(made);
     if (old) g_setContext(old);
-    g_makingDpi = 0;
-    LOG_INFO("window: the game's window is %s", made ? windowDpiAwareness(made) : "not made");
+    LOG_INFO("window: the game's window %s%s, %dx%d at %d,%d, %s", style & WS_CAPTION ? "with its frame" : "borderless",
+             ex & WS_EX_TOPMOST ? ", above the others" : "", w, h, x, y, made ? windowDpiAwareness(made) : "not made");
     return made;
 }
 
 }  // namespace
 
-bool awarePlace(int clientW, int clientH, DWORD style, DWORD ex, int& x, int& y, int& w, int& h) {
-    SIZE outer{};
-    if (!g_makingDpi || !outerPixels(clientW, clientH, style, ex, g_makingDpi, outer)) return false;
-    LOG_INFO("window: a picture of %dx%d points at %u dpi - made %ldx%ld real pixels with its frame", clientW, clientH,
-             g_makingDpi, outer.cx, outer.cy);
-    w = outer.cx, h = outer.cy;
-    if (x != CW_USEDEFAULT) x = dpiaware::toPixels(x, g_makingDpi);
-    if (y != CW_USEDEFAULT) y = dpiaware::toPixels(y, g_makingDpi);
-    return true;
-}
-
-void installDpiAware() {
+void installGameWindow() {
     if (!GetModuleHandleA("dinput.dll")) return;  // the game alone, as installRoext
     std::string text;
     readTextFile(ourFile(layout::File::Ini), text);
@@ -319,10 +337,11 @@ void installDpiAware() {
     const Config c = parseConfig(text);
     g_dpiMode = c.dpiAware;
     g_dpiMonitor = c.monitor;
-    if (g_dpiMode == DpiAware::Off) return;
-    g_setContext = user32<SetContextFn>("SetThreadDpiAwarenessContext");
-    if (!g_setContext) return;  // Windows before 10 1607: nothing to do
-    hookImport("user32.dll", "CreateWindowExA", &createAware, g_create);
+    g_window = c.gameWindow;
+    // Windows before 10 1607 has none: the window as Windows scales it
+    if (g_dpiMode != DpiAware::Off) g_setContext = user32<SetContextFn>("SetThreadDpiAwarenessContext");
+    if (!g_setContext && !roextWorks()) return;  // nothing of it is ours
+    hookImport("user32.dll", "CreateWindowExA", &createGameWindow, g_create);
 }
 
 const char* windowDpiAwareness(HWND hwnd) {

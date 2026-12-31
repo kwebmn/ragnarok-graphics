@@ -113,6 +113,7 @@ public:
                     p.gap();
                     p.heading(t(Text::RoextHeading));
                     p.note(t(Text::RoextNote));
+                    buildRows(p, "display", false);  // the window's
                     buildRows(p, "roext", false);
                 }
                 // 3.0.3-beta.4: several game windows ([windows]) - their own heading, whatever ROExt is

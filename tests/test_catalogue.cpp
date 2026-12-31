@@ -62,7 +62,7 @@ TEST(catalogue_trials_and_diagnostics_are_marked) {
     const catalogue::Row* remix = catalogue::find("renderer.remix");
     CHECK(remix && remix->status == catalogue::Status::Trial);
     for (const char* k : {"debug.log", "debug.profile", "debug.xray", "debug.state_cache", "quality.dlss_jitter",
-                          "interface.uaui_showcase", "ai.generate", "roext.window_x"}) {
+                          "interface.uaui_showcase", "ai.generate", "display.window_x"}) {
         const catalogue::Row* r = catalogue::find(k);
         CHECK(r && r->status == catalogue::Status::Diagnostic);
     }
@@ -228,7 +228,7 @@ TEST(catalogue_the_laboratory_lists_the_trials_by_area) {
     };
     CHECK(has("debug.log") && has("debug.xray") && has("debug.quick_acks") && has("interface.uaui_showcase"));
     CHECK(!has("debug.state_cache"));  // waits for the game's start: the settings app's developer page
-    CHECK(!has("roext.window_x"));
+    CHECK(!has("display.window_x"));
     CHECK(!has("renderer.remix"));     // a trial is not a diagnostic
 }
 

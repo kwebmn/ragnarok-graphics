@@ -9,9 +9,6 @@ namespace uagfx::win {
 // monitor (the monitor's mode never changes), or a normal window of window_width x window_height (0 = the game's
 // size), centred on that monitor.
 void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int gameWidth, int gameHeight);
-// 3.0.29-beta.32: while the game's aware window ([display] dpi_aware) is made in window mode - its place and outer size
-// in the monitor's pixels for a client of clientW x clientH points; false, nothing changed: it is made in points
-bool awarePlace(int clientW, int clientH, DWORD style, DWORD ex, int& x, int& y, int& w, int& h);
 
 // The game's window black until the renderer shows its first picture. In full screen the client makes its window
 // 640x480 with a white background, maximises it and only then creates DirectDraw (registry.md section 2): while the
@@ -33,7 +30,7 @@ const char* windowDpiAwareness(HWND hwnd);
 // made under a per-monitor DPI aware (v2) context, its creation alone, where it is wanted: Windows keeps its size in
 // real pixels (no 3839x2159 at 175 %, no composition) while the game's thread, unaware, is told the scaled sizes as
 // before; the window's procedure runs in real pixels. In DllMain after installRoext (its hook is wrapped).
-void installDpiAware();
+void installGameWindow();
 
 // The calling thread's biggest visible top-level window - the game's (the IME's windows are small or hidden) -
 // or null. Part 4: RTX Remix's device is made on it when the renderer starts.
