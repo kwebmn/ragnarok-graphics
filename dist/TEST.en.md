@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.41 — what's new · 2026-12-31
+
+- Lit windows at night: from afar small panes burn as warm as near by, in the usual and in the anime look - the pale blue of the glass used to show through the light.
+
 # uaRO Graphics 3.0.29-beta.40 — what's new · 2026-12-31
 
 - Lit windows at night: 64 more house pictures marked - round windows and tower windows of Aldebaran, the towers and windows of Alberta, the rose windows of Geffen and Yuno, portholes and strip windows of Einbroch and Einbech, Amatsu's barred windows, Ayothaya's, the fanlights and door panes of Brasilis.
