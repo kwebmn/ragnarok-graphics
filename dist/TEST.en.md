@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.30 — what's new · 2026-12-31
+
+- The game in a window with Windows scaling above 100 % and `[display] dpi_aware = 1`: the interface was larger than the launcher said (820×614 instead of 1434×1075), and the window a few pixels larger than asked. The size is exact now.
+- The launcher, "Window size": the list has the usual monitor sizes - 1280×720, 1366×768, 1600×900, 1920×1080, 2560×1440 and others that fit your screen. The recommended one is marked.
+
 # uaRO Graphics 3.0.29-beta.29 — what's new · 2026-12-31
 
 - The launcher, "Screen and renderer": the window's size comes first, as the share of the screen's width it takes. A picture under the lists shows your monitor and the game's window on it, to scale.
