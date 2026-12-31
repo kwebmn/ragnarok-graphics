@@ -28,6 +28,15 @@ Place Place::sized(const panel::Standing& was, const panel::Standing& now, int s
     return after;
 }
 
+void Anchor::stand(const Place& place, panel::Standing& s, int screenW, int screenH) {
+    if (was_ && was_->w == s.w && was_->h != s.h && screenW_ == screenW && screenH_ == screenH) {
+        place.sized(*was_, s, screenW, screenH).stand(s, screenW, screenH);
+        return;
+    }
+    place.stand(s, screenW, screenH);
+    was_ = s, screenW_ = screenW, screenH_ = screenH;
+}
+
 bool Place::read(const std::string& line) {
     float a = 0, b = 0;
     if (std::sscanf(line.c_str(), "at %f %f", &a, &b) != 2) return false;

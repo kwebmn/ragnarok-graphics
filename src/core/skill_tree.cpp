@@ -1,15 +1,31 @@
 #include "core/skill_tree.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace uagfx::skilltree {
 namespace {
 
 #include "core/skill_tree.inc"
 
+// A job's entries, in the server's order: the table goes job by job (3.0.29-beta.56: found at once, the whole of it
+// was gone through for each skill)
+struct Tree {
+    const Entry *from, *to;
+    const Entry* begin() const { return from; }
+    const Entry* end() const { return to; }
+};
+Tree treeOf(int job) {
+    const auto first = [](const Entry* from, int job) {
+        return std::lower_bound(from, std::end(kTree), job, [](const Entry& e, int j) { return int(e.job) < j; });
+    };
+    const Entry* from = first(std::begin(kTree), job);
+    return {from, first(from, job + 1)};
+}
+
 const Entry* find(int job, int id) {
-    for (const Entry& e : kTree)
-        if (e.job == job && e.id == id) return &e;
+    for (const Entry& e : treeOf(job))
+        if (e.id == id) return &e;
     return nullptr;
 }
 
@@ -71,13 +87,8 @@ int homeJob(const std::vector<int>& jobs, int id) {
 }
 
 int order(int job, int id) {
-    int n = 0;
-    for (const Entry& e : kTree) {
-        if (e.job != job) continue;
-        if (e.id == id) return n;
-        ++n;
-    }
-    return 1 << 20;
+    const Entry* e = find(job, id);
+    return e ? int(e - treeOf(job).from) : 1 << 20;
 }
 
 std::vector<std::pair<int, int>> needs(int job, int id) {
@@ -90,8 +101,7 @@ std::vector<std::pair<int, int>> needs(int job, int id) {
 
 std::vector<int> skills(int job) {
     std::vector<int> out;
-    for (const Entry& e : kTree)
-        if (e.job == job) out.push_back(e.id);
+    for (const Entry& e : treeOf(job)) out.push_back(e.id);
     return out;
 }
 

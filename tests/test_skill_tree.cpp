@@ -2,6 +2,7 @@
 // db/skill_tree.txt) - a skill's most levels for a job, the jobs a character's tabs come from, the tab a skill sits
 // on (the job it first comes with) and what it needs
 #include <algorithm>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -10,6 +11,11 @@
 #include "test.hpp"
 
 using namespace uagfx;
+
+namespace table {
+using skilltree::Entry;
+#include "core/skill_tree.inc"
+}  // namespace table
 
 TEST(skill_tree_most_levels) {
     CHECK_EQ(skilltree::maxLevel(1, 5), 10);      // a Swordman's Bash
@@ -29,6 +35,22 @@ TEST(skill_tree_a_characters_jobs_and_tabs) {
     CHECK_EQ(skilltree::homeJob(lk, 355), 4008);  // Aura Blade - the Lord Knight's
     CHECK_EQ(skilltree::homeJob(lk, 13), -1);     // Soul Strike: none of them
     CHECK(skilltree::order(1, 5) < skilltree::order(1, 6));  // the server's order: Bash before Provoke
+}
+
+// 3.0.29-beta.56: a job's entries are looked for as one stretch of the table - the generated one is to go job by job
+TEST(skill_tree_table_goes_job_by_job) {
+    CHECK(std::is_sorted(std::begin(table::kTree), std::end(table::kTree),
+                         [](const auto& a, const auto& b) { return a.job < b.job; }));
+    for (int job : skilltree::jobs()) {
+        std::vector<int> ids;
+        for (const auto& e : table::kTree)
+            if (e.job == job) ids.push_back(e.id);
+        CHECK(!ids.empty() && skilltree::skills(job) == ids);
+        for (size_t i = 0; i < ids.size(); ++i) CHECK_EQ(skilltree::order(job, ids[i]), int(i));
+    }
+    CHECK(skilltree::skills(26).empty());  // jobs the tree has not
+    CHECK(skilltree::skills(70000).empty());
+    CHECK(skilltree::skills(-1).empty());
 }
 
 TEST(skill_tree_what_a_skill_needs) {

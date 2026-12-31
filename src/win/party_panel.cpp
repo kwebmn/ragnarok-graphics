@@ -859,7 +859,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
             }
         }
         if (seat.castSkill && seat.castMs && now < seat.castAt + seat.castMs + 250 && nearHere) {
-            m.casting = clienttables::skillWords(seat.castSkill, codePage);
+            m.casting = clienttables::skillTitle(seat.castSkill, codePage);
             m.castPart = std::clamp(float(double(now - seat.castAt) / double(seat.castMs)), 0.0f, 1.0f);
         }
         // 3.0.11-beta.80: its buffs; 3.0.25-beta.24 ([interface] party_buffs): none shown, or the character's own alone

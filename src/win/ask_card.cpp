@@ -283,7 +283,9 @@ void fill(State& s, const GameAsk* ask) {
     // 3.0.24-beta.22 (the spec's «Скільки штук»: «кнопки 1 / 10 / половина / усе»); ten since 3.0.15-beta.7 (a player:
     // «там де 1 шт зробити десятки 10»)
     std::vector<Rml::String> quick;
-    if (count) quick = {"1", "10", say(Text::CountHalf), say(Text::CountAll)};
+    const Rml::String quicks[] = {"1", "10", say(Text::CountHalf), say(Text::CountAll)};  // as ac::Quick
+    if (count)
+        for (const ac::Quick q : ac::quicks(s.most)) quick.push_back(quicks[int(q)]);
     uikit::put(s.live.doc, "quick", s.quick, std::move(quick));
     uikit::Values(s.live.doc)(s.title, title)(s.message, message)(s.field, s.typed.text)(s.input, input);
     if (s.caret.renew(input ? &s.typed : nullptr, GetTickCount64())) gameedit::dirty(s.live.doc);
@@ -327,8 +329,9 @@ void frame(HWND game, bool on, bool counts, unsigned codePage, double k, int tar
             if (i >= 0 && i < int(bs.size())) press(s, bs[size_t(i)]);
         });
         uikit::on(m, "ask_quick", [&s](int i) {
-            if (s.kind == ac::Kind::Count && i >= 0 && i < ac::kQuicks)
-                takeQuick(s, ac::quickValue(ac::Quick(i), s.most));
+            const std::vector<ac::Quick> offered = ac::quicks(s.most);
+            if (s.kind == ac::Kind::Count && i >= 0 && i < int(offered.size()))
+                takeQuick(s, ac::quickValue(offered[size_t(i)], s.most));
         });
     });
     const bool world = inGameWorld();

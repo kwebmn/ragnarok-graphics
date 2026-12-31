@@ -14,7 +14,7 @@ namespace uagfx::skilltreeview {
 
 // 3.0.11-beta.224 (the skills concept, stage 2: «Дерево»): a tab of «Навички» as a tree - its skills in columns by
 // the depth of their requirements on the tab, a link from each requirement on the tab. 3.0.11-beta.229 (R-EQDQWH:
-// «дерево в котором невозможно разобраться»): no chips of the jobs before and no levels on the links any more (the
+// «дерево в котором невозможно разобраться»): the jobs before's requirements and the levels are not on it (the
 // window's side panel lists every requirement); a link routed through the gaps - to the next column by the gutter,
 // farther along the gap over the skill's row - never under another skill. Boxes at the given scale from the content's
 // top left (the window scrolls it).
@@ -23,17 +23,9 @@ struct Node {
     int col = 0, row = 0;
     panel::Box box;
 };
-struct Chip {  // a requirement from a job before
-    int id = 0;
-    std::string name;
-    int level = 0;
-    panel::Box box;
-};
 struct Link {
-    int to = 0;    // a node's
-    int from = 0;  // a node's, or a chip's
-    bool chip = false;
-    int level = 0;  // the level it needs
+    int to = 0, from = 0;  // the nodes'
+    int level = 0;         // the level it needs
     bool met = false;
 };
 struct Route {  // a link's corners, the content's pixels
@@ -42,13 +34,12 @@ struct Route {  // a link's corners, the content's pixels
 };
 struct Plan {
     std::vector<Node> nodes;
-    std::vector<Chip> chips;
     std::vector<Link> links;
     float w = 0, h = 0;
 };
 
-constexpr float kNodeW = 128, kNodeH = 40, kColStep = 152, kRowStep = 50, kChipW = 116, kChipH = 26, kChipStep = 34;
-constexpr float kChipsW = 158, kMargin = 8, kPlus = 18;  // the chips: 8 + 116, and the elbow past them
+constexpr float kNodeW = 128, kNodeH = 40, kColStep = 152, kRowStep = 50, kMargin = 8;
+constexpr float kPlus = 18;  // over a node's corner
 
 Plan arrange(const skillwin::Data& d, int tab, float scale);
 Route route(const Plan& p, const Link& l, float scale);

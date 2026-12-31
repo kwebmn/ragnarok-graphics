@@ -96,7 +96,7 @@ const Named& namedOf(State& s, uint16_t skill, float scale) {
     Named& n = s.named[skill];
     if (n.aegis.empty() && n.words.empty()) {
         n.aegis = clienttables::skillAegis(skill);
-        n.words = mobcasts::nameOf(clienttables::skillWords(skill, s.codePage), n.aegis);
+        n.words = mobcasts::nameOf(clienttables::skillWords(n.aegis, s.codePage), n.aegis);
         if (n.words.empty()) n.words = "#" + std::to_string(skill);
     }
     if (!n.aegis.empty() && n.iconScale != scale) {

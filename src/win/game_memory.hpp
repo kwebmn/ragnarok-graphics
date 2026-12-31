@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 #include "win/game_camera.hpp"
 
@@ -14,6 +15,9 @@ inline __attribute__((always_inline)) uint32_t read32(uint32_t at) {
     uint32_t v = 0;
     return readGame(at, &v, 4) ? v : 0;
 }
+
+// The letters at `at` up to their zero, so many at most; "" where nothing can be read
+std::string readWords(uint32_t at, size_t most = 96);
 
 // `size` bytes into the game's memory: its heap by the safe store (win/safe_read), uaRO.exe's own image (its code,
 // its tables, its globals) by WriteProcessMemory as before - it makes a page that is not writable writable for it

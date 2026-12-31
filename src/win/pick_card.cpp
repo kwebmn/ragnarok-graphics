@@ -85,8 +85,6 @@ int g_cartChosen = -1;  // the card's choice in the cart's window (it has none o
 constexpr size_t kMostTyped = 40;  // 3.0.24-beta.24: the search's letters
 constexpr uint32_t kBoxFirst = 0x58, kBoxPast = 0x5C, kArrowsWhat = 0x98;
 constexpr uint32_t kSpellsFirst = 0x9C, kSpellsPast = 0xA0;  // .295: Auto Spell's skills
-constexpr uint32_t kSkillNames = 0x74B9AC;  // the game's AEGIS names by skill number (win/skill_window)
-constexpr int kMostSkill = 3000;
 constexpr uint32_t kMenuFirst = 0x6C, kMenuPast = 0x70, kMenuBox = 0x60, kMenuBoxChosen = 100, kMenuSkill = 0x64;
 constexpr uint32_t kList = 0x7C, kChosen = 0x68;
 
@@ -212,23 +210,14 @@ std::vector<pc::Entry> readMenu(uint32_t window, unsigned codePage, bool box) {
     return out;
 }
 
-std::string readText(uint32_t at) {
-    char buf[64] = {};
-    if (!at || !readGame(at, buf, sizeof buf - 1)) return "";
-    return buf;
-}
-
 // .295: Auto Spell's skills - a skill's name (the server's, English) and its icon (its AEGIS name in small letters)
 std::vector<pc::Entry> readSpells(const State& s, uint32_t window) {
     std::vector<pc::Entry> out;
     const uint32_t first = read32(window + kSpellsFirst), past = read32(window + kSpellsPast);
     if (!first || past <= first || (past - first) / 4 > 16) return out;
-    const uint32_t names = read32(kSkillNames);
-    const bool known = names && readText(read32(names + 4)) == "NV_BASIC";
     for (uint32_t at = first; at < past; at += 4) {
         const int id = int(read32(at));
-        std::string aegis = known && id > 0 && id < kMostSkill ? readText(read32(names + 4 * uint32_t(id))) : "";
-        if (aegis.rfind("Skill not defined", 0) == 0) aegis.clear();
+        const std::string aegis = clienttables::skillAegis(id);
         const char* named = skillinfo::name(id);
         pc::Entry e;
         e.name = *named ? std::string(named) : !aegis.empty() ? aegis : "#" + std::to_string(id);

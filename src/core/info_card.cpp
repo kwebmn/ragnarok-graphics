@@ -9,6 +9,7 @@
 #include "core/item_desc.hpp"
 #include "core/item_elements.hpp"
 #include "core/item_texts.hpp"
+#include "core/text.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 
@@ -70,6 +71,18 @@ int rowOf(const Layout& L, const npctalk::Placed& p) {
 }
 
 }  // namespace
+
+std::vector<std::string> withoutName(std::vector<std::string> lines, const std::string& name) {
+    const auto letters = [](const std::string& s) {  // and digits alone, small ones; what is not ASCII as it is
+        std::string out;
+        for (const char c : text::lower(s))
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || (c & 0x80) != 0) out += c;
+        return out;
+    };
+    if (!lines.empty() && (lines.front().empty() || letters(lines.front()) == letters(name)))
+        lines.erase(lines.begin());
+    return lines;
+}
 
 LearnedSkill skillOfCard(const std::string& shown, const std::vector<LearnedSkill>& session,
                          const std::map<std::string, std::string>& names) {

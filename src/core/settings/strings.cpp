@@ -12323,6 +12323,8 @@ constexpr Entry kTexts[] = {
     // 3.0.29-beta.54: said when the server does not take the zeny offered in a trade
     {Text::TradeZenyRefused, "The partner cannot hold this much zeny", "Партнер не може взяти стільки зені",
      "Партнёр не может взять столько зени"},
+    // 3.0.29-beta.56: the controller's X in the skills' plan
+    {Text::SkillsPadLower, "−1 level", "−1 рівень", "−1 уровень"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -30,18 +30,16 @@ namespace cb = uagfx::castbar;
 // uaRO.exe's: the character's account; the game mode's world (+0xC4) and its player (+0x3C - FUN_0058b560's caster
 // when 0x013e names the character); the player's cast gauge (UI window +0x220: FUN_0054cfc0 makes it at the actor's
 // message 0x52, FUN_0054ac00 moves it each frame and takes it away at the cast's end + 0x22C, its start + 0x230); the
-// gauge's class (FUN_0044a110), a window's place (+0x14 x, y, w, h) and shown flag (+0x38); the skills' names
-// (FUN_00505ce0: [0x74B9AC][id], 0 < id < 0x3FD)
+// gauge's class (FUN_0044a110), a window's place (+0x14 x, y, w, h) and shown flag (+0x38)
 constexpr uint32_t kOwnAccount = 0x771F7C, kWorld = 0xC4, kPlayer = 0x3C, kGauge = 0x220, kCastEnd = 0x22C;
-constexpr uint32_t kCastStart = 0x230, kGaugeClass = 0x696C18, kRect = 0x14, kShown = 0x38, kSkillNames = 0x74B9AC;
-constexpr int kMostSkill = 0x3FD;
+constexpr uint32_t kCastStart = 0x230, kGaugeClass = 0x696C18, kRect = 0x14, kShown = 0x38;
 using TimeFn = DWORD(WINAPI*)();
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the cast drawn by uaUI
     int sheetGen = 0;
     bool sheetShown = false;
-    bool on = false, shown = false, namesChecked = false, namesKnown = false;
+    bool on = false, shown = false;
     float k = 0, scale = 1;
     uint32_t hidGauge = 0;  // the game's gauge this one hides
     uint16_t skill = 0;     // the character's last cast
@@ -61,12 +59,6 @@ State& state() {
     return s;
 }
 
-std::string readString(uint32_t at) {
-    char buf[48] = {};
-    if (!at || !readGame(at, buf, sizeof buf - 1)) return "";
-    return buf;
-}
-
 // The game's clock of the cast's times (its own winmm, already loaded; GetTickCount's near enough without it)
 DWORD gameTime() {
     static TimeFn fn = [] {
@@ -75,18 +67,6 @@ DWORD gameTime() {
                      : nullptr;
     }();
     return fn ? fn() : GetTickCount();
-}
-
-// The skill's name in the game's table ("MG_FIREBOLT"); "" none - the table checked once by its first name
-std::string aegisOf(State& s, int id) {
-    if (!s.namesChecked) {
-        s.namesChecked = true;
-        const uint32_t names = read32(kSkillNames);
-        s.namesKnown = names && readString(read32(names + 4)) == "NV_BASIC";
-        if (!s.namesKnown) LOG_INFO("cast: the game's skills' names are not where this build has them - no names");
-    }
-    if (!s.namesKnown || id <= 0 || id >= kMostSkill) return "";
-    return readString(read32(read32(kSkillNames) + 4 * uint32_t(id)));
 }
 
 // The game's gauge back as it was - only while it is still the player's own: one the game took away at the cast's end
@@ -151,14 +131,12 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     const float scale = uistyle::partScale(k);
     s.k = float(k);
     s.scale = scale;
-    if (s.skill && s.aegis.empty()) s.aegis = aegisOf(s, s.skill);
+    if (s.skill && s.aegis.empty()) s.aegis = clienttables::skillAegis(s.skill);
     cb::Data& d = s.data;
     d.name.clear();
     d.icon = nullptr;
     if (!s.aegis.empty()) {
-        const auto& names = clienttables::skillNames();
-        const auto n = names.find(s.aegis);
-        d.name = n != names.end() ? utf8Of(widened(hotbar::spaced(n->second), codePage)) : s.aegis;
+        d.name = clienttables::skillWords(s.aegis, codePage);
         d.icon = clienttables::icon(hotbar::lowered(s.aegis), cb::iconSide(scale), 4 * scale);
     }
     const int total = int(end - start), past = std::clamp(int(now - start), 0, total);

@@ -16,6 +16,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
+#include "win/game_skill.hpp"
 #include "win/game_wnd.hpp"
 #include "win/gear.hpp"
 #include "win/log.hpp"
@@ -40,20 +41,11 @@ constexpr ULONGLONG kReadMs = 200;
 
 constexpr PlacedWindow::Kept kKept{"stats", layout::kStatsState, {0.57f, 0.2f}, uistyle::readingScale};
 
-// .297, .298: the plan buffs' skills as learned, from the session's skill list (win/skill_window's: a node's record
-// at +8 - the skill +4, its level +12)
-constexpr uint32_t kSkillList = 0x771148 + 0x2D8;
+// .297, .298: the plan buffs' skills as learned
 void readLearned(sw::Data& d) {
-    for (int& l : d.learned) l = 0;
-    const uint32_t head = read32(kSkillList);
-    if (!head) return;
-    uint32_t node = read32(head);
-    for (int n = 0; node && node != head && n < 600; ++n, node = read32(node)) {
-        int32_t r[4] = {};
-        if (!readGame(node + 8, r, sizeof r)) break;
-        for (int i = 0; i < sw::kPlanBuffs; ++i)
-            if (sw::kPlanBuffSpecs[i].skill && r[1] == sw::kPlanBuffSpecs[i].skill)
-                d.learned[i] = std::clamp(int(r[3]), 0, 10);
+    for (int i = 0; i < sw::kPlanBuffs; ++i) {
+        const int skill = sw::kPlanBuffSpecs[i].skill;
+        d.learned[i] = skill ? std::min(gameskill::level(skill), 10) : 0;
     }
 }
 

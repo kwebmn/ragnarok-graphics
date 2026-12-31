@@ -51,6 +51,9 @@ int textureLoads(const std::string& source);
 // it on the screen lies bare in a flex box - RmlUi lays such a word at no width, it is not drawn (`bare`: meant so)
 void close(Rml::ElementDocument* doc, bool bare = false);
 std::string bareWords(Rml::Element* root);  // those words, each «its box's classes: the word», a line each
+// 3.0.29-beta.56: the interface's own face (tests/plex_face) in the stand-in's place for the documents loaded after
+// it - whether words have room; false: the stand-in's even letters again
+void plex(bool on);
 // 3.0.24-beta.33 (R-8BCJAH «белый интерфейс не читабелен»): the built-in theme served through a theme (core/ui_theme
 // themedCss) for the documents loaded after it; nullptr: as built (dark)
 void theme(const uagfx::uitheme::Theme* t);

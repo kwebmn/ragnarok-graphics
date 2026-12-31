@@ -36,6 +36,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_skill.hpp"
 #include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/reference_load.hpp"
@@ -65,6 +66,7 @@ using uapad::gamewindow::Blocker;
 constexpr gamewnd::Known kGame[2] = {{gamewnd::kManager + 0xC8, 0x698D88, 0x478300},
                                      {gamewnd::kManager + 0xD4, 0x698EB8, 0x479910}};
 constexpr int kItemCardWindow = 0xC, kShowItem = 0x18, kCloseButton = 0x87;
+constexpr int kSkillCardWindow = 0x2E, kShowSkill = 0x3D;
 // The item card's ITEM_INFO at +0x60: its count +0x10, its slots' four cards +0x1C, its number's words (an MSVC 6
 // std::string: its text +0x30, its length +0x34), identified +0x3C, refined +0x40. The skill card's skill: its name
 // as shown (FUN_00505d60's, «Coin Flip» - 3.0.11-beta.200: not its AEGIS name) - its text +0x78, its length +0x7C
@@ -74,9 +76,6 @@ constexpr uint32_t kNameLen = kInfo + 0x34, kKnown = kInfo + 0x3C, kRefine = kIn
 // equipment list's (0x00a4) and the wear's IsDamaged, put next to identified (uaRO.exe 0x5824fc)
 constexpr uint32_t kBroken = kInfo + 0x3D;
 constexpr uint32_t kAegisText = 0x78, kAegisLen = 0x7C;
-// The session's skills (a list: a node's next +0, its level +0x14, its AEGIS name's char* +0x24)
-constexpr uint32_t kSkills = 0x771148 + 0x2D8, kSkillLevel = 0x14, kSkillName = 0x24;
-constexpr size_t kMostNodes = 1024;
 
 struct Tables {
     bool read = false;
@@ -466,19 +465,11 @@ void cardCard(State& s, One& o, int id) {
     LOG_INFO("cards: a slot's card shows %s (#%d) in its own window", v.title.c_str(), id);
 }
 
-// The character's skills: their AEGIS names and levels (the session's list, as «Навички» reads it)
+// The character's skills: their AEGIS names and levels
 std::vector<ic::LearnedSkill> sessionSkills() {
     std::vector<ic::LearnedSkill> out;
-    const uint32_t head = read32(kSkills);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        char name[48] = {};
-        const uint32_t at = read32(node + kSkillName);
-        if (!at || !readGame(at, name, sizeof name - 1)) continue;
-        name[sizeof name - 1] = 0;
-        out.push_back(ic::LearnedSkill{name, int(read32(node + kSkillLevel))});
-    }
+    for (const gameskill::Skill& k : gameskill::all())
+        if (!k.aegis.empty()) out.push_back(ic::LearnedSkill{k.aegis, k.level});
     return out;
 }
 
@@ -513,16 +504,8 @@ std::vector<std::string> skillFacts(State& s, const std::string& aegis) {
     }
     if (!sp.empty()) out.push_back(settings::fmt(say(settings::Text::SkillsSp), {sp}));
     std::string needs;
-    for (const auto& [need, lv] : skilltree::needs(job, id)) {
-        const std::string a = clienttables::skillAegis(need);
-        const auto& names = clienttables::skillNames();
-        const auto n = names.find(a);
-        const char* server = skillinfo::name(need);
-        const std::string named = n != names.end() ? utf8(s, hotbar::spaced(n->second))
-                                  : server && *server ? std::string(server)
-                                                      : "#" + std::to_string(need);
-        needs += (needs.empty() ? "" : ", ") + named + " " + std::to_string(lv);
-    }
+    for (const auto& [need, lv] : skilltree::needs(job, id))
+        needs += (needs.empty() ? "" : ", ") + clienttables::skillTitle(need, s.codePage) + " " + std::to_string(lv);
     if (!needs.empty()) out.push_back(settings::fmt(say(settings::Text::SkillsNeeds), {needs}));
     return out;
 }
@@ -540,17 +523,12 @@ void skillCard(State& s, One& o, uint32_t window) {
     if (o.what.rfind(aegis + '|', 0) != 0) o.show.scroll = 0;
     o.what = what;
     ic::Card c;
-    const auto& names = clienttables::skillNames();
-    const auto n = names.find(aegis);
-    c.title = n != names.end() ? utf8(s, hotbar::spaced(n->second)) : aegis;
+    c.title = clienttables::skillWords(aegis, s.codePage);
     c.note = level > 0 ? settings::fmt(say(settings::Text::CardLevel), {std::to_string(level)})
                        : say(settings::Text::CardNotLearned);
     const auto d = s.tables.skills.find(aegis);
-    if (d != s.tables.skills.end()) {
-        c.lines = utf8Lines(s, ic::forJob(d->second, ownJob(), jobWords));  // .270: the character's job's
-        if (!c.lines.empty() && c.lines.front() == utf8(s, n != names.end() ? hotbar::spaced(n->second) : aegis))
-            c.lines.erase(c.lines.begin());  // its first line its name again
-    }
+    if (d != s.tables.skills.end())  // .270: the character's job's
+        c.lines = ic::withoutName(utf8Lines(s, ic::forJob(d->second, ownJob(), jobWords)), c.title);
     // 3.0.24-beta.27 (the narrow «Навички»: its side panel's facts here) - after the description, or in its place
     const std::vector<std::string> facts = skillswin::cardFactsOf(aegis);
     if (!c.lines.empty() && !facts.empty()) c.lines.push_back("");
@@ -862,8 +840,7 @@ std::vector<std::string> skillDescription(const std::string& aegis, const std::s
     if (d == s.tables.skills.end()) return out;
     for (const std::string& l : ic::forJob(d->second, ownJob(), jobWords))  // .270: the character's job's
         out.push_back(utf8(s, gamewords::withoutColours(l)));
-    if (!out.empty() && (out.front() == name || out.front().empty())) out.erase(out.begin());
-    return out;
+    return ic::withoutName(std::move(out), name);
 }
 
 std::vector<std::string> itemDescriptionMarked(int id) {
@@ -879,6 +856,18 @@ int slotsOf(int id) {
     readTables(s);
     const auto it = s.tables.slots.find(id);
     return it == s.tables.slots.end() ? 0 : it->second;
+}
+
+bool showSkill(int id) {
+    static int of = 0;
+    const bool again = kGame[int(Kind::Skill)].now() && of == id;
+    of = 0;
+    if (again) return gamewnd::remove(kSkillCardWindow), false;
+    const uint32_t window = id > 0 ? gamewnd::make(kSkillCardWindow) : 0;
+    if (!window) return false;
+    gamewnd::tell(window, kShowSkill, id);
+    of = id;
+    return true;
 }
 
 bool showItem(uint32_t itemInfo) {

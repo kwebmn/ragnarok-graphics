@@ -41,9 +41,11 @@ bool collectionPixels(const std::string& file, std::vector<uint32_t>& argb, int&
 // names it by the card's number)
 bool cardArtPixels(const std::string& file, std::vector<uint32_t>& argb, int& width, int& height);
 // 3.0.11-beta.81: a skill's AEGIS name by its id in the game's table ([0x74B9AC][id], FUN_00505ce0 - checked once by
-// its first name, NV_BASIC); "" none. Its words as the client's skillnametable has them (UTF-8), else its AEGIS name
+// its first name, NV_BASIC); "" none. A skill's words by that name as the client's skillnametable has them (UTF-8),
+// the name itself when it has none; and by its id, the server's name (core/skill_info) where the client has neither
 std::string skillAegis(int id);
-std::string skillWords(int id, unsigned codePage);
+std::string skillWords(const std::string& aegis, unsigned codePage);
+std::string skillTitle(int id, unsigned codePage);
 // A client's file as the game finds it (its zips and updates too), else from the game's folder's archives
 bool readClientFile(const std::string& entry, std::string& out);
 // 3.0.18-beta.112: the cards' words in things' names (data\cardprefixnametable.txt, cardpostfixnametable.txt),

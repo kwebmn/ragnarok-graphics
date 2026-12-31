@@ -23,5 +23,17 @@ TEST(count_limit_quick_choices_one_ten_half_all) {
     CHECK_EQ(askcard::quickValue(askcard::Quick::Ten, 7), 7);
     CHECK_EQ(askcard::quickValue(askcard::Quick::Half, 7), 3);
     CHECK_EQ(askcard::quickValue(askcard::Quick::All, 7), 7);
-    CHECK_EQ(askcard::kQuicks, 4);
+}
+
+// 3.0.29-beta.56: of two apples «10» and «half» were what «all» and «1» are
+TEST(count_limit_quick_choices_worth_offering) {
+    using askcard::Quick;
+    const std::vector<Quick> all{Quick::One, Quick::Ten, Quick::Half, Quick::All};
+    CHECK(askcard::quicks(2) == (std::vector<Quick>{Quick::One, Quick::All}));
+    CHECK(askcard::quicks(3) == (std::vector<Quick>{Quick::One, Quick::All}));
+    CHECK(askcard::quicks(4) == (std::vector<Quick>{Quick::One, Quick::Half, Quick::All}));
+    CHECK(askcard::quicks(10) == (std::vector<Quick>{Quick::One, Quick::Half, Quick::All}));
+    CHECK(askcard::quicks(11) == all);
+    CHECK(askcard::quicks(30000) == all);
+    CHECK(askcard::quicks(0) == all);  // how many there are not known
 }

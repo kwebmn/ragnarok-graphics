@@ -91,14 +91,14 @@ constexpr uint32_t kSetTextWords = 0x4431C0;
 constexpr uint32_t kMode = 0x772D60, kBattle = 0x772D54, kTyping = 0x772D58;
 // The character's account, the session's skills (a list: a node's next at +0, its SKILL_INFO at +8 - its id +4, its
 // name +0x1C, FUN_00642860)
-constexpr uint32_t kOwnAccount = 0x771F7C, kSkills = 0x771148 + 0x2D8;
+constexpr uint32_t kOwnAccount = 0x771F7C;
 constexpr int kAway = -4000;  // the game's chat window's x while the new one shows
 using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
 
-constexpr size_t kMostLines = 400, kMostBattle = 300, kMostPending = 512, kMostNodes = 512;
+constexpr size_t kMostLines = 400, kMostBattle = 300, kMostPending = 512;
 constexpr ULONGLONG kQuietMs = 12000, kBlinkMs = 530, kKillExpMs = 2500, kHitKeepMs = 20000;
 constexpr ULONGLONG kServerExpMs = 120000;  // 3.0.12-beta.3
 
@@ -168,7 +168,6 @@ struct State {
     uint32_t party = cp::kParty, guild = cp::kGuild, own = 0, others = 0;
     int serverExpTold = 0;
     ULONGLONG killAt = 0;
-    std::map<uint16_t, std::string> skillNames;
     int linesTold = 0, clicksTold = 0;
     int tabChannelTold = 0;  // 3.0.27-beta.1: a tab turned the line's channel
     // 3.0.11-beta.240 (the chat concept, stage 1): the last who whispered (/r), a command's channel and whisper to put
@@ -874,38 +873,12 @@ std::string actorName(const State& s, uint32_t id, uint32_t me) {
     return "?";
 }
 
-// One of the character's skills by its id: its name's words (data\skillnametable.txt by its name in the session's
-// list); "" none
-std::string skillName(State& s, uint16_t id) {
-    if (!id) return "";
-    const auto known = s.skillNames.find(id);
-    if (known != s.skillNames.end()) return known->second;
-    std::string words;
-    const uint32_t head = read32(kSkills);
-    uint32_t node = head ? read32(head) : 0;
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        if (read32(node + 8 + 4) != id) continue;
-        char buf[48] = {};
-        const uint32_t at = read32(node + 8 + 0x1C);
-        if (!at || !readGame(at, buf, sizeof buf - 1)) break;
-        std::string aegis(buf, strnlen(buf, sizeof buf - 1));
-        for (char& c : aegis)
-            if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
-        const auto& table = clienttables::skillNames();
-        const auto w = table.find(aegis);
-        words = w != table.end() ? hotbar::spaced(w->second) : aegis;
-        break;
-    }
-    s.skillNames[id] = words;
-    return words;
-}
-
 void battleHit(State& s, const packets::Hit& h, uint32_t me) {
     cp::Line l;
     l.kind = cp::Kind::Battle;
     l.ms = GetTickCount64();
     const bool mine = h.source == me;
-    const std::string skill = mine ? skillName(s, h.skill) : "";
+    const std::string skill = mine ? clienttables::skillWords(clienttables::skillAegis(h.skill), s.codePage) : "";
     if (!skill.empty())
         l.spans.push_back(cp::Span{skill, cp::kSystem, true, false});
     else

@@ -8,6 +8,7 @@
 
 #include "core/equip_window.hpp"
 #include "core/hash64.hpp"
+#include "core/skill_window.hpp"
 #include "core/stat_window.hpp"
 #include "core/trade_window.hpp"
 #include "test.hpp"
@@ -181,6 +182,61 @@ TEST(window_keys_what_the_gears_window_shows) {
         [](S& s) { s.keys = true; },             [](S& s) { s.picking = 4; },
         [](S& s) { s.pickFocus = 4; },           [](S& s) { s.dropFits = 4; },
         [](S& s) { s.asked = true; },
+    };
+    CHECK_EQ(unseen(S{}, all), 0);
+}
+
+TEST(window_keys_the_skills) {
+    using D = skillwin::Data;
+    using K = skillwin::Skill;
+    D d;
+    d.tabs.resize(2);
+    d.tabs[1].skills.resize(2);
+    Changes<D> all = {
+        [](D& x) { x.points = 3; },
+        [](D& x) { x.notice = "Basic Skill 9"; },
+        [](D& x) { x.tabs.pop_back(); },
+        [](D& x) { x.tabs[1].name = "Knight"; },
+        [](D& x) { x.tabs[1].choices = {"Knight"}; },
+        [](D& x) { x.tabs[1].choices = {"Knight", "Crusader"}; },
+        [](D& x) { x.tabs[1].chosen = 1; },
+        [](D& x) { x.tabs[1].skills.pop_back(); },
+    };
+    const std::function<void(K&)> ofSkill[] = {
+        [](K& k) { k.id = 101; },
+        [](K& k) { k.name = "Bash"; },
+        [](K& k) { k.aegis = "SM_BASH"; },
+        [](K& k) { k.needs = "Bash 5"; },
+        [](K& k) { k.type = 102; },
+        [](K& k) { k.level = 103; },
+        [](K& k) { k.most = 104; },
+        [](K& k) { k.use = 105; },
+        [](K& k) { k.sp = 106; },
+        [](K& k) { k.range = 107; },
+        [](K& k) { k.up = true; },
+        [](K& k) { k.lock = skillwin::Lock::Quest; },
+        [](K& k) { k.lockJob = "Swordsman"; },
+        [](K& k) { k.req = {{5, 5}}; },
+        [](K& k) { k.target = 108; },
+        [](K& k) { k.spLevels = {15}; },
+        [](K& k) { k.desc = {"A blow."}; },
+        [](K& k) { k.icon = &picture(); },
+        [](K& k) { k.sent = true; },
+    };
+    for (const auto& change : ofSkill) all.push_back([change](D& x) { change(x.tabs[1].skills[1]); });
+    CHECK_EQ(unseen(d, all), 0);
+}
+
+TEST(window_keys_what_the_skills_window_shows) {
+    using S = skillwin::Show;
+    using skillwin::Part;
+    const Changes<S> all = {
+        [](S& s) { s.rows = 12; },      [](S& s) { s.tab = 2; },           [](S& s) { s.scroll = 3; },
+        [](S& s) { s.focus = 4; },      [](S& s) { s.pad = true; },        [](S& s) { s.sony = true; },
+        [](S& s) { s.keys = true; },    [](S& s) { s.tree = true; },       [](S& s) { s.treeX = 5; },
+        [](S& s) { s.treeY = 6; },      [](S& s) { s.plan = true; },       [](S& s) { s.applying = true; },
+        [](S& s) { s.hover.part = Part::Row; }, [](S& s) { s.hover = {Part::Row, 1}; },
+        [](S& s) { s.hover = {Part::Plus, 1}; },
     };
     CHECK_EQ(unseen(S{}, all), 0);
 }

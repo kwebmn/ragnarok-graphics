@@ -18,6 +18,7 @@
 #include "win/char_figure.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_skill.hpp"
 #include "win/hero_picture.hpp"
 #include "win/hud_edit.hpp"
 #include "win/item_lists.hpp"
@@ -45,8 +46,7 @@ namespace ns = uagfx::nextstep;
 using settings::Text;
 using uapad::gamewindow::Blocker;
 
-constexpr uint32_t kSkillList = 0x771148 + 0x2D8;  // the session's skills (win/skill_window)
-constexpr int kBasicSkill = 1;                     // NV_BASIC
+constexpr int kBasicSkill = 1;  // NV_BASIC
 constexpr uint32_t kItemsCommand = 0x80, kStatsCommand = 0x7E, kSkillsCommand = 0x82;  // win/char_block pressGame
 constexpr ULONGLONG kLookMs = 250;      // how often the character is looked at
 constexpr ULONGLONG kGoodbyeMs = 9000;  // how long the hidden card says where it is brought back
@@ -149,18 +149,6 @@ ns::Kept* kept(State& s) {
     return s.who.empty() || it == s.file.chars.end() ? nullptr : &it->second;
 }
 
-int basicSkill() {
-    const uint32_t head = read32(kSkillList);
-    if (!head) return 0;
-    uint32_t node = read32(head);
-    for (int n = 0; node && node != head && n < 600; ++n, node = read32(node)) {
-        int32_t r[4] = {};  // its id the second number, its level the fourth (win/skill_window)
-        if (!readGame(node + 8, r, sizeof r)) break;
-        if (r[1] == kBasicSkill) return r[3];
-    }
-    return 0;
-}
-
 bool look(ns::Now& n, bool& dead) {
     charstatus::Status c;
     int w = 0, h = 0;
@@ -171,7 +159,7 @@ bool look(ns::Now& n, bool& dead) {
     n.job = heropicture::own().job;
     n.baseLevel = c.baseLevel, n.jobLevel = c.jobLevel, n.baseExp = c.baseExp;
     n.statusPoints = c.statusPoints, n.skillPoints = c.skillPoints;
-    n.basicSkill = basicSkill();
+    n.basicSkill = gameskill::level(kBasicSkill);
     itemlists::gear(n.worn, n.wearable);
     return true;
 }

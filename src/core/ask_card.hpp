@@ -30,8 +30,9 @@ std::string boxWords(const std::string& now, const std::string& words, bool boxU
 // 3.0.11-beta.155: a count's quick choices - one, half, all of its most (half at least one); 3.0.24-beta.22 (the
 // spec's «Скільки штук»: «кнопки 1 / 10 / половина / усе»): one, ten, half, all
 enum class Quick : uint8_t { One, Ten, Half, All };
-constexpr int kQuicks = 4;
 int quickValue(Quick q, int most);
+// 3.0.29-beta.56: those worth offering for that many - no «10» of ten and fewer, no half of three; 0 not known: all
+std::vector<Quick> quicks(int most);
 // 3.0.18-beta.190 (the tester: «жму ентер не кидає на склад, а мишкою на Готово - все перекине»): what a count's
 // field takes when Enter is pressed - the most when it is empty (as «Готово» does: the field is emptied as the card
 // shows, 3.0.15-beta.7), "" to leave it as it is (the player's digits)

@@ -28,6 +28,20 @@ infocard::Texts texts() {
 
 }  // namespace
 
+// 3.0.29-beta.56: the first line dropped when it is the thing's name again, whichever way it is written
+TEST(info_card_a_description_without_the_name_again) {
+    using Lines = std::vector<std::string>;
+    const auto left = [](const Lines& lines, const char* name) { return infocard::withoutName(lines, name); };
+    CHECK(left({"Fire Wall", "MAX Lv : 10"}, "Fire Wall") == Lines{"MAX Lv : 10"});
+    CHECK(left({"Anklesnare", "MAX Lv : 5"}, "Ankle Snare") == Lines{"MAX Lv : 5"});
+    CHECK(left({"Two-Handed Quicken"}, "Twohand Quicken") == Lines{"Two-Handed Quicken"});  // another name
+    CHECK(left({"", "MAX Lv : 5"}, "Ankle Snare") == Lines{"MAX Lv : 5"});
+    CHECK(left({"Вогняна стіна", "Рівнів: 10"}, "Вогняна  Стіна").size() == 2);  // no small letters of ours: as it is
+    CHECK(left({"Вогняна Стіна", "Рівнів: 10"}, "Вогняна  Стіна") == Lines{"Рівнів: 10"});
+    CHECK(left({"Catches a monster"}, "Ankle Snare") == Lines{"Catches a monster"});
+    CHECK(left({}, "Ankle Snare").empty());
+}
+
 // The tables: «1201#» then its lines then «#»; a skill's «MG_FIREWALL#» alike; «//» lines and the CR skipped
 TEST(info_card_reads_the_description_tables) {
     const std::string items = "//file start\r\n501#\r\nA potion ^000088about 45 HP^000000.\r\n"

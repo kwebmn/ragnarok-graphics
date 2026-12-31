@@ -66,6 +66,31 @@ TEST(window_place_of_a_window_sized_by_the_player) {
     CHECK_EQ(s.y, 200);
 }
 
+// 3.0.29-beta.56: a tab of another height opened - the window is not to jump under the pointer
+TEST(window_place_its_corner_stays_while_its_height_changes) {
+    winplace::Anchor anchor;
+    winplace::Place place{0.5f, 0.5f};
+    panel::Standing s;
+    const auto at = [&](int w, int h, int screenH = 1080) {
+        s.w = w, s.h = h;
+        anchor.stand(place, s, 1920, screenH);
+        return std::pair<int, int>{s.x, s.y};
+    };
+    using At = std::pair<int, int>;
+    CHECK(at(600, 700) == (At{660, 190}));
+    CHECK(at(600, 746) == (At{660, 190}));   // by its shares alone it would stand 23 higher
+    CHECK(at(600, 700) == (At{660, 190}));
+    CHECK(at(600, 1000) == (At{660, 80}));   // does not fit there: as low as it can
+    CHECK(at(600, 746) == (At{660, 190}));   // ... and back again
+    CHECK(at(900, 746) == (At{510, 167}));   // another width, another look of it: by its shares
+    CHECK(at(900, 700) == (At{510, 167}));
+    CHECK(at(900, 700, 900) == (At{510, 100}));  // another screen
+    place = {0.0f, 1.0f};  // dragged by its title
+    anchor.forget();
+    CHECK(at(900, 700, 900) == (At{0, 200}));
+    CHECK(at(900, 600, 900) == (At{0, 200}));
+}
+
 TEST(window_place_kept_as_a_line) {
     winplace::Place at{0.1234f, 0.9f};
     CHECK_EQ(at.line(), std::string("at 0.1234 0.9000\n"));  // as the files of the versions before

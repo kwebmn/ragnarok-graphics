@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include <optional>
 #include <string>
 
 #include "core/window_panel.hpp"
@@ -18,6 +19,18 @@ struct Place {
     // its line of the window's file, «at 0.3000 0.2300»; false: another line, or no shares in it - what stood is kept
     bool read(const std::string& line);
     std::string line() const;
+};
+
+// 3.0.29-beta.56 (the live check of .55: «Навички» went 26 pixels up under the pointer as «Наступна» was opened, its
+// row of jobs making it taller): a window of another height than before - its top left corner stays where it was, as
+// far as the window fits there. Of another width, or on another screen, it stands by its shares
+class Anchor {
+public:
+    void stand(const Place& place, panel::Standing& s, int screenW, int screenH);
+    void forget() { was_.reset(); }  // put elsewhere
+private:
+    std::optional<panel::Standing> was_;
+    int screenW_ = 0, screenH_ = 0;
 };
 
 // A window's file, line by line (the empty ones left out)

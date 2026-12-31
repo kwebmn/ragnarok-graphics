@@ -60,6 +60,7 @@ std::string tipFirstOf(const Item& it) {
 std::string tipSecondOf(const Item& it, const Texts& t) {
     const Use u = useOf(it);
     std::string s = !t.all.empty()                      ? t.all  // 3.0.11-beta.115: «Склад»'s
+                    : it.worn                            ? ""     // 3.0.29-beta.56: not «put on» what is on
                     : u == Use::Use || u == Use::Confirm ? t.use
                     : u == Use::Wear || u == Use::Ammo   ? t.wear
                     : u == Use::Card                     ? t.card

@@ -1,6 +1,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include <RmlUi/Core/ElementUtilities.h>
+
 #include "rml_host.hpp"
 #include "core/window_sizes.hpp"
 #include "test.hpp"
@@ -308,6 +310,9 @@ TEST(uikit_item_grid_tabs_are_icons_named_on_hover) {
                     CHECK(seen == 1);
                     CHECK(tip->GetInnerRML() == "Usable");
                     CHECK(tip->GetAbsoluteOffset(Rml::BoxArea::Border).x >= ta.x + ts.x - 0.5f);  // beside it
+                    // 3.0.29-beta.56: its ground under the whole name (it ended at a few pixels, the name ran on past)
+                    CHECK(tip->GetBox().GetSize(Rml::BoxArea::Content).x + 0.5f >=
+                          float(Rml::ElementUtilities::GetStringWidth(tip, "Usable")));
                 }
             }
             ++seen;

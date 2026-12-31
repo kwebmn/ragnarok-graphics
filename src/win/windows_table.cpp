@@ -130,9 +130,8 @@ constexpr Row things(Win win, const char* name, Blocker blocker, const char* siz
 constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
     things<itemswin::window>(Win::Items, "«Речі»", Blocker::Items, "items"),
     PLACED(Stats, statswin, "«Характеристики»").closes(CLOSED_BY(statswin, Close)).sized("stats"),
-    WINDOW(Skills, skillswin, "«Навички»")
+    PLACED(Skills, skillswin, "«Навички»")
         .closes(CLOSED_BY(skillswin, Close))
-        .moves([](int x, int y, bool) { skillswin::moveTo(x, y); })
         .sized("skills", Corner::Rows, 8),  // core/skill_window kRows
     PLACED(Equip, equipwin, "«Спорядження»")
         .closes(CLOSED_BY(equipwin, Close))

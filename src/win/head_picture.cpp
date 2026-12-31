@@ -21,13 +21,6 @@ const std::string kHuman = "\xC0\xCE\xB0\xA3\xC1\xB7\\\xB8\xD3\xB8\xAE\xC5\xEB\\
 const std::string kHairPalettes = "\xB8\xD3\xB8\xAE\\\xB8\xD3\xB8\xAE";            // 머리\머리
 const std::string kMan = "\xB3\xB2", kWoman = "\xBF\xA9";                            // 남, 여
 
-std::string readString(uint32_t at) {
-    char buf[64] = {};
-    if (!at || !readGame(at, buf, sizeof buf - 1)) return "";
-    buf[sizeof buf - 1] = 0;
-    return buf;
-}
-
 }  // namespace
 
 bool readFile(const std::string& entry, std::string& out) {
@@ -43,9 +36,9 @@ bool readFile(const std::string& entry, std::string& out) {
 bool headFiles(int sex, int head, int colour, std::string& spr, std::string& act, std::string* from) {
     sex = sex != 0 ? 1 : 0;  // as FUN_0062e7b0: not 0 - a man
     if (head <= 0) head = 1;  // FUN_00639900's for none
-    std::string folder = readString(read32(read32(kFolders) + 4 * uint32_t(sex)));
-    std::string name = readString(read32(read32(sex ? kManHeads : kWomanHeads) + 4 * uint32_t(head)));
-    std::string ending = readString(read32(read32(kEndings) + 4 * uint32_t(sex)));
+    std::string folder = readWords(read32(read32(kFolders) + 4 * uint32_t(sex)));
+    std::string name = readWords(read32(read32(sex ? kManHeads : kWomanHeads) + 4 * uint32_t(head)));
+    std::string ending = readWords(read32(read32(kEndings) + 4 * uint32_t(sex)));
     if (folder.empty() || name.empty()) {  // the plain heads' names, as the game's own "%d_남.spr"
         folder = sex ? kMan : kWoman;
         name = std::to_string(head);

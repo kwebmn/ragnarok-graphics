@@ -40,7 +40,7 @@ bool PlacedWindow::open(bool something, HWND game, double pixels, int w, int h) 
                 if (!own_.read(line)) keptLine(line);
             });
     }
-    if (fresh) now_ = own_;
+    if (fresh) now_ = own_, anchor_.forget();
     if (moving && windrag::lost(title_, buttonHeld(), GetTickCount64())) letGo();
     const uint64_t size = windowstack::sizeStamp(win);
     if (size != size_) {
@@ -56,11 +56,13 @@ bool PlacedWindow::open(bool something, HWND game, double pixels, int w, int h) 
 // ... its top left corner still where it was, the player sizing it: its share of the room left free is another then
 void PlacedWindow::stand() {
     panel::Standing& s = stands();
+    if (fresh) anchor_.forget();  // its height is its core's guess till the document is laid out
     if (sizing_) {
         own_ = sizing_->own.sized(sizing_->was, s, targetW, targetH);
         now_ = sizing_->now.sized(sizing_->was, s, targetW, targetH);
+        anchor_.forget();
     }
-    now_.stand(s, targetW, targetH);
+    anchor_.stand(now_, s, targetW, targetH);
 }
 
 void PlacedWindow::settle() {
@@ -104,6 +106,7 @@ void PlacedWindow::grab(float x, float y) {
 bool PlacedWindow::dragged(UINT m, float x, float y) {
     if (!moving || (m != WM_MOUSEMOVE && m != WM_LBUTTONUP)) return false;
     now_.from(int(std::lround(x - grabX_)), int(std::lround(y - grabY_)), stands(), targetW, targetH);
+    anchor_.forget();
     if (m == WM_LBUTTONUP) letGo();
     return true;
 }
@@ -132,6 +135,7 @@ bool PlacedWindow::box(int& x, int& y, int& w, int& h) {
 void PlacedWindow::moveTo(int x, int y, bool forGood) {
     if (!shown) return;
     now_.from(x, y, stands(), targetW, targetH);
+    anchor_.forget();
     put(x, y);
     if (!forGood) return;
     own_ = now_;

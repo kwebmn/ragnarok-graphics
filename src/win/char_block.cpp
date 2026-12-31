@@ -32,6 +32,7 @@
 #include "win/code_page.hpp"
 #include "win/exp_gain.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_skill.hpp"
 #include "win/head_picture.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
@@ -75,10 +76,8 @@ constexpr uint32_t kJob = 0x771F8C, kSex = 0x772DEC, kHead = 0x7718F4, kHairColo
 constexpr uint32_t kGuildName = 0x74B654, kPartyName = 0x772D88, kOwnAccount = 0x771F7C;
 // the server's natural regen periods (uAthena conf/battle/player.conf natural_healhp_interval / sp)
 constexpr int kHpEverySec = 6, kSpEverySec = 8;
-// 3.0.11-beta.238: the session's skills (a std::list: its head at +0x2D8, a node's record at +8 - its id the second
-// int, its level the fourth, as «Навички» reads them); the regen skills' ids (uAthena skill_db); the last fight's cost
-// shown this long, its last second fading
-constexpr uint32_t kSkillList = 0x771148 + 0x2D8;
+// 3.0.11-beta.238: the regen skills' ids (uAthena skill_db); the last fight's cost shown this long, its last second
+// fading
 constexpr int kHpRecovery = 4, kSpRecovery = 9, kSpiritualCadence = 260, kMeditatio = 363, kNinpou = 533;
 constexpr ULONGLONG kCostMs = 4000, kCostFadeMs = 1000, kFightIdleMs = 8000;
 constexpr ULONGLONG kWarnMs = 2000;  // the low HP warning's
@@ -1076,13 +1075,8 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     if (now - s.skillsAt >= 1000) {
         s.skillsAt = now;
         s.skills.clear();
-        const uint32_t head = read32(kSkillList);
-        uint32_t node = head ? read32(head) : 0;
-        for (int n = 0; node && node != head && n < 600; ++n, node = read32(node)) {
-            int32_t r[4] = {};
-            if (!readGame(node + 8, r, sizeof r)) break;
-            if (r[1] > 0 && r[1] < 0x10000 && r[3] > 0) s.skills[r[1]] = r[3];
-        }
+        for (const gameskill::Skill& k : gameskill::all())
+            if (k.level > 0) s.skills[k.id] = k.level;
     }
     const auto lv = [&](int id) {
         const auto it = s.skills.find(id);

@@ -14,70 +14,75 @@ class ElementDocument;
 
 namespace uagfx::uikit::skills {
 
-// 3.0.18-beta.97 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): «Навички» laid out by RmlUi - the head (title,
-// «План», «Список» | «Дерево», ×), the tabs' flex row, the notice, «Наступна»'s choices, the body (the list's eight
-// rows - icon, name and what it is, the use level's arrows or the plan's «−», the dots, the level, «+» - or the tree's
-// view, and the side panel), the footer (the points, the drag's words, the controller's buttons or the plan's
-// «Застосувати» / «Скинути»). The tree is a diagram: its links, nodes and their words keep core skillwin's places,
-// laid in the view RmlUi placed (clipped by it); the side panel's lines keep theirs in the panel's box.
-// refit() puts RmlUi's boxes into the window's core layout (the tree's moved by the view's shift).
-struct WordV {
-    float x = 0, y = 0, w = 0, h = 0, px = 12;
-    Rml::String text, colour = "#00000000", cls = "w";
-};
-struct BoxV {
-    float x = 0, y = 0, w = 0, h = 0, r = 0, e = 0;
-    Rml::String fill = "#00000000", edge = "#00000000";
-};
-struct IconV {
-    float x = 0, y = 0, w = 0, h = 0, op = 1;
-    Rml::String src;
-};
-struct TabV {
+// 3.0.18-beta.97: «Навички» laid out by RmlUi - its head («План», «Список» | «Дерево»), the jobs' tabs, why skills are
+// closed, the next job's choice; under them the list, a row a skill, or the tree in its view and beside it what is
+// known of the skill pointed at; the free points and what to do. refit() takes its boxes into the core's layout.
+struct NamedV {  // a tab, a job to choose
     Rml::String name;
     bool on = false, hot = false;
 };
-struct RowV {
-    int index = -1;
-    bool used = false, hot = false, focus = false, locked = false, lockTop = false, last = false;
-    Rml::String icon, name, info, nameCls = "nm", use, level;
-    float op = 1, iconW = 0, iconH = 0;
-    bool arrows = false, lessOn = false, moreOn = false, minus = false, minusHot = false, plus = false;
-    bool plusHot = false, lessHot = false, moreHot = false, planned = false, learned = false;
-    std::vector<int> dots;  // 2 learned, 1 planned, 0 not
+struct SkillV {  // a row of the list, a node of the tree
+    int index = -1;  // in its tab; -1: an empty row
+    Rml::String icon, name, level;
+    bool learned = false, closed = false, planned = false, focus = false, hot = false, plus = false, minus = false;
+    Rml::String over;  // the small part of it the pointer is on: «plus», «minus», «less», «more»
+    // a row's
+    Rml::String info, use;  // the level it is used at; "" not to choose
+    bool less = false, more = false;
+    bool shut = false, last = false;  // the first of the closed ones; the last row
+    // a node's
+    float x = 0, y = 0;
+    bool chain = false;  // the skill the facts are of, or one it needs
+};
+struct LinkV {
+    float x = 0, y = 0, w = 0, h = 0;
+    bool on = false, met = false;
+};
+struct NeedV {
+    Rml::String name, have;
+    bool met = false;
+};
+struct SpV {
+    Rml::String words;
+    bool now = false, planned = false;
+};
+struct FactsV {
+    Rml::String name, level, info, opens, path;
+    bool learned = false, planned = false, dear = false;  // `dear`: the path costs more than the free points
+    std::vector<NeedV> needs;
+    std::vector<SpV> sp;
+    std::vector<Rml::String> desc;
+};
+struct BarV {  // a scroll bar's thumb, per cent of its track; size 0: none
+    float at = 0, size = 0;
 };
 struct PadV {
     Rml::String glyph, words;
     float w = 0, h = 0;
 };
 struct Model {
-    // 3.0.18-beta.100: the window's scale in pixels as 12 of its own (its sizes in rem: the text size and «Речі»'s
-    // size settings as before the live layout)
-    float base = 12;
-    Rml::String ground = "#00000000", title, hotkey, planWord, listWord, treeWord, notice, points, pointsCls = "pts";
-    Rml::String drag, applyWord, resetWord;
-    bool closeHot = false, planButton = false, plan = false, planHot = false, views = false, tree = false;
-    bool listHot = false, treeHot = false, pad = false, applyOn = false, applyHot = false, resetHot = false;
-    bool scrollable = false;
-    float thumbTop = 0, thumbH = 0;
-    float viewW = 0, viewH = 0, contentW = 0;  // the tree's view and the list's width
-    std::vector<TabV> tabs, choices;
-    int choiceCount = 0;  // 3.0.22-beta.36: the shown tab's job choices (the list may be kept longer for RmlUi)
-    std::vector<RowV> rows;
-    std::vector<BoxV> links, nodes, bars;
-    std::vector<IconV> nodeIcons;
-    std::vector<WordV> treeWords, sideWords;
+    float base = 12, side = 32;  // the window's scale in pixels as 12 of its own (its sizes in rem); an icon's pixels
+    Rml::String ground = "#00000000", title, hotkey, planWord, listWord, treeWord, notice, points, planned, drag;
+    Rml::String applyWord, resetWord, needsHead, spHead, opensHead, sideHint;
+    Rml::String over;  // the button the pointer is on, as the markup calls it
+    bool tree = false, plan = false, pad = false, free = false, applyOn = false, about = false;
+    std::vector<NamedV> tabs, choices;
+    std::vector<SkillV> rows, nodes;
+    std::vector<LinkV> links;
+    float sheetX = 0, sheetY = 0;  // the tree's sheet, moved in its view
+    FactsV facts;
+    BarV up, level;
     std::vector<PadV> padItems;
+};
+struct Sources {  // the pictures as RmlUi's sources
+    std::function<std::string(const panel::Picture*)> icon;
+    std::function<std::string(int button, float h, float& w)> badge;  // the controller's button `h` high, its width
 };
 
 const char* rml();
 void bind(Rml::DataModelConstructor& c, Model& m);
-using Source = std::function<std::string(const panel::Picture*)>;
-using Glyph = std::function<std::string(int button, float h, float& w)>;
-// The model from the window's state; `L` its layout as now (refit or core's: the tree's and the side panel's places
-// are taken against its view and side boxes)
 void fill(Model& m, const skillwin::Layout& L, const skillwin::Data& d, const skillwin::Show& sh,
-          const skillwin::Texts& t, const skillwin::Measure& measure, const Source& src, const Glyph& glyph);
+          const skillwin::Texts& t, const Sources& from);
 bool refit(Rml::ElementDocument* doc, skillwin::Layout& L);
 
 }  // namespace uagfx::uikit::skills

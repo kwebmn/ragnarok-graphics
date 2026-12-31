@@ -13,9 +13,11 @@
 #include "core/info_card.hpp"
 #include "core/pack_source.hpp"
 #include "core/server_item_names.hpp"
+#include "core/skill_info.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
+#include "win/game_memory.hpp"
 #include "win/log.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/paths.hpp"
@@ -292,32 +294,28 @@ void pumpIcons() {
 std::string skillAegis(int id) {
     constexpr uint32_t kNames = 0x74B9AC;
     constexpr int kMostSkill = 0x3FD;
-    const auto read32 = [](uint32_t at) {
-        uint32_t v = 0;
-        return readGame(at, &v, 4) ? v : 0u;
-    };
-    const auto text = [](uint32_t at) {
-        char buf[48] = {};
-        if (!at || !readGame(at, buf, sizeof buf - 1)) return std::string();
-        buf[sizeof buf - 1] = 0;
-        return std::string(buf);
-    };
     static int known = -1;
     if (known < 0) {
         const uint32_t names = read32(kNames);
-        known = names && text(read32(names + 4)) == "NV_BASIC" ? 1 : 0;
+        known = names && readWords(read32(names + 4)) == "NV_BASIC" ? 1 : 0;
         if (!known) LOG_INFO("client tables: the game's skills' names are not where this build has them");
     }
     if (!known || id <= 0 || id >= kMostSkill) return "";
-    return text(read32(read32(kNames) + 4 * uint32_t(id)));
+    const std::string aegis = readWords(read32(read32(kNames) + 4 * uint32_t(id)));
+    return aegis.rfind("Skill not defined", 0) == 0 ? "" : aegis;  // 3.0.11-beta.228: its words for one it has not
 }
 
-std::string skillWords(int id, unsigned codePage) {
-    const std::string aegis = skillAegis(id);
-    if (aegis.empty()) return "";
+std::string skillWords(const std::string& aegis, unsigned codePage) {
     const auto& names = skillNames();
     const auto n = names.find(aegis);
     return n != names.end() ? utf8Of(widened(hotbar::spaced(n->second), codePage)) : aegis;
+}
+
+std::string skillTitle(int id, unsigned codePage) {
+    const std::string words = skillWords(skillAegis(id), codePage);
+    if (!words.empty()) return words;
+    const char* server = skillinfo::name(id);
+    return server && *server ? server : "#" + std::to_string(id);
 }
 
 const panel::Picture* itemIcon(int id, int side, float radius) {

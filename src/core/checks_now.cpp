@@ -8,6 +8,53 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.56 (win/skill_window on win/placed_part, core/window_place Anchor)
+        {"skills_list_29b56", "3.0.29-beta.56", "interface.skills",
+         {"«Skills»: the list is as tall as its skills",
+          "«Навички»: список за кількістю навичок",
+          "«Навыки»: список по числу навыков"},
+         {"Open «Skills» (Alt+S) as «List»: a tab with few skills makes a short window, a long one scrolls, every "
+          "name is whole. Turn the tabs, open «Next»: the top left corner stays where it was. Use a skill by a "
+          "double click, drag another on to the hotbar. A problem - rows run out of the window, a name is cut though "
+          "there is room, or a skill does not land on the bar.",
+          "Відкрийте «Навички» (Alt+S) у вигляді «Список»: вкладка з кількома навичками робить вікно коротким, "
+          "довга гортається, кожна назва видна повністю. Погортайте вкладки, відкрийте «Наступна»: лівий верхній кут "
+          "лишається на місці. Застосуйте навичку подвійним кліком, іншу перетягніть на панель. Проблема - рядки "
+          "вилазять за вікно, назва обрізана, хоча місце є, або навичка не лягає на панель.",
+          "Откройте «Навыки» (Alt+S) в виде «Список»: вкладка с несколькими навыками делает окно коротким, длинная "
+          "прокручивается, каждое название видно целиком. Полистайте вкладки, откройте «Следующая»: левый верхний "
+          "угол остаётся на месте. Примените навык двойным щелчком, другой перетащите на панель. Проблема - строки "
+          "вылезают за окно, название обрезано, хотя место есть, или навык не ложится на панель."}},
+        // 3.0.29-beta.56 (core/skill_plan Applying)
+        {"skills_plan_29b56", "3.0.29-beta.56", "interface.skills",
+         {"«Skills»: the plan goes on with the window closed",
+          "«Навички»: план діє й із закритим вікном",
+          "«Навыки»: план выполняется и с закрытым окном"},
+         {"With free points open «Plan» in «Skills», plan a few levels, press «Apply» and close the window at once: "
+          "the levels still come one after another. With the controller the plan's hints name only what its buttons "
+          "do there: Y +1, X −1, Start «Apply». A problem - the levels stop coming once the window is closed.",
+          "Маючи вільні очки, відкрийте «План» у «Навичках», заплануйте кілька рівнів, натисніть «Застосувати» й "
+          "одразу закрийте вікно: рівні все одно приходять один за одним. З контролером підказки плану називають "
+          "лише те, що там роблять кнопки: Y +1, X −1, Start «Застосувати». Проблема - рівні перестають приходити, "
+          "щойно вікно закрито.",
+          "Имея свободные очки, откройте «План» в «Навыках», запланируйте несколько уровней, нажмите «Применить» и "
+          "сразу закройте окно: уровни всё равно приходят один за другим. С контроллером подсказки плана называют "
+          "только то, что там делают кнопки: Y +1, X −1, Start «Применить». Проблема - уровни перестают приходить, "
+          "как только окно закрыто."}},
+        // 3.0.29-beta.56 (core/ask_card quicks)
+        {"count_quick_29b56", "3.0.29-beta.56", "interface.counts",
+         {"«How many?»: only the buttons that make sense",
+          "«Скільки?»: лише доречні кнопки",
+          "«Сколько?»: только нужные кнопки"},
+         {"Move a pile of two or three things from «Items» into the storage or a trade: the card offers «1» and "
+          "«All». «Half» comes from four things on, «10» from eleven. A problem - a button takes another number than "
+          "it says.",
+          "Перекладіть стос із двох-трьох речей із «Речей» на склад або в обмін: картка пропонує «1» та «Усі». "
+          "«Половина» з'являється від чотирьох речей, «10» - від одинадцяти. Проблема - кнопка бере не стільки, "
+          "скільки на ній написано.",
+          "Переложите стопку из двух-трёх вещей из «Вещей» на склад или в обмен: карточка предлагает «1» и «Все». "
+          "«Половина» появляется от четырёх вещей, «10» - от одиннадцати. Проблема - кнопка берёт не столько, "
+          "сколько на ней написано."}},
         // 3.0.29-beta.55 (win/game_item worn(), core/gear_compare)
         {"items_compare_29b55", "3.0.29-beta.55", "",
          {"A thing in the bag compared with the one worn",

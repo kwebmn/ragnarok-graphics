@@ -35,6 +35,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_item.hpp"
+#include "win/game_skill.hpp"
 #include "win/game_wnd.hpp"
 #include "win/ground_units.hpp"
 #include "win/held_button.hpp"
@@ -98,13 +99,11 @@ const uint8_t kBattleCodeBytes[] = {0xA1, 0x54, 0x2D, 0x77, 0x00, 0xBA, 0x01, 0x
 const uint8_t kLineCodeBytes[] = {0xE8, 0xC4, 0x9F, 0xF9, 0xFF, 0x83, 0xC4, 0x04, 0x50, 0x6A, 0x01,
                                   0xB9, 0xD8, 0x7E, 0x72, 0x00, 0xE8, 0x14, 0x03, 0xF7, 0xFF};
 constexpr ULONGLONG kUnseenUpMs = 250;  // the button up this long with no message of it: the press forgotten
-// 3.0.11-beta.45 (the concept's cell states): the session's skills (a list: a node's next at +0; its id +0xC, its
-// learned level +0x14, that level's SP +0x18 - FUN_00643040 keeps 0x010f's there), the bar's own each slot's skill id
-// (+0x64) and whether it is a skill (+0xD0) - SendMsg 0x17 fills them anew at each change, 0x29 uses them; the game
-// mode (its class's vtable) waiting for a skill's target: its state +0x3C4 (1 a place, 2 an enemy, 3, 4 a friend, 5
-// a trap - SendMsg 0x4F; 0 none) and that skill's id +0x3C8; the chat's input taking the keys (the battle mode's
-// letters are the chat's then, FUN_004d8f10)
-constexpr uint32_t kSkills = kSession + 0x2D8, kSkillId = 0xC, kSkillLevel = 0x14, kSkillSp = 0x18;
+// 3.0.11-beta.45 (the concept's cell states): the bar's own each slot's skill id (+0x64) and whether it is a skill
+// (+0xD0) - SendMsg 0x17 fills them anew at each change, 0x29 uses them; the game mode (its class's vtable) waiting
+// for a skill's target: its state +0x3C4 (1 a place, 2 an enemy, 3, 4 a friend, 5 a trap - SendMsg 0x4F; 0 none) and
+// that skill's id +0x3C8; the chat's input taking the keys (the battle mode's letters are the chat's then,
+// FUN_004d8f10)
 constexpr uint32_t kBarIds = 0x64, kBarIsSkill = 0xD0;
 constexpr uint32_t kModeClass = 0x69F388, kWaitState = 0x3C4, kWaitSkill = 0x3C8, kChatTyping = 0x772D58;
 constexpr ULONGLONG kReadMs = 150, kPressMs = 160;
@@ -117,7 +116,7 @@ constexpr ULONGLONG kAsideMs = 1500;  // 3.0.11-beta.117: a window over its plac
 // then for each slot its row byte (0x771458) and an item's FUN_006279b0 (name, slot), a skill's level FUN_006425f0
 // (level, slot) and FUN_00642630 (name, level, slot) - thiscall, the callee's stack; the bar told 0x17 after
 constexpr uint32_t kClearSlots = 0x6278E0, kSetItem = 0x6279B0, kClearLevels = 0x6425D0, kSetLevel = 0x6425F0;
-constexpr uint32_t kSetSkill = 0x642630, kSkillName = 0x24;  // and a skill node's AEGIS name (char*)
+constexpr uint32_t kSetSkill = 0x642630;
 constexpr int kRefreshMsg = 0x17;
 const uint8_t kClearSlotsCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x08, 0x53, 0x56, 0x57, 0x8D, 0x99, 0x18, 0x03};
 const uint8_t kSetItemCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x0C, 0x8B, 0xD1, 0x33, 0xC0, 0x53, 0x56, 0x8A, 0x82};
@@ -340,24 +339,6 @@ std::map<std::string, int> readBag() {
     return out;
 }
 
-// 3.0.11-beta.45: the session's skills - each learned one's level and that level's SP, as 0x010f gave them
-std::map<int, Learned> readSkills() {
-    std::map<int, Learned> out;
-    const uint32_t head = read32(kSkills);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        uint8_t raw[kSkillSp + 4] = {};
-        if (!readGame(node, raw, sizeof raw)) break;
-        int32_t id = 0, level = 0, sp = 0;
-        std::memcpy(&id, raw + kSkillId, 4);
-        std::memcpy(&level, raw + kSkillLevel, 4);
-        std::memcpy(&sp, raw + kSkillSp, 4);
-        if (id > 0 && id < 0x10000 && level >= 0 && level < 100) out[id] = Learned{level, sp};
-    }
-    return out;
-}
-
 // Once: whether the server's table and the game's own words of the learned levels' prices agree
 void tellPrices(State& s) {
     if (s.pricesTold || s.skills.empty()) return;
@@ -386,40 +367,11 @@ int waitingSkill() {
     return state >= 1 && state <= 5 ? int(read32(mode + kWaitSkill)) : 0;
 }
 
-// 3.0.11-beta.78: the character's learned skills' AEGIS names (the session's list - a node's name at +0x24 - those
-// above level 0); `came`: the list there at all (the server sent it)
-std::set<std::string> readLearned(bool* came = nullptr) {
+// 3.0.11-beta.78: the character's learned skills' AEGIS names (a cell keeps a skill by its own)
+std::set<std::string> learnedOf(const std::vector<gameskill::Skill>& skills) {
     std::set<std::string> out;
-    if (came) *came = false;
-    const uint32_t head = read32(kSkills);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        if (came) *came = true;
-        const uint32_t name = read32(node + kSkillName);
-        const int level = int(read32(node + kSkillLevel));
-        char text[48] = {};
-        if (level <= 0 || level >= 100 || !name || !readGame(name, text, sizeof text - 1)) continue;
-        text[sizeof text - 1] = '\0';
-        if (text[0]) out.insert(text);
-    }
-    return out;
-}
-
-// 3.0.27-beta.15 (idea 12): the learned skills' ids by their AEGIS names (an own cell keeps a skill by its name)
-std::map<std::string, int> readSkillIds() {
-    std::map<std::string, int> out;
-    const uint32_t head = read32(kSkills);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        const int id = int(read32(node + kSkillId));
-        const uint32_t name = read32(node + kSkillName);
-        char text[48] = {};
-        if (id <= 0 || id >= 0x10000 || !name || !readGame(name, text, sizeof text - 1)) continue;
-        text[sizeof text - 1] = '\0';
-        if (text[0]) out[text] = id;
-    }
+    for (const gameskill::Skill& k : skills)
+        if (k.level > 0 && !k.aegis.empty()) out.insert(k.aegis);
     return out;
 }
 
@@ -563,11 +515,10 @@ void ownBar(State& s, bool own, unsigned codePage) {
             return;
         }
         // met the first time: the game's own (by the selection screen's place) less the skills it has not learned
-        bool came = false;
-        const std::set<std::string> learned = readLearned(&came);
-        if (!came && now - s.barSince < kLearnedWaitMs) return;  // its skills not come yet
+        const std::vector<gameskill::Skill> skills = gameskill::all();
+        if (skills.empty() && now - s.barSince < kLearnedWaitMs) return;  // its skills not come yet
         hb::Bar bar = barNow();
-        const int dropped = came ? hb::dropUnlearned(bar, learned) : 0;
+        const int dropped = skills.empty() ? 0 : hb::dropUnlearned(bar, learnedOf(skills));
         if (dropped) putBar(bar);
         keepBar(s, name, bar);
         s.barKept = bar;
@@ -602,7 +553,12 @@ void readSlots(State& s) {
         const bool skill = bar && read32(bar + kBarIsSkill + 4 * uint32_t(j));
         s.slots[j].skillId = skill ? int(read32(bar + kBarIds + 4 * uint32_t(j)) & 0xFFFF) : 0;
     }
-    s.skillIds = readSkillIds();  // 3.0.27-beta.15 (idea 12): the own cells - their skills' ids by their names
+    const std::vector<gameskill::Skill> skills = gameskill::all();
+    s.skills.clear(), s.skillIds.clear();
+    for (const gameskill::Skill& k : skills) {
+        s.skills[k.id] = Learned{k.level, k.sp};           // 3.0.11-beta.45: the level's SP as 0x010f gave it
+        if (!k.aegis.empty()) s.skillIds[k.aegis] = k.id;  // 3.0.27-beta.15 (idea 12): for the own cells
+    }
     for (int i = 0; i < hb::kOwnCells; ++i) {
         Slot& at = s.slots[kSlots + i];
         at.what = hb::slotOf(s.own.slots[size_t(i)]);
@@ -612,10 +568,8 @@ void readSlots(State& s) {
     }
     s.bag = readBag();
     potionsLow(s);  // 3.0.11-beta.281
-    s.skills = readSkills();
-    bool came = false;  // 3.0.11-beta.78: a skill's cell greyed when the character has not learned it
-    s.learned = readLearned(&came);
-    s.learnedCame = came;
+    s.learned = learnedOf(skills);  // 3.0.11-beta.78: a skill's cell greyed when the character has not learned it
+    s.learnedCame = !skills.empty();
     tellPrices(s);
     charstatus::Status st;
     s.sp = readOwnStatus(st) && st.spMost > 0 ? st.sp : -1;

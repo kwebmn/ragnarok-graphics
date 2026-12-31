@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 #include "win/safe_read.hpp"
 
 namespace uagfx::win {
@@ -22,6 +24,21 @@ void exeImage(uint32_t& from, uint32_t& to) {
 }
 
 }  // namespace
+
+std::string readWords(uint32_t at, size_t most) {
+    std::string out;
+    char part[16];
+    while (at && out.size() < most) {
+        const size_t size = sizeof part - at % sizeof part;  // never past a page the words end on
+        if (!readGame(at, part, size)) return {};
+        const size_t said = strnlen(part, size);
+        out.append(part, said);
+        if (said < size) break;
+        at += uint32_t(size);
+    }
+    if (out.size() > most) out.resize(most);
+    return out;
+}
 
 bool writeGame(uint32_t at, const void* in, size_t size) {
     if (!at || !size) return false;

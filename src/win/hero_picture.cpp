@@ -42,19 +42,12 @@ const std::string kEffect = "\xC0\xCC\xC6\xD1\xC6\xAE\\";                   // �
 const std::string kFalcon = "\xB8\xC5";                                      // 매
 const std::string kCart = "\xBC\xD5\xBC\xF6\xB7\xB9";                        // 손수레
 
-std::string readString(uint32_t at) {
-    char buf[96] = {};
-    if (!at || !readGame(at, buf, sizeof buf - 1)) return "";
-    buf[sizeof buf - 1] = 0;
-    return buf;
-}
-
 // A table of the session's names (FUN_0062e840's: past 0xF6F its index less 0xF6E)
 std::string nameAt(uint32_t table, int index) {
     if (index < 0 || index > 0x2000) return "";
     const int at = index < 0xF6F ? index : index - 0xF6E;
     const uint32_t base = read32(table);
-    return base ? readString(read32(base + 4 * uint32_t(at))) : "";
+    return base ? readWords(read32(base + 4 * uint32_t(at))) : "";
 }
 
 // A global table of names (a pointer to its array; past 0xF6F its index less 0xF6E)
@@ -62,7 +55,7 @@ std::string globalAt(uint32_t table, int index) {
     if (index < 0 || index > 0x2000) return "";
     const int at = index < 0xF6F ? index : index - 0xF6E;
     const uint32_t base = read32(table);
-    return base ? readString(read32(base + 4 * uint32_t(at))) : "";
+    return base ? readWords(read32(base + 4 * uint32_t(at))) : "";
 }
 
 struct Loaded {

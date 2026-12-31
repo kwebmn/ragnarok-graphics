@@ -51,4 +51,12 @@ int quickValue(Quick q, int most) {
     return m;
 }
 
+std::vector<Quick> quicks(int most) {
+    std::vector<Quick> out{Quick::One};
+    if (most <= 0 || most > 10) out.push_back(Quick::Ten);
+    if (most <= 0 || most > 3) out.push_back(Quick::Half);
+    out.push_back(Quick::All);
+    return out;
+}
+
 }  // namespace uagfx::askcard

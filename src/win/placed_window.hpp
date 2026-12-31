@@ -82,6 +82,7 @@ private:
     void keepMouse(bool here);
     const Kept& kept_;
     winplace::Place own_, now_;  // in its file; where it stands (another when it gave way to a docked one)
+    winplace::Anchor anchor_;
     // 3.0.29-beta.54: the player sizes it (its corner, Ctrl and the wheel) - where it stood and how large it was before
     struct Sizing {
         winplace::Place own, now;

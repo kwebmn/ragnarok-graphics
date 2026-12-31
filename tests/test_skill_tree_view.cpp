@@ -1,6 +1,6 @@
 // 3.0.11-beta.224 (the skills concept, stage 2: «Дерево»): a tab of «Навички» as a tree (core/skill_tree_view) -
-// columns by the depth of the requirements on the tab, the earlier jobs' requirements as chips on the left, links
-// with the levels they need; what the path to a closed skill costs; the window's view buttons and its scrolling
+// columns by the depth of the requirements on the tab, links
+// with the levels they need; what the path to a closed skill costs; its scrolling, and where the controller goes in it
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -15,8 +15,6 @@
 using namespace uagfx;
 
 namespace {
-
-float measure(const std::string& t, float px, bool bold) { return float(t.size()) * px * (bold ? 0.6f : 0.55f); }
 
 skillwin::Skill skill(int id, const char* name, int level, int most, std::vector<std::pair<int, int>> req = {}) {
     skillwin::Skill k;
@@ -50,21 +48,30 @@ skillwin::Data knight() {
     return d;
 }
 
-skillwin::Texts texts() {
-    skillwin::Texts t;
-    t.title = "Навички";
-    t.hotkey = "Alt+S";
-    t.points = "Вільних очок: {1}";
-    t.drag = "Перетягніть на панель";
-    t.needs = "Потрібно: {1}";
-    t.list = "Список";
-    t.tree = "Дерево";
-    t.path = "До {1} — ще очок: {2}";
-    t.levelOf = "Рівень {1} з {2}";
-    t.needsHead = "Потрібно";
-    t.unlocks = "Відкриває";
-    t.sideHint = "Наведіть на навичку";
-    return t;
+// A tab of a chain of nine, wider than the view, one row high
+skillwin::Data chain() {
+    skillwin::Data d;
+    d.points = 1;
+    skillwin::Tab tab{"Monk", {}};
+    tab.skills.push_back(skill(1000, "First", 1, 10));
+    for (int i = 1; i < 9; ++i) tab.skills.push_back(skill(1000 + i, "Next", 0, 5, {{1000 + i - 1, 1}}));
+    d.tabs.push_back(tab);
+    return d;
+}
+
+// The window's layout as the document places it: the view at (20, 100), its nodes scrolled in it, its bars around
+skillwin::Layout placed(const skillwin::Data& d, const skillwin::Show& sh) {
+    skillwin::Layout L = skillwin::layout(1, d, sh);
+    L.w = 1000, L.h = 520, L.glass = {0, 0, 1000, 520}, L.title = {0, 0, 1000, 46};
+    L.view.x = 20, L.view.y = 100;
+    L.scroll = {700, 102, 5, 354}, L.scrollH = {22, 462, 672, 5};
+    for (const skilltreeview::Node& n : L.plan.nodes) {
+        const panel::Box& b = n.box;
+        const float x = L.view.x + b.x - L.scrollX, y = L.view.y + b.y - L.scrollY;
+        const panel::Box plus{x + b.w - 12, y - 5, 18, 18};
+        L.cells.push_back({n.index, {x, y, b.w, b.h}, {x + 3, y + 4, 32, 32}, plus, {}, {}, {}});
+    }
+    return L;
 }
 
 }  // namespace
@@ -76,8 +83,7 @@ TEST(skill_tree_view_columns_and_links) {
     const auto col = [&](int index) { return p.nodes[size_t(index)].col; };
     CHECK(col(0) == 0 && col(1) == 1 && col(2) == 2 && col(3) == 0 && col(4) == 1);  // Bowling Bash after Quicken
     CHECK(p.nodes[1].row == p.nodes[0].row && p.nodes[2].row == p.nodes[1].row);    // a chain on one row
-    // 3.0.11-beta.229: no chips - the jobs before's requirements only in the side panel; links on the tab only
-    CHECK(p.chips.empty());
+    // 3.0.11-beta.229: the jobs before's requirements only in the side panel; links on the tab only
     int toBowling = 0;
     for (const skilltreeview::Link& l : p.links)
         if (l.to == 4) {
@@ -105,49 +111,50 @@ TEST(skill_tree_view_the_path_and_the_chain) {
 }
 
 TEST(skill_tree_view_scrolls_and_keeps_a_skill_in_sight) {
-    skillwin::Data d;
-    d.points = 1;
-    skillwin::Tab tab{"Monk", {}};
-    tab.skills.push_back(skill(1000, "First", 1, 10));
-    for (int i = 1; i < 9; ++i)  // a chain of nine: wider than the view
-        tab.skills.push_back(skill(1000 + i, "Next", 0, 5, {{1000 + i - 1, 1}}));
-    d.tabs.push_back(tab);
+    const skillwin::Data d = chain();
     skillwin::Show sh;
-    sh.tree = true;
-    const skillwin::Texts t = texts();
-    skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.maxX > 0 && L.scrollH.w > 0 && L.scrollX == 0);
-    CHECK(skillwin::treeInSight(sh, L, 8) && sh.treeX > 0);
-    L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    const panel::Box& last = L.rows[8];
-    CHECK(last.x + last.w <= L.view.x + L.view.w + 0.5f && !skillwin::treeInSight(sh, L, 8));
-    // a skill out of the view: no words, no hit
-    CHECK(skillwin::hitTest(L, L.rows[0].x + 3, L.rows[0].y + 3).part != skillwin::Part::Row);
+    sh.tree = true, sh.focus = 8;
+    skillwin::Layout L = placed(d, sh);
+    CHECK(L.maxX > 0 && L.maxY == 0 && L.scrollX == 0);
+    const skillwin::Hit first{skillwin::Part::Row, 0};
+    CHECK(skillwin::hitTest(L, L.cells[0].box.x + 60, L.cells[0].box.y + 20) == first);
+    CHECK(skillwin::inSight(sh, d, L) && sh.treeX > 0);
+    L = placed(d, sh);
+    const panel::Box& last = L.cells[8].box;
+    CHECK(last.x + last.w <= L.view.x + L.view.w + 0.5f && !skillwin::inSight(sh, d, L));
+    // the first one, scrolled out to the left: nothing there to press, though it lies on the window
+    CHECK(L.cells[0].box.x + 60 < L.view.x);
+    CHECK(skillwin::hitTest(L, L.view.x - 5, L.cells[0].box.y + 20).part == skillwin::Part::Body);
+    CHECK_EQ(skillwin::iconBox(L, 8).w, 32.0f);
+    CHECK_EQ(skillwin::iconBox(L, 9).w, 0.0f);  // no such skill
     skillwin::scrollTree(sh, L, -100000, 0);
-    CHECK(sh.treeX == 0);
+    CHECK_EQ(sh.treeX, 0.0f);
+    // 3.0.29-beta.56: moved twice between two frames - both moves count; kept past its end, it goes back from there
+    skillwin::scrollTree(sh, L, 10, 0);
+    skillwin::scrollTree(sh, L, 15, 0);
+    CHECK_EQ(sh.treeX, 25.0f);
+    sh.treeX = 100000;
+    skillwin::scrollTree(sh, L, -5, 0);
+    CHECK_EQ(sh.treeX, L.maxX - 5);
 }
 
 // 3.0.18-beta.224 (R-3ZE2X9 «у рога плагіазм не відображається, скіли виходять за рамку»: the Rogue's tree wider than
 // its view, Plagiarism («Intimidate» by the client's names) in its sixth column, the wheel moving nothing): a tree with
 // no room to scroll up and down scrolls sideways by the plain wheel; Shift still sideways, a tall one up and down
 TEST(skill_tree_view_the_wheel_scrolls_sideways_when_it_cannot_go_down) {
-    skillwin::Data d;
-    skillwin::Tab tab{"Rogue", {}};
-    tab.skills.push_back(skill(1000, "First", 1, 10));
-    for (int i = 1; i < 9; ++i)  // a chain of nine: wider than the view, one row high
-        tab.skills.push_back(skill(1000 + i, "Next", 0, 5, {{1000 + i - 1, 1}}));
-    d.tabs.push_back(tab);
+    skillwin::Data d = chain();
     skillwin::Show sh;
     sh.tree = true;
-    const skillwin::Texts t = texts();
-    skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.maxX > 0 && L.maxY == 0);
-    skillwin::wheelTree(sh, L, 60, false);
+    skillwin::wheel(sh, d, placed(d, sh), false, false);
     CHECK(sh.treeX > 0 && sh.treeY == 0);  // sideways: the hidden columns come in
     const float x = sh.treeX;
-    L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    skillwin::wheelTree(sh, L, -60, true);  // Shift: sideways back
+    skillwin::wheel(sh, d, placed(d, sh), true, true);  // Shift: sideways back
     CHECK(sh.treeX < x);
+    for (int i = 0; i < 12; ++i) d.tabs[0].skills.push_back(skill(2000 + i, "Alone", 0, 5));  // a row each: tall
+    sh.treeX = 0;
+    CHECK(placed(d, sh).maxY > 0);
+    skillwin::wheel(sh, d, placed(d, sh), false, false);
+    CHECK(sh.treeX == 0 && sh.treeY > 0);
 }
 
 // 3.0.11-beta.225 (the skills concept, stage 3: «План»): levels planned without asking the server - a requirement
@@ -193,33 +200,44 @@ TEST(skill_plan_applies_what_the_server_lets_raise) {
     CHECK_EQ(skillplan::nextToApply(d), -1);
 }
 
-TEST(skill_plan_in_the_window) {
+// «Застосувати»: a raise asked, the next once it is learned; a skill not learned in 1.5 s asked once more, then the
+// plan stops at it
+TEST(skill_plan_applies_a_raise_at_a_time) {
+    using End = skillplan::Applying::End;
     skillwin::Data d = knight();
-    skillwin::Texts t = texts();
-    t.plan = "План";
-    t.apply = "Застосувати";
-    t.applying = "Застосовується…";
-    t.reset = "Скинути";
-    t.planned = "у плані: {1}";
-    skillwin::Show sh;
-    sh.tab = 1;
-    skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.planButton.w > 0 && L.planButton.x + L.planButton.w < L.viewList.x && L.apply.w == 0);
-    CHECK(skillwin::hitTest(L, L.planButton.x + 3, L.planButton.y + 3).part == skillwin::Part::Plan);
-    sh.plan = true;
+    skillwin::Skill &pierce = d.tabs[1].skills[1], &bowling = d.tabs[1].skills[4];
+    CHECK(skillplan::up(d, 56) && skillplan::up(d, 56) && skillplan::up(d, 62));
+    std::vector<int> asked;
+    const auto ask = [&](int skill) { asked.push_back(skill); };
+    skillplan::Applying applying;
+    CHECK(applying.turn(d, 0, ask) == End::None && asked.empty());  // not begun
+    applying.begin();
+    CHECK(applying.turn(d, 100, ask) == End::None && asked == std::vector<int>({56}));
+    CHECK(applying.turn(d, 900, ask) == End::None && asked.size() == 1);  // awaited
+    pierce.level = 1, d.points = 3;
+    applying.turn(d, 1000, ask);
+    pierce.level = 2, d.points = 2;
+    applying.turn(d, 1100, ask);
+    CHECK(asked == std::vector<int>({56, 56, 62}));
+    CHECK(applying.turn(d, 2599, ask) == End::None && asked.size() == 3);
+    CHECK(applying.turn(d, 2600, ask) == End::None && asked.size() == 4);  // no answer: once more
+    CHECK(applying.on() && applying.turn(d, 4100, ask) == End::NoAnswer);
+    CHECK(!applying.on() && applying.skill() == 62 && applying.turn(d, 9000, ask) == End::None);
+    applying.begin();
+    bowling.level = 1, d.points = 1;  // learned after all
+    CHECK(applying.turn(d, 9100, ask) == End::Done && asked.size() == 4);
     CHECK(skillplan::up(d, 56));
-    L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.apply.w > 0 && L.reset.x + L.reset.w < L.apply.x);
-    CHECK(L.minuses[1].w > 0 && L.minuses[0].w == 0);  // Pierce planned: its «−»
-    CHECK(skillwin::hitTest(L, L.minuses[1].x + 3, L.minuses[1].y + 3).part == skillwin::Part::Minus);
-    std::vector<skillwin::Words> w = skillwin::words(L, d, sh, t, measure);
-    const auto has = [&](const std::string& text) {
-        return std::any_of(w.begin(), w.end(), [&](const skillwin::Words& x) { return x.text == text; });
-    };
-    CHECK(has("Вільних очок: 3 · у плані: 1") && has("Застосувати") && has("Скинути") && has("1/10"));
-    sh.tree = true;
-    L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.minuses[1].w > 0 && L.pluses[1].w > 0 && L.minuses[1].x < L.pluses[1].x);
+    pierce.up = false;  // the server's word: not now
+    applying.begin();
+    CHECK(applying.turn(d, 9200, ask) == End::NotYet && applying.skill() == 56 && asked.size() == 4);
+}
+
+TEST(skill_plan_kept_as_lines) {
+    const skillplan::Targets t = {{56, 4}, {1001, 1}};
+    CHECK_EQ(skillplan::textOf(t), std::string("56 4\n1001 1\n"));
+    CHECK(skillplan::targetsOf("56 4\r\n1001 1\n") == t);
+    CHECK(skillplan::targetsOf("56 4\n0 3\n7 -2\nwords 5\n1001 1").size() == 1);  // to the first line not of numbers
+    CHECK(skillplan::targetsOf("").empty());
 }
 
 // 3.0.11-beta.226 (the skills concept, stage 4: «Наступна»): the jobs a character may change to next, and the tab of
@@ -236,25 +254,13 @@ TEST(skill_next_jobs_and_their_tab) {
     skillwin::Data d = knight();
     skillwin::Tab next;
     next.name = "Наступна";
-    next.next = true;
     next.choices = {"Knight", "Crusader"};
     next.chosen = 1;
     skillwin::Skill shield = skill(250, "Smite", 0, 5, {{3, 1}});
     shield.lock = skillwin::Lock::NextJob;
     next.skills.push_back(shield);
     d.tabs.push_back(next);
-    skillwin::Texts t = texts();
-    t.afterChange = "Після зміни професії";
-    CHECK(skillwin::info(shield, t) == t.afterChange && skillplan::canPlan(d, shield));
-    skillwin::Show sh;
-    sh.tab = 2;
-    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.choices.size() == 2 && L.choices[1].x > L.choices[0].x && L.list.y > L.choices[0].y + L.choices[0].h);
-    const skillwin::Hit h = skillwin::hitTest(L, L.choices[1].x + 3, L.choices[1].y + 3);
-    CHECK(h.part == skillwin::Part::Choice && h.index == 1);
-    CHECK(L.pluses[0].w == 0);  // nothing to raise before the change
-    sh.tab = 1;
-    CHECK(skillwin::layout(0, 0, 1.0f, d, sh, t, measure).choices.empty());
+    CHECK(!skillwin::plusOn(d, shield, false) && skillplan::canPlan(d, shield));  // before the change: planned only
 }
 
 // 3.0.11-beta.227 (the skills concept, stage 5: the controller in «Дерево»): the D-pad goes to the nearest skill the
@@ -264,7 +270,7 @@ TEST(skill_tree_view_the_d_pad_goes_the_way_it_points) {
     skillwin::Show sh;
     sh.tab = 1;
     sh.tree = true;
-    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, texts(), measure);
+    const skillwin::Layout L = skillwin::layout(1, d, sh);
     // Spear Mastery (0) - Pierce (1) - Spear Stab (2) on one row; Twohand Quicken (3) under Spear Mastery, Bowling
     // Bash (4) right of it
     CHECK_EQ(skillwin::treeStep(L, 0, 1, 0), 1);
@@ -301,77 +307,21 @@ TEST(skill_tree_view_a_far_link_runs_through_the_gaps) {
     }
 }
 
-// 3.0.11-beta.230: the side panel in «Список» too; 3.0.24-beta.27 (the spec's narrow list, the description in the
-// card by a right click): the list has none - its facts go to the skill's card (cardFacts), SP by level among them
-TEST(skill_window_side_panel_in_the_list) {
-    skillwin::Data d = knight();
-    d.tabs[1].skills[3].spLevels = {14, 18, 22, 26, 30, 34, 38, 42, 46, 50};
-    d.tabs[1].skills[3].desc = {"Faster attacks with a two-handed sword.", "", "Lv 1: 30 s"};
-    skillwin::Texts t = texts();
-    t.spByLevel = "SP за рівнями";
-    skillwin::Show sh;
-    sh.tab = 1;
-    sh.hoverRow = 3;
-    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(!L.tree && L.side.w == 0 && L.list.w <= 420);
-    const std::vector<skillwin::Words> w = skillwin::words(L, d, sh, t, measure);
-    CHECK(std::none_of(w.begin(), w.end(), [](const skillwin::Words& x) { return x.text == "SP за рівнями"; }));
-    t.levelOf = "Рівень {1} з {2}";
-    const std::vector<std::string> f = skillwin::cardFacts(d, t, d.tabs[1].skills[3].id);
-    CHECK(!f.empty() && f[0] == "Рівень 10 з 10");
-    const std::string sp = "SP за рівнями: 1: 14 \xC2\xB7 2: 18 \xC2\xB7 3: 22 \xC2\xB7 4: 26 \xC2\xB7 5: 30 "
-                           "\xC2\xB7 6: 34 \xC2\xB7 7: 38 \xC2\xB7 8: 42 \xC2\xB7 9: 46 \xC2\xB7 10: 50";
-    CHECK(std::find(f.begin(), f.end(), sp) != f.end());
-}
-
-// 3.0.11-beta.245 (R-YCYYXU: «скрол не крутится внизу»): the scroll bars taken by the mouse - the tree's level one and
-// upright one, the list's
-TEST(skill_window_scroll_bars_by_the_mouse) {
-    skillwin::Data d;
-    d.points = 1;
-    skillwin::Tab tab{"Monk", {}};
-    tab.skills.push_back(skill(1000, "First", 1, 10));
-    for (int i = 1; i < 9; ++i) tab.skills.push_back(skill(1000 + i, "Next", 0, 5, {{1000 + i - 1, 1}}));
-    d.tabs.push_back(tab);
+// 3.0.11-beta.245 (R-YCYYXU: «скрол не крутится внизу»): the tree's scroll bars taken by the mouse
+TEST(skill_tree_view_scroll_bars_by_the_mouse) {
+    const skillwin::Data d = chain();
     skillwin::Show sh;
     sh.tree = true;
-    const skillwin::Texts t = texts();
-    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    CHECK(L.scrollH.w > 0);
+    const skillwin::Layout L = placed(d, sh);
     CHECK(skillwin::hitTest(L, L.scrollH.x + L.scrollH.w / 2, L.scrollH.y + 1).part == skillwin::Part::BarH);
-    skillwin::barTo(sh, L, d, true, L.scrollH.x + L.scrollH.w, L.scrollH.y);  // the far end: all the way
+    CHECK(skillwin::hitTest(L, L.scroll.x + 1, L.scroll.y + 5).part == skillwin::Part::BarV);
+    skillwin::barTo(sh, d, L, true, L.scrollH.x + L.scrollH.w, L.scrollH.y);  // the far end: all the way
     CHECK(std::abs(sh.treeX - L.maxX) < 0.5f);
-    skillwin::barTo(sh, L, d, true, L.scrollH.x, L.scrollH.y);
-    CHECK(sh.treeX == 0);
-    // the list's
-    skillwin::Data many;
-    many.points = 0;
-    skillwin::Tab big{"Knight", {}};
-    for (int i = 0; i < 20; ++i) big.skills.push_back(skill(2000 + i, "S", 1, 10));
-    many.tabs.push_back(big);
-    skillwin::Show ls;
-    const skillwin::Layout M = skillwin::layout(0, 0, 1.0f, many, ls, t, measure);
-    CHECK(M.scroll.w > 0 && skillwin::hitTest(M, M.scroll.x + 1, M.scroll.y + 5).part == skillwin::Part::BarV);
-    skillwin::barTo(ls, M, many, false, M.scroll.x, M.scroll.y + M.scroll.h);
-    CHECK(ls.scroll == 20 - skillwin::kRows);
-}
-
-// 3.0.18-beta.29 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5): uaUI's «Дерево» - its links,
-// nodes, icons and «+» as paintTree() draws them, in the window's pixels (the view's scroll counted)
-TEST(skill_tree_view_parts_for_uaui) {
-    const skillwin::Data d = knight();
-    const skillwin::Texts t = texts();
-    skillwin::Show sh;
-    sh.tab = 1;
-    sh.tree = true;
-    sh.hoverRow = 2;
-    const skillwin::Layout L = skillwin::layout(0, 0, 1.0f, d, sh, t, measure);
-    const skillwin::TreeView v = skillwin::treeView(L, d, sh);
-    CHECK(v.nodes.size() == L.plan.nodes.size() && !v.links.empty());
-    const skillwin::TreeNode& pierce = v.nodes[1];
-    CHECK(std::fabs(pierce.box.x - L.rows[1].x) < 0.6f && std::fabs(pierce.box.y - L.rows[1].y) < 0.6f);
-    CHECK(pierce.plus.w > 0 && v.nodes[2].plus.w == 0);  // Spear Stab is closed
-    bool gold = false;  // the path to the skill pointed at in gold
-    for (const skillwin::TreeLink& l : v.links) gold = gold || (l.rgb == 0xF3C653u && l.alpha > 0.9f);
-    CHECK(gold);
+    skillwin::barTo(sh, d, L, true, L.scrollH.x, L.scrollH.y);
+    CHECK_EQ(sh.treeX, 0.0f);
+    skillwin::barTo(sh, d, L, false, L.scroll.x, L.scroll.y + L.scroll.h);  // one row high: nowhere to go
+    CHECK_EQ(sh.treeY, 0.0f);
+    const skillwin::Thumb thumb = skillwin::thumbOf(L, d, true);
+    CHECK(thumb.at == 0 && std::abs(thumb.size - L.view.w / L.plan.w) < 1e-4f);
+    CHECK_EQ(skillwin::thumbOf(L, d, false).size, 0.0f);
 }

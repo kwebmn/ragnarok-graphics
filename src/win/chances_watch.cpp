@@ -12,6 +12,7 @@
 #include "core/stat_math.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_skill.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_load.hpp"
@@ -22,7 +23,6 @@ namespace uagfx::win::chancewatch {
 namespace {
 
 constexpr uint32_t kJobAt = 0x771F8C;                // the character's class (as win/stat_window)
-constexpr uint32_t kSkillList = 0x771148 + 0x2D8;    // the session's skills (win/skill_window): +8 its record
 constexpr int kLearningPotion = 227, kPharmacy = 228;  // AM_LEARNINGPOTION, AM_PHARMACY
 
 struct Me {
@@ -56,14 +56,8 @@ const Me& me() {
     m.known = readOwnStatus(m.st) && m.st.baseLevel > 0;
     m.job = int(read32(kJobAt));
     if (s.pharmacy) {
-        const uint32_t head = read32(kSkillList);
-        uint32_t node = head ? read32(head) : 0;
-        for (int n = 0; node && node != head && n < 600; ++n, node = read32(node)) {
-            int32_t r[4] = {};
-            if (!readGame(node + 8, r, sizeof r)) break;
-            if (r[1] == kLearningPotion) m.learning = std::clamp(int(r[3]), 0, 10);
-            if (r[1] == kPharmacy) m.pharmacy = std::clamp(int(r[3]), 0, 10);
-        }
+        m.learning = std::min(gameskill::level(kLearningPotion), 10);
+        m.pharmacy = std::min(gameskill::level(kPharmacy), 10);
     }
     s.me = m;
     return s.me;

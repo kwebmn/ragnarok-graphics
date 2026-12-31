@@ -542,6 +542,17 @@ TEST(item_window_scroll_bar_taken_by_the_mouse) {
     CHECK(!drag.press(L, 40, scroll, L.grid.y + 10));  // nothing to scroll: not taken
 }
 
+// 3.0.29-beta.56: the arrows worn stay in the bag - their tip said «worn · double click - put on»
+TEST(items_tip_of_a_thing_worn_asks_nothing) {
+    itemwin::Texts t;
+    t.wear = "двічі клік — вдягнути", t.info = "ПКМ — картка", t.worn = "вдягнуто";
+    itemwin::Item arrows = item(9, 1750, 10, 680, "Arrow");
+    arrows.location = 0x8000, arrows.identified = true;
+    CHECK_EQ(itemwin::tipSecond(arrows, t), t.wear + " \xC2\xB7 " + t.info);
+    arrows.worn = true;
+    CHECK_EQ(itemwin::tipSecond(arrows, t), t.worn + " \xC2\xB7 " + t.info);
+}
+
 // 3.0.18-beta.224 (R-5K5NRW «при спробі вдягнути ітем, до якого не вистачає лвла - пише що успіх, але не вдягається»:
 // «вдягнуто» rose over the cell at the double click, before the server answered): the word waits for the answer - the
 // thing gone from the bag (or its arrows marked worn) is worn, still there after a while is refused

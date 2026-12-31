@@ -16,8 +16,7 @@ const skillwin::Skill* find(const skillwin::Data& d, int id) {
 
 Route route(const Plan& p, const Link& l, float scale) {
     Route r;
-    if (l.chip || l.from < 0 || l.to < 0 || size_t(l.from) >= p.nodes.size() || size_t(l.to) >= p.nodes.size())
-        return r;
+    if (l.from < 0 || l.to < 0 || size_t(l.from) >= p.nodes.size() || size_t(l.to) >= p.nodes.size()) return r;
     const float s = scale > 0 ? scale : 1.0f;
     const Node& a = p.nodes[size_t(l.from)];
     const Node& b = p.nodes[size_t(l.to)];

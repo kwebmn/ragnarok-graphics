@@ -27,6 +27,9 @@ std::map<std::string, std::vector<std::string>> itemDescriptions(const std::stri
 // none for the job - each with its class's name (`name` of the job, "" unknown) before it
 std::vector<std::string> forJob(const std::vector<std::string>& lines, int job,
                                 const std::function<std::string(int)>& name);
+// 3.0.29-beta.56: a description less its first line when that is empty or the name again, whichever way it is written
+// («Anklesnare» of «Ankle Snare»)
+std::vector<std::string> withoutName(std::vector<std::string> lines, const std::string& name);
 // 3.0.11-beta.200 (the tester: «скіл вивчено, а замість його опису пише що не вивчено»): the game's skill card keeps
 // the skill's name as shown (FUN_00505d60: skillnametable's «Coin_Flip» spaced, «Coin Flip»), not its AEGIS name;
 // the card's skill: the character's one of that name (its AEGIS name and level), else the table's (not learned),

@@ -11,6 +11,7 @@
 
 #include "core/uaui_pictures.hpp"
 #include "core/ui_theme_css.hpp"
+#include "plex_face.hpp"
 #include "test.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/applying.hpp"
@@ -169,6 +170,8 @@ public:
     size_t Tell(Rml::FileHandle h) override { return reinterpret_cast<struct Open*>(h)->at; }
 };
 
+bool g_plex = false;
+
 class Fonts final : public Rml::FontEngineInterface {
 public:
     Rml::FontFaceHandle GetFontFaceHandle(const Rml::String&, Rml::Style::FontStyle, Rml::Style::FontWeight weight,
@@ -189,6 +192,7 @@ public:
                        Rml::Character) override {
         ++g_work.measured;
         const int key = int(h);
+        if (g_plex) return int(plexface::width(std::string(text.begin(), text.end()), float(key / 2), key % 2) + 0.5f);
         int letters = 0;
         for (const char* c = text.begin(); c != text.end(); ++c)
             if ((static_cast<unsigned char>(*c) & 0xC0) != 0x80) ++letters;
@@ -331,6 +335,8 @@ void close(Rml::ElementDocument* doc, bool bare) {
 }
 
 const std::string& log() { return g_log; }
+
+void plex(bool on) { g_plex = on; }
 
 void theme(const uagfx::uitheme::Theme* t) {
     g_theme = t;

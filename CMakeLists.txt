@@ -25,7 +25,8 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/accounts_store.cpp src/win/answer_card.cpp src/win/ask_card.cpp src/win/cart_window.cpp
         src/win/char_diary.cpp src/win/char_make.cpp src/win/char_select.cpp src/win/chatroom_window.cpp
         src/win/command_window.cpp src/win/console.cpp src/win/detail_window.cpp src/win/emote_window.cpp
-        src/win/equip_window.cpp src/win/game_logins.cpp src/win/guild_card.cpp src/win/homun_ai_files.cpp
+        src/win/equip_window.cpp src/win/game_logins.cpp src/win/game_skill.cpp src/win/gear.cpp
+        src/win/gear_sets.cpp src/win/guild_card.cpp src/win/homun_ai_files.cpp
         src/win/homun_card.cpp src/win/hud_edit.cpp src/win/info_card.cpp src/win/item_lists.cpp src/win/item_window.cpp
         src/win/login_*.cpp src/win/macro_card.cpp src/win/menu_window.cpp src/win/merc_card.cpp
         src/win/mob_card.cpp src/win/msg_box.cpp src/win/my_shop.cpp src/win/npc_talk.cpp src/win/old_windows.cpp
@@ -35,7 +36,8 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/recap_window.cpp src/win/collection_window.cpp src/win/collection_watch.cpp src/win/chances_watch.cpp
         src/win/reference_load.cpp src/win/reference_window.cpp src/win/room_window.cpp
         src/win/server_card.cpp src/win/server_probe.cpp src/win/setting_edit.cpp src/win/several_windows.cpp
-        src/win/shop_window.cpp src/win/site_*.cpp src/win/skill_window.cpp src/win/social_card.cpp
+        src/win/shop_window.cpp src/win/site_*.cpp src/win/skill_tabs.cpp src/win/skill_window.cpp
+        src/win/social_card.cpp
         src/win/start_screen.cpp src/win/stat_window.cpp src/win/storage_window.cpp src/win/system_probe.cpp
         src/win/talk_rows.cpp src/win/text_window.cpp src/win/things_window.cpp
         src/win/tip_window.cpp src/win/trade_window.cpp
@@ -69,7 +71,7 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/core/talk.cpp src/core/tip_card.cpp src/core/tip_texts.cpp src/core/trade_window.cpp
         src/core/update_check.cpp
         src/core/usage.cpp src/core/vend_setup.cpp src/core/vend_shop.cpp src/core/version.cpp
-        src/core/weight_fit.cpp src/core/window_plan.cpp)
+        src/core/weight_fit.cpp src/core/window_place.cpp src/core/window_plan.cpp)
     set_source_files_properties(${UAGFX_SMALL_SOURCES} PROPERTIES COMPILE_OPTIONS "-Os")
 endif()
 
