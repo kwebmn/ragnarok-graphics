@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.33 — what's new · 2026-12-31
+
+- The game's window is made in one place of the driver now, without the ROExt layer: its frame, place and size are in `[display]` (`window_lock`, `window_on_top`, `window_x`, `window_y`, `game_width`, `game_height`). The old values of `[roext]` move there by themselves. The mouse, the keys and the code page work as before.
+
 # uaRO Graphics 3.0.29-beta.32 — what's new · 2026-12-31
 
 - The game in a window with Windows scaling and `[display] dpi_aware = 1`: 1920×1080 chosen gave a window of 1100×617. The window and the size in the game are what the launcher says now.
