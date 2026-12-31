@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.29-beta.53 — what's new · 2026-12-31
+
+- The guild's storage is told from your own: the window is called «Guild storage», and the line «Also» under the list of things names them apart (the guild's things were noted as yours before, and «Storage ×1284 · Storage ×1284» came up). The storage of another account of yours goes by the character that opened it last; while that is not known - «another account».
+- «Items» remembers its place: when the storage opened it or moved it aside, it is back where you put it once the storage closes. The same for «Storage», «Cart», «Status» and «Trade» opened beside another window: only the place you drag a window to yourself is kept.
+- A window stands beside the one already open even when a few pixels are missing at the screen's edge; it opened over it before.
+- The search in «Items», «Storage» and «Cart» is empty when the window is opened again.
+- «Status» and «Trade» are written anew on the same common base as the windows of things; they look and work as before, but for what is below.
+- «Status», the plan: the map's monsters change at once when you go to another map with the window open; the buffs chosen in the plan stay after a level or a point spent.
+- «Trade»: a right click on an empty cell opens nothing; Enter in the zeny field without a new sum only closes the field.
+
 # uaRO Graphics 3.0.29-beta.52 — what's new · 2026-12-31
 
 - «Items», «Storage» and «Cart» are written anew on one common base: each had its own copy of the same work, and each was mended apart. They look and work as before, but for what is told below.
