@@ -1316,8 +1316,9 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
             background-color: #0b0e14f2; white-space: nowrap; }
 .trl .tip .t1 { display: block; font-size: 1.0833rem; font-weight: bold; color: #eef2f8; line-height: 1.5833rem; }
 .trl .tip .t2 { display: block; font-size: 0.9583rem; color: #9aa3b5; line-height: 1.4167rem; }
-/* 3.0.18-beta.96: «Спорядження» live (uikit/equip_live) - 880dp: two columns of five slots (56dp every 64dp) round
-   a 220dp middle; its boxes are its hit places */
+/* 3.0.18-beta.96: «Спорядження» live (uikit/equip_live) - 640dp; .110 (the owner: «максимально похожем на
+   оригинальный вариант»): the original window's places - five slots a column each side of the character, the ammo in
+   the strip under the left one; its boxes are its hit places */
 .lw.eql { width: 53.3333rem; padding: 0; font-size: 1rem; box-sizing: border-box; }
 .eql .head { display: flex; align-items: center; height: 3.8333rem; padding: 0 4.3333rem 0 1.3333rem; }
 .eql .head .title { font-size: 1.25rem; font-weight: bold; color: #eef2f8; }
@@ -1331,13 +1332,14 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .eql .x .cxa { transform: rotate(45deg); }
 .eql .x .cxb { transform: rotate(-45deg); }
 .eql .x.hot .cxa, .eql .x.hot .cxb { background-color: #ffffff; }
-.eql .cols { display: flex; justify-content: space-between; padding: 0.8333rem 1.3333rem 0 1.3333rem;
-    height: 21.6667rem; }
+/* .113 (the owner: «чтобы имена не обрезались и не добавлялись точки»): a long name goes on a second line, its slot
+   grows; the columns and the middle as tall as they need */
+.eql .cols { display: flex; justify-content: space-between; padding: 0.8333rem 1.3333rem 0 1.3333rem; }
 .eql .col { display: block; width: 19rem; }
-.eql .slot { display: flex; align-items: center; box-sizing: border-box; height: 3.8333rem; margin-bottom: 0.5rem;
-             padding: 0 0.5rem; border-radius: 0.6667rem; border: 0.125rem #00000000;
+.eql .slot { display: flex; align-items: center; box-sizing: border-box; min-height: 3.8333rem; margin-bottom: 0.5rem;
+             padding: 0.25rem 0.5rem; border-radius: 0.6667rem; border: 0.125rem #00000000;
              transition: background-color border-color 0.12s quadratic-out; }
-.eql .left .slot { flex-direction: row-reverse; }
+.eql .right .slot { flex-direction: row-reverse; }
 .eql .slot.hot { background-color: #ffffff0f; }
 .eql .slot.focus { border-color: #f3c653e6; background-color: #c9a55b14; }
 .eql .slot.fits { border: 0.1667rem #f3c653f2; background-color: #c9a55b1f; }
@@ -1345,13 +1347,71 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
              height: 3rem; margin: 0 0.1667rem; border-radius: 0.6667rem; border: 0.0833rem #ffffff14;
              background-color: #1b1d24e6; }
 .eql .tile img { display: block; }
-.eql .txt { display: block; flex: 1; margin: 0 0.8333rem; overflow: hidden; }
-.eql .left .txt { text-align: right; }
+.eql .txt { display: block; flex: 1; margin: 0 0.8333rem; }
+.eql .right .txt { text-align: right; }
 .eql .lbl { display: block; margin: 0; height: 1.3333rem; line-height: 1.3333rem; font-size: 0.9583rem;
     color: #7e889a; }
-.eql .nm { display: block; height: 1.6667rem; line-height: 1.6667rem; font-size: 1.0833rem; color: #7e889a;
-    white-space: nowrap; }
+.eql .nm { display: block; line-height: 1.4167rem; font-size: 1.0833rem; color: #7e889a; }
 .eql .nm.worn { font-weight: bold; color: #eef2f8; }
+.eql .nm.spill { font-weight: normal; color: #7e889a; }
+.eql .dot { display: inline-block; width: 0.5833rem; height: 0.5833rem; margin: 0 0 0.0833rem 0.3333rem;
+    vertical-align: middle; border-radius: 0.2917rem; border: 0.0833rem #ffffff40; box-sizing: border-box; }
+.eql .right .dot { margin: 0 0.3333rem 0.0833rem 0; }
+.eql .dot.card { background-color: #f3c653; border-color: #f3c653; }
+.eql .ammorow { display: block; margin: 0.5rem 1.3333rem 0 1.3333rem; width: 19rem; }
+.eql .slot.ammo { height: 3.8333rem; margin: 0; padding: 0 0.5rem; }
+.eql .ammo .nm { font-size: 1.0417rem; }
+/* The middle: the character over ◀ ▶ (a chevron each: two edges of a box turned); .114 (the owner: «нету кнопки для
+   анманта пеко итд»), .116 (the owner chose «2 Значок між стрілками»): a round sign between them, its words in a tip
+   over it; .117 (the owner: «при анмаунте надо сделать подтверждение да нет»): asked over the sign */
+.eql .centre { display: block; position: relative; width: 12.6667rem; min-height: 21.6667rem; }
+.eql .stage { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative;
+              height: 100%; min-height: 21.6667rem; padding-bottom: 2.8333rem; box-sizing: border-box; }
+.eql .stage img { display: block; }
+.eql .turn { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.1667rem; display: flex;
+    justify-content: space-between; align-items: center; }
+.eql .tb { display: block; position: relative; width: 2.3333rem; height: 2.3333rem; border-radius: 0.6667rem;
+    border: 0.0833rem #ffffff22; background-color: #ffffff0d; }
+.eql .tb.hot { background-color: #ffffff24; border-color: #e6cb8a88; }
+.eql .chv { display: block; position: absolute; left: 0.9167rem; top: 0.75rem; width: 0.6667rem;
+    height: 0.6667rem; border-left: 0.1667rem #9aa3b5; border-bottom: 0.1667rem #9aa3b5; transform: rotate(45deg); }
+.eql .chv.r { left: 0.5833rem; transform: rotate(-135deg); }
+.eql .tb.hot .chv { border-color: #e6cb8a; }
+.eql .mi { display: flex; justify-content: center; align-items: center; width: 2.3333rem; height: 2.3333rem;
+    border-radius: 1.1667rem; border: 0.0833rem #e6cb8a88; background-color: #00000066; }
+.eql .mi.hot { background-color: #ffffff24; border-color: #e6cb8a; }
+.eql .mtip { position: absolute; left: 0; right: 0; bottom: 2.9167rem; display: flex; justify-content: center;
+    z-index: 3; }
+.eql .tp { display: block; height: 1.8333rem; line-height: 1.8333rem; padding: 0 0.6667rem; font-size: 0.9167rem;
+    border-radius: 0.5rem; border: 0.0833rem #ffffff22; background-color: #000000cc; color: #e9e4ea;
+    white-space: nowrap; }
+.eql .ask { display: block; padding: 0.5rem 0.6667rem; border-radius: 0.5833rem; border: 0.0833rem #e6cb8a66;
+    background-color: #000000e0; text-align: center; }
+.eql .aq { display: block; font-size: 0.9167rem; color: #e9e4ea; white-space: nowrap; margin-bottom: 0.4167rem; }
+.eql .ab { display: flex; justify-content: center; }
+.eql .ay, .eql .an { display: block; width: 3.6667rem; height: 1.8333rem; line-height: 1.8333rem; margin: 0 0.25rem;
+    border-radius: 0.5rem; text-align: center; font-size: 0.9167rem; border: 0.0833rem #ffffff22; }
+.eql .ay { color: #e6cb8a; border-color: #e6cb8a88; }
+.eql .an { color: #c9cfdb; }
+.eql .ay.hot, .eql .an.hot { background-color: #ffffff24; }
+/* What of the bag fits a slot, over the middle - 3.0.27-beta.87 (F215): as high as its rows, eight of them reach into
+   the ammo's strip; 3.0.29-beta.55: over the sign's question too, a long name on two lines */
+.eql .picks { display: block; position: absolute; left: 0; top: 0; right: 0; min-height: 21.5rem; z-index: 4;
+              padding: 0 0.5rem; border-radius: 0.8333rem; border: 0.0833rem #ffffff1f; background-color: #10141cf5; }
+.eql .ptitle { display: flex; justify-content: space-between; height: 2rem; line-height: 2rem;
+               margin: 0.3333rem 0.3333rem 0.1667rem 0.3333rem; font-size: 1.0417rem; font-weight: bold;
+               color: #eef2f8; }
+.eql .ptw { display: block; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eql .pcnt { display: block; flex: none; margin-left: 0.3333rem; white-space: nowrap;
+    font-size: 0.9583rem; font-weight: normal; color: #9aa3b5; }
+.eql .pnone { display: block; margin: 0.5rem 0.3333rem; color: #7e889a; }
+.eql .pick { display: flex; align-items: center; box-sizing: border-box; min-height: 2.6667rem;
+             margin-bottom: 0.1667rem; border-radius: 0.5rem; border: 0.125rem #00000000; }
+.eql .pick.hot { background-color: #ffffff12; }
+.eql .pick.focus { border-color: #f3c653e6; }
+.eql .pic { display: flex; justify-content: center; align-items: center; width: 2.5rem; height: 2.3333rem; }
+.eql .pn { display: block; flex: 1; margin: 0 0.1667rem 0 0.5rem; font-size: 1rem; line-height: 1.1667rem;
+    color: #eef2f8; }
 /* 3.0.18-beta.154: the sets (the later clients' Equip Switch); .220 (the owner: «сделай явно чтобы было понятно»):
    rows - the number, the things' icons and names, «Надягти» / «✓ Надіто», «Зберегти надіте», «Очистити» */
 .eql .sets { display: block; margin: 0.6667rem 1.3333rem 0 1.3333rem; }
@@ -1375,46 +1435,6 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .eql .sbtn.put { color: #f3d98f; border-color: #e6cb8a99; }
 .eql .sbtn.worn { color: #9fdcae; border-color: #9fdcae55; }
 .eql .sbtn.hot { background-color: #ffffff24; }
-.eql .nm.spill { font-weight: normal; color: #7e889a; }
-.eql .dots { display: flex; height: 0.5833rem; margin-top: 0.0833rem; }
-.eql .left .dots { justify-content: flex-end; }
-.eql .dot { display: block; width: 0.5833rem; height: 0.5833rem; margin-right: 0.25rem; border-radius: 0.2917rem;
-            border: 0.0833rem #ffffff40; box-sizing: border-box; }
-.eql .dot.card { background-color: #f3c653; border-color: #f3c653; }
-.eql .centre { display: block; position: relative; width: 12.6667rem; height: 21.6667rem; }
-.eql .me { display: flex; flex-direction: column; align-items: center; padding-top: 0.3333rem; }
-.eql .face { display: flex; justify-content: center; align-items: center; width: 8rem; height: 8rem;
-             border-radius: 4rem; background-color: #1b1d24e6; border: 0.0833rem #ffffff14; box-sizing: border-box; }
-.eql .who { display: block; margin-top: 0.5rem; height: 1.6667rem; line-height: 1.6667rem; font-size: 1.1667rem;
-    font-weight: bold;
-            color: #eef2f8; }
-.eql .job { display: block; height: 1.3333rem; line-height: 1.3333rem; font-size: 1rem; color: #8fb8f0; }
-.eql .lv { display: block; height: 1.3333rem; line-height: 1.3333rem; font-size: 0.9583rem; color: #9aa3b5; }
-.eql .hide { visibility: hidden; }
-.eql .stats { display: flex; flex-wrap: wrap; width: 17rem; margin-top: 0.5rem; }
-.eql .st { display: flex; justify-content: space-between; width: 7.8333rem; margin: 0 0.3333rem; height: 1.3333rem;
-           line-height: 1.3333rem; }
-.eql .sn { font-size: 0.9167rem; color: #7e889a; }
-.eql .sv { font-size: 0.9583rem; font-weight: bold; color: #eef2f8; }
-.eql .slot.ammo { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.1667rem; height: 4rem; margin: 0;
-    padding: 0 0.1667rem; }
-.eql .ammo .nm { font-size: 1.0417rem; }
-/* 3.0.27-beta.87 (F215): as high as its rows - eight of them reach into the ammo's strip */
-.eql .picks { display: block; position: absolute; left: 0; top: 0; right: 0; min-height: 21.5rem; z-index: 1;
-              padding: 0 0.5rem; border-radius: 0.8333rem; border: 0.0833rem #ffffff1f; background-color: #10141cf5; }
-.eql .ptitle { display: flex; justify-content: space-between; height: 2rem; line-height: 2rem;
-               margin: 0.3333rem 0.3333rem 0.1667rem 0.3333rem; font-size: 1.0417rem; font-weight: bold;
-               color: #eef2f8; }
-.eql .ptw { display: block; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.eql .pcnt { display: block; flex: none; margin-left: 0.3333rem; white-space: nowrap;
-    font-size: 0.9583rem; font-weight: normal; color: #9aa3b5; }
-.eql .pnone { display: block; margin: 0.5rem 0.3333rem; color: #7e889a; }
-.eql .pick { display: flex; align-items: center; box-sizing: border-box; height: 2.6667rem; margin-bottom: 0.1667rem;
-             border-radius: 0.5rem; border: 0.125rem #00000000; }
-.eql .pick.hot { background-color: #ffffff12; }
-.eql .pick.focus { border-color: #f3c653e6; }
-.eql .pic { display: flex; justify-content: center; align-items: center; width: 2.5rem; height: 2.5rem; }
-.eql .pn { margin-left: 0.5rem; font-size: 1.0417rem; color: #eef2f8; white-space: nowrap; }
 .eql .foot { display: flex; align-items: center; justify-content: space-between; height: 3.3333rem; margin-top: 1rem;
              padding: 0 1.3333rem; border-top: 0.0833rem #ffffff1f; font-size: 0.9583rem; color: #7e889a; }
 .eql .pads { display: flex; align-items: center; }
@@ -2173,60 +2193,6 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .lgl .so { display: block; width: 5.8333rem; text-align: right; color: #8cb8ff; }
 .lgl .so.hot { color: #e6cb8a; }
 .lgl .lay { position: absolute; left: 0; top: 0; z-index: 5; }
-/* 3.0.18-beta.110 (the owner: «максимально похожем на оригинальный вариант»): the original window's places - the
-   character in the middle (no numbers), the cards' dots after a thing's name, the ammo in the strip under */
-.eql .stage { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative;
-              height: 21.6667rem; padding-bottom: 2.8333rem; box-sizing: border-box; }
-.eql .stage img { display: block; }
-.eql .turn { position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.1667rem; display: flex;
-    justify-content: space-between; }
-.eql .tb { display: block; position: relative; width: 2.3333rem; height: 2.3333rem; border-radius: 0.6667rem;
-    border: 0.0833rem #ffffff22; background-color: #ffffff0d; }
-.eql .tb:hover, .eql .tb.hot { background-color: #ffffff24; border-color: #e6cb8a88; }
-/* 3.0.24-beta.20: the turns' ◀ ▶ drawn - a chevron each (two edges of a box turned), no letter the font lacks */
-.eql .tb .chv { display: block; position: absolute; left: 0.9167rem; top: 0.75rem; width: 0.6667rem;
-    height: 0.6667rem; border-left: 0.1667rem #9aa3b5; border-bottom: 0.1667rem #9aa3b5; transform: rotate(45deg); }
-.eql .tb .chv.r { left: 0.5833rem; transform: rotate(-135deg); }
-.eql .tb:hover .chv, .eql .tb.hot .chv { border-color: #e6cb8a; }
-.eql .nm .dot { display: inline-block; width: 0.5833rem; height: 0.5833rem; margin: 0 0 0.0833rem 0.3333rem;
-    vertical-align: middle; }
-.eql .right .nm .dot { margin: 0 0.3333rem 0.0833rem 0; }
-.eql .ammorow { display: block; margin: 0.5rem 1.3333rem 0 1.3333rem; width: 19rem; }
-.eql .ammorow .slot.ammo { position: static; height: 3.8333rem; margin: 0; padding: 0 0.5rem; }
-.eql .left .slot { flex-direction: row; }
-.eql .right .slot { flex-direction: row-reverse; }
-.eql .left .txt { text-align: left; }
-.eql .right .txt { text-align: right; }
-/* 3.0.18-beta.113 (the owner: «чтобы имена не обрезались и не добавлялись точки»): a long name goes on a second line,
-   its slot grows; the columns and the middle as tall as they need */
-.eql .cols { height: auto; }
-.eql .slot { height: auto; min-height: 3.8333rem; padding-top: 0.25rem; padding-bottom: 0.25rem; }
-.eql .txt { overflow: visible; }
-.eql .nm { height: auto; line-height: 1.4167rem; white-space: normal; }
-.eql .centre { height: auto; min-height: 21.6667rem; }
-.eql .stage { height: 100%; min-height: 21.6667rem; }
-/* 3.0.18-beta.114 (the owner: «нету кнопки для анманта пеко итд»), .116 (the owner chose «2 Значок між стрілками»):
-   a round sign between ◀ and ▶, its words in a tip over it */
-.eql .turn { align-items: center; }
-.eql .mi { display: flex; justify-content: center; align-items: center; width: 2.3333rem; height: 2.3333rem;
-    border-radius: 1.1667rem; border: 0.0833rem #e6cb8a88; background-color: #00000066; }
-.eql .mi.hot, .eql .mi:hover { background-color: #ffffff24; border-color: #e6cb8a; }
-.eql .mi img { display: block; }
-.eql .mtip { position: absolute; left: 0; right: 0; bottom: 2.9167rem; display: flex; justify-content: center;
-    z-index: 3; }
-.eql .tp { display: block; height: 1.8333rem; line-height: 1.8333rem; padding: 0 0.6667rem; font-size: 0.9167rem;
-    border-radius: 0.5rem; border: 0.0833rem #ffffff22; background-color: #000000cc; color: #e9e4ea;
-    white-space: nowrap; }
-/* 3.0.18-beta.117 (the owner: «при анмаунте надо сделать подтверждение да нет»): asked over the sign */
-.eql .ask { display: block; padding: 0.5rem 0.6667rem; border-radius: 0.5833rem; border: 0.0833rem #e6cb8a66;
-    background-color: #000000e0; text-align: center; }
-.eql .aq { display: block; font-size: 0.9167rem; color: #e9e4ea; white-space: nowrap; margin-bottom: 0.4167rem; }
-.eql .ab { display: flex; justify-content: center; }
-.eql .ay, .eql .an { display: block; width: 3.6667rem; height: 1.8333rem; line-height: 1.8333rem; margin: 0 0.25rem;
-    border-radius: 0.5rem; text-align: center; font-size: 0.9167rem; border: 0.0833rem #ffffff22; }
-.eql .ay { color: #e6cb8a; border-color: #e6cb8a88; }
-.eql .an { color: #c9cfdb; }
-.eql .ay.hot, .eql .an.hot { background-color: #ffffff24; }
 /* 3.0.18-beta.132 (the pad analysis, variant A): the skill wheel - eight cells round a dark ring, the pointed one
    gold, its name in the middle */
 .swh { position: absolute; font-family: Plex; }

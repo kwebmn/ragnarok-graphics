@@ -50,7 +50,7 @@ void setPotionWarn(bool on);
 // hotbar_next, hotbar_third - the rows F12 would bring next on bars of their own (none in the battle mode); hotbar_own
 // - 13 own cells (uaro-graphics\hotbar-own.txt, each character's profile its own; used through the game's bar on F9
 // of the row shown for the call, the bar put back); their shapes ("row", "column", "block"); each its place and size
-// in «Розміщення інтерфейсу»; hotbar_sets - the gear sets 1-3 as chips past the battle mode's button (win/equip_window)
+// in «Розміщення інтерфейсу»; hotbar_sets - the gear sets 1-3 as chips past the battle mode's button (win/gear_sets)
 void setMore(bool next, bool third, bool own, const std::string& nextShape, const std::string& thirdShape,
              const std::string& ownShape, bool sets);
 // 3.0.11-beta.288 (the owner's feature 20): Ctrl+Shift+1..3 - the character's own bar's three profiles (with

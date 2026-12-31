@@ -597,7 +597,7 @@ enum class Text : uint16_t {
     SkillsGround, SkillsSelf, SkillsAlly, SkillsTrap, SkillsSp, SkillsRange, SkillsNeeds, SkillsUnlearned, SkillsPadUse,
     SkillsPadRaise, SkillsPadAssign, SkillsPadClose,  // 3.0.11-beta.96
     InterfaceEquip, InterfaceEquipHint, EquipTitle, EquipHeadMid, EquipHeadLow, EquipArmor, EquipGarment,
-    EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards, EquipLevel,
+    EquipAccessory, EquipHeadTop, EquipWeapon, EquipShield, EquipShoes, EquipAmmo, EquipCards,
     EquipPickNone, EquipTakenBy, EquipPadOff, EquipPadPut, EquipPadChange, EquipPadCard,  // .97
     EquipPadBack,
     InterfaceNpc, InterfaceNpcHint, NpcNext, NpcKeys,  // 3.0.11-beta.98

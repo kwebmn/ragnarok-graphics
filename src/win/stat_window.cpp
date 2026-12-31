@@ -13,11 +13,11 @@
 #include "core/ui_style.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/buff_overlay.hpp"
-#include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/game_wnd.hpp"
+#include "win/gear.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -132,7 +132,7 @@ void readData(sw::Data& d) {
     d.weight = st.weight, d.weightMost = st.weightMost;
     readMapMobs(d);
     readLearned(d);
-    const sw::Hands hands = equipwin::handsNow();  // 3.0.27-beta.84: the worn weapon, not one its ASPD fits
+    const sw::Hands hands = gear::hands();  // 3.0.27-beta.84: the worn weapon, not one its ASPD fits
     d.weapon = hands.weapon, d.other = hands.other;
     for (int i = 0; i < sw::kPlanBuffs; ++i) d.buffNow[i] = buffoverlay::timers().on(sw::kPlanBuffSpecs[i].icon);
     serverCheck(st, d.weapon, d.other);

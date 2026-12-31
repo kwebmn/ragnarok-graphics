@@ -1,5 +1,8 @@
 #include "win/game_wnd.hpp"
 
+#include <windows.h>
+
+#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
@@ -10,12 +13,16 @@ namespace {
 constexpr uint32_t kSendMsg = 0x94, kDrop = 0x2C;  // in a window's table
 constexpr uint32_t kFind = 0x4D1CB0, kMake = 0x4D42D0, kDelete = 0x4D1E60, kSetFocus = 0x4CE510;  // the manager's
 constexpr uint32_t kFocused = kManager + 0x6C;  // the field the keys go to
+constexpr uint32_t kPush = 0x4DB310, kMessage = 0x504FB0;  // a word to the chat; msgstringtable's line
+constexpr int kChatLine = 1, kChatShown = 3;
 constexpr int32_t kOff = -4000;                 // an x off any screen
 
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = char(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y, uint32_t drag);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
+using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* words, int colour, int more);
+using MessageFn = const char*(__cdecl*)(int line);
 
 }  // namespace
 
@@ -35,6 +42,18 @@ int tell(uint32_t window, int msg, int a, int b, int c, uint32_t sender) {
     const uint32_t table = window ? read32(window) : 0, send = table ? read32(table + kSendMsg) : 0;
     return send ? reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, sender, msg, a, b, c) : 0;
 }
+
+void chatLine(const char* words, int colour, bool shown) {
+    const auto push = reinterpret_cast<PushFn>(uintptr_t(kPush));
+    if (shown) push(kManager, kChatShown, nullptr, 0, 0);
+    if (words && *words) push(kManager, kChatLine, words, colour, 0);
+}
+
+void chatOurs(const std::string& words, int colour, unsigned codePage) {
+    if (inGameWorld()) chatLine(narrowed(widened(words, CP_UTF8), codePage).c_str(), colour);
+}
+
+const char* message(int line) { return reinterpret_cast<MessageFn>(uintptr_t(kMessage))(line); }
 
 uint32_t find(int id) { return reinterpret_cast<MakeFn>(uintptr_t(kFind))(kManager, id); }
 

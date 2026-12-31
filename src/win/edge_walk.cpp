@@ -16,6 +16,7 @@
 #include "core/walk_path.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/pick_hook.hpp"
 #include "win/real_ddraw.hpp"
@@ -27,8 +28,7 @@
 namespace uagfx::win::edgewalkwin {
 namespace {
 
-constexpr uint32_t kWindowMgr = 0x727ED8, kPush = 0x4DB310;  // the chat's line (win/console_hint.cpp)
-constexpr int kLineColour = 0xFFD8A0;                         // a light blue (BGR)
+constexpr int kLineColour = 0xFFD8A0;         // a light blue (BGR)
 constexpr uint32_t kGroundHeight = 0x42A8C0;  // thiscall (ground, x, z): its height there, y down (win/view3d.cpp)
 constexpr ULONGLONG kTickMs = 200;           // the walk looked at this often
 constexpr ULONGLONG kSettleMs = 1500;        // the next map's world taken as settled this long after its name came
@@ -36,7 +36,6 @@ constexpr ULONGLONG kAcrossMs = 15000;       // the next map's character not kno
 constexpr ULONGLONG kOverWarpMs = 5000;      // on the warp's cell this long with no new map: given up
 constexpr ULONGLONG kNoExitEvery = 3000;     // «no exit there» told at most this often
 constexpr int kSpotReach = 15;               // the spot on the next map: the walked cell nearest it this near
-using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
 using HeightFn = float(__attribute__((thiscall)) *)(uint32_t ground, float x, float z);
 
 enum class Stage : uint8_t { Off, ToExit, Across, OnNext };
@@ -59,9 +58,7 @@ struct State {
 State g;
 
 void say(settings::Text t, const std::vector<std::string>& args = {}) {
-    const std::string line = settings::fmt(settings::tr(language(), t), args);
-    const std::string text = narrowed(widened(line, CP_UTF8), g.codePage);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 1, text.c_str(), kLineColour, 0);
+    gamewnd::chatOurs(settings::fmt(settings::tr(language(), t), args), kLineColour, g.codePage);
 }
 
 // The map's walk grid of the reference (uaro-graphics\walkable.bin); none: not known

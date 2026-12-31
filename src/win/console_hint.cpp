@@ -7,8 +7,8 @@
 
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
-#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
@@ -16,10 +16,8 @@
 namespace uagfx::win::consolehint {
 namespace {
 
-constexpr uint32_t kWindowMgr = 0x727ED8, kPush = 0x4DB310;  // the chat's line (win/hotbar.cpp toggleBattle)
 constexpr int kLineColour = 0x64FFFF;
 constexpr ULONGLONG kAfterMs = 5000;
-using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
 
 struct State {
     bool checked = false, done = false;
@@ -52,9 +50,7 @@ void frame(unsigned codePage) {
     if (!s.mapAt) s.mapAt = now;
     if (now - s.mapAt < kAfterMs) return;
     s.done = true;
-    const std::string text = narrowed(widened(settings::tr(language(), settings::Text::ConsoleHintLine), CP_UTF8),
-                                      codePage);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 1, text.c_str(), kLineColour, 0);
+    gamewnd::chatOurs(settings::tr(language(), settings::Text::ConsoleHintLine), kLineColour, codePage);
     writeFileAtomic(flag, std::string("shown\r\n"));
     LOG_INFO("settings hint: «Alt+O» told in the chat once");
 }

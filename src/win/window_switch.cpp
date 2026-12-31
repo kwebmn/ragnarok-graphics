@@ -37,7 +37,6 @@
 #include "win/login_card.hpp"
 #include "win/pad_assign.hpp"
 #include "win/pad_tiles.hpp"
-#include "win/equip_window.hpp"
 #include "win/npc_talk.hpp"
 #include "win/shop_window.hpp"
 #include "win/game_press.hpp"

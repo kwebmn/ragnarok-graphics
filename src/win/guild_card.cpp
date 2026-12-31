@@ -1060,14 +1060,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                             return p.width > 0 ? s.live.icon(&p) : std::string();
                                         },
                                         [&](int button, float h, float& w) {
-                                            w = std::ceil(padglyph::widthOf(padglyph::Button(button), h));
-                                            const int iw = std::max(1, int(w)), ih = std::max(1, int(h));
-                                            const std::string key = "pad" + std::to_string(button) +
-                                                                    (sh.sony ? "s" : "x") + std::to_string(iw) +
-                                                                    'x' + std::to_string(ih);
-                                            return s.live.made(key, iw, ih, [&](panel::Picture& p) {
-                                                paintPadBadge(p, button, sh.sony, h);
-                                            });
+                                            return s.live.badge(button, h, sh.sony, w);
                                         },
                                         [&](int act, int side) {  // 3.0.27-beta.3: the chat's buttons' pictures
                                             return actPicture(s, act, side);

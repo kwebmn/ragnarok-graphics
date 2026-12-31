@@ -1,11 +1,14 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <string>
 
+#include "core/pad_glyphs.hpp"
 #include "core/ui_style.hpp"
 #include "core/window_panel.hpp"
+#include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 
@@ -59,6 +62,15 @@ struct LivePart {
             it = pictures.emplace(key, std::move(p)).first;
         }
         return uaui::picture(&it->second, uaui::stamp(&it->second), sources["m:" + key]);
+    }
+    // The controller's button `h` high, its width into `w`. 3.0.29-beta.55: the keyboard's keys, drawn while they drive
+    // the window, are pictures of their own - one as wide as a button was shown as that button
+    std::string badge(int button, float h, bool sony, float& w) {
+        w = std::ceil(padglyph::widthOf(padglyph::Button(button), h));
+        const int iw = std::max(1, int(w)), ih = std::max(1, int(h));
+        const char* look = padglyph::keyCaps() ? "k" : sony ? "s" : "x";
+        const std::string key = "pad" + std::to_string(button) + look + std::to_string(iw) + 'x' + std::to_string(ih);
+        return made(key, iw, ih, [&](panel::Picture& p) { paintPadBadge(p, button, sony, h); });
     }
     // 3.0.24-beta.19: in its document's group's theme (made before `fill` is called)
     std::string ground() const {

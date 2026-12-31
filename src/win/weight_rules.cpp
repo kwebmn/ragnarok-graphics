@@ -8,6 +8,7 @@
 
 #include "core/weight_rules.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::win::weightrules {
@@ -15,11 +16,8 @@ namespace {
 
 namespace wr = uagfx::weightrules;
 
-// uaRO.exe's: the weight update's two comparisons with 50 % (cmp esi, 0x32 / jl / cmp edi, 0x32 / jge) and
-// msgstringtable's line by its number (cdecl)
+// uaRO.exe's: the weight update's two comparisons with 50 % (cmp esi, 0x32 / jl / cmp edi, 0x32 / jge)
 const uint8_t kCode[] = {0x83, 0xFE, 0x32, 0x7C, 0x38, 0x83, 0xFF, 0x32, 0x7D, 0x33};
-constexpr uint32_t kMsgString = 0x504FB0;
-using MsgStringFn = const char*(__cdecl*)(int line);
 
 bool g_installed = false, g_lineDone = false;
 ULONGLONG g_lineTriedAt = 0;
@@ -57,7 +55,7 @@ void frame() {
     const ULONGLONG now = GetTickCount64();
     if (now - g_lineTriedAt < 1000) return;  // the table loaded with the game's start: looked at once a second
     g_lineTriedAt = now;
-    const char* line = reinterpret_cast<MsgStringFn>(uintptr_t(kMsgString))(wr::kLine);
+    const char* line = gamewnd::message(wr::kLine);
     char text[256] = {};
     if (!line || !readGame(uint32_t(reinterpret_cast<uintptr_t>(line)), text, sizeof text - 1) || !text[0]) return;
     std::string words(text, strnlen(text, sizeof text - 1));

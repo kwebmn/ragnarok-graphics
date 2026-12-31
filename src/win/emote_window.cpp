@@ -19,6 +19,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/head_picture.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
@@ -475,12 +476,11 @@ bool box(int& x, int& y, int& w, int& h) {
 const std::vector<panel::Picture>& emotionPictures(int side) { return picturesAt(side); }
 
 int emotionNumber(const std::string& command) {
-    using MsgStringFn = const char*(__cdecl*)(int line);
     static std::vector<std::string> list;
     if (list.empty()) {
         const auto add = [](int from, int to) {
             for (int i = from; i <= to; ++i) {
-                const char* t = reinterpret_cast<MsgStringFn>(uintptr_t(0x504FB0))(i);
+                const char* t = gamewnd::message(i);
                 list.push_back(t ? t : "");
             }
         };

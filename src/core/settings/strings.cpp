@@ -6321,7 +6321,6 @@ constexpr Entry kTexts[] = {
     {Text::EquipShoes, "Shoes", "Взуття", "Обувь"},
     {Text::EquipAmmo, "Ammo", "Набої", "Снаряды"},
     {Text::EquipCards, "Dots - card slots", "Кружечки — слоти карток", "Кружки — слоты карт"},
-    {Text::EquipLevel, "Lv {1} / {2}", "Рів. {1} / {2}", "Ур. {1} / {2}"},
     {Text::EquipPickNone, "Nothing in the bag fits", "У сумці нічого не підходить", "В сумке ничего не подходит"},
     // 3.0.24-beta.47 (the audit 28.11: «Щит: +6 Cross Bow» - a two-hander's second place read as a shield): its name
     // so in the slot it takes too (a full helm's lower places alike)

@@ -134,10 +134,9 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .closes(CLOSED_BY(skillswin, Close))
         .moves([](int x, int y, bool) { skillswin::moveTo(x, y); })
         .sized("skills", Corner::Rows, 8),  // core/skill_window kRows
-    WINDOW(Equip, equipwin, "«Спорядження»")
+    PLACED(Equip, equipwin, "«Спорядження»")
         .closes(CLOSED_BY(equipwin, Close))
         .takes(equipwin::drop)
-        .moves(equipwin::moveTo, equipwin::moving)
         .sized("equip"),
     WINDOW(Shop, shopwin, "the shop")
         .keys(shopwin::key)

@@ -43,10 +43,8 @@ constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kEscAnswer = 0
 // 3.0.11-beta.172: the words the game asks with to open ragnarok.co.kr (FUN_005A40C0); the answers ErrorMsg returns
 constexpr uintptr_t kKoreanSiteAsk = 0x6D8258, kKoreanSiteAsk2 = 0x6D8210;
 constexpr int kOkAnswer = 0x76, kNoAnswer = 0x77;
-// 3.0.11-beta.173: msgstringtable's line by its number (cdecl, the line's words) and the «Failed to Connect» one
-constexpr uint32_t kMsgString = 0x504FB0;
+// 3.0.11-beta.173: msgstringtable's «Failed to Connect» line
 constexpr int kNoServerLine = 1;
-using MsgStringFn = const char*(__cdecl*)(int line);
 // 3.0.11-beta.196 (the tester: «віконечко пліс вейт, теж треба в загальний стиль переробити» - and the ones «при зміні
 // на "інший персонаж"»): the game's own «Please wait...» - UI window 6 (class 0x698370, MakeWindow puts it in the
 // manager's list + 0x38 with no field of its own; its words msgstringtable's 0x79) - as the wait's card too
@@ -119,7 +117,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
     }
     // 3.0.11-beta.173: «Failed to Connect to Server.» for a login the new card took - answered unseen, the card's
     // status line says it and the login is sent again by itself
-    if (loginwin::active() && !read32(kBoxAt) && text == reinterpret_cast<MsgStringFn>(kMsgString)(kNoServerLine)) {
+    if (loginwin::active() && !read32(kBoxAt) && text == gamewnd::message(kNoServerLine)) {
         if (s.told++ < 30) LOG_INFO("messages: «Failed to Connect to Server.» for the login - on the card's line");
         loginwin::connectFailed();
         return kOkAnswer;
@@ -316,7 +314,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     if (!box && !waits.empty()) {  // 3.0.11-beta.196: no box of the manager's - its «Please wait...»
         box = waits.front();
         wait = true;
-        s.text = copied(reinterpret_cast<MsgStringFn>(kMsgString)(kPleaseWaitLine));
+        s.text = copied(gamewnd::message(kPleaseWaitLine));
         s.ownWords = false;
         s.kind = ac::Kind::Wait;
         if (box != s.waitTold && s.toldWaits++ < kMostWaitsTold)

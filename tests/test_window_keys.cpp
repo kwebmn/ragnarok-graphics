@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/equip_window.hpp"
 #include "core/hash64.hpp"
 #include "core/stat_window.hpp"
 #include "core/trade_window.hpp"
@@ -127,4 +128,59 @@ TEST(window_keys_the_trades_words) {
                              [](T& t) { t.cancel = "a"; }, [](T& t) { t.late = "a"; }, [](T& t) { t.hint = "a"; },
                              [](T& t) { t.info = "a"; }, [](T& t) { t.refused = "a"; }}),
              0);
+}
+
+TEST(window_keys_what_is_worn) {
+    using D = equipwin::Data;
+    Changes<D> all = {
+        [](D& d) { d.figure = &picture(); },
+        [](D& d) { d.figureMade = 9; },
+        [](D& d) { d.turns = true; },
+        [](D& d) { d.mount = equipwin::Mount::Falcon; },
+        [](D& d) { d.setsNote = "a"; },
+        [](D& d) { d.picks.push_back({3, 1201, 0, 2, "Knife", nullptr}); },
+        [](D& d) { d.picks.push_back({4, 1201, 0, 2, "Knife", nullptr}); },
+        [](D& d) { d.picks.push_back({3, 1202, 0, 2, "Knife", nullptr}); },
+        [](D& d) { d.picks.push_back({3, 1201, 7, 2, "Knife", nullptr}); },
+        [](D& d) { d.picks.push_back({3, 1201, 0, 0x22, "Knife", nullptr}); },
+        [](D& d) { d.picks.push_back({3, 1201, 0, 2, "Knife [3]", nullptr}); },
+        [](D& d) { d.picks.push_back({3, 1201, 0, 2, "Knife", &picture()}); },
+    };
+    const auto worn = [&all](auto change) {
+        eachOf(all, equipwin::kSlots, [change](D& d, int i) { change(d.slots[i]); });
+    };
+    using W = equipwin::Worn;
+    worn([](W& w) { w.index = 3; });
+    worn([](W& w) { w.id = 1201; });
+    worn([](W& w) { w.refine = 7; });
+    worn([](W& w) { w.slots = 2; });
+    worn([](W& w) { w.count = 90; });
+    worn([](W& w) { w.location = 0x22; });
+    worn([](W& w) { w.cards[0] = 4001; });
+    worn([](W& w) { w.cards[3] = 4001; });
+    worn([](W& w) { w.identified = false; });
+    worn([](W& w) { w.spill = true; });
+    worn([](W& w) { w.name = "Knife"; });
+    worn([](W& w) { w.icon = &picture(); });
+    worn([](W& w) { w.element = 5; });
+    worn([](W& w) { w.chance = "60 %"; });
+    eachOf(all, equipwin::kSetRows, [](D& d, int i) { d.sets[i].icons.push_back(&picture()); });
+    eachOf(all, equipwin::kSetRows, [](D& d, int i) { d.sets[i].things = "Knife"; });
+    eachOf(all, equipwin::kSetRows, [](D& d, int i) { d.sets[i].kept = true; });
+    eachOf(all, equipwin::kSetRows, [](D& d, int i) { d.sets[i].worn = true; });
+    CHECK_EQ(unseen(D{}, all), 0);
+}
+
+TEST(window_keys_what_the_gears_window_shows) {
+    using S = equipwin::Show;
+    using equipwin::Part;
+    const Changes<S> all = {
+        [](S& s) { s.hover.part = Part::Slot; }, [](S& s) { s.hover = {Part::Slot, 4}; },
+        [](S& s) { s.hover = {Part::Pick, 4}; }, [](S& s) { s.focus = 4; },
+        [](S& s) { s.pad = true; },              [](S& s) { s.sony = true; },
+        [](S& s) { s.keys = true; },             [](S& s) { s.picking = 4; },
+        [](S& s) { s.pickFocus = 4; },           [](S& s) { s.dropFits = 4; },
+        [](S& s) { s.asked = true; },
+    };
+    CHECK_EQ(unseen(S{}, all), 0);
 }

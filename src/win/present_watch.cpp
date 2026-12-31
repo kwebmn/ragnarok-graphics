@@ -8,8 +8,8 @@
 #include "core/gpu_timing.hpp"
 #include "core/present_watch.hpp"
 #include "core/settings/strings.hpp"
-#include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/gpu/renderer.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
@@ -18,9 +18,7 @@
 namespace uagfx::win::presentwatchwin {
 namespace {
 
-constexpr uint32_t kWindowMgr = 0x727ED8, kPush = 0x4DB310;  // the chat's line (win/console_hint.cpp)
 constexpr int kLineColour = 0x64FFFF;
-using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
 
 struct State {
     presentwatch::Watch watch;
@@ -41,9 +39,7 @@ std::string narrowName(const wchar_t* w) {
 }
 
 void tellInChat(const std::string& utf8, unsigned codePage) {
-    if (!inGameWorld()) return;
-    const std::string text = narrowed(widened(utf8, CP_UTF8), codePage);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 1, text.c_str(), kLineColour, 0);
+    gamewnd::chatOurs(utf8, kLineColour, codePage);
 }
 
 }  // namespace

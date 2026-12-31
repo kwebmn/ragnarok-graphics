@@ -8,6 +8,46 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.55 (win/game_item worn(), core/gear_compare)
+        {"items_compare_29b55", "3.0.29-beta.55", "",
+         {"A thing in the bag compared with the one worn",
+          "Річ у сумці порівнюється з надітою",
+          "Вещь в сумке сравнивается с надетой"},
+         {"Put a weapon on, open «Items» and point at another weapon of your class: the tip names the one you wear "
+          "and shows its number, the new one's and the difference. The title counts the gear worn too. A problem - "
+          "it says «Nothing worn there» while something is, or names the wrong thing.",
+          "Надягніть зброю, відкрийте «Речі» й наведіть на іншу зброю свого класу: підказка називає ту, що на вас, "
+          "і показує її число, число нової та різницю. Заголовок рахує й надіте. Проблема - пише «Там нічого не "
+          "вдягнуто», хоча щось є, або називає не ту річ.",
+          "Наденьте оружие, откройте «Вещи» и наведите на другое оружие своего класса: подсказка называет то, что "
+          "на вас, и показывает его число, число нового и разницу. Заголовок считает и надетое. Проблема - пишет "
+          "«Там ничего не надето», хотя что-то есть, или называет не ту вещь."}},
+        // 3.0.29-beta.55 (win/gear_sets, core/equip_sets PuttingOn)
+        {"equip_sets_29b55", "3.0.29-beta.55", "",
+         {"A set of gear is put on whole", "Комплект надягається повністю", "Комплект надевается целиком"},
+         {"In «Equipment» keep what you wear into a set, change several things, then press «Put on»: everything "
+          "goes on, one thing after another, and the line over the sets says so. Two rings may stand the other way "
+          "round. With the controller go down past the ammo to the sets' rows. A problem - a thing of the set stays "
+          "in the bag.",
+          "У «Спорядженні» збережіть надіте в комплект, змініть кілька речей і натисніть «Надягти»: усе "
+          "надягається, річ за річчю, і рядок над комплектами каже про це. Дві каблучки можуть стояти навпаки. "
+          "Контролером спустіться нижче набоїв - до рядків комплектів. Проблема - якась річ комплекту лишилася в "
+          "сумці.",
+          "В «Снаряжении» сохраните надетое в комплект, смените несколько вещей и нажмите «Надеть»: всё надевается, "
+          "вещь за вещью, и строка над комплектами говорит об этом. Два кольца могут стоять наоборот. Контроллером "
+          "спуститесь ниже снарядов - к строкам комплектов. Проблема - какая-то вещь комплекта осталась в сумке."}},
+        // 3.0.29-beta.55 (core/equip_window placeIn, hitTest)
+        {"equip_slot_29b55", "3.0.29-beta.55", "",
+         {"A ring goes into the slot you chose", "Каблучка стає у вибраний слот", "Кольцо встаёт в выбранный слот"},
+         {"With two rings in the bag drag one from «Items» on to the left accessory's slot, the other on to the "
+          "right one's: each stays where you put it. Do the same from the list with the controller. A click on the "
+          "list never turns the character under it. A problem - a ring lands in the other slot.",
+          "Маючи дві каблучки в сумці, перетягніть одну з «Речей» на лівий слот аксесуара, другу - на правий: кожна "
+          "лишається там, куди ви її поклали. Те саме - зі списку контролером. Клік по списку не повертає персонажа "
+          "під ним. Проблема - каблучка опиняється в іншому слоті.",
+          "Имея два кольца в сумке, перетащите одно из «Вещей» на левый слот аксессуара, другое - на правый: каждое "
+          "остаётся там, куда вы его положили. То же самое - из списка контроллером. Щелчок по списку не "
+          "поворачивает персонажа под ним. Проблема - кольцо оказывается в другом слоте."}},
         // 3.0.29-beta.54 (win/trade_window offerZeny, core/trade_window ZenyOffer)
         {"trade_zeny_29b54", "3.0.29-beta.54", "",
          {"Trade: the sum of zeny can be changed", "«Обмін»: суму зені можна змінити",

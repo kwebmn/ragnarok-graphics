@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 
 // 3.0.29-beta.51 (the audit 31.12, task 16): the game's own windows - found where its window manager keeps them, told
 // as their own buttons tell them, kept out of sight while ours stand for them. Each of ours had all of it of its own
@@ -24,6 +25,12 @@ constexpr Known kChat{kManager + 0x84, 0x697D78, 0x45EF90};
 // A message to it by its own SendMsg, `sender` the control it comes from; what it answers, 0 without a window
 int tell(uint32_t window, int msg, int a = 0, int b = 0, int c = 0, uint32_t sender = 0);
 inline int press(uint32_t window, int id, int b = 0) { return tell(window, kButton, id, b); }
+
+// A line into the game's chat in `colour` (0xBBGGRR): its own words, in its code page - `shown`: the chat brought up
+// first, as the game does before some of them - or ours, UTF-8; and its own by their number (msgstringtable)
+void chatLine(const char* words, int colour, bool shown = false);
+void chatOurs(const std::string& words, int colour, unsigned codePage);
+const char* message(int line);
 
 // The manager's own: a window by its id - the one there is (0 none), made (or brought up), deleted; the field the keys
 // go to, and another given them

@@ -187,7 +187,8 @@ void fromModel(Content& c, const sheet::Model& m, Sheet& sheet) {
 void Sheet::glyph(Content& c, int button, bool sony, float x, float y, float h) {
     const padglyph::Button b = padglyph::Button(button);
     const int pw = std::max(1, int(std::ceil(padglyph::widthOf(b, h)))), ph = std::max(1, int(std::ceil(h)));
-    const std::string key = "pad" + std::to_string(button) + (sony ? "s" : "x") + std::to_string(ph);
+    const char* look = padglyph::keyCaps() ? "k" : sony ? "s" : "x";  // 3.0.29-beta.55: the keyboard's keys apart
+    const std::string key = "pad" + std::to_string(button) + look + std::to_string(ph);
     c.icons.push_back(Icon{x, y, float(pw), float(ph), 1,
                            made(key, pw, ph, [&](panel::Picture& p) { paintPadBadge(p, button, sony, h); })});
 }

@@ -35,6 +35,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_item.hpp"
+#include "win/game_wnd.hpp"
 #include "win/ground_units.hpp"
 #include "win/held_button.hpp"
 #include "core/potion_warn.hpp"
@@ -44,7 +45,7 @@
 #include "win/skill_delay_watch.hpp"
 #include "win/sphere_watch.hpp"
 #include "win/combo_watch.hpp"
-#include "win/equip_window.hpp"
+#include "win/gear_sets.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/sound_hook.hpp"
 #include "win/log.hpp"
@@ -89,15 +90,13 @@ using InfoFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y);
 // line's tail at 0x56AFE7 - both byte for byte): the flag flipped (1 - it), the windows' manager's message 3
 // (FUN_004db310 - its chat window shown, told 0x10), then 1 with the mode's line (FUN_00504fb0, cdecl: msgstringtable
 // 0x311 on, 0x312 off) in the game's colour
-constexpr uint32_t kBattleCode = 0x568C31, kLineCode = 0x56AFE7, kPush = 0x4DB310, kMsgString = 0x504FB0;
+constexpr uint32_t kBattleCode = 0x568C31, kLineCode = 0x56AFE7;
 constexpr int kBattleOnLine = 0x311, kBattleOffLine = 0x312, kLineColour = 0x64FFFF;
 const uint8_t kBattleCodeBytes[] = {0xA1, 0x54, 0x2D, 0x77, 0x00, 0xBA, 0x01, 0x00, 0x00, 0x00, 0x56, 0x56, 0x2B,
                                     0xD0, 0x56, 0x6A, 0x03, 0xB9, 0xD8, 0x7E, 0x72, 0x00, 0x89, 0x15, 0x54, 0x2D,
                                     0x77, 0x00, 0xE8, 0xBE, 0x26, 0xF7};
 const uint8_t kLineCodeBytes[] = {0xE8, 0xC4, 0x9F, 0xF9, 0xFF, 0x83, 0xC4, 0x04, 0x50, 0x6A, 0x01,
                                   0xB9, 0xD8, 0x7E, 0x72, 0x00, 0xE8, 0x14, 0x03, 0xF7, 0xFF};
-using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
-using MsgStringFn = const char* (*)(int id);
 constexpr ULONGLONG kUnseenUpMs = 250;  // the button up this long with no message of it: the press forgotten
 // 3.0.11-beta.45 (the concept's cell states): the session's skills (a list: a node's next at +0; its id +0xC, its
 // learned level +0x14, that level's SP +0x18 - FUN_00643040 keeps 0x010f's there), the bar's own each slot's skill id
@@ -1542,9 +1541,8 @@ void toggleBattle(State& s, unsigned codePage) {
     if (!s.battleCan) return;
     const uint32_t on = 1 - read32(kBattle);
     write32(kBattle, on);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 3, nullptr, 0, 0);
-    const char* line = reinterpret_cast<MsgStringFn>(uintptr_t(kMsgString))(on ? kBattleOnLine : kBattleOffLine);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 1, line, kLineColour, 0);
+    const char* line = gamewnd::message(on ? kBattleOnLine : kBattleOffLine);
+    gamewnd::chatLine(line, kLineColour, true);
     s.key.clear();
     LOG_INFO("hotbar: the battle mode turned %s by its button, as the game's /battlemode (its line «%s»)",
              on ? "on" : "off", line ? utf8Of(widened(line, codePage)).c_str() : "");
@@ -1968,8 +1966,7 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     show.delay = s.delayRing ? skilldelaywin::left() : 0.0f;  // 3.0.11-beta.276: the delay after a skill
     show.profile = s.barStep == State::BarStep::Kept ? s.profile : 1;  // 3.0.11-beta.288
     if (s.setsOn) {  // 3.0.27-beta.15 (idea 12: «кнопка комплекта экипировки на панели»): the gear sets' chips
-        equipwin::setsFrame(codePage);
-        for (int i = 0; i < hb::kSetChips; ++i) show.sets[size_t(i)] = hb::SetLook(equipwin::setLook(i));
+        for (int i = 0; i < hb::kSetChips; ++i) show.sets[size_t(i)] = hb::SetLook(gearsets::look(i));
         show.hoverSet = dragging ? -1 : s.hoverSet;
         if (show.hoverSet >= 0) {
             const settings::Text tips[] = {settings::Text::HotbarSetEmptyTip, settings::Text::HotbarSetPutOnTip,
@@ -2165,7 +2162,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
         if (h.part == hb::Part::Toggle) {  // 3.0.11-beta.147: the battle mode's button
             toggleBattle(s, s.codePage);
         } else if (h.part == hb::Part::Set) {  // 3.0.27-beta.15: a gear set's chip - put on (an empty one: kept)
-            equipwin::setClick(h.cell, false);
+            gearsets::click(h.cell, false);
         } else if (filled) {  // 3.0.11-beta.147: used when let go - or lifted, held and moved
             hb::press(s.lift, h.cell, tx - float(L.x), ty - float(L.y), GetTickCount64());
             s.liftBar = u.bar;
@@ -2180,7 +2177,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     } else if (m == WM_MOUSEWHEEL && filled) {  // 3.0.11-beta.289: a skill's level to use, 1 .. learned
         wheelLevel(s, slotAt(s, u.bar, h.cell), GET_WHEEL_DELTA_WPARAM(wp) > 0 ? 1 : -1, nameOf(s, h.cell, u.bar));
     } else if (m == WM_RBUTTONDOWN && h.part == hb::Part::Set) {  // 3.0.27-beta.15: what is worn kept into the set
-        equipwin::setClick(h.cell, true);
+        gearsets::click(h.cell, true);
     } else if (m == WM_RBUTTONDOWN && filled) {  // 3.0.11-beta.147: its card, the game's own
         const bool shownCard = cardSlot(s, slotAt(s, u.bar, h.cell));
         if (shownCard) s.tip.opened(tipCell(u.bar, h.cell));  // 3.0.27-beta.67: no tip under its card

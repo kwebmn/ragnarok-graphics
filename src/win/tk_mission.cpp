@@ -7,6 +7,8 @@
 #include "core/settings/strings.hpp"
 #include "core/tk_mission.hpp"
 #include "win/code_page.hpp"
+#include "win/game_camera.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_load.hpp"
@@ -14,10 +16,8 @@
 namespace uagfx::win::tkmissionwin {
 namespace {
 
-constexpr uint32_t kWindowMgr = 0x727ED8, kPush = 0x4DB310;  // the chat's line (win/console_hint.cpp)
-constexpr int kLineColour = 0x64C8FF;                        // a light orange
-constexpr ULONGLONG kWaitMs = 30000;                          // the reference's load waited for at most
-using PushFn = int(__attribute__((thiscall)) *)(uint32_t manager, int msg, const char* text, int colour, int more);
+constexpr int kLineColour = 0x64C8FF;  // a light orange
+constexpr ULONGLONG kWaitMs = 30000;   // the reference's load waited for at most
 
 struct State {
     int lastMob = 0;
@@ -47,7 +47,7 @@ void packet(uint16_t id, const uint8_t* p) {
 
 void frame(unsigned codePage) {
     State& s = state();
-    if (!s.pending) return;
+    if (!s.pending || !inGameWorld()) return;
     const std::shared_ptr<const refindex::Index> index = reference::index();
     if (!index) {
         if (GetTickCount64() - s.at > kWaitMs) {
@@ -61,8 +61,7 @@ void frame(unsigned codePage) {
     m.name = utf8Of(widened(m.name, codePage));
     const std::string line = tkmission::line(m, index.get(), language());
     if (line.empty()) return;
-    const std::string text = narrowed(widened(line, CP_UTF8), codePage);
-    reinterpret_cast<PushFn>(uintptr_t(kPush))(kWindowMgr, 1, text.c_str(), kLineColour, 0);
+    gamewnd::chatOurs(line, kLineColour, codePage);
     if (s.told++ < 20) LOG_INFO("taekwon: the mission's monster %d told in the chat - %s", m.mob, line.c_str());
 }
 
