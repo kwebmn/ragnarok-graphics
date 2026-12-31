@@ -811,10 +811,11 @@ float3 townWindows(float2 uv, float2 du, float2 dv, float3 wall, float3 own, flo
     float up = abs(across.x * r1 + across.y * r4 + across.z * r7) / max(length(across), 1e-12);
     float lit = uiPixels.z * (1.0 - smoothstep(0.35, 0.6, up));  // an upright face's
     float d = saturate((dot(own, float3(0.299, 0.587, 0.114)) / max(w.a, 0.1) - 0.3) / 0.6);
-    float v = drawn ? 0.84 + 0.18 * saturate((d - 0.3) * 4.0) : 0.68 + 0.38 * d;
-    float3 warm = lerp(float3(1.0, 0.745, 0.41), float3(1.0, 0.796, 0.39), w.b);
-    float3 glass = saturate(warm * v + max(v - 0.92, 0.0) * float3(0.0, 0.47, 1.0));
-    float3 beside = wall + float3(1.0, 0.77, 0.40) * w.g * 0.55 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
+    // 3.0.29-beta.37: along one line of warm colours, orange to pale yellow: by it night_ps (litGlass) knows
+    // the glass and leaves it as bright; the picture's darks its orange end, the first of the two tones nearer to it
+    float t = (drawn ? 0.42 + 0.38 * saturate((d - 0.3) * 4.0) : 0.06 + 0.84 * d) + 0.10 * w.b;
+    float3 glass = lerp(float3(0.95, 0.62, 0.26), float3(1.0, 0.89, 0.58), saturate(t));
+    float3 beside = wall + float3(1.0, 0.77, 0.40) * w.g * 1.1 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
     return lerp(beside, glass, w.r * lit);
 }
 
@@ -3395,6 +3396,15 @@ bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
 // 0.63, night: the world from its copy (t2) darker and colder - the bright stays (a fire, a lamp, a spark), and the
 // torches' light (after this) shines out of it. sharpen how much (0-1). 0.74: first the time of day's light (twinX,
 // twinY, twinW: its tint, 1 none); 0.79: and the region's look - its tint in that too, its saturation 1 + sourceRect.w.
+// 3.0.29-beta.37: how surely a colour of the day's picture is a lit window's glass (townWindows' line of colours, by
+// its green and blue of its red: a wall between two panes or a yellow leaf is off it)
+float litGlass(float3 c) {
+    float2 k = c.gb / max(c.r, 1e-3);
+    float off = abs(k.y - (0.274 + (k.x - 0.653) * 1.29));
+    return smoothstep(0.80, 0.92, c.r) * (1.0 - smoothstep(0.03, 0.08, off)) * smoothstep(0.58, 0.64, k.x) *
+           (1.0 - smoothstep(0.90, 0.94, k.x));
+}
+
 float4 night_ps(PresentOut i) : SV_Target {
     // 3.0.20-beta.48: the 3D view's sky laid before the night (fogColor.x 1) has its own night - left as it is.
     // 3.0.27-beta.52: not the sea past the last of its bed (fogColor.z 1: a sea drawn past the land - holeX, holeUy
@@ -3429,8 +3439,12 @@ float4 night_ps(PresentOut i) : SV_Target {
             lift = 1.0 + 0.7 * beam - 0.14 * share;
         }
     }
-    return float4(nightOf(sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb, float3(twinX, twinY, twinW), sourceRect.w,
-                          sourceClamp.xyz, fogColor.y, sourceRect.x, footprint, twinH, beam, lift, sharpen), 1.0);
+    float3 day = sceneColor.Load(int3(int2(i.pos.xy), 0)).rgb;
+    float3 c = nightOf(day, float3(twinX, twinY, twinW), sourceRect.w, sourceClamp.xyz, fogColor.y, sourceRect.x,
+                       footprint, twinH, beam, lift, sharpen);
+    // 3.0.29-beta.37: a marked town's windows (fogColor.w how far they are lit) stay as bright as they are
+    if (fogColor.w > 0.0) c = lerp(c, day, litGlass(day) * fogColor.w);
+    return float4(c, 1.0);
 }
 
 // 0.78, bloom (ao.cpp applyBloom): the picture's bright parts at a quarter of its size - over footprint, the brighter

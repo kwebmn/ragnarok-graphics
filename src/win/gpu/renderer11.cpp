@@ -3325,6 +3325,7 @@ void Renderer11::applyNight() {  // 0.63: as the colours, night_ps by its streng
     const bool farSea = skyLaid && cameraValid_ && waterLevelKnown_ && own_.waterDrawn && own_.seaPast;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;
     c.fogColor[1] = now.winterLight;  // 3.0.25-beta.15: Lutie's winter light
+    c.fogColor[3] = windowPics_.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.37: a marked town's
     std::copy(now.cool, now.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
     if (farSea) {
         const camera::Projection proj = camera::projectionFor(gameWidth_, gameHeight_);

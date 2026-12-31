@@ -8,8 +8,8 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.36 (core/town_windows)
-        {"town_windows_29b36", "3.0.29-beta.36", "effects.night_windows",
+        // 3.0.29-beta.36, .37 (core/town_windows)
+        {"town_windows_29b37", "3.0.29-beta.37", "effects.night_windows",
          {"Burning windows of Prontera and Lighthalzen", "Вогні у вікнах Пронтери й Лайтхальцена",
           "Горящие окна Пронтеры и Лайтхальцена"},
          {"Prontera or Lighthalzen at night, in the usual and in the anime look: about two windows of three burn, the "

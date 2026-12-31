@@ -426,6 +426,7 @@ bool Renderer::Impl::applyNight() {
     nightLook = c;
     c.fogColor[0] = skyLaid ? 1.0f : 0.0f;  // after the look is kept: the lights' pass has other use for it
     c.fogColor[1] = look.winterLight;       // 3.0.25-beta.15: Lutie's winter light
+    c.fogColor[3] = windowPics.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.37: a marked town's
     std::copy(look.cool, look.cool + 3, c.sourceClamp);  // 3.0.25-beta.16: the cool look's
     if (farSea) {
         c.fogColor[2] = 1.0f;
