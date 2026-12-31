@@ -17,7 +17,7 @@ namespace {
 const uint8_t kPacked[] = {
 #include "core/town_windows.inc"
 };
-constexpr size_t kRaw = 280864;
+constexpr size_t kRaw = 299695;
 
 struct Pane {
     int left = 0, top = 0, right = 0, bottom = 0;
