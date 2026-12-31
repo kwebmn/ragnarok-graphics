@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.44 — what's new · 2026-12-31
+
+- "Settings" (Alt+O): the rows are made again only when something has changed, not several times a second. On slow computers the open window took up to 17-30 ms of every frame.
+- Creating a character: the hexagon of the stats is drawn more than thirty times faster - each press gave a jerk before.
+- The times under the buff icons: only the figure that has changed is drawn, not the whole column.
+- Lit windows at night: the leaning walls burn too - the domes of Veins, the halls of Morroc.
+- A clean-up: functions, texts and checks that nothing used any more are gone (about 4 thousand lines); the driver and its separate renderer now recognise each other by the build itself.
+
 # uaRO Graphics 3.0.29-beta.43 — what's new · 2026-12-31
 
 - 3D view: while the driver's own ground is loading after a teleport, the seams of the game's ground are no longer worked out anew each frame - in Morroc that took about 35 ms of a frame. There should be fewer jerks in the first seconds.
