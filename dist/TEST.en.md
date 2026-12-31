@@ -1,3 +1,16 @@
+# uaRO Graphics 3.0.29-beta.56 — what's new · 2027-01-01
+
+- «Skills»: the list is as tall as the tab has skills - with a few of them the window used to stay eight rows tall, and with its corner pulled further down the rows ran out of it.
+- «Skills»: in the list the name of a skill you can learn but have not yet is shown whole; it was cut to its first letters since 3.0.18.
+- «Skills»: the button of the view you are in is lit again. The hints of the controller are shown in «Plan» too and name only what its buttons do there: Y +1 level, X −1 level, Start «Apply».
+- «Skills»: a plan being applied goes on with the window closed, one level after another.
+- A window that grows taller or shorter - «Skills» with «Next» opened, «Status» with another tab - keeps its top left corner in place as long as it fits the screen.
+- The card of a skill (a right click) tells its level, what it needs and what it opens even when «Skills» was never opened; before, it could tell another character's.
+- «How many?» offers only the buttons that make sense: «1» and «All» for two or three things, «Half» from four, «10» from eleven.
+- «Items»: the names of the tabs are whole again; the tip over the arrows in use no longer offers to put them on.
+- The chat's battle lines name every skill, also one your character has not learned but casts by a thing or a card.
+- A skill's description no longer begins with its name written another way («Anklesnare» under «Ankle Snare»).
+
 # uaRO Graphics 3.0.29-beta.55 — what's new · 2026-12-31
 
 - «Items»: the tip over a thing compares it with what is worn again: «Instead of +6 Cross Bow: ATK 83 → 140 (+57)». The window looked for the gear worn in the bag, where the game does not keep it, so everything was compared with nothing. The count in the title includes the gear worn too.
