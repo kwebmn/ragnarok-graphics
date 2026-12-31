@@ -819,9 +819,7 @@ float3 townWindows(float2 uv, float2 du, float2 dv, float3 wall, float3 own, flo
     // 3.0.29-beta.39: among the glass the bars stand against the light: pale ones shone brighter than the panes
     float near = w.g * (1.0 - 0.75 * smoothstep(0.35, 0.6, w.g));
     float3 beside = wall + float3(1.0, 0.77, 0.40) * near * 1.1 * (0.35 + 0.65 * saturate(wall * 1.7)) * lit;
-    // 3.0.29-beta.41 (Geffen's inn from over the square): far off a small pane's mark is a mean of it and its bars, and
-    // the pane's own pale blue showed through the light - mostly glass is glass
-    return lerp(beside, glass, smoothstep(0.08, 0.6, w.r) * lit);
+    return lerp(beside, glass, w.r * lit);
 }
 
 #ifndef UAGFX_SAFE

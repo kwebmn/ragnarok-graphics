@@ -202,9 +202,13 @@ bool picture(int index, Picture& out) {
     return true;
 }
 
-float lit(int night, bool winter, float snow) {
+float lit(int night, int strength, bool winter, float snow) {
     const float early = winter ? 0.2f * std::clamp(snow / 0.5f, 0.0f, 1.0f) : 0.0f;
-    return std::clamp((float(std::clamp(night, 0, 100)) / 100.0f - 0.3f + early) / 0.4f, 0.0f, 1.0f);
+    // 3.0.29-beta.42: by the night's share of its own strength - at the usual 60 they burnt at three quarters, the pale
+    // blue pane through the light, and the anime pass and the night (litGlass) took that for a wall
+    const float full = float(std::clamp(strength, 1, 100));
+    const float share = std::clamp(float(night) / full, 0.0f, 1.0f);
+    return std::clamp((share - 0.4f + early) / 0.4f, 0.0f, 1.0f) * std::min(full / 30.0f, 1.0f);
 }
 
 }  // namespace uagfx::townwin

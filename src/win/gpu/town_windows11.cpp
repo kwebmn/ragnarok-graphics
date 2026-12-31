@@ -22,7 +22,8 @@ void drop(T*& p) {
 
 float Renderer11::windowsLit() const {
     if (!effects_.nightWindows || !outdoors_) return 0.0f;
-    return townwin::lit(effects_.nightNow, effects_.seasons && effects_.seasonWindows, year_.snow);
+    return townwin::lit(effects_.nightNow, effects_.nightStrength,
+                        effects_.seasons && effects_.seasonWindows, year_.snow);
 }
 
 void Renderer11::dropWindowPictures() {

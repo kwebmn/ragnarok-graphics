@@ -46,9 +46,12 @@ TEST(town_windows_picture_has_glass_light_and_every_level) {
 }
 
 TEST(town_windows_lit_by_the_night) {
-    CHECK(townwin::lit(0, false, 0.0f) == 0.0f && townwin::lit(30, false, 1.0f) == 0.0f);
-    CHECK(townwin::lit(100, false, 0.0f) == 1.0f);
-    CHECK(townwin::lit(30, true, 0.5f) > 0.4f);  // winter's dusk
+    CHECK(townwin::lit(0, 60, false, 0.0f) == 0.0f && townwin::lit(24, 60, false, 1.0f) == 0.0f);
+    CHECK(townwin::lit(100, 100, false, 0.0f) == 1.0f);
+    CHECK(townwin::lit(60, 60, false, 0.0f) == 1.0f);  // the usual night: whole
+    CHECK(townwin::lit(40, 40, false, 0.0f) == 1.0f && townwin::lit(0, 0, false, 0.0f) == 0.0f);
+    CHECK(townwin::lit(200, 60, false, 0.0f) == 1.0f);  // the deep one
+    CHECK(townwin::lit(30, 60, true, 0.5f) > 0.4f);  // winter's dusk
 }
 
 TEST(town_windows_of_an_upload_unknown) {
