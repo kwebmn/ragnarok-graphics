@@ -7,15 +7,16 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
+
 namespace uapad {
 
 using Bytes = std::vector<uint8_t>;
 
 inline uint8_t rd8(const uint8_t* p, size_t o) { return p[o]; }
-inline uint16_t rd16(const uint8_t* p, size_t o) { return uint16_t(p[o] | (p[o + 1] << 8)); }
-inline uint32_t rd32(const uint8_t* p, size_t o) {
-    return uint32_t(p[o]) | (uint32_t(p[o + 1]) << 8) | (uint32_t(p[o + 2]) << 16) | (uint32_t(p[o + 3]) << 24);
-}
+using uagfx::bytes::rd16;
+using uagfx::bytes::rd32;
+
 inline void wr8(Bytes& b, size_t o, uint8_t v) { b[o] = v; }
 inline void wr16(Bytes& b, size_t o, uint16_t v) {
     b[o] = uint8_t(v);

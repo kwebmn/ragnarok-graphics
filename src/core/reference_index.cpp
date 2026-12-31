@@ -10,15 +10,13 @@
 
 #include "core/json.hpp"
 #include "core/settings/search.hpp"
+#include "core/text.hpp"
 #include "miniz.h"
 
 namespace uagfx::refindex {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+using text::lower;
 
 bool has(const std::string& s, std::initializer_list<const char*> words) {
     for (const char* w : words)
@@ -26,11 +24,7 @@ bool has(const std::string& s, std::initializer_list<const char*> words) {
     return false;
 }
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
-}
+using text::trim;
 
 }  // namespace
 

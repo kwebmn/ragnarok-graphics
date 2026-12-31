@@ -3,19 +3,13 @@
 #include <cctype>
 #include <map>
 
+#include "core/text.hpp"
+
 namespace uagfx::roext {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
-}
+using text::lower;
+using text::trim;
 
 // [ROExt]'s keys (lower case) and values, the first of each, as Windows' profile functions find them
 std::map<std::string, std::string> roextKeys(const std::string& text) {

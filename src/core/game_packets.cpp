@@ -2,13 +2,13 @@
 
 #include <cstring>
 
+#include "core/bytes.hpp"
+
 namespace uagfx::packets {
 namespace {
 
-uint16_t rd16(const uint8_t* p, size_t at) { return uint16_t(p[at] | p[at + 1] << 8); }
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd16;
+using bytes::rd32;
 // A name of 24 bytes to its end (or all 24)
 std::string name(const uint8_t* p, size_t at) {
     const char* s = reinterpret_cast<const char*>(p + at);

@@ -28,6 +28,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -191,10 +192,6 @@ nt::Texts texts() {
     t.ok = "OK";
     t.lastTime = say(settings::Text::NpcLastTime);  // 3.0.11-beta.255
     return t;
-}
-
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
 }
 
 // The talk's lower edge: 200 dp over the screen's
@@ -648,8 +645,7 @@ namespace {
 // game mode's messages (vtable + 0x14, FUN_005707d0 in this build): 0x71 shows a picture, an empty one with type -1
 // closes it (the packet 0x01B3 with 255, uaRO.exe 0x57B657)
 constexpr uint32_t kCutinWnd = 0x727ED8 + worldwindows::kNpcPictureAt, kCutinClass = worldwindows::kNpcPicture;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kCutinMsg = 0x71;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
+constexpr uint32_t kCutinMsg = 0x71;
 bool g_cutinEsc = true;
 int g_cutinTold = 0;
 }  // namespace
@@ -661,11 +657,10 @@ void cutinEsc(UINT m, WPARAM wp) {
     if (chatwin::escForLine()) return;  // 3.0.26-beta.34: this Esc lets the chat's line go - the picture with the next
     const uint32_t w = window(kCutinWnd, kCutinClass);
     if (!w || !read32(w + kShown)) return;
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
+    const uint32_t mode = gamemode::standing();
+    if (!mode) return;
     static const char none[1] = {0};
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, int(kCutinMsg), int(reinterpret_cast<uintptr_t>(none)), -1,
-                                                     0);
+    gamemode::send(mode, int(kCutinMsg), int(reinterpret_cast<uintptr_t>(none)), -1);
     if (g_cutinTold++ < 5) LOG_INFO("npc: Esc - the NPC's picture closed as the server closes it");
 }
 

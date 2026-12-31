@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 
+#include "win/locks.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::win::playlimitwin {
@@ -27,12 +28,6 @@ State& state() {
     return s;
 }
 
-struct Locked {
-    explicit Locked(State& s) : s_(s) { AcquireSRWLockExclusive(&s_.lock); }
-    ~Locked() { ReleaseSRWLockExclusive(&s_.lock); }
-    State& s_;
-};
-
 }  // namespace
 
 void packet(uint16_t id, const uint8_t* p) {
@@ -46,7 +41,7 @@ void packet(uint16_t id, const uint8_t* p) {
     if (!playlimit::read(words, n)) return;
     State& s = state();
     {
-        Locked l(s);
+        const Held held(s.lock);
         if (n.reached) {
             s.said = true;
             s.saidMs = GetTickCount();
@@ -62,7 +57,7 @@ void packet(uint16_t id, const uint8_t* p) {
 
 bool kick(const nettrail::Drop& d, playlimit::Notice& n, int& pastMin) {
     State& s = state();
-    Locked l(s);
+    const Held held(s.lock);
     if (!s.said || !playlimit::kickOf(d, s.saidMs, s.notice)) return false;
     n = s.notice;
     pastMin = int((GetTickCount() - s.saidMs) / 60000);
@@ -73,7 +68,7 @@ bool kick(const nettrail::Drop& d, playlimit::Notice& n, int& pastMin) {
 
 bool kickedWithin(uint32_t ms) {
     State& s = state();
-    Locked l(s);
+    const Held held(s.lock);
     return s.kicked && GetTickCount() - s.kickedMs <= ms;
 }
 

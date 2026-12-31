@@ -14,6 +14,7 @@
 #include "core/mcp.hpp"
 #include "core/shot_spec.hpp"
 #include "core/version.hpp"
+#include "win/locks.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
 #include "win/threads.hpp"
@@ -107,11 +108,6 @@ std::string g_gameDir;
 ULONGLONG g_failedAt = 0;
 Seen g_seen;  // 3.0.22-beta.35: the last frame's
 
-struct Locked {
-    Locked() { AcquireSRWLockExclusive(&g_lock); }
-    ~Locked() { ReleaseSRWLockExclusive(&g_lock); }
-};
-
 bool wholePng(const std::string& file) {
     FILE* f = std::fopen(file.c_str(), "rb");
     if (!f) return false;
@@ -175,7 +171,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         tool == "type" || tool == "pad") {  // frames go on
         Seen seen;
         {
-            Locked l;
+            const Held held(g_lock);
             seen = g_seen;
         }
         const mcpinput::Game g{seen.window, seen.gameWidth, seen.gameHeight};
@@ -208,7 +204,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
     }
     uint64_t seq = 0;
     {
-        Locked l;
+        const Held held(g_lock);
         g_job = Job{};
         g_job.seq = seq = ++g_seq;
         g_job.tool = tool;
@@ -225,7 +221,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
     const bool answered = WaitForSingleObject(g_done, waitMs) == WAIT_OBJECT_0;
     Job j;
     {
-        Locked l;
+        const Held held(g_lock);
         if (g_job.seq == seq) j = g_job;
         g_job = Job{};
     }
@@ -355,7 +351,7 @@ void ended() {
 void stopThread() {
     if (!g_thread || g_stopping) return;
     {
-        Locked l;  // a call waiting: answered now, so the thread can end
+        const Held held(g_lock);  // a call waiting: answered now, so the thread can end
         if (g_job.state != State::None && g_job.state != State::Done) {
             g_job.result = failure("the MCP server was turned off");
             g_job.state = State::Done;
@@ -383,7 +379,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
     if (g_thread && (!want || port != g_port)) stopThread();
     if (want && !g_thread && (g_failedAt == 0 || GetTickCount64() - g_failedAt >= kRetryMs || port != g_port)) {
         {
-            Locked l;
+            const Held held(g_lock);
             g_gameDir = gameDir;
         }
         g_port = port;
@@ -398,7 +394,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
     if (seen.shown) shownAt = now;
     const mcp::Shot shot = mcp::shotAt(seen.shown, seen.minimised, now - shownAt);
     {
-        Locked l;
+        const Held held(g_lock);
         Job& j = g_job;
         g_seen = seen;
         const bool shotTool = j.tool == "screenshot" || j.tool == "frames";  // 3.0.24-beta.104: frames too
@@ -433,7 +429,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
     json::parse(args, a, error);
     LOG_INFO("mcp: %s %s", tool.c_str(), args.size() > 300 ? (args.substr(0, 300) + "...").c_str() : args.c_str());
     mcp::CallResult r = run(tool, a);
-    Locked l;
+    const Held held(g_lock);
     if (g_job.seq != seq) return;  // waited too long: nobody asks any more
     g_job.result = std::move(r);
     g_job.state = State::Done;
@@ -441,7 +437,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
 }
 
 std::string shotWanted(int pictureWidth) {
-    Locked l;
+    const Held held(g_lock);
     if (g_job.state != State::ShotAsked || g_gameDir.empty()) return "";
     const bool frames = g_job.tool == "frames";  // 3.0.24-beta.104: a file each frame till so many are asked
     const std::string file = frames ? g_gameDir + "\\uaro-graphics\\" + mcp::framesFile(int(g_job.files.size()) + 1)

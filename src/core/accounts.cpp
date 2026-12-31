@@ -1,17 +1,13 @@
 #include "core/accounts.hpp"
 
-#include <cctype>
 
 #include "core/json.hpp"
+#include "core/text.hpp"
 
 namespace uagfx::accounts {
 namespace {
 
-std::string lower(const std::string& s) {
-    std::string out = s;
-    for (char& c : out) c = char(std::tolower((unsigned char)c));
-    return out;
-}
+using text::lower;
 
 Account* find(Shelf& s, const std::string& login) {
     const std::string l = lower(login);

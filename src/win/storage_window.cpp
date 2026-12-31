@@ -1,5 +1,6 @@
 #include "win/carry_icon.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/ui_field.hpp"
 #include "win/stash_watch.hpp"
 #include "win/storage_window.hpp"
@@ -11,11 +12,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/hover_tip.hpp"
@@ -67,7 +68,7 @@ constexpr int kButtonMsg = 6, kCloseButton = 0x87, kItemCard = 0xC, kShowItem = 
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14): 0x3C a storage thing's drag begun (its place, how many -
 // the storage window's press FUN_004bb2a0), 0x11 a bag thing's (as «Речі»'s press), 0x12 let go at the cursor's x, y,
 // 0x13 the drag ended; its drag at +0x32C (the kind, the place, ... how many at +0x10)
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kDragInfo = 0x32C;
+constexpr uint32_t kDragInfo = 0x32C;
 constexpr int kStorageDragMsg = 0x3C, kBagDragMsg = 0x11, kDropMsg = 0x12, kEndDragMsg = 0x13;
 // The storage: the session's list (+0xF40, its count +0xF44), each node's ITEM_INFO at +8 as the bag's
 constexpr uint32_t kSession = 0x771148, kStorage = kSession + 0xF40, kStorageCount = kSession + 0xF44, kInfo = 8;
@@ -77,7 +78,6 @@ constexpr size_t kInfoSize = 0x48, kMostNodes = 4000;
 constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
@@ -139,11 +139,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t gameWindow() {
     const uint32_t w = read32(kStorageAt);
@@ -166,18 +162,6 @@ void hold(State& s, uint32_t window, bool on) {
         s.hid = false;
         LOG_INFO("storage: the game's storage window back");
     }
-}
-
-uint32_t modeNow() {
-    const uint32_t mode = read32(kModeNow);
-    return mode && inGameWorld() && read32(read32(mode) + kModeMsgSlot) == kModeMsg ? mode : 0;
-}
-
-bool modeMsg(int msg, int a, int b) {
-    const uint32_t mode = modeNow();
-    if (!mode) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, 0);
-    return true;
 }
 
 void readState(State& s) {
@@ -323,10 +307,6 @@ iw::Texts texts(bool pad) {
         t.info = more;
     }
     return t;
-}
-
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
 }
 
 void render(State& s) {
@@ -650,7 +630,7 @@ bool drop(int x, int y, uint32_t drag) {
     if (!s.layout.glass.contains(tx, ty)) return false;
     if (drag && read32(drag) == 1) {  // 3.0.24-beta.4: a bag thing's drag - the driver's own packet
         const int place = int(read32(drag + 4)), count = int(read32(drag + 0x10));
-        modeMsg(kEndDragMsg, 0, 0);
+        gamemode::tell(kEndDragMsg, 0, 0);
         if (count > 1) {  // 3.0.24-beta.7: a stack - how many (our own «Скільки штук»)
             // 3.0.24-beta.22 (the spec's «Скільки штук»: «у склад влізе 87»): no more than the storage's places take
             const itemstate::Item* was = itemnet::state().find(itemstate::Where::Bag, uint16_t(place));

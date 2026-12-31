@@ -1,9 +1,10 @@
 #include "core/settings/ini_edit.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstddef>
 #include <utility>
+
+#include "core/text.hpp"
 
 namespace uagfx::settings {
 namespace {
@@ -15,17 +16,8 @@ struct Line {
     std::string eol;   // "\r\n", "\n" or "" for a last line without one
 };
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    const size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
-
-std::string lower(std::string s) {
-    for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-    return s;
-}
+using text::lower;
+using text::trim;
 
 std::vector<Line> splitLines(const std::string& text) {
     std::vector<Line> lines;
@@ -151,21 +143,22 @@ std::string applyIniEdits(const std::string& text, const std::vector<IniEdit>& e
     return out;
 }
 
+void eachIniValue(const std::string& text,
+                  const std::function<void(const std::string& key, const std::string& value)>& take) {
+    std::string section;
+    bool first = true;
+    for (const Line& line : splitLines(text)) {
+        const std::string meant = meaning(line.body, first);
+        first = false;
+        std::string key;
+        if (!sectionName(meant, section) && keyName(meant, key))
+            take(section + "." + key, trim(meant.substr(meant.find('=') + 1)));
+    }
+}
+
 std::map<std::string, std::string> readIni(const std::string& text) {
     std::map<std::string, std::string> out;
-    const std::vector<Line> lines = splitLines(text);
-    std::string section;
-    for (size_t i = 0; i < lines.size(); ++i) {
-        const std::string meant = meaning(lines[i].body, i == 0);
-        std::string name;
-        if (sectionName(meant, name)) {
-            section = name;
-            continue;
-        }
-        std::string key;
-        if (!keyName(meant, key)) continue;
-        out[section + "." + key] = trim(meant.substr(meant.find('=') + 1));
-    }
+    eachIniValue(text, [&](const std::string& key, const std::string& value) { out[key] = value; });
     return out;
 }
 

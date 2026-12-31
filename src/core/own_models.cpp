@@ -5,13 +5,12 @@
 #include <cstring>
 #include <unordered_map>
 
+#include "core/text.hpp"
+
 namespace uagfx::own_models {
 namespace {
 
-std::string lower(std::string s) {  // the ASCII letters (the Korean names' cp949 bytes stay)
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 constexpr uint32_t kNone = 0xFFFFFFFFu;
 constexpr size_t kMostOfBatch = 65535;  // a batch of 16-bit indices: its vertices at the most

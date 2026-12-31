@@ -2,16 +2,17 @@
 
 #include <algorithm>
 
+#include "core/bytes.hpp"
+
 namespace uagfx::holiday {
 namespace {
 
 constexpr uint32_t kFirstAccount = 2000000, kPastAccounts = 100000000;  // uAthena's mmo.h START/END_ACCOUNT_NUM
 constexpr uint8_t kLookClass = 0, kLookTop = 4;                          // map.h enum _look
 
-uint16_t rd16(const uint8_t* p, size_t at) { return uint16_t(p[at] | p[at + 1] << 8); }
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd16;
+using bytes::rd32;
+
 void wr16(uint8_t* p, size_t at, uint16_t v) {
     p[at] = uint8_t(v);
     p[at + 1] = uint8_t(v >> 8);

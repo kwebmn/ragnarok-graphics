@@ -9,6 +9,7 @@
 #include "core/studio_link.hpp"
 #include "studio/catalog_work.hpp"
 #include "studio/messages.hpp"
+#include "studio/pictures.hpp"
 #include "studio/thumbs.hpp"
 #include "win/paths.hpp"
 #include "win/threads.hpp"
@@ -20,13 +21,6 @@ constexpr UINT_PTR kFilterTimer = 20;  // the filter applied a moment after the 
 constexpr int kColumns = 8;
 const char* const kModels[] = {"", "general", "anime", "anime6b", "gameai"};  // 2.5.27: Game AI
 constexpr uint8_t kOtherModel = 5;  // a model none of these
-
-std::wstring fromCp949(const std::string& s) {
-    const int n = MultiByteToWideChar(949, 0, s.data(), int(s.size()), nullptr, 0);
-    std::wstring w(size_t(n > 0 ? n : 0), L'\0');
-    if (n > 0) MultiByteToWideChar(949, 0, s.data(), int(s.size()), w.data(), n);
-    return w;
-}
 
 std::string toCp949(const std::wstring& w) {
     const int n = WideCharToMultiByte(949, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
@@ -226,7 +220,7 @@ void TexturesTab::fillTree() {
     if (shown_) {
         const HTREEITEM maps = add(TVI_ROOT, t(settings::Text::StudioNavMaps), "");
         for (size_t i = 0; i < shown_->maps.size(); ++i)
-            add(maps, fromCp949(shown_->maps[i]), "map:" + std::to_string(i));
+            add(maps, wideOfGame(shown_->maps[i]), "map:" + std::to_string(i));
         // the folders right under data\texture\ and data\sprite\ (the game's names: CP949)
         std::vector<std::string> folders;
         for (const catalog::FileEntry& file : shown_->files)
@@ -239,7 +233,7 @@ void TexturesTab::fillTree() {
         std::sort(folders.begin(), folders.end());
         folders.erase(std::unique(folders.begin(), folders.end()), folders.end());
         const HTREEITEM tops = add(TVI_ROOT, t(settings::Text::StudioNavFolders), "");
-        for (const std::string& folder : folders) add(tops, fromCp949(folder.substr(5)), "folder:" + folder);
+        for (const std::string& folder : folders) add(tops, wideOfGame(folder.substr(5)), "folder:" + folder);
     }
     TreeView_SelectItem(tree_, all);
 }
@@ -307,7 +301,7 @@ std::wstring TexturesTab::cell(const Row& r, int column) const {
     switch (column) {
         case 1: {
             if (orphan) return app::wide(orphans_[r.picture]);
-            std::wstring name = fromCp949(f->name.compare(0, 5, "data\\") == 0 ? f->name.substr(5) : f->name);
+            std::wstring name = wideOfGame(f->name.compare(0, 5, "data\\") == 0 ? f->name.substr(5) : f->name);
             if (!p->palette.empty()) {  // a colour of the server's: its palette's number
                 const size_t under = p->palette.rfind('_'), dot = p->palette.rfind('.');
                 if (under != std::string::npos && dot > under)

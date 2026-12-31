@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/ease.hpp"
+
 namespace uagfx::fireflies {
 namespace {
 
-float smooth(float a, float b, float x) {
-    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 }  // namespace
 

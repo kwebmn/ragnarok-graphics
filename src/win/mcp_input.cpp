@@ -16,12 +16,7 @@ namespace {
 std::atomic<ULONGLONG> g_hoverUntil{0};  // 3.0.22-beta.40: a hover's end (0 none)
 std::atomic<ULONGLONG> g_padUntil{0};    // 3.0.27-beta.86: when `pad`'s controller is unplugged (0 none)
 
-mcp::CallResult said(const std::string& text, bool error = false) {
-    mcp::CallResult r;
-    r.isError = error;
-    r.content.push_back(mcp::Content::textOf(text));
-    return r;
-}
+using mcp::said;
 
 std::string pair(long a, long b) { return std::to_string(a) + "," + std::to_string(b); }
 

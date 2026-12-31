@@ -14,6 +14,7 @@
 #include "core/effect_exe.hpp"
 #include "core/game_camera.hpp"
 #include "core/sprite_exe.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/shaders.hpp"
 #include "win/log.hpp"
@@ -34,11 +35,7 @@ struct MaskVertex {  // as actor_shadows.cpp's (shadow_vs)
 
 constexpr float kLength = 0.45f;
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 

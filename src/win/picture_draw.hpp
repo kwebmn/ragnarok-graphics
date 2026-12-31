@@ -65,6 +65,7 @@ int wordsWidth(const std::wstring& text, float px, bool bold);
 // 3.0.18-beta.177: «words measured N (K kept), fonts made M» since the last take - the driver's 30 s line
 std::string takeWordsCounts();
 std::wstring utf8Wide(const std::string& s);
+float measure(const std::string& utf8Text, float px, bool bold);  // 3.0.29-beta.50: the width of its words
 // 3.0.18-beta.136 (R-GSUTKG: the shop's badges empty): a controller button's badge with its letter (A, LB, RT, the
 // Start / View marks) at (0, 0), `side` tall - what uaUI's windows show (core/pad_glyphs paints the badge alone)
 void paintPadBadge(panel::Picture& pic, int button, bool sony, float side);

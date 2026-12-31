@@ -5,16 +5,13 @@
 #include <algorithm>
 
 #include "core/town_windows.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::gpu {
 namespace {
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 }  // namespace
 
 // 3.0.29-beta.36 (town_windows.cpp, as Direct3D 12's): the towns' marked windows - a wall's marks made when its draw

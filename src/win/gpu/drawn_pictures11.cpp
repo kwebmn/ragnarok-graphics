@@ -7,17 +7,14 @@
 #include "core/d3d7.hpp"
 #include "core/anime_paving.hpp"
 #include "core/drawn_picture.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 constexpr int kDrawnSide11 = 512;  // Direct3D 11 is for the weaker cards
 constexpr uint64_t kDrawnShare11 = 1u << 20;

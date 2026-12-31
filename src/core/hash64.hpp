@@ -8,6 +8,14 @@
 // bucket, chains of hundreds. This mixes the whole number into a size_t (murmur3's finalizer).
 namespace uagfx {
 
+// a seed's bits spread evenly (splitmix64): the same number always for the same seed
+constexpr uint64_t mix64(uint64_t x) {
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+
 struct Hash64 {
     size_t operator()(uint64_t k) const {
         k ^= k >> 33;

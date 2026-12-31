@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/ease.hpp"
+
 namespace uagfx::sleigh {
 namespace {
 
@@ -18,10 +20,7 @@ uint64_t mix(uint64_t x) {  // splitmix64's finish
 float unit(uint64_t h, int k) {  // 0 - 1, the k-th of a pass's
     return float(mix(h + uint64_t(k) * 0x9E3779B97F4A7C15ull) >> 40) / 16777216.0f;
 }
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 struct Noise {  // xorshift32: -1 to 1, the same from the same seed
     uint32_t s;

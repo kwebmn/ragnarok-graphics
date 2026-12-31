@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -20,8 +21,10 @@ struct IniEdit {
 // `remove` takes its key's lines out of its section instead.
 std::string applyIniEdits(const std::string& text, const std::vector<IniEdit>& edits);
 
-// What parseConfig sees: "section.key" (both lower case) -> the value as written (trimmed, the comment cut off). The
-// last copy of a key wins, as in parseConfig.
+// Each "section.key" (both lower case) with its value as written (trimmed, the comment cut off), in the file's order
+void eachIniValue(const std::string& text,
+                  const std::function<void(const std::string& key, const std::string& value)>& take);
+// The same as a table: the last copy of a key wins, as in parseConfig
 std::map<std::string, std::string> readIni(const std::string& text);
 
 }  // namespace uagfx::settings

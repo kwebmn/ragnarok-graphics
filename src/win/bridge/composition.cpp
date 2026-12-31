@@ -4,17 +4,15 @@
 
 #include <cstdio>
 
+#include "win/com_drop.hpp"
+
 namespace uagfx::win::bridge {
 namespace {
 
 using CreateDeviceFn = HRESULT(WINAPI*)(IDXGIDevice*, REFIID, void**);
 using CreateSurfaceHandleFn = HRESULT(WINAPI*)(DWORD, SECURITY_ATTRIBUTES*, HANDLE*);
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 std::string failed(const char* what, HRESULT hr) {
     char line[160];

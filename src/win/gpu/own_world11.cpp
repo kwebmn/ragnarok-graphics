@@ -18,6 +18,7 @@
 #include "core/town_windows.hpp"
 #include "core/view3d.hpp"
 #include "core/water.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/threads.hpp"
 #include "win/log.hpp"
@@ -33,11 +34,7 @@ constexpr double kPutMs = 3.0;            // a picture's time for what goes up
 constexpr float kBendHorizon = 0.9f;      // as Direct3D 12's (impl.hpp)
 constexpr float kFactorsJump = 0.1f;
 
-template <class T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 double msBetween(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
     static double perMs = 0.0;

@@ -1,9 +1,10 @@
 #include "core/settings/game_key.hpp"
+#include "core/text.hpp"
 
 namespace uagfx::settings {
 namespace {
 
-char lower(char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; }
+using text::lower;
 
 }  // namespace
 

@@ -586,10 +586,6 @@ void skillCard(State& s, One& o, uint32_t window) {
                  aegis.c_str(), level, c.lines.size());
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 ic::Texts texts(const One& o) {
     ic::Texts t;
     t.slots = say(settings::Text::CardSlots);

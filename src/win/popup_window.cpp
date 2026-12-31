@@ -16,6 +16,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -38,11 +39,9 @@ using uapad::gamewindow::Blocker;
 constexpr uint32_t kWindowMgr = 0x727ED8, kPopupAt = kWindowMgr + 0xC0, kPopupClass = 0x699C68, kShown = 0x38;
 constexpr uint32_t kRect = 0x14, kOwner = 0x60, kItems = 0x70, kSeparator = 0x6B99B0;
 constexpr uint32_t kFindWindow = 0x4D1CB0, kDeleteWindow = 0x4D1E60, kSendMsgSlot = 0x94;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kPopupWindow = 0x12, kPickMsg = 0x30, kWorldOwner = 0x89, kWorldPick = 0x1A, kMostItems = 40;
 using FindFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = char(__attribute__((thiscall)) *)(uint32_t manager, int id);
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 // 3.0.18-beta.73 (the big six, F): the menu a live document - its rows one under another, RmlUi's clicks
 const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
@@ -140,9 +139,7 @@ void pick(State& s, int row) {
         reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(ownerWindow) + kSendMsgSlot)))(ownerWindow, 0, kPickMsg,
                                                                                          number, 0, 0);
     } else if (owner == kWorldOwner) {
-        const uint32_t mode = read32(kModeNow);
-        if (mode && read32(read32(mode) + kModeMsgSlot) == kModeMsg)
-            reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kWorldPick, number, 0, 0);
+        if (const uint32_t mode = gamemode::standing()) gamemode::send(mode, kWorldPick, number);
     }
     if (gamePopup()) reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kPopupWindow);
     s.key.clear();

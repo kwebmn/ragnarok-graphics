@@ -1,11 +1,12 @@
 #include "pad/core/config/bindings.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdlib>
 #include <sstream>
 #include <utility>
 #include <vector>
+
+#include "core/text.hpp"
 
 namespace uapad {
 namespace {
@@ -48,17 +49,8 @@ Action fromRing(int i) {
     return Action{Action::Kind::Wheel, uint8_t(i - 8 - kSlots)};
 }
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    const size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
-
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+using uagfx::text::lower;
+using uagfx::text::trim;
 
 std::optional<size_t> buttonIndex(const std::string& token) {
     for (size_t i = 0; i < kBindableCount; ++i)

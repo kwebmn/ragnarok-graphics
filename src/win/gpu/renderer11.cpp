@@ -42,6 +42,7 @@
 #include "core/png_write.hpp"
 #include "core/shot_spec.hpp"
 #include "core/region_look.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/wall_clock.hpp"
 #include "core/climate.hpp"
 #include "core/effect_groups.hpp"
@@ -68,11 +69,7 @@
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 // 3.0.20-beta.82: a file of these bytes (the texel check's pictures); false when nothing went
 bool writeBytes(const std::string& path, const std::string& bytes) {

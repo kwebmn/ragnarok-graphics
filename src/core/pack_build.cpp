@@ -8,22 +8,15 @@
 #include "core/grf/grf.hpp"
 #include "core/jpeg_image.hpp"
 #include "core/sprite_exe.hpp"
+#include "core/text.hpp"
 #include "core/updates.hpp"
 #include "core/zip.hpp"
 
 namespace uagfx::pack {
 namespace {
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
-}
-
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
+using text::trim;
 
 bool endsWith(const std::string& s, const char* tail) {
     const size_t n = std::char_traits<char>::length(tail);

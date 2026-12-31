@@ -13,17 +13,11 @@
 #include "studio/catalog_work.hpp"
 #include "studio/making.hpp"
 #include "studio/messages.hpp"
+#include "studio/pictures.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
-
-std::wstring fromCp949(const std::string& s) {
-    const int n = MultiByteToWideChar(949, 0, s.data(), int(s.size()), nullptr, 0);
-    std::wstring w(size_t(n > 0 ? n : 0), L'\0');
-    if (n > 0) MultiByteToWideChar(949, 0, s.data(), int(s.size()), w.data(), n);
-    return w;
-}
 
 std::string number(double v, int digits) {
     char s[32];
@@ -87,7 +81,7 @@ void load(const Load* job, Shown* out) {
         }
         auto packed = std::make_shared<Image>();
         if (view && reader.isOpen() && packPictureOf(reader, p, view->index, *packed)) out->packed = packed;
-        line(app::wtrf(l, settings::Text::StudioInfoFile, {app::utf8(fromCp949(f.name))}));
+        line(app::wtrf(l, settings::Text::StudioInfoFile, {app::utf8(wideOfGame(f.name))}));
         if (!f.archives.empty() && f.archives[0] < cat->archives.size())
             line(app::wtrf(l, settings::Text::StudioInfoArchive, {cat->archives[f.archives[0]].path}));
         std::string shadowed;
@@ -95,7 +89,8 @@ void load(const Load* job, Shown* out) {
             if (f.archives[i] < cat->archives.size())
                 shadowed += (shadowed.empty() ? "" : ", ") + cat->archives[f.archives[i]].path;
         if (!shadowed.empty()) line(app::wtrf(l, settings::Text::StudioInfoShadowed, {shadowed}));
-        if (!p.palette.empty()) line(app::wtrf(l, settings::Text::StudioInfoColour, {app::utf8(fromCp949(p.palette))}));
+        if (!p.palette.empty())
+            line(app::wtrf(l, settings::Text::StudioInfoColour, {app::utf8(wideOfGame(p.palette))}));
         line(app::wtrf(l, settings::Text::StudioInfoKey, {p.key}));
         std::string low;
         for (const std::string& k : p.lowKeys) low += (low.empty() ? "" : ", ") + k;
@@ -123,7 +118,7 @@ void load(const Load* job, Shown* out) {
                            {dateOf(at == view->pictures.end() ? 0 : at->second), model.empty() ? "?" : model, chain}));
             if (m != view->index.made.end())
                 line(app::wtrf(l, settings::Text::StudioInfoFrom,
-                               {app::utf8(fromCp949(m->second.file)), m->second.archive}));
+                               {app::utf8(wideOfGame(m->second.file)), m->second.archive}));
             if (out->original) {
                 const ai::Metrics x = ai::measure(out->original->argb.data(), out->original->width,
                                                   out->original->height, out->packed->argb.data(), out->packed->width,

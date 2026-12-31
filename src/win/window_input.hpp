@@ -19,4 +19,13 @@ inline RECT clientBox(const RECT& client, int targetW, int targetH, float x, flo
                 LONG(int64_t(x + w) * client.right / targetW + 1), LONG(int64_t(y + h) * client.bottom / targetH + 1)};
 }
 
+// A point of the game's window (Windows' size of it: uaRO.exe is not DPI-aware) in the target's pixels
+inline bool toTarget(HWND game, int targetW, int targetH, int x, int y, float& tx, float& ty) {
+    RECT client{};
+    if (!GetClientRect(game, &client) || client.right <= 0 || client.bottom <= 0) return false;
+    tx = float(x) * float(targetW) / float(client.right);
+    ty = float(y) * float(targetH) / float(client.bottom);
+    return true;
+}
+
 }  // namespace uagfx::win

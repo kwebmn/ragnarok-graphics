@@ -222,14 +222,6 @@ void fillSheet(State& s, uisheet::Content& c) {
     uisheet::sayGdi(c, s.words);
 }
 
-bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
-    RECT client{};
-    if (!GetClientRect(game, &client) || client.right <= 0 || client.bottom <= 0) return false;
-    tx = float(x) * float(s.targetW) / float(client.right);  // Windows' size of the window (uaRO.exe is not DPI-aware)
-    ty = float(y) * float(s.targetH) / float(client.bottom);
-    return true;
-}
-
 void block(const State& s, HWND game) {  // the pad's clicks there are the card's
     RECT client{};
     if (!GetClientRect(game, &client) || s.targetW <= 0 || s.targetH <= 0) return;
@@ -334,7 +326,7 @@ bool mouse(HWND game, UINT m, LPARAM lp, LRESULT& result) {
                        m == WM_MBUTTONUP;
     if (!left && !other && m != WM_MOUSEMOVE) return false;
     float tx = 0, ty = 0;
-    if (!toTarget(s, game, GET_X_LPARAM(lp), GET_Y_LPARAM(lp), tx, ty)) return false;
+    if (!toTarget(game, s.targetW, s.targetH, GET_X_LPARAM(lp), GET_Y_LPARAM(lp), tx, ty)) return false;
     const card::Part part = card::hitTest(s.geometry, tx - float(s.x), ty - float(s.y));
     if (m == WM_MOUSEMOVE) {  // the hover drawn; the game's own cursor goes on moving
         const card::Part look = part == card::Part::Body ? card::Part::None : part;

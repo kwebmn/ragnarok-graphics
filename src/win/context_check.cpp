@@ -36,12 +36,7 @@
 namespace uagfx::win {
 namespace {
 
-mcp::CallResult said(const std::string& text, bool error = false) {
-    mcp::CallResult r;
-    r.isError = error;
-    r.content.push_back(mcp::Content::textOf(text));
-    return r;
-}
+using mcp::said;
 
 std::string ours(const char* name) { return gameDir() + "\\" + layout::kOurs + "\\" + name; }
 std::string logsFile(const std::string& name) { return gameDir() + "\\" + layout::kLogs + "\\" + name; }

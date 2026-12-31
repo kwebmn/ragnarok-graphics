@@ -4,6 +4,7 @@
 
 #include <cstring>
 
+#include "core/bytes.hpp"
 #include "core/combo.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
@@ -24,11 +25,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 }  // namespace
 

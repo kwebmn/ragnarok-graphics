@@ -6,7 +6,6 @@
 #include <cmath>
 #include <cstdint>
 #include <map>
-#include <memory>
 #include <string>
 #include <vector>
 
@@ -20,6 +19,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
+#include "win/head_picture.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -115,15 +115,7 @@ uint32_t gameEmotes() {
                : 0;
 }
 
-bool readFile(const std::string& entry, std::string& out) {
-    if (readGameFile(entry, out)) return true;  // as the game finds it (its zips too)
-    static std::unique_ptr<gamefiles::Reader> files;
-    if (!files) files = std::make_unique<gamefiles::Reader>(gameDir());
-    std::vector<uint8_t> bytes;
-    if (!files->read(entry, bytes, nullptr)) return false;
-    out.assign(bytes.begin(), bytes.end());
-    return true;
-}
+using headpicture::readFile;
 
 // The list's pictures at `side`, read once a size (the card's and the chat wheel's)
 const std::vector<panel::Picture>& picturesAt(int side) {

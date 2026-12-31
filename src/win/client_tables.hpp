@@ -19,6 +19,8 @@ const std::map<std::string, std::string>& itemNames();
 const std::map<std::string, std::string>& itemFiles();
 // 3.0.11-beta.42: an unidentified item's words by its number (data\num2itemdisplaynametable.txt)
 const std::map<std::string, std::string>& unknownNames();
+// 3.0.29-beta.50: a thing's words by its number (UTF-8), an unidentified one's own; "#501" - none
+std::string itemWords(int id, bool identified, unsigned codePage);
 // 3.0.11-beta.42: an item's or a skill's icon by its file (data\texture\유저인터페이스\item\<file>.bmp, its magenta
 // keyed out) at `side` square, its corners rounded `radius`, premultiplied; read once a file (none: null, logged)
 const panel::Picture* icon(const std::string& file, int side, float radius);

@@ -29,6 +29,7 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/open_page.hpp"
 #include "win/pad_carry.hpp"
@@ -70,9 +71,7 @@ constexpr int kButtonMsg = 6;
 constexpr size_t kMostMembers = 100;
 // 3.0.11-beta.220: the game mode's SendMsg (FUN_005707d0, its vtable + 0x14) - 0x4A raises a skill (the packet 0x0112,
 // the server's guild_skillup for the guild's 10000 on)
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kRaiseMsg = 0x4A;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 // 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): the guild's skills as the game keeps them - a
 // std::list at the session + 0x2E4 (FUN_00642940; its count + 0x2E8), a node's record at +8 (an 8-int record: the id
 // +4, its kind +8, level +0xC, SP +0x10, «can rise» +0x14, range +0x18, its name +0x1C); the points left 0x771FA8 (the
@@ -545,13 +544,6 @@ void hide(State& s) {
     s.show.typing = false;
 }
 
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
-}
-
 const GuildSkill* skillOf(const State& s, int id) {
     for (const GuildSkill& k : s.skills)
         if (k.id == id) return &k;
@@ -568,7 +560,7 @@ const gs::Row* rowOf(const State& s, int id) {
 void raiseSkill(State& s, int id, const char* by) {
     const gs::Row* r = rowOf(s, id);
     if (!r || !r->plus) return;
-    const bool sent = modeMsg(kRaiseMsg, id, 0, 0);
+    const bool sent = gamemode::tell(kRaiseMsg, id, 0, 0);
     if (s.told++ < 30)
         LOG_INFO("guild: %s its skill %d +1 (level %d) %s", by, id, r->level,
                  sent ? "asked (0x4A, the packet 0x0112)" : "not asked");
@@ -584,7 +576,7 @@ void useSkill(State& s, int id, const char* by) {
         if (s.told++ < 30) LOG_INFO("guild: %s %d - waits %d s more (the shared block)", by, id, r->coolMs / 1000);
         return;
     }
-    const bool sent = k && k->record && modeMsg(kUseMsg, int(k->record), k->level, 0);
+    const bool sent = k && k->record && gamemode::tell(kUseMsg, int(k->record), k->level, 0);
     if (s.told++ < 30)
         LOG_INFO("guild: %s uses its skill %d at level %d %s", by, id, r->level,
                  sent ? "as the game's own window (0x7E)" : "not sent (not in the game's list)");
@@ -597,8 +589,8 @@ const char* dropSkill(State& s, int id) {
     if (!r || !r->usable || !k || !k->name) return "not dropped (not one to use)";
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!modeMsg(kDragMsg, id, int(k->name), k->level)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy, 0);
+    if (!gamemode::tell(kDragMsg, id, int(k->name), k->level)) return "not dropped (the game mode not found)";
+    gamemode::tell(kDropMsg, cx, cy, 0);
     return "let go through the game's own drop";
 }
 
@@ -629,14 +621,11 @@ void startNotice(State& s) {
 }
 
 void saveNotice(State& s) {
-    const uint32_t mode = read32(kModeNow), guild = read32(kGuildId);
+    const uint32_t guild = read32(kGuildId);
     const std::string subject = gameBytes(s.show.subject, s.codePage, gc::kSubjectMost);
     const std::string body = gameBytes(s.show.body, s.codePage, gc::kBodyMost);
-    const bool sent = mode && guild && read32(read32(mode) + kModeMsgSlot) == kModeMsg;
-    if (sent)
-        reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kNoticeMsg, int(guild),
-                                                          int(reinterpret_cast<uintptr_t>(subject.c_str())),
-                                                          int(reinterpret_cast<uintptr_t>(body.c_str())));
+    const bool sent = guild && gamemode::tell(kNoticeMsg, int(guild), int(reinterpret_cast<uintptr_t>(subject.c_str())),
+                                              int(reinterpret_cast<uintptr_t>(body.c_str())));
     LOG_INFO("guild: the notice saved - %zu + %zu bytes %s", subject.size(), body.size(),
              sent ? "sent (0x83, the packet 0x016e)" : "not sent (no game mode or guild)");
     s.show.editing = false;
@@ -771,7 +760,7 @@ void act(State& s, int a) {
             break;
         }
         case gc::Does::PartyInvite: {  // 3.0.22-beta.27: to one in the game, by the account
-            const bool sent = m->online && m->account && modeMsg(kPartyInviteMsg, int(m->account), 0, 0);
+            const bool sent = m->online && m->account && gamemode::tell(kPartyInviteMsg, int(m->account), 0, 0);
             LOG_INFO("guild: «Запросити в групу» %s - %s", m->name.c_str(),
                      sent ? "the game mode's 0x41 (the packet 0x00fc)" : m->online ? "no game mode" : "not in the game");
             break;

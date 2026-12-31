@@ -9,6 +9,7 @@
 #include "core/d3d7.hpp"
 #include "core/game_camera.hpp"
 #include "core/mirror_need.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/threads.hpp"
 #include "win/log.hpp"
@@ -18,11 +19,7 @@
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 constexpr size_t kMostCasterVerts = 600000;
 

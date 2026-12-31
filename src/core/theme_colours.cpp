@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "core/shared_files.hpp"
+#include "core/text.hpp"
 
 namespace uagfx::themecolours {
 namespace {
@@ -48,10 +49,7 @@ std::string trim(const std::string& s) {
     return s.substr(a, b - a);
 }
 
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+using text::lower;
 
 }  // namespace
 

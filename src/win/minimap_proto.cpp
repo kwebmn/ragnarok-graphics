@@ -938,14 +938,6 @@ void renderBig(State& s) {
     s.bigDirty = s.bigTurned = false;
 }
 
-bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
-    RECT client{};
-    if (!GetClientRect(game, &client) || client.right <= 0 || client.bottom <= 0) return false;
-    tx = float(x) * float(s.targetW) / float(client.right);  // Windows' size of the window (uaRO.exe is not DPI-aware)
-    ty = float(y) * float(s.targetH) / float(client.bottom);
-    return true;
-}
-
 RECT clientRect(const State& s, HWND game, int x, int y, int w, int h) {
     RECT client{};
     GetClientRect(game, &client);
@@ -1730,7 +1722,7 @@ bool mouseOf(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result, bool bigO
     POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
     if (m == WM_MOUSEWHEEL && !ScreenToClient(game, &p)) return false;  // the wheel's point is the screen's
     float tx = 0, ty = 0;
-    if (!toTarget(s, game, p.x, p.y, tx, ty)) return false;
+    if (!toTarget(game, s.targetW, s.targetH, p.x, p.y, tx, ty)) return false;
     const minimap::Scene sc = sceneOf(s);
     if (s.big) {  // 3.0.11-beta.31: the big map first - it lies over the rest
         const float bx = tx - float(s.bigLayout.x), by = ty - float(s.bigLayout.y);

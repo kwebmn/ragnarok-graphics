@@ -26,6 +26,7 @@
 #include "win/context.hpp"  // 3.0.4-beta.35: the card's level now (judged by its speed)
 #include "win/log.hpp"
 #include "win/options_card.hpp"
+#include "win/picture_draw.hpp"
 #include "win/setting_edit.hpp"
 #include "win/view3d.hpp"
 #include "win/paths.hpp"
@@ -54,14 +55,6 @@ ATOM windowClass() {
     c.lpszClassName = kClass;
     atom = RegisterClassW(&c);
     return atom;
-}
-
-std::wstring wide(const std::string& utf8) {
-    if (utf8.empty()) return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
-    std::wstring w(size_t(std::max(n, 0)), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), w.data(), n);
-    return w;
 }
 
 
@@ -601,7 +594,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
     HFONT bold = CreateFontW(-fontH, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
                              CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH, L"Segoe UI");
-    const std::wstring keys = wide(tr(lang_, Text::ConsoleKeys));
+    const std::wstring keys = utf8Wide(tr(lang_, Text::ConsoleKeys));
     RECT measured{0, 0, w - 2 * fontH, 0};  // the foot's lines as GDI breaks them at this width
     HGDIOBJ measuring = SelectObject(dc, font);
     DrawTextW(dc, keys.c_str(), int(keys.size()), &measured, DT_CALCRECT | DT_WORDBREAK | DT_LEFT | DT_NOPREFIX);
@@ -641,9 +634,9 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
         };
         // 2.6.22: the letters typed in the title's place while there are some
         if (filter_.empty())
-            text(fontH, line / 4, wide(tr(lang_, Text::ConsoleTitle)), RGB(229, 169, 78), true);
+            text(fontH, line / 4, utf8Wide(tr(lang_, Text::ConsoleTitle)), RGB(229, 169, 78), true);
         else
-            text(fontH, line / 4, wide(fmt(tr(lang_, Text::ConsoleSearch), {filter_ + "_"})), RGB(240, 236, 226),
+            text(fontH, line / 4, utf8Wide(fmt(tr(lang_, Text::ConsoleSearch), {filter_ + "_"})), RGB(240, 236, 226),
                  true);
         // 2.2.1: the card's work a frame now - what an effect costs shows as it is switched (or Tab held)
         std::map<std::string, double> costs;
@@ -654,7 +647,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                               timing->upscaleMs);
             else
                 std::snprintf(gpu, sizeof gpu, "GPU %.2f ms", timing->gpuMs);
-            textRight(w - fontH, line / 4, wide(gpu), RGB(229, 169, 78));
+            textRight(w - fontH, line / 4, utf8Wide(gpu), RGB(229, 169, 78));
             costs = timing->effects;
         }
         for (int i = 0; i < visible && top_ + i < int(rows_.size()); ++i) {
@@ -664,13 +657,13 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 for (int yy = std::max(0, y - line / 8); yy < std::min(h, y + line - line / 8); ++yy)
                     std::fill(px + size_t(yy) * size_t(w), px + size_t(yy + 1) * size_t(w), 0x00384048u);
             if (r.kind == Kind::Heading) {
-                text(fontH, y, wide(r.key), RGB(229, 169, 78), true);
+                text(fontH, y, utf8Wide(r.key), RGB(229, 169, 78), true);
                 continue;
             }
             if (r.kind == Kind::About) {  // 3.0.21-beta.2: under its row's name, dim; warm while a need is not met
                 const catalogue::About a = aboutNow(r.key, config, lang_);
                 const std::wstring words =
-                    wide(catalogue::aboutText(a, lang_, "\xE2\x80\xA2 ", "\xC2\xB7 "));  // • met, · not (.26)
+                    utf8Wide(catalogue::aboutText(a, lang_, "\xE2\x80\xA2 ", "\xC2\xB7 "));  // • met, · not (.26)
                 RECT place{fontH + fontH * 3 / 2, y, w - fontH, y + line};
                 SelectObject(dc, font);
                 SetTextColor(dc, a.allMet() ? RGB(150, 160, 160) : RGB(214, 164, 96));
@@ -691,7 +684,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 const std::string label = shown ? std::string(tr(lang_, Text::FxDetailsHide))
                                                 : fmt(tr(lang_, Text::FxDetails),
                                                       {std::to_string(lit), std::to_string(count)});
-                text(fontH + r.depth * fontH * 2, y, wide(label), RGB(140, 180, 220));
+                text(fontH + r.depth * fontH * 2, y, utf8Wide(label), RGB(140, 180, 220));
                 continue;
             }
             if (r.kind == Kind::Test || r.kind == Kind::Dump || r.kind == Kind::Settings) {  // 3.0.5-beta.6 (.22, .7)
@@ -700,7 +693,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 const Text words = r.kind == Kind::Test   ? Text::TestRow
                                    : r.kind == Kind::Dump ? Text::ConsoleDumpModels
                                                           : Text::ConsoleToSettings;
-                text(x + fontH * 3 / 2, y, wide(tr(lang_, words)), RGB(240, 236, 226));
+                text(x + fontH * 3 / 2, y, utf8Wide(tr(lang_, words)), RGB(240, 236, 226));
                 continue;
             }
             if (r.kind == Kind::Tabs) {  // 3.0.17-beta.4: the tabs, the shown one bright between ‹ ›
@@ -712,8 +705,8 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 int widths[kTabs] = {};
                 const int gap = fontH * 3 / 2;
                 for (int k = 0; k < kTabs; ++k) {
-                    words[k] = k == tab_ ? L"\u2039 " + wide(tr(lang_, names[k])) + L" \u203a"
-                                         : wide(tr(lang_, names[k]));
+                    words[k] = k == tab_ ? L"\u2039 " + utf8Wide(tr(lang_, names[k])) + L" \u203a"
+                                         : utf8Wide(tr(lang_, names[k]));
                     SIZE sz{};
                     SelectObject(dc, k == tab_ ? bold : font);
                     GetTextExtentPoint32W(dc, words[k].c_str(), int(words[k].size()), &sz);
@@ -735,8 +728,8 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
             if (r.kind == Kind::Here) {  // 2.6.22: «Только на этой карте» and the map
                 const int x = fontH + r.depth * fontH * 2;
                 text(x, y, thisMap_ ? L"\x2022" : L"\x00B7", thisMap_ ? RGB(143, 194, 122) : RGB(150, 150, 150));
-                text(x + fontH * 3 / 2, y, wide(tr(lang_, Text::ConsoleThisMap)), RGB(240, 236, 226));
-                if (!map_.empty()) textRight(w - fontH, y, wide(map_), RGB(150, 160, 160));
+                text(x + fontH * 3 / 2, y, utf8Wide(tr(lang_, Text::ConsoleThisMap)), RGB(240, 236, 226));
+                if (!map_.empty()) textRight(w - fontH, y, utf8Wide(map_), RGB(150, 160, 160));
                 continue;
             }
             const IniSetting* s = settingOf(r.key);
@@ -755,10 +748,10 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                                    !config.effects.groups[member->group];
                 const bool lit = on && !muted;
                 text(x, y, on ? L"\x2022" : L"\x00B7", lit ? RGB(143, 194, 122) : RGB(150, 150, 150));
-                std::wstring label = wide(tr(lang_, s->label));
+                std::wstring label = utf8Wide(tr(lang_, s->label));
                 if (consolepins::pinned(pins_, r.key)) label = L"\u2022 " + label;  // 3.0.17-beta.4; .26: •
                 label += later;
-                if (muted) label += L"  (" + wide(tr(lang_, Text::ConsoleGroupOff)) + L")";
+                if (muted) label += L"  (" + utf8Wide(tr(lang_, Text::ConsoleGroupOff)) + L")";
                 text(x + fontH * 3 / 2, y, label, lit ? RGB(240, 236, 226) : RGB(170, 170, 170));
                 // 2.2.1: its timed pass's ms (a group's: its effects' passes, each once)
                 double ms = -1.0;
@@ -778,21 +771,21 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
                 if (ms >= 0.005) {
                     char v[32];
                     std::snprintf(v, sizeof v, "%.2f ms", ms);
-                    textRight(w - fontH, y, wide(v), RGB(150, 160, 160));
+                    textRight(w - fontH, y, utf8Wide(v), RGB(150, 160, 160));
                 }
             } else if (s->control == Control::Slider) {
-                text(x, y, wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
-                textRight(w - fontH, y, wide(tok + s->unit), RGB(240, 236, 226));
+                text(x, y, utf8Wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
+                textRight(w - fontH, y, utf8Wide(tok + s->unit), RGB(240, 236, 226));
             } else if (s->control == Control::Choice) {
                 std::string choice = tok;
                 for (size_t k = 0; k < s->tokens.size() && k < s->choices.size(); ++k)
                     if (tok == s->tokens[k]) choice = choiceWord(lang_, *s, k, Context::get().cardLevel());
-                text(x, y, wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
-                textRight(w - fontH, y, L"\x2039 " + wide(choice) + L" \x203A", RGB(240, 236, 226));
+                text(x, y, utf8Wide(tr(lang_, s->label)) + later, RGB(200, 200, 190));
+                textRight(w - fontH, y, L"\x2039 " + utf8Wide(choice) + L" \x203A", RGB(240, 236, 226));
             }
         }
         if (const IniSetting* cs = settingOf(chosenKey())) {  // 3.0.17-beta.27: «що це дає»
-            const std::wstring gives = wide(consoletiles::gist(tr(lang_, cs->hint), 110));
+            const std::wstring gives = utf8Wide(consoletiles::gist(tr(lang_, cs->hint), 110));
             RECT place{fontH, h - footH - line / 4 - line, w - fontH, h - footH - line / 4};
             SelectObject(dc, font);
             SetTextColor(dc, RGB(150, 190, 205));

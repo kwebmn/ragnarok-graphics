@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <string>
 #include <unordered_map>
 #include <variant>
@@ -19,6 +18,7 @@
 #include "win/far_bars.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/reference_load.hpp"
@@ -98,11 +98,7 @@ State& state() {
 
 // 3.0.11-beta.99 (the owner: «hp для мобов должно быть доступно и в обычном режиме»): the controller's target while
 // played with it; with the mouse the monster under its cursor; else the one the character fights - the card on or not
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kAskName = 0x560650;
 constexpr uint32_t kOwnAccount = 0x771F7C;  // 3.0.13-beta.13: the character's own id (as death_recap_watch reads it)
-const uint8_t kAskNameCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x24, 0x8B, 0x45,
-                                0x08, 0x53, 0x56, 0x57, 0x85, 0xC0, 0x8B, 0xF9};
-using AskNameFn = void(__attribute__((thiscall)) *)(uint32_t mode, uint32_t id);
 constexpr int kFirstMonster = 1001, kLastMonster = 3999;  // the classes the game names as monsters
 
 uint32_t targetNow(State& s) {
@@ -433,15 +429,7 @@ void beforeGameDraw() {
     if (s.toAsk.empty()) return;
     std::vector<uint32_t> ids;
     ids.swap(s.toAsk);
-    static int known = -1;  // the game's name request where this build has it: checked once
-    if (known < 0) {
-        uint8_t have[sizeof kAskNameCode] = {};
-        known = readGame(kAskName, have, sizeof have) && std::memcmp(have, kAskNameCode, sizeof have) == 0 ? 1 : 0;
-        if (!known) LOG_INFO("mob hp: the game's name request is not where this build has it - no monster asked");
-    }
-    const uint32_t mode = read32(kModeNow);
-    if (!known || !mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
-    for (const uint32_t id : ids) reinterpret_cast<AskNameFn>(uintptr_t(kAskName))(mode, id);
+    if (!gamemode::askNames(ids)) return;
     s.asked += int(ids.size());
     if (s.askTold < 10) {
         ++s.askTold;

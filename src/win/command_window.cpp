@@ -17,6 +17,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -42,9 +43,8 @@ constexpr uint32_t kWindowMgr = 0x727ED8, kCmdAt = kWindowMgr + 0x1E0, kCmdClass
 constexpr uint32_t kSendMsgSlot = 0x94, kShown = 0x38, kTabsAt = 0x60, kTabChosen = 0x30;
 constexpr uint32_t kSession = 0x771148, kSwitches = kSession + 0x1914, kCommands = kSession + 0x1924;
 constexpr uint32_t kStates = kSession + 0x1934, kKeys = kSession + 0x1944;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kKeyHandler = 0x4D96E0;
+constexpr uint32_t kKeyHandler = 0x4D96E0;
 constexpr int kButtonMsg = 6, kCloseButton = 0x87, kCommandMsg = 0x2F, kHi = 0x96, kAsAlt = 10000, kMost = 64;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using KeyFn = int(__attribute__((thiscall)) *)(uint32_t manager, int key, int how);
 
 // 3.0.18-beta.73 (the big six, F): the window a live document - tabs and rows by flexbox, RmlUi's clicks
@@ -198,15 +198,15 @@ void use(State& s, int i) {
         s.key.clear();
         return;
     }
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
+    const uint32_t mode = gamemode::standing();
+    if (!mode) return;
     if (s.told++ < 30) LOG_INFO("commands: %s - the game's command 0x%X", e.text.c_str(), unsigned(e.code));
     if (e.code == kHi) {  // /hi: three words after it (the greeting's), empty - as the game's click
         uint32_t none[12] = {};
         const int greeting = int(reinterpret_cast<uintptr_t>(none));
-        reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kCommandMsg, e.code, greeting, 0);
+        gamemode::send(mode, kCommandMsg, e.code, greeting);
     } else {
-        reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kCommandMsg, e.code, 0, 0);
+        gamemode::send(mode, kCommandMsg, e.code);
     }
     s.key.clear();
 }

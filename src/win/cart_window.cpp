@@ -1,5 +1,6 @@
 #include "win/carry_icon.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/ui_field.hpp"
 #include "win/stash_watch.hpp"
 #include "win/cart_window.hpp"
@@ -11,11 +12,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/cart_window.hpp"
 #include "core/hotbar_panel.hpp"
@@ -69,7 +70,7 @@ constexpr uint32_t kCartDrop = 0x4B7AD0, kMakeWindow = 0x4D42D0;
 constexpr int kButtonMsg = 6, kCloseButton = 0x87, kItemCard = 0xC, kShowItem = 0x18;
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14): 0x59 a cart thing's drag begun (its place - the cart
 // window's press FUN_004b7850), 0x12 let go at the cursor's x, y, 0x13 the drag ended; its drag at +0x32C (the kind)
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kDragInfo = 0x32C;
+constexpr uint32_t kDragInfo = 0x32C;
 constexpr int kDropMsg = 0x12, kEndDragMsg = 0x13, kBagDragMsg = 0x11;  // .156: the bag's drag
 // The cart: the session's list (each node's ITEM_INFO at +8 as the bag's); the server's 0x0121 as the game keeps it:
 // the things, their most, the weight and its most (in tenths already)
@@ -78,7 +79,6 @@ constexpr uint32_t kInfo = 8, kCounts = 0x77192C;
 constexpr size_t kInfoSize = 0x48, kMostNodes = 1000;
 constexpr ULONGLONG kReadMs = 500, kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
@@ -135,11 +135,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t gameWindow() {
     const uint32_t w = read32(kCartAt);
@@ -162,18 +158,6 @@ void hold(State& s, uint32_t window, bool on) {
         s.hid = false;
         LOG_INFO("cart: the game's cart window back");
     }
-}
-
-uint32_t modeNow() {
-    const uint32_t mode = read32(kModeNow);
-    return mode && inGameWorld() && read32(read32(mode) + kModeMsgSlot) == kModeMsg ? mode : 0;
-}
-
-bool modeMsg(int msg, int a, int b) {
-    const uint32_t mode = modeNow();
-    if (!mode) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, 0);
-    return true;
 }
 
 void readState(State& s) {
@@ -286,10 +270,6 @@ iw::Texts texts(const State& s, bool pad) {
         t.info = more;
     }
     return t;
-}
-
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
 }
 
 void render(State& s) {
@@ -599,7 +579,7 @@ bool drop(int x, int y, uint32_t drag) {
     if (!s.layout.glass.contains(tx, ty)) return false;
     if (drag && read32(drag) == 1) {  // 3.0.24-beta.8: a bag thing's drag - our own packet
         const int place = int(read32(drag + 4)), count = int(read32(drag + 0x10));
-        modeMsg(kEndDragMsg, 0, 0);
+        gamemode::tell(kEndDragMsg, 0, 0);
         const char* did = move(itemactions::Kind::ToCart, place, count, true, settings::Text::CountCart);
         if (s.told++ < 30) LOG_INFO("cart: a bag thing (place %d, %d) let go over «Візок» - %s", place, count, did);
         s.readAt = 0;

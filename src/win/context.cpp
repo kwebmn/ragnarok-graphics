@@ -252,13 +252,6 @@ double partNow() {
     return double(t.QuadPart) * 1000.0 / double(freq.QuadPart);
 }
 
-std::wstring wideOf(const std::string& utf8) {  // 2.15: a text of strings.cpp for the overlay
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
-    std::wstring w(size_t(n > 0 ? n : 0), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), &w[0], n);
-    return w;
-}
-
 // The window in front, for the log: its class and its program (no title: it may name the player).
 std::string foregroundName() {
     const HWND fg = GetForegroundWindow();
@@ -1569,7 +1562,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     walkmodewin::frame(ui, iniPath());                     // 3.0.18-beta.208: the walk mode
     view3dwin::frame(config);                                  // 3.0.19-beta.6: the 3D view
     if (int text = 0, arg = 0; view3dwin::takeNote(text, arg))  // 3.0.22-beta.24: the flight's points
-        sayOnScreen(wideOf(settings::fmt(settings::tr(language(), settings::Text(text)), {std::to_string(arg)})));
+        sayOnScreen(utf8Wide(settings::fmt(settings::tr(language(), settings::Text(text)), {std::to_string(arg)})));
     // 3.0.19-beta.42; 3.0.22-beta.18 (R-WSFMDB): never while the compare key shows the game's own picture - the own
     // ground off then, the game's far cells left out drew no ground at all (comodo all water)
     groundthin::setOn(config.view3dFastGround && enhanced_);
@@ -1851,7 +1844,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
             // 3.0.23-beta.5 (R-FPT4TT): a debug view on told at each map, with where to turn it off
             if (!map.empty())
                 if (const std::string note = debugviews::note(config, language()); !note.empty())
-                    sayOnScreen(wideOf(note));
+                    sayOnScreen(utf8Wide(note));
             mapLightAt_ = map.empty() ? 0 : GetTickCount64() + 3000;  // 3.0.18-beta.5: the light the game holds
             // 3.0.17-beta.20 (a player: «поки я сам не хочу щось написати щоб він був сплячим»): a new map with the
             // chat's field empty - the battle mode's letters are the skills' again
@@ -1918,7 +1911,7 @@ void Context::present(const Rect& source, bool waitForVblank) {
     if (const int fps =
             lightskillswin::frame(config.lightSkills && !config.keepEffects, keepAim(config), foreground, map_);
         fps >= 0)
-        sayOnScreen(wideOf(settings::fmt(settings::tr(language(), settings::Text::LightSkillsOnNote),
+        sayOnScreen(utf8Wide(settings::fmt(settings::tr(language(), settings::Text::LightSkillsOnNote),
                                          {std::to_string(fps), std::to_string(keepAim(config))})));
     // 0.87: [debug] profile; 3.0.5-beta.10: and while «Тест графіки» runs - where the game's thread goes on each set
     // (R-5A9BTU: Direct3D 11's «Високі» 63 ms of the processor a frame, nothing sampled with the profile off)
@@ -2441,7 +2434,7 @@ void Context::keepFrameRate(const Config& config, HWND window) {
         const settings::Text from = drawn >= 8 ? settings::Text::Factor8
                                     : drawn >= 4 ? settings::Text::Factor4
                                                  : settings::Text::Factor2;
-        sayOnScreen(wideOf(settings::fmt(settings::tr(lang, settings::Text::KeepFpsMsaaNote),
+        sayOnScreen(utf8Wide(settings::fmt(settings::tr(lang, settings::Text::KeepFpsMsaaNote),
                                          {settings::tr(lang, from), settings::tr(lang, to),
                                           std::to_string(int(fps + 0.5)), std::to_string(aim)})));
         return;
@@ -2477,7 +2470,7 @@ void Context::keepFrameRate(const Config& config, HWND window) {
     const std::string name = s ? settings::tr(lang, s->label) : key;
     const std::string fpsNow = std::to_string(int(fps + 0.5)), target = std::to_string(aim);
     const settings::Text note = thin ? settings::Text::KeepFpsThinNote : settings::Text::KeepFpsOffNote;
-    sayOnScreen(wideOf(thin ? settings::fmt(settings::tr(lang, note), {fpsNow, target})
+    sayOnScreen(utf8Wide(thin ? settings::fmt(settings::tr(lang, note), {fpsNow, target})
                             : settings::fmt(settings::tr(lang, note), {name, fpsNow, target})));
 }
 
@@ -2528,7 +2521,7 @@ void Context::lowerWorld(const Config& config, double fps, int aim, double gpuMs
     }
     LOG_INFO("keep_fps: %.0f fps, under %d%s - no effect left, the world %d %% -> %d %% for this game", fps, aim, card,
              was, drawn());
-    sayOnScreen(wideOf(settings::fmt(settings::tr(language(), settings::Text::KeepFpsWorldNote),
+    sayOnScreen(utf8Wide(settings::fmt(settings::tr(language(), settings::Text::KeepFpsWorldNote),
                                      {std::to_string(drawn()), std::to_string(int(fps + 0.5)),
                                       std::to_string(aim)})));
 }
@@ -2590,7 +2583,7 @@ void Context::judgeCard(const Config& config, double fps, double gpuMs) {
         case card_speed::Step::Raise:  // not written: a game ended on trial starts the next one on the set before
             LOG_INFO("card level: %s keeps up - its own work %.1f ms a frame of %.1f, %.0f fps, for a minute on the "
                      "maps: the set %d on trial", s.adapter.c_str(), gpuMs, 1000.0 / double(target), fps, now);
-            sayOnScreen(wideOf(settings::fmt(settings::tr(lang, settings::Text::CardRaisedNote), {setName(now)})));
+            sayOnScreen(utf8Wide(settings::fmt(settings::tr(lang, settings::Text::CardRaisedNote), {setName(now)})));
             return;
         case card_speed::Step::Keep:
             LOG_INFO("card level: %s - the set %d kept (three minutes on it without the card holding the game back)%s",
@@ -2600,13 +2593,13 @@ void Context::judgeCard(const Config& config, double fps, double gpuMs) {
             LOG_INFO("card level: %s - %.0f fps, under %d with the card %.1f ms a frame: the set %d too much, back to "
                      "%d, judged", s.adapter.c_str(), fps, config.keepFps > 0 ? config.keepFps : target, gpuMs, before,
                      now);
-            sayOnScreen(wideOf(settings::fmt(settings::tr(lang, settings::Text::CardLoweredNote),
+            sayOnScreen(utf8Wide(settings::fmt(settings::tr(lang, settings::Text::CardLoweredNote),
                                              {setName(before), setName(now)})));
             break;
         case card_speed::Step::Lower:
             LOG_INFO("card level: %s - holding the game back half a minute (%.0f fps, the card %.1f ms a frame): the "
                      "set %d -> %d, judged", s.adapter.c_str(), fps, gpuMs, before, now);
-            sayOnScreen(wideOf(settings::fmt(settings::tr(lang, settings::Text::CardSlowNote),
+            sayOnScreen(utf8Wide(settings::fmt(settings::tr(lang, settings::Text::CardSlowNote),
                                              {setName(before), setName(now)})));
             break;
         case card_speed::Step::None: return;

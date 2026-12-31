@@ -2,13 +2,13 @@
 
 #include <algorithm>
 #include <map>
-#include <memory>
 #include <vector>
 
 #include "core/mob_pictures.hpp"
 #include "core/sprite_file.hpp"
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
+#include "win/head_picture.hpp"
 #include "win/pack_frames.hpp"
 #include "win/paths.hpp"
 #include "win/updates_hook.hpp"
@@ -18,15 +18,7 @@ namespace {
 
 const std::string kMonsters = "\xB8\xF3\xBD\xBA\xC5\xCD";  // 몬스터
 
-bool readFile(const std::string& entry, std::string& out) {
-    if (readGameFile(entry, out)) return true;  // 3.0.11-beta.15: as the game finds it (its zips too)
-    static std::unique_ptr<gamefiles::Reader> files;
-    if (!files) files = std::make_unique<gamefiles::Reader>(gameDir());
-    std::vector<uint8_t> bytes;
-    if (!files->read(entry, bytes, nullptr)) return false;
-    out.assign(bytes.begin(), bytes.end());
-    return true;
-}
+using headpicture::readFile;
 
 // 3.0.11-beta.76 (the owner: «иконки ... и всего остального также по возможности грузить в текстур которые
 // обработаны»): the frame's palette pictures from the AI texture pack (win/pack_frames), put together that many times

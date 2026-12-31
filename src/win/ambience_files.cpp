@@ -5,6 +5,7 @@
 #include <memory>
 #include <utility>
 
+#include "core/text.hpp"
 #include "win/game_files.hpp"
 #include "win/log.hpp"
 #include "win/threads.hpp"
@@ -12,10 +13,7 @@
 namespace uagfx::win::ambience_files {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 struct Shared {
     CRITICAL_SECTION lock;

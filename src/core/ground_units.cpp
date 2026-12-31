@@ -2,16 +2,16 @@
 
 #include <algorithm>
 
+#include "core/bytes.hpp"
+
 namespace uagfx::groundunits {
 namespace {
 
 constexpr uint64_t kTogetherMs = 150;
 constexpr uint16_t kCounted[] = {18, 87, 92, 80};  // Fire Wall, Ice Wall, Quagmire, Fire Pillar
 
-uint32_t rd32(const uint8_t* p) {
-    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
-}
-int rd16(const uint8_t* p) { return int(uint32_t(p[0]) | uint32_t(p[1]) << 8); }
+using bytes::rd16;
+using bytes::rd32;
 
 uint16_t skillOf(uint8_t type) {
     for (const uint16_t skill : kCounted)

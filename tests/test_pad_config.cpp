@@ -157,3 +157,10 @@ TEST(pad_config_chat_wheel) {
     CHECK(c.phrases[0] == "Привіт усім!" && c.phrases[7] == "Бафніть, будь ласка" && c.phrases[1].empty());
     CHECK(c.emotes == "/heh /kis");
 }
+
+TEST(config_reads_the_keys_in_any_letter_case) {
+    // 3.0.29-beta.50: one reader with the driver's own ini - Windows' way
+    const Config c = parseConfig("[Stick]\nDeadZone = 0.3\n[RUMBLE]\nEnabled = off\n");
+    CHECK_EQ(c.deadzone, 0.3f);
+    CHECK(!c.rumble);
+}

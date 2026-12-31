@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "core/bytes.hpp"
+
 namespace uagfx::netpredict {
 
 bool readOwnMove(const uint8_t* p, size_t size, Move& m) {
@@ -36,9 +38,7 @@ uint32_t waitMs(int rttMs) { return uint32_t(std::max(600, 4 * std::max(0, rttMs
 
 namespace {
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd32;
 
 // The later of two of the server's ticks (they wrap)
 uint32_t later(uint32_t a, uint32_t b) { return int32_t(b - a) > 0 ? b : a; }

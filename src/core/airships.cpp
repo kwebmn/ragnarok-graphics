@@ -4,30 +4,23 @@
 #include <cmath>
 #include <cstdint>
 
+#include "core/ease.hpp"
+#include "core/hash64.hpp"
+
 namespace uagfx::airships {
 namespace {
-
-uint64_t mix(uint64_t x) {  // splitmix64's finaliser
-    x += 0x9E3779B97F4A7C15ull;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return x ^ (x >> 31);
-}
 
 float unit(uint64_t h, int k) {  // the k-th of four 16-bit parts of a hash, 0-1
     return float((h >> (16 * k)) & 0xFFFFu) / 65536.0f;
 }
 
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 }  // namespace
 
 Pass passOf(uint32_t seed, int ship, int64_t number, int variant) {
-    const uint64_t base = mix(mix(uint64_t(seed) << 32 ^ uint64_t(uint32_t(ship)) * 0x51ED27u) ^ uint64_t(number));
-    const uint64_t h = variant ? mix(base ^ uint64_t(uint32_t(variant)) * 0xD1B54A32D192ED03ull) : base;
+    const uint64_t base = mix64(mix64(uint64_t(seed) << 32 ^ uint64_t(uint32_t(ship)) * 0x51ED27u) ^ uint64_t(number));
+    const uint64_t h = variant ? mix64(base ^ uint64_t(uint32_t(variant)) * 0xD1B54A32D192ED03ull) : base;
     Pass p;
     const float a = unit(h, 0) * 6.2831853f;
     p.way[0] = std::cos(a), p.way[1] = std::sin(a);

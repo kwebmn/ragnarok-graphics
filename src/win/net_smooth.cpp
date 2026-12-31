@@ -8,6 +8,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/minimap_proto.hpp"
 #include "core/net_smooth.hpp"
 #include "win/game_camera.hpp"
@@ -95,7 +96,7 @@ void put16(uint8_t* p, size_t at, int v) {
     p[at + 1] = uint8_t((v >> 8) & 0xFF);
 }
 
-int rd16(const uint8_t* p, size_t at) { return int(uint16_t(p[at] | p[at + 1] << 8)); }
+using bytes::rd16;
 
 }  // namespace
 

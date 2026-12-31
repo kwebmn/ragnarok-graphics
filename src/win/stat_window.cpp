@@ -22,6 +22,7 @@
 #include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
@@ -48,11 +49,9 @@ namespace sw = uagfx::statwin;
 constexpr uint32_t kWindowMgr = 0x727ED8, kStatsAt = kWindowMgr + 0x80, kStatsClass = 0x698700;
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kStatsSendMsg = 0x4722A0;
 constexpr int kButtonMsg = 6, kCloseButton = 0x87;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kRaiseMsg = 0x20, kFirstStat = 13;
 constexpr ULONGLONG kReadMs = 200;
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 struct State {
     // 3.0.18-beta.101 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): live - its head by RmlUi, its body layered
@@ -270,10 +269,6 @@ void readData(State& s) {
 
 sw::Texts texts() { return sw::textsIn(language()); }  // 3.0.27-beta.84: core/stat_texts (its host test)
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 void render(State& s) {
     ++s.sheetGen;
 }
@@ -294,10 +289,7 @@ void hide(State& s) {
 }
 
 bool raise(int stat) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kRaiseMsg, kFirstStat + stat, 1, 0);
-    return true;
+    return gamemode::tell(kRaiseMsg, kFirstStat + stat, 1);
 }
 
 void closeGameWindow() {

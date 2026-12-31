@@ -4,6 +4,7 @@
 
 #include <utility>
 
+#include "core/text.hpp"
 #include "core/webp_image.hpp"
 #include "core/zip.hpp"
 #include "win/game_files.hpp"
@@ -41,10 +42,7 @@ Worker& worker() {
     return w;
 }
 
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 // DATA.INI's zips with maps' pictures (the old client's texture_x4.zip), their directories read once a game
 void openZips(Worker& w) {

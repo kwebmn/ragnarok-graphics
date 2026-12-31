@@ -13,6 +13,7 @@
 #include <unordered_map>
 
 #include "core/as_laid.hpp"
+#include "core/ease.hpp"
 #include "core/outdoors.hpp"
 #include "core/seam_carry.hpp"
 #include "core/slant_sweeps.hpp"
@@ -60,10 +61,7 @@ private:
     std::vector<Slot> slots_;
 };
 
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 constexpr float kKeepWet = 1.0f;  // a corner kept this far on its side of its water at the most (easeBetween, stitch)
 

@@ -1,3 +1,4 @@
+#include "win/game_mode.hpp"
 #include "win/ui_field.hpp"
 #include "win/game_memory.hpp"
 #include "win/shop_window.hpp"
@@ -13,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/char_status.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/layout.hpp"
@@ -74,7 +76,6 @@ constexpr int kButtonMsg = 6, kCancel = 0x77, kChooseSell = 0x9D, kChooseBuy = 0
 constexpr uint32_t kSession = 0x771148, kDeals = kSession + 0xF28, kInfo = 8, kCount = 0x10;
 constexpr size_t kInfoSize = 0x48, kMostNodes = 512;
 // The game mode's SendMsg: 0x28 sell, 0x29 buy from the NPC (its a) - the packet 0x00c5
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kAskSell = 0x28, kAskBuy = 0x29;
 // 3.0.25-beta.2 (R-GX33QA): the deal's end - the game mode's 0x2B, as the game's own cart ends it after its OK (0x25
 // buy / 0x26 sell, then 0x2B) and its cancel: the deal's windows (0x16-0x19, the card 0xC, the bar 0x32) deleted and
@@ -91,7 +92,6 @@ constexpr uint32_t kCardAt = kWindowMgr + 0xC8, kMakeWindow = 0x4D42D0, kDeleteW
 constexpr uint32_t kMoveSlot = 0x18, kRect = 0x14;
 constexpr int kItemCard = 0xC, kShowItem = 0x18;
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = void(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using MoveFn = void(__attribute__((thiscall)) *)(uint32_t window, int x, int y);
@@ -149,9 +149,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd32;
 
 uint32_t window(uint32_t slot, uint32_t cls) {
     const uint32_t w = read32(slot);
@@ -198,13 +196,6 @@ bool press(uint32_t window, uint32_t sendMsg, int button) {
     return true;
 }
 
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
-}
-
 void readState(State& s) {
     if (s.stateRead) return;
     s.stateRead = true;
@@ -222,22 +213,6 @@ void keepState(const State& s) {
     std::snprintf(text, sizeof text, "at %.4f %.4f\n", s.fx, s.fy);
     const std::string path = layout::join(gameDir(), layout::kShopState);
     if (!writeFileAtomic(path, std::string(text))) LOG_INFO("shop: %s cannot be written", path.c_str());
-}
-
-std::string nameOf(const State& s, int id, bool identified) {
-    const std::string key = std::to_string(id);
-    std::string words;
-    if (!identified) {
-        const auto& unknown = clienttables::unknownNames();
-        const auto u = unknown.find(key);
-        if (u != unknown.end()) words = u->second;
-    }
-    if (words.empty()) {
-        const auto& names = clienttables::itemNames();
-        const auto w = names.find(key);
-        if (w != names.end()) words = w->second;
-    }
-    return words.empty() ? "#" + key : utf8Of(widened(hotbar::spaced(words), s.codePage));
 }
 
 const panel::Picture* iconOf(const State& s, int id) {
@@ -288,7 +263,7 @@ void readDeal(State& s, sw::Tab tab) {
         const int refine = int(rd32(raw, 0x40));
         w.refine = tab == sw::Tab::Sell && refine > 0 && refine <= 20 ? refine : 0;
         w.identified = raw[0x3C] != 0;
-        w.name = nameOf(s, w.id, w.identified);
+        w.name = clienttables::itemWords(w.id, w.identified, s.codePage);
         w.icon = iconOf(s, w.id);
         if (refs) {
             const auto it = refs->items.find(w.id);
@@ -370,10 +345,6 @@ sw::Texts shownTexts(const State& s) {
     return t;
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 void render(State& s) {
     ++s.sheetGen;
 }
@@ -424,7 +395,7 @@ void confirm(State& s, const char* by) {
     // 3.0.25-beta.2 (R-GX33QA: «персонаж не може двигатись» after buying an incubator): the deal ended as the
     // game's own OK ends it - its answer is the server's word in the chat (the game's own), the server's shop
     // closed either way. Left «talking to an NPC», the character stood till another map
-    const bool ended = r == itemactions::Result::Sent && modeMsg(kDealEnd, 0, 0, 0);
+    const bool ended = r == itemactions::Result::Sent && gamemode::tell(kDealEnd);
     LOG_INFO("shop: %s - %zu row(s) %s for %lld z by the driver's own packet: %s", by, rows.size(),
              buy ? "to buy" : "to sell", sum.total,
              r != itemactions::Result::Sent ? "not sent"
@@ -451,7 +422,7 @@ void switchTab(State& s, sw::Tab want, const char* by) {
     }
     const Deal d = dealNow();
     if (!press(d.buy, kBuySendMsg, kCancel)) press(d.sell, kSellSendMsg, kCancel);  // the game's own cancel
-    const bool asked = modeMsg(want == sw::Tab::Sell ? kAskSell : kAskBuy, int(s.npc), 0, 0);
+    const bool asked = gamemode::tell(want == sw::Tab::Sell ? kAskSell : kAskBuy, int(s.npc), 0, 0);
     s.want = want;
     s.data.tab = want;
     s.data.waiting = asked;

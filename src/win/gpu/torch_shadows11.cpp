@@ -13,6 +13,7 @@
 #include "core/game_camera.hpp"
 #include "core/point_shadows.hpp"
 #include "core/sprite_exe.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
@@ -23,11 +24,7 @@
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 constexpr int kF = point_shadows::kFaceTexels;
 constexpr size_t kMostStanding = 128;

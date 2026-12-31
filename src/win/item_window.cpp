@@ -1,6 +1,7 @@
 #include "win/chat_window.hpp"
 #include "win/carry_icon.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/ui_field.hpp"
 #include "win/stash_watch.hpp"
 #include "win/item_window.hpp"
@@ -12,11 +13,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/gear_compare.hpp"
 #include "core/char_status.hpp"
@@ -76,7 +77,6 @@ constexpr int kButtonMsg = 6, kCloseButton = 0x87, kItemCard = 0xC, kShowItem = 
 constexpr int kItemsWindow = 8;  // 3.0.11-beta.115: made for «Склад» (MakeWindow's id)
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14) and what its window sends it (FUN_004b9a10, FUN_004b98b0):
 // a card into a slot, a drag begun (use, wear and arrows our own packets since 3.0.24-beta.20)
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kCardMsg = 0x88, kDragMsg = 0x11;
 // 3.0.11-beta.43: a drag let go - the game mode's message 0x12 (the cursor's x, y), as its frame sends it when the
 // button comes up (FUN_00566c80): onto a window of the game's (FUN_004ccef0, the driver's parts through win/
@@ -96,7 +96,6 @@ constexpr ULONGLONG kReadMs = 200, kConfirmMs = 3000, kBlinkMs = 530;
 constexpr ULONGLONG kToastMs = 2000;  // 3.0.11-beta.112: the words of a thing come into the bag
 constexpr size_t kMostTyped = 72;  // bytes (3.0.18-beta.72: UTF-8 - 24 letters of any language)
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
@@ -174,11 +173,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t gameWindow() {
     const uint32_t w = read32(kItemsAt);
@@ -201,13 +196,6 @@ void hold(State& s, uint32_t window, bool on) {
         s.hid = false;
         LOG_INFO("items: the game's «Речі» window back");
     }
-}
-
-bool modeMsg(int msg, int a, int b) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, 0);
-    return true;
 }
 
 void readState(State& s) {
@@ -425,10 +413,6 @@ iw::Texts texts(bool pad) {
     return t;
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 int freshSum(const State& s) {  // 3.0.11-beta.112: which ones are new (for the picture's key)
     int sum = 0;
     for (const int f : s.fresh) sum += f;
@@ -471,8 +455,8 @@ void place(State& s) {
 const char* dropAt(const State& s, const iw::Item& it) {
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!modeMsg(kDragMsg, it.index, it.count)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy);
+    if (!gamemode::tell(kDragMsg, it.index, it.count)) return "not dropped (the game mode not found)";
+    gamemode::tell(kDropMsg, cx, cy);
     (void)s;
     return "let go through the game's own drop";
 }
@@ -505,7 +489,7 @@ const char* use(State& s, const iw::Item& it) {
             s.armedAt = now;
             return "asked once - again to use";
         }
-        case iw::Use::Card: return modeMsg(kCardMsg, it.index, 0) ? "a card to put in" : "not put";
+        case iw::Use::Card: return gamemode::tell(kCardMsg, it.index, 0) ? "a card to put in" : "not put";
         case iw::Use::None: break;
     }
     return "nothing to do with it";

@@ -2,6 +2,7 @@
 
 #include <cstring>
 
+#include "win/com_drop.hpp"
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -18,11 +19,7 @@ namespace {
 
 constexpr size_t kMostVariants = 256;  // pipelines: some dozens of states, each in a few targets and blends
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 

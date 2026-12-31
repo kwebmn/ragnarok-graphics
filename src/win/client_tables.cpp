@@ -329,4 +329,20 @@ std::string skillWords(int id, unsigned codePage) {
     return n != names.end() ? utf8Of(widened(hotbar::spaced(n->second), codePage)) : aegis;
 }
 
+std::string itemWords(int id, bool identified, unsigned codePage) {
+    const std::string key = std::to_string(id);
+    std::string words;
+    if (!identified) {
+        const auto& unknown = unknownNames();
+        const auto u = unknown.find(key);
+        if (u != unknown.end()) words = u->second;
+    }
+    if (words.empty()) {
+        const auto& names = itemNames();
+        const auto w = names.find(key);
+        if (w != names.end()) words = w->second;
+    }
+    return words.empty() ? "#" + key : utf8Of(widened(hotbar::spaced(words), codePage));
+}
+
 }  // namespace uagfx::win::clienttables

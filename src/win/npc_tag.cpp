@@ -1,7 +1,6 @@
 #include "win/npc_tag.hpp"
 
 #include <cmath>
-#include <cstring>
 #include <map>
 #include <string>
 #include <variant>
@@ -15,6 +14,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/npc_talk.hpp"
 #include "win/picture_draw.hpp"
@@ -27,11 +27,6 @@ namespace {
 
 namespace ph = uagfx::padhint;
 
-// The game's name request (mob_hp's): the game mode's own, which sends 0x0094 for an actor
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kAskName = 0x560650;
-const uint8_t kAskNameCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x24, 0x8B, 0x45,
-                                0x08, 0x53, 0x56, 0x57, 0x85, 0xC0, 0x8B, 0xF9};
-using AskNameFn = void(__attribute__((thiscall)) *)(uint32_t mode, uint32_t id);
 constexpr DWORD kAskAgainMs = 5000;
 constexpr uint32_t kDot = 0x99E8C36Au;  // a faint gold dot over the others
 
@@ -181,15 +176,7 @@ void beforeGameDraw() {
     if (s.toAsk.empty()) return;
     std::vector<uint32_t> ids;
     ids.swap(s.toAsk);
-    static int known = -1;
-    if (known < 0) {
-        uint8_t have[sizeof kAskNameCode] = {};
-        known = readGame(kAskName, have, sizeof have) && std::memcmp(have, kAskNameCode, sizeof have) == 0 ? 1 : 0;
-        if (!known) LOG_INFO("npc tag: the game's name request is not where this build has it - no name asked");
-    }
-    const uint32_t mode = read32(kModeNow);
-    if (!known || !mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
-    for (const uint32_t id : ids) reinterpret_cast<AskNameFn>(uintptr_t(kAskName))(mode, id);
+    gamemode::askNames(ids);
 }
 
 }  // namespace uagfx::win::npctagwin

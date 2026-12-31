@@ -4,18 +4,13 @@
 #include <cmath>
 #include <cstdint>
 
+#include "core/hash64.hpp"
+
 namespace uagfx::holiday {
 namespace {
 
-uint64_t mix(uint64_t x) {  // splitmix64's finish
-    x += 0x9E3779B97F4A7C15ull;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return x ^ (x >> 31);
-}
-
 float unit(uint64_t h, int k) {  // the k-th of a slot's numbers, 0-1
-    return float(mix(h + uint64_t(k) * 0x632BE59BD9B4E019ull) >> 40) / float(1 << 24);
+    return float(mix64(h + uint64_t(k) * 0x632BE59BD9B4E019ull) >> 40) / float(1 << 24);
 }
 
 constexpr double kSlot = 0.5;      // a rocket may go up in each half second,
@@ -58,7 +53,7 @@ std::vector<Burst> burstsAt(double unixSeconds, float strength) {
     const int64_t last = int64_t(std::floor(unixSeconds / kSlot));
     const int64_t first = int64_t(std::floor((unixSeconds - alive) / kSlot)) - 1;
     for (int64_t s = last; s >= first && int(out.size()) < kMost; --s) {  // the newest first: the oldest left out
-        const uint64_t h = mix(uint64_t(s) ^ 0xF17E3A11ull);
+        const uint64_t h = mix64(uint64_t(s) ^ 0xF17E3A11ull);
         if (unit(h, 0) >= strength * kChance) continue;
         Burst b;
         b.launch = double(s) * kSlot + double(unit(h, 1)) * kSlot * 0.8;
@@ -92,7 +87,7 @@ std::vector<Spark> sparksAt(const Burst& b, double now) {
         return out;
     }
     const float s = float(age) - kRise, fade = s / kLife;
-    const uint64_t seed = mix(uint64_t(int64_t(b.launch * 1000.0)) ^ 0xB0057ull);
+    const uint64_t seed = mix64(uint64_t(int64_t(b.launch * 1000.0)) ^ 0xB0057ull);
     const float spread = 1.0f - std::exp(-3.0f * s), speed = 3.0f * std::exp(-3.0f * s);
     const float gravity = 0.35f * b.radius;  // units a second, a second
     const float turn = unit(seed, 0) * 6.2831853f;

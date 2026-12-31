@@ -1,8 +1,8 @@
 #include "win/upkeep_watch.hpp"
 
-#include <cstring>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/ui_chime.hpp"
 #include "core/upkeep.hpp"
@@ -42,12 +42,8 @@ void hunger(State& s, int fullness, int& was, const char* who) {
     was = level;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
-uint16_t rd16(const uint8_t* p, size_t at) { return uint16_t(p[at] | p[at + 1] << 8); }
+using bytes::rd16;
+using bytes::rd32;
 
 // 3.0.16-beta.28 (the tester: after entering the game, before a teleport, the own Isis is taken for a monster - no
 // accessory, no menu on the right button; after a Fly Wing fine): the pet's packets in their order as the game gets

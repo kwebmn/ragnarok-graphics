@@ -3,13 +3,12 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/text.hpp"
+
 namespace uagfx::grass_beds {
 namespace {
 
-std::string lower(std::string s) {  // the ASCII letters (the Korean names' cp949 bytes stay)
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 // 나무잡초꽃\둥근꽃밭.rsm and 프론테라\weed.bmp in cp949
 const char kRoundBed[] = "\xb3\xaa\xb9\xab\xc0\xe2\xc3\xca\xb2\xc9\\\xb5\xd5\xb1\xd9\xb2\xc9\xb9\xe7.rsm";

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "core/ease.hpp"
 #include "core/holiday.hpp"
 
 namespace uagfx::holiday_sprites {
@@ -16,10 +17,7 @@ const float kSparkColours[holiday::kPalette][3] = {{1.0f, 0.75f, 0.3f},  {1.0f, 
 constexpr float kLongest = 16.0f;  // an icicle's length and width at the most, and more (core/garlands)
 constexpr size_t kForSparks = size_t(holiday::kMost) * size_t(holiday::kSparks + 1);  // the bulbs leave them room
 
-float smooth(float a, float b, float x) {
-    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 // 3.0.28-beta.28: what is past the whole number, std::fmod(x, 1.0) to the bit (the clock never under 0) - fmod was the
 // most of a light in sight, thousands a frame

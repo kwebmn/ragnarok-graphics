@@ -4,13 +4,12 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "core/text.hpp"
+
 namespace uagfx::studio {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 bool startsWith(const std::string& s, const std::string& head) { return s.compare(0, head.size(), head) == 0; }
 

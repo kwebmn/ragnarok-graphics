@@ -132,10 +132,6 @@ mw::Texts texts(bool pad) {
     return t;
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 void render(State& s) {
     ++s.sheetGen;
 }

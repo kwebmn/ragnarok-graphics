@@ -11,6 +11,7 @@
 
 #include "pad/win/client_mouse.hpp"
 #include "pad/win/game_window.hpp"
+#include "win/code_detour.hpp"
 #include "win/hotbar.hpp"
 #include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
@@ -282,17 +283,7 @@ void __attribute__((thiscall)) hoverName(void* mode, uint32_t actor) {
 }
 
 // A call's 4 bytes after its E8 to `to`
-bool redirect(uint32_t call, const void* to) {
-    auto* rel = reinterpret_cast<uint8_t*>(uintptr_t(call + 1));
-    DWORD old = 0;
-    if (!VirtualProtect(rel, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
-    const int32_t by = int32_t(reinterpret_cast<uintptr_t>(to) - (uintptr_t(call) + 5));
-    std::memcpy(rel, &by, sizeof by);
-    DWORD unused = 0;
-    VirtualProtect(rel, 4, old, &unused);
-    FlushInstructionCache(GetCurrentProcess(), rel, 4);
-    return true;
-}
+using codedetour::redirect;
 
 }  // namespace
 

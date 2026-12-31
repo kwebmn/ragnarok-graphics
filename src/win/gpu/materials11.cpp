@@ -6,17 +6,14 @@
 
 #include "core/d3d7.hpp"
 #include "core/game_camera.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 constexpr int kMaterialSide11 = 256;  // Direct3D 11 is for the weaker cards: a quarter of Direct3D 12's texels
 

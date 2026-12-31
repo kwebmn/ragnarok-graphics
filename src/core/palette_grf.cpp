@@ -4,6 +4,7 @@
 #include <cstring>
 #include <unordered_map>
 
+#include "core/text.hpp"
 #include "miniz.h"
 
 namespace uagfx::palettes {
@@ -13,10 +14,7 @@ const std::string kHair = "\xB8\xD3\xB8\xAE";  // 머리
 const std::string kBody = "\xB8\xF6";          // 몸
 const std::string kPrefix = "data\\palette\\";
 
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
+using text::lower;
 
 bool endsWith(const std::string& s, const std::string& end) {
     return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;

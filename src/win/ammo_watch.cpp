@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdlib>
 
+#include "core/bytes.hpp"
 #include "core/char_block.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
@@ -32,9 +33,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd32;
 
 void forget(State& s) {
     s.ammo = Ammo{};

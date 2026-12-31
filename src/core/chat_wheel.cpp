@@ -4,6 +4,7 @@
 #include <cmath>
 #include <sstream>
 
+#include "core/text.hpp"
 #include "core/ui_style.hpp"
 
 namespace uagfx::chatwheel {
@@ -15,11 +16,7 @@ constexpr float kPi = 3.14159265358979f;
 constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
 constexpr uint32_t kMuted = 0x9AA3B5;
 
-std::string trimmed(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    return s.substr(a, s.find_last_not_of(" \t\r\n") - a + 1);
-}
+using text::trim;
 
 }  // namespace
 
@@ -35,7 +32,7 @@ std::vector<std::string> phraseList(const std::array<std::string, kPhrases>& con
                                     const std::array<std::string, kPhrases>& defaults) {
     std::vector<std::string> out;
     for (int i = 0; i < kPhrases; ++i) {
-        const std::string mine = trimmed(configured[size_t(i)]);
+        const std::string mine = trim(configured[size_t(i)]);
         out.push_back(mine.empty() ? defaults[size_t(i)] : mine);
     }
     return out;

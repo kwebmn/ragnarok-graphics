@@ -99,6 +99,7 @@ struct CallResult {
     std::vector<Content> content;
     bool isError = false;
 };
+CallResult said(const std::string& text, bool error = false);  // an answer of words alone
 // A tool's call, the arguments already checked (win/mcp_server: on the game's thread)
 using CallFn = std::function<CallResult(const std::string& tool, const json::Value& args)>;
 

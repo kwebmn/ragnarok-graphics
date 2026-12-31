@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/text.hpp"
 #include "core/ui_style.hpp"
 
 namespace uagfx::tipcard {
@@ -15,20 +16,15 @@ constexpr int kLeastRows = 3, kMostRows = 12;
 constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kText = 0xEEF2F8, kMuted = 0x9AA3B5;
 constexpr uint32_t kBlack = 0x000000;
 
-std::string trimmed(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    const size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
+using text::trim;
 
 }  // namespace
 
 std::vector<std::string> paragraphs(const std::vector<std::string>& lines) {
     std::vector<std::string> out;
     for (const std::string& line : lines) {
-        std::string t = trimmed(line);
-        if (out.empty() && !t.empty() && t[0] == '*') t = trimmed(t.substr(1));
+        std::string t = trim(line);
+        if (out.empty() && !t.empty() && t[0] == '*') t = trim(t.substr(1));
         if (!t.empty()) out.push_back(t);
     }
     return out;

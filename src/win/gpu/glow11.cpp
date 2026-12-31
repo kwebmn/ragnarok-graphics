@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/d3d7.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
@@ -13,11 +14,7 @@ constexpr DXGI_FORMAT kGlowFormat11 = DXGI_FORMAT_R11G11B10_FLOAT;  // light pas
 constexpr uint8_t kAll = D3D11_COLOR_WRITE_ENABLE_ALL;
 constexpr uint8_t kRgb = D3D11_COLOR_WRITE_ENABLE_RED | D3D11_COLOR_WRITE_ENABLE_GREEN | D3D11_COLOR_WRITE_ENABLE_BLUE;
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 

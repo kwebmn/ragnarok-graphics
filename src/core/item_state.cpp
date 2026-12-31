@@ -2,15 +2,16 @@
 
 #include <algorithm>
 
+#include "core/bytes.hpp"
+
 namespace uagfx::itemstate {
 namespace {
 
-uint16_t r16(const uint8_t* p, size_t at) { return uint16_t(p[at] | (p[at + 1] << 8)); }
-uint32_t r32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd16;
+using bytes::rd32;
+
 void cardsAt(const uint8_t* p, size_t at, Item& it) {
-    for (int i = 0; i < 4; ++i) it.cards[i] = r16(p, at + size_t(2 * i));
+    for (int i = 0; i < 4; ++i) it.cards[i] = rd16(p, at + size_t(2 * i));
 }
 void put(std::vector<Item>& list, const Item& it) {
     const auto at = std::find_if(list.begin(), list.end(), [&](const Item& x) { return x.index == it.index; });
@@ -42,9 +43,9 @@ std::optional<Change> State::moved(uint16_t kind, Where w, const uint8_t* p, siz
     if (kind == 0x00f4) {
         if (n < 21) return std::nullopt;
         Item it;
-        it.index = r16(p, 2);
-        const uint32_t amount = r32(p, 4);
-        it.id = r16(p, 8);
+        it.index = rd16(p, 2);
+        const uint32_t amount = rd32(p, 4);
+        it.id = rd16(p, 8);
         it.identified = p[10] != 0;
         it.attribute = p[11];
         it.refine = p[12];
@@ -55,8 +56,8 @@ std::optional<Change> State::moved(uint16_t kind, Where w, const uint8_t* p, siz
         return Change{w, it.index, int64_t(amount)};
     }
     if (n < 8) return std::nullopt;
-    const uint16_t index = r16(p, 2);
-    const uint32_t amount = r32(p, 4);
+    const uint16_t index = rd16(p, 2);
+    const uint32_t amount = rd32(p, 4);
     const auto at = std::find_if(l.begin(), l.end(), [index](const Item& x) { return x.index == index; });
     if (at != l.end()) {
         at->amount = at->amount > amount ? at->amount - amount : 0;
@@ -67,10 +68,10 @@ std::optional<Change> State::moved(uint16_t kind, Where w, const uint8_t* p, siz
 
 std::optional<Change> State::feed(const uint8_t* p, size_t n) {
     if (!p || n < 2) return std::nullopt;
-    const uint16_t id = r16(p, 0);
+    const uint16_t id = rd16(p, 0);
     const auto listOf = [&](Where w, size_t each, bool equip) -> std::optional<Change> {
         if (n < 4) return std::nullopt;
-        const size_t len = r16(p, 2);
+        const size_t len = rd16(p, 2);
         if (len < 4 || len > n || (len - 4) % each != 0) return std::nullopt;
         if (w == Where::Storage && !storageOpen_) {  // the first list after a close: the storage known anew
             storage_.clear();
@@ -78,18 +79,18 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         }
         for (size_t at = 4; at + each <= len; at += each) {
             Item it;
-            it.index = r16(p, at);
-            it.id = r16(p, at + 2);
+            it.index = rd16(p, at);
+            it.id = rd16(p, at + 2);
             it.type = p[at + 4];
             it.identified = p[at + 5] != 0;
             if (equip) {
                 it.amount = 1;
-                it.places = r16(p, at + 6);
+                it.places = rd16(p, at + 6);
                 it.attribute = p[at + 10];
                 it.refine = p[at + 11];
                 cardsAt(p, at + 12, it);
             } else {
-                it.amount = r16(p, at + 6);
+                it.amount = rd16(p, at + 6);
                 cardsAt(p, at + 10, it);
             }
             put(list(w), it);
@@ -105,9 +106,9 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         case 0x0122: return listOf(Where::Cart, 20, true);
         case 0x0121:
             if (n < 14) return std::nullopt;
-            cartMost_ = r16(p, 4);
-            cartWeight_ = int(r32(p, 6));
-            cartMostWeight_ = int(r32(p, 10));
+            cartMost_ = rd16(p, 4);
+            cartWeight_ = int(rd32(p, 6));
+            cartMostWeight_ = int(rd32(p, 10));
             return std::nullopt;
         case 0x00ca:
         case 0x00cb: {  // 3.0.24-beta.9: the NPC deal answered
@@ -132,7 +133,7 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         case 0x00f2:
             if (n < 6) return std::nullopt;
             storageOpen_ = true;
-            storageMost_ = r16(p, 4);
+            storageMost_ = rd16(p, 4);
             return std::nullopt;
         case 0x00f4: {
             if (n < 21) return std::nullopt;
@@ -147,14 +148,14 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         case 0x00a0: {
             if (n < 23 || p[22] != 0) return std::nullopt;  // refused: nothing came
             Item it;
-            it.index = r16(p, 2);
-            const uint16_t amount = r16(p, 4);
-            it.id = r16(p, 6);
+            it.index = rd16(p, 2);
+            const uint16_t amount = rd16(p, 4);
+            it.id = rd16(p, 6);
             it.identified = p[8] != 0;
             it.attribute = p[9];
             it.refine = p[10];
             cardsAt(p, 11, it);
-            it.places = r16(p, 19);
+            it.places = rd16(p, 19);
             const Item* was = find(Where::Bag, it.index);
             it.amount = (was ? was->amount : 0) + amount;
             put(bag_, it);
@@ -162,7 +163,7 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         }
         case 0x00af: {
             if (n < 6) return std::nullopt;
-            const uint16_t index = r16(p, 2), amount = r16(p, 4);
+            const uint16_t index = rd16(p, 2), amount = rd16(p, 4);
             const auto at = std::find_if(bag_.begin(), bag_.end(), [index](const Item& x) { return x.index == index; });
             if (at != bag_.end()) {
                 at->amount = at->amount > amount ? at->amount - amount : 0;
@@ -175,7 +176,7 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
             // 3.0.24-beta.20: sent to everyone around (uAthena clif_useitemack, AREA) - only our own account's
             if ((uint32_t(p[6]) | uint32_t(p[7]) << 8 | uint32_t(p[8]) << 16 | uint32_t(p[9]) << 24) != self_)
                 return std::nullopt;
-            const uint16_t index = r16(p, 2), left = r16(p, 10);
+            const uint16_t index = rd16(p, 2), left = rd16(p, 10);
             const auto at = std::find_if(bag_.begin(), bag_.end(), [index](const Item& x) { return x.index == index; });
             if (at == bag_.end()) return std::nullopt;
             const int64_t delta = int64_t(left) - int64_t(at->amount);
@@ -185,14 +186,14 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
         }
         case 0x00a8: {  // 3.0.24-beta.20: not used (its result 1: refused)
             if (n < 7) return std::nullopt;
-            Change c{Where::Bag, r16(p, 2), 0};
+            Change c{Where::Bag, rd16(p, 2), 0};
             c.result = 1;
             return c;
         }
         case 0x00aa:    // worn
         case 0x00ac: {  // taken off - {index, its place, ok}
             if (n < 7) return std::nullopt;
-            Change c{Where::Bag, r16(p, 2), 0};
+            Change c{Where::Bag, rd16(p, 2), 0};
             c.result = p[6] != 0 ? 0 : 1;
             return c;
         }

@@ -23,6 +23,7 @@
 #include "pad/win/game_window.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/client_tables.hpp"
+#include "win/code_detour.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
@@ -70,19 +71,6 @@ bool g_hooked = false, g_hide = false;
 const char* __attribute__((thiscall)) layoutImage(void* session, uint32_t icon, uint32_t pass) {
     if (g_hide) return nullptr;
     return reinterpret_cast<ImageFn>(uintptr_t(kIconImage))(session, icon, pass);
-}
-
-// A call's 4 bytes after its E8 to `to`
-bool redirect(uint32_t call, const void* to) {
-    auto* rel = reinterpret_cast<uint8_t*>(uintptr_t(call + 1));
-    DWORD old = 0;
-    if (!VirtualProtect(rel, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
-    const int32_t by = int32_t(reinterpret_cast<uintptr_t>(to) - (uintptr_t(call) + 5));
-    std::memcpy(rel, &by, sizeof by);
-    DWORD unused = 0;
-    VirtualProtect(rel, 4, old, &unused);
-    FlushInstructionCache(GetCurrentProcess(), rel, 4);
-    return true;
 }
 
 bool sameBytes(uint32_t at, const uint8_t* bytes, size_t size) {
@@ -573,7 +561,7 @@ bool installBuffIcons() {
                  kLayoutCall);
         return false;
     }
-    if (!redirect(kLayoutCall, reinterpret_cast<const void*>(&layoutImage))) {
+    if (!codedetour::redirect(kLayoutCall, reinterpret_cast<const void*>(&layoutImage))) {
         LOG_INFO("buffs: the game's code cannot be changed (error %lu) - the game's own icons stay", GetLastError());
         return false;
     }

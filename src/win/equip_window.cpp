@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/char_block.hpp"
 #include "core/char_status.hpp"
 #include "core/equip_window.hpp"
@@ -24,6 +25,7 @@
 #include "core/window_drag.hpp"
 #include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/game_mode.hpp"
 #include "win/item_net.hpp"
 #include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
@@ -66,7 +68,6 @@ constexpr uint32_t kWindowMgr = 0x727ED8, kEquipAt = kWindowMgr + 0x94, kEquipCl
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kEquipSendMsg = 0x470F90, kDropSlot = 0x2C;
 constexpr uint32_t kEquipDrop = 0x46F550, kMakeWindow = 0x4D42D0;
 constexpr int kButtonMsg = 6, kCloseButton = 0x87, kItemCard = 0xC, kShowItem = 0x18;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kWearMsg = 0x14, kAmmoMsg = 100, kTakeOffMsg = 0x15, kDragWornMsg = 0x16;
 // 3.0.11-beta.110: a drag let go - the game mode's 0x12 (the cursor's x, y), as its frame sends it when the button
 // comes up (as «Речі»'s and «Навички»'s)
@@ -86,7 +87,6 @@ constexpr int kWornPlaces = 10;
 constexpr uint32_t kJob = 0x771F8C, kSex = 0x772DEC, kHead = 0x7718F4, kHairColour = 0x771910;
 constexpr ULONGLONG kReadMs = 200;
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
@@ -174,9 +174,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    return uint32_t(p[at]) | uint32_t(p[at + 1]) << 8 | uint32_t(p[at + 2]) << 16 | uint32_t(p[at + 3]) << 24;
-}
+using bytes::rd32;
 
 uint32_t gameWindow() {
     const uint32_t w = read32(kEquipAt);
@@ -217,22 +215,6 @@ void keepState(const State& s) {
     std::snprintf(text, sizeof text, "at %.4f %.4f\n", s.fx, s.fy);
     const std::string path = layout::join(gameDir(), layout::kEquipState);
     if (!writeFileAtomic(path, std::string(text))) LOG_INFO("equip: %s cannot be written", path.c_str());
-}
-
-std::string nameOf(const State& s, int id, bool identified) {
-    const std::string key = std::to_string(id);
-    std::string words;
-    if (!identified) {
-        const auto& unknown = clienttables::unknownNames();
-        const auto u = unknown.find(key);
-        if (u != unknown.end()) words = u->second;
-    }
-    if (words.empty()) {
-        const auto& names = clienttables::itemNames();
-        const auto w = names.find(key);
-        if (w != names.end()) words = w->second;
-    }
-    return words.empty() ? "#" + key : utf8Of(widened(hotbar::spaced(words), s.codePage));
 }
 
 const panel::Picture* iconOf(const State& s, int id) {
@@ -324,7 +306,7 @@ void readData(State& s) {
             for (int c = 0; c < 4; ++c) w.cards[c] = t.cards[c];
             w.identified = t.identified;
             w.spill = n > 0;
-            w.name = nameOf(s, t.id, t.identified);
+            w.name = clienttables::itemWords(t.id, t.identified, s.codePage);
             if (t.identified) w.name = cardnames::named(w.name, w.cards, clienttables::cardWords());  // .112
             w.element = t.identified ? infocardwin::elementOf(t.id, w.cards) : 0;  // 3.0.18-beta.146
             w.icon = iconOf(s, t.id);
@@ -406,7 +388,7 @@ void readPicks(State& s, int slot) {  // what of the bag fits the slot: identifi
         p.id = t.id;
         p.refine = t.refine;
         p.location = t.location;
-        p.name = nameOf(s, t.id, t.identified);
+        p.name = clienttables::itemWords(t.id, t.identified, s.codePage);
         p.icon = iconOf(s, t.id);
         s.data.picks.push_back(p);
         s.pickBag.push_back(int(i));
@@ -438,10 +420,6 @@ ew::Texts texts() {
     return t;
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 void render(State& s) {
     ++s.sheetGen;
 }
@@ -465,7 +443,6 @@ void hide(State& s) {
     s.show.picking = false;
 }
 
-bool modeMsg(int msg, int a, int b, int c);
 
 // 3.0.11-beta.110: a worn thing dragged and let go - the game's drag of it begun (0x16, as its own window's press) and
 // let go at once where the game's cursor is (0x12): onto «Речі» (taken off), a window of the game's or the ground
@@ -473,8 +450,9 @@ const char* dropAt(State& s, int slot) {
     if (slot < 0 || slot >= ew::kSlots || s.data.slots[slot].index <= 0) return "not dropped (nothing worn there)";
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!modeMsg(kDragWornMsg, int(s.data.slots[slot].location), 0, 0)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy, 0);
+    if (!gamemode::tell(kDragWornMsg, int(s.data.slots[slot].location)))
+        return "not dropped (the game mode not found)";
+    gamemode::tell(kDropMsg, cx, cy, 0);
     return "let go through the game's own drop";
 }
 
@@ -486,13 +464,6 @@ uint32_t dropFits() {
     for (int i = 0; i < ew::kSlots; ++i)
         if (ew::fits(t.location, i)) bits |= 1u << i;
     return bits;
-}
-
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
 }
 
 // 3.0.18-beta.114 (the owner: «нету кнопки для анманта пеко итд»): the game's own window's
@@ -533,7 +504,7 @@ const char* mountOff(State& s) {
         return "the own shop open - the game's «close the shop» line";
     }
     const int msg = m == Mount::Cart ? kCartOffMsg : m == Mount::Falcon ? kFalconOffMsg : kPecoOffMsg;
-    if (!modeMsg(msg, 0, 0, 0)) return "not sent (the game mode not found)";
+    if (!gamemode::tell(msg)) return "not sent (the game mode not found)";
     s.key.clear();
     return m == Mount::Cart     ? "the cart off (0x58)"
            : m == Mount::Falcon ? "the falcon let go (0x91)"
@@ -610,7 +581,7 @@ void setNote(State& s, std::string words) {  // under the row a while, then the 
 }
 
 std::string thingWords(const State& s, const equipsets::Thing& t) {
-    const std::string name = nameOf(s, t.id, true);
+    const std::string name = clienttables::itemWords(t.id, true, s.codePage);
     return t.refine > 0 ? "+" + std::to_string(t.refine) + " " + name : name;
 }
 
@@ -781,7 +752,7 @@ void setSteps(State& s) {  // one thing a step, as the game's own window wears t
     const equipsets::Step st = s.setQueue.front();
     s.setQueue.erase(s.setQueue.begin());
     if (st.off) {  // 3.0.18-beta.220 (the owner: «снимать»): what the set has not taken off, as the game's take-off
-        modeMsg(kTakeOffMsg, ew::bitIndex(st.at), 0, 0);
+        gamemode::tell(kTakeOffMsg, ew::bitIndex(st.at), 0, 0);
         s.setStepAt = GetTickCount64() + 150;
         s.readAt = 0;
         return;
@@ -789,7 +760,7 @@ void setSteps(State& s) {  // one thing a step, as the game's own window wears t
     bool ammo = false;
     for (const Thing& t : s.bag)
         if (t.index == st.index) ammo = isAmmo(t.type);
-    modeMsg(ammo ? kAmmoMsg : kWearMsg, st.index, int(st.at), 0);
+    gamemode::tell(ammo ? kAmmoMsg : kWearMsg, st.index, int(st.at), 0);
     s.setStepAt = GetTickCount64() + 150;
     s.readAt = 0;
 }
@@ -798,7 +769,7 @@ void wear(State& s, int pick, const char* by) {
     if (pick < 0 || pick >= int(s.pickBag.size())) return;
     const Thing& t = s.bag[size_t(s.pickBag[size_t(pick)])];
     const bool ammo = isAmmo(t.type);
-    const bool sent = modeMsg(ammo ? kAmmoMsg : kWearMsg, t.index, int(t.location), 0);
+    const bool sent = gamemode::tell(ammo ? kAmmoMsg : kWearMsg, t.index, int(t.location), 0);
     s.readAt = 0;
     s.show.picking = false;
     if (s.told++ < 20)
@@ -1347,7 +1318,7 @@ bool wearThing(int bagIndex, int slot) {  // 3.0.11-beta.121
         if (t.index != bagIndex) continue;
         const bool ammo = isAmmo(t.type);
         const uint32_t at = (t.location & ew::kBits[slot]) ? ew::kBits[slot] : t.location;
-        const bool sent = modeMsg(ammo ? kAmmoMsg : kWearMsg, t.index, int(at), 0);
+        const bool sent = gamemode::tell(ammo ? kAmmoMsg : kWearMsg, t.index, int(at), 0);
         s.readAt = 0;
         if (s.told++ < 20)
             LOG_INFO("equip: the controller's carry puts on #%d (the bag's %d) in the slot %d at 0x%X %s", t.id,

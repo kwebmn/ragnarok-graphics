@@ -3,8 +3,8 @@
 #include <windows.h>
 
 #include <atomic>
-#include <cstring>
 
+#include "core/bytes.hpp"
 #include "core/char_status.hpp"
 #include "core/skill_delay.hpp"
 #include "win/game_camera.hpp"
@@ -25,12 +25,8 @@ State& state() {
     return s;
 }
 
-uint16_t rd16(const uint8_t* p, size_t at) { return uint16_t(p[at] | p[at + 1] << 8); }
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd16;
+using bytes::rd32;
 
 }  // namespace
 

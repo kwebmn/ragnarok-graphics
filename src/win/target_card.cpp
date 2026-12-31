@@ -3,6 +3,7 @@
 #include "win/code_page.hpp"
 #include "win/collection_watch.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/own_windows.hpp"
 
 #include <windowsx.h>
@@ -10,7 +11,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <cstring>
 #include <map>
 #include <string>
 #include <variant>
@@ -181,14 +181,6 @@ tc::Texts texts() {
                      settings::tr(l, settings::Text::TargetTaming),   // 3.0.25-beta.23
                      settings::tr(l, settings::Text::TargetCells),    // 3.0.27-beta.12 (idea 17)
                      settings::tr(l, settings::Text::TargetWhom)};
-}
-
-bool toTarget(const State& s, HWND game, int x, int y, float& tx, float& ty) {
-    RECT client{};
-    if (!GetClientRect(game, &client) || client.right <= 0 || client.bottom <= 0) return false;
-    tx = float(x) * float(s.targetW) / float(client.right);  // Windows' size of the window (uaRO.exe is not DPI-aware)
-    ty = float(y) * float(s.targetH) / float(client.bottom);
-    return true;
 }
 
 void uiRect(float& x, float& y, float& w, float& h);
@@ -502,12 +494,8 @@ void packet(const packets::Event& e) {
 void prefer(uint32_t id) { state().preferred = id; }
 
 // 3.0.27-beta.12 (RO Classic+ idea 17): the name of the one the card's monster hits, not heard yet - asked of the
-// server by the game's own request (FUN_00560650: thiscall, the game mode, the actor's id), as the HP bars and the
+// server by the game's own request (win/game_mode), as the HP bars and the
 // names on the screen ask; the same one again after 5 s
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kAskName = 0x560650;
-const uint8_t kAskNameCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x24, 0x8B, 0x45,
-                                0x08, 0x53, 0x56, 0x57, 0x85, 0xC0, 0x8B, 0xF9};
-using AskNameFn = void(__attribute__((thiscall)) *)(uint32_t mode, uint32_t id);
 
 void beforeGameDraw() {
     State& s = state();
@@ -516,17 +504,9 @@ void beforeGameDraw() {
     if (!id || s.heardNames.count(id)) return;
     const ULONGLONG now = GetTickCount64();
     if (const auto a = s.askedAt.find(id); a != s.askedAt.end() && now - a->second < 5000) return;
-    static int known = -1;
-    if (known < 0) {
-        uint8_t have[sizeof kAskNameCode] = {};
-        known = readGame(kAskName, have, sizeof have) && std::memcmp(have, kAskNameCode, sizeof have) == 0 ? 1 : 0;
-        if (!known) LOG_INFO("target: the game's name request is not where this build has it - no name asked");
-    }
-    const uint32_t mode = read32(kModeNow);
-    if (!known || !mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return;
+    if (!gamemode::askNames({id})) return;
     if (s.askedAt.size() > 256) s.askedAt.clear();
     s.askedAt[id] = now;
-    reinterpret_cast<AskNameFn>(uintptr_t(kAskName))(mode, id);
     if (s.askTold < 5) {
         ++s.askTold;
         LOG_INFO("target: the name of %u (whom the target hits) asked of the server (the game's own request)", id);
@@ -720,7 +700,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     POINT p{GET_X_LPARAM(lp), GET_Y_LPARAM(lp)};
     if (m == WM_MOUSEWHEEL && !ScreenToClient(game, &p)) return false;  // the wheel's point is the screen's
     float tx = 0, ty = 0;
-    if (!toTarget(s, game, p.x, p.y, tx, ty)) return false;
+    if (!toTarget(game, s.targetW, s.targetH, p.x, p.y, tx, ty)) return false;
     const tc::Part part = tc::hitTest(s.layout, tx - float(s.layout.x), ty - float(s.layout.y));
     if (part == tc::Part::None) return false;
     if (m == WM_LBUTTONDOWN && s.mob > 0) {

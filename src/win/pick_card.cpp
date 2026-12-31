@@ -6,10 +6,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_place.hpp"
 #include "core/window_stack.hpp"
 #include "core/hotbar_panel.hpp"
@@ -26,6 +26,7 @@
 #include "win/chances_watch.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/info_card.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
@@ -101,14 +102,13 @@ constexpr GamePick kPicks[] = {{Kind::Identify, kWindowMgr + 0xAC, 0x699118, 0x4
                                {Kind::Eggs, kWindowMgr + 0x1B8, 0x699D98, 0x4888E0},
                                {Kind::AutoSpell, kWindowMgr + 0x1C8, 0x699FF8, 0x48A7B0},
                                {Kind::Cart, kWindowMgr + 0x1C4, 0x699F60, 0x48A0B0}};
-constexpr uint32_t kBaseLevel = 0x771F94, kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
+constexpr uint32_t kBaseLevel = 0x771F94;
 constexpr int kCartMsg = 0xA7, kCartWindow = 0x5F;
 // 3.0.27-beta.65 (R-39V6J2: the game's crash at its 0x6721DC as the making's list was cancelled): the making's message
 // (packet 0x018E: the thing, 0 - cancelled, and its materials) reads three things; the window's own cancel gives it one
 // on its stack, the next two whatever lies past it
 constexpr int kMakeMsg = 0x8F, kProduceWindow = 0x4F;
 constexpr uint32_t kDeleteWindow = 0x4D1E60;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using DeleteFn = bool(__attribute__((thiscall)) *)(uint32_t manager, int id);
 int g_cartChosen = -1;  // the card's choice in the cart's window (it has none of its own)
 constexpr size_t kMostTyped = 40;  // 3.0.24-beta.24: the search's letters
@@ -185,11 +185,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 // Where the game keeps the chosen row (0: nowhere)
 uint32_t chosenAt(uint32_t window, Kind kind) {
@@ -443,11 +439,10 @@ void press(State& s, int id) {
     const uint32_t window = gamePick(kind);
     if (!window) return;
     if (id == pc::kOkButton && chosenOf(window, kind) < 0) return;  // nothing chosen: the game's ignores it
-    const uint32_t mode = read32(kModeNow);
-    const bool modeOk = mode && read32(read32(mode) + kModeMsgSlot) == kModeMsg;
+    const uint32_t mode = gamemode::standing();
     if (kind == Kind::Cart) {  // 3.0.18-beta.1: the chosen cart as its button sends it, then the window closed
-        if (id == pc::kOkButton && modeOk) {
-            reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kCartMsg, g_cartChosen + 1, 0, 0);
+        if (id == pc::kOkButton && mode) {
+            gamemode::send(mode, kCartMsg, g_cartChosen + 1);
             LOG_INFO("picks: cart %d chosen - the game mode's 0x%X", g_cartChosen + 1, unsigned(kCartMsg));
         }
         reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kCartWindow);
@@ -455,10 +450,10 @@ void press(State& s, int id) {
         s.key.clear();
         return;
     }
-    if (kind == Kind::Produce && id != pc::kOkButton && modeOk) {
+    if (kind == Kind::Produce && id != pc::kOkButton && mode) {
         alignas(8) static const uint8_t kNothing[3 * kInfoSize] = {};
         if (s.told++ < 30) LOG_INFO("picks: cancel - the game mode's 0x%X with no thing", unsigned(kMakeMsg));
-        reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kMakeMsg, 0, int(uintptr_t(kNothing)), 0);
+        gamemode::send(mode, kMakeMsg, 0, int(uintptr_t(kNothing)));
         reinterpret_cast<DeleteFn>(uintptr_t(kDeleteWindow))(kWindowMgr, kProduceWindow);
         s.key.clear();
         return;

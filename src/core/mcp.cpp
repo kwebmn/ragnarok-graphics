@@ -7,15 +7,13 @@
 #include <cstdlib>
 #include <utility>
 
+#include "core/text.hpp"
 #include "pad/core/logic/pad.hpp"
 
 namespace uagfx::mcp {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+using text::lower;
 
 std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
@@ -808,6 +806,13 @@ Content Content::textOf(std::string t) {
     c.type = "text";
     c.text = wholeUtf8(t);
     return c;
+}
+
+CallResult said(const std::string& text, bool error) {
+    CallResult r;
+    r.isError = error;
+    r.content.push_back(Content::textOf(text));
+    return r;
 }
 
 Content Content::imageOf(std::string bytes, std::string mime) {

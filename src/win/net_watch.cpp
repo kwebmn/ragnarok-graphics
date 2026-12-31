@@ -10,6 +10,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/bytes.hpp"
 #include "core/fight_trace.hpp"
 #include "core/guild_tabs.hpp"
 #include "core/merc_packet.hpp"
@@ -105,7 +106,7 @@ State& state() {
     return s;
 }
 
-int rd16(const uint8_t* p, size_t at) { return int(uint16_t(p[at] | p[at + 1] << 8)); }
+using bytes::rd16;
 
 // 3.0.11-beta.247: the cell the game shows a unit on (before it takes the packet)
 bool shownCell(uint32_t unit, int& x, int& y) {

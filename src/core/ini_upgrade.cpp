@@ -3,6 +3,8 @@
 #include <cctype>
 #include <vector>
 
+#include "core/text.hpp"
+
 namespace uagfx {
 namespace {
 
@@ -222,10 +224,7 @@ const std::vector<Block> kEffects = {
     }},
 };
 
-std::string lower(std::string s) {
-    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
+using text::lower;
 
 bool has(const std::string& text, const Block& b) {
     return b.anyCase ? lower(text).find(lower(b.marker)) != std::string::npos

@@ -1,3 +1,4 @@
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 
 #include <d3d11.h>
@@ -17,11 +18,7 @@ namespace {
 
 constexpr size_t kMostVariants = 192;  // a game uses some dozens; more is a state that keeps changing
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 

@@ -4,6 +4,9 @@
 #include <cmath>
 #include <limits>
 
+#include "core/ease.hpp"
+#include "core/hash64.hpp"
+
 namespace uagfx::vessels {
 
 // the models as the maps place them (the file's places at no turn; the RSW moorings: alberta's galleon 7 under its
@@ -33,21 +36,11 @@ namespace {
 
 constexpr float kPi = 3.14159265f;
 
-uint64_t mix(uint64_t x) {  // splitmix64's finaliser
-    x += 0x9E3779B97F4A7C15ull;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return x ^ (x >> 31);
-}
-
 float unit(uint64_t h, int k) {  // the k-th of four 16-bit parts of a hash, 0-1
     return float((h >> (16 * k)) & 0xFFFFu) / 65536.0f;
 }
 
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 float wrapAngle(float a) {  // into -pi..pi
     while (a > kPi) a -= 2.0f * kPi;
@@ -290,9 +283,9 @@ bool clear(const Voyage& a, const Voyage& b) {
 bool voyageOf(const SeaGrid& sea, uint32_t seed, int slot, int64_t number, float eyeX, float eyeZ, float reach,
               double begun, const std::vector<Voyage>& others, Voyage& out) {
     if (sea.open.empty() || !(reach > 0.0f)) return false;
-    const uint64_t base = mix(mix(uint64_t(seed) << 32 ^ uint64_t(uint32_t(slot)) * 0x51ED27u) ^ uint64_t(number));
+    const uint64_t base = mix64(mix64(uint64_t(seed) << 32 ^ uint64_t(uint32_t(slot)) * 0x51ED27u) ^ uint64_t(number));
     for (int variant = 0; variant < kVariants; ++variant) {
-        const uint64_t h = mix(base ^ uint64_t(uint32_t(variant + 1)) * 0xD1B54A32D192ED03ull);
+        const uint64_t h = mix64(base ^ uint64_t(uint32_t(variant + 1)) * 0xD1B54A32D192ED03ull);
         const float a = unit(h, 0) * 2.0f * kPi;
         const float way[2] = {std::cos(a), std::sin(a)}, left[2] = {-way[1], way[0]};
         const float off = (kNearest + unit(h, 1) * (kFarthest - kNearest)) * (unit(h, 3) < 0.5f ? -1.0f : 1.0f);
@@ -497,7 +490,7 @@ Boat boatOn(const Lake& lake, uint32_t seed) {
     Boat b;
     b.seed = seed;
     if (lake.roomCells.empty() || lake.mapW <= 0) return b;
-    const uint64_t h = mix(uint64_t(seed) * 0x9E3779B1u + 17u);
+    const uint64_t h = mix64(uint64_t(seed) * 0x9E3779B1u + 17u);
     const uint32_t cell = lake.roomCells[size_t(h % lake.roomCells.size())];
     b.at[0] = float(cell % uint32_t(lake.mapW)) + 0.5f, b.at[1] = float(cell / uint32_t(lake.mapW)) + 0.5f;
     b.from[0] = b.target[0] = b.at[0], b.from[1] = b.target[1] = b.at[1];
@@ -516,7 +509,8 @@ void stepBoat(const Lake& lake, float speedCells, float dt, Boat& b) {
         // a new leg: of kTries spots of room by the seed and the leg, the first kLegLeast-kLegMost off seen straight
         constexpr int kTries = 16;
         for (int k = 0; k < kTries && !b.going; ++k) {
-            const uint64_t h = mix(mix(uint64_t(b.seed) << 32 ^ uint64_t(b.leg)) ^ uint64_t(uint32_t(k)) * 0x51ED27u);
+            const uint64_t h =
+                mix64(mix64(uint64_t(b.seed) << 32 ^ uint64_t(b.leg)) ^ uint64_t(uint32_t(k)) * 0x51ED27u);
             const uint32_t cell = lake.roomCells[size_t(h % lake.roomCells.size())];
             const float t[2] = {float(cell % uint32_t(lake.mapW)) + 0.2f + 0.6f * unit(h, 2),
                                 float(cell / uint32_t(lake.mapW)) + 0.2f + 0.6f * unit(h, 3)};
@@ -551,13 +545,13 @@ void stepBoat(const Lake& lake, float speedCells, float dt, Boat& b) {
     if (left - step <= 1e-3f) {  // there: at rest a while (now and then a long one - fishing)
         b.at[0] = b.target[0], b.at[1] = b.target[1];
         b.going = false;
-        const uint64_t h = mix(uint64_t(b.seed) * 0x2545F491u ^ uint64_t(b.leg) * 0x9E3779B97F4A7C15ull);
+        const uint64_t h = mix64(uint64_t(b.seed) * 0x2545F491u ^ uint64_t(b.leg) * 0x9E3779B97F4A7C15ull);
         b.rest = unit(h, 1) < 0.15f ? kLongRest : kRestLeast + unit(h, 0) * (kRestMost - kRestLeast);
     }
 }
 
 Sway swayOf(bool ship, double seconds, uint32_t seed) {
-    const uint64_t h = mix(uint64_t(seed) + 0x5EA5u);
+    const uint64_t h = mix64(uint64_t(seed) + 0x5EA5u);
     const double p[3] = {double(unit(h, 0)) * 6.283185307, double(unit(h, 1)) * 6.283185307,
                          double(unit(h, 2)) * 6.283185307};
     const auto wave = [seconds](double period, double phase) {

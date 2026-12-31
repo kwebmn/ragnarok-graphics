@@ -1,3 +1,4 @@
+#include "win/game_mode.hpp"
 #include "win/key_walk.hpp"
 #include "win/ground_marks.hpp"
 
@@ -337,13 +338,11 @@ void wallCell(bool on) {
 }
 
 bool cancelGameAim(const char* why) {
-    constexpr uint32_t kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kEndWait = 0x4E;
-    using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
-    uint32_t skill = 0, vtable = 0, fn = 0;
+    constexpr int kEndWait = 0x4E;
+    uint32_t skill = 0;
     const uint32_t mode = gameWaiting(skill);
-    if (!mode || !readGame(mode, &vtable, 4) || !readGame(vtable + kModeMsgSlot, &fn, 4) || fn != kModeMsg)
-        return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(fn))(mode, kEndWait, 0, 0, 0);
+    if (!mode || mode != gamemode::standing()) return false;
+    gamemode::send(mode, kEndWait);
     State& s = state();
     if (s.cancelsTold++ < 20)
         LOG_INFO("skill cells: the game's own wait for skill %u's target ended (its message 0x4e) - %s", skill, why);

@@ -28,6 +28,7 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_mode.hpp"
 #include "win/info_card.hpp"
 #include "win/log.hpp"
 #include "win/pad_carry.hpp"
@@ -60,7 +61,6 @@ constexpr int kButtonMsg = 6, kCloseButton = 0x87;
 constexpr uint32_t kSession = 0x771148, kSkillList = kSession + 0x2D8, kUseLevels = kSession + 0x534;
 constexpr uint32_t kJob = kSession + 0xE44, kSkillPoints = 0x771FA4, kSkillNames = 0x74B9AC;
 constexpr int kMostSkill = 0x3FD;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kRaiseMsg = 0x4A, kUseMsg = 0x7E, kDragMsg = 0x51;
 // 3.0.11-beta.106: a drag let go - the game mode's 0x12 (the cursor's x, y), as its frame sends it when the button
 // comes up (as «Речі»'s, item_window)
@@ -72,7 +72,6 @@ constexpr ULONGLONG kReadMs = 200;
 constexpr uint32_t kMakeWindow = 0x4D42D0, kDeleteWindow = 0x4D1E60, kCardAt = kWindowMgr + 0xD4;
 constexpr int kSkillCard = 0x2E, kShowSkill = 0x3D;
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DeleteFn = void(__attribute__((thiscall)) *)(uint32_t manager, int id);
 
@@ -529,10 +528,6 @@ kw::Texts texts() {
     return t;
 }
 
-float measure(const std::string& utf8Text, float px, bool bold) {
-    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
-}
-
 void render(State& s) {
     ++s.sheetGen;
 }
@@ -552,13 +547,6 @@ void hide(State& s) {
     s.moving = false;
     if (s.press.dragging) windrag::clear();  // 3.0.11-beta.110
     s.press = kw::Press{};
-}
-
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
 }
 
 void closeGameWindow() {
@@ -611,7 +599,7 @@ void raise(State& s, int index, const char* by) {
     }
     const kw::Skill* k = skillAt(s, index);
     if (!k || !kw::canRaise(*k, s.data.points)) return;
-    const bool sent = modeMsg(kRaiseMsg, k->id, 0, 0);
+    const bool sent = gamemode::tell(kRaiseMsg, k->id, 0, 0);
     s.readAt = 0;
     if (s.told++ < 20)
         LOG_INFO("skills: %s %s +1 (%d -> %d) %s", by, k->aegis.c_str(), k->level, k->level + 1,
@@ -622,7 +610,7 @@ void use(State& s, int index, const char* by) {
     const Raw* r = rawAt(s, index);
     const kw::Skill* k = skillAt(s, index);
     if (!r || !k || !kw::usable(*k)) return;
-    const bool sent = modeMsg(kUseMsg, int(r->record), k->use, 0);
+    const bool sent = gamemode::tell(kUseMsg, int(r->record), k->use, 0);
     if (s.told++ < 20)
         LOG_INFO("skills: %s uses %s at level %d %s", by, k->aegis.c_str(), k->use,
                  sent ? "as the game's own window (0x7E)" : "not sent");
@@ -645,8 +633,8 @@ const char* dropAt(State& s, int index) {
     if (!r || !k || !kw::usable(*k) || !r->name) return "not dropped (not a skill to use)";
     int cx = 0, cy = 0;
     if (!readGameCursor(cx, cy)) return "not dropped (no cursor)";
-    if (!modeMsg(kDragMsg, k->id, int(r->name), k->use)) return "not dropped (the game mode not found)";
-    modeMsg(kDropMsg, cx, cy, 0);
+    if (!gamemode::tell(kDragMsg, k->id, int(r->name), k->use)) return "not dropped (the game mode not found)";
+    gamemode::tell(kDropMsg, cx, cy, 0);
     return "let go through the game's own drop";
 }
 
@@ -708,7 +696,7 @@ void applyStep(State& s, ULONGLONG now) {
     s.applyLevel = levelOf(id);
     s.applyId = id;
     s.applySent = now;
-    const bool sent = modeMsg(kRaiseMsg, id, 0, 0);
+    const bool sent = gamemode::tell(kRaiseMsg, id, 0, 0);
     if (s.told++ < 40)
         LOG_INFO("skills: the plan raises skill %d (level %d)%s", id, s.applyLevel, sent ? "" : " - not sent");
     s.key.clear();

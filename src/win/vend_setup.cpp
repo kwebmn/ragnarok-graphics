@@ -7,10 +7,10 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/card_place.hpp"
 #include "core/window_stack.hpp"
@@ -27,6 +27,7 @@
 #include "win/client_tables.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/info_card.hpp"
 #include "win/item_net.hpp"
 #include "win/code_page.hpp"
@@ -57,12 +58,11 @@ constexpr uint32_t kCartAt = kWindowMgr + 0x144, kCartClass = 0x69B808, kCartSen
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
 constexpr uint32_t kSignEdit = 0x70, kPriceEdits = 0x7C, kPlaces = 0xB0;
 constexpr uint32_t kSession = 0x771148, kCartList = kSession + 0xF70, kSaleList = kSession + 0xF94, kInfo = 8;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kDragInfo = 0x32C;
+constexpr uint32_t kDragInfo = 0x32C;
 constexpr int kButtonMsg = 6, kOk = 0x76, kCancel = 0x77, kDropMsg = 0x26;
 constexpr int kCartDrag = 0x5D, kSaleDrag = 0x5E, kEndDrag = 0x13, kCartKind = 0xB, kSaleKind = 10;
 constexpr int kMostPlaces = 13;  // the price edits the window has (FUN_004bfe40's drop: 0 .. 0xC)
 constexpr size_t kInfoSize = 0x48, kMostNodes = 100;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
 constexpr uint32_t kSetTextSlot = 0x98;  // an edit's SetText (win/ask_card)
@@ -151,11 +151,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t windowAt(uint32_t at, uint32_t cls, uint32_t send) {
     const uint32_t w = read32(at);
@@ -181,13 +177,6 @@ void holdOne(uint32_t& hidden, uint32_t window, bool on, const char* what) {
 void hold(State& s, bool on) {
     holdOne(s.hiddenSale, gameSale(), on, "shop's");
     holdOne(s.hiddenCart, gameCart(), on, "cart's things");
-}
-
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
 }
 
 // 3.0.24-beta.23 (the spec's «Відкрити лавку»: «цены запоминаются»): the prices put on things, by the thing's number,
@@ -386,12 +375,12 @@ void button(State& s, int which) {
 // (its 0x26: it ends the drag)
 void move(State& s, bool toSale, int place) {
     const uint32_t target = toSale ? gameSale() : gameCart();
-    const uint32_t mode = read32(kModeNow);
+    const uint32_t mode = gamemode::now();
     if (!target || !mode) return;
-    if (!modeMsg(toSale ? kCartDrag : kSaleDrag, place, 0, 0)) return;
+    gamemode::send(mode, toSale ? kCartDrag : kSaleDrag, place);
     const int kind = int32_t(read32(mode + kDragInfo));
     if (kind != (toSale ? kCartKind : kSaleKind)) {
-        modeMsg(kEndDrag, 0, 0, 0);
+        gamemode::tell(kEndDrag);
         if (s.told++ < 30) LOG_INFO("vend setup: the thing %d not moved - the game's drag kind %d", place, kind);
         return;
     }

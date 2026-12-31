@@ -12,6 +12,8 @@
 #include <unordered_map>
 #include <utility>
 
+#include "core/ease.hpp"
+
 namespace uagfx::ringlight {
 namespace {
 
@@ -37,10 +39,7 @@ int texelOf(int side, int row, int in) {
 
 float placeOf(int texel) { return (float(texel) - 0.5f) / 6.0f; }  // along the cell, 0-1 (terrain::lightmapUv)
 
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 uint8_t level(float v) { return uint8_t(std::clamp(v + 0.5f, 0.0f, 255.0f)); }
 

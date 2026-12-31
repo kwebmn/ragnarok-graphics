@@ -8,16 +8,13 @@
 #include <cstring>
 
 #include "core/d3d7.hpp"
+#include "win/com_drop.hpp"
 #include "win/log.hpp"
 
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 using CreateFn = IDirect3D9*(WINAPI*)(UINT);
 

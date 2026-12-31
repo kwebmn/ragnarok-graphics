@@ -34,4 +34,16 @@ uintptr_t detour(uint32_t at, const uint8_t* code, size_t size, const void* ours
     return reinterpret_cast<uintptr_t>(t);
 }
 
+bool redirect(uint32_t call, const void* to) {
+    auto* rel = reinterpret_cast<uint8_t*>(uintptr_t(call + 1));
+    DWORD old = 0;
+    if (!VirtualProtect(rel, 4, PAGE_EXECUTE_READWRITE, &old)) return false;
+    const int32_t by = int32_t(reinterpret_cast<uintptr_t>(to) - (uintptr_t(call) + 5));
+    std::memcpy(rel, &by, sizeof by);
+    DWORD unused = 0;
+    VirtualProtect(rel, 4, old, &unused);
+    FlushInstructionCache(GetCurrentProcess(), rel, 4);
+    return true;
+}
+
 }  // namespace uagfx::win::codedetour

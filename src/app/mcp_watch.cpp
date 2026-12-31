@@ -96,12 +96,7 @@ struct Job {
     std::atomic<int> state{0};
 };
 
-mcp::CallResult said(const std::string& text, bool error = false) {
-    mcp::CallResult r;
-    r.isError = error;
-    r.content.push_back(mcp::Content::textOf(text));
-    return r;
-}
+using mcp::said;
 
 std::string lowered(std::wstring w) {
     std::transform(w.begin(), w.end(), w.begin(), [](wchar_t c) { return wchar_t(towlower(c)); });

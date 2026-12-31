@@ -15,6 +15,7 @@
 #include "core/bc_encode.hpp"
 #include "core/sprite_exe.hpp"
 #include "core/webp_image.hpp"
+#include "win/com_drop.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/threads.hpp"
@@ -31,11 +32,7 @@ constexpr int kUiPictureMax = 1024;
 constexpr int kLargestSide = 2048;
 constexpr double kCellTexels = 4.0 * 1024 * 1024;  // the sprite frames' pictures put in a frame, at most
 
-template <typename T>
-void release(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 
@@ -57,19 +54,19 @@ Ai11::~Ai11() {
     }
     if (wake_) CloseHandle(wake_);
     for (Result& r : out_) {
-        release(r.srv);
-        release(r.texture);
+        drop(r.srv);
+        drop(r.texture);
     }
     for (Result& r : cellsWaiting_) {
-        release(r.srv);
-        release(r.texture);
+        drop(r.srv);
+        drop(r.texture);
     }
     for (auto& c : copies_) {
-        release(c.second.srv);
-        release(c.second.texture);
+        drop(c.second.srv);
+        drop(c.second.texture);
     }
     if (lockMade_) DeleteCriticalSection(&lock_);
-    release(adapter_);
+    drop(adapter_);
 }
 
 bool Ai11::start(const std::string& gameDir, const AiSettings& s, std::string& error) {
@@ -294,8 +291,8 @@ void Ai11::dropCopy(uint32_t id) {
     const auto c = copies_.find(id);
     if (c == copies_.end()) return;
     aiBytes_ -= std::min(aiBytes_, c->second.bytes);
-    release(c->second.srv);  // Direct3D 11 keeps it while queued draws still read it
-    release(c->second.texture);
+    drop(c->second.srv);  // Direct3D 11 keeps it while queued draws still read it
+    drop(c->second.texture);
     copies_.erase(c);
 }
 
@@ -468,8 +465,8 @@ bool Ai11::makeAtlas(uint32_t id, int width, int height) {
     Copy c;
     if (FAILED(device_->CreateTexture2D(&d, init.data(), &c.texture)) ||
         FAILED(device_->CreateShaderResourceView(c.texture, nullptr, &c.srv))) {
-        release(c.srv);
-        release(c.texture);
+        drop(c.srv);
+        drop(c.texture);
         return false;
     }
     dropCopy(id);  // a picture of it as a whole, made before it was seen to be a sprite cache
@@ -603,8 +600,8 @@ void Ai11::take(Result& r) {
     const auto it = items_.find(q.id);
     const bool current = it != items_.end() && it->second.state == Item::Waiting && it->second.serial == q.serial;
     if (!current || !r.ok) {
-        release(r.srv);
-        release(r.texture);
+        drop(r.srv);
+        drop(r.texture);
         if (current) {  // not usable: the game's
             it->second.state = Item::Skipped;
             ++failed_;
@@ -683,8 +680,8 @@ void Ai11::ioLoop() {
             try {
                 serve(r, res);
             } catch (...) {  // no memory for it (the game's address space): the game's own texture
-                release(res.srv);
-                release(res.texture);
+                drop(res.srv);
+                drop(res.texture);
                 res.levels.clear();
                 res.ok = false;
             }
@@ -796,8 +793,8 @@ void Ai11::serve(const Request& r, Result& out) {
     d.BindFlags = D3D11_BIND_SHADER_RESOURCE;
     if (FAILED(device_->CreateTexture2D(&d, init.data(), &out.texture)) ||
         FAILED(device_->CreateShaderResourceView(out.texture, nullptr, &out.srv))) {
-        release(out.srv);
-        release(out.texture);
+        drop(out.srv);
+        drop(out.texture);
         return;
     }
     out.bytes = bytes;

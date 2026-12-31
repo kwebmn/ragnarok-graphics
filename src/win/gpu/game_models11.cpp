@@ -13,6 +13,7 @@
 #include "core/daylight.hpp"
 #include "core/foliage.hpp"
 #include "core/frame.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/threads.hpp"
@@ -24,11 +25,7 @@ namespace {
 
 constexpr uint32_t kFaceWords = gamemodels::kCardFaceWords;  // five uint4 a face (model_vs)
 
-template <typename T>
-void release(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 }  // namespace
 
@@ -59,8 +56,8 @@ bool Renderer11::ensureModelFaces(uint32_t faces) {
     if (modelFaces_ && modelFacesRoom_ >= faces) return true;
     uint32_t room = std::max<uint32_t>(modelFacesRoom_, 4096);
     while (room < faces) room *= 2;
-    release(modelFacesSrv_);
-    release(modelFaces_);
+    drop(modelFacesSrv_);
+    drop(modelFaces_);
     modelFacesRoom_ = 0;
     D3D11_BUFFER_DESC d{};
     // 3.0.20-beta.14 (stage 4): after the faces, the frame's moving nodes' matrices - three uint4 each; 3.0.20-beta.34
@@ -77,8 +74,8 @@ bool Renderer11::ensureModelFaces(uint32_t faces) {
     if (FAILED(hr)) {
         LOG_ERROR("game models: no room on the card for %u faces (0x%08lX) - left to the game", room,
                   static_cast<unsigned long>(hr));
-        release(modelFacesSrv_);
-        release(modelFaces_);
+        drop(modelFacesSrv_);
+        drop(modelFaces_);
         return false;
     }
     modelFacesRoom_ = room;

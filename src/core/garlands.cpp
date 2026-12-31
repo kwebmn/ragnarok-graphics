@@ -5,25 +5,20 @@
 #include <cstring>
 #include <unordered_map>
 
+#include "core/hash64.hpp"
+
 namespace uagfx::garlands {
 namespace {
 
-uint64_t mix(uint64_t x) {  // splitmix64's finish
-    x += 0x9E3779B97F4A7C15ull;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return x ^ (x >> 31);
-}
-
 uint64_t pointKey(const float* p) {  // a corner to 0.05 units
     uint64_t h = 0;
-    for (int k = 0; k < 3; ++k) h = mix(h ^ uint64_t(int64_t(std::lround(p[k] * 20.0f))));
+    for (int k = 0; k < 3; ++k) h = mix64(h ^ uint64_t(int64_t(std::lround(p[k] * 20.0f))));
     return h;
 }
 
 uint64_t edgeKey(const float* a, const float* b) {  // the same whichever way round
     const uint64_t ka = pointKey(a), kb = pointKey(b);
-    return mix(std::min(ka, kb) * 31u + std::max(ka, kb));
+    return mix64(std::min(ka, kb) * 31u + std::max(ka, kb));
 }
 
 // the hull round points seen from above (x, z), counter-clockwise (Andrew's): none of fewer than one
@@ -144,7 +139,7 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
         if (!sloped(t, n)) continue;
         uint64_t k[3] = {pointKey(t), pointKey(t + 3), pointKey(t + 6)};
         std::sort(k, k + 3);
-        if (!faces.insert(mix(mix(k[0] * 31u + k[1]) * 31u + k[2])).second) continue;
+        if (!faces.insert(mix64(mix64(k[0] * 31u + k[1]) * 31u + k[2])).second) continue;
         const float cx = (t[0] + t[3] + t[6]) / 3.0f, cz = (t[2] + t[5] + t[8]) / 3.0f;
         float floor = 0.0f;
         if (ground(cx, cz, floor) && floor - std::max(t[1], std::max(t[4], t[7])) >= kOverGround)
@@ -185,17 +180,17 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
              bulbs_.size() < most_ && k <= int64_t(std::floor(tb / kSpacing + 1e-3f)); ++k) {
             const float f = std::clamp((float(k) * kSpacing - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);
             const float y = a[1] + (b[1] - a[1]) * f;
-            uint64_t key = mix(uint64_t(k));
-            key = mix(key ^ uint64_t(std::lround(perp / 2.0f)));
-            key = mix(key ^ uint64_t(std::lround(y / 2.0f)));
-            key = mix(key ^ uint64_t(way));
+            uint64_t key = mix64(uint64_t(k));
+            key = mix64(key ^ uint64_t(std::lround(perp / 2.0f)));
+            key = mix64(key ^ uint64_t(std::lround(y / 2.0f)));
+            key = mix64(key ^ uint64_t(way));
             if (!seen_.insert(key).second) continue;
             Bulb bulb;
             bulb.x = a[0] + (b[0] - a[0]) * f;
             bulb.y = y + kHang;
             bulb.z = a[2] + (b[2] - a[2]) * f;
-            bulb.colour = int(mix(key) % uint64_t(kColours));
-            bulb.phase = float(mix(key ^ 0x5bd1e995u) >> 40) / float(1 << 24);
+            bulb.colour = int(mix64(key) % uint64_t(kColours));
+            bulb.phase = float(mix64(key ^ 0x5bd1e995u) >> 40) / float(1 << 24);
             bulbs_.push_back(bulb);
         }
         // 3.0.25-beta.13: the icicles along it - keyed as the bulbs (their own steps), each kept, moved and sized by
@@ -203,12 +198,12 @@ void Finder::noteDraw(const std::vector<float>& corners, const Ground& ground) {
         for (int64_t k = int64_t(std::ceil(ta / kIcicleStep - 1e-3f));
              icicles_.size() < mostIcicles_ && k <= int64_t(std::floor(tb / kIcicleStep + 1e-3f)); ++k) {
             const float f0 = std::clamp((float(k) * kIcicleStep - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);
-            uint64_t key = mix(uint64_t(k) ^ 0x1C1C1E5ull);
-            key = mix(key ^ uint64_t(std::lround(perp / 2.0f)));
-            key = mix(key ^ uint64_t(std::lround((a[1] + (b[1] - a[1]) * f0) / 2.0f)));
-            key = mix(key ^ uint64_t(way));
+            uint64_t key = mix64(uint64_t(k) ^ 0x1C1C1E5ull);
+            key = mix64(key ^ uint64_t(std::lround(perp / 2.0f)));
+            key = mix64(key ^ uint64_t(std::lround((a[1] + (b[1] - a[1]) * f0) / 2.0f)));
+            key = mix64(key ^ uint64_t(way));
             if (!seenIcicles_.insert(key).second) continue;
-            const auto share = [&](uint64_t salt) { return float(mix(key ^ salt) >> 40) / float(1 << 24); };
+            const auto share = [&](uint64_t salt) { return float(mix64(key ^ salt) >> 40) / float(1 << 24); };
             if (share(0xA5A5A5A5u) >= kIcicleShare) continue;
             const float off = (share(0x3C3C3C3Cu) - 0.5f) * 0.6f * kIcicleStep;
             const float f = std::clamp((float(k) * kIcicleStep + off - ta) / std::max(tb - ta, 1e-4f), 0.0f, 1.0f);

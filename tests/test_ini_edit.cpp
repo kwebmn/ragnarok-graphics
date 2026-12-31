@@ -110,3 +110,16 @@ TEST(ini_edit_takes_a_key_out) {
     CHECK(applyIniEdits(text, {out}) == "[effects]\r\ngrass = 1\r\n[x]\r\ngroup_nature = 5\r\n[effects]\r\n");
     CHECK(applyIniEdits("[effects]\ngrass = 1\n", {out}) == "[effects]\ngrass = 1\n");  // none: nothing added
 }
+
+TEST(ini_values_in_the_file_s_order) {
+    // 3.0.29-beta.50: the driver, the pad and the settings read an ini by this one function
+    std::vector<std::string> seen;
+    eachIniValue("lost = 1\n[Pad]\r\nDeadZone = 0.3 ; a comment\r\n# not a line\n[quality]\nnote=\"a;b\"\n[pad]\n"
+                 "deadzone=0.4\n",
+                 [&](const std::string& key, const std::string& value) { seen.push_back(key + "=" + value); });
+    for (const std::string& one : seen) CHECK(one.find("comment") == std::string::npos);
+    CHECK_EQ(seen.size(), size_t(4));
+    CHECK(seen[1] == "pad.deadzone=0.3");
+    CHECK(seen[3] == "pad.deadzone=0.4");
+    CHECK(readIni("[Pad]\nDeadZone=0.3\n[pad]\ndeadzone=0.4\n").at("pad.deadzone") == "0.4");
+}

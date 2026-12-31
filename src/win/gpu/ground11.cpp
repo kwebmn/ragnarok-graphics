@@ -11,6 +11,7 @@
 #include "core/hills.hpp"
 #include "core/own_ground.hpp"
 #include "core/seams.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
@@ -21,11 +22,7 @@
 namespace uagfx::gpu {
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 // The game's two-texture vertex (FVF_TL2): its screen place, colours and both texture coordinates.
 struct Tl2 {

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/card_place.hpp"
 #include "core/window_stack.hpp"
@@ -151,11 +152,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t gameWindow(uint32_t at, uint32_t cls, uint32_t send) {
     const uint32_t w = read32(at);

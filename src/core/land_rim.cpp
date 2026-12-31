@@ -7,13 +7,12 @@
 #include <map>
 #include <utility>
 
+#include "core/ease.hpp"
+
 namespace uagfx::landrim {
 namespace {
 
-float smooth(float t) {
-    t = std::clamp(t, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
 
 float hash01(int x, int y) {
     uint32_t h = uint32_t(x) * 0x9E3779B1u ^ uint32_t(y) * 0x85EBCA77u;

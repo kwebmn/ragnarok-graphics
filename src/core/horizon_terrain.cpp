@@ -3,14 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/ease.hpp"
+
 namespace uagfx::horizon {
 namespace {
 
 float clamp01(float v) { return std::min(1.0f, std::max(0.0f, v)); }
-float smooth(float a, float b, float x) {
-    const float t = clamp01((x - a) / (b - a));
-    return t * t * (3.0f - 2.0f * t);
-}
+using ease::smooth;
+
 float mixf(float a, float b, float t) { return a + (b - a) * t; }
 Rgb mix(const Rgb& a, const Rgb& b, float t) { return {mixf(a.r, b.r, t), mixf(a.g, b.g, t), mixf(a.b, b.b, t)}; }
 Rgb scaled(const Rgb& a, float s) { return {a.r * s, a.g * s, a.b * s}; }

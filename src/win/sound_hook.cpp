@@ -19,6 +19,7 @@
 #include "win/audio_devices.hpp"
 #include "win/game_camera.hpp"
 #include "win/iat.hpp"
+#include "win/locks.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/sound_engine.hpp"
@@ -113,12 +114,6 @@ CRITICAL_SECTION g_hooks;
 struct HooksInit {
     HooksInit() { InitializeCriticalSection(&g_hooks); }
 } g_hooksInit;
-struct Held {
-    Held() { EnterCriticalSection(&g_hooks); }
-    ~Held() { LeaveCriticalSection(&g_hooks); }
-    Held(const Held&) = delete;
-    Held& operator=(const Held&) = delete;
-};
 
 void readSettings() {
     if (g_read) return;
@@ -190,7 +185,7 @@ void apply(const Tracked* starting) {
 }
 
 void* WINAPI openDriver(unsigned rate, int bits, int channels, unsigned flags) {
-    const Held held;
+    const Locked held(g_hooks);
     readSettings();
     if (g_setOutput) g_setOutput(g_set.output.c_str());  // 3.0.4-beta.1: opened on it
     g_askedRate = rate;
@@ -212,7 +207,7 @@ void* WINAPI openDriver(unsigned rate, int bits, int channels, unsigned flags) {
 }
 
 void WINAPI sampleVolume(void* s, int volume) {
-    const Held held;
+    const Locked held(g_hooks);
     if (Tracked* t = track(s, 0)) {
         t->wanted = volume;
         t->applied = -1;
@@ -222,7 +217,7 @@ void WINAPI sampleVolume(void* s, int volume) {
     }
 }
 void WINAPI volume3D(void* s, int volume) {
-    const Held held;
+    const Locked held(g_hooks);
     if (Tracked* t = track(s, 1)) {
         t->wanted = volume;
         t->applied = -1;
@@ -232,7 +227,7 @@ void WINAPI volume3D(void* s, int volume) {
     }
 }
 void WINAPI streamVolume(void* s, int volume) {
-    const Held held;
+    const Locked held(g_hooks);
     if (Tracked* t = track(s, 2)) {
         t->wanted = volume;
         t->applied = -1;
@@ -242,7 +237,7 @@ void WINAPI streamVolume(void* s, int volume) {
     }
 }
 void WINAPI startSample(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     apply(track(s, 0));
     if (g_pendingPan >= 0 && g_pan) g_pan(s, g_pendingPan);  // 0.92: the sound being played at its place
     g_start(s);
@@ -310,7 +305,7 @@ char __cdecl play3D(void* file, float* x, float* y, float* z, int farthest, int 
 
 // 0.92: a piece of music fades in; closed by the game, it fades out first (the next one fading in meanwhile).
 void WINAPI startStream(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     readSettings();
     if (g_set.crossfade)
         if (Tracked* t = track(s, 2)) {
@@ -344,13 +339,13 @@ bool fading() {
     return false;
 }
 void WINAPI start3D(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     apply(track(s, 1));
     g_start3D(s);
 }
 
 int WINAPI enum3D(void* next, void* provider, char** name) {
-    const Held held;
+    const Locked held(g_hooks);
     const int more = g_enum3D(next, provider, name);
     if (more && name && *name && g_providers.size() < 400)
         g_providers += (g_providers.empty() ? "" : ", ") + std::string(*name);
@@ -391,7 +386,7 @@ void* WINAPI openStream(void* driver, const char* name, int memory) {
 }
 
 void WINAPI closeStream(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     readSettings();
     if (g_set.crossfade)
         for (int i = 0; i < g_count; ++i)
@@ -405,30 +400,30 @@ void WINAPI closeStream(void* s) {
     g_closeStream(s);
 }
 void WINAPI releaseSample(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     forget(s, 0);
     g_release(s);
 }
 void WINAPI release3D(void* s) {
-    const Held held;
+    const Locked held(g_hooks);
     forget(s, 1);
     g_release3D(s);
 }
 // The driver or the 3D provider closed, Miles shut down: every handle of them gone.
 void WINAPI closeDriver(void* d) {
-    const Held held;
+    const Locked held(g_hooks);
     closeFaded(true);
     g_count = 0;
     g_closeDriver(d);
 }
 void WINAPI close3D(void* p) {
-    const Held held;
+    const Locked held(g_hooks);
     closeFaded(true);
     g_count = 0;
     g_close3D(p);
 }
 void WINAPI shutdownMiles() {
-    const Held held;
+    const Locked held(g_hooks);
     closeFaded(true);
     g_count = 0;
     g_shutdown();
@@ -578,7 +573,7 @@ bool playOwn(const void* image) {
 }
 
 void soundOutput(const std::string& id) {
-    const Held held;
+    const Locked held(g_hooks);
     readSettings();
     g_set.output = id;
     audio::setOutput(id);
@@ -586,7 +581,7 @@ void soundOutput(const std::string& id) {
 }
 
 void soundFrame(bool foreground, bool music, bool sounds) {
-    const Held held;
+    const Locked held(g_hooks);
     if (!g_open) return;
     {  // 1.1: the engine's frame - its voices, the background, the place (the map looked at twice a second)
         static std::string map;

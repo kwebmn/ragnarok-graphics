@@ -14,6 +14,7 @@
 #include "win/log.hpp"
 #include "win/login_card.hpp"
 #include "win/paths.hpp"
+#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/text_window.hpp"
 
@@ -173,12 +174,6 @@ void hideNotice() {
     if (g_notice) ShowWindow(g_notice, SW_HIDE);
 }
 
-std::wstring wide(const std::string& s) {
-    std::wstring w(size_t(MultiByteToWideChar(CP_UTF8, 0, s.c_str(), int(s.size()), nullptr, 0)), L'\0');
-    if (!w.empty()) MultiByteToWideChar(CP_UTF8, 0, s.c_str(), int(s.size()), w.data(), int(w.size()));
-    return w;
-}
-
 }  // namespace
 
 void mapEntryAtExit() {
@@ -234,7 +229,7 @@ void mapEntryFrame(const ConnectionSettings& settings, HWND game) {
         hideNotice();
         return;
     }
-    showNotice(game, wide(settings::fmt(settings::tr(g_held.lang, settings::Text::ConnEntryWait),
+    showNotice(game, utf8Wide(settings::fmt(settings::tr(g_held.lang, settings::Text::ConnEntryWait),
                                         {enterveil::clock(left)})));
 }
 

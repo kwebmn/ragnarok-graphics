@@ -17,6 +17,7 @@
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
+#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 
 // 3.0.5-beta.6 (the user: «есть также идея сделать некий режим теста в игре, тоисть я в консоле выбираю пункт
@@ -30,14 +31,6 @@ namespace {
 
 using graphics_test::kSets;
 using settings::Text;
-
-std::wstring wide(const std::string& utf8) {
-    if (utf8.empty()) return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
-    std::wstring w(size_t(std::max(n, 0)), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), w.data(), n);
-    return w;
-}
 
 std::string said(Text t, const std::vector<std::string>& args = {}) {
     return settings::fmt(settings::tr(language(), t), args);
@@ -56,7 +49,7 @@ double Context::testClockS() {
 }
 
 void Context::testNote(const std::string& utf8) {
-    notes_.hold(wide(utf8), enhanced_);  // keep_fps's line ends no other
+    notes_.hold(utf8Wide(utf8), enhanced_);  // keep_fps's line ends no other
     fps_.setNote(notes_.shown());
 }
 
@@ -96,12 +89,12 @@ void Context::testStart() {
     if (map.empty() || !readCameraPose(yaw, distance) ||
         !readCameraLimits(outdoor, ownLimits, limitFrom, limitSpan)) {
         LOG_INFO("test: «Тест графіки» asked with no map shown (or in another build of the exe) - not started");
-        sayOnScreen(wide(said(Text::TestNeedsMap)));
+        sayOnScreen(utf8Wide(said(Text::TestNeedsMap)));
         return;
     }
     if (!enhanced_) {  // Pause: the game's own picture - nothing of the sets would show
         LOG_INFO("test: «Тест графіки» asked while Pause keeps the improvements off - not started");
-        sayOnScreen(wide(said(Text::CompareOffNote)), true);  // 3.0.22-beta.29: the one line said under Pause
+        sayOnScreen(utf8Wide(said(Text::CompareOffNote)), true);  // 3.0.22-beta.29: the one line said under Pause
         return;
     }
     graphics_test::zoomRange(outdoor, ownLimits, limitFrom, limitSpan, testFrom_, testTo_);
@@ -141,7 +134,7 @@ void Context::testCountdown(bool foreground) {
     if (console_.open()) {
         testWaiting_ = false;
         LOG_INFO("test: the countdown cancelled - the console opened");
-        sayOnScreen(wide(said(Text::TestCancelled)));
+        sayOnScreen(utf8Wide(said(Text::TestCancelled)));
         return;
     }
     const std::string map = readGameMap();
@@ -228,7 +221,7 @@ void Context::testStop(const char* why) {
     if (readGameMap() == testMap_) writeCameraPose(testStart_.yaw, testStart_.distance, false);
     renderer->profileCut("", false);
     LOG_INFO("test: stopped - %s; nothing sent", why);
-    sayOnScreen(wide(said(Text::TestStopped)));
+    sayOnScreen(utf8Wide(said(Text::TestStopped)));
 }
 
 void Context::testFinish() {
@@ -275,7 +268,7 @@ void Context::testSend() {
         return;
     }
     if (!startTestReport(file)) {
-        sayOnScreen(wide(said(Text::TestNoApp)));
+        sayOnScreen(utf8Wide(said(Text::TestNoApp)));
         return;
     }
     testSentUntil_ = GetTickCount64() + 90000;
@@ -292,14 +285,14 @@ void Context::testWatchSent() {
         while (!text.empty() && (text.back() == '\n' || text.back() == '\r' || text.back() == ' ')) text.pop_back();
         LOG_INFO("test: the settings app says: %s", text.c_str());
         const bool sent = text.rfind("R-", 0) == 0;
-        sayOnScreen(wide(sent ? said(Text::TestSent, {text})
+        sayOnScreen(utf8Wide(sent ? said(Text::TestSent, {text})
                               : said(Text::TestNotSent, {text.rfind("error: ", 0) == 0 ? text.substr(7) : text})));
         return;
     }
     if (now >= testSentUntil_) {  // the «sending» line not left on the screen
         testSentUntil_ = 0;
         LOG_INFO("test: no word from the settings app in 90 s - the result stays in %s", resultFile().c_str());
-        sayOnScreen(wide(said(Text::TestNoApp)));
+        sayOnScreen(utf8Wide(said(Text::TestNoApp)));
     }
 }
 

@@ -1,32 +1,23 @@
 #include "core/config.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstring>
-#include <sstream>
 
 #include "core/ai/kinds.hpp"
 #include "core/daylight.hpp"
 #include "core/effect_groups.hpp"
 #include "core/seasons.hpp"
+#include "core/settings/ini_edit.hpp"
 #include "core/settings/schema.hpp"
 #include "core/sprite_exe.hpp"
+#include "core/text.hpp"
 #include "core/weather.hpp"
 
 namespace uagfx {
 namespace {
 
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n");
-    if (a == std::string::npos) return "";
-    const size_t b = s.find_last_not_of(" \t\r\n");
-    return s.substr(a, b - a + 1);
-}
-
-std::string lower(std::string s) {
-    for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-    return s;
-}
+using text::lower;
+using text::trim;
 
 // An old file's keys, each read as the one it became, while the file has none of that name: 0.11's AI pictures in
 // [quality], 0.13-0.15's one box of all four kinds of sprites; the game's window's from [roext]
@@ -237,36 +228,18 @@ Config parseConfig(const std::string& text) {
     const std::vector<const settings::IniSetting*>& keys = settings::everyKey();
     std::vector<char> named(keys.size());  // whether the file has a word for it
     Config c;
-    std::istringstream in(text);
-    std::string line;
-    std::string section;
-    bool first = true;
-    while (std::getline(in, line)) {
-        if (first && line.rfind("\xEF\xBB\xBF", 0) == 0) line = line.substr(3);  // saved by Notepad with a BOM
-        first = false;
-        const size_t comment = line.find(';');
-        if (comment != std::string::npos) line = line.substr(0, comment);
-        line = trim(line);
-        if (line.empty()) continue;
-        if (line.front() == '[' && line.back() == ']') {
-            section = lower(trim(line.substr(1, line.size() - 2)));
-            continue;
-        }
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        const std::string key = section + "." + lower(trim(line.substr(0, eq)));
-        const std::string raw = trim(line.substr(eq + 1));  // as written: a graphics card's name (0.50.2)
+    settings::eachIniValue(text, [&](const std::string& key, const std::string& raw) {  // raw: a graphics card's name
         const std::string word = lower(raw);
         // 3.0.29-beta.48: by the settings' table (core/settings/schema) - a key that is not there is left alone
         if (const int at = settings::indexOf(key); at >= 0) {
             if (settings::takeWord(*keys[size_t(at)], word, raw, c)) named[size_t(at)] = 1;
-            continue;
+            return;
         }
         asNow(key, [&](const std::string& now) {
             const int at = settings::indexOf(now);
             if (at >= 0 && !named[size_t(at)]) settings::takeWord(*keys[size_t(at)], word, raw, c);
         });
-    }
+    });
     c.aiNow = c.ai;
     const auto isNamed = [&](const char* key) { return named[size_t(settings::indexOf(key))] != 0; };
     // 3.0.11-beta.37 (R-TWU5W8 «не появились ни касты ни новый блок персонажа»): the new minimap on - the new
@@ -327,7 +300,6 @@ bool aiWaits(const std::string& key, const AiSettings& started, const AiSettings
     };
     return on(now) && !on(started);
 }
-
 
 const char* apiToken(Api v) { return settings::choiceToken("renderer.api", int(v)); }
 const char* displayModeToken(DisplayMode v) { return settings::choiceToken("display.mode", int(v)); }

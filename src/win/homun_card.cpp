@@ -1,3 +1,4 @@
+#include "win/game_mode.hpp"
 #include "win/window_stack.hpp"
 #include "win/card_drag.hpp"
 #include "win/game_memory.hpp"
@@ -53,10 +54,8 @@ constexpr int kButtonMsg = 6;
 // the game mode's SendMsg - 0x4A raises a skill (0x0112), 0x7E uses one (a record, the level: as the game's own skills
 // window does for a homunculus' FUN_004bdd90)
 constexpr uint32_t kSkillPoints = 0x771FAC;  // 3.0.16-beta.31: the list read by win/companion_skills
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0;
 constexpr int kRaiseMsg = 0x4A;
 constexpr size_t kMostSkills = 20;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 struct State {
     CardDrag move;  // 3.0.18-beta.92: moved by its empty part
@@ -152,16 +151,9 @@ void readSkills(State& s) {
     }
 }
 
-bool modeMsg(int msg, int a, int b, int c) {
-    const uint32_t mode = read32(kModeNow);
-    if (!mode || !inGameWorld() || read32(read32(mode) + kModeMsgSlot) != kModeMsg) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, msg, a, b, c);
-    return true;
-}
-
 void raiseSkill(State& s, int row) {
     if (row < 0 || size_t(row) >= s.ids.size() || !s.info.skills[size_t(row)].up || s.info.points <= 0) return;
-    const bool sent = modeMsg(kRaiseMsg, s.ids[size_t(row)], 0, 0);
+    const bool sent = gamemode::tell(kRaiseMsg, s.ids[size_t(row)], 0, 0);
     if (s.told++ < 30) LOG_INFO("homun: its skill %d +1 %s", s.ids[size_t(row)], sent ? "asked (0x4A)" : "not asked");
     s.key.clear();
 }

@@ -1,17 +1,15 @@
 #include "core/settings/input_module.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cstdlib>
 #include <cstring>
+
+#include "core/text.hpp"
 
 namespace uagfx::settings {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& ch : s) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-    return s;
-}
+using text::lower;
 
 bool contains(const std::vector<uint8_t>& data, const char* text) {
     const size_t n = std::strlen(text);

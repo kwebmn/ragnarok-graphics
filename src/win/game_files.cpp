@@ -13,8 +13,10 @@
 #include "core/grf/grf.hpp"
 #include "core/layout.hpp"
 #include "core/res_names.hpp"
+#include "core/text.hpp"
 #include "core/updates.hpp"
 #include "core/zip.hpp"
+#include "win/locks.hpp"
 #include "win/log.hpp"
 #include "win/threads.hpp"
 
@@ -34,15 +36,8 @@ bool readWhole(const std::string& path, std::vector<uint8_t>& out) {
 
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
-    return s;
-}
-
-std::string trim(const std::string& s) {
-    const size_t a = s.find_first_not_of(" \t\r\n"), b = s.find_last_not_of(" \t\r\n");
-    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
-}
+using text::lower;
+using text::trim;
 
 // 3.0.2-beta.5: the administrator's GRFs in updates\ (core/updates.hpp), looked in before DATA.INI's as the game
 // does - none with [client] updates off
@@ -115,14 +110,6 @@ namespace {
 // on the game's thread, and again by each reader: the party's map names, the pick card, the reference): a GRF opened
 // once a process - its table read, its names folded - and shared by every reader (a file handle each: openLike);
 // read ahead on a thread of its own (warmUp)
-// (MinGW here has no std::mutex: Windows' slim locks)
-struct Held {
-    explicit Held(SRWLOCK& l) : lock(l) { AcquireSRWLockExclusive(&lock); }
-    ~Held() { ReleaseSRWLockExclusive(&lock); }
-    Held(const Held&) = delete;
-    Held& operator=(const Held&) = delete;
-    SRWLOCK& lock;
-};
 
 struct Master {
     SRWLOCK lock = SRWLOCK_INIT;

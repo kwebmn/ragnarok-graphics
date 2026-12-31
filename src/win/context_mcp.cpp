@@ -40,12 +40,7 @@
 namespace uagfx::win {
 namespace {
 
-mcp::CallResult said(const std::string& text, bool error = false) {
-    mcp::CallResult r;
-    r.isError = error;
-    r.content.push_back(mcp::Content::textOf(text));
-    return r;
-}
+using mcp::said;
 
 const char* modeWord(view3d::Mode m) {
     return m == view3d::Mode::Behind ? "behind" : m == view3d::Mode::First ? "first" : "off";

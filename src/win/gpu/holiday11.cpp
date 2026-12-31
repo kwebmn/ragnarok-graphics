@@ -11,6 +11,7 @@
 #include "core/holiday_sprites.hpp"
 #include "core/outdoors.hpp"
 #include "core/view3d.hpp"
+#include "win/com_drop.hpp"
 #include "win/gpu/renderer11.hpp"
 #include "win/log.hpp"
 
@@ -22,11 +23,7 @@ namespace uagfx::gpu {
 
 namespace {
 
-template <typename T>
-void drop(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 struct Clock {
     int month = 1, day = 1, hour = 0, minute = 0;

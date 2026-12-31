@@ -7,14 +7,12 @@
 #include <cstdint>
 #include <cstdio>
 
+#include "win/com_drop.hpp"
+
 namespace uagfx::app {
 namespace {
 
-template <typename T>
-void release(T*& p) {
-    if (p) p->Release();
-    p = nullptr;
-}
+using com::drop;
 
 bool picture(const std::wstring& name) {
     std::wstring n = name;
@@ -71,12 +69,12 @@ std::string jpegOfSource(IWICImagingFactory* f, IWICBitmapSource* frame) {
             }
         }
     }
-    release(props);
-    release(target);
-    release(enc);
-    release(stream);
-    release(bgr);
-    release(scaler);
+    drop(props);
+    drop(target);
+    drop(enc);
+    drop(stream);
+    drop(bgr);
+    drop(scaler);
     return out;
 }
 
@@ -110,11 +108,11 @@ std::string pngOfSource(IWICImagingFactory* f, IWICBitmapSource* frame) {
             }
         }
     }
-    release(props);
-    release(target);
-    release(enc);
-    release(stream);
-    release(bgr);
+    drop(props);
+    drop(target);
+    drop(enc);
+    drop(stream);
+    drop(bgr);
     return out;
 }
 
@@ -126,8 +124,8 @@ std::string jpegOf(IWICImagingFactory* f, const std::wstring& path) {
                                                &dec)) &&
         SUCCEEDED(dec->GetFrame(0, &frame)))
         out = jpegOfSource(f, frame);
-    release(frame);
-    release(dec);
+    drop(frame);
+    drop(dec);
     return out;
 }
 
@@ -171,8 +169,8 @@ HBITMAP thumbOf(IWICImagingFactory* f, IWICBitmapSource* frame, int w, int h) {
             for (UINT y = 0; y < th; ++y)
                 std::copy(row.begin() + y * tw, row.begin() + (y + 1) * tw, px + (top + y) * UINT(w) + left);
     }
-    release(bgra);
-    release(scaler);
+    drop(bgra);
+    drop(scaler);
     return bmp;
 }
 
@@ -212,7 +210,7 @@ std::string shotJpeg(const std::wstring& path) {
     IWICImagingFactory* f = factory();
     if (!f) return "";
     std::string jpeg = jpegOf(f, path);
-    release(f);
+    drop(f);
     return jpeg.size() > 600000 ? std::string() : jpeg;  // the site takes a shot of 600 KB at most
 }
 
@@ -237,9 +235,9 @@ std::string shotPng(const std::wstring& path) {
                                                     WICDecodeMetadataCacheOnDemand, &dec)) &&
         SUCCEEDED(dec->GetFrame(0, &frame)))
         png = pngOfSource(f, frame);
-    release(frame);
-    release(dec);
-    release(f);
+    drop(frame);
+    drop(dec);
+    drop(f);
     return png.size() > kMostOriginal ? std::string() : png;
 }
 
@@ -252,8 +250,8 @@ std::string clipboardPng(HWND owner) {
     if (f && hb && SUCCEEDED(f->CreateBitmapFromHBITMAP(hb, nullptr, WICBitmapIgnoreAlpha, &bitmap)))
         png = pngOfSource(f, bitmap);
     CloseClipboard();
-    release(bitmap);
-    release(f);
+    drop(bitmap);
+    drop(f);
     return png.size() > kMostOriginal ? std::string() : png;
 }
 
@@ -266,8 +264,8 @@ std::string clipboardJpeg(HWND owner) {
     if (f && hb && SUCCEEDED(f->CreateBitmapFromHBITMAP(hb, nullptr, WICBitmapIgnoreAlpha, &bitmap)))
         jpeg = jpegOfSource(f, bitmap);
     CloseClipboard();
-    release(bitmap);
-    release(f);
+    drop(bitmap);
+    drop(f);
     return jpeg.size() > 600000 ? std::string() : jpeg;
 }
 
@@ -281,16 +279,16 @@ HBITMAP shotThumb(const std::wstring& path, int w, int h) {
                                                &dec)) &&
         SUCCEEDED(dec->GetFrame(0, &frame)))
         bmp = thumbOf(f, frame, w, h);
-    release(frame);
-    release(dec);
-    release(f);
+    drop(frame);
+    drop(dec);
+    drop(f);
     return bmp;
 }
 
 HBITMAP jpegThumb(const std::string& jpeg, int w, int h) {
     IWICImagingFactory* f = factory();
     if (!f || jpeg.empty()) {
-        release(f);
+        drop(f);
         return nullptr;
     }
     IWICStream* stream = nullptr;
@@ -303,10 +301,10 @@ HBITMAP jpegThumb(const std::string& jpeg, int w, int h) {
         SUCCEEDED(f->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnDemand, &dec)) &&
         SUCCEEDED(dec->GetFrame(0, &frame)))
         bmp = thumbOf(f, frame, w, h);
-    release(frame);
-    release(dec);
-    release(stream);
-    release(f);
+    drop(frame);
+    drop(dec);
+    drop(stream);
+    drop(f);
     return bmp;
 }
 

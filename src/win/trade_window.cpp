@@ -7,10 +7,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/card_names.hpp"
 #include "core/game_edit.hpp"
 #include "core/hotbar_panel.hpp"
@@ -26,6 +26,7 @@
 #include "pad/win/runtime.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/info_card.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
@@ -70,7 +71,7 @@ constexpr int kButtonMsg = 6, kOkButton = 0x76, kTradeButton = 0xA4, kCancelButt
 constexpr int kItemCard = 0xC, kShowItem = 0x18;
 // The game mode (its SendMsg FUN_005707d0 at vtable + 0x14): 0x11 a bag thing's drag begun (as «Речі»'s press), its
 // drag at +0x32C (the kind first)
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kDragInfo = 0x32C;
+constexpr uint32_t kDragInfo = 0x32C;
 constexpr int kBagDragMsg = 0x11;
 // The session's trade: your ten ITEM_INFOs (72 bytes each, a slot empty with its count 0) and the partner's, the zeny
 // offered by each; your zeny
@@ -80,7 +81,6 @@ constexpr size_t kInfoSize = 0x48;
 constexpr ULONGLONG kReadMs = 200, kBlinkMs = 530;
 constexpr size_t kMostDigits = 10;
 
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
@@ -125,11 +125,7 @@ State& state() {
     return s;
 }
 
-uint32_t rd32(const uint8_t* p, size_t at) {
-    uint32_t v = 0;
-    std::memcpy(&v, p + at, 4);
-    return v;
-}
+using bytes::rd32;
 
 uint32_t gameWindow() {
     const uint32_t w = read32(kTradeAt);
@@ -151,11 +147,6 @@ void hold(State& s, uint32_t window, bool on) {
         s.hid = false;
         LOG_INFO("trade: the game's trade window back");
     }
-}
-
-uint32_t modeNow() {
-    const uint32_t mode = read32(kModeNow);
-    return mode && inGameWorld() && read32(read32(mode) + kModeMsgSlot) == kModeMsg ? mode : 0;
 }
 
 void readState(State& s) {
@@ -507,9 +498,9 @@ bool drop(int x, int y, uint32_t drag) {
 bool put(int index, int count) {
     State& s = state();
     const uint32_t window = s.shown ? gameWindow() : 0;
-    const uint32_t mode = modeNow();
+    const uint32_t mode = gamemode::now();
     if (!window || !mode || s.me.ready || read32(read32(window) + kDropSlot) != kTradeDrop) return false;
-    reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kBagDragMsg, index, count, 0);  // the drag begun
+    gamemode::send(mode, kBagDragMsg, index, count);  // the drag begun
     if (read32(mode + kDragInfo) != 1) return false;
     reinterpret_cast<DropFn>(uintptr_t(kTradeDrop))(window, 0, 0, mode + kDragInfo);
     s.readAt = 0;

@@ -18,6 +18,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/talk_rows.hpp"
@@ -46,13 +47,12 @@ constexpr uint32_t kSendMsgSlot = 0x94, kRect = 0x14, kWidth = 0x1C, kTitle = 0x
 constexpr uint32_t kLimit = 0x88;
 constexpr uint32_t kEdit = 0x94, kLinesBox = 0x98, kMembersBox = 0x9C, kWords = 0x58, kColours = 0x94;
 constexpr uint32_t kFocus = kWindowMgr + 0x6C, kSetFocus = 0x4CE510;
-constexpr uint32_t kModeNow = 0x74B57C, kModeMsgSlot = 0x14, kModeMsg = 0x5707D0, kRoomSetup = 0x394;
+constexpr uint32_t kRoomSetup = 0x394;
 constexpr uint32_t kMakeWindow = 0x4D42D0, kAddFriend = 0x4CEC50;
 constexpr int kButtonMsg = 6, kLeave = 0x87, kKick = 0x34, kGiveOwner = 0x33, kSetupWindow = 0x1E, kSetupMsg = 0x22;
 constexpr uint32_t kOwnerColour = 0x808000;
 constexpr uint32_t kCard = 0x10141C, kText = 0xEEF2F8;
 constexpr int kAway = -4000, kMostMembers = 32;
-using ModeMsgFn = int(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 using SetFocusFn = void(__attribute__((thiscall)) *)(uint32_t manager, uint32_t control);
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using FriendFn = void(__attribute__((thiscall)) *)(uint32_t manager, const char* name);
@@ -216,11 +216,6 @@ void hide(State& s) {
     s.shown = false;
 }
 
-uint32_t gameMode() {
-    const uint32_t mode = read32(kModeNow);
-    return mode && read32(read32(mode) + kModeMsgSlot) == kModeMsg ? mode : 0;
-}
-
 std::string readOwnNameUtf8(const State& s) { return utf8Of(widened(readOwnName(), s.codePage)); }  // .147
 
 void act(State& s, const rc::Hit& h) {
@@ -242,7 +237,7 @@ void act(State& s, const rc::Hit& h) {
             reinterpret_cast<SendMsgFn>(uintptr_t(kRoomSend))(w, 0, kButtonMsg, kLeave, 0, 0);
             break;
         case rc::Part::Setup: {
-            const uint32_t mode = gameMode();
+            const uint32_t mode = gamemode::standing();
             if (!mode || !c.mine) break;
             const uint32_t setup = reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kSetupWindow);
             if (!setup) break;
@@ -253,11 +248,11 @@ void act(State& s, const rc::Hit& h) {
         }
         case rc::Part::Kick:
         case rc::Part::Owner: {
-            const uint32_t mode = gameMode();
+            const uint32_t mode = gamemode::standing();
             if (!mode || !name || !c.mine) break;
             const bool kick = h.part == rc::Part::Kick;
             if (s.told++ < 30) LOG_INFO("chat rooms: %s", kick ? "a member kicked out" : "the owner given");
-            reinterpret_cast<ModeMsgFn>(uintptr_t(kModeMsg))(mode, kick ? kKick : kGiveOwner, int(name), 0, 0);
+            gamemode::send(mode, kick ? kKick : kGiveOwner, int(name));
             c.chosen = -1;
             break;
         }

@@ -3,15 +3,12 @@
 #include <sstream>
 
 #include "core/json.hpp"
+#include "core/text.hpp"
 
 namespace uagfx::client_patch {
 namespace {
 
-std::string lower(std::string s) {
-    for (char& c : s)
-        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
-    return s;
-}
+using text::lower;
 
 bool endsWith(const std::string& s, const std::string& end) {
     return s.size() >= end.size() && s.compare(s.size() - end.size(), end.size(), end) == 0;

@@ -263,6 +263,10 @@ void drawWords(panel::Picture& pic, const std::vector<Words>& words, const Rect&
 
 std::wstring utf8Wide(const std::string& s) { return widened(s, CP_UTF8); }
 
+float measure(const std::string& utf8Text, float px, bool bold) {
+    return float(wordsWidth(utf8Wide(utf8Text), px, bold));
+}
+
 namespace {
 
 // A picture's quad at (x, y, w, h) of the target: its texture made for its size and uploaded when it changed;
