@@ -9,6 +9,9 @@ namespace uagfx::win {
 // monitor (the monitor's mode never changes), or a normal window of window_width x window_height (0 = the game's
 // size), centred on that monitor.
 void applyWindowMode(HWND hwnd, const Config& config, bool gameFullscreen, int gameWidth, int gameHeight);
+// 3.0.29-beta.32: while the game's aware window ([display] dpi_aware) is made in window mode - its place and outer size
+// in the monitor's pixels for a client of clientW x clientH points; false, nothing changed: it is made in points
+bool awarePlace(int clientW, int clientH, DWORD style, DWORD ex, int& x, int& y, int& w, int& h);
 
 // The game's window black until the renderer shows its first picture. In full screen the client makes its window
 // 640x480 with a white background, maximises it and only then creates DirectDraw (registry.md section 2): while the
