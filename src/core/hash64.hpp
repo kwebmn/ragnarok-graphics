@@ -44,6 +44,8 @@ public:
     Key64& add(const Value& v) {
         if constexpr (std::is_convertible_v<Value, std::string>) {
             words(v);
+        } else if constexpr (std::is_array_v<Value>) {
+            for (const auto& each : v) add(each);
         } else if constexpr (std::is_floating_point_v<Value>) {
             const float f = float(v);
             uint32_t bits = 0;

@@ -90,18 +90,28 @@ constexpr Row live(Win win, const char* name, Blocker blocker) {
 }
 #define CARD(win, ns, name) live<ns::card>(Win::win, name, Blocker::win).hides(ns::beforeGameDraw)
 
-// 3.0.29-beta.52: a window of things (win/things_window)
-template <ThingsWindow& (*Of)()>
-constexpr Row things(Win win, const char* name, Blocker blocker, const char* size) {
+// 3.0.29-beta.53: a window the player places (win/placed_window)
+using Mouse = bool (*)(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
+template <auto Of>
+constexpr Row placed(Win win, const char* name, Blocker blocker, Mouse mouse) {
     return Row{win,
                name,
                blocker,
                [] { return Of().shown; },
                [](int& x, int& y, int& w, int& h) { return Of().box(x, y, w, h); },
                [](FrameRecord& record, gpu::Renderer& renderer) { Of().draw(record, renderer); },
-               [](HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-                   return Of().mouse(game, m, wp, lp, result);
-               }}
+               mouse}
+        .moves([](int x, int y, bool keep) { Of().moveTo(x, y, keep); }, [] { return Of().moving; });
+}
+#define PLACED(win, ns, name) placed<ns::window>(Win::win, name, Blocker::win, ns::mouse).hides(ns::beforeGameDraw)
+
+// 3.0.29-beta.52: a window of things (win/things_window)
+template <ThingsWindow& (*Of)()>
+constexpr Row things(Win win, const char* name, Blocker blocker, const char* size) {
+    return placed<Of>(win, name, blocker,
+                      [](HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
+                          return Of().mouse(game, m, wp, lp, result);
+                      })
         .hides([] { Of().beforeGameDraw(); })
         .keys([](UINT m, WPARAM wp, LPARAM) { return Of().key(m, wp); })
         .closes([] {
@@ -109,7 +119,6 @@ constexpr Row things(Win win, const char* name, Blocker blocker, const char* siz
             return true;
         })
         .takes([](int x, int y, uint32_t drag) { return Of().drop(x, y, drag); })
-        .moves([](int x, int y, bool keep) { Of().moveTo(x, y, keep); }, [] { return Of().moving; })
         .sized(size, Corner::Cells);
 }
 
@@ -120,10 +129,7 @@ constexpr Row things(Win win, const char* name, Blocker blocker, const char* siz
 
 constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
     things<itemswin::window>(Win::Items, "«Речі»", Blocker::Items, "items"),
-    WINDOW(Stats, statswin, "«Характеристики»")
-        .closes(CLOSED_BY(statswin, Close))
-        .moves([](int x, int y, bool) { statswin::moveTo(x, y); })
-        .sized("stats"),
+    PLACED(Stats, statswin, "«Характеристики»").closes(CLOSED_BY(statswin, Close)).sized("stats"),
     WINDOW(Skills, skillswin, "«Навички»")
         .closes(CLOSED_BY(skillswin, Close))
         .moves([](int x, int y, bool) { skillswin::moveTo(x, y); })
@@ -144,11 +150,10 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .closes(CLOSED_BY(referencewin, Close))
         .sized("reference"),  // its box, not a zoom (win/reference_window)
     things<storagewin::window>(Win::Storage, "«Склад»", Blocker::Storage, "storage"),
-    WINDOW(Trade, tradewin, "«Обмін»")
+    PLACED(Trade, tradewin, "«Обмін»")
         .keys(tradewin::key)
         .closes(CLOSED_BY(tradewin, Cancel))
         .takes(tradewin::drop)
-        .moves(tradewin::moveTo, tradewin::moving)
         .sized("trade"),
     WINDOW(Menu, menuwin, "the menu").keys(menuwin::key),
     card<Kind::Item>(Win::ItemCard, "the item card", Blocker::ItemCard).hides(infocardwin::beforeGameDraw),

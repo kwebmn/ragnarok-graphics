@@ -28,18 +28,16 @@ constexpr ThingsWindow::About kAbout{
     "storage: [interface] storage",
     "storage: the game's storage window",
     "tab",
-    {gamewnd::kManager + 0x114, 0x69B938, 0x4BB8A0},  // UI window 0x21: made at the server's 0x00f2, gone at 0x00f8
-    0x4BB6C0,
+    {gamewnd::kManager + 0x114, 0x69B938, 0x4BB8A0, 0x4BB6C0},  // UI window 0x21: from 0x00f2 to 0x00f8
     500,
     Kind::ToStorage,
     windrag::Kind::Stored,
-    stashbook::Kind::Storage,
     padcarry::From::Storage,
 };
 
 struct State final : ThingsWindow {
     State() : ThingsWindow(Win::Storage, kKept, kAbout) {}
-    int places = 0, most = 0;  // the server's 0x00f2
+    int places = 0, most = 0;  // the server's 0x00f2, which comes after its things; 0: not yet
     uint32_t countRead = 0;
     bool bagAsked = false;  // just opened: «Речі» beside it, made before the game draws its windows
 
@@ -49,12 +47,14 @@ struct State final : ThingsWindow {
         show.weight = places, show.weightMost = most, show.zeny = -1;
     }
     bool stale() const override { return read32(kCount) != countRead; }
+    // 3.0.29-beta.53 (seen live): a guild's comes here too, and was noted as the account's own - which was forgotten
+    std::optional<stashbook::Kind> keptAs() const override { return stashbook::storageOf(most); }
 
-    void opened() override {
-        bagAsked = true;
-        LOG_INFO("storage: the Kafra storage open - «Склад» shows it (%d of %d places)", places, most);
+    void opened() override { bagAsked = true; }
+    void closed() override {
+        bagAsked = false;
+        places = most = 0;  // the next one's own, never this one's
     }
-    void closed() override { bagAsked = false; }
     void gameDraws() override {
         if (bagAsked) itemswin::open();
         bagAsked = false;
@@ -72,7 +72,7 @@ struct State final : ThingsWindow {
 
     iw::Texts words() const override {
         iw::Texts t = tabWords();
-        t.title = say(Text::StorageTitle);
+        t.title = say(keptAs() == stashbook::Kind::Guild ? Text::StorageGuild : Text::StorageTitle);
         t.weight = say(Text::StoragePlaces);
         t.keys = say(itemui::hintOf(itemui::Window::Storage));
         t.all = say(Text::StorageTake);
@@ -119,9 +119,14 @@ ThingsWindow& window() { return state(); }
 void packet(const packets::Event& e) {
     const auto* c = std::get_if<packets::StorageCount>(&e);
     if (!c) return;
-    state().places = c->count;
-    state().most = c->most;
-    state().readAt = 0;
+    State& s = state();
+    if (!s.most)
+        LOG_INFO("storage: %s open - «Склад» shows it (%d of %d places)",
+                 stashbook::storageOf(c->most) == stashbook::Kind::Guild ? "the guild's storage" : "the Kafra storage",
+                 int(c->count), int(c->most));
+    s.places = c->count;
+    s.most = c->most;
+    s.readAt = 0;
 }
 
 }  // namespace uagfx::win::storagewin

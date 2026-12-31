@@ -15,6 +15,7 @@ std::string raw(uint32_t edit);                           // its words as the ga
 gamefield::Field read(uint32_t edit, unsigned codePage);  // as a card shows them
 gamefield::Field hidden(uint32_t edit, const char* star = "*");  // a password's: a star a letter
 void set(uint32_t edit, const std::string& text);  // other words put in (its code page), as its own class does it
+bool known(uint32_t edit);  // ... that class one of core/game_edit's, not a field moved in another build
 
 // The caret in a card's model: «caret» (its blink), «caret_at» and «caret_from» for <ua-field>'s caret and anchor
 template <class Model>

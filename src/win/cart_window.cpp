@@ -32,12 +32,10 @@ constexpr ThingsWindow::About kAbout{
     "cart: [interface] cart",
     "cart: the game's cart window",
     "tab",
-    {gamewnd::kManager + 0x140, 0x69B770, 0x4B7BD0},  // UI window 0x28
-    0x4B7AD0,
+    {gamewnd::kManager + 0x140, 0x69B770, 0x4B7BD0, 0x4B7AD0},  // UI window 0x28
     500,
     Kind::ToCart,
     windrag::Kind::Carted,
-    stashbook::Kind::Cart,
     std::nullopt,
 };
 
@@ -53,6 +51,7 @@ struct State final : ThingsWindow {
         show.weight = numbers[2], show.weightMost = numbers[3], show.zeny = -1;
     }
     bool stale() const override { return read32(kCount) != countRead; }
+    std::optional<stashbook::Kind> keptAs() const override { return stashbook::Kind::Cart; }
     void opened() override {
         LOG_INFO("cart: the cart open - «Візок» shows it (%d of %d things, weight %d of %d)", int(numbers[0]),
                  int(numbers[1]), int(numbers[2]), int(numbers[3]));

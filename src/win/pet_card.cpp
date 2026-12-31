@@ -24,7 +24,6 @@ using settings::Text;
 // uaRO.exe's: the pet window; the pet as the game keeps it (0x01a2's): its name (24 bytes), level, fullness,
 // closeness, the accessory worn
 constexpr gamewnd::Known kPet{gamewnd::kManager + 0x1B4, 0x697FD8, 0x464C50};
-constexpr const char* kPetWindow = "pet: the game's pet window";
 constexpr uint32_t kName = 0x771A78, kLevel = 0x771AA0, kHunger = 0x771AA4, kIntimacy = 0x771AA8;
 constexpr uint32_t kAccessory = 0x771A98;
 
@@ -51,7 +50,7 @@ struct CommandView {
 
 struct State : LiveCard {
     State() : LiveCard(winstack::Win::Pet) {}
-    gamewnd::Hidden game;
+    gamewnd::Behind game{kPet, "pet: the game's pet window"};
     pt::Info info;
     std::vector<CommandView> commands;
     Rml::String title, name, level, hungerWord, hungerState, intimacyWord, intimacyState;
@@ -126,9 +125,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         uikit::on(m, "pet_command", [&s](int i) { command(s, i); });
         uikit::on(m, "pet_close", [&s] { closeIt(s); });
     });
-    const bool world = inGameWorld();
-    const uint32_t window = world ? kPet.now() : 0;
-    if (world) s.game.hold(window, on, kPetWindow);
+    const uint32_t window = s.game.hold(on);
     if (!s.open(on && window, game, k, targetWidth, targetHeight)) return;
     if (s.fresh) LOG_INFO("pet: the game's pet window - the new card shows it");
     s.info = infoOf(codePage);
@@ -148,7 +145,7 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) s.game.hold(kPet.now(), true, kPetWindow);
+    if (s.on) s.game.hold(true);
 }
 
 LiveCard& card() { return state(); }

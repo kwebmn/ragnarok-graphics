@@ -19,7 +19,6 @@ using settings::Text;
 // uaRO.exe's: the whisper settings window; its three checkboxes and the switches the game keeps for them (FUN_004dbe00
 // reads them as a whisper comes: a window of its own for a stranger's, for a friend's, a sound)
 constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x18C, 0x69BC4C, 0x4C4010};
-constexpr const char* kSetupWindow = "whisper setup: the game's whisper settings";
 constexpr uint32_t kBoxes[3] = {0x64, 0x68, 0x6C}, kFlags[3] = {0x771950, 0x771958, 0x771954};
 constexpr Text kWords[3] = {Text::WhisperStrangers, Text::WhisperFriends, Text::WhisperSound};
 constexpr int kCheckMsg = 0x93, kCloseButton = 0x87;
@@ -43,7 +42,7 @@ struct SwitchView {
 
 struct State : LiveCard {
     State() : LiveCard(winstack::Win::WhisperSetup) {}
-    gamewnd::Hidden game;
+    gamewnd::Behind game{kSetup, "whisper setup: the game's whisper settings"};
     std::vector<SwitchView> rows;
     Rml::String title, hint;
     int told = 0;
@@ -78,9 +77,7 @@ void frame(HWND game, bool on, unsigned, double k, int targetWidth, int targetHe
         uikit::on(m, "sw_flip", [&s](int i) { flip(s, i); });
         uikit::on(m, "sw_close", [] { closeIt(); });
     });
-    const bool world = inGameWorld();
-    const uint32_t window = world ? kSetup.now() : 0;
-    if (world) s.game.hold(window, on, kSetupWindow);
+    const uint32_t window = s.game.hold(on);
     if (!s.open(on && window, game, k, targetWidth, targetHeight)) return;
     if (s.fresh) LOG_INFO("whisper setup: the game's whisper settings - the new card shows them");
     std::vector<SwitchView> rows;
@@ -98,7 +95,7 @@ bool close() {
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) s.game.hold(kSetup.now(), true, kSetupWindow);
+    if (s.on) s.game.hold(true);
 }
 
 LiveCard& card() { return state(); }

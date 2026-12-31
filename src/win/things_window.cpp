@@ -35,11 +35,10 @@ using itemactions::Kind;
 using itemstate::Where;
 using settings::Text;
 
-// uaRO.exe's: a window's drop - its vtable + 0x2C, given the drag (its kind, 1 a thing of the bag; its place at +4, how
-// many at +0x10); the game mode's message that ends the drag; the close button of its windows
-constexpr uint32_t kDropSlot = 0x2C, kBagDrag = 1;
+// uaRO.exe's: its drag (its kind, 1 a thing of the bag; its place at +4, how many at +0x10); the game mode's message
+// that ends it; the close button of its windows
+constexpr uint32_t kBagDrag = 1;
 constexpr int kEndDrag = 0x13, kCloseButton = 0x87;
-using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
 constexpr uint64_t kBlinkMs = 530;
 constexpr size_t kMostTyped = 72;  // bytes of UTF-8: 24 letters of any language
@@ -119,9 +118,7 @@ Moved moveThing(Kind way, int place, int count, bool ask) {
 void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int w, int h) {
     codePage = page;
     turn(now, about.turned);
-    const bool world = inGameWorld();
-    const uint32_t window = world ? about.game.now() : 0;
-    if (world) hidden_.hold(window, on, about.hidden);
+    const uint32_t window = behind_.hold(on);
     if (!open(on && window, game, pixels, w, h)) return gone();
 
     itemnet::frame();
@@ -131,7 +128,7 @@ void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int 
         readThings();
         const std::set<int>& stars = itemswin::starredIds();
         for (iw::Item& it : items) it.starred = stars.count(it.id) > 0;
-        stashwatch::note(about.stash, items, codePage);
+        if (const auto kept = keptAs()) stashwatch::note(*kept, items, codePage);
         stashwatch::prices(items);
         thingsKey_ = iw::keyOf(items);
     }
@@ -161,7 +158,8 @@ void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int 
     show.picked = picked.list();
     show.pickedText = picked.count() ? pickedWords(picked.count()) : footerWords();
     show.also = itemnet::lastWords();  // why the last one did not go well, for a while
-    if (show.also.empty()) show.also = stashwatch::also(show.search, codePage, {about.stash, stashbook::Kind::Bag});
+    if (const auto kept = keptAs(); kept && show.also.empty())
+        show.also = stashwatch::also(show.search, codePage, {*kept, stashbook::Kind::Bag});
     show.scroll = std::clamp(show.scroll, 0, iw::mostScroll(layout, shownItems.size()));
     show.caretOn = (t / kBlinkMs) % 2 == 0;
     show.dropping = lights(windrag::now().kind);
@@ -174,6 +172,7 @@ void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int 
 
 void ThingsWindow::gone() {
     show.typing = false;
+    show.search.clear();  // 3.0.29-beta.53: opened again it shows all of its things, not those searched for last
     bar_.release();
     if (press_.dragging) windrag::clear();
     press_ = {};
@@ -184,9 +183,8 @@ void ThingsWindow::gone() {
 }
 
 void ThingsWindow::look(uint64_t t) {
-    iw::Hit h;
-    int cx = 0, cy = 0;
-    if (!moving && windowstack::cursorIn(win, cx, cy)) h = hit(float(cx) * k, float(cy) * k);
+    float x = 0, y = 0;
+    const iw::Hit h = pointed(x, y) ? hit(x, y) : iw::Hit{};
     show.hover = iw::pointedCell(h);
     show.hoverTab = h.part == iw::Part::Tab ? h.index : -1;
     show.hoverClose = h.part == iw::Part::Close;
@@ -202,8 +200,8 @@ void ThingsWindow::look(uint64_t t) {
 
 void ThingsWindow::beforeGameDraw() {
     if (!on || !inGameWorld()) return;
-    hidden_.hold(about.game.now(), true, about.hidden);
-    gameDraws();
+    behind_.hold(true);
+    gameDraws();  // open or not: the game's box of a thing picked up stands apart from its bag
 }
 
 // ---- its things ----
@@ -318,13 +316,12 @@ int ThingsWindow::queuePicked(Kind way, const char* how) {
 // ---- the mouse ----
 
 iw::Hit ThingsWindow::hit(float x, float y) const {
-    return iw::hitTest(layout, shownItems.size(), show.scroll, x - float(layout.x), y - float(layout.y));
+    return iw::hitTest(layout, shownItems.size(), show.scroll, x, y);
 }
 
 bool ThingsWindow::mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    if (!shown || (!mouseButton(m) && m != WM_MOUSEWHEEL && m != WM_MOUSEMOVE)) return false;
     float x = 0, y = 0;
-    if (!pointerInTarget(game, m, lp, k, targetW, targetH, x, y)) return false;
+    if (!at(game, m, lp, x, y)) return false;
     // the scroll's thumb held, the title dragged, a thing pressed: theirs till the button is let go
     const bool held = m == WM_MOUSEMOVE || m == WM_LBUTTONUP;
     if (bar_.on && m == WM_MOUSEMOVE && !(wp & MK_LBUTTON)) bar_.release();  // let go outside the game's window
@@ -344,7 +341,7 @@ bool ThingsWindow::mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& resul
         result = 0;
         return true;
     }
-    const iw::Hit h = hit(x, y);
+    const iw::Hit h = hit(x - float(layout.x), y - float(layout.y));
     if (h.part == iw::Part::None) {
         if (m == WM_LBUTTONDOWN || m == WM_RBUTTONDOWN) show.typing = false;  // elsewhere: the search lets the keys go
         return false;
@@ -476,9 +473,7 @@ bool ThingsWindow::drop(int gameX, int gameY, uint32_t drag) {
         if (tell()) LOG_INFO("%s: the bag's thing at %d (x%d) let go over it - %s", about.name, place, count, did);
         return true;
     }
-    const uint32_t window = about.game.now();
-    if (!window || read32(read32(window) + kDropSlot) != about.drop) return false;
-    reinterpret_cast<DropFn>(uintptr_t(about.drop))(window, 0, 0, drag);
+    if (!about.game.take(drag)) return false;
     if (tell()) LOG_INFO("%s: a drag let go over it - given to the drop of the game's own window", about.name);
     return true;
 }

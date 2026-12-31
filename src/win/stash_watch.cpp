@@ -20,7 +20,7 @@
 namespace uagfx::win::stashwatch {
 namespace {
 
-constexpr uint32_t kOwnAccount = 0x771F7C;
+constexpr uint32_t kOwnAccount = 0x771F7C, kOwnGuild = 0x74B6D4;
 
 struct State {
     bool loaded = false;
@@ -45,13 +45,18 @@ void load(State& s) {
     if (readTextFile(path(), text)) s.book = stashbook::Book::parse(text);
 }
 
-std::string ownerOf(stashbook::Kind kind, unsigned codePage) {
-    if (kind == stashbook::Kind::Storage) {
-        uint32_t account = 0;
-        return readGame(kOwnAccount, &account, 4) && account ? std::to_string(account) : std::string();
-    }
+std::string ownName(unsigned codePage) {
     const std::string name = readOwnName();
     return name.empty() ? std::string() : utf8Of(widened(name, codePage));
+}
+
+// The character's own place of the kind: by its name, a storage by its account's number or its guild's
+stashbook::Place ownPlace(stashbook::Kind kind, unsigned codePage) {
+    const bool guild = kind == stashbook::Kind::Guild;
+    if (!guild && kind != stashbook::Kind::Storage) return {kind, ownName(codePage)};
+    uint32_t number = 0;
+    const bool known = readGame(guild ? kOwnGuild : kOwnAccount, &number, 4) && number;
+    return {kind, known ? std::to_string(number) : std::string(), ownName(codePage)};
 }
 
 }  // namespace
@@ -60,12 +65,12 @@ void note(stashbook::Kind kind, const std::vector<uagfx::itemwin::Item>& items, 
     collectionwatch::noteItems(items);  // 3.0.25-beta.22: the collection book (while [interface] collection is on)
     State& s = state();
     load(s);
-    const std::string owner = ownerOf(kind, codePage);
-    if (owner.empty()) return;
+    const stashbook::Place place = ownPlace(kind, codePage);
+    if (place.owner.empty()) return;
     std::map<int, int> counts;
     for (const auto& it : items)
         if (it.id > 0) counts[it.id] += std::max(1, it.count);
-    if (!s.book.note(stashbook::Place{kind, owner}, counts)) return;
+    if (!s.book.note(place, counts)) return;
     s.lastSearch.clear();
     if (!writeFileAtomic(path(), s.book.text()) && s.told++ < 5)
         LOG_INFO("stash: %s cannot be written", path().c_str());
@@ -87,7 +92,8 @@ std::string also(const std::string& search, unsigned codePage, const std::vector
     State& s = state();
     if (search.empty()) return "";
     load(s);
-    const std::string key = search + '#' + std::to_string(shownHere.size()) + '#' + std::to_string(int(language()));
+    std::string key = search + '#' + std::to_string(int(language()));
+    for (const stashbook::Kind k : shownHere) key += '#' + std::to_string(int(k));  // «Речі» and «Склад» ask in turn
     if (key == s.lastSearch) return s.lastLine;
     if (s.foldedPage != codePage || s.folded.empty()) {
         s.folded.clear();
@@ -97,7 +103,7 @@ std::string also(const std::string& search, unsigned codePage, const std::vector
     }
     const std::string words = settings::foldCase(search);
     std::vector<stashbook::Place> here;
-    for (const stashbook::Kind k : shownHere) here.push_back(stashbook::Place{k, ownerOf(k, codePage)});
+    for (const stashbook::Kind k : shownHere) here.push_back(ownPlace(k, codePage));
     const auto found = s.book.find(
         [&](int id) {
             const auto n = s.folded.find(id);
@@ -105,9 +111,11 @@ std::string also(const std::string& search, unsigned codePage, const std::vector
         },
         here);
     const stashbook::Texts t{say(settings::Text::StashAlso), say(settings::Text::StashStorage),
-                             say(settings::Text::StashCart)};
+                             say(settings::Text::StashCart), say(settings::Text::StorageGuild),
+                             say(settings::Text::StashOther)};
     s.lastSearch = key;
-    s.lastLine = stashbook::line(found, t);
+    s.lastLine = stashbook::line(
+        found, t, {ownPlace(stashbook::Kind::Storage, codePage), ownPlace(stashbook::Kind::Guild, codePage)});
     if (!s.lastLine.empty() && s.told++ < 10) LOG_INFO("stash: «%s» lies elsewhere too", search.c_str());
     return s.lastLine;
 }

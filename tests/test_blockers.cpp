@@ -46,7 +46,7 @@ TEST(blockers_the_panels_are_the_parts_one_arranges) {
 }
 
 // Every window of the windows' stack lies over the panels: read from the windows' own table, a new one with it. A row
-// names its blocker, or the window whose name the blocker has (its macros WINDOW and OWN)
+// names its blocker, or the window whose name the blocker has (its macros WINDOW, OWN, CARD and PLACED)
 TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
     const std::string source = sourceOf("/src/win/windows_table.cpp");
     const std::string names = sourceOf("/src/pad/core/logic/blockers.hpp");
@@ -67,7 +67,7 @@ TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
     }
     CHECK_EQ(int(order.size()), uapad::kBlockerCount);
     int windows = 0;
-    const std::vector<std::string> ways = {"\n    WINDOW(", "\n    OWN(", "\n    CARD(", "Blocker::"};
+    const std::vector<std::string> ways = {"\n    WINDOW(", "\n    OWN(", "\n    CARD(", "\n    PLACED(", "Blocker::"};
     for (const std::string& before : ways)
         for (size_t at = table.find(before); at != std::string::npos; at = table.find(before, at + 1)) {
             const size_t a = at + before.size();

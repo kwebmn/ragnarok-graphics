@@ -8,6 +8,48 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.53 (core/stash_book storageOf: the two come by the same packets)
+        {"guild_storage_29b53", "3.0.29-beta.53", "",
+         {"The guild's storage is told from your own", "Склад гільдії відрізняється від свого",
+          "Склад гильдии отличается от своего"},
+         {"Open the guild's storage: the window is called «Guild storage», your own one is «Storage». Type a thing's "
+          "name in the search of «Items»: the line «Also» names each storage apart. A problem - the wrong name over "
+          "the window, or the guild's things told as your own.",
+          "Відкрийте склад гільдії: вікно називається «Склад гільдії», а ваш власний - «Склад». Наберіть назву речі в "
+          "пошуку вікна «Речі»: рядок «Ще» називає кожен склад окремо. Проблема - над вікном не та назва або речі "
+          "гільдії названо вашими.",
+          "Откройте склад гильдии: окно называется «Склад гильдии», а ваш собственный - «Склад». Наберите название "
+          "вещи в поиске окна «Вещи»: строка «Ещё» называет каждый склад отдельно. Проблема - над окном не то название "
+          "или вещи гильдии названы вашими."}},
+        // 3.0.29-beta.53 (core/window_stack Docking, win/placed_window moveTo for this once)
+        {"window_places_29b53", "3.0.29-beta.53", "",
+         {"Windows keep the place you gave them", "Вікна пам'ятають місце, куди ви їх поставили",
+          "Окна помнят место, куда вы их поставили"},
+         {"Drag «Items» where you like and close it. Open the storage: the bag opens beside it. Close both and open "
+          "«Items» alone: it is where you put it. The same for «Status», «Trade», «Cart». A problem - a window stands "
+          "in another place than the one you dragged it to.",
+          "Перетягніть «Речі», куди зручно, і закрийте. Відкрийте склад: сумка стане поруч із ним. Закрийте обидва й "
+          "відкрийте самі «Речі»: вони там, де ви їх поставили. Так само «Характеристики», «Обмін», «Візок». Проблема "
+          "- вікно стоїть не там, куди ви його перетягли.",
+          "Перетащите «Вещи», куда удобно, и закройте. Откройте склад: сумка встанет рядом с ним. Закройте оба и "
+          "откройте одни «Вещи»: они там, где вы их поставили. Так же «Характеристики», «Обмен», «Тележка». Проблема - "
+          "окно стоит не там, куда вы его перетащили."}},
+        // 3.0.29-beta.53 (win/placed_part: two more windows on the common base)
+        {"stats_trade_29b53", "3.0.29-beta.53", "",
+         {"Status and Trade work as before", "«Характеристики» й «Обмін» працюють, як раніше",
+          "«Характеристики» и «Обмен» работают, как раньше"},
+         {"Both are written anew on the common base. Look through the three tabs of «Status», raise a stat, plan a "
+          "build (Shift - by ten); trade with a friend: things by a drag and a double click, zeny, «Ready», «Trade». A "
+          "problem - a number does not change, a button does nothing, the sum of zeny is wrong, or the game's old "
+          "window is seen behind.",
+          "Обидва написано наново на спільній основі. Перегляньте три вкладки «Характеристик», підніміть параметр, "
+          "сплануйте білд (Shift - по десять); обміняйтеся з другом: речі перетягуванням і двічі кліком, зені, "
+          "«Готово», «Обмін». Проблема - число не змінюється, кнопка не працює, не та сума зені або за вікном видно "
+          "старе вікно гри.",
+          "Оба написаны заново на общей основе. Просмотрите три вкладки «Характеристик», поднимите параметр, "
+          "спланируйте билд (Shift - по десять); обменяйтесь с другом: вещи перетаскиванием и двойным кликом, зени, "
+          "«Готово», «Обмен». Проблема - число не меняется, кнопка не работает, не та сумма зени или за окном видно "
+          "старое окно игры."}},
         // 3.0.29-beta.52 (win/things_window: three windows of things on one base)
         {"things_windows_29b52", "3.0.29-beta.52", "",
          {"Items, Storage and Cart work as before", "«Речі», «Склад» і «Візок» працюють, як раніше",

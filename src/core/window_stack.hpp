@@ -62,7 +62,8 @@ private:
 
 // 3.0.11-beta.109 (question 4 «ок»): where a window opening at `wanted` goes - there, inside the screen, when no open
 // window shares more than 15 % of it; else beside the one sharing most: right of it, else left (`gap` apart, tops in
-// line), while the screen holds it and no other open one is in the way; else `step` down and right of it
+// line; at the screen's edge where that is nearer), while no more than such a sliver is shared there; else `step` down
+// and right of it
 struct Box {
     int x = 0, y = 0, w = 0, h = 0;
 };
@@ -81,6 +82,37 @@ struct Pair {
 Side dockSide(Box bag, Box gear, int screenW);
 Side opposite(Side s);
 Pair docked(Box leader, Box follower, Side side, int screenW, int screenH);  // the follower `side` of the leader
+
+// The two as one window, frame after frame: put side by side when one of them opens with the other there; the one
+// dragged by its title leads, the other follows, both places kept once it is let go; Shift held while dragging - apart.
+// Where it gave way to the other «Речі» stand till that one closes, then where they were (3.0.29-beta.52); no place
+// taken for the other's sake is kept as the window's own (.53: the bag opened by the storage lost its own for good)
+class Docking {
+public:
+    struct Now {
+        Win partner = Win::Equip;        // the one that stands beside the bag with both open
+        std::optional<Box> bag, beside;  // where they are; none: not open
+        bool bagDragged = false, besideDragged = false;
+        bool apart = false;              // Shift
+        bool opened = false;             // one of the two just now
+    };
+    struct Move {
+        Win win;
+        int x, y;
+        bool keep;
+    };
+    std::vector<Move> frame(const Now& now, int screenW, int screenH);
+    // The partner's side of the bag; none: each by itself
+    std::optional<Side> side() const { return on_ ? std::optional<Side>(side_) : std::nullopt; }
+    Win partner() const { return partner_; }
+
+private:
+    bool on_ = false;
+    bool unsaved_ = false;  // moved during a drag, their places not kept yet
+    Win partner_ = Win::Equip;
+    Side side_ = Side::Left;
+    std::optional<Box> home_;  // where the bag stood till it gave way
+};
 
 // 3.0.24-beta.56 (the owner's «давай», item 6: the keyboard concept's window switch - Ctrl+Tab the chat's channels):
 // Alt+` - the open windows (top first) the bottom one to raise: each press another, all of them in turn; none with

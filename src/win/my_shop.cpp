@@ -41,7 +41,6 @@ namespace ms = uagfx::myshop;
 using settings::Text;
 
 constexpr gamewnd::Known kShop{gamewnd::kManager + 0x150, 0x69B478, 0x4B0A60};
-constexpr const char* kShopWindow = "my shop: the game's own-shop window";
 constexpr uint32_t kForSale = 0x771148 + 0xF7C;  // the session's list of the things for sale
 constexpr uint32_t kSign = 0x772D98;             // the shop's sign the game keeps (a char*)
 
@@ -85,7 +84,7 @@ struct SaleView {  // 3.0.18-beta.143
 
 struct State : LiveCard {
     State() : LiveCard(winstack::Win::MyShop) {}
-    gamewnd::Hidden game;
+    gamewnd::Behind game{kShop, "my shop: the game's own-shop window"};
     std::vector<OwnWareView> wares;
     std::vector<SaleView> sales;  // 3.0.18-beta.143
     Rml::String title, worthWord, worth, close, empty, earnedWord, earned, salesWord, noSales, tip;
@@ -204,14 +203,12 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         });
         uikit::on(m, "ms_close", [&s] { closeShop(s); });
     });
-    const bool world = inGameWorld();
-    const uint32_t window = world ? kShop.now() : 0;
-    if (world) s.game.hold(window, on, kShopWindow);
+    const uint32_t window = s.game.hold(on);
     if (window && !s.opened) {  // 3.0.18-beta.143: the shop opened - its sales from none
         s.opened = true;
         s.ledger.clear();
         s.lastBuyer.clear();  // 3.0.24-beta.23
-    } else if (!window && world) {
+    } else if (!window && inGameWorld()) {
         s.opened = false;
     }
     if (std::exchange(s.chimeDue, false) && g_chime)  // 3.0.24-beta.23 (the spec: «тихий звук при продаже»)
@@ -232,7 +229,7 @@ bool open() { return kShop.now() != 0; }
 
 void beforeGameDraw() {
     State& s = state();
-    if (s.on && inGameWorld()) s.game.hold(kShop.now(), true, kShopWindow);
+    if (s.on) s.game.hold(true);
 }
 
 void padCommand(PadCommand c) {

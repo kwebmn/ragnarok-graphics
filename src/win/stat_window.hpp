@@ -1,10 +1,10 @@
 #pragma once
 #include <windows.h>
 
-#include "core/frame.hpp"
+#include <cstdint>
 
-namespace uagfx::gpu {
-class Renderer;
+namespace uagfx::win {
+struct PlacedWindow;
 }
 
 namespace uagfx::win::statswin {
@@ -16,11 +16,9 @@ namespace uagfx::win::statswin {
 // does (FUN_004722a0: the game mode's message 0x20 with the stat, 13 STR .. 18 LUK, and 1). Its place kept in
 // uaro-graphics\stats-state.txt. On the game's thread.
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
-bool shown();  // 3.0.11-beta.49: open on the screen now (the world dimmed under it)
-// 3.0.11-beta.53: just before the game draws its windows (win/windows_draw) - its own one hidden, never a frame
-void beforeGameDraw();
+void beforeGameDraw();   // just before the game draws its windows (win/windows_draw): its own one hidden
+PlacedWindow& window();  // what the windows' stack asks (win/windows_table)
 
 // 3.0.11-beta.92 (the concept «Контроллер в интерфейсе uaRO», stage 6): played with the controller - the D-pad
 // chooses a stat (its «+» lit, the line saying what a point gives), A adds a point (the game's own message 0x20), B
@@ -28,10 +26,5 @@ void beforeGameDraw();
 // aimed at), left and right less or more, Y the plan reset; in «Довідка» left and right the class
 enum class PadCommand : uint8_t { Up, Down, Raise, Close, Left, Right, TabBack, TabOn, Reset };
 void padCommand(PadCommand c);
-
-// 3.0.11-beta.109 (the concept «Концепция окон и инвентаря», question 4): where it is on the target (win/window_stack:
-// a window opening where another stands goes beside it); false not shown
-bool box(int& x, int& y, int& w, int& h);
-void moveTo(int x, int y);  // 3.0.11-beta.109: a new place on the target, kept
 
 }  // namespace uagfx::win::statswin

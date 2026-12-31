@@ -64,6 +64,18 @@ void PlacedWindow::keep() {
         LOG_INFO("%s: %s cannot be written", kept_.log, path.c_str());
 }
 
+bool PlacedWindow::at(HWND game, UINT m, LPARAM lp, float& x, float& y) const {
+    return shown && (mouseButton(m) || m == WM_MOUSEWHEEL || m == WM_MOUSEMOVE) &&
+           pointerInTarget(game, m, lp, k, targetW, targetH, x, y);
+}
+
+bool PlacedWindow::pointed(float& x, float& y) {
+    int cx = 0, cy = 0;
+    if (moving || !windowstack::cursorIn(win, cx, cy)) return false;
+    x = float(cx) * k - float(stands().x), y = float(cy) * k - float(stands().y);
+    return true;
+}
+
 void PlacedWindow::grab(float x, float y) {
     moving = true;
     windrag::pressed(title_, 0, x, y);

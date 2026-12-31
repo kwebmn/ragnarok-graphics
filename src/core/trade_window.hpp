@@ -71,11 +71,15 @@ struct Show {
     bool dropping = false;  // a bag thing dragged: your side lit (a drop there offers it)
     Late late;
 };
+// 3.0.29-beta.53 (the audit 31.12, task 16): each as one number of all that it holds (core/hash64 Key64) - another
+// number, the window drawn again
+uint64_t keyOf(const Side& side);
+uint64_t keyOf(const Show& sh);
+uint64_t keyOf(const Texts& t);
 
-struct Layout {
+struct Layout : panel::Standing {
     float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;  // the picture in the target
-    panel::Box glass, title, close, mineHead, theirHead, mineZeny, theirZeny, zenyField, warn, hint;
+    panel::Box title, close, mineHead, theirHead, mineZeny, theirZeny, zenyField, warn, hint;
     panel::Box cells[2 * kSlots];  // yours, then the partner's
     panel::Box buttons[3];
 };

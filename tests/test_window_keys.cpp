@@ -1,0 +1,130 @@
+// 3.0.29-beta.53 (the audit 31.12, task 16): what a window is drawn from, as one number (core/hash64 Key64) - another
+// number, its words said again. A member it leaves out stays on the screen as it was: «Монстри карти» of «Планування»
+// were the last map's while the window stood open over a warp
+#include <functional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "core/hash64.hpp"
+#include "core/stat_window.hpp"
+#include "core/trade_window.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+
+namespace {
+
+template <class T>
+using Changes = std::vector<std::function<void(T&)>>;
+
+// How many of the changes, each made alone, give the number of what was there or of another change
+template <class T>
+int unseen(const T& as, const Changes<T>& changes) {
+    std::set<uint64_t> keys = {keyOf(as)};
+    for (const auto& change : changes) {
+        T other = as;
+        change(other);
+        keys.insert(keyOf(other));
+    }
+    return int(changes.size() + 1 - keys.size());
+}
+
+// Every place of an array of its own
+template <class T, class Each>
+void eachOf(Changes<T>& to, int count, const Each& change) {
+    for (int i = 0; i < count; ++i) to.push_back([change, i](T& t) { change(t, i); });
+}
+
+const panel::Picture& picture() {
+    static const panel::Picture p;
+    return p;
+}
+
+}  // namespace
+
+TEST(key64_counts_an_array_by_its_values) {
+    const int a[3] = {1, 2, 3}, b[3] = {1, 2, 4};
+    const bool on[2] = {true, false}, off[2] = {false, true};
+    CHECK_EQ(Key64().add(a).value(), Key64().all(1, 2, 3).value());
+    CHECK(Key64().add(a).value() != Key64().add(b).value());
+    CHECK(Key64().add(on).value() != Key64().add(off).value());
+    CHECK_EQ(Key64().add("words").value(), Key64().add(std::string("words")).value());  // letters are words
+}
+
+TEST(window_keys_the_stats_of_a_character) {
+    using D = statwin::Data;
+    Changes<D> all = {
+        [](D& d) { d.free = 900; },      [](D& d) { d.atk = 901; },        [](D& d) { d.atk2 = 902; },
+        [](D& d) { d.matkMin = 903; },   [](D& d) { d.matkMax = 904; },    [](D& d) { d.hit = 905; },
+        [](D& d) { d.crit = 906; },      [](D& d) { d.def = 907; },        [](D& d) { d.def2 = 908; },
+        [](D& d) { d.mdef = 909; },      [](D& d) { d.mdef2 = 910; },      [](D& d) { d.flee = 911; },
+        [](D& d) { d.flee2 = 912; },     [](D& d) { d.aspd = 913; },       [](D& d) { d.job = 914; },
+        [](D& d) { d.baseLevel = 915; }, [](D& d) { d.jobLevel = 916; },   [](D& d) { d.hpMost = 917; },
+        [](D& d) { d.spMost = 918; },    [](D& d) { d.weight = 919; },     [](D& d) { d.weightMost = 920; },
+        [](D& d) { d.weapon = 921; },    [](D& d) { d.other = 922; },      [](D& d) { d.map = "prontera"; },
+        [](D& d) { d.mapMobs.push_back({1002, 1, 50, "Poring"}); },
+        [](D& d) { d.mapMobs.push_back({1063, 1, 50, "Poring"}); },
+        [](D& d) { d.mapMobs.push_back({1002, 3, 50, "Poring"}); },
+        [](D& d) { d.mapMobs.push_back({1002, 1, 60, "Poring"}); },
+        [](D& d) { d.mapMobs.push_back({1002, 1, 50, "Lunatic"}); },
+    };
+    eachOf(all, statwin::kStats, [](D& d, int i) { d.base[i] = 7; });
+    eachOf(all, statwin::kStats, [](D& d, int i) { d.bonus[i] = 7; });
+    eachOf(all, statwin::kStats, [](D& d, int i) { d.need[i] = 7; });
+    eachOf(all, statwin::kPlanBuffs, [](D& d, int i) { d.learned[i] = 7; });
+    eachOf(all, statwin::kPlanBuffs, [](D& d, int i) { d.buffNow[i] = true; });
+    CHECK_EQ(unseen(D{}, all), 0);
+}
+
+TEST(window_keys_what_the_stats_show) {
+    using S = statwin::Show;
+    Changes<S> all = {
+        [](S& s) { s.hoverRow = 40; },    [](S& s) { s.hoverPlus = 41; },      [](S& s) { s.selected = 42; },
+        [](S& s) { s.hoverBattle = 43; }, [](S& s) { s.pinnedBattle = 44; },   [](S& s) { s.hoverTab = 45; },
+        [](S& s) { s.hoverArrow = 46; },  [](S& s) { s.hoverPlan = 47; },      [](S& s) { s.hoverPlanIndex = 48; },
+        [](S& s) { s.plan.level = 49; },  [](S& s) { s.aspdGoal = 50; },       [](S& s) { s.hoverClose = true; },
+        [](S& s) { s.lastItem = 51; },
+    };
+    eachOf(all, statwin::kStats, [](S& s, int i) { s.plan.base[i] = 7; });
+    eachOf(all, statwin::kPlanBuffs, [](S& s, int i) { s.plan.buffs[i] = 1; });
+    eachOf(all, statwin::kPlanBuffs, [](S& s, int i) { s.buffOn[i] = true; });
+    CHECK_EQ(unseen(S{}, all), 0);
+}
+
+TEST(window_keys_a_side_of_the_trade) {
+    using S = tradewin::Side;
+    Changes<S> all = {[](S& s) { s.zeny = 5000000000; }, [](S& s) { s.zeny = 5; }, [](S& s) { s.ready = true; }};
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].id = 501; });
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].count = 3; });
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].refine = 7; });
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].identified = false; });
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].name = "Jur [3]"; });
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.slots[i].icon = &picture(); });
+    CHECK_EQ(unseen(S{}, all), 0);
+}
+
+TEST(window_keys_what_the_trade_shows) {
+    using S = tradewin::Show;
+    Changes<S> all = {
+        [](S& s) { s.hover = 4; },         [](S& s) { s.hoverButton = 1; }, [](S& s) { s.hoverClose = true; },
+        [](S& s) { s.tip = false; },       [](S& s) { s.typing = true; },   [](S& s) { s.typed = "100"; },
+        [](S& s) { s.traded = true; },     [](S& s) { s.dropping = true; }, [](S& s) { s.late.zeny = true; },
+        [](S& s) { s.typing = true, s.caretOn = false; },
+    };
+    eachOf(all, tradewin::kSlots, [](S& s, int i) { s.late.slots[i] = true; });
+    CHECK_EQ(unseen(S{}, all), 0);
+    S blinks;  // the caret of a field without the keys is not on the screen
+    blinks.caretOn = false;
+    CHECK_EQ(keyOf(blinks), keyOf(S{}));
+}
+
+TEST(window_keys_the_trades_words) {
+    using T = tradewin::Texts;
+    CHECK_EQ(unseen(T{}, Changes<T>{
+                             [](T& t) { t.title = "a"; }, [](T& t) { t.partner = "a"; }, [](T& t) { t.you = "a"; },
+                             [](T& t) { t.zeny = "a"; }, [](T& t) { t.ready = "a"; }, [](T& t) { t.trade = "a"; },
+                             [](T& t) { t.cancel = "a"; }, [](T& t) { t.late = "a"; }, [](T& t) { t.hint = "a"; },
+                             [](T& t) { t.info = "a"; }}),
+             0);
+}

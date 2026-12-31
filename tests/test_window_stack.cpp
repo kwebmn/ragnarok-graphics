@@ -1,6 +1,7 @@
 // 3.0.11-beta.108 (the concept «Концепция окон и инвентаря», stage 1; the owner 31.10: «окна одно поверх другого не
 // появляются», answers 4-8 «ок»): the driver's windows in one stack - drawn bottom up, the mouse, the keys and the
 // controller the top's; a window opened or clicked in comes on top; the top one of two or more gets the gold edge
+#include <map>
 #include <vector>
 
 #include "core/window_stack.hpp"
@@ -51,6 +52,12 @@ TEST(window_stack_a_new_window_beside_the_one_in_its_place) {
     CHECK(same(left, Box{892, 100, 300, 200}));  // no room right: left
     const Box cascade = winstack::place(Box{150, 150, 600, 200}, {Box{100, 100, 1500, 300}}, 1920, 1080, 8, 24);
     CHECK(same(cascade, Box{124, 124, 600, 200}));  // no room either side: down and right
+    // 3.0.29-beta.53 (seen live: «Речі» opened over «Візок», 21 pixels short of room on its left): as far as the edge
+    // lets it, when only a sliver is shared then
+    const Box bag = winstack::place(Box{520, 238, 949, 796}, {Box{942, 229, 563, 473}}, 1920, 1080, 14, 42);
+    CHECK(same(bag, Box{0, 229, 949, 796}));
+    const Box edge = winstack::place(Box{150, 150, 400, 200}, {Box{0, 100, 520, 300}}, 900, 1080, 8, 24);
+    CHECK(same(edge, Box{500, 100, 400, 200}));
     const Box held = winstack::place(Box{1700, 1000, 300, 200}, {}, 1920, 1080, 8, 24);
     CHECK(same(held, Box{1620, 880, 300, 200}));  // inside the screen
 }
@@ -100,6 +107,102 @@ TEST(window_stack_docked_pair_whole_on_the_screen) {
     CHECK(p.leader.x == 450 && p.follower.x == 0);
     p = winstack::docked(Box{1700, 100, 600, 300}, Box{0, 0, 450, 300}, Side::Left, 1920, 1080);
     CHECK(p.leader.x == 1320 && p.follower.x == 870);
+}
+
+namespace {
+
+// The two as they stand on the screen, moved as the docking says; `kept`: where each stands when opened the next time
+struct Pair {
+    winstack::Docking docking;
+    std::optional<winstack::Box> bag, beside;
+    std::map<winstack::Win, std::pair<int, int>> kept;
+
+    size_t frame(winstack::Docking::Now now) {
+        now.bag = bag, now.beside = beside;
+        const auto moves = docking.frame(now, 1920, 1080);
+        for (const auto& m : moves) {
+            winstack::Box& b = m.win == winstack::Win::Items ? *bag : *beside;
+            b.x = m.x, b.y = m.y;
+            if (m.keep) kept[m.win] = {m.x, m.y};
+        }
+        return moves.size();
+    }
+};
+
+}  // namespace
+
+// 3.0.29-beta.53 (seen live 31.12: «Речі» opened by the storage itself stood at 818 ever after, not at the player's
+// 520): whichever of the two opens first they stand the same, and a place taken for the other's sake is never kept
+TEST(window_docking_gives_the_bag_its_own_place_back) {
+    using winstack::Box;
+    using winstack::Win;
+    const Box own{520, 238, 949, 796}, storage{0, 238, 804, 728};
+    for (const bool bagFirst : {true, false}) {
+        Pair p;
+        winstack::Docking::Now now;
+        now.partner = Win::Storage;
+        (bagFirst ? p.bag : p.beside) = bagFirst ? own : storage;
+        CHECK_EQ(p.frame(now), size_t(0));
+        (bagFirst ? p.beside : p.bag) = bagFirst ? storage : own;
+        now.opened = true;
+        p.frame(now);
+        CHECK(same(*p.bag, Box{804, 238, 949, 796}) && same(*p.beside, storage));
+        CHECK(p.docking.side() == winstack::Side::Left);
+        now.opened = false;
+        CHECK_EQ(p.frame(now), size_t(0));  // and there they stay
+        p.beside.reset();
+        now.partner = Win::Equip;  // the storage closed: the next one's turn
+        p.frame(now);
+        CHECK(same(*p.bag, own) && !p.docking.side());
+        CHECK(p.kept.empty());
+    }
+}
+
+TEST(window_docking_keeps_where_the_player_drags_the_two) {
+    using winstack::Box;
+    using winstack::Win;
+    Pair p;
+    p.bag = Box{800, 200, 600, 700}, p.beside = Box{300, 150, 450, 600};
+    winstack::Docking::Now now;
+    now.opened = true;
+    CHECK_EQ(p.frame(now), size_t(1));  // the equipment to its left; the bag has room
+    CHECK(same(*p.beside, Box{350, 200, 450, 600}) && p.kept.empty());
+    now.opened = false, now.besideDragged = true;
+    p.beside->x = 100, p.beside->y = 300;  // led by its title: the bag follows
+    p.frame(now);
+    CHECK(same(*p.bag, Box{550, 300, 600, 700}) && p.kept.empty());
+    now.besideDragged = false;  // let go
+    p.frame(now);
+    CHECK(p.kept[Win::Items] == std::make_pair(550, 300) && p.kept[Win::Equip] == std::make_pair(100, 300));
+    CHECK_EQ(p.frame(now), size_t(0));
+    now.bagDragged = now.apart = true;  // Shift: each by itself
+    p.bag->x = 900;
+    CHECK_EQ(p.frame(now), size_t(0));
+    CHECK(!p.docking.side());
+    now.bagDragged = now.apart = false;
+    CHECK_EQ(p.frame(now), size_t(0));
+    CHECK_EQ(p.beside->x, 100);
+}
+
+// The storage opened with the equipment docked: the bag goes to it from its own place, and back there after it
+TEST(window_docking_another_beside_the_bag) {
+    using winstack::Box;
+    using winstack::Win;
+    const Box own{520, 238, 949, 796};
+    Pair p;
+    winstack::Docking::Now now;
+    now.opened = true;
+    p.bag = own, p.beside = Box{0, 200, 672, 587};
+    p.frame(now);
+    CHECK_EQ(p.bag->x, 672);
+    const Box gear = *p.beside;
+    now.partner = Win::Storage, p.beside = Box{0, 238, 804, 728};
+    p.frame(now);
+    CHECK_EQ(p.bag->x, 804);
+    now.partner = Win::Equip, now.opened = false, p.beside = gear;  // the storage closed, the equipment still open
+    p.frame(now);
+    CHECK(same(*p.bag, own) && same(*p.beside, gear));
+    CHECK(p.kept.empty());
 }
 
 // 3.0.22-beta.40 (the owner's interface over the MCP: the character block's size grip over «Навички»): a point under a

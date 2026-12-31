@@ -1,152 +1,44 @@
 #include "win/stat_window.hpp"
 
-#include <windowsx.h>
-
 #include <algorithm>
-#include <cmath>
-#include <cstdint>
 #include <cstdio>
 #include <map>
 #include <string>
-#include <vector>
 
 #include "core/char_status.hpp"
+#include "core/hash64.hpp"
 #include "core/layout.hpp"
-#include "core/settings/strings.hpp"
 #include "core/stat_math.hpp"
 #include "core/stat_window.hpp"
 #include "core/ui_style.hpp"
-#include "pad/win/game_window.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/equip_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
-#include "win/real_ddraw.hpp"
+#include "win/placed_part.hpp"
 #include "win/reference_load.hpp"
-#include "win/ui_cost.hpp"
-#include "win/window_input.hpp"
-#include "win/window_shadow.hpp"
-#include "win/uaui.hpp"
 #include "uikit/stats_live.hpp"
-#include "win/live_part.hpp"
-#include "win/ui_sheet.hpp"
-#include "win/window_stack.hpp"
-#include "win/words.hpp"
 
 namespace uagfx::win::statswin {
 namespace {
 
 namespace sw = uagfx::statwin;
+namespace sl = uikit::stats;
+using sw::Part;
 
-// uaRO.exe's: the windows' manager's «Характеристики» (UI window 0xB, its class's vtable, its SendMsg FUN_004722a0 -
-// message 6 with 0x87 its close button), a window's shown flag; the game mode's SendMsg (FUN_005707d0, vtable + 0x14)
-// and its message 0x20 a stat's point (13 STR .. 18 LUK, 1)
-constexpr uint32_t kWindowMgr = 0x727ED8, kStatsAt = kWindowMgr + 0x80, kStatsClass = 0x698700;
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kStatsSendMsg = 0x4722A0;
-constexpr int kButtonMsg = 6, kCloseButton = 0x87;
-constexpr int kRaiseMsg = 0x20, kFirstStat = 13;
+// uaRO.exe's: its window (UI window 0xB) and that one's close button; the game mode's message 0x20 - a stat's point
+// (13 STR .. 18 LUK, 1)
+constexpr gamewnd::Known kStats{gamewnd::kManager + 0x80, 0x698700, 0x4722A0};
+constexpr int kCloseButton = 0x87, kRaiseMsg = 0x20, kFirstStat = 13;
 constexpr ULONGLONG kReadMs = 200;
 
-
-struct State {
-    // 3.0.18-beta.101 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): live - its head by RmlUi, its body layered
-    LivePart<uikit::stats::Model> live;
-    int sheetGen = 0;
-    bool sheetShown = false;
-    WindowShadow shadow;  // 3.0.11-beta.49
-    bool on = false, shown = false, hid = false, stateRead = false;
-    float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
-    float fx = 0.57f, fy = 0.2f;  // its place: a share of the free room to its left and above it (the concept's)
-    sw::Data data;
-    ULONGLONG readAt = 0;
-    sw::Show show;
-    int tab = 0, refJob = -1;  // 3.0.11-beta.267: the tab shown, the class «Довідка» tells of (-1 the character's)
-    int planFor = -1;          // .268: the level and the free points the plan was last made from
-    // 3.0.11-beta.296: the plans kept by character (uaro-graphics\stat-plans.txt), whose this one is, what was written
-    std::map<std::string, sw::SavedPlan> plans;
-    bool plansRead = false;
-    std::string planOwner, plansWritten;
-    int padRow = 0;  // .296: «Планування»'s row the controller is on - 0 the level, 1-6 the stats, 7 the ASPD aimed at,
-                     // .297: 8-10 the buffs
-    sw::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
-    bool moving = false;
-    float grabX = 0, grabY = 0;
-    int told = 0, pressesTold = 0;
-};
-
-constexpr int kPadRows = sw::kStats + 2 + sw::kPlanBuffs;  // .297
-
-State& state() {
-    static State s;
-    return s;
-}
-
-uint32_t gameWindow() {
-    const uint32_t w = read32(kStatsAt);
-    return w && read32(w) == kStatsClass ? w : 0;
-}
-
-void hold(State& s, uint32_t window, bool on) {
-    if (!window) {
-        s.hid = false;
-        return;
-    }
-    if (on) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && !s.hid) {
-            LOG_INFO("stats: the game's «Характеристики» window hidden for the new one (its shown flag 0)");
-            s.hid = true;
-        }
-    } else if (s.hid) {
-        write32(window + kShown, 1);
-        s.hid = false;
-        LOG_INFO("stats: the game's «Характеристики» window back");
-    }
-}
-
-void readState(State& s) {
-    if (s.stateRead) return;
-    s.stateRead = true;
-    std::string text;
-    float x = 0, y = 0;
-    if (readTextFile(layout::join(gameDir(), layout::kStatsState), text) &&
-        std::sscanf(text.c_str(), "at %f %f", &x, &y) == 2 && x >= 0 && x <= 1 && y >= 0 && y <= 1) {
-        s.fx = x;
-        s.fy = y;
-    }
-}
-
-// 3.0.11-beta.296: the plans across the game's starts - read once, a character's taken when its name is known,
-// written when one changed
-void readPlans(State& s) {
-    if (s.plansRead) return;
-    s.plansRead = true;
-    std::string text;
-    if (readTextFile(layout::join(gameDir(), layout::kStatPlans), text)) s.plans = sw::parsePlans(text);
-    s.plansWritten = sw::plansText(s.plans);
-}
-
-void keepPlans(State& s) {
-    if (s.planOwner.empty()) return;
-    s.plans[s.planOwner] = sw::SavedPlan{s.show.plan, s.show.aspdGoal};
-    const std::string text = sw::plansText(s.plans);
-    if (text == s.plansWritten) return;
-    const std::string path = layout::join(gameDir(), layout::kStatPlans);
-    if (writeFileAtomic(path, text))
-        s.plansWritten = text;
-    else if (s.told++ < 12)
-        LOG_INFO("stats: %s cannot be written", path.c_str());
-}
+constexpr PlacedWindow::Kept kKept{"stats", layout::kStatsState, {0.57f, 0.2f}, uistyle::readingScale};
 
 // .297, .298: the plan buffs' skills as learned, from the session's skill list (win/skill_window's: a node's record
 // at +8 - the skill +4, its level +12)
@@ -185,13 +77,6 @@ void readMapMobs(sw::Data& d) {
     }
 }
 
-void keepState(const State& s) {
-    char text[48];
-    std::snprintf(text, sizeof text, "at %.4f %.4f\n", s.fx, s.fy);
-    const std::string path = layout::join(gameDir(), layout::kStatsState);
-    if (!writeFileAtomic(path, std::string(text))) LOG_INFO("stats: %s cannot be written", path.c_str());
-}
-
 // 3.0.11-beta.264 (the «Характеристики» concept, stage 1): the server's numbers against core/stat_math's from the
 // stats alone - told the log once a change (20 at most): with nothing worn and no buffs they must be the same; a
 // difference elsewhere is the things' and the buffs' (or a formula of ours to look at)
@@ -227,427 +112,201 @@ void serverCheck(const charstatus::Status& st, int weapon, int other) {
     LOG_INFO("stats: the server's against the formulas - %s", line);
 }
 
-void readData(State& s) {
+void readData(sw::Data& d) {
     charstatus::Status st;
     if (!readOwnStatus(st)) return;
-    sw::Data& d = s.data;
-    for (int i = 0; i < sw::kStats; ++i) {
-        d.base[i] = st.statBase[i];
-        d.bonus[i] = st.statBonus[i];
-        d.need[i] = st.statNeed[i];
-    }
+    std::copy(st.statBase, st.statBase + sw::kStats, d.base);
+    std::copy(st.statBonus, st.statBonus + sw::kStats, d.bonus);
+    std::copy(st.statNeed, st.statNeed + sw::kStats, d.need);
     d.free = st.statusPoints;
-    d.atk = st.atk;
-    d.atk2 = st.atk2;
-    d.matkMin = st.matkMin;
-    d.matkMax = st.matkMax;
-    d.hit = st.hit;
-    d.crit = st.crit;
-    d.def = st.def;
-    d.def2 = st.def2;
-    d.mdef = st.mdef;
-    d.mdef2 = st.mdef2;
-    d.flee = st.flee;
-    d.flee2 = st.flee2;
+    d.atk = st.atk, d.atk2 = st.atk2;
+    d.matkMin = st.matkMin, d.matkMax = st.matkMax;
+    d.hit = st.hit, d.crit = st.crit;
+    d.def = st.def, d.def2 = st.def2;
+    d.mdef = st.mdef, d.mdef2 = st.mdef2;
+    d.flee = st.flee, d.flee2 = st.flee2;
     d.aspd = st.aspd;
     d.job = int(read32(kJobAt));  // 3.0.11-beta.266: the panel «Як рахується»'s
-    d.baseLevel = st.baseLevel;
-    d.jobLevel = st.jobLevel;
-    d.hpMost = st.hpMost;
-    d.spMost = st.spMost;
-    d.weight = st.weight;
-    d.weightMost = st.weightMost;
-    readMapMobs(d);  // 3.0.11-beta.296
-    readLearned(d);  // 3.0.11-beta.297, .298: the buffs the plan can count
+    d.baseLevel = st.baseLevel, d.jobLevel = st.jobLevel;
+    d.hpMost = st.hpMost, d.spMost = st.spMost;
+    d.weight = st.weight, d.weightMost = st.weightMost;
+    readMapMobs(d);
+    readLearned(d);
     const sw::Hands hands = equipwin::handsNow();  // 3.0.27-beta.84: the worn weapon, not one its ASPD fits
-    d.weapon = hands.weapon;
-    d.other = hands.other;
+    d.weapon = hands.weapon, d.other = hands.other;
     for (int i = 0; i < sw::kPlanBuffs; ++i) d.buffNow[i] = buffoverlay::timers().on(sw::kPlanBuffSpecs[i].icon);
-    serverCheck(st, d.weapon, d.other);  // 3.0.11-beta.264
+    serverCheck(st, d.weapon, d.other);
 }
 
-sw::Texts texts() { return sw::textsIn(language()); }  // 3.0.27-beta.84: core/stat_texts (its host test)
+struct Stats final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::refit> {
+    Stats() : PlacedPart(winstack::Win::Stats, kKept) {}
 
-void render(State& s) {
-    ++s.sheetGen;
-}
+    gamewnd::Behind game{kStats, "stats: the game's «Характеристики» window"};
+    sw::Data data;
+    uint64_t dataKey = 0;
+    ULONGLONG readAt = 0;
+    sw::Show show;
+    int tab = 0, refJob = -1;  // 3.0.11-beta.267: the tab shown, the class «Довідка» tells of (-1 the character's)
+    int padRow = 0;            // .296: «Планування»'s row in the controller's frame (core/stat_window planPartOf)
+    // .296: the plans kept by character (uaro-graphics\stat-plans.txt), whose this one is; what was written last
+    std::map<std::string, sw::SavedPlan> plans;
+    bool plansRead = false;
+    std::string owner;
+    uint64_t keptPlan = 0;
+    int planFor = -1;  // .268: the level and the free points the plan was last made from
 
-void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const panel::Box& b = s.layout.glass;
-    const float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Stats, game, &r, false);
-}
+    void frame(HWND wnd, bool now, double pixels, int w, int h) {
+        turn(now, "stats: [interface] status");
+        const uint32_t window = game.hold(on);
+        if (!open(on && window, wnd, pixels, w, h)) return hide();
+        const ULONGLONG t = GetTickCount64();
+        if (fresh || t - readAt >= kReadMs) {
+            readAt = t;
+            readData(data);
+            dataKey = sw::keyOf(data);
+        }
+        plan();
+        lay(Key64().all(dataKey, tab, refJob).value(), [this] {
+            return sw::layout(0, 0, scale, data, sw::textsIn(language()), measure, tab, refJob);
+        });
+        float x = 0, y = 0;
+        sw::Hit lit = pointed(x, y) ? sw::hitTest(layout, x, y) : sw::Hit{};
+        if (uapad::runtime::navLook().shown) {  // 3.0.11-beta.92, .296: the controller's stat or row instead
+            if (tab == 0) lit = {Part::Plus, show.selected = std::max(show.selected, 0)};
+            if (tab == sw::kPlanTab) lit = sw::planPartOf(padRow);
+        }
+        sw::point(show, lit);
+        sw::follow(data, show);
+        give(Key64().all(dataKey, sw::keyOf(show), tab, refJob).value(), [this](sl::Model& m) {
+            sl::fill(m, made, data, show, sw::textsIn(language()), measure);
+        });
+    }
 
-void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Stats, nullptr, nullptr, false);
-    s.shown = false;
-    s.moving = false;
-}
+    // The plan: a character's kept one taken once its name is known; begun from the character as it is, and gone on
+    // with after a level or a point spent; written when it changed
+    void plan() {
+        const std::string path = layout::join(gameDir(), layout::kStatPlans);
+        if (!plansRead) {
+            plansRead = true;
+            std::string text;
+            if (readTextFile(path, text)) plans = sw::parsePlans(text);
+        }
+        const auto key = [this] {
+            return Key64().all(show.plan.base, show.plan.level, show.plan.buffs, show.aspdGoal).value();
+        };
+        if (const std::string own = readOwnName(); !own.empty() && own != owner && data.baseLevel > 0) {
+            owner = own;
+            const auto kept = plans.find(own);
+            const sw::SavedPlan was = kept == plans.end() ? sw::SavedPlan{} : kept->second;
+            show.plan = was.plan, show.aspdGoal = was.aspdGoal;
+            keptPlan = key();
+            planFor = -1;
+            if (kept != plans.end() && tell()) LOG_INFO("stats: the kept plan taken (level %d)", was.plan.level);
+        }
+        const int from = data.baseLevel * 1000 + data.free;
+        if (show.plan.level < data.baseLevel || planFor != from) {
+            show.plan = sw::planAfter(data, show.plan);
+            planFor = from;
+        }
+        if (owner.empty() || key() == keptPlan) return;
+        keptPlan = key();
+        plans[owner] = sw::SavedPlan{show.plan, show.aspdGoal};
+        if (!writeFileAtomic(path, sw::plansText(plans)) && tell())
+            LOG_INFO("stats: %s cannot be written", path.c_str());
+    }
 
-bool raise(int stat) {
-    return gamemode::tell(kRaiseMsg, kFirstStat + stat, 1);
-}
+    void raise(int stat, const char* how) {
+        show.selected = stat;
+        if (!sw::canRaise(data, stat)) return;
+        const bool sent = gamemode::tell(kRaiseMsg, kFirstStat + stat, 1);
+        readAt = 0;
+        if (tell()) LOG_INFO("stats: %s +1 by %s %s", sw::kNames[stat], how, sent ? "asked" : "not asked");
+    }
 
-void closeGameWindow() {
-    const uint32_t window = gameWindow();
-    if (window && read32(read32(window) + kSendMsgSlot) == kStatsSendMsg)
-        reinterpret_cast<SendMsgFn>(uintptr_t(kStatsSendMsg))(window, 0, kButtonMsg, kCloseButton, 0, 0);
+    void close() { gamewnd::press(kStats.now(), kCloseButton); }
+
+    bool mouse(HWND wnd, UINT m, LPARAM lp, LRESULT& result) {
+        float x = 0, y = 0;
+        if (!at(wnd, m, lp, x, y)) return false;
+        if (dragged(m, x, y)) return result = 0, true;
+        const sw::Hit hit = sw::hitTest(layout, x - float(layout.x), y - float(layout.y));
+        if (hit.part == Part::None || m == WM_MOUSEMOVE) return false;
+        if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) press(hit, x, y);
+        return result = 0, true;
+    }
+
+    void press(const sw::Hit& hit, float x, float y) {
+        if (const int row = sw::planRowOf(hit.part, hit.index); row >= 0) {
+            const bool more = hit.part == Part::PlanPlus || (hit.part != Part::PlanMinus && hit.index > 0);
+            const int step = hit.part != Part::Goal && GetKeyState(VK_SHIFT) < 0 ? 10 : 1;
+            return sw::planStep(data, show, row, more ? step : -step);
+        }
+        switch (hit.part) {
+            case Part::Close:
+                if (tell()) LOG_INFO("stats: its close - the game's own window asked to close (its 0x87)");
+                close();
+                break;
+            case Part::Plus: raise(hit.index, "its «+»"); break;
+            case Part::Row:
+                show.selected = hit.index;
+                show.pinnedBattle = -1;
+                break;
+            case Part::Battle:  // 3.0.11-beta.266: a battle row's formulas kept in the panel (again: let go)
+                show.pinnedBattle = show.pinnedBattle == hit.index ? -1 : hit.index;
+                break;
+            case Part::Tab:
+                tab = hit.index;
+                if (tell()) LOG_INFO("stats: the tab %d", tab);
+                break;
+            case Part::PlanReset: show.plan = sw::planFrom(data); break;
+            case Part::Arrow: refJob = sw::classBeside(made.refJob, hit.index ? 1 : -1); break;
+            case Part::Title: grab(x, y); break;
+            default: break;
+        }
+    }
+
+    void pad(PadCommand c) {
+        const bool sides = c == PadCommand::Left || c == PadCommand::Right;
+        const bool rows = c == PadCommand::Up || c == PadCommand::Down;
+        const int by = c == PadCommand::Right || c == PadCommand::Down || c == PadCommand::TabOn ? 1 : -1;
+        if (c == PadCommand::Close) return close();
+        if (c == PadCommand::TabBack || c == PadCommand::TabOn) {
+            tab = (tab + by + sw::kTabs) % sw::kTabs;
+        } else if (tab == sw::kPlanTab) {
+            if (rows) padRow = sw::planRowBeside(data, padRow, by);
+            if (sides) sw::planStep(data, show, padRow, by);
+            if (c == PadCommand::Reset) show.plan = sw::planFrom(data);
+        } else if (tab == sw::kRefTab) {
+            if (sides) refJob = sw::classBeside(made.refJob, by);
+        } else {
+            const int stat = std::max(show.selected, 0);
+            if (rows) show.selected = (stat + by + sw::kStats) % sw::kStats;
+            if (c == PadCommand::Raise) raise(stat, "the controller's A");
+        }
+    }
+};
+
+Stats& state() {
+    static Stats s;
+    return s;
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, double k, int targetWidth, int targetHeight) {
-    State& s = state();
-    if (on != s.on) {
-        s.on = on;
-        s.key.clear();
-        LOG_INFO("stats: [interface] status = %d", on ? 1 : 0);
-    }
-    const bool world = inGameWorld();
-    const uint32_t window = world ? gameWindow() : 0;
-    if (world) hold(s, window, on);
-    if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
-        hide(s);
-        return;
-    }
-    readState(s);
-    // 3.0.18-beta.151: times its own size (its corner pulled)
-    const float scale = uistyle::readingScale(k) * windowstack::sizeOf(winstack::Win::Stats);
-    s.k = float(k);
-    s.scale = scale;
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
-    const ULONGLONG now = GetTickCount64();
-    if (now - s.readAt >= kReadMs) {
-        s.readAt = now;
-        readData(s);
-    }
-    const sw::Texts t = texts();
-    s.layout = sw::layout(0, 0, scale, s.data, t, measure, s.tab, s.refJob);
-    if (s.live.shown()) uikit::stats::refit(s.live.doc.doc(), s.layout);  // 3.0.18-beta.101: its drawn boxes
-    s.layout.x = int(std::lround(s.fx * float(std::max(0, targetWidth - s.layout.w))));
-    s.layout.y = int(std::lround(s.fy * float(std::max(0, targetHeight - s.layout.h))));
-    s.show.hoverRow = s.show.hoverPlus = s.show.hoverBattle = s.show.hoverTab = s.show.hoverArrow = -1;
-    s.show.hoverPlan = s.show.hoverPlanIndex = -1;
-    // 3.0.11-beta.296: the character's kept plan, once its name is known
-    readPlans(s);
-    if (const std::string own = readOwnName(); !own.empty() && own != s.planOwner && s.data.baseLevel > 0) {
-        s.planOwner = own;
-        const auto kept = s.plans.find(own);
-        s.show.plan = kept != s.plans.end() ? kept->second.plan : sw::Plan{};
-        s.show.aspdGoal = kept != s.plans.end() ? kept->second.aspdGoal : 0;
-        s.planFor = -1;
-        if (kept != s.plans.end() && s.told++ < 12)
-            LOG_INFO("stats: the kept plan taken (level %d)", s.show.plan.level);
-    }
-    // 3.0.11-beta.268: the plan starts from the character as it is, and again after a level or a point spent
-    if (s.show.plan.level < s.data.baseLevel || s.planFor != s.data.baseLevel * 1000 + s.data.free) {
-        const bool fresh = s.show.plan.level == 0 || s.show.plan.level < s.data.baseLevel;
-        sw::Plan p = sw::planFrom(s.data);
-        if (!fresh) {  // the planned stats kept where they are still above the character's
-            p.level = std::max(p.level, s.show.plan.level);
-            for (int i = 0; i < sw::kStats; ++i) p.base[i] = std::max(p.base[i], s.show.plan.base[i]);
-        }
-        s.show.plan = p;
-        s.planFor = s.data.baseLevel * 1000 + s.data.free;
-    }
-    keepPlans(s);  // .296: written when it changed
-    s.show.hoverClose = false;
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::Stats, cx, cy) && !s.moving) {
-        const sw::Hit h = sw::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == sw::Part::Row) s.show.hoverRow = h.index;
-        if (h.part == sw::Part::Plus) s.show.hoverPlus = h.index;
-        if (h.part == sw::Part::Battle) s.show.hoverBattle = h.index;  // 3.0.11-beta.266
-        if (h.part == sw::Part::Tab) s.show.hoverTab = h.index;        // 3.0.11-beta.267
-        if (h.part == sw::Part::Arrow) s.show.hoverArrow = h.index;
-        if (h.part == sw::Part::PlanMinus || h.part == sw::Part::PlanPlus || h.part == sw::Part::PlanLevel ||
-            h.part == sw::Part::PlanReset || h.part == sw::Part::Goal ||
-            h.part == sw::Part::PlanBuff) {  // .268, .269, .297
-            s.show.hoverPlan = int(h.part);
-            s.show.hoverPlanIndex = h.index;
-        }
-        s.show.hoverClose = h.part == sw::Part::Close;
-    }
-    if (uapad::runtime::navLook().shown && s.tab == 0) {  // 3.0.11-beta.92: the controller's stat - its «+» lit
-        if (s.show.selected < 0 || s.show.selected > 5) s.show.selected = 0;
-        s.show.hoverPlus = s.show.selected;
-    }
-    if (uapad::runtime::navLook().shown && s.tab == sw::kPlanTab) {  // .296: the controller's row - its › or + lit
-        s.padRow = std::clamp(s.padRow, 0, kPadRows - 1);
-        s.show.hoverPlan = int(s.padRow == 0                ? sw::Part::PlanLevel
-                               : s.padRow <= sw::kStats     ? sw::Part::PlanPlus
-                               : s.padRow == sw::kStats + 1 ? sw::Part::Goal
-                                                            : sw::Part::PlanBuff);  // .297: the buffs' chips
-        s.show.hoverPlanIndex = s.padRow >= 1 && s.padRow <= sw::kStats ? s.padRow - 1
-                                : s.padRow > sw::kStats + 1             ? s.padRow - sw::kStats - 2
-                                                                        : 1;
-    }
-    for (int i = 0; i < sw::kPlanBuffs; ++i) s.show.buffOn[i] = sw::planBuff(s.data, s.show.plan, i);  // .297
-    // 3.0.24-beta.50 (the audit 28.11, item 7): «Як рахується» keeps the item told of last; opened, the first stat a
-    // point can raise
-    if (s.show.hoverRow >= 0 || s.show.hoverPlus >= 0 || s.show.hoverBattle >= 0 || s.show.pinnedBattle >= 0)
-        s.show.lastItem = sw::explainedItem(s.show);
-    else if (s.show.lastItem < 0)
-        s.show.lastItem = sw::firstToTell(s.data);
-    const sw::Data& d = s.data;
-    std::string key = std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + ';' + std::to_string(scale) +
-                      ';' + std::to_string(s.show.hoverRow) + ',' + std::to_string(s.show.hoverPlus) + ',' +
-                      std::to_string(s.show.selected) + (s.show.hoverClose ? "x" : "") + ';' + std::to_string(d.free) +
-                      ';' + std::to_string(s.show.hoverBattle) + ',' + std::to_string(s.show.pinnedBattle) + ';' +
-                      std::to_string(d.job) + ',' + std::to_string(d.baseLevel) + ',' + std::to_string(d.jobLevel) +
-                      ',' + std::to_string(d.hpMost) + ',' + std::to_string(d.spMost) + ',' + std::to_string(d.weight) +
-                      ',' + std::to_string(d.weightMost) + ';' + std::to_string(s.tab) + ',' +
-                      std::to_string(s.layout.refJob) + ',' + std::to_string(s.show.hoverTab) + ',' +
-                      std::to_string(s.show.hoverArrow) + ';' + std::to_string(s.show.hoverPlan) + ',' +
-                      std::to_string(s.show.hoverPlanIndex) + ';' + std::to_string(s.show.plan.level) + ':' +
-                      std::to_string(s.show.aspdGoal) + ':' + std::to_string(s.show.lastItem) + ':';  // .50
-    for (int i = 0; i < sw::kStats; ++i) key += std::to_string(s.show.plan.base[i]) + ',';
-    key += ';';  // .297, .298
-    for (int i = 0; i < sw::kPlanBuffs; ++i) key += std::to_string(d.learned[i]);
-    for (int i = 0; i < sw::kPlanBuffs; ++i)
-        key += std::to_string(s.show.plan.buffs[i]) + (d.buffNow[i] ? "n" : "") + (s.show.buffOn[i] ? "o," : ",");
-    for (int i = 0; i < sw::kStats; ++i)
-        key += std::to_string(d.base[i]) + '+' + std::to_string(d.bonus[i]) + '/' + std::to_string(d.need[i]) + ',';
-    const int battle[] = {d.atk, d.atk2, d.matkMin, d.matkMax, d.hit, d.crit, d.def, d.def2, d.mdef, d.mdef2, d.flee,
-                          d.flee2, d.aspd, d.weapon, d.other};
-    for (int v : battle) key += std::to_string(v) + ',';
-    if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");
-        drawn != s.key) {  // 3.0.18-beta.29: uaUI's or the picture  // its grounds
-        s.key = drawn;
-        render(s);
-    }
-    s.shown = true;
-    block(s, game);
-}
+PlacedWindow& window() { return state(); }
 
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, k, targetWidth, targetHeight);
-    State& s = state();
-    namespace sl = uikit::stats;
-    s.sheetShown = s.live.frame("stats", s.shown, s.layout.x, s.layout.y, s.sheetGen, sl::rml(), sl::bind,
-                                [&](sl::Model& m) {
-                                    m.ground = s.live.ground();
-                                    sl::fill(m, s.layout, s.data, s.show, texts(), measure);
-                                });
+    state().frame(game, on, k, targetWidth, targetHeight);
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    s.live.raise();  // 3.0.18-beta.43: at its place in the windows' stack
-    if (!s.shown || s.k <= 0 || ((s.picture.width <= 0 || s.picture.height <= 0) && !s.sheetShown)) return;
-    int cursor = -1, cx = 0, cy = 0;  // under the game's own cursor, as the minimap
-    if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
-    const panel::Box& g = s.layout.glass;  // 3.0.11-beta.49: its shadow under it
-    // 3.0.18-beta.43: the shadow the driver's, under uaUI's window too
-    s.shadow.draw(record, renderer, s.layout.x + int(g.x), s.layout.y + int(g.y), int(g.w), int(g.h),
-                  12 * s.scale, s.scale, s.k);
-    if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
-}
-
-bool shown() { return state().shown; }
-
-// .296: a plan's row moved by the controller's left (-1) or right (+1): the level, a stat, the ASPD aimed at
-void padPlanStep(State& s, int by) {
-    if (s.padRow > sw::kStats + 1) {  // .297: a buff's chip - on or off
-        const int b = s.padRow - sw::kStats - 2;
-        s.show.plan.buffs[b] = sw::planBuff(s.data, s.show.plan, b) ? 0 : 1;
-        return;
-    }
-    const int most = uagfx::statmath::baby(s.data.job) ? uagfx::statmath::kMaxBabyStat : uagfx::statmath::kMaxStat;
-    if (s.padRow == 0) {
-        s.show.plan.level = std::clamp(s.show.plan.level + by, s.data.baseLevel, 99);
-    } else if (s.padRow <= sw::kStats) {
-        int& v = s.show.plan.base[s.padRow - 1];
-        v = std::clamp(v + by, s.data.base[s.padRow - 1], most);
-    } else {
-        const int now = s.show.aspdGoal > 0 ? s.show.aspdGoal : std::min(190, s.data.aspd + 5);
-        s.show.aspdGoal = std::clamp(now + by, std::max(1, s.data.aspd), 190);
-    }
-}
+bool mouse(HWND game, UINT m, WPARAM, LPARAM lp, LRESULT& result) { return state().mouse(game, m, lp, result); }
 
 void padCommand(PadCommand c) {
-    State& s = state();
-    if (!s.shown) return;
-    if (s.show.selected < 0 || s.show.selected > 5) s.show.selected = 0;
-    switch (c) {  // 3.0.11-beta.296: the tabs, «Планування»'s rows and «Довідка»'s classes too
-        case PadCommand::TabBack:
-        case PadCommand::TabOn:
-            s.tab = (s.tab + (c == PadCommand::TabOn ? 1 : sw::kTabs - 1)) % sw::kTabs;
-            return;
-        case PadCommand::Close: closeGameWindow(); return;
-        default: break;
-    }
-    if (s.tab == sw::kPlanTab) {
-        const auto offered = [&](int row) {  // .297: a buff's row only when its chip is there
-            return row <= sw::kStats + 1 || sw::planBuffOffered(s.data, row - sw::kStats - 2);
-        };
-        if (c == PadCommand::Up || c == PadCommand::Down) {
-            const int by = c == PadCommand::Up ? kPadRows - 1 : 1;
-            do s.padRow = (s.padRow + by) % kPadRows;
-            while (!offered(s.padRow));
-        }
-        if (c == PadCommand::Left || c == PadCommand::Right) padPlanStep(s, c == PadCommand::Right ? 1 : -1);
-        if (c == PadCommand::Reset) s.show.plan = sw::planFrom(s.data);
-        return;
-    }
-    if (s.tab == sw::kRefTab) {
-        if (c != PadCommand::Left && c != PadCommand::Right) return;
-        const std::vector<int> jobs = uagfx::statmath::jobs();
-        auto at = std::find(jobs.begin(), jobs.end(), s.layout.refJob);
-        int i = at == jobs.end() ? 0 : int(at - jobs.begin());
-        i = (i + (c == PadCommand::Right ? 1 : int(jobs.size()) - 1)) % std::max<int>(1, int(jobs.size()));
-        s.refJob = jobs.empty() ? -1 : jobs[size_t(i)];
-        return;
-    }
-    switch (c) {
-        case PadCommand::Up: s.show.selected = (s.show.selected + 5) % 6; break;
-        case PadCommand::Down: s.show.selected = (s.show.selected + 1) % 6; break;
-        case PadCommand::Raise: {
-            const bool sent = raise(s.show.selected);
-            LOG_INFO("stats: the controller's A - a point to the stat %d%s", s.show.selected, sent ? "" : " not sent");
-            break;
-        }
-        default: break;
-    }
-}
-
-bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    State& s = state();
-    if (!s.shown) return false;
-    (void)wp;
-    const bool button = mouseButton(m);
-    if (!button && m != WM_MOUSEWHEEL && m != WM_MOUSEMOVE) return false;
-    float tx = 0, ty = 0;
-    bool fromGame = false;  // 3.0.11-beta.43: where the game's cursor stands, as the hover
-    if (!pointerInTarget(game, m, lp, s.k, s.targetW, s.targetH, tx, ty, &fromGame)) return false;
-    if (s.moving && (m == WM_MOUSEMOVE || m == WM_LBUTTONUP)) {  // its title dragged
-        const int roomX = std::max(1, s.targetW - s.layout.w), roomY = std::max(1, s.targetH - s.layout.h);
-        s.fx = std::clamp((tx - s.grabX) / float(roomX), 0.0f, 1.0f);
-        s.fy = std::clamp((ty - s.grabY) / float(roomY), 0.0f, 1.0f);
-        if (m == WM_LBUTTONUP) {
-            s.moving = false;
-            keepState(s);
-        }
-        result = 0;
-        return true;
-    }
-    const sw::Hit h = sw::hitTest(s.layout, tx - float(s.layout.x), ty - float(s.layout.y));
-    if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) && s.pressesTold < 8) {  // where the presses land
-        ++s.pressesTold;
-        int cx = -1, cy = -1;
-        readGameCursor(cx, cy);
-        LOG_INFO("stats: a press at the window's (%d, %d), the game's cursor (%d, %d) - the target's (%.0f, %.0f) by "
-                 "the %s; «Характеристики» at %d, %d %dx%d: part %d", GET_X_LPARAM(lp), GET_Y_LPARAM(lp), cx, cy, tx,
-                 ty, fromGame ? "game's cursor" : "message's point", s.layout.x, s.layout.y, s.layout.w, s.layout.h,
-                 int(h.part));
-    }
-    if (h.part == sw::Part::None || m == WM_MOUSEMOVE) return false;
-    result = 0;
-    if (m != WM_LBUTTONDOWN && m != WM_LBUTTONDBLCLK) return true;
-    switch (h.part) {
-        case sw::Part::Close:
-            if (s.told++ < 12) LOG_INFO("stats: its close - the game's own window asked to close (its 0x87)");
-            closeGameWindow();
-            break;
-        case sw::Part::Plus:
-            s.show.selected = h.index;
-            if (sw::canRaise(s.data, h.index)) {
-                const bool sent = raise(h.index);
-                s.readAt = 0;
-                if (s.told++ < 12)
-                    LOG_INFO("stats: %s +1 %s", sw::kNames[h.index],
-                             sent ? "asked as the game's own «+»" : "not asked");
-            }
-            break;
-        case sw::Part::Row:
-            s.show.selected = h.index;
-            s.show.pinnedBattle = -1;
-            break;
-        case sw::Part::Tab:  // 3.0.11-beta.267: «Персонаж» or «Довідка»
-            s.tab = h.index;
-            if (s.told++ < 12) LOG_INFO("stats: the tab %d", h.index);
-            break;
-        case sw::Part::PlanMinus:  // .268: a planned stat down to the character's own, up to 99 (a baby's 80)
-        case sw::Part::PlanPlus: {
-            const int most = uagfx::statmath::baby(s.data.job) ? uagfx::statmath::kMaxBabyStat
-                                                                : uagfx::statmath::kMaxStat;
-            const int step = GetKeyState(VK_SHIFT) < 0 ? 10 : 1;
-            int& v = s.show.plan.base[h.index];
-            v = std::clamp(v + (h.part == sw::Part::PlanPlus ? step : -step), s.data.base[h.index], most);
-            break;
-        }
-        case sw::Part::PlanLevel: {  // the plan's level: the character's to 99
-            const int step = GetKeyState(VK_SHIFT) < 0 ? 10 : 1;
-            s.show.plan.level = std::clamp(s.show.plan.level + (h.index ? step : -step), s.data.baseLevel, 99);
-            break;
-        }
-        case sw::Part::PlanReset:
-            s.show.plan = sw::planFrom(s.data);
-            break;
-        case sw::Part::PlanBuff:  // .297: a buff counted in the plan or not
-            s.show.plan.buffs[h.index] = sw::planBuff(s.data, s.show.plan, h.index) ? 0 : 1;
-            break;
-        case sw::Part::Goal: {  // .269: the ASPD aimed at, a whole one up to 190
-            const int now = s.show.aspdGoal > 0 ? s.show.aspdGoal : std::min(190, s.data.aspd + 5);
-            s.show.aspdGoal = std::clamp(now + (h.index ? 1 : -1), std::max(1, s.data.aspd), 190);
-            break;
-        }
-        case sw::Part::Arrow: {  // .267: «Довідка»'s class, the previous or the next of the server's
-            const std::vector<int> jobs = uagfx::statmath::jobs();
-            const int now = s.layout.refJob;
-            auto at = std::find(jobs.begin(), jobs.end(), now);
-            int i = at == jobs.end() ? 0 : int(at - jobs.begin());
-            i = (i + (h.index ? 1 : int(jobs.size()) - 1)) % std::max<int>(1, int(jobs.size()));
-            s.refJob = jobs.empty() ? -1 : jobs[size_t(i)];
-            break;
-        }
-        case sw::Part::Battle:  // 3.0.11-beta.266: a battle row's formulas kept in the panel (again: let go)
-            s.show.pinnedBattle = s.show.pinnedBattle == h.index ? -1 : h.index;
-            break;
-        case sw::Part::Title:
-            s.moving = true;
-            s.grabX = tx - float(s.layout.x);
-            s.grabY = ty - float(s.layout.y);
-            break;
-        default:
-            break;
-    }
-    s.key.clear();
-    return true;
+    if (state().shown) state().pad(c);
 }
 
 void beforeGameDraw() {
-    State& s = state();
-    if (!s.on || !inGameWorld()) return;
-    if (const uint32_t window = gameWindow()) hold(s, window, true);
-}
-
-
-bool box(int& x, int& y, int& w, int& h) {  // 3.0.11-beta.109
-    const State& s = state();
-    if (!s.shown) return false;
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
-}
-
-void moveTo(int x, int y) {  // 3.0.11-beta.109: question 4 - beside the window standing in its own place
-    State& s = state();
-    if (!s.shown) return;
-    const int roomX = std::max(1, s.targetW - s.layout.w), roomY = std::max(1, s.targetH - s.layout.h);
-    s.fx = std::clamp(float(x) / float(roomX), 0.0f, 1.0f);
-    s.fy = std::clamp(float(y) / float(roomY), 0.0f, 1.0f);
-    s.layout.x = x;
-    s.layout.y = y;
-    s.live.doc.place(x, y);  // 3.0.29-beta.52: this very frame
-    keepState(s);
+    if (state().on) state().game.hold(true);
 }
 
 }  // namespace uagfx::win::statswin

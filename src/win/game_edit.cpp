@@ -32,8 +32,14 @@ gamefield::Field hidden(uint32_t edit, const char* star) {
     return gamefield::stars(letters, read32(edit + kCaret), read32(edit + kAnchor), star);
 }
 
+namespace {
+uint32_t setText(uint32_t edit) { return edit ? read32(read32(edit) + uagfx::gameedit::kSetTextSlot) : 0; }
+}  // namespace
+
+bool known(uint32_t edit) { return uagfx::gameedit::setTextFor(setText(edit)) != 0; }
+
 void set(uint32_t edit, const std::string& text) {
-    const uint32_t fn = edit ? read32(read32(edit) + uagfx::gameedit::kSetTextSlot) : 0;
+    const uint32_t fn = setText(edit);
     if (fn) reinterpret_cast<SetTextFn>(uintptr_t(fn))(edit, text.c_str());
 }
 

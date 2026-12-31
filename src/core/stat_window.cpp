@@ -7,6 +7,7 @@
 #include <cstdlib>
 
 #include "core/char_block.hpp"
+#include "core/hash64.hpp"
 #include "core/mob_battle.hpp"
 #include "core/settings/search.hpp"
 #include "core/settings/strings.hpp"
@@ -474,6 +475,111 @@ std::vector<std::string> planGoals(const Data& d, const Plan& p, int aspdGoal, c
         out.push_back(
             fill(t.goalCast, {std::to_string(sm::kCastDex), std::to_string(sm::pointsBetween(p.base[4], need))}));
     return out;
+}
+
+// Every member by its name in the two keys: a new one does not compile till it is counted
+uint64_t keyOf(const Data& d) {
+    const auto& [base, bonus, need, free, atk, atk2, matkMin, matkMax, hit, crit, def, def2, mdef, mdef2, flee, flee2,
+                 aspd, job, baseLevel, jobLevel, hpMost, spMost, weight, weightMost, learned, buffNow, weapon, other,
+                 map, mobs] = d;
+    Key64 k;
+    k.all(base, bonus, need, free, atk, atk2, matkMin, matkMax, hit, crit, def, def2, mdef, mdef2, flee, flee2, aspd,
+          job, baseLevel, jobLevel, hpMost, spMost, weight, weightMost, learned, buffNow, weapon, other, map);
+    for (const MapMob& m : mobs) k.all(m.id, m.level, m.hp, m.name);
+    return k.add(mobs.size()).value();
+}
+
+uint64_t keyOf(const Show& sh) {
+    const auto& [hoverRow, hoverPlus, selected, hoverBattle, pinnedBattle, hoverTab, hoverArrow, hoverPlan,
+                 hoverPlanIndex, plan, aspdGoal, buffOn, hoverClose, lastItem] = sh;
+    return Key64()
+        .all(hoverRow, hoverPlus, selected, hoverBattle, pinnedBattle, hoverTab, hoverArrow, hoverPlan, hoverPlanIndex,
+             plan.base, plan.level, plan.buffs, aspdGoal, buffOn, hoverClose, lastItem)
+        .value();
+}
+
+void point(Show& sh, const Hit& h) {
+    const auto lit = [&h](Part p) { return h.part == p ? h.index : -1; };
+    sh.hoverRow = lit(Part::Row);
+    sh.hoverPlus = lit(Part::Plus);
+    sh.hoverBattle = lit(Part::Battle);
+    sh.hoverTab = lit(Part::Tab);
+    sh.hoverArrow = lit(Part::Arrow);
+    sh.hoverClose = h.part == Part::Close;
+    const bool plan = planRowOf(h.part, h.index) >= 0 || h.part == Part::PlanReset;
+    sh.hoverPlan = plan ? int(h.part) : -1;
+    sh.hoverPlanIndex = plan ? h.index : -1;
+}
+
+namespace {
+constexpr int kGoalRow = kStats + 1, kFirstBuffRow = kStats + 2;
+}
+
+Hit planPartOf(int row) {
+    if (row == 0) return {Part::PlanLevel, 1};
+    if (row > 0 && row <= kStats) return {Part::PlanPlus, row - 1};
+    if (row == kGoalRow) return {Part::Goal, 1};
+    if (row >= kFirstBuffRow && row < kPlanRows) return {Part::PlanBuff, row - kFirstBuffRow};
+    return {};
+}
+
+int planRowOf(Part part, int index) {
+    switch (part) {
+        case Part::PlanLevel: return 0;
+        case Part::PlanMinus:
+        case Part::PlanPlus: return 1 + index;
+        case Part::Goal: return kGoalRow;
+        case Part::PlanBuff: return kFirstBuffRow + index;
+        default: return -1;
+    }
+}
+
+void planStep(const Data& d, Show& sh, int row, int by) {
+    if (row == 0) {
+        sh.plan.level = std::clamp(sh.plan.level + by, d.baseLevel, std::max(99, d.baseLevel));
+    } else if (row > 0 && row <= kStats) {
+        const int own = d.base[row - 1], most = statmath::baby(d.job) ? statmath::kMaxBabyStat : statmath::kMaxStat;
+        sh.plan.base[row - 1] = std::clamp(sh.plan.base[row - 1] + by, own, std::max(most, own));
+    } else if (row == kGoalRow) {  // with none it shows five more than now
+        const int least = std::clamp(d.aspd, 1, statmath::kMaxAspd);
+        const int now = sh.aspdGoal > 0 ? sh.aspdGoal : std::min(statmath::kMaxAspd, d.aspd + 5);
+        sh.aspdGoal = std::clamp(now + by, least, statmath::kMaxAspd);
+    } else if (row >= kFirstBuffRow && row < kPlanRows) {
+        const int buff = row - kFirstBuffRow;
+        sh.plan.buffs[buff] = planBuff(d, sh.plan, buff) ? 0 : 1;
+    }
+}
+
+int planRowBeside(const Data& d, int row, int by) {
+    const auto offered = [&d](int r) { return r < kFirstBuffRow || planBuffOffered(d, r - kFirstBuffRow); };
+    do row = (row + by + kPlanRows) % kPlanRows;
+    while (!offered(row));
+    return row;
+}
+
+Plan planAfter(const Data& d, const Plan& was) {
+    Plan p = planFrom(d);
+    if (was.level < d.baseLevel || was.level <= 0) return p;
+    p.level = was.level;
+    for (int i = 0; i < kStats; ++i) p.base[i] = std::max(p.base[i], was.base[i]);
+    std::copy(std::begin(was.buffs), std::end(was.buffs), std::begin(p.buffs));
+    return p;
+}
+
+int classBeside(int job, int by) {
+    const std::vector<int> jobs = statmath::jobs();
+    if (jobs.empty()) return -1;
+    const auto at = std::find(jobs.begin(), jobs.end(), job);
+    const int n = int(jobs.size()), i = at == jobs.end() ? 0 : int(at - jobs.begin());
+    return jobs[size_t(((i + by) % n + n) % n)];
+}
+
+void follow(const Data& d, Show& sh) {
+    for (int i = 0; i < kPlanBuffs; ++i) sh.buffOn[i] = planBuff(d, sh.plan, i);
+    if (sh.hoverRow >= 0 || sh.hoverPlus >= 0 || sh.hoverBattle >= 0 || sh.pinnedBattle >= 0)
+        sh.lastItem = explainedItem(sh);
+    else if (sh.lastItem < 0)
+        sh.lastItem = firstToTell(d);
 }
 
 int explainedItem(const Show& sh) {

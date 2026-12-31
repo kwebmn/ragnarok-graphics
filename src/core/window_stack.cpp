@@ -65,10 +65,10 @@ Box place(Box wanted, const std::vector<Box>& open, int screenW, int screenH, in
         if (!most || shared(wanted, o) > shared(wanted, *most)) most = &o;
     const Box o = *most;
     const int y = std::clamp(o.y, 0, std::max(0, screenH - wanted.h));
-    const Box right{o.x + o.w + gap, y, wanted.w, wanted.h};
-    if (right.x + right.w <= screenW && !crowded(right, open)) return right;
-    const Box left{o.x - gap - wanted.w, y, wanted.w, wanted.h};
-    if (left.x >= 0 && !crowded(left, open)) return left;
+    const Box right = inside(Box{o.x + o.w + gap, y, wanted.w, wanted.h}, screenW, screenH);
+    if (!crowded(right, open)) return right;
+    const Box left = inside(Box{o.x - gap - wanted.w, y, wanted.w, wanted.h}, screenW, screenH);
+    if (!crowded(left, open)) return left;
     return inside(Box{o.x + step, o.y + step, wanted.w, wanted.h}, screenW, screenH);
 }
 
@@ -89,6 +89,47 @@ Pair docked(Box leader, Box follower, Side side, int screenW, int screenH) {
     follower.x = side == Side::Left ? leader.x - follower.w : leader.x + leader.w;
     follower.y = leader.y;
     return Pair{leader, inside(follower, screenW, screenH)};
+}
+
+std::vector<Docking::Move> Docking::frame(const Now& now, int screenW, int screenH) {
+    std::vector<Move> moves;
+    const auto move = [&moves](Win w, Box& from, const Box& to, bool keep) {
+        if (keep || to.x != from.x || to.y != from.y) moves.push_back({w, to.x, to.y, keep});
+        from = to;
+    };
+    std::optional<Box> bag = now.bag, beside = now.beside;
+    if (!bag) home_.reset();
+    if (!bag || !beside || now.partner != partner_) {  // another beside it is docked anew when it opens
+        on_ = unsaved_ = false;
+        partner_ = now.partner;
+        if (home_) move(Win::Items, *bag, Box{home_->x, home_->y, bag->w, bag->h}, false);
+        home_.reset();
+    }
+    if (!bag || !beside) return moves;
+    if (now.opened && !on_) {
+        on_ = true;
+        side_ = dockSide(*bag, *beside, screenW);
+    }
+    if (!on_) return moves;
+    const bool dragged = now.bagDragged || now.besideDragged;
+    if (dragged) home_.reset();  // where the player puts them they stay
+    if (dragged && now.apart) {
+        on_ = unsaved_ = false;
+        return moves;
+    }
+    Pair to;
+    if (now.besideDragged && !now.bagDragged) {
+        to = docked(*beside, *bag, opposite(side_), screenW, screenH);
+        std::swap(to.leader, to.follower);
+    } else {
+        to = docked(*bag, *beside, side_, screenW, screenH);
+    }
+    const bool keep = !dragged && unsaved_;  // the drag over
+    if (!dragged && !keep && !home_ && (to.leader.x != bag->x || to.leader.y != bag->y)) home_ = bag;
+    unsaved_ = dragged;
+    move(Win::Items, *bag, to.leader, keep);
+    move(now.partner, *beside, to.follower, keep);
+    return moves;
 }
 
 bool covers(const std::vector<Box>& open, int x, int y) {

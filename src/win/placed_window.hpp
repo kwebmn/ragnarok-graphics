@@ -19,7 +19,7 @@ namespace uagfx::win {
 // (PLACED in win/windows_table). A window that stands where its card opens is a LiveCard (win/live_card).
 struct PlacedWindow {
     struct Kept {
-        const char* log;            // its name in the log: «storage»
+        const char* log;            // its name in the log, and its document's: «storage»
         const char* file;           // its place, and what else it keeps there (core/layout)
         winplace::Place first;      // where it stands till the player moves it
         float (*words)(double k);   // its words' scale (core/ui_style), before its own size (its corner's)
@@ -36,6 +36,9 @@ struct PlacedWindow {
     // kept from under it
     void settle();
 
+    // A message of the mouse it may take - a button, the wheel, a move: its point on the target. False: another one,
+    // or it is not shown
+    bool at(HWND game, UINT m, LPARAM lp, float& x, float& y) const;
     // Its mouse, of the target's pixels: the title pressed; a move or a release while it is dragged by it
     void grab(float x, float y);
     bool dragged(UINT m, float x, float y);
@@ -65,6 +68,9 @@ protected:
     virtual std::string keptLines() const { return {}; }         // the rest of its file, after its place
     virtual void keptLine(const std::string&) {}
     void stand() { now_.stand(stands(), targetW, targetH); }     // its layout made anew: in its place at once
+    // The game's cursor over it, in its own pixels; false: elsewhere, or it is dragged by its title
+    bool pointed(float& x, float& y);
+    const char* name() const { return kept_.log; }
     bool tell() { return told_++ < kMostTold; }  // a line of the log about what is done in it: so many a game
 
 private:

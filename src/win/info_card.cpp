@@ -36,6 +36,7 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
+#include "win/game_wnd.hpp"
 #include "win/log.hpp"
 #include "win/reference_load.hpp"
 #include "win/skill_window.hpp"
@@ -59,15 +60,11 @@ namespace {
 namespace ic = uagfx::infocard;
 using uapad::gamewindow::Blocker;
 
-// uaRO.exe's: the windows' manager's item card (UI window 0xC) and skill card (0x2E) - where each is kept, its class's
-// vtable and its SendMsg (message 6 with 0x87: its own close - FUN_004d1e60 deletes it)
-struct GameCard {
-    uint32_t at, cls, send;
-};
-constexpr uint32_t kWindowMgr = 0x727ED8;
-constexpr GameCard kGame[2] = {{kWindowMgr + 0xC8, 0x698D88, 0x478300}, {kWindowMgr + 0xD4, 0x698EB8, 0x479910}};
-constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94;
-constexpr int kButtonMsg = 6, kCloseButton = 0x87;
+// uaRO.exe's: its item card (UI window 0xC) and skill card (0x2E), closed by their button 0x87 (FUN_004d1e60 deletes
+// them)
+constexpr gamewnd::Known kGame[2] = {{gamewnd::kManager + 0xC8, 0x698D88, 0x478300},
+                                     {gamewnd::kManager + 0xD4, 0x698EB8, 0x479910}};
+constexpr int kItemCardWindow = 0xC, kShowItem = 0x18, kCloseButton = 0x87;
 // The item card's ITEM_INFO at +0x60: its count +0x10, its slots' four cards +0x1C, its number's words (an MSVC 6
 // std::string: its text +0x30, its length +0x34), identified +0x3C, refined +0x40. The skill card's skill: its name
 // as shown (FUN_00505d60's, «Coin Flip» - 3.0.11-beta.200: not its AEGIS name) - its text +0x78, its length +0x7C
@@ -94,7 +91,7 @@ struct One {
     int sheetGen = 0;
     bool sheetShown = false;
     WindowShadow shadow;
-    bool shown = false, hid = false;
+    bool shown = false;
     uint32_t window = 0;
     std::string what;  // the thing shown (its number, identified, refined, cards, count; a skill's AEGIS name)
     int itemId = 0;    // 3.0.18-beta.242: the item shown (a slot's card's too), 0 a skill - «У довіднику ›»
@@ -123,6 +120,7 @@ struct State {
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
     One cards[3];  // the item card, the skill card, 3.0.18-beta.139 a slot's card
+    gamewnd::Behind game[2] = {{kGame[0], "cards: the game's item card"}, {kGame[1], "cards: the game's skill card"}};
     Tables tables;
     bool slotOpen = false;  // 3.0.18-beta.139: the slot's card's window
     int slotCard = 0;
@@ -144,27 +142,6 @@ std::string utf8(const State& s, const std::string& game) { return utf8Of(widene
 
 const char* nameOf(Kind k) {
     return k == Kind::Item ? "the item card" : k == Kind::Skill ? "the skill card" : "a slot's card";
-}
-
-uint32_t gameCard(int i) {
-    const uint32_t w = read32(kGame[i].at);
-    return w && read32(w) == kGame[i].cls && read32(read32(w) + kSendMsgSlot) == kGame[i].send ? w : 0;
-}
-
-void hold(One& o, uint32_t window, bool on, Kind kind) {
-    if (!window) {
-        o.hid = false;
-        return;
-    }
-    if (on) {
-        if (read32(window + kShown) && write32(window + kShown, 0) && !o.hid) {
-            LOG_INFO("cards: %s of the game hidden for the new one (its shown flag 0)", nameOf(kind));
-            o.hid = true;
-        }
-    } else if (o.hid) {
-        write32(window + kShown, 1);
-        o.hid = false;
-    }
 }
 
 // The game's tables, once: in the folder it reads its language's from (data\english\ for most), else data\'s own
@@ -638,8 +615,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     for (int i = 0; i < 2; ++i) {
         const Kind kind = i == 0 ? Kind::Item : Kind::Skill;
         One& o = s.cards[i];
-        const uint32_t window = world ? gameCard(i) : 0;
-        if (world) hold(o, window, on, kind);
+        const uint32_t window = s.game[i].hold(on);
         if (!on || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
             hide(o, kind);
             o.window = 0;
@@ -844,19 +820,17 @@ void close(Kind kind) {
         hide(o, kind);
         return;
     }
-    const uint32_t window = gameCard(kind == Kind::Item ? 0 : 1);
+    const uint32_t window = kGame[kind == Kind::Item ? 0 : 1].now();
     if (!window) return;
-    const uint32_t send = read32(read32(window) + kSendMsgSlot);
     LOG_INFO("cards: %s closed - the game's own close (its message 6, 0x87)", nameOf(kind));
-    reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, 0, kButtonMsg, kCloseButton, 0, 0);
+    gamewnd::press(window, kCloseButton);
     hide(o, kind);
 }
 
 void beforeGameDraw() {
     State& s = state();
-    if (!s.on || !inGameWorld()) return;
-    for (int i = 0; i < 2; ++i)
-        if (const uint32_t window = gameCard(i)) hold(s.cards[i], window, true, i == 0 ? Kind::Item : Kind::Skill);
+    if (!s.on) return;
+    for (gamewnd::Behind& g : s.game) g.hold(true);
 }
 
 void padCommand(Kind kind, PadCommand c) {
@@ -908,15 +882,9 @@ int slotsOf(int id) {
 }
 
 bool showItem(uint32_t itemInfo) {
-    using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t mgr, int id);
-    constexpr uint32_t kMakeWindow = 0x4D42D0;
-    constexpr int kItemCardWindow = 0xC, kShowItem = 0x18;
-    if (!itemInfo) return false;
-    const uint32_t window = reinterpret_cast<MakeFn>(uintptr_t(kMakeWindow))(kWindowMgr, kItemCardWindow);
-    const uint32_t send = window ? read32(read32(window) + kSendMsgSlot) : 0;
-    if (!send) return false;
-    reinterpret_cast<SendMsgFn>(uintptr_t(send))(window, 0, kShowItem, int(itemInfo), 0, 0);
-    return true;
+    const uint32_t window = itemInfo ? gamewnd::make(kItemCardWindow) : 0;
+    if (window) gamewnd::tell(window, kShowItem, int(itemInfo));
+    return window != 0;
 }
 
 void describe(const uint8_t* itemInfo, int id, unsigned codePage, std::string& name, std::string& inside) {

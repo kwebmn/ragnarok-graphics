@@ -12318,6 +12318,8 @@ constexpr Entry kTexts[] = {
      "In the launcher, before the game starts", "У лаунчері, до запуску гри", "В лаунчере, до запуска игры"},
     {Text::SettingsLauncherPage, "The launcher's settings, page «{1}»", "Налаштування лаунчера, сторінка «{1}»",
      "Настройки лаунчера, страница «{1}»"},
+    {Text::StorageGuild, "Guild storage", "Склад гільдії", "Склад гильдии"},  // 3.0.29-beta.53
+    {Text::StashOther, "another account", "інший акаунт", "другой аккаунт"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

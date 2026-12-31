@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <iterator>
 
+#include "core/hash64.hpp"
 #include "core/ui_style.hpp"
 
 namespace uagfx::tradewin {
@@ -29,6 +30,31 @@ std::string tipFirstOf(const Thing& x) {
 }  // namespace
 
 std::string tipFirst(const Thing& x) { return tipFirstOf(x); }
+
+// Every member by its name in the three keys: a new one does not compile till it is counted
+uint64_t keyOf(const Side& side) {
+    const auto& [slots, zeny, ready] = side;
+    Key64 k;
+    k.all(zeny, ready);
+    for (const Thing& x : slots) {
+        const auto& [id, count, refine, identified, name, icon] = x;
+        k.all(id, count, refine, identified, name, icon);
+    }
+    return k.value();
+}
+
+uint64_t keyOf(const Show& sh) {
+    const auto& [hover, hoverButton, hoverClose, tip, typing, typed, caretOn, traded, dropping, late] = sh;
+    return Key64()
+        .all(hover, hoverButton, hoverClose, tip, typing, typed, typing && caretOn, traded, dropping, late.slots,
+             late.zeny)
+        .value();
+}
+
+uint64_t keyOf(const Texts& t) {
+    const auto& [title, partner, you, zeny, ready, trade, cancel, late, hint, info] = t;
+    return Key64().all(title, partner, you, zeny, ready, trade, cancel, late, hint, info).value();
+}
 
 bool Late::any() const { return zeny || std::any_of(std::begin(slots), std::end(slots), [](bool b) { return b; }); }
 

@@ -191,10 +191,9 @@ struct Show {
     int lastItem = -1;
 };
 
-struct Layout {
+struct Layout : panel::Standing {
     float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;
-    panel::Box glass, title, close, freeChip, table, header, battle, line;  // .266: line - the panel «Як рахується»
+    panel::Box title, close, freeChip, table, header, battle, line;  // .266: line - the panel «Як рахується»
     std::vector<panel::Box> rows, pluses;  // the six stats' rows and «+»
     std::vector<panel::Box> battleRows;    // 3.0.11-beta.266
     // 3.0.11-beta.267 (stage 3): the tab shown (0 «Персонаж», 1 «Довідка») and the class the reference tells of;
@@ -233,6 +232,26 @@ struct Hit {
 };
 Hit hitTest(const Layout& L, float x, float y);
 int explainedItem(const Show& sh);  // .266: the stat or battle row the panel tells of
+// 3.0.29-beta.53 (the audit 31.12, task 16): what is under the mouse, or in the controller's frame, lit - nothing else
+void point(Show& sh, const Hit& h);
+// What follows from the rest: the plan's buffs counted, the item the panel «Як рахується» goes on telling of
+void follow(const Data& d, Show& sh);
+// Each as one number (core/hash64 Key64) of all that it holds - another number, the window drawn again
+uint64_t keyOf(const Data& d);
+uint64_t keyOf(const Show& sh);
+// «Планування» row by row, as the controller goes over it: its level, the six stats, the ASPD aimed at, the buffs. The
+// mouse's − and +, its ‹ › and chips step the same rows
+constexpr int kPlanRows = kStats + 2 + kPlanBuffs;
+Hit planPartOf(int row);              // what of it is lit in the controller's frame: its › or +, its chip
+int planRowOf(Part part, int index);  // -1: no row's
+// `by` more or less, down to the character's own and up to the game's most; a buff on or off, whichever way
+void planStep(const Data& d, Show& sh, int row, int by);
+int planRowBeside(const Data& d, int row, int by);  // the next (1) or the one before (-1), past the buffs not offered
+// The plan after a level gained or a point spent: what is planned above the character's own stays, the buffs chosen
+// too; of a lower level than the character's - begun anew
+Plan planAfter(const Data& d, const Plan& was);
+// «Довідка»'s ‹ (-1) and › (1): the server's class beside `job`
+int classBeside(int job, int by);
 // 3.0.24-beta.50: the stat the panel tells of when the window opens - the first a point can raise, else STR
 int firstToTell(const Data& d);
 // 3.0.24-beta.50 (the audit 28.11, item 7): the grey «+»'s tip beside it - «потрібно 8, є 4»; w 0 when the «+» can

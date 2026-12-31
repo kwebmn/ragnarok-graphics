@@ -10,10 +10,12 @@ constexpr uint32_t kManager = 0x727ED8;          // g_windowMgr
 constexpr uint32_t kRect = 0x14, kShown = 0x38;  // a window's x and y; its shown flag
 constexpr int kButton = 6;                       // what its button tells it, the button's id after it
 
-// A window by where the manager keeps it, its class's table and that one's SendMsg (0: any)
+// A window by where the manager keeps it, its class's table and that one's SendMsg and drop (0: any)
 struct Known {
-    uint32_t at = 0, cls = 0, send = 0;
+    uint32_t at = 0, cls = 0, send = 0, drop = 0;
     uint32_t now() const;  // 0: none, or another build's
+    // The game's drag let go over it, at its x, y: its own drop does with it what it does; false: not there
+    bool take(uint32_t drag, int x = 0, int y = 0) const;
 };
 
 // A message to it by its own SendMsg, `sender` the control it comes from; what it answers, 0 without a window
@@ -27,6 +29,7 @@ uint32_t make(int id);
 bool remove(int id);
 uint32_t focused();
 void focus(uint32_t edit);
+void unfocus();  // no field of the game's has the keys
 
 // Its shown flag held at 0 while `ours` is up: the game neither draws it nor gives it the mouse; given back when ours
 // goes off. `what`: the log's words, «pet: the game's pet window» (null: not told)
@@ -36,6 +39,19 @@ public:
 
 private:
     uint32_t window_ = 0;
+};
+
+// ... the one a window of ours stands for in the world. Of each frame, and just before the game draws its windows
+class Behind {
+public:
+    constexpr Behind(const Known& known, const char* what) : known_(known), what_(what) {}
+    // It, hidden while `ours` is up and given back when not; 0: not open, or no world is shown
+    uint32_t hold(bool ours);
+
+private:
+    Known known_;
+    const char* what_;
+    Hidden hidden_;
 };
 
 // Kept off the screen instead: its fields go on with the game's keys (a hidden window's do not)

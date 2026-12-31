@@ -55,12 +55,10 @@ constexpr ThingsWindow::About kAbout{
     "items: [interface] items",
     "items: the game's «Речі» window",
     "tabs6",  // «tab» was that of three
-    {gamewnd::kManager + 0x8C, 0x69B8A0, 0x4B9DF0},
-    0x4BA530,
+    {gamewnd::kManager + 0x8C, 0x69B8A0, 0x4B9DF0, 0x4BA530},
     200,
     std::nullopt,  // the gear taken off: the game's own drop
     windrag::Kind::Item,
-    stashbook::Kind::Bag,
     padcarry::From::Bag,
 };
 
@@ -193,6 +191,7 @@ struct State final : ThingsWindow {
         show.weight = st.weight, show.weightMost = st.weightMost, show.zeny = st.zeny;
     }
     bool stale() const override { return items.empty(); }
+    std::optional<stashbook::Kind> keptAs() const override { return stashbook::Kind::Bag; }
 
     gearcompare::Worn wornOf(const gameitem::Thing& t) const {
         gearcompare::Worn w;
@@ -307,7 +306,7 @@ struct State final : ThingsWindow {
         if (!it) return;
         readAt = 0;
         if (storagewin::window().shown) return send(*it, Kind::ToStorage, how);
-        if (tradewin::shown()) {
+        if (tradewin::window().shown) {
             const bool put = tradewin::put(it->index, it->count);
             if (tell()) LOG_INFO("items: %s - #%d x%d %s", how, it->id, it->count, put ? "offered" : "not offered");
             return;
@@ -407,7 +406,7 @@ struct State final : ThingsWindow {
         t.wear = by(Text::ItemsWear, Text::ItemsPadWear);
         t.card = by(Text::ItemsCard, Text::ItemsPadCard);
         if (storagewin::window().shown) t.all = by(Text::ItemsToStorage, Text::ItemsPadToStorage);
-        else if (tradewin::shown()) t.all = by(Text::ItemsToTrade, Text::ItemsPadToTrade);
+        else if (tradewin::window().shown) t.all = by(Text::ItemsToTrade, Text::ItemsPadToTrade);
         if (padNow) t.info = settings::fmt(say(Text::ItemsPadMore), {uapad::buttonLabel(2), uapad::buttonLabel(3)});
         return t;
     }

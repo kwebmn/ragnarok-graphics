@@ -42,15 +42,14 @@ struct ThingsWindow : PlacedWindow {
         const char* turned;   // the log's words for its switch
         const char* hidden;   // ... and for the game's window behind it
         const char* tabLine;  // its tab in its file
-        gamewnd::Known game;  // the game's window behind it, held hidden
-        uint32_t drop;        // what that does with a drag let go over it (its vtable + 0x2C)
+        gamewnd::Known game;  // the game's window behind it, held hidden; its drop takes what is let go over it
         uint64_t readMs;      // its things are read as often, besides when they change
         std::optional<itemactions::Kind> takes;  // the bag's thing let go over it goes this way; none: the game's drop
         windrag::Kind drags;                     // its things, as the other windows are told of a drag
-        stashbook::Kind stash;                   // ... and in the book of all that is kept
         std::optional<padcarry::From> carries;   // ... and as the controller takes them up
     };
-    ThingsWindow(winstack::Win w, const Kept& kept, const About& a) : PlacedWindow(w, kept), about(a) {}
+    ThingsWindow(winstack::Win w, const Kept& kept, const About& a)
+        : PlacedWindow(w, kept), about(a), behind_(a.game, a.hidden) {}
 
     void frame(HWND game, bool now, unsigned page, double k, int w, int h);
     void beforeGameDraw();  // just before the game draws its windows (win/windows_draw): its own one hidden
@@ -78,6 +77,7 @@ protected:
     // What each window gives of its own
     virtual void readThings() = 0;                                 // `items` and `infos`, the footer's numbers
     virtual bool stale() const = 0;                                // something came or went since
+    virtual std::optional<stashbook::Kind> keptAs() const = 0;     // in the book of all that is kept; none: unknown yet
     virtual itemwin::Texts words() const = 0;
     virtual bool lights(windrag::Kind dragged) const = 0;          // it takes that
     virtual std::optional<itemactions::Kind> way() const = 0;      // its picked ones' now; none: nothing is picked
@@ -125,7 +125,7 @@ private:
 
     void gone();
     void look(uint64_t now);  // what is pointed at, by the mouse or the controller
-    itemwin::Hit hit(float x, float y) const;
+    itemwin::Hit hit(float x, float y) const;  // in its own pixels
     bool carrying(float x, float y);
     void released(float x, float y);
     void pressed(int cell, UINT m, float x, float y);
@@ -138,7 +138,7 @@ private:
     HoverTip tip_;
     bool searchAll_ = false;  // Ctrl+A in the search
     uint64_t thingsKey_ = 0, shownKey_ = 0;
-    gamewnd::Hidden hidden_;
+    gamewnd::Behind behind_;
     itemgridui::Ui grid_;
 };
 

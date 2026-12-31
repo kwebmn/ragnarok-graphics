@@ -28,17 +28,9 @@ using winstack::Win;
 
 constexpr int kMostTold = 40;
 
-struct Dock {  // 3.0.11-beta.111: «Спорядження» beside «Речі» (or «Склад», «Обмін» while one of them is open)
-    bool on = false;
-    Win partner = Win::Equip;
-    winstack::Side side = winstack::Side::Left;  // the partner's side of the bag
-    bool unsaved = false;                        // moved during a drag, their places not kept yet
-};
-
 struct State {
     winstack::Stack stack;
-    Dock dock;
-    std::optional<winstack::Box> bagHome;  // 3.0.29-beta.52: where «Речі» stood till it gave way to its partner
+    winstack::Docking docking;  // 3.0.11-beta.111: «Речі» and the one beside it
     std::optional<Win> told;  // the top the log named last
     int tells = 0;
 };
@@ -90,66 +82,38 @@ void tell(State& s, const char* what, Win w) {
     LOG_INFO("windows: %s %s (%zu shown)", nameOf(w), what, s.stack.bottomUp().size());
 }
 
-// 3.0.11-beta.111 (question 1: «два окна вплотную друг к другу как одно окно»): «Речі» and its partner - «Спорядження»,
-// or «Склад» or «Обмін» while one of these is open - stand side by side, tops in line (core/window_stack docked): the
-// partner left of the bag where there is room. The one dragged by its title leads, the other follows; Shift held while
-// dragging - apart. 3.0.29-beta.52 (seen live: «Склад» opened over half of «Речі»): with no room on either side the bag
-// gives way, and goes back once the partner is closed.
+// 3.0.11-beta.111 (question 1: «два окна вплотную друг к другу как одно окно»): what stands beside «Речі» as one window
+// with it - «Спорядження», or «Склад» or «Обмін» while one of these is open (core/window_stack Docking)
+Win partnerNow() { return shown(Win::Storage) ? Win::Storage : shown(Win::Trade) ? Win::Trade : Win::Equip; }
+
+// Opened as one of the two, the other there: the docking places it, whichever of them came first
+bool docks(Win w) {
+    const Win partner = partnerNow();
+    return (w == Win::Items && shown(partner)) || (w == partner && shown(Win::Items));
+}
+
 void dockFrame(State& s, bool opened, int targetW, int targetH) {
-    const auto told = [&s] { return s.tells++ < kMostTold; };
-    const auto move = [](Win w, const winstack::Box& from, const winstack::Box& to, bool keep) {
-        if (to.x != from.x || to.y != from.y) of(w).moveTo(to.x, to.y, keep);
-    };
-    const Win partner = shown(Win::Storage) ? Win::Storage : shown(Win::Trade) ? Win::Trade : Win::Equip;
-    winstack::Box bag, gear;
-    const bool bagThere = boxOf(Win::Items, bag), both = boxOf(partner, gear) && bagThere;
-    if (!both || s.dock.partner != partner) s.dock = Dock{};  // another partner: docked anew when it opens
-    if (!bagThere) s.bagHome.reset();
-    if (!both) {
-        if (s.bagHome) move(Win::Items, bag, *s.bagHome, false);
-        s.bagHome.reset();
-        return;
-    }
-    const bool bagMoving = of(Win::Items).moving(), gearMoving = of(partner).moving();
-    const bool dragged = bagMoving || gearMoving;
-    if (opened && !s.dock.on) {
-        s.dock = Dock{true, partner, winstack::dockSide(bag, gear, targetW)};
-        if (told())
-            LOG_INFO("windows: %s docked %s of «Речі»", nameOf(partner),
-                     s.dock.side == winstack::Side::Left ? "left" : "right");
-    }
-    if (!s.dock.on) return;
-    if (dragged) s.bagHome.reset();  // where the player puts them they stay
-    if (dragged && (GetAsyncKeyState(VK_SHIFT) & 0x8000)) {
-        s.dock.on = false;
-        if (told()) LOG_INFO("windows: %s and «Речі» apart (dragged with Shift)", nameOf(partner));
-        return;
-    }
-    winstack::Pair to;
-    if (gearMoving && !bagMoving) {
-        to = winstack::docked(gear, bag, winstack::opposite(s.dock.side), targetW, targetH);
-        std::swap(to.leader, to.follower);
-    } else {
-        to = winstack::docked(bag, gear, s.dock.side, targetW, targetH);
-    }
-    const winstack::Box &bagTo = to.leader, &gearTo = to.follower;
-    if (dragged) {
-        move(Win::Items, bag, bagTo, false);
-        move(partner, gear, gearTo, false);
-        s.dock.unsaved = true;
-    } else if (s.dock.unsaved) {  // the drag over: both places kept
-        of(Win::Items).moveTo(bagTo.x, bagTo.y, true);
-        of(partner).moveTo(gearTo.x, gearTo.y, true);
-        s.dock.unsaved = false;
-    } else {
-        if (!s.bagHome && (bagTo.x != bag.x || bagTo.y != bag.y)) s.bagHome = bag;
-        move(Win::Items, bag, bagTo, false);
-        move(partner, gear, gearTo, true);
-    }
+    winstack::Docking::Now now;
+    now.partner = partnerNow();
+    now.opened = opened;
+    winstack::Box bag, beside;
+    if (boxOf(Win::Items, bag)) now.bag = bag;
+    if (boxOf(now.partner, beside)) now.beside = beside;
+    now.bagDragged = of(Win::Items).moving(), now.besideDragged = of(now.partner).moving();
+    now.apart = GetAsyncKeyState(VK_SHIFT) & 0x8000;
+    const std::optional<winstack::Side> before = s.docking.side();
+    for (const winstack::Docking::Move& m : s.docking.frame(now, targetW, targetH)) of(m.win).moveTo(m.x, m.y, m.keep);
+    const std::optional<winstack::Side> side = s.docking.side();
+    if (!now.bag || !now.beside || side.has_value() == before.has_value() || s.tells++ >= kMostTold) return;
+    if (side)
+        LOG_INFO("windows: %s docked %s of «Речі»", nameOf(now.partner),
+                 side == winstack::Side::Left ? "left" : "right");
+    else
+        LOG_INFO("windows: %s and «Речі» apart (dragged with Shift)", nameOf(now.partner));
 }
 
 // 3.0.11-beta.109 (question 4 «ок»): a window just opened where another one stands - beside it (8 game pixels apart),
-// else 24 down and right of it (core/window_stack place)
+// else 24 down and right of it (core/window_stack place). For this once (3.0.29-beta.53): its own place stays its own
 void placeNew(State& s, Win w, int targetW, int targetH, double k) {
     winstack::Box b;
     if (!of(w).moveTo || !boxOf(w, b) || targetW <= 0 || targetH <= 0) return;
@@ -161,7 +125,7 @@ void placeNew(State& s, Win w, int targetW, int targetH, double k) {
     const int gap = int(std::lround(8 * k)), step = int(std::lround(24 * k));
     const winstack::Box to = winstack::place(b, open, targetW, targetH, gap, step);
     if (to.x == b.x && to.y == b.y) return;
-    of(w).moveTo(to.x, to.y, true);
+    of(w).moveTo(to.x, to.y, false);
     if (s.tells < kMostTold) {
         ++s.tells;
         LOG_INFO("windows: %s opened where another stands - at %d, %d instead of %d, %d", nameOf(w), to.x, to.y, b.x,
@@ -337,14 +301,14 @@ void setCellStep(winstack::Win w, float px) {
 
 void frame(int targetWidth, int targetHeight, double k) {
     State& s = state();
-    bool pairOpened = false;  // 3.0.11-beta.111: «Речі» or «Спорядження» opened this frame
+    bool pairOpened = false;  // 3.0.11-beta.111: «Речі» or the one beside it opened this frame
     for (int i = 0; i < winstack::kWins; ++i) {
         const Win w = Win(i);
         const bool now = shown(w);
         const auto& order = s.stack.bottomUp();
         if (now && std::find(order.begin(), order.end(), w) == order.end()) {
-            placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
-            pairOpened = pairOpened || w == Win::Items || w == Win::Equip || w == Win::Storage || w == Win::Trade;
+            if (docks(w)) pairOpened = true;
+            else placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
         }
         s.stack.see(w, now);
     }
@@ -469,11 +433,12 @@ std::optional<winstack::Win> top() { return state().stack.top(); }
 bool padCross(winstack::Win from, bool right) {
     State& s = state();
     // «Склад» or «Обмін» and «Речі» (the gear's slots go round with left and right of their own: no way back yet)
-    if (!s.dock.on || s.dock.partner == Win::Equip || !shown(Win::Items) || !shown(s.dock.partner)) return false;
-    const bool partnerLeft = s.dock.side == winstack::Side::Left;
-    const Win to = from == Win::Items && right != partnerLeft       ? s.dock.partner
-                   : from == s.dock.partner && right == partnerLeft ? Win::Items
-                                                                    : from;
+    const Win partner = s.docking.partner();
+    if (!s.docking.side() || partner == Win::Equip || !shown(Win::Items) || !shown(partner)) return false;
+    const bool partnerLeft = s.docking.side() == winstack::Side::Left;
+    const Win to = from == Win::Items && right != partnerLeft ? partner
+                   : from == partner && right == partnerLeft  ? Win::Items
+                                                              : from;
     if (to == from) return false;
     s.stack.raise(to);
     tell(s, "raised by the controller's D-pad past its neighbour's edge", to);
