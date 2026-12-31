@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.39 — what's new · 2026-12-31
+
+- Lit windows at night: 91 more house pictures marked - those that lie both on the houses and on the ground of a map had been missed, as had the bare black openings: Rachel, Veins, Yuno, Alberta, Amatsu, Morroc, Moscovia, Lutie and others.
+- Black glass burns with an even warm light: it used to be dark orange, with its pale bars brighter than the panes.
+
 # uaRO Graphics 3.0.29-beta.38 — what's new · 2026-12-31
 
 - Lit windows at night: now in every town, not only in Prontera and Lighthalzen. The windows of 455 more house pictures were marked by hand: about two of three burn, whole, with their frames and curtains, in the usual look and in the anime one.
