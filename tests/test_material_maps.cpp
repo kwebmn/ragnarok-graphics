@@ -51,3 +51,21 @@ TEST(material_maps_follow_the_scales) {
     material::mapsOf(big.data(), 1024, 1024, pack::MaterialScales{}, as, w, h);
     CHECK(w == 512 && h == 512);
 }
+
+// 3.0.29-beta.34 (the check 31.12): what glows at night is an opening in a wall, not every dark patch
+TEST(material_maps_a_pane_is_a_dark_box_in_a_frame) {
+    const auto panes = [](int x0, int y0, int x1, int y1) {
+        std::vector<uint32_t> wall(128 * 128, 0xFFA09080u), m;
+        for (int y = y0; y < y1; ++y)
+            for (int x = x0; x < x1; ++x) wall[size_t(y * 128 + x)] = 0xFF101418u;
+        int w = 0, h = 0, n = 0;
+        material::mapsOf(wall.data(), 128, 128, pack::MaterialScales{}, m, w, h);
+        for (const uint32_t t : m) n += (t >> 24) > 190 ? 1 : 0;
+        return n;
+    };
+    const int window = panes(50, 40, 70, 72);
+    CHECK(window > 20 * 32 * 7 / 10 && window <= 20 * 32);  // most of it, nothing past it
+    CHECK_EQ(panes(40, 40, 100, 43), 0);   // a gap between planks
+    CHECK_EQ(panes(0, 40, 20, 72), 0);     // at the picture's edge: no frame there
+    CHECK_EQ(panes(20, 20, 110, 110), 0);  // a gate
+}

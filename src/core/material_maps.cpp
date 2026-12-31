@@ -16,6 +16,48 @@ struct Level {
     std::vector<float> r, g, b;
 };
 
+// 3.0.29-beta.34: a window's pane at (x, y) of a picture w by h, a step two of the game's texels - shaders.cpp
+// paneAt says how; luma(x, y) reads it
+template <class Luma>
+bool paneAt(int x, int y, int w, int h, const Luma& luma) {
+    const float here = luma(x, y);
+    if (here >= 0.26f) return false;
+    static const int kWays[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    int reach[4] = {0, 0, 0, 0};
+    for (int side = 0; side < 4; ++side) {
+        for (int k = 1; k <= 22; ++k) {
+            const int tx = x + kWays[side][0] * k, ty = y + kWays[side][1] * k;
+            if (tx < 0 || ty < 0 || tx >= w || ty >= h) return false;  // the picture's edge is no frame
+            if (luma(tx, ty) - here > 0.13f) {
+                reach[side] = k;
+                break;
+            }
+        }
+        if (!reach[side]) return false;
+    }
+    const float wide = float(reach[0] + reach[1] - 1) * 2.0f, high = float(reach[2] + reach[3] - 1) * 2.0f;
+    if (std::min(wide, high) < 5.0f || std::max(wide, high) > 44.0f || wide > high * 2.6f || high > wide * 4.0f)
+        return false;
+    const int x0 = x - reach[1], x1 = x + reach[0], y0 = y - reach[3], y1 = y + reach[2];
+    const int cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, ix = std::max((x1 - x0) / 5, 1), iy = std::max((y1 - y0) / 5, 1);
+    const int inner[7][2] = {{x0 + ix, y1 - iy}, {x1 - ix, y1 - iy}, {cx, y0 + iy}, {cx, cy},
+                             {x0 + ix, cy},      {x1 - ix, cy},      {cx, y1 - iy}};
+    float least = 1.0f, most = 0.0f, sum = 0.0f;
+    for (const auto& at : inner) {
+        const float l = luma(at[0], at[1]);
+        least = std::min(least, l);
+        most = std::max(most, l);
+        sum += l;
+    }
+    if (most >= 0.26f || most - least >= 0.13f) return false;
+    const int outer[10][2] = {{x0, cy},      {x1, cy},          {cx, y0},         {cx, y1},         {x0, y1 - iy},
+                              {x1, y1 - iy}, {x0 - 1, y0 - 1},  {x1 + 1, y0 - 1}, {x0 - 1, y1 + 1}, {x1 + 1, y1 + 1}};
+    int lighter = 0;
+    for (const auto& at : outer)
+        if (luma(std::clamp(at[0], 0, w - 1), std::clamp(at[1], 0, h - 1)) - sum / 7.0f > 0.12f) ++lighter;
+    return lighter >= 9;
+}
+
 }  // namespace
 
 void mapsOf(const uint32_t* argb, int w, int h, const pack::MaterialScales& scales, std::vector<uint32_t>& out,
@@ -74,6 +116,8 @@ void mapsOf(const uint32_t* argb, int w, int h, const pack::MaterialScales& scal
     oh = std::max(1, h >> shift);
     out.resize(size_t(ow) * size_t(oh));
     const int base = shift, most = base + 5;
+    int step = 1;  // the level two of the game's texels a texel (the game's pictures 256 at most a side)
+    while ((std::max(w, h) >> step) > 128) ++step;
     for (int py = 0; py < oh; ++py)
         for (int px = 0; px < ow; ++px) {
             const float far = luma(px >> (most - base), py >> (most - base), most);
@@ -99,10 +143,12 @@ void mapsOf(const uint32_t* argb, int w, int h, const pack::MaterialScales& scal
             const float lum = rgb[0] * 0.299f + rgb[1] * 0.587f + rgb[2] * 0.114f;
             float gloss = std::clamp((0.22f - sat) * 4.0f, 0.0f, 1.0f) * smoothstep(0.2f, 0.6f, lum) * 0.7f;
             gloss = std::min(gloss * scales.gloss, 0.7f);
-            const float local = luma(px >> 2, py >> 2, base + 2), wide = luma(px >> 4, py >> 4, base + 4);
-            const float pane = smoothstep(0.1f, 0.2f, wide - local) * smoothstep(0.35f, 0.22f, local) *
-                               smoothstep(0.08f, 0.03f, std::fabs(lum - local));
-            if (pane > 0.3f && scales.gloss > 0.0f) gloss = 0.75f + 0.25f * pane;
+            const int qx = base > step ? (px << (base - step)) + (1 << (base - step)) / 2 : px >> (step - base);
+            const int qy = base > step ? (py << (base - step)) + (1 << (base - step)) / 2 : py >> (step - base);
+            const bool pane = std::min(w, h) >= 64 && lum < 0.34f && scales.gloss > 0.0f &&
+                              paneAt(qx, qy, std::max(1, w >> step), std::max(1, h >> step),
+                                     [&](int x, int y) { return luma(x, y, step); });
+            if (pane) gloss = 1.0f;
             const float height = std::clamp(0.5f + hsum / weights * 1.6f * scales.height, 0.0f, 1.0f);
             const auto byte = [](float v) { return uint32_t(std::lround(std::clamp(v, 0.0f, 1.0f) * 255.0f)); };
             out[size_t(py) * size_t(ow) + size_t(px)] =

@@ -947,6 +947,11 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
             if (mapOutdoors && skySun(toSun)) std::copy(toSun, toSun + 3, c.hole + 4);  // 3.0.22-beta.15
         }
         if (!ownWater) noteWaterLevel(rec, d);  // 3.0.4-beta.20: the game's own water's, not the far water's
+        if (const SeaRidge& ridge = seaRidgeNow(); ridge.wide > 0.0f) {  // 3.0.29-beta.34: in the ripples' free places
+            c.uiPixels[3] = ridge.half[0];
+            c.sourceRect[3] = ridge.half[1];
+            c.sourceClamp[3] = ridge.wide;
+        }
         if (ripplesWanted()) {  // 0.94: the three newest steps (x, z, age), one in each free vector
             float* slot[3] = {c.uiPixels, c.sourceRect, c.sourceClamp};
             int n = 0;

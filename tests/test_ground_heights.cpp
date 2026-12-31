@@ -380,3 +380,24 @@ TEST(ground_heights_sea_rim_past_the_frame) {
     const ground_heights::Ground none;
     CHECK_EQ(ground_heights::seaRimUnderWater(none, 5.0f), 0.0f);
 }
+
+// 3.0.29-beta.34 (the check 31.12): Jawaii's sea, 25 deep, ends in a cell raised to a unit under the water - a light
+// line across the sea; Izlude's dry frame and a shore are none of it
+TEST(ground_heights_the_ridge_under_a_sea) {
+    const auto map = [](int cells, float height) {
+        ground_heights::Ground g;
+        g.width = g.height = 48;
+        g.corners.assign(size_t(48 * 48 * 4), 25.0f);
+        for (int y = 0; y < 48; ++y)
+            for (int x = 0; x < 48; ++x)
+                if (x < cells || y < cells || x >= 48 - cells || y >= 48 - cells)
+                    for (int k = 0; k < 4; ++k) g.corners[(size_t(y) * 48 + size_t(x)) * 4 + size_t(k)] = height;
+        return g;
+    };
+    CHECK_EQ(ground_heights::seaRidge(map(1, -9.0f), -10.0f), 1);
+    CHECK_EQ(ground_heights::seaRidge(map(3, -9.0f), -10.0f), 3);
+    CHECK_EQ(ground_heights::seaRidge(map(0, 0.0f), -10.0f), 0);    // an even bed
+    CHECK_EQ(ground_heights::seaRidge(map(1, -20.0f), -10.0f), 0);  // a dry frame
+    CHECK_EQ(ground_heights::seaRidge(map(24, -30.0f), -10.0f), 0);  // land alone
+    CHECK_EQ(ground_heights::seaRidge(ground_heights::Ground(), -10.0f), 0);
+}
