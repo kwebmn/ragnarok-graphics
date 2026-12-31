@@ -17,6 +17,14 @@ enum class WindowAction {
 // window unless window_width / window_height ask for another size. window and borderless override the game.
 WindowAction windowAction(const Config& config, bool gameFullscreen);
 
+// 3.0.29-beta.31 (the owner: a check's game in a window «даже если выставлен на полный экран режим»): the client of
+// [display] mode = window, in points - the size asked (0: none), else the game's own; a game drawn for the whole screen
+// of a mon W x H monitor has no window that large with its frame: two thirds of the screen in its proportions
+struct ClientSize {
+    int width = 0, height = 0;
+};
+ClientSize windowClient(int askedW, int askedH, int gameW, int gameH, int monW, int monH);
+
 // Where a width x height picture goes in an outWidth x outHeight window: as large as fits, shape kept, centred, on
 // whole pixels. A fractional offset would make every output pixel sample between two source pixels.
 Rect fitPicture(int width, int height, int outWidth, int outHeight);

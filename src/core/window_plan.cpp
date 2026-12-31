@@ -14,6 +14,14 @@ WindowAction windowAction(const Config& config, bool gameFullscreen) {
     return config.windowWidth || config.windowHeight ? WindowAction::Window : WindowAction::Leave;
 }
 
+ClientSize windowClient(int askedW, int askedH, int gameW, int gameH, int monW, int monH) {
+    ClientSize c{askedW > 0 ? askedW : gameW, askedH > 0 ? askedH : gameH};
+    if (askedW > 0 || askedH > 0 || monW <= 0 || monH <= 0) return c;
+    if (gameW * 100ll <= monW * 95ll && gameH * 100ll <= monH * 92ll) return c;
+    const Rect r = fitPicture(gameW, gameH, monW * 2 / 3, monH * 2 / 3);
+    return ClientSize{r.right - r.left, r.bottom - r.top};
+}
+
 Rect fitPicture(int width, int height, int outWidth, int outHeight) {
     if (width <= 0 || height <= 0 || outWidth <= 0 || outHeight <= 0) return Rect{};
     int w = outWidth;  // full width, unless the height then does not fit
