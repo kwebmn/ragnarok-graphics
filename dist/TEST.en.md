@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.45 — what's new · 2026-12-31
+
+- The interface: a window in which nothing changed is no longer put together anew in every frame - its ready picture is used. Less work for the processor while the chat, the panels and the windows are open.
+- The minimap, the big map and the map in the Reference are drawn by the graphics card now. A step of the character and a turn of the camera cost next to nothing; before, the processor painted the whole map each time - most noticeable at 4K.
+- The way on the maps is an even line: the dark notches at every cell are gone.
+- The big map comes over the windows again when pressed, and a window opened after it - over the map.
+
 # uaRO Graphics 3.0.29-beta.44 — what's new · 2026-12-31
 
 - "Settings" (Alt+O): the rows are made again only when something has changed, not several times a second. On slow computers the open window took up to 17-30 ms of every frame.
