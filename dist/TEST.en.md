@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.29-beta.47 — what's new · 2026-12-31
+
+- Frames are now drawn by a 64-bit program of our own beside the game for everyone, not only with DLSS or the HD textures: there are more of them and the longest ones are shorter. On our PC (GeForce RTX 5060 Ti): Aldebaran 235 frames a second instead of 170, Prontera 184 instead of 157, Prontera in the 3D view 107 instead of 67. The new setting comes on once by itself; to go back turn off "Draw in a separate 64-bit process" (group "Renderer").
+- Voice input in the chat is gone. Its program and the models it downloaded are deleted from the disk by the launcher.
+- The big map: on narrow maps the buttons no longer hang outside of the window.
+- The launcher takes a new version only from a list signed by us: a changed or substituted one is refused, and it says so.
+- An error in background work (a map's picture, a report being sent, the check for updates) is now written into the log with its name; it no longer closes the game or leaves it waiting without end.
+- The update is 2.6 MB smaller: it carries the notes of the last five releases with their betas, not of all the years.
+
 # uaRO Graphics 3.0.29-beta.46 — what's new · 2026-12-31
 
 - The ground, the houses and the neighbouring maps come sooner after entering a town, a teleport and a warp: the work is shared among the processor's threads and needless steps are gone. On our test bench Einbroch is ready in 1.0 s instead of 2.2, Morroc in 0.8 instead of 1.6. The picture itself is the same.
