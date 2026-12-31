@@ -16,6 +16,7 @@
 #include "core/own_time.hpp"
 #include "host/self_read.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
@@ -247,7 +248,7 @@ void set(bool on) {
     if (!l->stop || !DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &l->thread,
                                      THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0))
         return;
-    l->watcher = CreateThread(nullptr, 0, watch, l.get(), 0, nullptr);
+    l->watcher = win::startThread("looks file watch", watch, l.get());
     if (!l->watcher) return;
     SetThreadPriority(l->watcher, THREAD_PRIORITY_ABOVE_NORMAL);  // as the game's profile
     g_looked = std::move(l);

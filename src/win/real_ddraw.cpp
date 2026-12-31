@@ -410,6 +410,16 @@ Startup decide() {
             LOG_INFO("settings: Assumptio in gold on the snow on once (3.0.26-beta.23)%s",
                      written ? "" : " - uaro-graphics.ini not written: this game only");
         }
+    // 3.0.29-beta.47 (the audit's task 9): the picture drawn by the 64-bit renderer beside the game, on once for every
+    // install
+    if (haveIni)
+        if (const std::vector<settings::IniEdit> edits = settings::bridgeOnce(settings::readIni(ini)); !edits.empty()) {
+            const bool written = editIniFile(iniPath, edits);
+            if (edits.size() > 1) s.config.bridge = true;
+            LOG_INFO("settings: the 64-bit renderer beside the game on once (3.0.29-beta.47)%s%s",
+                     edits.size() > 1 ? "" : " - not here: no graphics card",
+                     written ? "" : " - uaro-graphics.ini not written: this game only");
+        }
     LOG_INFO("%s", padMountedText());  // 2.9
     logRoext();                         // 3.0.1-beta.8
     logUpdates();                       // 3.0.2-beta.5

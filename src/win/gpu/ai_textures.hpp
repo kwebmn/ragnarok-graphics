@@ -490,7 +490,8 @@ private:
     std::vector<HANDLE> decoders_;  // made before the I/O thread, never changed after
     static DWORD WINAPI decodeMain(void* self);
     void decodeLoop();
-    void decode(DecodeTask& t);  // WebP, halved, its key, its dye
+    void decode(DecodeTask& t);  // 3.0.29-beta.47: unpack, an error in it a picture that is not there
+    void unpack(DecodeTask& t);  // WebP, halved, its key, its dye
     bool decodeRoom();
     std::deque<IoRequest> ioIn_;
     std::unordered_set<uint32_t> urgent_;  // 0.66: textures read ahead and in view since: their turn first

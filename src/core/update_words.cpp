@@ -31,6 +31,7 @@ std::string words(settings::Lang l, const std::string& e) {
     if (has("SHA-256 differs") || has("arrived damaged")) return say(Text::WhyDamaged);
     if (between(e, "the disk has ", " MB free", a) && between(e, " MB free, ", " MB needed", b))
         return say(Text::WhyDisk, {a, b});
+    if (has("not signed with our key")) return say(Text::WhyNotSigned);  // 3.0.29-beta.47
     if (has("the disk is full")) return say(Text::WhyDiskFull);
     if (has("administrator rights")) return say(Text::WhyAdmin);
     if (has("the game is running") || has("uaro-render64.exe still runs")) return say(Text::WhyGame);

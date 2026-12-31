@@ -11,6 +11,7 @@
 #include "core/address_room.hpp"
 #include "win/code_page.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win {
 
@@ -82,7 +83,7 @@ void tellAddressSpace(bool now) {
         return;
     }
     if (g_looking.exchange(true)) return;
-    const HANDLE t = CreateThread(nullptr, 0, &lookThread, nullptr, CREATE_SUSPENDED, nullptr);
+    const HANDLE t = win::startThread("address space", &lookThread, nullptr, win::Threw::Stops, 0, CREATE_SUSPENDED);
     if (!t) {
         g_looking = false;
         return;

@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 
@@ -21,7 +22,7 @@ LooksWorker::~LooksWorker() {
 bool LooksWorker::running() {
     if (!tried_) {
         tried_ = true;
-        thread_ = CreateThread(nullptr, 0, &run, this, 0, nullptr);
+        thread_ = win::startThread("texture looks", &run, this, win::Threw::Again);
         if (thread_) {
             SetThreadPriority(thread_, THREAD_PRIORITY_BELOW_NORMAL);
             LOG_INFO("textures: their looks and the AI pack's keys worked out on a thread of their own");

@@ -9,6 +9,7 @@
 #include "app/text.hpp"
 #include "core/grf/grf.hpp"
 #include "core/zip.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -167,7 +168,7 @@ void startPalettes(const std::wstring& source, bool folder, const std::wstring& 
     s.out = out;
     set(s);
     auto* j = new Job{source, out, folder};
-    HANDLE t = CreateThread(nullptr, 0, work, j, 0, nullptr);
+    HANDLE t = win::startThread("palettes", work, j);
     if (t) {
         CloseHandle(t);
         return;

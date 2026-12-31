@@ -24,6 +24,7 @@
 #include "core/miles.hpp"
 #include "win/audio_devices.hpp"
 #include "win/audio_master.hpp"
+#include "win/threads.hpp"
 
 namespace miles = uagfx::miles;
 namespace output = uagfx::audio_output;
@@ -461,7 +462,7 @@ Driver* openDriver() {
         openEngine(*d, g_wanted);
         InitializeCriticalSection(&d->lock);
         d->quit = CreateEventA(nullptr, TRUE, FALSE, nullptr);
-        d->thread = d->quit ? CreateThread(nullptr, 0, feed, d, 0, nullptr) : nullptr;
+        d->thread = d->quit ? uagfx::win::startThread("music", feed, d) : nullptr;
         if (d->thread) return d;
         if (d->quit) CloseHandle(d->quit);
         DeleteCriticalSection(&d->lock);

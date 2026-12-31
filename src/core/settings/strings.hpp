@@ -1217,14 +1217,6 @@ enum class Text : uint16_t {
     // 3.0.26-beta.7 (stage 5b): the name menu's party, friend and the chosen words; the blocked list; two key hints
     ChatMenuInvite, ChatMenuFriend, ChatMenuCopyChosen, ChatBlocked, ChatUnblock, ChatNoBlocked, ChatWaiting,
     KeyHintCopyChosen, KeyHintToChat,
-    // 3.0.26-beta.14: the chat's microphone - its two settings, the bar's words over the line, why it stopped;
-    // 3.0.26-beta.16 (Whisper): the speech model's row in the settings, Windows' recogniser's words gone
-    InterfaceChatVoice, InterfaceChatVoiceHint, InterfaceChatVoiceLanguage, InterfaceChatVoiceLanguageHint,
-    ChatVoiceLanguageAuto, ChatVoiceLanguageUkrainian, ChatVoiceLanguageRussian, ChatVoiceLanguageEnglish,
-    ChatVoiceStarting, ChatVoiceListening, ChatVoiceListeningAuto, ChatVoiceSendIn, ChatVoiceKept, ChatVoiceNoModel,
-    ChatVoiceModel, ChatVoiceOldCpu, ChatVoiceMicrophone, ChatVoiceSilent, ChatVoiceNoHelper, ChatVoiceQuiet,
-    ChatVoiceOther, ChatVoiceOn, ChatVoiceOff, VoiceModelMissing, VoiceModelGet, VoiceModelGetting, VoiceModelCancel,
-    VoiceModelReady, VoiceModelFailed, VoiceModelAgain, VoiceModelOldCpu, VoiceModelBroken, VoiceModelAnew,
     SocialPartyNameField, SocialCreateButton,  // 3.0.24-beta.51 (the audit 28.11, C6): no party - its name, the button
     // 3.0.24-beta.55 (the audit 28.11, I5): the item descriptions' table labels and the elements in the player's words
     CardLabelWeight, CardLabelJobs, CardLabelClass, CardLabelLevel, CardLabelKind, CardLabelDefense,
@@ -1349,6 +1341,7 @@ enum class Text : uint16_t {
     FxOvercast, FxOvercastHint, FxThinDungeonFog, FxThinDungeonFogHint,  // 3.0.29-beta.18
     WindowShare, WindowShareUsual, WindowOwnSize, WindowOwnSizeFields, UiItem, UiItemWindows, UiOwn,  // .29-beta.29
     ScreenResultWindow, ScreenPictureDesk, ScreenSettledWindow, ScreenSettledFull, WindowWholeScreen,
+    WhyNotSigned,  // 3.0.29-beta.47
     Count
 };
 

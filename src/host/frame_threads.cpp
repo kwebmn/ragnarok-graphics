@@ -12,6 +12,7 @@
 
 #include "core/thread_shares.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host::framethreads {
 
@@ -66,6 +67,11 @@ std::string beganAt(HANDLE thread) {
     void* start = nullptr;
     constexpr int kWin32StartAddress = 9;
     if (!query || query(thread, kWin32StartAddress, &start, sizeof start, nullptr) != 0 || !start) return "?";
+    if (start == reinterpret_cast<void*>(&win::threads::run)) {  // 3.0.29-beta.47: ours, all of them begin there
+        char name[64];
+        win::threads::nameOf(thread, name);
+        if (name[0]) return std::string("\"") + name + "\"";
+    }
     HMODULE module = nullptr;
     char path[MAX_PATH] = "", out[MAX_PATH + 32];
     if (!GetModuleHandleExA(
@@ -235,8 +241,8 @@ void set(bool on, HANDLE game) {
     GetSystemInfo(&si);
     g_watch->processors = std::max(int(si.dwNumberOfProcessors), 1);
     g_watch->game = game;
-    if (g_watch->stop) g_watch->lister = CreateThread(nullptr, 0, &list, g_watch.get(), 0, nullptr);
-    if (g_watch->stop) g_watch->beater = CreateThread(nullptr, 0, &beat, g_watch.get(), 0, nullptr);
+    if (g_watch->stop) g_watch->lister = win::startThread("thread list", &list, g_watch.get());
+    if (g_watch->stop) g_watch->beater = win::startThread("beat", &beat, g_watch.get());
     LOG_INFO("threads: a long frame's lines of who had the processor from now on");
 }
 

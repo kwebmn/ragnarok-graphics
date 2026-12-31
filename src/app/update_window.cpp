@@ -7,6 +7,7 @@
 
 #include "app/text.hpp"
 #include "app/ui.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -210,7 +211,8 @@ DWORD WINAPI workThread(void* p) {
         return !a.shared->cancel;
     };
     std::wstring error;
-    const bool ok = (*a.work)(report, error);
+    bool ok = false;  // 3.0.29-beta.47: an error in it ends the window with why, not a window without end
+    if (!win::attempt("update work", [&] { ok = (*a.work)(report, error); })) ok = false, error = L"out of memory";
     AcquireSRWLockExclusive(&a.shared->lock);
     a.shared->ok = ok;
     a.shared->error = ok ? L"" : error.empty() || a.shared->cancel ? std::wstring(L"stopped") : error;
@@ -258,7 +260,7 @@ bool runWithProgress(HWND owner, const std::wstring& title, settings::Lang l, bo
     s.cancel = w.control(L"BUTTON", wtr(l, Text::ButtonCancel), BS_PUSHBUTTON | WS_TABSTOP, kSecond, 334, 112, 110, 30);
     WorkArgs args{&shared, w.win, &work};
     if (owner) EnableWindow(owner, FALSE);
-    HANDLE thread = CreateThread(nullptr, 0, workThread, &args, 0, nullptr);
+    HANDLE thread = win::startThread("update work", workThread, &args);
     if (!thread) {
         if (owner) EnableWindow(owner, TRUE);
         DestroyWindow(w.win);

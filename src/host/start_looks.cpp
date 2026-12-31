@@ -15,6 +15,7 @@
 #include "core/thread_looks.hpp"
 #include "host/self_read.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::host::startlooks {
 namespace {
@@ -130,7 +131,7 @@ void begin() {
     if (!l->stop || !DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &l->thread,
                                      THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0))
         return;
-    l->watcher = CreateThread(nullptr, 0, watch, l.get(), 0, nullptr);
+    l->watcher = win::startThread("start looks watch", watch, l.get());
     if (!l->watcher) return;
     g_looked = std::move(l);
     const Locked held(all());

@@ -36,6 +36,9 @@ class Reads {
     // (true - the thread drops what it has made; an ask told a moment later starts anew)
     bool leave();
     Given done(uint32_t& serial);  // done: whose it is, and the number of the ask it answers
+    // 3.0.29-beta.47: it ended with an error: true - an ask waits for an answer, its number; one read ahead is no one's
+    // (asked for, the map is read anew)
+    bool failed(uint32_t& serial);
     // a wish the thread looks at there, told now: is the map `name` read with it all the same. 3.0.27-beta.71 (F177):
     // the read ahead taken over by an ask - any wish: those it was made with, foretold, are looked at when it is taken
     bool inTime(const std::string& name, Look at) const;

@@ -12,6 +12,7 @@
 #include "core/resample.hpp"
 #include "win/audio_devices.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::spatial {
 namespace {
@@ -138,34 +139,27 @@ void close(State& s) {
     s.com = false;
 }
 
-DWORD WINAPI run(void*) {
-    State& s = state();
-    s.ready = open(s);
-    s.failed = !s.ready;
-    SetEvent(s.up);
-    if (!s.ready) {
-        close(s);
-        return 0;
-    }
+// The engine's speakers' placing from now on
+void giveUp(State& s) {
+    EnterCriticalSection(&s.lock);
+    s.ready = false;
+    LeaveCriticalSection(&s.lock);
+}
+
+void play(State& s) {  // until it is asked to end or the stream does
     for (;;) {
-        if (s.quit) {
-            close(s);
-            return 0;
-        }
+        if (s.quit) return;
         if (WaitForSingleObject(s.event, 200) != WAIT_OBJECT_0) continue;
         UINT32 free = 0, frames = 0;
         if (FAILED(s.stream->BeginUpdatingAudioObjects(&free, &frames))) {
             LOG_ERROR("spatial sound: the stream stopped - the engine's speakers' placing from now on");
-            EnterCriticalSection(&s.lock);
-            s.ready = false;
-            LeaveCriticalSection(&s.lock);
-            close(s);
-            return 0;
+            return giveUp(s);
         }
+        std::vector<Playing*> fresh;  // 3.0.29-beta.47: nothing that may throw under the lock
         EnterCriticalSection(&s.lock);
-        for (Playing* p : s.pending) s.playing.push_back(p);
-        s.pending.clear();
+        fresh.swap(s.pending);
         LeaveCriticalSection(&s.lock);
+        s.playing.insert(s.playing.end(), fresh.begin(), fresh.end());
         const float master = s.master;
         for (size_t i = 0; i < s.playing.size();) {
             Playing* p = s.playing[i];
@@ -203,6 +197,16 @@ DWORD WINAPI run(void*) {
     }
 }
 
+DWORD WINAPI run(void*) {
+    State& s = state();
+    s.ready = open(s);
+    s.failed = !s.ready;
+    SetEvent(s.up);
+    if (s.ready && !win::attempt("spatial sound", [&] { play(s); }, false)) giveUp(s);
+    close(s);
+    return 0;
+}
+
 }  // namespace
 
 bool start(const std::string& device) {
@@ -214,7 +218,7 @@ bool start(const std::string& device) {
     if (!s.event) s.event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
     if (!s.up) s.up = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     if (s.up) ResetEvent(s.up);
-    s.thread = s.event && s.up ? CreateThread(nullptr, 0, &run, nullptr, 0, nullptr) : nullptr;
+    s.thread = s.event && s.up ? win::startThread("spatial sound", &run) : nullptr;
     if (!s.thread) return false;
     WaitForSingleObject(s.up, 3000);
     if (s.ready) LOG_INFO("spatial sound: %s - the sounds placed in three dimensions by Windows", s.what);

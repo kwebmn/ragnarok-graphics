@@ -8,6 +8,7 @@
 #include "studio/catalog_work.hpp"
 #include "studio/jobs.hpp"
 #include "studio/messages.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -25,10 +26,8 @@ std::string listOf(const std::map<std::string, uint32_t>& m) {
     return s;
 }
 
-DWORD WINAPI countMain(void* arg) {
-    std::unique_ptr<Count> job(static_cast<Count*>(arg));
+void count(const Count* job, std::wstring* text) {
     const settings::Lang l = job->lang;
-    auto text = std::make_unique<std::wstring>();
     const std::string path = app::ansi(job->catalog->packPath());
     std::FILE* f = std::fopen(path.c_str(), "rb");
     if (!f) {
@@ -63,6 +62,12 @@ DWORD WINAPI countMain(void* arg) {
         line(settings::Text::StudioPackByModel, {listOf(o.byModel)});
         line(settings::Text::StudioPackByKind, {listOf(o.byKind)});
     }
+}
+
+DWORD WINAPI countMain(void* arg) {
+    const std::unique_ptr<Count> job(static_cast<Count*>(arg));
+    auto text = std::make_unique<std::wstring>();
+    win::attempt("studio count", [&] { count(job.get(), text.get()); });
     PostMessageW(job->notify, kPackReady, 0, LPARAM(text.release()));
     --*job->working;
     return 0;
@@ -112,7 +117,7 @@ void PackTab::refresh() {
     job->catalog = &catalog_;
     job->working = &working_;
     ++working_;
-    if (HANDLE h = CreateThread(nullptr, 0, countMain, job.get(), 0, nullptr)) {
+    if (HANDLE h = win::startThread("studio count", countMain, job.get())) {
         job.release();
         busy_ = true;
         CloseHandle(h);

@@ -20,6 +20,7 @@
 #include "win/paths.hpp"
 #include "win/crash.hpp"
 #include "win/stall_watch.hpp"
+#include "win/threads.hpp"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
@@ -326,7 +327,7 @@ bool Profiler::start(DWORD gameThread) {
     wake_ = game_ ? CreateEventW(nullptr, FALSE, FALSE, nullptr) : nullptr;
     if (wake_) {
         InitializeCriticalSection(&lock_);
-        thread_ = CreateThread(nullptr, 0, &Profiler::loop, this, 0, nullptr);
+        thread_ = win::startThread("profiler", &Profiler::loop, this);
     }
     if (!thread_) {
         failed_ = true;

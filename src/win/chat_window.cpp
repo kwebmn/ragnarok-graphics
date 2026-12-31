@@ -24,8 +24,6 @@
 #include "core/chat_line.hpp"
 #include "core/chat_match.hpp"
 #include "core/server_lines.hpp"
-#include "core/voice_line.hpp"
-#include "core/voice_model.hpp"
 #include "core/ui_chime.hpp"
 #include "core/ui_icons.hpp"
 #include "core/settings/search.hpp"
@@ -42,9 +40,7 @@
 #include "win/hud_edit.hpp"
 #include "win/item_net.hpp"
 #include "win/log.hpp"
-#include "win/open_page.hpp"
 #include "win/options_card.hpp"
-#include "win/voice_input.hpp"
 #include "win/part_marks.hpp"
 #include "win/map_start.hpp"
 #include "win/minimap_proto.hpp"
@@ -235,19 +231,6 @@ struct State {
     chatmatch::Matcher matcher;
     std::deque<std::pair<std::string, ULONGLONG>> picks;
     int kindTold = 0, echoTold = 0, emptyExpTold = 0, shotTold = 0;
-    // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
-    // чат»): [interface] chat_voice and chat_voice_language; the microphone on (its button) and paused (the game
-    // behind), the phrase waiting in the line (core/voice_line), the last phrase's time (5 minutes quiet: off), why it
-    // stopped (the bar says it for 30 s), an MCP check's phrase (its sending only logged)
-    bool voiceWanted = false;
-    std::string voiceLanguage;
-    bool micOn = false, micPaused = false, voiceDry = false;
-    voiceline::Pending heard;
-    ULONGLONG lastPhraseAt = 0, micAt = 0, problemAt = 0, outAt = 0;  // outAt: out of the maps since
-    voiceline::Problem problem = voiceline::Problem::None;
-    uint32_t problemCode = 0;
-    int phraseTold = 0;
-    int voiceHoldTold = 0;  // 3.0.26-beta.18: «speech again while a phrase waits» lines
 };
 
 State& state() {
@@ -1503,191 +1486,6 @@ void packet(const packets::Event& e) {
     }
 }
 
-// 3.0.26-beta.14 (the owner 13.12: the chat's microphone - his answers: a phrase goes by itself in 2 s, Esc cancels;
-// Windows' own recogniser; a button at the chat): on or off - its button, a setting, the game behind. Off keeps a
-// waiting phrase going only when its own button turned it off (the player done speaking); else the words stay for Enter
-void micSwitch(State& s, bool on, const char* why, bool keepPending) {
-    if (on == s.micOn) return;
-    s.micOn = on;
-    s.micPaused = false;
-    const ULONGLONG now = GetTickCount64();
-    if (on) {
-        s.problem = voiceline::Problem::None;
-        s.problemAt = 0;
-        s.lastPhraseAt = s.micAt = now;
-        voice::start(s.voiceLanguage);
-    } else {
-        voice::stop();
-        voiceline::micOff(s.heard, now, keepPending);  // 3.0.26-beta.18: by its button - a held phrase goes in 2 s
-    }
-    s.key.clear();
-    LOG_INFO("chat: the microphone %s - %s", on ? "on" : "off", why);
-}
-
-// A phrase heard (or an MCP check's): into the line - an empty line's (or the voice's own words') goes in 2 s
-void putPhrase(State& s, const std::string& heard, bool dry) {
-    const std::string phrase = voiceline::tidy(heard);
-    if (phrase.empty()) return;
-    std::string out;
-    const ULONGLONG now = GetTickCount64();
-    if (!voiceline::put(s.heard, s.line.text(), phrase, chatline::kMost, now, out)) {
-        LOG_INFO("chat: a phrase heard (%zu bytes) - no room left in the line", phrase.size());
-        return;
-    }
-    s.line.set(out);
-    s.history.typed();
-    s.key.clear();
-    s.voiceDry = dry;
-    s.lastPhraseAt = now;
-    if (s.phraseTold++ < 40)
-        LOG_INFO("chat: a phrase into the line (%zu bytes%s) - %s", phrase.size(), dry ? ", an MCP check's" : "",
-                 s.heard.armed ? "goes in 2 s unless Esc" : "after the player's words: Enter sends");
-}
-
-// Each frame (and behind): the phrases into the line, the waiting one sent in its time, the game behind or between
-// maps (paused; off after a minute out of the maps - the characters' screen), 5 minutes quiet (off), why it stopped
-void voiceFrame(State& s, HWND game, bool allowed, bool world) {
-    const ULONGLONG now = GetTickCount64();
-    voice::tick();  // 3.0.26-beta.16: uaro-voice.exe's lines; a minute paused - it ends
-    if (s.micOn && !allowed) micSwitch(s, false, "the chat, its own line or [interface] chat_voice off", false);
-    if (!s.micOn || world) s.outAt = 0;
-    else if (!s.outAt) s.outAt = now;
-    if (s.micOn && s.outAt && now - s.outAt > 60000) micSwitch(s, false, "a minute out of the maps", false);
-    if (s.micOn) {
-        const bool front = world && game && GetForegroundWindow() == game;
-        if (!front && !s.micPaused) {
-            voice::stop();
-            s.micPaused = true;
-            s.heard.armed = false;  // not sent while the player looks elsewhere: Enter sends it
-            s.key.clear();
-            LOG_INFO("chat: the microphone paused - %s", world ? "the game behind" : "out of the map (a map change?)");
-        } else if (front && s.micPaused) {
-            s.micPaused = false;
-            s.lastPhraseAt = s.micAt = now;
-            voice::start(s.voiceLanguage);
-            s.key.clear();
-            LOG_INFO("chat: the microphone on again - the game in front, on a map");
-        }
-    }
-    if (s.micOn && !s.micPaused) {
-        for (const std::string& heard : voice::takePhrases()) putPhrase(s, heard, false);
-        // 3.0.26-beta.16: words that came to nothing - the waiting phrase's 2 s anew; the player speaking again - it
-        // waits on (the next words join it)
-        if (voice::takeDropped()) voiceline::rearm(s.heard, now);
-        if (voice::takeSpeech()) {
-            if (s.heard.armed && s.voiceHoldTold++ < 40)  // 3.0.26-beta.18: why a phrase waits on - the log
-                LOG_INFO("chat: speech again while a phrase waits - it holds (20 s at most)");
-            voiceline::hold(s.heard, now);
-            s.lastPhraseAt = now;
-        }
-        if (voice::state() == voiceline::State::Failed) {
-            s.problem = voice::problem();
-            s.problemCode = voice::problemCode();
-            s.problemAt = now;
-            micSwitch(s, false, "its recogniser stopped", true);
-        } else if (now - s.lastPhraseAt > voiceline::kQuietOffMs) {
-            s.problem = voiceline::Problem::Quiet;
-            s.problemAt = now;
-            micSwitch(s, false, "5 minutes without a phrase", true);
-        }
-    }
-    voiceline::watch(s.heard, s.line.text());
-    if (voiceline::due(s.heard, s.line.text(), now)) {
-        const size_t bytes = s.heard.text.size();
-        s.heard = voiceline::Pending{};
-        if (s.voiceDry) {
-            s.line.clear();
-            s.key.clear();
-            LOG_INFO("chat: a phrase's time came - an MCP check's, not sent (%zu bytes)", bytes);
-        } else if (ownLine(s)) {
-            sendOwn(s, 0, true);
-            LOG_INFO("chat: a phrase sent by itself (%zu bytes)", bytes);
-        }
-        s.voiceDry = false;
-    }
-    if (s.problemAt && now - s.problemAt > 30000) {
-        s.problem = voiceline::Problem::None;
-        s.problemAt = 0;
-        s.key.clear();
-    }
-    // 3.0.26-beta.18 (the owner's test 14.12: «not downloaded - click here» stood over the download): gone once the
-    // download runs - the bar counts it - or the models are there (a broken model's only by a download anew)
-    const bool getting = voice::download().running;
-    if ((s.problem == voiceline::Problem::NoModel && (getting || voice::modelsReady())) ||
-        (s.problem == voiceline::Problem::Model && getting)) {
-        s.problem = voiceline::Problem::None;
-        s.problemAt = 0;
-        s.key.clear();
-    }
-}
-
-// The input row's microphone and the bar's words this frame
-void voiceShow(State& s) {
-    cp::Input& in = s.input;
-    const ULONGLONG now = GetTickCount64();
-    in.voice = s.voiceWanted && ownLine(s);
-    const voiceline::State st = s.micOn ? voice::state() : voiceline::State::Off;
-    in.mic = s.micOn ? (st == voiceline::State::Listening && !s.micPaused ? 2 : 1)
-                     : s.problem != voiceline::Problem::None ? 3 : 0;
-    in.voiceAlert = false;
-    in.voiceBar.clear();
-    if (!in.voice) return;
-    const bool waiting = !s.heard.text.empty() && s.line.text() == s.heard.text;
-    if (waiting && s.heard.armed) {
-        in.voiceBar = settings::fmt(say(settings::Text::ChatVoiceSendIn),
-                                    {std::to_string(std::max(1, voiceline::secondsLeft(s.heard, now)))});
-    } else if (waiting) {
-        in.voiceBar = say(settings::Text::ChatVoiceKept);
-    } else if (s.problem != voiceline::Problem::None) {
-        in.voiceAlert = true;
-        char code[16];
-        std::snprintf(code, sizeof code, "0x%08X", unsigned(s.problemCode));
-        switch (s.problem) {  // 3.0.26-beta.16: uaro-voice.exe's (Whisper's) problems
-        case voiceline::Problem::NoModel:
-            in.voiceBar = say(settings::Text::ChatVoiceNoModel);
-            break;
-        case voiceline::Problem::Model:
-            in.voiceBar = say(settings::Text::ChatVoiceModel);
-            break;
-        case voiceline::Problem::OldCpu:
-            in.voiceBar = say(settings::Text::ChatVoiceOldCpu);
-            break;
-        case voiceline::Problem::Microphone:
-            in.voiceBar = say(settings::Text::ChatVoiceMicrophone);
-            break;
-        case voiceline::Problem::Quiet:
-            in.voiceBar = say(settings::Text::ChatVoiceQuiet);
-            break;
-        case voiceline::Problem::NoHelper:
-            in.voiceBar = say(settings::Text::ChatVoiceNoHelper);
-            break;
-        default:
-            in.voiceBar = settings::fmt(say(settings::Text::ChatVoiceOther), {code});
-            break;
-        }
-    } else if (const voice::Download d = voice::download(); d.running && !s.micOn) {  // 3.0.26-beta.18
-        const uint64_t total = d.total ? d.total : voicemodel::totalSize();
-        const auto mb = [](uint64_t bytes) { return std::to_string((bytes + (1u << 19)) >> 20); };
-        in.voiceBar = settings::fmt(say(settings::Text::VoiceModelGetting),
-                                    {std::to_string(voicemodel::percent(d.done, total)), mb(d.done), mb(total)});
-    } else if (s.micOn && !s.micPaused && voice::silent()) {  // muted, or Windows keeps desktop programs from it
-        in.voiceAlert = true;
-        in.voiceBar = say(settings::Text::ChatVoiceSilent);
-    } else if (s.micOn && !s.micPaused && st == voiceline::State::Starting) {
-        in.voiceBar = say(settings::Text::ChatVoiceStarting);
-    } else if (s.micOn && !s.micPaused && st == voiceline::State::Listening && now - s.micAt < 6000) {
-        // its first seconds; then the red button. The language in the player's words; auto names none
-        const std::string code = voiceline::languageCode(s.voiceLanguage);
-        const settings::Text name = code == "uk"   ? settings::Text::ChatVoiceLanguageUkrainian
-                                    : code == "ru" ? settings::Text::ChatVoiceLanguageRussian
-                                    : code == "en" ? settings::Text::ChatVoiceLanguageEnglish
-                                                   : settings::Text::Count;
-        in.voiceBar = name == settings::Text::Count
-                          ? say(settings::Text::ChatVoiceListeningAuto)
-                          : settings::fmt(say(settings::Text::ChatVoiceListening), {say(name)});
-    }
-}
-
 static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     State& s = state();
     s.codePage = codePage;
@@ -1707,7 +1505,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
             LOG_INFO("chat: let go - a new map or a teleport (its line empty)");
     }
     if (world) holdOldChat(s, on);
-    voiceFrame(s, game, on && s.voiceWanted && ownLine(s), world);  // 3.0.26-beta.14: the microphone
     if (!on || !world || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
         hide(s);
         return;
@@ -1719,7 +1516,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     readInput(s);
-    voiceShow(s);  // 3.0.26-beta.14
     partMark("chat input");
     // 3.0.11-beta.240: a command's words sent (the field empty again) - its channel and whisper put back
     if (ownLine(s)) absorbStray(s);  // 3.0.26-beta.3
@@ -1794,8 +1590,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.show.hoverDown = hit.part == cp::Part::Down;
     s.show.hoverNameField = hit.part == cp::Part::NameField;
     s.show.hoverWhispers = hit.part == cp::Part::Whispers;
-    s.show.hoverVoice = hit.part == cp::Part::Voice;  // 3.0.26-beta.14
-    s.show.hoverVoiceBar = hit.part == cp::Part::VoiceBar;
     s.show.hoverChannels = hit.part == cp::Part::Channels;
     s.show.hoverPopup = hit.part == cp::Part::Popup ? hit.index : -1;
     if (s.show.popup == 2) {  // the channels' list: the ones the character lacks dim
@@ -1871,9 +1665,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
            std::to_string(in.mode) +
            (in.whisperFocus ? "f" : "") + (in.battle ? "b" : "") + (in.walk ? "w" : "") + (in.typing ? "t" : "") +
            (caret ? "|" : "");
-    if (in.voice)  // 3.0.26-beta.14: the microphone, its bar
-        key += ";V" + std::to_string(in.mic) + (in.voiceAlert ? "!" : "") + (s.show.hoverVoice ? "h" : "") +
-               (s.show.hoverVoiceBar ? "b" : "") + in.voiceBar;
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()) + (uaui::ready() ? "u" : "");
         drawn != s.key) {  // its grounds (3.0.18-beta.32: uaUI's or the picture)
         s.key = drawn;
@@ -2043,22 +1834,6 @@ static void fillSheet(State& s, uisheet::Content& c) {
     }
     auto& o = c.over;
     auto& top = c.topBoxes;  // 3.0.26-beta.7: the menus over the rows' words (their words: cp::Words::top)
-    if (L.voiceButton.w > 0) {  // 3.0.26-beta.14: the microphone - red listening, amber starting, gold stopped by a
-        // problem; off: the classic's blue round button, the card's quiet one
-        const panel::Box& b = L.voiceButton;
-        const uint32_t lit = in.mic == 2 ? 0xE5483D : in.mic == 1 ? 0xE39B2D : in.mic == 3 && classic ? 0xB8923A : 0;
-        const cp::Fill blue = cp::roundButton(sh.hoverVoice, false);  // 3.0.27-beta.6: as the others
-        if (classic || lit)
-            c.rect(u, b, b.w / 2, lit ? lit : blue.rgb, lit ? 1.0f : blue.alpha);
-        else if (sh.hoverVoice)
-            c.rect(u, b, b.w / 2, kWhite, 0.12f);
-        const float side = std::floor(b.w * 0.62f);
-        icon(uiicons::Icon::Mic, panel::Box{b.x + (b.w - side) / 2, b.y + (b.h - side) / 2, side, side},
-             classic || lit ? kWhite : in.mic == 3 ? kGold : kMuted, 1.0f, 2.2f);
-    }
-    if (L.voiceBar.w > 0)  // its bar over the rows' words (its words: cp::Words::top)
-        c.rect(top, L.voiceBar, 6 * sc, kCard, 0.97f, in.voiceAlert ? kGold : in.mic == 2 ? 0xE5483D : kWhite,
-               in.voiceAlert || sh.hoverVoiceBar ? 0.6f : 0.22f, 1.0f * sc);
     if (L.filtersMenu.w > 0) {
         c.rect(top, L.filtersMenu, 8 * sc, kCard, 0.97f, kWhite, 0.16f, 1.0f * sc);
         for (size_t i = 0; i < L.filters.size(); ++i) {
@@ -2452,21 +2227,6 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
             giveKeys(nameEdit());
             s.engaged = true;
             did = "the whisper's name field";
-            break;
-        case cp::Part::Voice:  // 3.0.26-beta.14: the microphone on or off
-            micSwitch(s, !s.micOn, "its button", true);
-            did = s.micOn ? "the microphone on" : "the microphone off";
-            break;
-        case cp::Part::VoiceBar:  // why it stopped: what to do about it, a click away
-            if (s.problem == voiceline::Problem::Microphone || (s.micOn && voice::silent())) {
-                openPage(L"ms-settings:privacy-microphone");
-                did = "Windows' microphone page opened";
-            } else if (s.problem == voiceline::Problem::NoModel || s.problem == voiceline::Problem::Model) {
-                // 3.0.26-beta.16: the settings found at the row with the model's button
-                did = optionscardwin::openAt("interface.chat_voice", "the chat's voice bar")
-                          ? "the settings opened at «voice input»"
-                          : "the settings not available now";
-            }
             break;
         case cp::Part::Whispers:  // the round buttons' lists, opened or closed
         case cp::Part::Channels: {
@@ -2903,70 +2663,6 @@ void setEventsOneRow(bool on) {  // 3.0.26-beta.8
     s.key.clear();
     LOG_INFO("chat: [interface] chat_events_one_row = %d (%s)", on ? 1 : 0,
              on ? "the events in «Усі» one faint row each" : "the events whole, in their own colours");
-}
-
-void setVoice(bool on, const std::string& language) {  // 3.0.26-beta.14
-    State& s = state();
-    if (on == s.voiceWanted && language == s.voiceLanguage) return;
-    const bool restart = s.micOn && on && language != s.voiceLanguage;
-    s.voiceWanted = on;
-    s.voiceLanguage = language;
-    s.key.clear();
-    LOG_INFO("chat: [interface] chat_voice = %d, chat_voice_language = %s", on ? 1 : 0,
-             language.empty() ? "auto" : language.c_str());
-    if (!on) {
-        micSwitch(s, false, "[interface] chat_voice off", false);
-        s.problem = voiceline::Problem::None;
-        s.problemAt = 0;
-    } else if (restart) {
-        voice::start(language);  // the new language at once (the paused process takes it)
-        s.micAt = GetTickCount64();
-    }
-}
-
-bool voiceKey(UINT m, WPARAM wp, LPARAM) {  // 3.0.26-beta.14
-    State& s = state();
-    if (m != WM_KEYDOWN || wp != VK_ESCAPE || !s.heard.armed || s.line.text() != s.heard.text) return false;
-    s.line.clear();
-    s.heard = voiceline::Pending{};
-    s.voiceDry = false;
-    s.key.clear();
-    LOG_INFO("chat: Esc - the heard phrase cancelled, not sent");
-    return true;
-}
-
-void voiceBehind(HWND game) {  // 3.0.26-beta.14
-    State& s = state();
-    if (s.micOn || s.heard.armed) voiceFrame(s, game, s.on && s.voiceWanted && ownLine(s), inGameWorld());
-}
-
-std::string voiceCheck(const std::string& phrase, bool dry, const std::string& wav, bool selftest) {  // 3.0.26-beta.14
-    State& s = state();
-    std::string out;
-    if (!wav.empty() || selftest) {  // 3.0.26-beta.16: a WAV through Whisper, no microphone - the log's «voice: check»
-        // lines; 3.0.26-beta.17: `selftest` - uaro-voice.exe's own clip
-        const std::string why = voice::check(selftest ? std::string() : wav, s.voiceLanguage);
-        out = why.empty() ? "check started - the log's «voice: check» lines tell the words and times; "
-                          : "check not started: " + why + "; ";
-    } else if (!phrase.empty()) {
-        if (!ownLine(s) || !inGameWorld()) return "no own chat line now (not in a map, or [interface] chat_own_line 0)";
-        putPhrase(s, phrase, dry);
-        out = std::string("phrase put") +
-              (dry ? " (dry: not sent when its time comes)" : " (SENT when its time comes)") + "; ";
-    }
-    const voiceline::State st = voice::state();
-    const voice::Download d = voice::download();
-    const char* names[] = {"off", "starting", "listening", "paused", "failed"};
-    out += std::string("chat_voice ") + (s.voiceWanted ? "1" : "0") + ", microphone " + (s.micOn ? "on" : "off") +
-           (s.micPaused ? " (paused)" : "") + ", uaro-voice " + names[int(st) < 5 ? int(st) : 0] + ", problem " +
-           std::to_string(int(s.problem)) + " (" + voice::problemDetail() + "), models " +
-           (voice::modelsReady() ? "ready" : "missing") + ", processor " + (voice::cpuOk() ? "ok" : "too old") +
-           ", download " + (d.running ? "running " : "idle ") + std::to_string(d.done) + "/" +
-           std::to_string(d.total) + (d.error.empty() ? "" : " (" + d.error + ")") + ", last language «" +
-           voice::heardLanguage() + "», line " + std::to_string(s.line.text().size()) + " bytes, " +
-           (s.heard.armed ? "goes in " + std::to_string(voiceline::secondsLeft(s.heard, GetTickCount64())) + " s"
-                            : s.heard.text.empty() ? std::string("nothing waiting") : std::string("waits for Enter"));
-    return out;
 }
 
 void setPersonTabs(bool on) {  // 3.0.26-beta.6

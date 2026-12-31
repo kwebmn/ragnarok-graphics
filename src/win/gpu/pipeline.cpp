@@ -17,6 +17,7 @@
 #include "win/gpu/shaders.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -760,7 +761,8 @@ unsigned Renderer::Impl::makePipelines(const std::vector<uint64_t>& keys) {
     DWORD count = 0;
     constexpr SIZE_T kStack = 8u << 20;  // the driver's compiler goes deep in the large draw shader
     for (int k = 1; k < wanted; ++k) {
-        const HANDLE t = CreateThread(nullptr, kStack, &makeJobs, &jobs, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+        const HANDLE t = win::startThread("shaders", &makeJobs, &jobs, win::Threw::Stops, kStack,
+                                          STACK_SIZE_PARAM_IS_A_RESERVATION);
         if (t) others[count++] = t;
     }
     makeJobs(&jobs);

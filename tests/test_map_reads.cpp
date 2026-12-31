@@ -269,3 +269,41 @@ TEST(map_reads_the_player_gone_on) {
     CHECK_EQ(k.serve("prontera"), 4u);
     CHECK(!k.take(name, serial));
 }
+
+// 3.0.29-beta.47: a read that ended with an error: the ask is answered (the map without its world), nothing is under
+// way any more; one read ahead is forgotten - asked for, the map is read anew
+TEST(map_reads_one_that_failed) {
+    mapreads::Reads r;
+    std::string name;
+    uint32_t serial = 0;
+    r.ask("prontera");
+    CHECK(r.take(name, serial));
+    serial = 0;
+    CHECK(r.failed(serial));
+    CHECK_EQ(serial, 1u);
+    CHECK(!r.take(name, serial) && !r.leave());
+    CHECK(!r.inTime("prontera", Look::Eaves));
+
+    r.ask("izlude");
+    CHECK(r.take(name, serial));
+    r.ask("geffen");  // another asked for meanwhile: no one waits for the first
+    CHECK(!r.failed(serial));
+    CHECK(r.take(name, serial) && name == "geffen");
+    r.done(serial);
+
+    CHECK(r.expect("gef_fild00"));  // read ahead
+    CHECK(r.take(name, serial) && r.ahead());
+    CHECK(!r.failed(serial));
+    CHECK(!r.keeps() && !r.ahead());
+    CHECK(!r.take(name, serial));  // not again and again by itself
+    CHECK_EQ(r.serve("gef_fild00"), 0u);
+    r.ask("gef_fild00");
+    CHECK(r.take(name, serial) && name == "gef_fild00" && !r.ahead());
+
+    r.done(serial);
+    r.expect("geffen");
+    CHECK(r.take(name, serial) && r.ahead());
+    r.expect("prt_fild05");  // expected no more, the next one waits
+    CHECK(!r.failed(serial));
+    CHECK(r.take(name, serial) && name == "prt_fild05");
+}

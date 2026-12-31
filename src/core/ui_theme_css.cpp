@@ -977,8 +977,7 @@ ua-log { display: block; overflow-y: auto; }
 .sw .sl { display: block; font-size: 13dp; color: #eef2f8; }
 .sw .shn { display: block; font-size: 11.5dp; color: #9aa3b5; }
 .sw .swn { display: block; font-size: 11.5dp; color: #d6a460; }
-/* 3.0.26-beta.16: a row's own state (the speech model's) in the warning's place but calm, and its one button after
-   its switch */
+/* 3.0.26-beta.16: a row's own state in the warning's place but calm, and its one button after its switch */
 .sw .swn.calm { color: #8cb4dc; }
 .sw .sact { display: block; margin-left: 10dp; padding: 3dp 10dp; border-radius: 7dp; border: 1dp #e6cb8a88;
     font-size: 12dp; color: #e6cb8a; }

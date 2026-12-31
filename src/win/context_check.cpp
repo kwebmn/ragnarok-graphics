@@ -28,6 +28,7 @@
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/window_stack.hpp"
@@ -111,7 +112,7 @@ struct Press {
 
 DWORD WINAPI pressThread(void* p) {
     const std::unique_ptr<Press> press(static_cast<Press*>(p));
-    mcpinput::key(press->game, press->combo, press->words);
+    win::attempt("context check", [&] { mcpinput::key(press->game, press->combo, press->words); });
     g_pressing = false;
     return 0;
 }
@@ -122,7 +123,7 @@ void pressAsync(const mcpinput::Game& g, const std::string& keys) {
     if (!mcp::keyCombo(keys, k, why)) return;
     g_pressing = true;
     auto* p = new Press{g, k, keys};
-    HANDLE t = CreateThread(nullptr, 0, &pressThread, p, 0, nullptr);
+    HANDLE t = win::startThread("context check", &pressThread, p);
     if (!t) {
         delete p;
         g_pressing = false;

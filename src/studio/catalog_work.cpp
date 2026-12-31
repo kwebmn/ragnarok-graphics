@@ -8,6 +8,7 @@
 #include "studio/messages.hpp"
 #include "studio/places.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -52,7 +53,8 @@ DWORD WINAPI decodeMain(void* arg) {
     if (!files.openLike(*s.files, error)) return 1;
     const catalog::Read read = [&files](const std::string& n, std::vector<uint8_t>& out) { return files.read(n, out); };
     for (size_t i = s.first; i < s.todo->size() && !*s.stop; i += s.step) {
-        catalog::decode(s.c->files[(*s.todo)[i]], *s.names, read, s.choice, s.stop);
+        win::attempt("studio decoder",
+                     [&] { catalog::decode(s.c->files[(*s.todo)[i]], *s.names, read, s.choice, s.stop); });
         ++*s.done;
     }
     return 0;
@@ -86,7 +88,7 @@ void CatalogWork::update(HWND notify) {
     notify_ = notify;
     stop_ = false;
     finished_ = false;
-    thread_ = CreateThread(nullptr, 0, &CatalogWork::threadMain, this, 0, nullptr);
+    thread_ = win::startThread("studio catalog", &CatalogWork::threadMain, this);
 }
 
 void CatalogWork::stop() {
@@ -170,7 +172,11 @@ void CatalogWork::closeIdle() {
 }
 
 DWORD WINAPI CatalogWork::threadMain(void* self) {
-    static_cast<CatalogWork*>(self)->run();
+    auto& w = *static_cast<CatalogWork*>(self);
+    if (win::attempt("studio catalog", [&] { w.run(); })) return 0;
+    w.setStage("");  // what was shown before stays
+    w.finished_ = true;
+    PostMessageW(w.notify_, kCatalogReady, 0, 0);
     return 0;
 }
 
@@ -249,7 +255,7 @@ void CatalogWork::run() {
             s.step = threads;
             s.stop = &stop_;
             s.done = &done_;
-            if (HANDLE h = CreateThread(nullptr, 0, decodeMain, &s, 0, nullptr)) handles.push_back(h);
+            if (HANDLE h = win::startThread("studio decoder", decodeMain, &s)) handles.push_back(h);
         }
         for (HANDLE h : handles) {
             WaitForSingleObject(h, INFINITE);

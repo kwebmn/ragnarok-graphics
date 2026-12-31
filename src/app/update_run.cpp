@@ -16,6 +16,7 @@
 #include "core/settings/ini_edit.hpp"
 #include "core/sha256.hpp"
 #include "core/update_gate.hpp"
+#include "core/update_sign.hpp"
 #include "core/usage.hpp"
 #include "core/version.hpp"
 #include "core/zip.hpp"
@@ -222,7 +223,12 @@ CheckResult checkNow(const std::wstring& dir, bool count) {
     CheckResult c;
     c.channel = channelOf(dir);
     std::string text;
-    if (fetchUrl(update::manifestUrl(c.channel), text, c.error) && update::parseManifest(text, c.branch, c.error)) {
+    bool ours = fetchUrl(update::manifestUrl(c.channel), text, c.error);
+    if (ours && !update::signedBy(text, update::ourKeys())) {  // 3.0.29-beta.47 (the audit's task 10)
+        ours = false;
+        c.error = "update.ini on GitHub is not signed with our key";
+    }
+    if (ours && update::parseManifest(text, c.branch, c.error)) {
         const std::string skip = skipped(dir);
         keepInfo(dir, text, skip, c.channel);
         c.offer = update::offer(c.branch, installedVersion(dir), skip, c.channel);

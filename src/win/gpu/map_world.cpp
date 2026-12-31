@@ -63,6 +63,7 @@
 #include "win/game_files.hpp"
 #include "win/gpu/helpers.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -216,7 +217,7 @@ void MapWorld::ask(const std::string& name) {
         LOG_INFO("map objects: %s - read before the player came there: its world at once", name.c_str());
         return;
     }
-    if (!thread_) thread_ = CreateThread(nullptr, 0, &MapWorld::threadMain, this, 0, nullptr);
+    if (!thread_) thread_ = win::startThread("map reader", &MapWorld::threadMain, this);
     SetEvent(shared_->wake);
 }
 
@@ -250,7 +251,7 @@ void MapWorld::expect(const std::string& name, const Season& season) {
     }
     letGo(std::move(gone));
     if (!fresh) return;
-    if (!thread_) thread_ = CreateThread(nullptr, 0, &MapWorld::threadMain, this, 0, nullptr);
+    if (!thread_) thread_ = win::startThread("map reader", &MapWorld::threadMain, this);
     SetEvent(shared_->wake);
 }
 
@@ -3885,6 +3886,15 @@ void MapWorld::loop() {
     } catch (const ReadLeft&) {
         LOG_INFO("map objects: %s's read left after %llu ms - not wanted any more, or another waits", name.c_str(),
                  static_cast<unsigned long long>(GetTickCount64() - begun));
+    } catch (const std::exception& e) {
+        // 3.0.29-beta.47 (the audit's task 12: such an error ended the game): no memory for it, as a rule - the map is
+        // drawn as one whose files are not there, the next one read as ever
+        LOG_ERROR("map objects: %s's read ended after %llu ms - %s; the map is drawn without its world round it",
+                  name.c_str(), static_cast<unsigned long long>(GetTickCount64() - begun), e.what());
+        auto none = std::make_unique<Read>();
+        none->name = name;
+        Locked l(shared_->lock);
+        if (shared_->reads.failed(none->serial)) none.swap(shared_->done);
     }
 }
 

@@ -342,6 +342,39 @@ TEST(minimap_proto_style_switch_places) {
     CHECK(minimap::bigPartAt(b, b.styleChip.x + 5, b.styleChip.y + 5) == minimap::BigPart::Style);
 }
 
+// 3.0.29-beta.47: the chips' row wider than the map (Prontera's narrow map, the longer names of Ukrainian, a big
+// interface) - the card as wide as the row, the map in its middle; wider than the screen too - rows one under another
+TEST(minimap_proto_big_map_as_wide_as_its_chips) {
+    const float widths[minimap::kLayers] = {166, 122, 148, 236};
+    const auto check = [&](const minimap::Big& b, float style) {
+        const auto in = [&](const panel::Box& c) {
+            return c.w > 0 && c.x >= 0 && c.x + c.w <= float(b.w) && c.y >= b.map.y + b.map.h &&
+                   c.y + c.h <= float(b.h);
+        };
+        for (int i = 0; i < minimap::kLayers; ++i) CHECK(in(b.chips[i]) && b.chips[i].w == widths[i]);
+        CHECK(in(b.styleChip) && b.styleChip.w == style);
+        CHECK(std::abs(b.map.x * 2 + b.map.w - float(b.w)) <= 1.0f);  // the map in the card's middle
+        CHECK(b.x >= 0 && b.y >= 0 && b.close.x + b.close.w <= float(b.w) && b.header.w == float(b.w));
+        for (int i = 0; i < minimap::kLayers; ++i)  // none over another
+            for (int k = 0; k <= i; ++k) {
+                const panel::Box &p = b.chips[k], &q = i + 1 < minimap::kLayers ? b.chips[i + 1] : b.styleChip;
+                CHECK(p.x + p.w <= q.x || q.x + q.w <= p.x || p.y + p.h <= q.y || q.y + q.h <= p.y);
+            }
+    };
+    const minimap::Big one = minimap::bigLayout(1920, 1080, 1.25f, minimap::MapSize{312, 392}, widths, 150);
+    check(one, 150);
+    CHECK(one.x + one.w <= 1920 && one.y + one.h <= 1080);
+    CHECK(one.styleChip.y == one.chips[0].y && one.map.w < 166 + 122 + 148 + 236 + 150);  // one row, wider than the map
+    const minimap::Big two = minimap::bigLayout(800, 1000, 1.25f, minimap::MapSize{312, 392}, widths, 150);
+    check(two, 150);
+    CHECK(two.x + two.w <= 800 && two.y + two.h <= 1000);
+    CHECK(two.styleChip.y > two.chips[0].y);
+    // a wide map holds its row as before
+    const minimap::Big wide = minimap::bigLayout(1920, 1080, 1.0f, minimap::MapSize{400, 300}, widths, 84);
+    check(wide, 84);
+    CHECK(wide.map.x == wide.map.x && wide.w == int(wide.map.w + 2 * wide.map.x));
+}
+
 // 3.0.11-beta.201 (the tester: «великі іконки коли зум максимальний (видно всю мапу ...) і зменшуються коли
 // збільшується зум»): the marks bigger the more of the map the minimap shows - smaller up close
 TEST(minimap_proto_marks_by_the_zoom) {

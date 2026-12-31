@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/parallel.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 
@@ -23,7 +24,7 @@ public:
     explicit Helpers(int n) {
         threads_.reserve(size_t(std::max(n, 0)));  // (nothing throws with a thread of them running)
         for (int k = 0; k < n; ++k)
-            if (HANDLE t = CreateThread(nullptr, 0, &main, this, 0, nullptr)) {
+            if (HANDLE t = win::startThread("helper", &main, this)) {
                 SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);
                 threads_.push_back(t);
             }
@@ -125,7 +126,7 @@ public:
     void begin(std::function<void()> step) {
         step_ = std::move(step);
         if (!apart_) return;
-        thread_ = CreateThread(nullptr, 0, &main, this, 0, nullptr);
+        thread_ = win::startThread("branch", &main, this);
         if (thread_) SetThreadPriority(thread_, THREAD_PRIORITY_BELOW_NORMAL);
     }
     void join() {

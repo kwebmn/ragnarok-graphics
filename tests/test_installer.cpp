@@ -215,6 +215,28 @@ TEST(finish_install_removes_our_old_scripts_only) {
     CHECK(fake::windows().folders.count(fake::path(L"uaro-graphics-update")) == 0);
 }
 
+// 3.0.29-beta.47: the chat's microphone of 3.0.26-3.0.28 goes with the update - its own files, by their names
+TEST(finish_install_removes_the_voice_input) {
+    client();
+    const std::wstring ours = L"uaro-graphics\\";
+    for (const wchar_t* f : {L"uaro-voice.exe", L"licenses\\whisper-cpp-mit.txt", L"licenses\\whisper-model-mit.txt",
+                             L"licenses\\silero-vad-mit.txt", L"voice\\ggml-small-q5_1.bin",
+                             L"voice\\ggml-silero-v6.2.0.bin.part"})
+        put(ours + f, "x");
+    put(ours + L"licenses\\exo2-ofl.txt", "OFL");
+    CHECK(app::installer::finishInstall(app::exeFolder(), false).ok);
+    for (const auto& f : fake::windows().files)
+        CHECK(f.first.find(L"voice") == std::wstring::npos && f.first.find(L"whisper") == std::wstring::npos &&
+              f.first.find(L"silero") == std::wstring::npos);
+    CHECK(fake::windows().folders.count(fake::path(ours + L"voice")) == 0);
+    CHECK_EQ(at(ours + L"licenses\\exo2-ofl.txt"), std::string("OFL"));
+    put(ours + L"voice\\mine.wav", "a player's");  // not ours: it stays, and its folder
+    put(ours + L"voice\\ggml-silero-v6.2.0.bin", "x");
+    app::installer::removeOldVoice(app::exeFolder());
+    CHECK_EQ(at(ours + L"voice\\mine.wav"), std::string("a player's"));
+    CHECK_EQ(at(ours + L"voice\\ggml-silero-v6.2.0.bin"), std::string("<none>"));
+}
+
 TEST(finish_install_leaves_the_scripts_while_one_runs) {
     client();
     put(L"update.bat", "@echo off\r\nrem uaRO Graphics: downloads the newest build\r\n");  // it runs this

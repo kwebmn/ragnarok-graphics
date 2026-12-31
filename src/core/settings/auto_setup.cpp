@@ -98,6 +98,16 @@ std::vector<IniEdit> seasonHaloOnce(const std::map<std::string, std::string>& in
     return {{"effects", "season_halo", "1"}, {"utility", "season_halo_on", "1"}};
 }
 
+std::vector<IniEdit> bridgeOnce(const std::map<std::string, std::string>& ini) {
+    if (ini.count("utility.bridge_on")) return {};
+    std::vector<IniEdit> e;
+    const auto machine = ini.find("utility.machine");  // machineKey: the card's name first
+    if (machine == ini.end() || machine->second.rfind("Microsoft Basic", 0) != 0)
+        e.push_back({"renderer", "bridge", "1"});
+    e.push_back({"utility", "bridge_on", "1"});
+    return e;
+}
+
 std::string machineKey(const Machine& m) {
     return m.adapter + "|" + std::to_string(m.vramMb) + "|" + std::to_string(m.screenWidth) + "x" +
            std::to_string(m.screenHeight);
@@ -164,9 +174,10 @@ AutoSetup autoSetup(const Machine& m) {
     // every improvement off); 3.0.9-beta.7 (the owner, R-3FS6YX: the character smeared): whole on every card
     set(e, "quality", "world_scale", "100");
     set(e, "renderer", "remix", "0");
+    // 3.0.29-beta.47: the 64-bit renderer beside the game for every card of Direct3D 12
+    set(e, "renderer", "bridge", a.tier == Tier::Old || a.tier == Tier::NoDriver ? "0" : "1");
     // DLSS and its frame generation: NVIDIA's (the 64-bit bridge brings them); elsewhere off.
     if (m.vendor != kNvidia || a.tier == Tier::Old || a.tier == Tier::NoDriver) {
-        set(e, "renderer", "bridge", "0");
         set(e, "quality", "dlss", "off");
         set(e, "frames", "frame_generation", "off");
     }

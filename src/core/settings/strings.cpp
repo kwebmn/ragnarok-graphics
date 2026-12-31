@@ -517,12 +517,13 @@ constexpr Entry kTexts[] = {
      "Малювати в окремому 64-бітному процесі",
      "Рисовать в отдельном 64-битном процессе"},
     {Text::RenderBridgeHint,
-     "Draws in a separate 64-bit process, uaro-render64.exe: DLSS and frame generation need it. The picture should "
-     "look the same.",
-     "Малює в окремому 64-бітному процесі uaro-render64.exe: він потрібен для DLSS і генерації кадрів. Картинка має "
-     "бути та сама.",
-     "Рисует в отдельном 64-битном процессе uaro-render64.exe: он нужен для DLSS и генерации кадров. Картинка "
-     "должна быть та же."},
+     "Draws in a separate 64-bit process, uaro-render64.exe, beside the game: more frames and steadier ones, the "
+     "same picture. DLSS, frame generation and HD textures start it anyway. Turn it off if the game's window stays "
+     "black.",
+     "Малює в окремому 64-бітному процесі uaro-render64.exe поруч із грою: кадрів більше, і вони рівніші, картинка "
+     "та сама. DLSS, генерація кадрів і HD-текстури вмикають його самі. Вимкніть, якщо вікно гри лишається чорним.",
+     "Рисует в отдельном 64-битном процессе uaro-render64.exe рядом с игрой: кадров больше, и они ровнее, картинка "
+     "та же. DLSS, генерация кадров и HD-текстуры включают его сами. Выключите, если окно игры остаётся чёрным."},
     {Text::SmoothDlss, "NVIDIA DLSS", "NVIDIA DLSS", "NVIDIA DLSS"},
     {Text::SmoothDlssHint,
      "A technology of NVIDIA for GeForce RTX cards, in the 64-bit renderer (it starts by itself). DLAA smooths at "
@@ -11071,101 +11072,6 @@ constexpr Entry kTexts[] = {
     {Text::ChatWaiting, "Wait…", "Зачекайте…", "Подождите…"},
     {Text::KeyHintCopyChosen, "copy the chosen words", "копіювати вибране", "копировать выделенное"},
     {Text::KeyHintToChat, "into the chat's line", "у рядок чату", "в строку чата"},
-    // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
-    // чат»): the microphone at the chat's line - a phrase sent in 2 s, Esc cancels. 3.0.26-beta.16 (the owner: «А, но
-    // только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): Whisper on the PC
-    {Text::InterfaceChatVoice, "Voice input in the chat (a microphone)", "Голосовий ввід у чат (мікрофон)",
-     "Голосовой ввод в чат (микрофон)"},
-    {Text::InterfaceChatVoiceHint,
-     "A microphone button at the chat's line. Pressed: what you say goes into the line and is sent in 2 seconds - "
-     "Esc cancels it, a key typed keeps it there for Enter. The speech is taken down on this PC by Whisper, a speech "
-     "model downloaded once from this row (182 MB): what you say goes nowhere, and no internet is needed after the "
-     "download. Ukrainian, Russian and English. It needs a processor with AVX2 (Intel Core of the 4th generation and "
-     "newer, AMD Ryzen). Off by default: not every PC has a microphone.",
-     "Кнопка мікрофона біля рядка чату. Натиснули — сказане потрапляє в рядок і надсилається за 2 секунди; Esc "
-     "скасовує, а натиснута клавіша залишає рядок до Enter. Мовлення розпізнає на цьому ПК Whisper — модель "
-     "мовлення, яку один раз скачують у цьому рядку (182 МБ): сказане нікуди не надсилається, а інтернет після "
-     "скачування не потрібен. Українська, російська й англійська. Потрібен процесор з AVX2 (Intel Core від 4-го "
-     "покоління, AMD Ryzen). Вимкнено за замовчуванням: мікрофон є не на кожному ПК.",
-     "Кнопка микрофона у строки чата. Нажали — сказанное попадает в строку и отправляется через 2 секунды; Esc "
-     "отменяет, а нажатая клавиша оставляет строку до Enter. Речь распознаёт на этом ПК Whisper — модель речи, "
-     "которую один раз скачивают в этой строке (182 МБ): сказанное никуда не отправляется, а интернет после "
-     "скачивания не нужен. Украинский, русский и английский. Нужен процессор с AVX2 (Intel Core от 4-го поколения, "
-     "AMD Ryzen). Выключено по умолчанию: микрофон есть не на каждом ПК."},
-    {Text::InterfaceChatVoiceLanguage, "Voice input language", "Мова голосового вводу", "Язык голосового ввода"},
-    {Text::InterfaceChatVoiceLanguageHint,
-     "The language Whisper takes the speech down in. «Auto»: each phrase's own - the likeliest of Ukrainian, Russian "
-     "and English. A language chosen here is taken down faster and is never taken for another one.",
-     "Мова, якою Whisper розпізнає мовлення. «Авто» — своя для кожної фрази: найімовірніша з української, російської "
-     "й англійської. Обрана тут мова розпізнається швидше й ніколи не сплутається з іншою.",
-     "Язык, на котором Whisper распознаёт речь. «Авто» — свой для каждой фразы: самый вероятный из украинского, "
-     "русского и английского. Выбранный здесь язык распознаётся быстрее и никогда не спутается с другим."},
-    {Text::ChatVoiceLanguageAuto, "Auto (Ukrainian, Russian, English)", "Авто (укр., рос., англ.)",
-     "Авто (укр., рус., англ.)"},
-    {Text::ChatVoiceLanguageUkrainian, "Ukrainian", "Українська", "Украинский"},
-    {Text::ChatVoiceLanguageRussian, "Russian", "Російська", "Русский"},
-    {Text::ChatVoiceLanguageEnglish, "English", "Англійська", "Английский"},
-    {Text::ChatVoiceStarting, "Microphone: loading the speech model…", "Мікрофон: завантажую модель мовлення…",
-     "Микрофон: загружаю модель речи…"},
-    {Text::ChatVoiceListening, "Listening - speak ({1}) · the microphone again turns it off",
-     "Слухаю — говоріть ({1}) · мікрофон ще раз — вимкнути", "Слушаю — говорите ({1}) · микрофон ещё раз — выключить"},
-    {Text::ChatVoiceListeningAuto, "Listening - speak · the microphone again turns it off",
-     "Слухаю — говоріть · мікрофон ще раз — вимкнути", "Слушаю — говорите · микрофон ещё раз — выключить"},
-    // 3.0.26-beta.15: no «a key - edit» - in the walk mode the keys walk and the phrase still goes
-    {Text::ChatVoiceSendIn, "Sends in {1} s · Esc - cancel", "Надішлю за {1} с · Esc — скасувати",
-     "Отправлю через {1} с · Esc — отменить"},
-    {Text::ChatVoiceKept, "Heard - Enter sends", "Почуто — Enter надішле", "Услышано — Enter отправит"},
-    {Text::ChatVoiceNoModel, "The speech model is not downloaded - click here (Alt+O → Interface → Chat)",
-     "Модель мовлення не скачана — клацніть тут (Alt+O → Інтерфейс → Чат)",
-     "Модель речи не скачана — щёлкните здесь (Alt+O → Интерфейс → Чат)"},
-    {Text::ChatVoiceModel, "The speech model did not load - click here to download it anew",
-     "Модель мовлення не завантажилась — клацніть тут, щоб скачати її знову",
-     "Модель речи не загрузилась — щёлкните здесь, чтобы скачать её заново"},
-    {Text::ChatVoiceOldCpu,
-     "This PC cannot run the speech model (it needs a 64-bit Windows and a processor with AVX2) - the microphone is "
-     "off",
-     "Цей ПК не потягне модель мовлення (потрібні 64-бітна Windows і процесор з AVX2) — мікрофон вимкнено",
-     "Этот ПК не потянет модель речи (нужны 64-битная Windows и процессор с AVX2) — микрофон выключен"},
-    {Text::ChatVoiceMicrophone, "No microphone, or it is busy - click here for Windows' microphone page",
-     "Немає мікрофона або він зайнятий — клацніть тут, щоб відкрити сторінку мікрофона Windows",
-     "Нет микрофона, или он занят — щёлкните здесь, чтобы открыть страницу микрофона Windows"},
-    {Text::ChatVoiceSilent, "The microphone gives only silence: muted, or Windows keeps programs from it - click here",
-     "Мікрофон дає лише тишу: вимкнений або Windows не дає його програмам — клацніть тут",
-     "Микрофон даёт только тишину: выключен, или Windows не даёт его программам — щёлкните здесь"},
-    {Text::ChatVoiceNoHelper, "The speech recogniser (uaro-voice.exe) did not start or stopped - the log has more",
-     "Розпізнавач мовлення (uaro-voice.exe) не запустився або зупинився — подробиці в журналі",
-     "Распознаватель речи (uaro-voice.exe) не запустился или остановился — подробности в журнале"},
-    {Text::ChatVoiceQuiet, "The microphone is off: 5 minutes of silence", "Мікрофон вимкнено: 5 хвилин тиші",
-     "Микрофон выключен: 5 минут тишины"},
-    {Text::ChatVoiceOther, "The microphone stopped (code {1}) - the log has more",
-     "Мікрофон зупинився (код {1}) — більше в журналі", "Микрофон остановился (код {1}) — подробнее в журнале"},
-    {Text::ChatVoiceOn, "Voice input: on", "Голосовий ввід: увімкнено", "Голосовой ввод: включён"},
-    {Text::ChatVoiceOff, "Voice input: off", "Голосовий ввід: вимкнено", "Голосовой ввод: выключен"},
-    // the speech model's row in the settings (win/options_card voiceRow): its state and its one button
-    {Text::VoiceModelMissing, "The speech model is needed: {1} MB, downloaded once",
-     "Потрібна модель мовлення: {1} МБ, скачується один раз", "Нужна модель речи: {1} МБ, скачивается один раз"},
-    {Text::VoiceModelGet, "Download ({1} MB)", "Скачати ({1} МБ)", "Скачать ({1} МБ)"},
-    {Text::VoiceModelGetting, "Downloading the speech model: {1}% ({2} of {3} MB)",
-     "Скачується модель мовлення: {1}% ({2} з {3} МБ)", "Скачивается модель речи: {1}% ({2} из {3} МБ)"},
-    {Text::VoiceModelCancel, "Stop", "Зупинити", "Остановить"},
-    {Text::VoiceModelReady, "The speech model is here - the microphone button is at the chat's line",
-     "Модель мовлення скачана — кнопка мікрофона біля рядка чату",
-     "Модель речи скачана — кнопка микрофона у строки чата"},
-    {Text::VoiceModelFailed, "The download failed - check the internet and try again (what came is kept)",
-     "Не вдалося скачати — перевірте інтернет і спробуйте ще раз (скачане збережено)",
-     "Не удалось скачать — проверьте интернет и попробуйте ещё раз (скачанное сохранено)"},
-    {Text::VoiceModelAgain, "Try again", "Ще раз", "Ещё раз"},
-    {Text::VoiceModelOldCpu,
-     "This PC cannot run the speech model: it needs a 64-bit Windows and a processor with AVX2 (Intel Core of the 4th "
-     "generation and newer, AMD Ryzen)",
-     "Цей ПК не потягне модель мовлення: потрібні 64-бітна Windows і процесор з AVX2 (Intel Core від 4-го покоління, "
-     "AMD Ryzen)",
-     "Этот ПК не потянет модель речи: нужны 64-битная Windows и процессор с AVX2 (Intel Core от 4-го поколения, AMD "
-     "Ryzen)"},
-    {Text::VoiceModelBroken, "The speech model did not load last time (a damaged file, or too little memory)",
-     "Модель мовлення не завантажилась минулого разу (пошкоджений файл або замало пам'яті)",
-     "Модель речи не загрузилась в прошлый раз (повреждённый файл или мало памяти)"},
-    {Text::VoiceModelAnew, "Download anew", "Скачати знову", "Скачать заново"},
     {Text::SocialPartyNameField, "The party's name", "Назва групи", "Название группы"},  // 3.0.24-beta.51
     {Text::SocialCreateButton, "Create a party", "Створити групу", "Создать группу"},
     // 3.0.24-beta.55 (the audit 28.11, I5: «Weight: 1» in English beside «NPC заплатить»): the descriptions' labels
@@ -12410,6 +12316,12 @@ constexpr Entry kTexts[] = {
      "For the whole screen ({1}×{2}) choose “Full screen” above: a window with its frame has no room for it.",
      "Для всього екрана ({1}×{2}) виберіть вище «На весь екран»: у вікно з рамкою він не вміщується.",
      "Для всего экрана ({1}×{2}) выберите выше «Во весь экран»: в окно с рамкой он не помещается."},
+    {Text::WhyNotSigned,  // 3.0.29-beta.47
+     "GitHub gave a list of versions without uaRO Graphics' signature, so nothing is taken from it. Tell the "
+     "developer.",
+     "GitHub віддав список версій без підпису uaRO Graphics, тому з нього нічого не береться. Повідомте розробника.",
+     "GitHub отдал список версий без подписи uaRO Graphics, поэтому из него ничего не берётся. Сообщите "
+     "разработчику."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

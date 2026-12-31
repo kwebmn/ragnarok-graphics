@@ -204,9 +204,6 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         }
         return said(json::dump(mcpgame::chat(chatwin::lastLines(size_t(args["lines"].asInt(30))))));
     }
-    if (tool == "voice")  // 3.0.26-beta.14: the chat's microphone checked without speaking; .16 a WAV through Whisper
-        return said(chatwin::voiceCheck(args["phrase"].asString(), args["dry"].asBool(true), args["file"].asString(),
-                                        args["selftest"].asBool(false)));
     if (tool == "ui")  // 3.0.24-beta.34: the open windows' faint or cut words (uikit/ui_check)
         return said(json::dump(args.has("draw") ? uaui::stillDocs(args["draw"].asString())
                                                 : uaui::check(args["doc"].asString(), args["all"].asBool())));

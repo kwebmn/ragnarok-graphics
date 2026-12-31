@@ -393,3 +393,19 @@ TEST(auto_setup_season_halo_on_once) {
     uagfx::EffectSettings fx;
     CHECK(fx.seasonHalo);  // a new install: on
 }
+
+// 3.0.29-beta.47 (the audit's task 9): the 64-bit renderer beside the game by default, on once for every install
+// ([utility] bridge_on the mark); a computer with no graphics card keeps the game's own process, the mark alone; turned
+// off after the mark, it stays off
+TEST(auto_setup_bridge_on_once) {
+    const std::vector<IniEdit> e = bridgeOnce(readIni("[renderer]\nbridge = 0\n[utility]\nmachine = NVIDIA GeForce GTX "
+                                                      "970|4043|1920x1080\n"));
+    CHECK(e.size() == 2 && e[0].section == "renderer" && e[0].key == "bridge" && e[0].value == "1");
+    CHECK(e.size() == 2 && e[1].section == "utility" && e[1].key == "bridge_on" && e[1].value == "1");
+    CHECK_EQ(bridgeOnce(readIni("[renderer]\napi = auto\n")).size(), size_t(2));  // no card written down: on
+    const std::vector<IniEdit> none =
+        bridgeOnce(readIni("[renderer]\nbridge = 0\n[utility]\nmachine = Microsoft Basic Render Driver|0|1024x768\n"));
+    CHECK(none.size() == 1 && none[0].key == "bridge_on");
+    CHECK(bridgeOnce(readIni("[renderer]\nbridge = 0\n[utility]\nbridge_on = 1\n")).empty());
+    CHECK(uagfx::Config{}.bridge);  // a new install: on
+}

@@ -5,6 +5,7 @@
 #include "win/gpu/impl.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 // 3.0.5-beta.3 (R-T4BZ6Q, R-8Q9FJP - a Radeon 610M: the login's picture 0.85 ms by Direct3D 11's draw shaders of each
 // state, 4.6 ms by the one for every state): the draw shader made for each state of the game's draws
@@ -57,8 +58,8 @@ ID3D12PipelineState* Renderer::Impl::variantPipeline(uint64_t pipelineKey, const
     variantPsos.emplace(which, nullptr);  // asked: once
     if (!variantThread) {  // the first: its thread
         variantWake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        variantThread = variantWake ? CreateThread(nullptr, 0, &Renderer::Impl::variantMain, this, 0, nullptr)
-                                    : nullptr;
+        if (variantWake)
+            variantThread = win::startThread("draw shaders", &Renderer::Impl::variantMain, this, win::Threw::Again);
         if (!variantThread) {
             variantsUsable = false;
             LOG_ERROR("Direct3D 12: no thread for the draw shaders of the game's states (error %lu)", GetLastError());

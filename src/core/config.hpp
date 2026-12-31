@@ -893,10 +893,11 @@ struct ConnectionSettings {
 
 struct Config {
     Api api = Api::D3d12;
-    // Part 3 (test): [renderer] bridge = 1 draws in the 64-bit process uaro-render64.exe; bridge_present = auto,
+    // Part 3: [renderer] bridge = 1 draws in the 64-bit process uaro-render64.exe beside the game (3.0.29-beta.47: by
+    // default, settings::bridgeOnce; DLSS and the HD textures start it whatever this says); bridge_present = auto,
     // window or composition (how its picture reaches the game's window); bridge_dpi_scale = 1 scales a composition
     // surface for Windows scaling of the game's window.
-    bool bridge = false;
+    bool bridge = true;
     std::string bridgePresent = "auto";
     // 3.0.4-beta.8: [renderer] bridge_wine = 1 - the 64-bit renderer under Wine too (core/platform.hpp; a try)
     bool bridgeWine = false;
@@ -999,14 +1000,6 @@ struct Config {
     // 3.0.26-beta.8: [interface] chat_events_one_row - the events (the experience, the loot, the game's short lines)
     // in «Усі» one faint row each, as 3.0.26-beta.4-7 had them; off (by default): whole, in their own colours
     bool chatEventsOneRow = false;
-    // 3.0.26-beta.14 (the owner 13.12: «активируешь режим кнопкой, например микрофончик и все что говоришь падает в
-    // чат»): [interface] chat_voice - a microphone button at the chat's own line: on, what is heard goes into the line
-    // and is sent in 2 s (Esc cancels; win/voice_input); off by default (it needs a microphone). 3.0.26-beta.16 (the
-    // owner: «А, но только если мы активируем эту опцию в настройках и там предлагаем скачать модель»): heard on the
-    // PC by Whisper (uaro-voice.exe), its model downloaded from the option's row. chat_voice_language - "" auto (each
-    // phrase's own of the three), "uk", "ru", "en"
-    bool chatVoice = false;
-    std::string chatVoiceLanguage;
     std::string chatParty = "default", chatGuild = "default", chatOwn = "default", chatOthers = "default";
     // 3.0.11-beta.120 (the owner: «карта ... какаято не красивая»): [interface] minimap_style - the minimap's and the
     // big map's picture: the game's own, or «Схема» drawn from the server's walkable cells (core/minimap_proto

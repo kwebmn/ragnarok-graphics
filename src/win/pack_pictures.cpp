@@ -15,6 +15,7 @@
 #include "core/zip.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::packpictures {
 namespace {
@@ -70,8 +71,7 @@ std::shared_ptr<const Sprites>& madeSprites() {
     return made;
 }
 
-DWORD WINAPI readDirectory(void*) {
-    const std::string path = ourFile(gameDir(), layout::File::Pack);
+std::shared_ptr<const zip::Index> packOf(const std::string& path) {  // null: none, or not to be read
     std::shared_ptr<const zip::Index> read;
     if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES) {
         LOG_INFO("pack pictures: no AI texture pack (%s) - the game's own pictures", path.c_str());
@@ -109,6 +109,12 @@ DWORD WINAPI readDirectory(void*) {
             LOG_INFO("pack pictures: the AI texture pack cannot be read (%s)", why.c_str());
         }
     }
+    return read;
+}
+
+DWORD WINAPI readDirectory(void*) {
+    std::shared_ptr<const zip::Index> read;
+    win::attempt("texture pack directory", [&] { read = packOf(ourFile(gameDir(), layout::File::Pack)); });
     Pack& p = pack();
     EnterCriticalSection(&p.lock);
     p.index = std::move(read);
@@ -125,7 +131,7 @@ std::shared_ptr<const zip::Index> directory() {
     EnterCriticalSection(&p.lock);
     if (!p.started) {
         p.started = true;
-        const HANDLE t = CreateThread(nullptr, 0, &readDirectory, nullptr, 0, nullptr);
+        const HANDLE t = win::startThread("texture pack directory", &readDirectory);
         if (t) {
             CloseHandle(t);
         } else {

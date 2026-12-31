@@ -7,6 +7,7 @@
 #include "app/text.hpp"
 #include "app/update_run.hpp"
 #include "core/recheck.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::app {
 namespace {
@@ -23,7 +24,9 @@ bool finish(const UpdateState& s) {
 }
 
 UpdateState askNow() {
-    const CheckResult c = checkNow(exeFolder());
+    CheckResult c;
+    // 3.0.29-beta.47: no memory for it - a check that failed, not one without end
+    if (!win::attempt("update check", [&] { c = checkNow(exeFolder()); })) c.error = "out of memory";
     UpdateState s;
     s.kind = c.ok ? UpdateState::Done : UpdateState::Failed;
     s.latest = c.branch.package.version;
@@ -51,7 +54,7 @@ void startUpdateCheck(bool quiet) {
     const bool start = g_asked.begin(quiet, s);
     ReleaseSRWLockExclusive(&g_lock);
     if (!start) return;
-    HANDLE t = CreateThread(nullptr, 0, check, nullptr, 0, nullptr);
+    HANDLE t = win::startThread("update check", check);
     if (t) {
         CloseHandle(t);
         return;

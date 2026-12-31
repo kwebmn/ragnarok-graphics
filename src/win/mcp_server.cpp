@@ -16,6 +16,7 @@
 #include "core/version.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::mcpwin {
 namespace {
@@ -337,7 +338,7 @@ DWORD WINAPI serve(void* p) {
         if (c.select(0, &r, nullptr, nullptr, &wait) <= 0 || r.fd_count == 0) continue;
         const SOCKET s = c.accept(l, nullptr, nullptr);
         if (s == INVALID_SOCKET) continue;
-        serveOne(c, s, port);
+        win::attempt("MCP server", [&] { serveOne(c, s, port); });
         c.closesocket(s);
     }
     c.closesocket(l);
@@ -345,8 +346,14 @@ DWORD WINAPI serve(void* p) {
     return 0;
 }
 
+void ended() {
+    CloseHandle(g_thread);
+    g_thread = nullptr;
+    g_stopping = false;
+}
+
 void stopThread() {
-    if (!g_thread) return;
+    if (!g_thread || g_stopping) return;
     {
         Locked l;  // a call waiting: answered now, so the thread can end
         if (g_job.state != State::None && g_job.state != State::Done) {
@@ -356,10 +363,9 @@ void stopThread() {
         }
     }
     g_stopping = true;
-    WaitForSingleObject(g_thread, 3000);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
-    g_stopping = false;
+    // 3.0.29-beta.47: one still in a call after that ends when it is out of it, and frame() sees it then; no other is
+    // begun meanwhile (the old one, told to go on, served beside the new one)
+    if (WaitForSingleObject(g_thread, 3000) == WAIT_OBJECT_0) ended();
 }
 
 }  // namespace
@@ -371,8 +377,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
     if (g_thread && WaitForSingleObject(g_thread, 0) == WAIT_OBJECT_0) {  // ended by itself: the port not taken
         DWORD code = 0;
         GetExitCodeThread(g_thread, &code);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
+        ended();
         if (code != 0) g_failedAt = GetTickCount64();
     }
     if (g_thread && (!want || port != g_port)) stopThread();
@@ -383,7 +388,7 @@ void frame(bool enabled, int port, const std::string& gameDir, const Seen& seen,
         }
         g_port = port;
         g_failedAt = 0;
-        g_thread = CreateThread(nullptr, 0, &serve, reinterpret_cast<void*>(intptr_t(port)), 0, nullptr);
+        g_thread = win::startThread("MCP server", &serve, reinterpret_cast<void*>(intptr_t(port)));
     }
     // the call waiting
     std::string tool, args;

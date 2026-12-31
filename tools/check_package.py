@@ -35,11 +35,7 @@ EXPECTED = {"install.bat",  # 2.10: the only .bat - for an older update.bat, whi
             "uaro-graphics/launcher/look-classic.jpg", "uaro-graphics/launcher/look-remaster.jpg",
             "uaro-graphics/launcher/look-better.jpg", "uaro-graphics/launcher/look-usual.jpg",
             "uaro-graphics/launcher/look-anime.jpg", "uaro-graphics/launcher/logo.webp",
-            "uaro-graphics/licenses/exo2-ofl.txt", "uaro-graphics/licenses/cinzel-ofl.txt",
-            # 3.0.26-beta.16: the chat's microphone (Whisper on the PC) and its licences - whisper.cpp in it, the
-            # models it downloads
-            "uaro-graphics/uaro-voice.exe", "uaro-graphics/licenses/whisper-cpp-mit.txt",
-            "uaro-graphics/licenses/whisper-model-mit.txt", "uaro-graphics/licenses/silero-vad-mit.txt"}
+            "uaro-graphics/licenses/exo2-ofl.txt", "uaro-graphics/licenses/cinzel-ofl.txt"}
 # 3.0.27-beta.77: this version's shaders (tools/ready_shaders.sh) - a build without Microsoft's compiler at hand packs
 # none, the shipped ones must have them (--ready-shaders)
 READY = "uaro-graphics/ready-shaders.bin"
@@ -111,6 +107,10 @@ def main(path, want_ready):
     version = re.search(r'kVersion = "([^"]+)"', VERSION_CPP.read_text()).group(1)
     if m.group(1).decode() != version:
         fail("uaro-graphics/version.txt says %s, the source is %s" % (m.group(1).decode(), version))
+    for lang in ("en", "uk", "ru"):  # 3.0.29-beta.47: the last releases' notes, this version's first
+        head = z.read("uaro-graphics/notes/TEST.%s.md" % lang).decode("utf-8").split("\n", 1)[0]
+        if not head.startswith("# uaRO Graphics %s " % version):
+            fail("notes/TEST.%s.md begins with %r, not with %s's" % (lang, head, version))
     print("OK: %s: %s" % (path, ", ".join(sorted(names))))
 
 

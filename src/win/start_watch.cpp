@@ -13,6 +13,7 @@
 #include "win/crash.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::startwatch {
 namespace {
@@ -201,7 +202,7 @@ void install() {
     g_main = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, g_mainId);
     g_passed = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     if (!g_main || !g_passed) return;
-    if (HANDLE t = CreateThread(nullptr, 0, watch, nullptr, 0, nullptr)) CloseHandle(t);
+    if (HANDLE t = win::startThread("start watch", watch)) CloseHandle(t);
 }
 
 void passed() {

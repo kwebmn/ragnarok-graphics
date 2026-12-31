@@ -6,6 +6,7 @@
 #include "studio/catalog_work.hpp"
 #include "studio/messages.hpp"
 #include "studio/pictures.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::studio {
 namespace {
@@ -16,7 +17,7 @@ constexpr size_t kAsks = 400;   // asks kept: the rows scrolled past long ago ar
 }  // namespace
 
 Thumbs::Thumbs(HWND notify, CatalogWork& files) : notify_(notify), files_(files) {
-    thread_ = CreateThread(nullptr, 0, &Thumbs::threadMain, this, 0, nullptr);
+    thread_ = win::startThread("studio thumbnails", &Thumbs::threadMain, this, win::Threw::Again);
 }
 
 Thumbs::~Thumbs() {

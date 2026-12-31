@@ -7,6 +7,7 @@
 
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 // 2.5.16: the draw shader made for each state of the game's draws (core/shader_variants.hpp) - Direct3D 7's stages,
 // tests and fog as constants, the branches among them folded away by the compiler. Made with FXC on a thread of their
@@ -58,7 +59,8 @@ ID3D11PixelShader* Renderer11::variantOf(shader_variants::Base base, const Const
     variants_.emplace(k, nullptr);  // asked: once
     if (!variantThread_) {  // the first: its thread
         variantWake_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-        variantThread_ = variantWake_ ? CreateThread(nullptr, 0, &Renderer11::variantMain, this, 0, nullptr) : nullptr;
+        if (variantWake_)
+            variantThread_ = win::startThread("draw shaders", &Renderer11::variantMain, this, win::Threw::Again);
         if (!variantThread_) {
             variantsUsable_ = false;
             LOG_ERROR("Direct3D 11: no thread for the draw shaders of the game's states (error %lu)", GetLastError());

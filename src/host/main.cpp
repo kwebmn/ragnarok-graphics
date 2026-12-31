@@ -43,6 +43,7 @@
 #include "win/crash.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 using namespace uagfx;
 using bridge::Msg;
@@ -206,9 +207,7 @@ struct LateDlss {
     bool mapHeld = false;  // 3.0.25-beta.20 (core/late_start holdsMap): a map has waited for the start - one at most
 };
 
-DWORD WINAPI startDlssLate(void* context) {
-    auto* late = static_cast<LateDlss*>(context);
-    std::string why;
+bool startDlss(LateDlss* late, std::string& why) {
     // 3.0.25-beta.18 (R-5CCAWA: four of the renderer's deaths came while this start ran - the main thread stuck in a
     // texture's creation at a map's start): its steps told in the log, and to the hang watch for its lines
     const ULONGLONG began = GetTickCount64();
@@ -226,6 +225,14 @@ DWORD WINAPI startDlssLate(void* context) {
                  double(GetTickCount64() - started) / 1000.0);
         host::startlooks::told("the device given to Streamline");
     }
+    return ok;
+}
+
+DWORD WINAPI startDlssLate(void* context) {
+    auto* late = static_cast<LateDlss*>(context);
+    std::string why;
+    bool ok = false;
+    if (!win::attempt("DLSS start", [&] { ok = startDlss(late, why); })) ok = false, why = "an error in its start";
     host::startlooks::end();
     host::hangwatch::sideStep(nullptr);
     late->why = why;
@@ -402,7 +409,7 @@ int Host::run(const Args& a) {
         late_.mode = a.dlss;
         mapWaits_ = a.dlssWait;
         late_.started = GetTickCount64();
-        late_.thread = CreateThread(nullptr, 0, startDlssLate, &late_, 0, nullptr);
+        late_.thread = win::startThread("DLSS start", startDlssLate, &late_);
         if (!late_.thread)
             LOG_ERROR("DLSS: its start could not be run (error %lu); drawing without it", GetLastError());
     }

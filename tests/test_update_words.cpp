@@ -20,6 +20,7 @@ TEST(update_words_say_why_in_the_players_language) {
              std::string("файл C:\\uaRO\\ddraw.dll занят другой программой или недоступен для записи"));
     CHECK_EQ(ru("cannot put data/a.txt in its place"),
              std::string("файл data/a.txt занят другой программой или недоступен для записи"));
+    CHECK(ru("update.ini on GitHub is not signed with our key").find("без подписи uaRO Graphics") != std::string::npos);
     CHECK_EQ(ru("something new"), std::string("something new"));
     CHECK(update::words(Lang::Uk, "data/a.txt arrived damaged - try again").find("пошкодженим") != std::string::npos);
 }

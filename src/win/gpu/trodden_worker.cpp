@@ -10,6 +10,7 @@
 #include "win/game_files.hpp"
 #include "win/gpu/map_world.hpp"
 #include "win/log.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 
@@ -104,8 +105,11 @@ DWORD WINAPI run(void* param) {
         s.road.clear();
         s.waiting = false;
         LeaveCriticalSection(&s.lock);
-        if (!s.files) s.files = std::make_unique<win::gamefiles::Reader>(dir);
-        std::shared_ptr<const TroddenWorker::Made> made = make(*s.files, map, warps, road);
+        std::shared_ptr<const TroddenWorker::Made> made;
+        win::attempt("trodden paths", [&] {
+            if (!s.files) s.files = std::make_unique<win::gamefiles::Reader>(dir);
+            made = make(*s.files, map, warps, road);
+        });
         EnterCriticalSection(&s.lock);
         s.done = std::move(made);
         LeaveCriticalSection(&s.lock);
@@ -133,7 +137,7 @@ void TroddenWorker::ask(const std::string& map, std::vector<std::pair<int, int>>
     s.waiting = true;
     if (!s.busy) {
         auto* job = new Job{shared_};
-        const HANDLE t = CreateThread(nullptr, 0, &run, job, 0, nullptr);
+        const HANDLE t = win::startThread("trodden paths", &run, job);
         if (t) {
             s.busy = true;
             SetThreadPriority(t, THREAD_PRIORITY_BELOW_NORMAL);

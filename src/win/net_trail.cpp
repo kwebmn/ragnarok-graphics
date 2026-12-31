@@ -19,6 +19,7 @@
 #include "win/play_limit.hpp"
 #include "win/profiler.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::win::nettrailwin {
 namespace {
@@ -116,7 +117,7 @@ DWORD WINAPI watcher(void*) {
 void startWatcher(State& st) {
     if (st.watcherTried) return;
     st.watcherTried = true;
-    if (HANDLE h = CreateThread(nullptr, 64 * 1024, watcher, nullptr, 0, nullptr)) CloseHandle(h);
+    if (HANDLE h = win::startThread("pause watch", watcher, nullptr, win::Threw::Stops, 64 * 1024)) CloseHandle(h);
 }
 
 // the watcher's own pause in the half minute before (or the one it is still in, not woken yet) when it is at least

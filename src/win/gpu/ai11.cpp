@@ -17,6 +17,7 @@
 #include "core/webp_image.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/threads.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -105,7 +106,7 @@ bool Ai11::start(const std::string& gameDir, const AiSettings& s, std::string& e
     InitializeCriticalSection(&lock_);
     lockMade_ = true;
     wake_ = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    thread_ = wake_ ? CreateThread(nullptr, 0, ioMain, this, 0, nullptr) : nullptr;
+    thread_ = wake_ ? win::startThread("texture pack reader", ioMain, this, win::Threw::Again) : nullptr;
     if (!thread_) {
         error = "no thread to read the pictures";
         return false;
