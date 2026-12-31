@@ -53,7 +53,7 @@ bool screenValue(const GameScreen& s, const std::string& name, RegValue& out) {
     return true;
 }
 
-bool takeScreenWrite(GameScreen& s, const std::string& name, const RegValue& v) {
+bool takeScreenWrite(GameScreen& s, const std::string& name, const RegValue& v, bool window) {
     bool known = false;
     for (const std::string& n : screenValueNames()) known = known || same(n, name);
     if (!known) return false;
@@ -61,10 +61,15 @@ bool takeScreenWrite(GameScreen& s, const std::string& name, const RegValue& v) 
     if (!number) return true;
     const auto d = v.asDword();
     if (!d) return false;
-    if (same(name, "ISFULLSCREENMODE")) s.fullscreen = *d != 0;
+    if (same(name, "ISFULLSCREENMODE") && !window) s.fullscreen = *d != 0;
     if (same(name, "WIDTH") && *d > 0 && *d <= 16384) s.width = *d;
     if (same(name, "HEIGHT") && *d > 0 && *d <= 16384) s.height = *d;
     return true;
+}
+
+GameScreen toldScreen(GameScreen file, bool window) {
+    if (window) file.fullscreen = false;
+    return file;
 }
 
 std::optional<GameScreen> screenOf(const GameRegistry& r) {

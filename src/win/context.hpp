@@ -326,6 +326,7 @@ private:
     // 2.2.1: the statistics of the settings played with, with the player's leave ([stats] send; core/usage.hpp)
     usage::Recorder usage_;
     usage::Setup usageSetup_;
+    bool usageBattery_ = false;  // 3.0.29-beta.43: told of in the statistics
     ULONGLONG usageLast_ = 0, usageSetupAt_ = 0;
     uint32_t usageGpuSerial_ = 0;
     bool usageSafe_ = false;  // 2.2.2: the drawing process made shaders without their newest features

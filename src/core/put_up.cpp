@@ -22,4 +22,8 @@ bool apart(const Now& now) { return !now.first && now.ms > 0.5; }
 
 bool uses(const Pause& p) { return p.loading && p.wanted && (p.taken ? !p.up : p.coming); }
 
+bool comesSoon(const Coming& c) {
+    return c.wide && c.wanted && (c.reading || (c.read && !c.up && !c.refused));
+}
+
 }  // namespace uagfx::putup

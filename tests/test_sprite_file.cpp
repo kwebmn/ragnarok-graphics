@@ -2,10 +2,12 @@
 // frames of layers - and the monsters' sprite names (refindex::spriteNames) for «Довідник»'s pictures.
 #include <algorithm>
 #include <cstring>
+#include <new>
 #include <string>
 
 #include "core/reference_index.hpp"
 #include "core/sprite_file.hpp"
+#include "fail_alloc.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -136,6 +138,31 @@ TEST(sprite_file_reads_pictures_and_frames) {
 
 // 3.0.27-beta.77 (the figure on the characters' window): a picture as big as its box lets it be, whatever its own
 // size - each pixel the mean of what it covers (a source pixel wider than one stays sharp), premultiplied, clear round
+// 3.0.29-beta.43 (the code audit 31.12): pictures of 16 MB of memory from four bytes of a damaged file each. Of 300
+// of the client's own sprites not one picture is short of its packed pixels, the most 126.5 of them a byte
+TEST(sprite_file_a_damaged_files_pictures_take_no_memory) {
+    const auto one = [](uint32_t w, uint32_t h, size_t packed) {
+        std::string s = "SP";
+        put(s, 1, 1), put(s, 2, 1), put(s, 1, 2), put(s, 0, 2);
+        put(s, w, 2), put(s, h, 2), put(s, uint32_t(packed), 2);
+        for (size_t i = 0; i + 1 < packed; i += 2) s += '\0', s += char(255);  // see-through, 255 a pair
+        return s + std::string(1024, '\0');
+    };
+    const auto read = [](const std::string& s) {  // 0 refused, 1 read, 2 asked for more than 1 MB
+        const t::LimitAllocations little(1 << 20);
+        spritefile::Sprite sp;
+        try {
+            return spritefile::readSpr(s, sp) ? 1 : 0;
+        } catch (const std::bad_alloc&) {
+            return 2;
+        }
+    };
+    CHECK_EQ(read(one(2048, 2048, 0)), 0);
+    CHECK_EQ(read(one(2048, 2048, 100)), 0);
+    CHECK_EQ(read(one(255, 100, 200)), 1);  // full of see-through pixels: the most a packed byte gives
+    CHECK_EQ(read(one(24, 24, 2)), 1);      // a small one short of its pixels: the rest see-through, as ever
+}
+
 TEST(sprite_file_filled_box) {
     const auto at = [](const spritefile::Image& im, int x, int y) {
         const size_t i = size_t(y * im.w + x);

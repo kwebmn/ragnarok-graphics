@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "core/grf/grf.hpp"
+#include "fail_alloc.hpp"
+#include "miniz.h"
 #include "test.hpp"
 
 using uagfx::grf::Archive;
@@ -291,5 +293,84 @@ TEST(grf_an_archive_cut_short_under_its_reader) {
         error.clear();
         CHECK(!a.read("ai\\noise", out, error) && error.find("ai\\noise") != std::string::npos);
     }
+    std::remove(path.c_str());
+}
+
+namespace {
+
+void put32(std::vector<uint8_t>& b, uint32_t v) {
+    for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
+}
+
+// An archive of one entry with these sizes written, its data four bytes; the table's own sizes as given (0: the true)
+std::string oddArchive(uint32_t compressed, uint32_t aligned, uint32_t size, uint32_t offset, uint32_t tablePacked = 0,
+                       uint32_t tableSize = 0) {
+    std::vector<uint8_t> table = {'a', 0};
+    put32(table, compressed);
+    put32(table, aligned);
+    put32(table, size);
+    table.push_back(1);
+    put32(table, offset);
+    mz_ulong n = mz_compressBound(mz_ulong(table.size()));
+    std::vector<uint8_t> z(n);
+    mz_compress(z.data(), &n, table.data(), mz_ulong(table.size()));
+    z.resize(n);
+    std::vector<uint8_t> f(46, 0);
+    const char magic[] = "Master of Magic";
+    for (int i = 0; i < 15; ++i) f[size_t(i)] = uint8_t(magic[i]);
+    f[30] = 4;               // the table after the data
+    f[42] = 0, f[43] = 2;    // version 0x200
+    f.insert(f.end(), {1, 2, 3, 4});
+    put32(f, tablePacked ? tablePacked : uint32_t(n));
+    put32(f, tableSize ? tableSize : uint32_t(table.size()));
+    f.insert(f.end(), z.begin(), z.end());
+    const std::string path = tempPath();
+    FILE* out = std::fopen(path.c_str(), "wb");
+    std::fwrite(f.data(), 1, f.size(), out);
+    std::fclose(out);
+    return path;
+}
+
+// What came of it with no more than 1 MB at once to be had: 0 refused, 1 read, 2 asked for more
+int withLittleMemory(const std::string& path) {
+    const t::LimitAllocations little(1 << 20);
+    Archive a;
+    std::string error;
+    try {
+        std::vector<uint8_t> out;
+        return a.open(path, false, error) && a.read("a", out, error) ? 1 : 0;
+    } catch (const std::bad_alloc&) {
+        return 2;
+    }
+}
+
+}  // namespace
+
+// 3.0.29-beta.43 (the code audit 31.12): sizes written in a damaged archive asked for up to 4 GB
+TEST(grf_a_damaged_archives_sizes_take_no_memory) {
+    struct {
+        uint32_t compressed, aligned, size, offset, tablePacked, tableSize;
+    } const odd[] = {
+        {4, 4, 10, 0, 0xF0000000u, 0},         // the table's stream longer than the file
+        {4, 4, 10, 0, 0, 0xF0000000u},         // the table larger than any stream so short gives
+        {4, 0xF0000000u, 10, 0, 0, 0},         // an entry's data past the file's end
+        {4, 4, 10, 0xFFFFFFF0u, 0, 0},         // its place past it
+        {4, 4, 0xF0000000u, 0, 0, 0},          // an entry larger than its stream gives
+    };
+    for (const auto& o : odd) {
+        const std::string path = oddArchive(o.compressed, o.aligned, o.size, o.offset, o.tablePacked, o.tableSize);
+        CHECK_EQ(withLittleMemory(path), 0);
+        std::remove(path.c_str());
+    }
+}
+
+TEST(grf_the_most_a_stream_can_give_is_read) {  // 1032 bytes a byte: an even picture, all of one colour
+    const std::string path = tempPath();
+    std::string error;
+    const std::vector<uint8_t> even(4 << 20, 7);
+    Archive a;
+    CHECK(a.open(path, true, error) && a.append({{"even", even}}, error));
+    std::vector<uint8_t> out;
+    CHECK(a.read("even", out, error) && out == even);
     std::remove(path.c_str());
 }

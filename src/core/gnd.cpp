@@ -26,6 +26,8 @@ public:
         return true;
     }
     bool ok() const { return ok_; }
+    // 3.0.29-beta.43: as many of `each` bytes are still to be read - asked before memory is taken for them
+    bool has(int32_t count, size_t each) const { return count >= 0 && size_t(count) <= (n_ - p_) / each; }
 
 private:
     const uint8_t* d_;
@@ -62,7 +64,7 @@ bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error) {
         out.textures.emplace_back(name.data(), strnlen(name.data(), size_t(nameLength)));
     }
     const int32_t lightmaps = r.get<int32_t>(), lw = r.get<int32_t>(), lh = r.get<int32_t>(), lc = r.get<int32_t>();
-    if (!r.ok() || lightmaps < 0 || lightmaps > 4000000 || lw != 8 || lh != 8 || lc != 1) {
+    if (!r.ok() || !r.has(lightmaps, sizeof(Lightmap)) || lw != 8 || lh != 8 || lc != 1) {
         error = "a damaged ground file (its lightmaps)";
         return false;
     }
@@ -72,7 +74,7 @@ bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error) {
         r.bytes(l.rgb, sizeof l.rgb);
     }
     const int32_t surfaces = r.get<int32_t>();
-    if (!r.ok() || surfaces < 0 || surfaces > 8000000) {
+    if (!r.ok() || !r.has(surfaces, 40)) {  // u and v 32, its texture 2, its lightmap 2, its colour 4
         error = "a damaged ground file (its surfaces)";
         return false;
     }
@@ -85,6 +87,11 @@ bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error) {
         uint8_t bgra[4] = {};
         r.bytes(bgra, 4);
         s.color = uint32_t(bgra[3]) << 24 | uint32_t(bgra[2]) << 16 | uint32_t(bgra[1]) << 8 | bgra[0];
+    }
+    if (!r.ok() || !r.has(out.width * out.height, 28)) {  // heights 16, three surfaces 12
+        error = "a ground file that ends short";
+        out = Ground{};
+        return false;
     }
     out.cells.resize(size_t(out.width) * size_t(out.height));
     for (Cell& c : out.cells) {

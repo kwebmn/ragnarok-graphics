@@ -1562,36 +1562,38 @@ bool Renderer::Impl::applyBloom() {
 }
 
 bool Renderer::Impl::applyUnderBlended() {
-    if (seamsDue() && !applySeams()) return false;            // 1.9: before the soft shadows
-    if (aoDue() && !applyAo()) return false;
-    if (groundLifeDue() && !applyGroundLife()) return false;  // 1.7: under the grass
+    // 1.9: before the soft shadows. 3.0.29-beta.43: each its own span in the log (timed)
+    if (seamsDue() && !timed(kCpuSeams, &Impl::applySeams)) return false;
+    if (aoDue() && !timed(kCpuUnder, &Impl::applyAo)) return false;
+    if (groundLifeDue() && !timed(kCpuUnder, &Impl::applyGroundLife)) return false;  // 1.7: under the grass
     // 3.0.20-beta.50 (a trial): the 3D view's real shadows over the world drawn so far - before the sky and the grass
     // (its blades take the ground's colour), before the characters
-    if (sunShadowsDue() && !applySunShadows()) return false;
+    if (sunShadowsDue() && !timed(kCpuUnder, &Impl::applySunShadows)) return false;
     // 3.0.20-beta.48: the 3D view's sky where nothing is drawn, before the world's blended draws - an effect, an item,
     // a blade of grass against it stays over it
-    if (skyFillDue() && !applySkyFill()) return false;
-    if (grassDue() && !applyGrass()) return false;            // 0.81: the grass under the characters
-    if (grass3dDue() && !applyGrass3d()) return false;        // 3.0.19-beta.33: the 3D view's
-    return !animeDue() || applyAnime();                       // 3.0.29-beta.4: all of that as if drawn
+    if (skyFillDue() && !timed(kCpuUnder, &Impl::applySkyFill)) return false;
+    if (grassDue() && !timed(kCpuGrass, &Impl::applyGrass)) return false;      // 0.81: the grass under the characters
+    if (grass3dDue() && !timed(kCpuGrass, &Impl::applyGrass3d)) return false;  // 3.0.19-beta.33: the 3D view's
+    return !animeDue() || timed(kCpuAnime, &Impl::applyAnime);                 // 3.0.29-beta.4: all of that as if drawn
 }
 
 bool Renderer::Impl::finishWorld() {
+    const auto over = [this](bool (Impl::*pass)()) { return timed(kCpuOver, pass); };  // 3.0.29-beta.43
     if (!liftSmallWorld()) return false;  // 3.0.27-beta.72: no blended draw came
     endWaterTiming();  // 3.0.24-beta.42: the world's last draws were its water
     if (!stampRec.draws().empty() && !applyStamps()) return false;  // 3.0.16-beta.25: the last sprites' shapes
     if (!applyUnderBlended()) return false;                   // no blended draw came - now
-    if (stepsDue() && !applySteps()) return false;            // 0.80: on the ground, under the night
-    if (nightDue() && !applyNight()) return false;    // 0.63: the night first - the lights shine out of it
-    if (torchDue() && !applyTorches()) return false;  // 0.23: lit and burning before the colours
-    if (embersDue() && !applyEmbers()) return false;  // 0.82: the skills' sparks
-    if (crittersDue() && !applyCritters()) return false;  // 1.7: the living world's creatures
-    if (waterfallsDue() && !applyWaterfalls()) return false;  // 0.65: the maps' waterfalls the game never shows
-    if (floorReflectDue() && !applyFloorReflections()) return false;  // 0.72: lit, before the mists
-    if (mistDue() && !applyMist()) return false;      // 0.34: far off and over the ground, before the colours
-    if (sky3dDue() && !applySky3d()) return false;    // 3.0.19-beta.6: the 3D view's sky and haze
-    if (airshipsDue() && !drawAirships()) return false;  // 3.0.24-beta.74: past the haze, their own
-    if (sleighDue() && !drawSleigh()) return false;      // 3.0.25-beta.46: Santa's, in the holiday's nights
+    if (stepsDue() && !over(&Impl::applySteps)) return false;  // 0.80: on the ground, under the night
+    if (nightDue() && !over(&Impl::applyNight)) return false;  // 0.63: the night first - the lights shine out of it
+    if (torchDue() && !over(&Impl::applyTorches)) return false;  // 0.23: lit and burning before the colours
+    if (embersDue() && !over(&Impl::applyEmbers)) return false;  // 0.82: the skills' sparks
+    if (crittersDue() && !over(&Impl::applyCritters)) return false;  // 1.7: the living world's creatures
+    if (waterfallsDue() && !over(&Impl::applyWaterfalls)) return false;  // 0.65: those the game never shows
+    if (floorReflectDue() && !over(&Impl::applyFloorReflections)) return false;  // 0.72: lit, before the mists
+    if (mistDue() && !over(&Impl::applyMist)) return false;  // 0.34: far off and over the ground, before the colours
+    if (sky3dDue() && !over(&Impl::applySky3d)) return false;  // 3.0.19-beta.6: the 3D view's sky and haze
+    if (airshipsDue() && !over(&Impl::drawAirships)) return false;  // 3.0.24-beta.74: past the haze, their own
+    if (sleighDue() && !over(&Impl::drawSleigh)) return false;  // 3.0.25-beta.46: Santa's, in the holiday's nights
     // 3.0.25-beta.6: a town's garlands read with it - their bulbs taken here (the torches' pass may not poll);
     // 3.0.25-beta.13: its icicles along the same eaves
     const bool wantEaves = garlandsWanted() || iciclesWanted();
@@ -1599,12 +1601,12 @@ bool Renderer::Impl::finishWorld() {
     mapWorld.setDriftPosts(driftPostsWanted());  // 3.0.25-beta.35: the posts' feet for the drifts' heaps
     mapWorld.setSnowHold(snowHoldWanted());      // 3.0.27-beta.51
     if (wantEaves || driftPostsWanted() || snowHoldWanted()) mapWorld.poll();
-    if (holidayDue() && !applyHoliday()) return false;  // the garlands, the fireworks, the icicles, the breath
-    if (shaftsDue() && !applyShafts()) return false;  // 0.73: the light in the air
-    if (heatDue() && !applyHeat()) return false;      // 0.35: the hot air shimmering over all of that
-    if (bloomDue() && !applyBloom()) return false;  // 0.78: before the colours
-    if (gradeDue() && !applyGrade()) return false;
-    if (weatherDue() && !applyWeather()) return false;  // 0.39: the weather in front of all of it, sharp
+    if (holidayDue() && !over(&Impl::applyHoliday)) return false;  // garlands, fireworks, icicles, the breath
+    if (shaftsDue() && !over(&Impl::applyShafts)) return false;  // 0.73: the light in the air
+    if (heatDue() && !over(&Impl::applyHeat)) return false;  // 0.35: the hot air shimmering over all of that
+    if (bloomDue() && !over(&Impl::applyBloom)) return false;  // 0.78: before the colours
+    if (gradeDue() && !over(&Impl::applyGrade)) return false;  
+    if (weatherDue() && !over(&Impl::applyWeather)) return false;  // 0.39: the weather in front of all of it, sharp
     if (!applySilhouette()) return false;  // 3.0.13-beta.30: the character's shape over what hides it
     return applyDarkness();  // 2.6.18: blindness's darkness over all of it
 }

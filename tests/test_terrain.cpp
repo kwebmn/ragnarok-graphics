@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstring>
 #include <map>
+#include <new>
 #include <string>
 #include <utility>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "core/gnd.hpp"
 #include "core/near_ring.hpp"
 #include "core/terrain.hpp"
+#include "fail_alloc.hpp"
 #include "several_threads.hpp"
 #include "test.hpp"
 
@@ -154,6 +156,27 @@ TEST(gnd_read_whole) {
     std::vector<uint8_t> cut = sampleGnd();
     cut.resize(cut.size() - 20);  // its last cell short
     CHECK(!gnd::parse(cut.data(), cut.size(), none, error));
+}
+
+// 3.0.29-beta.43 (the code audit 31.12): the counts of a damaged file asked for 1 GB before a byte of it was read
+TEST(gnd_a_damaged_files_counts_take_no_memory) {
+    const auto with = [](size_t at, int32_t v, size_t also = 0) {  // 0 refused, 1 read, 2 asked for more than 1 MB
+        std::vector<uint8_t> b = sampleGnd();
+        std::memcpy(b.data() + at, &v, 4);
+        if (also) std::memcpy(b.data() + also, &v, 4);
+        const t::LimitAllocations little(1 << 20);
+        gnd::Ground g;
+        std::string error;
+        try {
+            return gnd::parse(b.data(), b.size(), g, error) ? 1 : 0;
+        } catch (const std::bad_alloc&) {
+            return 2;
+        }
+    };
+    CHECK_EQ(with(186, 2), 1);           // as it is
+    CHECK_EQ(with(186, 4000000), 0);     // its lightmaps
+    CHECK_EQ(with(714, 8000000), 0);     // its surfaces
+    CHECK_EQ(with(6, 2048, 10), 0);      // its cells
 }
 
 TEST(gnd_read_the_newer_versions_too) {

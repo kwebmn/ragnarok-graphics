@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/layout.hpp"
 #include "core/settings/game_key.hpp"
 #include "core/settings/game_screen.hpp"
@@ -28,6 +29,7 @@ bool g_wow64 = false;
 CRITICAL_SECTION g_lock;
 bool g_read = false;
 std::optional<GameScreen> g_screen;
+bool g_window = false;  // 3.0.29-beta.43: [display] mode = window - the game told a window too (toldScreen)
 int g_answered = 0, g_taken = 0;
 volatile LONG g_fullScreen = -1;  // 3.0.22-beta.6: ISFULLSCREENMODE as the game read it
 
@@ -49,6 +51,8 @@ const std::optional<GameScreen>& screen() {
         g_read = true;
         std::string text;
         if (readTextFile(file(), text)) g_screen = settings::parseGameScreen(text);
+        if (g_screen && readTextFile(ourFile(layout::File::Ini), text))
+            g_window = parseConfig(text).mode == DisplayMode::Window;
     }
     return g_screen;
 }
@@ -58,7 +62,7 @@ LONG WINAPI queryHook(HKEY key, LPCSTR name, LPDWORD reserved, LPDWORD type, LPB
     bool ours = false;
     if (name) {
         EnterCriticalSection(&g_lock);
-        ours = screen() && settings::screenValue(*g_screen, name, v);
+        ours = screen() && settings::screenValue(settings::toldScreen(*g_screen, g_window), name, v);
         if (ours) ++g_answered;
         LeaveCriticalSection(&g_lock);
     }
@@ -98,7 +102,7 @@ LONG WINAPI setHook(HKEY key, LPCSTR name, DWORD reserved, DWORD type, const BYT
         bool taken = false;
         if (screen()) {
             GameScreen s = *g_screen;
-            if (settings::takeScreenWrite(s, name, v)) {
+            if (settings::takeScreenWrite(s, name, v, g_window)) {
                 taken = true;
                 ++g_taken;
                 if (s.width != g_screen->width || s.height != g_screen->height ||
@@ -194,6 +198,7 @@ void tellGameScreen() {
     const std::optional<GameScreen> s = g_read ? g_screen : std::nullopt;
     const bool read = g_read;
     const int answered = g_answered;
+    const bool window = g_window && s && s->fullscreen;
     const bool led = g_way == settings::KeyWay::Personal;
     LeaveCriticalSection(&g_lock);
     if (led)
@@ -205,7 +210,10 @@ void tellGameScreen() {
         LOG_INFO("game screen: the registry's (no %s)", layout::kGameScreen);
     else
         LOG_INFO("game screen: uaRO HD's own - %ux%u, %s (%s; %d of the game's reads answered), the shared registry "
-                 "key left to the old client", s->width, s->height, s->fullscreen ? "full screen" : "a window",
+                 "key left to the old client", s->width, s->height,
+                 window          ? "a window by [display] mode = window, full screen in the launcher"
+                 : s->fullscreen ? "full screen"
+                                 : "a window",
                  layout::kGameScreen, answered);
 }
 

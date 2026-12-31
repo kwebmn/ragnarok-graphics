@@ -5,15 +5,18 @@
 
 namespace {
 int g_allowed = -1;  // allocations left before they fail; -1: they never do
+unsigned long long g_most = ~0ull;  // of one request
 }  // namespace
 
 namespace t {
 FailAllocations::FailAllocations(int allowed) { g_allowed = allowed; }
 FailAllocations::~FailAllocations() { g_allowed = -1; }
+LimitAllocations::LimitAllocations(unsigned long long most) { g_most = most; }
+LimitAllocations::~LimitAllocations() { g_most = ~0ull; }
 }  // namespace t
 
 void* operator new(std::size_t size) {
-    if (g_allowed == 0) throw std::bad_alloc();
+    if (g_allowed == 0 || size > g_most) throw std::bad_alloc();
     if (g_allowed > 0) --g_allowed;
     if (void* p = std::malloc(size ? size : 1)) return p;
     throw std::bad_alloc();

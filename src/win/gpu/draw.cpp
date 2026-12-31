@@ -170,7 +170,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     // 3.0.19-beta.22 (R-8HBYXU): not in the 3D view over the own ground - its seams, hills and grass's cells are for
     // the game's ground, left out then, and the grass is off there; from the eyes the game draws its ground to 1500
     if (!seamPass && !ownPass && !s.ui && d.fvf == d3d7::FVF_TL2 && s.zWrite &&
-        (seamsWanted() || hillsWanted() || grassCellsWanted()) &&
+        (seamsHere() || hillsWanted() || grassCellsWanted()) &&
         !(ownState.decided && ownState.frame && !ownState.wallsOnly && !ownState.nearOnly &&
           camera::wideView())) {  // .23-beta.6 walls; .24-beta.62 the near ring alone
         CpuTime t(cpuPartTicks[kCpuGroundNotes]);
