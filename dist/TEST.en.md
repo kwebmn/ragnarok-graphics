@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.46 — what's new · 2026-12-31
+
+- The ground, the houses and the neighbouring maps come sooner after entering a town, a teleport and a warp: the work is shared among the processor's threads and needless steps are gone. On our test bench Einbroch is ready in 1.0 s instead of 2.2, Morroc in 0.8 instead of 1.6. The picture itself is the same.
+- The map in the Reference: after dragging it the marks are named again at once, no need to press the map once more.
+- "Scheme": the light line along the top and right edges is gone.
+- Labels on the maps: their plates are now as wide as their words.
+
 # uaRO Graphics 3.0.29-beta.45 — what's new · 2026-12-31
 
 - The interface: a window in which nothing changed is no longer put together anew in every frame - its ready picture is used. Less work for the processor while the chat, the panels and the windows are open.
