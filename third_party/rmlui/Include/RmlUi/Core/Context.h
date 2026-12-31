@@ -297,8 +297,8 @@ public:
 	/// interface keeps its picture (RenderInterface::BeginDocument). Off, as the library is: every element of every
 	/// document visited each frame.
 	/// @param[in] check_every All the same one hidden document in turn is visited each frame and a shown one each so many
-	/// frames - a change that went unmarked is seen soon (ElementDocument::WasStill tells such a visit); 0: none, -1: every
-	/// one in every frame.
+	/// frames - a change that went unmarked is seen soon (ElementDocument::WasStill tells such a visit); 0: none, -1:
+	/// every one in every frame.
 	void SetKeepStill(bool keep, int check_every = 4);
 	/// Every document as if something had changed in it.
 	void MarkAllChanged();

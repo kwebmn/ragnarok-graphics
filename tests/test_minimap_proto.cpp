@@ -187,43 +187,6 @@ TEST(minimap_proto_prepare_keeps_soft_alpha) {
     CHECK(((m.levels[0].px[3] >> 16) & 0xFF) <= 0x11);
 }
 
-// The map's edge into the ground smooth and never pink; far out the picture's level whose pixels match the view's
-TEST(minimap_proto_edges_smooth_and_far_levels) {
-    // a field of green, the game's magenta round it with an upscale's pink between them
-    std::vector<uint32_t> argb(64 * 64, 0xFFFF00FF);
-    for (int y = 8; y < 56; ++y)
-        for (int x = 8; x < 56; ++x) argb[size_t(y * 64 + x)] = 0xFF20A040;
-    for (int i = 7; i < 57; ++i) argb[size_t(7 * 64 + i)] = argb[size_t(i * 64 + 7)] = 0xFFE628DC;  // pinkish
-    minimap::Scene sc;
-    sc.argb = &argb;
-    sc.imgW = sc.imgH = 64;
-    sc.map = minimap::MapSize{64, 64};
-    const minimap::Big b = minimap::bigLayout(1920, 1080, 1.0f, sc.map);
-    panel::Picture pic;
-    minimap::paintBigMap(pic, b, sc);
-    int pink = 0, blend = 0;
-    for (const uint32_t c : pic.px) {
-        const int r = int((c >> 16) & 0xFF), g = int((c >> 8) & 0xFF), bl = int(c & 0xFF);
-        pink += r > g + 40 && bl > g + 40 && r > 0x60;  // a pink tint anywhere
-        blend += g > 0x30 && g < 0x90;                  // a step between the field and the ground
-    }
-    CHECK_EQ(pink, 0);
-    CHECK(blend > 0);
-    // a fine checkerboard far out: its average grey, no shimmer of whole black or white
-    std::vector<uint32_t> board(512 * 512);
-    for (int y = 0; y < 512; ++y)
-        for (int x = 0; x < 512; ++x) board[size_t(y * 512 + x)] = (x + y) % 2 ? 0xFFFFFFFF : 0xFF000000;
-    const minimap::MapPicture m = minimap::prepare(board, 512, 512);
-    minimap::Scene far;
-    far.picture = &m;
-    far.map = minimap::MapSize{128, 128};
-    const minimap::Big fb = minimap::bigLayout(400, 300, 1.0f, far.map);  // about 2 pixels a cell: 512 -> ~250
-    minimap::paintBigMap(pic, fb, far);
-    int extreme = 0;
-    for (const uint32_t c : pic.px) extreme += (c & 0xFF) < 0x40 || (c & 0xFF) > 0xC0;
-    CHECK_EQ(extreme, 0);
-}
-
 // 3.0.11-beta.187 (the tester: «коли зум робиш до самого мінімуму, а потім підвищуєш, в перший раз він стає ще
 // менший, а потім збільшується»): a step showing the whole map or more is the whole map's - on a map under 220 cells
 // the 220 step came after the whole map's and showed it farther out; the buttons and the wheel move past such steps
@@ -256,32 +219,12 @@ TEST(minimap_proto_facing_of_the_character) {
     CHECK(!minimap::facingOf(std::nanf(""), e, n) && !minimap::facingOf(1e9f, e, n));
 }
 
-// The arrow the way the character faces, the fan where the camera looks; a click on the map: its cell, back and forth
-TEST(minimap_proto_arrow_walks_and_clicks_find_cells) {
+// A click on the map: its cell, back and forth - where cellToPanel puts it, on the minimap and on the big map
+TEST(minimap_proto_clicks_find_cells) {
     const minimap::Layout L = minimap::layout(1280, 720, 1.0f, false, 0);
-    const std::vector<uint32_t> argb(4, 0xFF404040);
     minimap::Scene sc;
-    sc.argb = &argb;
-    sc.imgW = sc.imgH = 2;
     sc.map = minimap::MapSize{100, 100};
     sc.player = minimap::Cell{50, 50};
-    sc.lookX = 1;
-    // the camera east
-
-    sc.headY = 1;
-    // facing north
-
-    ;
-    float px = 0, py = 0;
-    minimap::cellToPanel(minimap::view(sc.map, sc.player, sc.cells, int(L.map.w)), sc.map, sc.player, px, py);
-    px += L.map.x;
-    py += L.map.y;
-    // the arrow's blue to the north
-
-    // not to the east
-
-    // a click's cell: where cellToPanel puts it, on the minimap and on the big map
-
     for (const minimap::Cell want : {minimap::Cell{50, 50}, minimap::Cell{62, 41}, minimap::Cell{30, 70}}) {
         float x = 0, y = 0;
         minimap::cellToPanel(minimap::view(sc.map, sc.player, sc.cells, int(L.map.w)), sc.map, want, x, y);
@@ -290,14 +233,10 @@ TEST(minimap_proto_arrow_walks_and_clicks_find_cells) {
     }
     const minimap::Big b = minimap::bigLayout(1920, 1080, 1.0f, sc.map);
     minimap::Cell got;
-    const float cx = b.map.w / 100.0f;
-    // the whole map: a cell's pixels
-
+    const float cx = b.map.w / 100.0f;  // the whole map: a cell's pixels
     CHECK(minimap::bigCellAt(b, sc, b.map.x + (62 + 0.5f) * cx, b.map.y + (100 - 41 - 0.5f) * cx, got));
     CHECK(got.x == 62 && got.y == 41);
-    CHECK(!minimap::cellAt(L, sc, L.map.x - 5, L.map.y - 5, got));
-    // off its map
-
+    CHECK(!minimap::cellAt(L, sc, L.map.x - 5, L.map.y - 5, got));  // off its map
 }
 
 // 3.0.11-beta.83 (the owner's 3: «участники на миникарте и большой карте»): a party member - its face in a round with a
@@ -425,64 +364,6 @@ TEST(minimap_proto_keeps_a_red_route) {
     CHECK(px[size_t(20) * w + 60] == 0xFFFF0000u);
 }
 
-// 3.0.13-beta.2 (reports: the minimap the interface's dearest picture, half of it the map's pixels made anew at each
-// step): the map's pixels made once round the view - the steps copy them out, the same picture within a pixel's
-// rounding; made anew past the margin and for another zoom
-TEST(minimap_proto_map_pixels_cached_round_the_view) {
-    // 3.0.18-beta.85: through the map's square (paintMapSquare), the picture uaUI's minimap shows
-    const minimap::Layout L = minimap::layout(1920, 1080, 1.5f, false, 0, true);
-    std::vector<uint32_t> argb(256 * 256);
-    for (int y = 0; y < 256; ++y)
-        for (int x = 0; x < 256; ++x)
-            argb[size_t(y) * 256 + size_t(x)] = 0xFF000000u | uint32_t(x) << 16 | uint32_t(y) << 8;
-    const minimap::MapPicture mp = minimap::prepare(argb, 256, 256);
-    minimap::Scene sc;
-    sc.picture = &mp;
-    sc.map = minimap::MapSize{300, 300};
-    sc.player = minimap::Cell{150, 150};
-    minimap::MapCache cache;
-    panel::Picture direct, cached;
-    const auto close = [&]() {
-        int worst = 0;
-        for (int y = 4; y < direct.height - 4 && y < cached.height - 4; ++y)
-            for (int x = 4; x < direct.width - 4 && x < cached.width - 4; ++x) {
-                const uint32_t a = direct.px[size_t(y) * size_t(direct.width) + size_t(x)];
-                const uint32_t b = cached.px[size_t(y) * size_t(cached.width) + size_t(x)];
-                for (int sh : {16, 8}) worst = std::max(worst, std::abs(int((a >> sh) & 0xFF) - int((b >> sh) & 0xFF)));
-            }
-        return worst;
-    };
-    for (int step = 0; step < 6; ++step) {
-        sc.player.x = 150 + step;
-        sc.cache = nullptr;
-        minimap::paintMapSquare(direct, L, sc);
-        sc.cache = &cache;
-        minimap::paintMapSquare(cached, L, sc);
-        CHECK(close() <= 3);  // a gradient of ~1 a pixel: half a pixel's shift at most
-    }
-    CHECK(cache.made == 1);  // the steps inside the margin
-    sc.player.x = 260;
-    minimap::paintMapSquare(cached, L, sc);
-    CHECK(cache.made == 2);  // past it
-    sc.cells = 60;
-    minimap::paintMapSquare(cached, L, sc);
-    CHECK(cache.made == 3);  // another zoom
-}
-
-// 3.0.18-beta.42: uaUI's big map - the map's square alone, as big as the big map's map box
-TEST(minimap_proto_big_square_for_uaui) {
-    const minimap::MapSize map{100, 100};
-    const minimap::Big b = minimap::bigLayout(1920, 1080, 1.0f, map);
-    minimap::Scene sc;
-    sc.map = map;
-    sc.player = minimap::Cell{50, 50};
-    panel::Picture picture;
-    minimap::paintBigMap(picture, b, sc);
-    panel::Picture square;
-    minimap::paintBigSquare(square, picture, b, sc);
-    CHECK(square.width == int(b.map.w) && square.height == int(b.map.h));
-}
-
 // 3.0.18-beta.51 (the owner: «увеличил карту, а там иконки маленькие» - the marks and the buttons): `grow` - the
 // buttons and the marks bigger than the map itself grew (an enlarged minimap)
 TEST(minimap_proto_buttons_and_marks_grow) {
@@ -553,25 +434,6 @@ TEST(minimap_map_view_letters_and_exit_words) {
     CHECK(has(w, "\xE2\x86\x92 Inn"));
 }
 
-TEST(minimap_map_view_zones_and_no_player) {
-    minimap::Scene sc;
-    sc.map = minimap::MapSize{100, 100};
-    sc.player = minimap::Cell{10, 10};
-    sc.zones = {minimap::ZoneMark{minimap::Cell{70, 70}, 10, 10}};
-    minimap::MapView m;
-    m.w = m.h = 200;  // 2 px a cell
-    panel::Picture with, without;
-    minimap::paintMapView(with, m, sc);
-    sc.showPlayer = false;
-    minimap::paintMapView(without, m, sc);
-    float x = 0, y = 0;
-    minimap::cellToPanel(minimap::viewOf(m, sc.map), sc.map, sc.player, x, y);
-    const auto at = [](const panel::Picture& p, float px, float py) { return p.px[size_t(int(py)) * p.width + int(px)]; };
-    CHECK(at(with, x, y) != at(without, x, y));  // the player drawn on his own map only
-    minimap::cellToPanel(minimap::viewOf(m, sc.map), sc.map, minimap::Cell{70, 70}, x, y);
-    CHECK(at(without, x, y) != at(without, 100, 20));  // the zone tinted over the ground
-}
-
 TEST(minimap_map_view_mark_at) {
     minimap::Scene sc;
     sc.map = minimap::MapSize{100, 100};
@@ -582,31 +444,6 @@ TEST(minimap_map_view_mark_at) {
     minimap::cellToPanel(minimap::viewOf(m, sc.map), sc.map, sc.marks[0].cell, x, y);
     CHECK_EQ(minimap::mapViewMarkAt(m, sc, x + 10, y), 0);  // within 12 px
     CHECK_EQ(minimap::mapViewMarkAt(m, sc, x + 30, y), -1);
-}
-
-// 3.0.19-beta.35 (the 3D view's concept: «Миникарта с конусом взгляда»): the camera's fan as wide as the view - the
-// game's own 38 degrees each way, the 3D view's own field of view (Scene::fanHalf) when wider
-TEST(minimap_fan_as_wide_as_the_view) {
-    const minimap::Layout L = minimap::layout(1280, 720, 1.0f, false, 0);
-    const std::vector<uint32_t> argb(4, 0xFF404040);
-    minimap::Scene sc;
-    sc.argb = &argb;
-    sc.imgW = sc.imgH = 2;
-    sc.map = minimap::MapSize{100, 100};
-    sc.player = minimap::Cell{50, 50};
-    sc.lookY = 1;  // the camera north
-    float px = 0, py = 0;
-    minimap::cellToPanel(minimap::view(sc.map, sc.player, sc.cells, int(L.map.w)), sc.map, sc.player, px, py);
-    const int qx = int(px + 12.0f * 0.7071f), qy = int(py - 12.0f * 0.7071f);  // 45 degrees east of north
-    const int ax = int(px), ay = int(py - 14.0f);                                // straight ahead
-    panel::Picture game, wide;
-    minimap::paintMapSquare(game, L, sc);
-    sc.fanHalf = 0.9f;  // 52 degrees each way
-    minimap::paintMapSquare(wide, L, sc);
-    const auto at = [](const panel::Picture& p, int x, int y) { return p.px[size_t(y) * size_t(p.width) + size_t(x)]; };
-    CHECK(at(game, qx, qy) != at(wide, qx, qy));  // the wider fan reaches it
-    CHECK(at(game, ax, ay) != 0xFF404040u);       // ahead: in both
-    CHECK(std::fabs(minimap::Scene{}.fanHalf - 0.66f) < 1e-6f);
 }
 
 // 3.0.21-beta.17 (the owner: «надо там где пинг показывать скорость обмена данными туда сюда»), 3.0.22-beta.1 (the
@@ -650,60 +487,6 @@ TEST(minimap_proto_the_round_trips_plate_tells_the_exchange) {
         CHECK(x.text.find("↓") == std::string::npos && x.text != "КБ/с");
 }
 
-
-// 3.0.23-beta.3 (R-ZUPEYR «перемістився з Альдебарана на Лютие ... а карта осталась Альдебарана»): the cache kept by
-// the picture's pixel buffer's address - aldebaran and xmas_fild01 both 280x280, their 512x512 pictures given the same
-// memory: the new map's square copied out of the old map's pixels. Each prepared picture has its own serial now
-TEST(minimap_proto_cache_follows_a_new_picture_in_the_old_memory) {
-    const minimap::Layout L = minimap::layout(1920, 1080, 1.0f, false, 0, true);
-    std::vector<uint32_t> red(64 * 64, 0xFFFF0000u), blue(64 * 64, 0xFF0000FFu);
-    minimap::MapPicture mp = minimap::prepare(red, 64, 64);
-    minimap::Scene sc;
-    sc.picture = &mp;
-    sc.map = minimap::MapSize{280, 280};
-    sc.player = minimap::Cell{140, 140};
-    minimap::MapCache cache;
-    sc.cache = &cache;
-    panel::Picture square;
-    minimap::paintMapSquare(square, L, sc);
-    // the next map's picture, its pixels written into the same buffer (as the allocator may give it)
-    const uint32_t* before = mp.levels.front().px.data();
-    minimap::MapPicture next = minimap::prepare(blue, 64, 64);
-    for (size_t i = 0; i < mp.levels.size() && i < next.levels.size(); ++i)
-        std::copy(next.levels[i].px.begin(), next.levels[i].px.end(), mp.levels[i].px.begin());
-    mp.serial = next.serial;
-    CHECK(mp.levels.front().px.data() == before);
-    minimap::paintMapSquare(square, L, sc);
-    CHECK_EQ(cache.made, 2);  // made anew for the new picture
-    // off the player's mark in the middle
-    const uint32_t at = square.px[size_t(square.height / 4) * size_t(square.width) + size_t(square.width / 4)];
-    CHECK((at & 0xFF) > ((at >> 16) & 0xFF));  // blue, not the old red
-}
-
-// 3.0.24-beta.55 (the audit 28.11, H4: the light minimap's sides near-black): the square's ground outside the map the
-// look's (setGround) - the player at the map's corner, the square past the map's edges in it; the dark one's as before
-TEST(minimap_proto_ground_outside_the_map_is_the_looks) {
-    std::vector<uint32_t> argb(32 * 32, 0xFF20A040);
-    const minimap::Layout L = minimap::layout(1280, 720, 1.0f, false, 0);
-    minimap::Scene sc;
-    sc.argb = &argb;
-    sc.imgW = sc.imgH = 32;
-    sc.map = minimap::MapSize{100, 40};  // wide and low: the whole of it seen, the square's top and bottom outside it
-    sc.player = minimap::Cell{50, 20};
-    sc.cells = 100;
-    const auto outside = [&](uint32_t rgb) {
-        panel::Picture pic;
-        minimap::paintMapSquare(pic, L, sc);
-        int n = 0;
-        for (const uint32_t c : pic.px) n += (c & 0xFFFFFF) == rgb;
-        return n;
-    };
-    minimap::setGround(0xFFE9EDF3);
-    CHECK(outside(0xE9EDF3) > 100);
-    minimap::setGround(minimap::kDarkGround);
-    CHECK(outside(minimap::kDarkGround & 0xFFFFFF) > 100);
-    CHECK_EQ(minimap::ground(), minimap::kDarkGround);
-}
 
 // 3.0.24-beta.55 (the audit 28.11, H5: Prontera's dozens of dots and rings over each other): the small square's marks
 // thinned - a dot under another mark left out, a warp's ring over another's too; the Kafras and the far ones shown

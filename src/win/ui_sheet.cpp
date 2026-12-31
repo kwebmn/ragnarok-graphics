@@ -50,6 +50,8 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-style-font-size="t.px + 'px'" data-style-color="t.colour" data-style-line-height="t.lh + 'px'"
    >{{t.text}}</span>
 </div>
+<ua-map id="map" class="a" data-if="map.w > 0" data-style-left="map.x + 'px'" data-style-top="map.y + 'px'"
+  data-style-width="map.w + 'px'" data-style-height="map.h + 'px'"></ua-map>
 <div class="a" data-for="i : icons">
  <img class="a" data-if="i.src != ''" data-attr-src="i.src" data-style-left="i.x + 'px'" data-style-top="i.y + 'px'"
   data-style-width="i.w + 'px'" data-style-height="i.h + 'px'" data-style-opacity="i.op"/></div>
@@ -284,6 +286,7 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
                 m.Bind("top_boxes", &c_.topBoxes);
                 m.Bind("top_words", &c_.topWords);
                 m.Bind("clip", &c_.clip);
+                m.Bind("map", &c_.map);
                 m.Bind("clipped", &c_.clipped);
                 m.Bind("clipped_icons", &c_.clippedIcons);
                 m.Bind("clipped_words", &c_.clippedWords);
@@ -344,6 +347,7 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
         changed("top_boxes", c_.topBoxes, next.topBoxes);
         changed("top_words", c_.topWords, next.topWords);
         changed("clip", c_.clip, next.clip);
+        changed("map", c_.map, next.map);
         changed("clipped", c_.clipped, next.clipped);
         changed("clipped_icons", c_.clippedIcons, next.clippedIcons);
         changed("clipped_words", c_.clippedWords, next.clippedWords);

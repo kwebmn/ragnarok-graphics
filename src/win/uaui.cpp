@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "core/char_block.hpp"
@@ -39,6 +40,7 @@
 #include "uikit/applying.hpp"
 #include "uikit/doc_sources.hpp"
 #include "uikit/fills.hpp"
+#include "uikit/map_square.hpp"
 #include "uikit/laid_out.hpp"
 #include "uikit/restyle.hpp"
 #include "uikit/talk_log.hpp"
@@ -130,9 +132,11 @@ struct Texture {
     int w = 0, h = 0;
     std::vector<uint32_t> px;
     std::shared_ptr<const std::vector<uint32_t>> shared;  // 3.0.21-beta.14: a named picture's copy (core/ui_sources)
+    LivePicture* live = nullptr;  // 3.0.29-beta.45: one painted into in its place (live()), its own pixels
+    unsigned serial = 0;          // which one of its pictures this texture is
     uint32_t id = 0;  // the renderer's
     bool upload = true;
-    const uint32_t* pixels() const { return shared ? shared->data() : px.data(); }
+    const uint32_t* pixels() const { return live ? live->px.data() : shared ? shared->data() : px.data(); }
 };
 
 struct Geometry {
@@ -167,6 +171,11 @@ struct State {
     // 3.0.21-beta.14 (R-DP7PVN): the pictures named for RmlUi (picture()), each source with its copy - LoadTexture
     // reads the copy, never the address in the source
     ::uagfx::uisources::Sources named;
+    struct Live {
+        std::string source;
+        unsigned serial = 0;  // the picture's it was named by
+    };
+    std::unordered_map<LivePicture*, Live> lives;  // 3.0.29-beta.45: live()'s
     std::vector<uint32_t> released;
     // 3.0.29-beta.45 (core/uaui_pictures): the frame's pictures, a document's each - one nothing changed in keeps its
     ::uagfx::uaui::Pictures pictures;
@@ -272,7 +281,8 @@ public:
     void GetClipboardText(Rml::String& text) override { text = uifield::clipboardText(); }
     // our own names as they are: «uaui:» the built-in files (Files), «icon:» a picture of the driver's
     void JoinPath(Rml::String& out, const Rml::String& document, const Rml::String& path) override {
-        if (path.rfind("uaui:", 0) == 0 || path.rfind("icon:", 0) == 0 || path.rfind("pic:", 0) == 0) {
+        if (path.rfind("uaui:", 0) == 0 || path.rfind("icon:", 0) == 0 || path.rfind("pic:", 0) == 0 ||
+            path.rfind("live:", 0) == 0) {
             out = path;
             return;
         }
@@ -454,6 +464,18 @@ public:
             }
             dimensions = {0, 0};
             return 0;
+        }
+        for (const auto& [picture, named] : s.lives) {  // 3.0.29-beta.45
+            if (named.source != source) continue;
+            Texture t;
+            t.live = picture;
+            t.serial = picture->serial;
+            t.w = picture->width;
+            t.h = picture->height;
+            dimensions = {t.w, t.h};
+            const uintptr_t h = s.nextTexture++;
+            s.textures.emplace(h, std::move(t));
+            return Rml::TextureHandle(h);
         }
         if (s.logged < 20) {
             ++s.logged;
@@ -1221,6 +1243,7 @@ bool start(State& s) {
     }
     Rml::Factory::RegisterElementInstancer("ua-ring", &g_ringInstancer);  // 3.0.18-beta.17
     ::uagfx::uikit::registerFills();  // 3.0.27-beta.57: <ua-fills>, many plain boxes in one element
+    ::uagfx::uikit::registerMap();    // 3.0.29-beta.45: <ua-map>, a map's square
     ::uagfx::uikit::registerTypedField();  // 3.0.27-beta.84: <ua-field>, what one types and its caret seen
     ::uagfx::uikit::registerTalkLog();     // 3.0.27-beta.85: <ua-log>, a talk that stands at its end
     static ShadowInstancer shadow;  // 3.0.18-beta.61
@@ -1685,6 +1708,18 @@ std::string picture(const panel::Picture* p, int generation, std::string& previo
     std::string src = state().named.name(p, generation, previous, release);
     for (const std::string& r : release) Rml::ReleaseTexture(r);
     return src;
+}
+
+const std::string& live(LivePicture& picture) {
+    State::Live& it = state().lives[&picture];
+    if (it.source.empty() || it.serial != picture.serial) {
+        char now[48];
+        std::snprintf(now, sizeof now, "live:%zx:%u", size_t(&picture), picture.serial);
+        const std::string old = std::exchange(it.source, now);
+        it.serial = picture.serial;
+        if (!old.empty()) Rml::ReleaseTexture(old);
+    }
+    return it.source;
 }
 
 int stamp(const panel::Picture* p) {
@@ -2260,14 +2295,23 @@ void mesh(State& s, Picture& p, float k, float half) {
 // A run's texture at the renderer, sent when it is new there; 0 - it is gone (or there is no room for it)
 uint32_t textureOf(State& s, FrameRecord& record, gpu::Renderer& renderer, uintptr_t texture) {
     if (texture == kAtlasHandle) return s.atlasId;
-    const auto t = s.textures.find(texture);
-    if (t == s.textures.end()) return 0;
-    if (!t->second.id) t->second.id = renderer.createTexture(t->second.w, t->second.h, 1);
-    if (t->second.id && t->second.upload) {
-        record.upload(t->second.id, 0, Rect{0, 0, t->second.w, t->second.h}, t->second.pixels());
-        t->second.upload = false;
+    const auto it = s.textures.find(texture);
+    if (it == s.textures.end()) return 0;
+    Texture& t = it->second;
+    if (t.live && t.live->serial != t.serial) return 0;  // another picture stands in its place now
+    if (!t.id) t.id = renderer.createTexture(t.w, t.h, 1);
+    if (t.id && t.upload) {
+        record.upload(t.id, 0, Rect{0, 0, t.w, t.h}, t.pixels());
+        t.upload = false;
+    } else if (t.id && t.live) {  // 3.0.29-beta.45: what was painted into it since
+        static std::vector<uint32_t> cut;
+        for (const Rect& r : t.live->changed) {
+            t.live->cut(r, cut);
+            record.upload(t.id, 0, r, cut.data());
+        }
     }
-    return t->second.id;
+    if (t.id && t.live) t.live->changed.clear();
+    return t.id;
 }
 
 }  // namespace

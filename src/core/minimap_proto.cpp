@@ -1,17 +1,17 @@
 #include "core/minimap_proto.hpp"
 
 #include <algorithm>
-#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <vector>
 
-#include "core/ui_icons.hpp"
-#include "core/ui_style.hpp"
+#include "core/minimap_shapes.hpp"
 
 namespace uagfx::minimap {
 namespace {
+
+using namespace shapes;
 
 // At scale 1, the target's pixels (3.0.11-beta.31: the concept's v19_town - 200 a side, the bars under it)
 constexpr float kRouteOneH = 28;  // 3.0.27-beta.91: a way of one line
@@ -20,196 +20,16 @@ constexpr float kSide = 220, kMargin = 10, kGap = 6, kBarH = 30, kRouteH = 46, k
 constexpr float kNetH = 20, kNetText = 58, kNetGraphW = 60, kNetGraphH = 12, kNetPad = 8;
 constexpr float kClockW = 100;  // 3.0.27-beta.11 (idea 14): «Сервер 21:43» in it
 constexpr uint32_t kNetGood = 0x5FD08A, kNetFair = 0xF0A050, kNetBad = 0xFF7D6E, kNetStall = 0xFF5A4E;
-constexpr float kButton = 22, kButtonGap = 4, kRadius = 10;
+constexpr float kButton = 22, kButtonGap = 4;
 constexpr float kBigFooter = 44;  // 3.0.11-beta.119: the big map's row of the layers' chips
 // The concept's style A: its glass, white over it, its gold, its words' colours
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kDark = 0x0B0E14;
 constexpr uint32_t kAccent = 0xC9A55B, kAccent2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5;
 uint32_t g_ground = kDarkGround;  // 3.0.24-beta.55: the map's square where it has no picture (setGround)
-constexpr uint32_t kKafra = 0xE86AA8;      // the concept's «K»
-// 3.0.11-beta.201: a guild mate's; 3.0.11-beta.222 (the tester: «з відсилкою на оригінал і старим кольором») the
-// game's own pink for them (its mode's message 0xB8 files the mark 0xFFA6D2), not the NPCs' green
-constexpr uint32_t kGuildRing = 0xFFA6D2;
-constexpr uint32_t kPortal = 0x23285A, kPortalRing = 0x8E9BFF;
-// 3.0.11-beta.187 (the tester took the fan for the character's sight): the camera's fan a neutral light, the arrow
-// alone blue
-constexpr uint32_t kArrow = 0x4FA3FF, kCone = 0xDDE6F2;
-constexpr uint32_t kMemberRing = 0x7FD3FF, kDeadRing = 0xFF5A4E;  // 3.0.11-beta.83: the party's (as the chat's)
 
-// a smooth line `width` wide and a ring - each pixel's coverage by its distance (inside `clip`)
-void segment(panel::Picture& p, const panel::Box& clip, float x0, float y0, float x1, float y1, float width,
-             uint32_t rgb, float a) {
-    const float half = width / 2, dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy;
-    const int left = std::max(int(clip.x), int(std::floor(std::min(x0, x1) - half - 1)));
-    const int right = std::min(int(clip.x + clip.w) - 1, int(std::ceil(std::max(x0, x1) + half + 1)));
-    const int top = std::max(int(clip.y), int(std::floor(std::min(y0, y1) - half - 1)));
-    const int bottom = std::min(int(clip.y + clip.h) - 1, int(std::ceil(std::max(y0, y1) + half + 1)));
-    for (int y = std::max(0, top); y <= std::min(p.height - 1, bottom); ++y)
-        for (int x = std::max(0, left); x <= std::min(p.width - 1, right); ++x) {
-            const float px = float(x) + 0.5f - x0, py = float(y) + 0.5f - y0;
-            const float t = len2 > 0 ? std::clamp((px * dx + py * dy) / len2, 0.0f, 1.0f) : 0.0f;
-            const float ex = px - t * dx, ey = py - t * dy;
-            const float cover = std::clamp(half + 0.5f - std::sqrt(ex * ex + ey * ey), 0.0f, 1.0f);
-            if (cover > 0) panel::over(p.px[size_t(y) * size_t(p.width) + size_t(x)], rgb, cover * a);
-        }
-}
-
-void ring(panel::Picture& p, float cx, float cy, float r, float width, uint32_t rgb, float a) {
-    const float reach = r + width;
-    for (int y = std::max(0, int(cy - reach - 1)); y <= std::min(p.height - 1, int(cy + reach + 1)); ++y)
-        for (int x = std::max(0, int(cx - reach - 1)); x <= std::min(p.width - 1, int(cx + reach + 1)); ++x) {
-            const float d = panel::length(float(x) + 0.5f - cx, float(y) + 0.5f - cy);  // 3.0.11-beta.73: inline
-            const float cover = std::clamp(width / 2 + 0.5f - std::fabs(d - r), 0.0f, 1.0f);
-            if (cover > 0) panel::over(p.px[size_t(y) * size_t(p.width) + size_t(x)], rgb, cover * a);
-        }
-}
-
-// A triangle's coverage of a pixel's middle: the least of its distances inside its three sides, half a pixel round
-// (either way round)
-float triangleCover(const float t[6], float px, float py) {
-    const float turn = (t[2] - t[0]) * (t[5] - t[1]) - (t[3] - t[1]) * (t[4] - t[0]);
-    if (turn == 0) return 0;
-    const float sign = turn > 0 ? 1.0f : -1.0f;
-    float least = 1e9f;
-    for (int i = 0; i < 3; ++i) {
-        const float ax = t[2 * i], ay = t[2 * i + 1], bx = t[(2 * i + 2) % 6], by = t[(2 * i + 3) % 6];
-        const float ex = bx - ax, ey = by - ay, len = std::sqrt(ex * ex + ey * ey);
-        if (len <= 0) return 0;
-        least = std::min(least, sign * (ex * (py - ay) - ey * (px - ax)) / len);
-    }
-    return std::clamp(least + 0.5f, 0.0f, 1.0f);
-}
-
-// Triangles filled as one shape: each pixel the most any of them covers it
-void triangles(panel::Picture& p, const std::vector<std::array<float, 6>>& tris, uint32_t rgb, float a) {
-    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-    for (const auto& t : tris)
-        for (int i = 0; i < 3; ++i) {
-            x0 = std::min(x0, t[size_t(2 * i)]);
-            x1 = std::max(x1, t[size_t(2 * i)]);
-            y0 = std::min(y0, t[size_t(2 * i + 1)]);
-            y1 = std::max(y1, t[size_t(2 * i + 1)]);
-        }
-    for (int y = std::max(0, int(y0) - 1); y <= std::min(p.height - 1, int(y1) + 1); ++y)
-        for (int x = std::max(0, int(x0) - 1); x <= std::min(p.width - 1, int(x1) + 1); ++x) {
-            float cover = 0;
-            for (const auto& t : tris)
-                cover = std::max(cover, triangleCover(t.data(), float(x) + 0.5f, float(y) + 0.5f));
-            if (cover > 0) panel::over(p.px[size_t(y) * size_t(p.width) + size_t(x)], rgb, cover * a);
-        }
-}
-
-// The player: where the camera looks, a soft fan of its view; 3.0.11-beta.71 the arrow the way the character faces
-// (the camera's when not known); neither known - a white dot
-void player(panel::Picture& p, const panel::Box& clip, float x, float y, float lookX, float lookY, float headX,
-            float headY, float size, float half) {
-    const float len = std::hypot(lookX, lookY), head = std::hypot(headX, headY);
-    if (len < 1e-4f && head < 1e-4f) {
-        panel::circle(p, x, y, size * 0.32f + 1.5f, kBlack, 0.85f);
-        panel::circle(p, x, y, size * 0.32f, kWhite, 1.0f);
-        return;
-    }
-    const float fx = len < 1e-4f ? 0.0f : lookX / len, fy = len < 1e-4f ? 0.0f : -lookY / len;  // north up
-    const float reach = len < 1e-4f ? 0.0f : size * 3.6f;  // the view: `half` each way (Scene::fanHalf)
-    // 3.0.11-beta.57: well outside the fan by its cosine - no arc cosine for four pixels of five
-    const float outside = std::cos(half) - 1e-3f;
-    for (int py = std::max(int(clip.y), int(y - reach)); py <= std::min(int(clip.y + clip.h) - 1, int(y + reach));
-         ++py)
-        for (int px = std::max(int(clip.x), int(x - reach)); px <= std::min(int(clip.x + clip.w) - 1, int(x + reach));
-             ++px) {
-            if (px < 0 || py < 0 || px >= p.width || py >= p.height) continue;
-            const float vx = float(px) + 0.5f - x, vy = float(py) + 0.5f - y, d = panel::length(vx, vy);
-            if (d > reach || d < 1) continue;
-            const float along = (vx * fx + vy * fy) / d;
-            if (along < outside) continue;
-            const float angle = std::acos(std::clamp(along, -1.0f, 1.0f));
-            const float edge = std::clamp((half - angle) * reach * 0.5f, 0.0f, 1.0f);  // soft at its sides
-            const float fall = 1.0f - d / reach;
-            if (edge > 0) panel::over(p.px[size_t(py) * size_t(p.width) + size_t(px)], kCone, 0.42f * edge * fall);
-        }
-    // the arrow: a tip ahead, two wings behind it, a notch between them - the way the character faces
-    const float dx = head < 1e-4f ? fx : headX / head, dy = head < 1e-4f ? fy : -headY / head;
-    const auto at = [&](float ahead, float side, float out[2]) {
-        out[0] = x + dx * ahead - dy * side;
-        out[1] = y + dy * ahead + dx * side;
-    };
-    float tip[2], left[2], right[2], notch[2];
-    const float r = size;
-    at(r * 0.95f, 0, tip);
-    at(-r * 0.6f, -r * 0.62f, left);
-    at(-r * 0.6f, r * 0.62f, right);
-    at(-r * 0.22f, 0, notch);
-    const auto shape = [&](float grow) {  // tip, right wing, notch; tip, notch, left wing
-        const auto out = [&](const float q[2], float o[2]) {
-            const float ox = q[0] - x, oy = q[1] - y, d = std::max(1e-3f, std::hypot(ox, oy));
-            o[0] = q[0] + ox / d * grow;
-            o[1] = q[1] + oy / d * grow;
-        };
-        float a[2], b[2], c[2], d[2];
-        out(tip, a);
-        out(right, b);
-        out(notch, c);
-        out(left, d);
-        return std::vector<std::array<float, 6>>{{a[0], a[1], b[0], b[1], c[0], c[1]},
-                                                 {a[0], a[1], c[0], c[1], d[0], d[1]}};
-    };
-    triangles(p, shape(1.6f), kWhite, 1.0f);
-    triangles(p, shape(0), kArrow, 1.0f);
-}
-
-// The way's next move: a gold pin standing on its cell
-void pin(panel::Picture& p, float x, float y, float size) {
-    segment(p, panel::Box{0, 0, float(p.width), float(p.height)}, x, y - size * 1.1f, x, y - 1, size * 0.45f,
-            kRouteRgb, 1.0f);
-    panel::circle(p, x, y - size * 1.75f, size * 0.95f + 1.2f, kBlack, 0.6f);
-    panel::circle(p, x, y - size * 1.75f, size * 0.95f, kRouteRgb, 1.0f);
-    panel::circle(p, x, y - size * 1.75f, size * 0.34f, kDark, 1.0f);
-}
-
-// A picture's rounded corners see-through (premultiplied: each pixel by how much of it the rounded box covers)
-void roundCorners(panel::Picture& p, const panel::Box& b, float r) {
-    const int x0 = int(b.x), y0 = int(b.y), x1 = int(b.x + b.w), y1 = int(b.y + b.h), rr = int(std::ceil(r));
-    const auto cut = [&](int x, int y, float cx, float cy) {
-        if (x < 0 || y < 0 || x >= p.width || y >= p.height) return;
-        const float d = panel::length(float(x) + 0.5f - cx, float(y) + 0.5f - cy);
-        const float keep = std::clamp(r + 0.5f - d, 0.0f, 1.0f);
-        if (keep >= 1) return;
-        uint32_t& c = p.px[size_t(y) * size_t(p.width) + size_t(x)];
-        const auto scale = [&](int sh) { return uint32_t(float((c >> sh) & 0xFF) * keep + 0.5f) << sh; };
-        c = scale(24) | scale(16) | scale(8) | scale(0);
-    };
-    for (int y = 0; y < rr; ++y)
-        for (int x = 0; x < rr; ++x) {
-            cut(x0 + x, y0 + y, float(x0) + r, float(y0) + r);
-            cut(x1 - 1 - x, y0 + y, float(x1) - r, float(y0) + r);
-            cut(x0 + x, y1 - 1 - y, float(x0) + r, float(y1) - r);
-            cut(x1 - 1 - x, y1 - 1 - y, float(x1) - r, float(y1) - r);
-        }
-}
-
-// 3.0.11-beta.72: two pixels mixed, `t` of 256 the second's share - the four channels at once, two in each half
-uint32_t mix(uint32_t a, uint32_t b, uint32_t t) {
-    const uint32_t rb = ((a & 0x00FF00FFu) * (256 - t) + (b & 0x00FF00FFu) * t) >> 8;
-    const uint32_t ag = ((a >> 8) & 0x00FF00FFu) * (256 - t) + ((b >> 8) & 0x00FF00FFu) * t;
-    return (rb & 0x00FF00FFu) | (ag & 0xFF00FF00u);
-}
-
-// A premultiplied pixel over the ground (its channels never past its alpha: no carry between them)
 }  // namespace
 
 void setGround(uint32_t argb) { g_ground = 0xFF000000u | (argb & 0xFFFFFFu); }
 uint32_t ground() { return g_ground; }
-
-namespace {
-
-uint32_t overGround(uint32_t p) {
-    const uint32_t a = p >> 24, keep = 256 - a - (a >> 7);
-    const uint32_t rb = (((g_ground & 0x00FF00FFu) * keep) >> 8) & 0x00FF00FFu;
-    const uint32_t g = (((g_ground >> 8) & 0xFFu) * keep) & 0xFF00u;
-    return 0xFF000000u | ((p & 0x00FFFFFFu) + rb + g);
-}
-
-}  // namespace
 
 int dropWarpDots(std::vector<uint32_t>& argb, int width, int height) {
     if (width <= 0 || height <= 0 || argb.size() < size_t(width) * size_t(height)) return 0;
@@ -426,120 +246,6 @@ bool blank(const MapPicture& m) {  // 3.0.24-beta.145
 
 namespace {
 
-// The map's picture through a view into a box of the picture: each pixel its cell's (the game's magenta: none).
-// 3.0.11-beta.57 (R-T942DZ: the minimap painted again at each step, 15.6 ms at 4K): what a column or a row of the box
-// takes from the picture worked out once for it, not for each of its pixels - the same numbers, the same picture
-void mapPixelsMade(panel::Picture& out, const panel::Box& box, const Scene& sc, const View& v) {
-    // 3.0.11-beta.72: the prepared picture (made here of argb for a scene without one - the tests); the smallest level
-    // with as many pixels a cell as the view shows
-    MapPicture made;
-    const MapPicture* pic = sc.picture;
-    if (!pic && sc.argb && sc.imgW > 0 && sc.imgH > 0 && sc.argb->size() >= size_t(sc.imgW) * size_t(sc.imgH)) {
-        made = prepare(*sc.argb, sc.imgW, sc.imgH);
-        pic = &made;
-    }
-    const MapPicture::Level* lv = nullptr;
-    if (pic && !pic->levels.empty() && sc.map.w > 0 && sc.map.h > 0 && v.cellPx > 0) {
-        const float need = v.cellPx * float(sc.map.w);
-        for (const MapPicture::Level& l : pic->levels)
-            if (!lv || float(l.w) >= need * 0.999f) lv = &l;
-    }
-    struct Column {
-        int at;      // the out picture's x
-        bool in;     // over the map
-        int x0, x1;  // the level's two columns
-        uint32_t wx;  // between them, of 256
-    };
-    std::vector<Column> columns;
-    columns.reserve(size_t(std::max(0, int(box.w))));
-    for (int x = 0; x < int(box.w); ++x) {
-        const int tx = int(box.x) + x;
-        if (tx < 0 || tx >= out.width) continue;
-        Column c{tx, false, 0, 0, 0};
-        const float cx = v.left + (float(x) + 0.5f) / v.cellPx;
-        if (lv && cx >= 0 && cx < float(sc.map.w)) {
-            const float fx = std::clamp(cx / float(sc.map.w) * float(lv->w) - 0.5f, 0.0f, float(lv->w - 1));
-            c.in = true;
-            c.x0 = int(fx);
-            c.x1 = std::min(c.x0 + 1, lv->w - 1);
-            c.wx = std::min(256u, uint32_t((fx - float(c.x0)) * 256.0f + 0.5f));
-        }
-        columns.push_back(c);
-    }
-    for (int y = 0; y < int(box.h); ++y) {
-        const int ty = int(box.y) + y;
-        if (ty < 0 || ty >= out.height) continue;
-        uint32_t* row = out.px.data() + size_t(ty) * size_t(out.width);
-        const float cy = v.top - (float(y) + 0.5f) / v.cellPx;
-        if (!lv || !(cy >= 0 && cy < float(sc.map.h))) {
-            for (const Column& c : columns) row[c.at] = g_ground;
-            continue;
-        }
-        const float fy = std::clamp((float(sc.map.h) - cy) / float(sc.map.h) * float(lv->h) - 0.5f, 0.0f,
-                                    float(lv->h - 1));
-        const int y0 = int(fy), y1 = std::min(y0 + 1, lv->h - 1);
-        const uint32_t wy = std::min(256u, uint32_t((fy - float(y0)) * 256.0f + 0.5f));
-        const uint32_t* top = lv->px.data() + size_t(y0) * size_t(lv->w);
-        const uint32_t* low = lv->px.data() + size_t(y1) * size_t(lv->w);
-        for (const Column& c : columns) {
-            uint32_t pixel = g_ground;
-            if (c.in) {
-                // between the four nearest, premultiplied - a see-through one adds nothing: the ground shows there
-                const uint32_t p = mix(mix(top[c.x0], top[c.x1], c.wx), mix(low[c.x0], low[c.x1], c.wx), wy);
-                pixel = overGround(p);
-            }
-            row[c.at] = pixel;
-        }
-    }
-}
-
-// 3.0.13-beta.2: through the scene's cache when it has one - the view's square copied out of the pixels made round it
-void mapPixels(panel::Picture& out, const panel::Box& box, const Scene& sc, const View& v) {
-    MapCache* mc = sc.cache;
-    const MapPicture* pic = sc.picture;
-    const int bw = int(box.w), bh = int(box.h);
-    if (!mc || !pic || pic->levels.empty() || v.cellPx <= 0 || bw <= 0 || bh <= 0 || sc.map.w <= 0 || sc.map.h <= 0) {
-        mapPixelsMade(out, box, sc, v);
-        return;
-    }
-    const auto offsets = [&](int& ox, int& oy) {
-        ox = int(std::lround((v.left - mc->left) * v.cellPx));
-        oy = int(std::lround((mc->top - v.top) * v.cellPx));
-        return ox >= 0 && oy >= 0 && ox + bw <= mc->w && oy + bh <= mc->h;
-    };
-    int ox = 0, oy = 0;
-    const bool same = mc->serial == pic->serial && pic->serial != 0 && mc->cellPx == v.cellPx &&
-                      mc->mapW == sc.map.w && mc->mapH == sc.map.h && mc->ground == g_ground;
-    if (!same || !offsets(ox, oy)) {
-        const int margin = std::max(8, bw / 3);
-        mc->w = bw + 2 * margin;
-        mc->h = bh + 2 * margin;
-        mc->cellPx = v.cellPx;
-        mc->left = v.left - float(margin) / v.cellPx;
-        mc->top = v.top + float(margin) / v.cellPx;
-        mc->serial = pic->serial;
-        mc->ground = g_ground;  // 3.0.24-beta.55
-        mc->mapW = sc.map.w;
-        mc->mapH = sc.map.h;
-        panel::Picture made;
-        made.width = mc->w;
-        made.height = mc->h;
-        made.px.assign(size_t(mc->w) * size_t(mc->h), 0u);
-        mapPixelsMade(made, panel::Box{0, 0, float(mc->w), float(mc->h)}, sc, View{mc->left, mc->top, v.cellPx});
-        mc->px = std::move(made.px);
-        ++mc->made;
-        offsets(ox, oy);
-    }
-    for (int y = 0; y < bh; ++y) {
-        const int ty = int(box.y) + y;
-        if (ty < 0 || ty >= out.height) continue;
-        const int x0 = std::max(0, -int(box.x)), x1 = std::min(bw, out.width - int(box.x));
-        if (x0 >= x1) continue;
-        const uint32_t* from = mc->px.data() + size_t(oy + y) * size_t(mc->w) + size_t(ox + x0);
-        std::copy(from, from + (x1 - x0), out.px.data() + size_t(ty) * size_t(out.width) + size_t(int(box.x) + x0));
-    }
-}
-
 float markRadius(Glyph g, float s) {
     switch (g) {
         case Glyph::Warp: return 5.5f * s;
@@ -552,26 +258,11 @@ float markRadius(Glyph g, float s) {
     return 2.8f * s;
 }
 
-// 3.0.11-beta.196: a mark's own - a Kafra with its face as big as a member's
+}  // namespace
+
 float radiusOf(const Mark& m, float s) {
     return markRadius(m.glyph == Glyph::Kafra && m.picture ? Glyph::Member : m.glyph, s);
 }
-
-// 3.0.11-beta.196 (the tester: «відображення нпц перекриває значок кафри»): the marks in the order they are drawn - by
-// their kind, the NPCs' dots first, then the warps, the Kafras, the party; the list's order within a kind
-std::vector<size_t> drawOrder(const std::vector<Mark>& marks) {
-    std::vector<size_t> order(marks.size());
-    for (size_t i = 0; i < order.size(); ++i) order[i] = i;
-    const auto rank = [](Glyph g) {  // 3.0.11-beta.201: the guild's under the party's, the server's marks on top
-        return g == Glyph::Dot ? 0 : g == Glyph::Warp ? 1 : g == Glyph::Kafra ? 2 : g == Glyph::Guild ? 3
-                                                                              : g == Glyph::Member ? 4 : 5;
-    };
-    std::stable_sort(order.begin(), order.end(),
-                     [&](size_t a, size_t b) { return rank(marks[a].glyph) < rank(marks[b].glyph); });
-    return order;
-}
-
-}  // namespace
 
 std::vector<bool> thinned(const std::vector<Mark>& marks, const View& v, const MapSize& map, float s, float k) {
     std::vector<bool> shown(marks.size(), true);
@@ -619,38 +310,6 @@ std::vector<bool> thinned(const std::vector<Mark>& marks, const View& v, const M
 
 namespace {
 
-// 3.0.11-beta.83: a premultiplied picture inside a circle round (cx, cy), over what is there
-void faceIn(panel::Picture& out, const panel::Picture& pic, float cx, float cy, float r) {
-    const int ox = int(std::floor(cx - float(pic.width) / 2)), oy = int(std::floor(cy - float(pic.height) / 2));
-    for (int y = 0; y < pic.height; ++y)
-        for (int x = 0; x < pic.width; ++x) {
-            const int tx = ox + x, ty = oy + y;
-            if (tx < 0 || ty < 0 || tx >= out.width || ty >= out.height) continue;
-            const float k = std::clamp(r + 0.5f - panel::length(float(tx) + 0.5f - cx, float(ty) + 0.5f - cy), 0.0f,
-                                       1.0f);
-            const uint32_t c = pic.px[size_t(y) * size_t(pic.width) + size_t(x)];
-            if (k <= 0 || !(c >> 24)) continue;
-            uint32_t& d = out.px[size_t(ty) * size_t(out.width) + size_t(tx)];
-            uint32_t mixed = 0;
-            const float keep = 1.0f - float(c >> 24) / 255.0f * k;
-            for (int sh = 0; sh <= 24; sh += 8)
-                mixed |= uint32_t(std::min(255.0f, float((c >> sh) & 0xFF) * k + float((d >> sh) & 0xFF) * keep)) << sh;
-            d = mixed;
-        }
-}
-
-// 3.0.11-beta.219: a guild mate's mark - a violet triangle pointing up round (x, y), `r` its middle to a side's end
-void guildSign(panel::Picture& out, float x, float y, float r, float s) {
-    const float k = r * 1.25f, e = 1.3f * s;
-    const auto tri = [&](float grow) {
-        return std::vector<std::array<float, 6>>{
-            {x, y - k - grow * 1.6f, x + k * 0.95f + grow, y + k * 0.62f + grow, x - k * 0.95f - grow,
-             y + k * 0.62f + grow}};
-    };
-    triangles(out, tri(e), kBlack, 0.75f);
-    triangles(out, tri(0), kGuildRing, 1.0f);
-}
-
 // 3.0.11-beta.119: a layer's sign - as its marks look on the map - at (x, y), `r` across; a layer off dimmed and struck
 void layerSign(panel::Picture& out, Layer l, float x, float y, float r, float s, bool on,
                const panel::Picture* kafraFace = nullptr) {
@@ -695,106 +354,6 @@ void schemeSign(panel::Picture& out, float x, float y, float r, bool on) {
     panel::roundRect(out, panel::Box{x - q - g, y - q - g, q, q}, 1.0f, kSchemeReached & 0xFFFFFF, k);
     panel::roundRect(out, panel::Box{x + g, y - q - g, q, q}, 1.0f, kSchemeReached & 0xFFFFFF, k);
     panel::roundRect(out, panel::Box{x - q - g, y + g, q, q}, 1.0f, kSchemeFloor & 0xFFFFFF, k);
-}
-
-// The marks, the way, its pin and the player over the map's picture in `box` (a view's pixels from its corner)
-void overMap(panel::Picture& out, const panel::Box& box, const Scene& sc, const View& v, float s, float big,
-             float marks = 1.0f) {
-    const auto place = [&](const Cell& c, float& x, float& y) {
-        cellToPanel(v, sc.map, c, x, y);
-        x += box.x;
-        y += box.y;
-    };
-    const auto inBox = [&](float x, float y, float r) {
-        return x >= box.x - r && y >= box.y - r && x <= box.x + box.w + r && y <= box.y + box.h + r;
-    };
-    float x = 0, y = 0;
-    // 3.0.24-beta.55 (the audit 28.11, H5): the small square's marks thinned (the big views keep them all)
-    const std::vector<bool> shown =
-        big <= 1.0f ? thinned(sc.marks, v, sc.map, s, big * marks) : std::vector<bool>(sc.marks.size(), true);
-    for (const size_t i : drawOrder(sc.marks)) {
-        if (!shown[i]) continue;
-        const Mark& m = sc.marks[i];
-        place(m.cell, x, y);
-        float r = radiusOf(m, s) * big * marks;  // 3.0.11-beta.201: the minimap's by its zoom
-        if (!m.letter.empty() && m.glyph == Glyph::Dot && big > 1) r *= 1.7f;  // 3.0.18-beta.240: room for «$»
-        if (!inBox(x, y, r)) continue;
-        if (int(i) == sc.hoverMark) ring(out, x, y, r + 3 * s, 1.6f * s, kWhite, 0.95f);
-        switch (m.glyph) {
-            case Glyph::Warp:  // a portal: a dark disc, its blue ring, a white heart
-                panel::circle(out, x, y, r + 1, kBlack, 0.6f);
-                panel::circle(out, x, y, r, kPortal, 0.95f);
-                ring(out, x, y, r - 0.8f * s, 1.5f * s, kPortalRing, 1.0f);
-                panel::circle(out, x, y, r * 0.3f, kWhite, 1.0f);
-                break;
-            case Glyph::Kafra:
-                if (m.picture && m.picture->width > 0) {  // 3.0.11-beta.196: its face in a round, a pink ring
-                    panel::circle(out, x, y, r + 1.5f, kBlack, 0.7f);
-                    panel::circle(out, x, y, r, kDark, 1.0f);
-                    faceIn(out, *m.picture, x, y, r - 1.2f * s);
-                    ring(out, x, y, r - 0.6f * s, 1.6f * s, kKafra, 1.0f);
-                } else {  // the concept's pink «K» (its letter over it by GDI)
-                    panel::roundRect(out, panel::Box{x - r, y - r, 2 * r, 2 * r}, 3 * s * big, kKafra, 1.0f, kWhite,
-                                     0.9f, std::max(1.0f, s));
-                }
-                break;
-            case Glyph::Dot:
-                panel::circle(out, x, y, r + 1.2f, kBlack, 0.8f);
-                panel::circle(out, x, y, r, m.rgb, 1.0f);
-                break;
-            case Glyph::Spot:  // 3.0.11-beta.201: a server's mark - its colour round a white middle, a dark edge
-                panel::circle(out, x, y, r + 1.5f, kBlack, 0.75f);
-                panel::circle(out, x, y, r, m.rgb, 1.0f);
-                panel::circle(out, x, y, r * 0.32f, kWhite, 1.0f);
-                break;
-            case Glyph::Guild:  // 3.0.11-beta.219: a guild mate - a pink triangle pointing up, a dark edge
-                if (sc.classicMarks) {  // 3.0.11-beta.222: a round dot, as the game drew it
-                    panel::circle(out, x, y, r + 1.2f, kBlack, 0.8f);
-                    panel::circle(out, x, y, r, kGuildRing, 1.0f);
-                } else {
-                    guildSign(out, x, y, r, s);
-                }
-                break;
-            case Glyph::Member:  // 3.0.11-beta.83: its face in a dark round, a blue ring (a dead one's red)
-                if (sc.classicMarks) {  // 3.0.11-beta.222: a round dot, as the game drew it
-                    panel::circle(out, x, y, r * 0.6f + 1.2f, kBlack, 0.8f);
-                    panel::circle(out, x, y, r * 0.6f, m.dead ? kDeadRing : kMemberRing, 1.0f);
-                    break;
-                }
-                panel::circle(out, x, y, r + 1.5f, kBlack, 0.7f);
-                panel::circle(out, x, y, r, kDark, 1.0f);
-                if (m.picture && m.picture->width > 0) faceIn(out, *m.picture, x, y, r - 1.2f * s);
-                ring(out, x, y, r - 0.6f * s, 1.6f * s, m.dead ? kDeadRing : kMemberRing, 1.0f);
-                break;
-        }
-    }
-    if (sc.path.size() > 1) {  // the way: gold over a dark edge
-        float px0 = 0, py0 = 0, px1 = 0, py1 = 0;
-        place(sc.path[0], px0, py0);
-        for (size_t i = 1; i < sc.path.size(); ++i) {
-            place(sc.path[i], px1, py1);
-            segment(out, box, px0, py0, px1, py1, (5.5f * big) * s, kBlack, 0.5f);
-            segment(out, box, px0, py0, px1, py1, (3.2f * big) * s, kRouteRgb, 1.0f);
-            px0 = px1;
-            py0 = py1;
-        }
-    }
-    for (const Cell& w : sc.waypoints) {  // 3.0.11-beta.71: the points set on the way - gold dots
-        place(w, x, y);
-        if (!inBox(x, y, 0)) continue;
-        panel::circle(out, x, y, 4.2f * s * big + 1.2f, kBlack, 0.6f);
-        panel::circle(out, x, y, 4.2f * s * big, kRouteRgb, 1.0f);
-    }
-    if (sc.pin) {
-        place(sc.pinCell, x, y);
-        if (inBox(x, y, 0)) pin(out, x, y, 5 * s * big);
-    }
-    place(sc.player, x, y);
-    if (sc.showPlayer && inBox(x, y, 0))
-        player(out, box, x, y, sc.viewFan ? sc.lookX : 0.0f, sc.viewFan ? sc.lookY : 0.0f,
-               sc.viewFan || std::hypot(sc.headX, sc.headY) > 1e-4f ? sc.headX : sc.lookX,
-               sc.viewFan || std::hypot(sc.headX, sc.headY) > 1e-4f ? sc.headY : sc.lookY, 9.5f * s * big,
-               std::clamp(sc.fanHalf, 0.2f, 1.4f));
 }
 
 uint32_t orText(uint32_t rgb) { return rgb ? rgb : kText; }
@@ -1008,21 +567,6 @@ int lineAt(const Layout& L, float y) {
     return float(i) * L.lineH + top < L.list.y + L.list.h ? i : -1;
 }
 
-std::vector<Words> mapWords(const Layout& L, const Scene& sc) {
-    std::vector<Words> out;
-    const float s = L.s;
-    const View v = view(sc.map, sc.player, sc.cells, int(L.map.w));
-    for (const Mark& m : sc.marks) {  // the Kafras' «K» (3.0.11-beta.196: not over a face)
-        if (m.glyph != Glyph::Kafra || m.picture) continue;
-        float x = 0, y = 0;
-        cellToPanel(v, sc.map, m.cell, x, y);
-        const float r = markRadius(m.glyph, s) * L.grow;  // 3.0.18-beta.51: as its mark
-        if (x - r < 0 || y - r < 0 || x + r > L.map.w || y + r > L.map.h) continue;
-        out.push_back(Words{panel::Box{x - r, y - r, 2 * r, 2 * r}, "K", kWhite, 9 * s * L.grow, true, Align::Center});
-    }
-    return out;
-}
-
 std::vector<Words> frameWords(const Layout& L, const Scene& sc, const Texts& t) {
     std::vector<Words> out;
     const float s = L.s;
@@ -1133,7 +677,8 @@ namespace {
 
 constexpr float kBigMargin = 48, kBigHeader = 46, kBigPad = 14;
 
-// The whole map in the big map's box: its cells fitted, the box exactly its shape
+}  // namespace
+
 View bigView(const Big& b, const Scene& sc) {
     View v;
     if (sc.map.w <= 0 || sc.map.h <= 0) return v;
@@ -1143,13 +688,6 @@ View bigView(const Big& b, const Scene& sc) {
     return v;
 }
 
-// The words beside the marks that always have them on the big map (the warps, the Kafras) and the one under the
-// pointer: one of two that would lie over each other left out
-struct Label {
-    panel::Box box;
-    std::string text;
-    uint32_t rgb;
-};
 std::vector<Label> bigLabels(const Big& b, const Scene& sc) {
     std::vector<Label> out;
     const float s = b.s;
@@ -1186,8 +724,6 @@ std::vector<Label> bigLabels(const Big& b, const Scene& sc) {
     if (sc.hoverMark >= 0 && size_t(sc.hoverMark) < sc.marks.size()) add(size_t(sc.hoverMark), true);
     return out;
 }
-
-}  // namespace
 
 bool cellAt(const Layout& L, const Scene& sc, float x, float y, Cell& out) {
     if (!L.map.contains(x, y)) return false;
@@ -1246,13 +782,6 @@ BigPart bigPartAt(const Big& b, float x, float y) {
     if (b.map.contains(x, y)) return BigPart::Map;
     if (x >= 0 && y >= 0 && x < float(b.w) && y < float(b.h)) return BigPart::Header;
     return BigPart::None;
-}
-
-void paintBigMap(panel::Picture& out, const Big& b, const Scene& sc) {
-    out.width = int(b.map.w);
-    out.height = int(b.map.h);
-    out.px.assign(size_t(out.width) * size_t(out.height), g_ground);
-    mapPixels(out, panel::Box{0, 0, b.map.w, b.map.h}, sc, bigView(b, sc));
 }
 
 std::vector<Words> bigWords(const Big& b, const Scene& sc, const std::string& title, const std::string& cell,
@@ -1334,17 +863,6 @@ float opacity(Look l) {
     return 0.0f;
 }
 
-
-void paintMapSquare(panel::Picture& out, const Layout& L, const Scene& sc) {
-    const int w = int(L.map.w), h = int(L.map.h);
-    panel::blank(out, w, h);
-    const panel::Box box{0, 0, float(w), float(h)};
-    const View v = view(sc.map, sc.player, sc.cells, w);
-    mapPixels(out, box, sc, v);
-    overMap(out, box, sc, v, L.s, 1.0f, markScale(sc.cells, sc.map, L.s) * L.grow);
-    roundCorners(out, box, kRadius * L.s);
-}
-
 std::vector<NetBar> netBars(const Layout& L, const Scene& sc) {
     std::vector<NetBar> out;
     const panel::Box g = netGraphBox(L);
@@ -1372,18 +890,6 @@ void paintLayerSign(panel::Picture& out, Layer l, bool on, const panel::Picture*
 void paintSchemeSign(panel::Picture& out) {
     schemeSign(out, float(out.width) / 2, float(out.height) / 2, 5.5f * float(out.width) / 22, true);
 }
-
-void paintBigSquare(panel::Picture& out, const panel::Picture& map, const Big& b, const Scene& sc) {
-    const int w = int(b.map.w), h = int(b.map.h);
-    panel::blank(out, w, h);
-    if (map.width == w && map.height == h) out.px = map.px;
-    const panel::Box box{0, 0, float(w), float(h)};
-    overMap(out, box, sc, bigView(b, sc), b.s, 1.5f);
-    for (const Label& l : bigLabels(b, sc))
-        panel::roundRect(out, panel::Box{l.box.x - b.map.x, l.box.y - b.map.y, l.box.w, l.box.h}, 6 * b.s, kDark,
-                         0.84f);
-}
-
 
 // 3.0.18-beta.240 (the reference's «одна карта»): the map at any box, zoom and centre
 View viewOf(const MapView& m, const MapSize& map) {
@@ -1416,7 +922,8 @@ void keepCentre(MapView& m, const MapSize& map) {  // the centre as the view kee
     m.cy = v.top - float(m.h) / 2 / v.cellPx;
 }
 
-// The words beside the marks that always have them (the exits) and the one under the pointer, as the big map's
+}  // namespace
+
 std::vector<Label> viewLabels(const MapView& m, const Scene& sc) {
     std::vector<Label> out;
     const float s = m.s;
@@ -1451,8 +958,6 @@ std::vector<Label> viewLabels(const MapView& m, const Scene& sc) {
     return out;
 }
 
-}  // namespace
-
 void zoomMapView(MapView& m, const MapSize& map, float px, float py, float by, float most) {
     const View before = viewOf(m, map);
     if (before.cellPx <= 0) return;
@@ -1472,24 +977,6 @@ void panMapView(MapView& m, const MapSize& map, float dx, float dy) {
     m.cx = v.left + float(m.w) / 2 / v.cellPx - dx / v.cellPx;
     m.cy = v.top - float(m.h) / 2 / v.cellPx + dy / v.cellPx;
     keepCentre(m, map);
-}
-
-void paintMapView(panel::Picture& out, const MapView& m, const Scene& sc) {
-    panel::blank(out, std::max(1, m.w), std::max(1, m.h));
-    const panel::Box box{0, 0, float(m.w), float(m.h)};
-    const View v = viewOf(m, sc.map);
-    if (v.cellPx <= 0) return;
-    mapPixels(out, box, sc, v);
-    for (const ZoneMark& z : sc.zones) {  // a monster zone: a soft red area with its edge
-        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-        cellToPanel(v, sc.map, Cell{z.cell.x - z.rx, z.cell.y + z.ry}, x0, y0);
-        cellToPanel(v, sc.map, Cell{z.cell.x + z.rx, z.cell.y - z.ry}, x1, y1);
-        const panel::Box zb{x0, y0, std::max(4.0f, x1 - x0), std::max(4.0f, y1 - y0)};
-        panel::roundRect(out, zb, std::min(zb.w, zb.h) / 2, 0xE05A4E, 0.16f, 0xE05A4E, 0.55f,
-                         std::max(1.0f, 1.2f * m.s));
-    }
-    overMap(out, box, sc, v, m.s, 1.5f);
-    for (const Label& l : viewLabels(m, sc)) panel::roundRect(out, l.box, 6 * m.s, kDark, 0.84f);
 }
 
 std::vector<Words> mapViewWords(const MapView& m, const Scene& sc) {
