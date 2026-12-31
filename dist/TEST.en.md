@@ -1,3 +1,16 @@
+# uaRO Graphics 3.0.29-beta.55 — what's new · 2026-12-31
+
+- «Items»: the tip over a thing compares it with what is worn again: «Instead of +6 Cross Bow: ATK 83 → 140 (+57)». The window looked for the gear worn in the bag, where the game does not keep it, so everything was compared with nothing. The count in the title includes the gear worn too.
+- «Equipment»: a set is put on by the server's answers - the next thing is asked for once the one before is answered. They went 150 ms apart before, and the game drops one that comes too soon without a word: on a slow line a part of the set could stay in the bag.
+- A set with two rings is known when they are worn the other way round too; a thing not identified yet is not taken for a set.
+- A ring (and an assassin's second weapon) goes into the very slot you chose, from the list or by a drag. The server chose it before.
+- The list of what fits covers what lies under it: a click on a row no longer turns the character or presses a set's button. Long names go on to a second line, with their cards and slots.
+- The sets' rows can be reached with the controller or the arrow keys now.
+- «Equipment» stands still while its corner is pulled; its title or a thing let go outside the game's window no longer hangs on the cursor.
+- The «What next» card sees that the thing you were given is worn already.
+- Arrows changed by a double click no longer end with «The server did not answer».
+- «Trade»: the line between the two sides is back; a thing that came back from a cancelled trade is not marked as new.
+
 # uaRO Graphics 3.0.29-beta.54 — what's new · 2026-12-31
 
 - "Trade": the sum of zeny can be changed until you press "Ready" - type more or less and press Enter; your partner sees it at once. Before, once a sum was offered, neither another sum nor a thing could be: the game waited for an answer that comes only with "Ready".
