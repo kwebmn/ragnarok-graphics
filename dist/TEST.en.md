@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.48 — what's new · 2026-12-31
+
+- Settings: each is now described once in the code, not in five places, so that none can be forgotten when something changes. For you everything is as before, your settings file reads the same.
+- A misspelt word in the settings file no longer changes anything: the value before it stays. Until now some numbers became their least.
+- The log names the settings that wait for a restart in full, with their section, the game window's size changed in the launcher among them.
+- The big map: the world no longer shows through the window beside the map.
+- "Checking now" in the settings: "Works ✓" and "A problem - report" no longer break into two lines.
+
 # uaRO Graphics 3.0.29-beta.47 — what's new · 2026-12-31
 
 - Frames are now drawn by a 64-bit program of our own beside the game for everyone, not only with DLSS or the HD textures: there are more of them and the longest ones are shorter. On our PC (GeForce RTX 5060 Ti): Aldebaran 235 frames a second instead of 170, Prontera 184 instead of 157, Prontera in the 3D view 107 instead of 67. The new setting comes on once by itself; to go back turn off "Draw in a separate 64-bit process" (group "Renderer").
