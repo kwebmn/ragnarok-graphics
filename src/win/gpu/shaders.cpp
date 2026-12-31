@@ -1426,7 +1426,7 @@ float4 shade(PsIn i) {
     }
     bool material = ((stage1.y >> 28) & 1) != 0;
     float4 m = float4(0.5, 0.5, 0.5, 0.0);
-    float pane = 0.0;
+    float pane = 0.0, paneNumber = 0.0;
     float3 N = float3(0.0, 0.0, -1.0), T = float3(1.0, 0.0, 0.0), B = float3(0.0, 1.0, 0.0);
     float seen = 1.0;
     if (material || ((stage1.y >> 26) & 1) != 0) {  // the materials or the ground's relief (a draw's own, uniform)
@@ -1464,7 +1464,8 @@ float4 shade(PsIn i) {
             uv0 += clamp(shift, -reach, reach);
             m = sceneColor.SampleGrad(samp0, uv0, du, dv);
         }
-        pane = saturate((m.w - 0.74) * 4.0);  // 1.21: a window's pane (material_ps): glass's gloss
+        paneNumber = floor((sceneColor.SampleGrad(samp0, uv0, du, dv).w - 0.84) * 50.0 + 0.5);
+        pane = saturate((m.w - 0.74) * 9.0);  // 1.21: a window's pane (material_ps): glass's gloss
         if (m.w > 0.72) m.w = 0.35 * pane;
     }
     // 3.0.16-beta.29: [effects] sharp_sprites (bit 29)
@@ -1556,11 +1557,10 @@ float4 shade(PsIn i) {
         float k = stretch * (1.0 - smoothstep(0.5, 0.8, abs(nw.y))) * twinH;
         // 1.21, windows at night (uiPixels.z how much): a pane on a wall glows warm, one window in three left dark
         if (uiPixels.z > 0.0 && pane > 0.0) {
-            float3 w = P.x * float3(r0, r1, r2) + P.y * float3(r3, r4, r5) + P.z * float3(r6, r7, r8) +
-                       float3(r9, r10, r11);
             float wall = 1.0 - smoothstep(0.35, 0.6, abs(nw.y));
-            float on = step(0.33, mhash(floor(float2(w.x + w.z, w.y) / 3.0)));
-            float3 warm = float3(1.0, 0.84, 0.52) * (0.85 + 0.15 * mhash(floor(float2(w.x - w.z, w.y) / 3.0)));
+            // 3.0.29-beta.35: by the window's number (paneAt): the lowest three dark - its blurred rim reads so too
+            float on = step(3.5, paneNumber);
+            float3 warm = float3(1.0, 0.84, 0.52) * (0.85 + 0.03 * saturate(paneNumber - 3.0) * (paneNumber - 3.0));
             c.rgb = lerp(c.rgb, warm, saturate(pane * 1.3) * wall * on * uiPixels.z);
         }
         if (k > 0.01) {
@@ -6530,7 +6530,8 @@ float matLuma(int2 p, int lod) {
 // pictures of the towns. Now a dark box in a frame: from it to the four sides the dark ends at something clearly
 // lighter, the box 5 to 44 of the game's texels a side, dark and even at its middles and its lower corners (an arch
 // has none above), lighter just past its edges - in 189 of them, the openings of walls. Looked at in steps of two of
-// the game's texels, whatever the picture's size. In step with core material_maps.cpp paneAt.
+// the game's texels, whatever the picture's size. In step with core material_maps.cpp paneAt. 0 none, else 1-8: the
+// window's own number by its middle - lit or dark whole (shade(): it was by three units of the world, a window in bits)
 float paneAt(int2 p, int base) {
     float game = min(max(sourceRect.z, sourceRect.w), 256.0);
     int lod = max(int(floor(log2(max(sourceRect.x, sourceRect.y) * 2.0 / game) + 0.5)), 0);
@@ -6570,7 +6571,7 @@ float paneAt(int2 p, int base) {
     int lighter = 0;
     [unroll] for (int b = 0; b < 10; ++b)
         if (matLuma(clamp(outer[b], int2(0, 0), size - 1), lod) - sum / 7.0 > 0.12) ++lighter;
-    return lighter >= 9 ? 1.0 : 0.0;
+    return lighter >= 9 ? 1.0 + floor(hash12(floor(float2(cx, cy) / 6.0) + 0.5) * 7.999) : 0.0;
 }
 
 float4 material_ps(PresentOut i) : SV_Target {
@@ -6604,7 +6605,7 @@ float4 material_ps(PresentOut i) : SV_Target {
     // game's own size, the AI's copy four times it) - an emblem's 24 in 32, a house's walls 128 and more
     float pane = 0.0;
     [branch] if (min(sourceRect.z, sourceRect.w) >= 64.0 && lum < 0.34) pane = paneAt(p, base);
-    if (pane > 0.3 && sourceClamp.x > 0.0) gloss = 0.75 + 0.25 * pane;
+    if (pane > 0.5 && sourceClamp.x > 0.0) gloss = 0.84 + 0.02 * pane;  // 0.86-1
     return float4(n.xy * 0.5 + 0.5, saturate(0.5 + h / weights * 1.6 * sourceClamp.z), gloss);
 }
 
