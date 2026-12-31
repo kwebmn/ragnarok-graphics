@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.38 — what's new · 2026-12-31
+
+- Lit windows at night: now in every town, not only in Prontera and Lighthalzen. The windows of 455 more house pictures were marked by hand: about two of three burn, whole, with their frames and curtains, in the usual look and in the anime one.
+- Closed shutters, vents, doorways and the ruins of Glast Heim and Nameless Island stay dark on purpose.
+
 # uaRO Graphics 3.0.29-beta.37 — what's new · 2026-12-31
 
 - Prontera's and Lighthalzen's burning windows are bright now: the night no longer dims their glass, and their light on the wall can be seen. The hotel's top windows burn whole, without blue spots.
