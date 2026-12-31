@@ -174,7 +174,7 @@ TEST(nav_the_app_holds_what_waits_for_a_start) {
     };
     for (const char* k : {"quality.dlss", "frames.frame_generation", "display.hdr", "renderer.api", "renderer.gpu",
                           "renderer.cross_present", "sound.engine", "sound.rate", "ai.enabled", "ai.model_trees",
-                          "roext.window_lock", "client.cps", "report.auto", "report.disconnects", "stats.send",
+                          "display.window_lock", "client.cps", "report.auto", "report.disconnects", "stats.send",
                           "windows.start_count", "launcher.direct_start", "pad.enabled"})
         CHECK(in(k));
     for (const char* k : {"effects.grass", "effects.preset", "interface.minimap", "interface.items", "notify.whisper",
@@ -202,7 +202,7 @@ TEST(nav_levels_in_the_place_of_modes) {
     CHECK(level("quality.dlss") == Mode::Simple);
     CHECK(level("quality.dlss_model") == Mode::Detailed);
     CHECK(level("sound.engine") == Mode::Simple && level("sound.rate") == Mode::Detailed);
-    CHECK(level("roext.window_lock") == Mode::Simple && level("roext.code_page") == Mode::Detailed);
+    CHECK(level("display.window_lock") == Mode::Simple && level("roext.code_page") == Mode::Detailed);
     CHECK(level("interface.minimap") == Mode::Simple && level("interface.items") == Mode::Detailed);
     CHECK(level("renderer.remix") == Mode::Developer && level("debug.log") == Mode::Developer);
     CHECK(level("view3d.crown_volume") == Mode::Detailed && level("ai.generate") == Mode::Developer);  // .31

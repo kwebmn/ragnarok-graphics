@@ -16,12 +16,10 @@
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
-#include "win/window_mode.hpp"
 
 namespace uagfx::win {
 namespace {
 
-using CreateFn = HWND(WINAPI*)(DWORD, LPCSTR, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID);
 using PeekFn = BOOL(WINAPI*)(LPMSG, HWND, UINT, UINT, UINT);
 using MbFn = int(WINAPI*)(UINT, DWORD, LPCCH, int, LPWSTR, int);
 using WideFn = int(WINAPI*)(UINT, DWORD, LPCWCH, int, LPSTR, int, LPCCH, LPBOOL);
@@ -31,7 +29,7 @@ using GetClipFn = HANDLE(WINAPI*)(UINT);
 using SetClipFn = HANDLE(WINAPI*)(UINT, HANDLE);
 
 roext::Settings g_s;
-CreateFn g_create = nullptr;
+bool g_works = false;
 PeekFn g_peek = nullptr;
 MbFn g_mb = nullptr;
 WideFn g_wide = nullptr;
@@ -51,37 +49,6 @@ bool roextFile(const std::string& path) {
            settings::identifyModule(path.substr(path.find_last_of('\\') + 1),
                                     std::vector<uint8_t>(bytes.begin(), bytes.end()))
                    .kind == settings::ModuleKind::Roext;
-}
-
-HWND WINAPI createWindow(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int w, int h, HWND parent,
-                         HMENU menu, HINSTANCE inst, LPVOID param) {
-    if (!roext::isGameWindow(ex, style, parent != nullptr, menu != nullptr, param != nullptr))
-        return g_create(ex, cls, name, style, x, y, w, h, parent, menu, inst, param);
-    g_thread = GetCurrentThreadId();
-    RECT work{};
-    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
-    RECT frame{};
-    AdjustWindowRect(&frame, roext::styleOf(g_s), FALSE);
-    const int area[4] = {work.left, work.top, work.right, work.bottom};
-    const roext::WindowPlan p =
-        roext::windowPlan(g_s, area, frame.right - frame.left, frame.bottom - frame.top);
-    if (p.place) {
-        x = p.x;
-        y = p.y;
-        w = p.width;
-        h = p.height;
-        // 3.0.29-beta.32 (the owner's 1920 x 1080 at 175 % came out 1100 x 617): the size is in points, an aware window
-        // is made in the monitor's pixels - here, the last to say it
-        if (roextSizesWindow()) awarePlace(g_s.windowWidth, g_s.windowHeight, p.style, p.exStyle, x, y, w, h);
-    }
-    g_window = g_create(p.exStyle, cls, name, p.style, x, y, w, h, nullptr, nullptr, inst, nullptr);
-    char line[160];
-    std::snprintf(line, sizeof line, "roext: the game's window %s%s, %dx%d at %d,%d",
-                  g_s.windowLock ? "borderless" : "with its frame", g_s.windowOnTop ? ", above the others" : "", w, h,
-                  x, y);
-    g_lines.push_back(line);
-    LOG_INFO("%s", line);  // the log open by now: there; else at the driver's start
-    return g_window;
 }
 
 // ROExt with code page 65001: a typed character (the keyboard's code page) as its UTF-8 bytes in wParam
@@ -204,7 +171,12 @@ HANDLE WINAPI setClipboard(UINT format, HANDLE data) {
 
 }  // namespace
 
-bool roextSizesWindow() { return g_create && g_s.windowWidth && g_s.windowHeight; }
+bool roextWorks() { return g_works; }
+
+void roextTakes(HWND game) {
+    g_thread = GetCurrentThreadId();
+    g_window = game;
+}
 
 void installRoext() {
     // the game alone (it imports DINPUT.dll; ROExt, loaded through DirectInput, never ran in setup.exe)
@@ -224,8 +196,8 @@ void installRoext() {
     // 1251 all the same: converted as such (win/code_page gameCodePage)
     const bool cyrillic = g_s.codePage == -1 && GetACP() != 1251;
     if (cyrillic) g_s.codePage = 1251;
-    bool ok = hookImport("user32.dll", "CreateWindowExA", &createWindow, g_create);
-    ok = hookImport("user32.dll", "PeekMessageA", &peekMessage, g_peek) && ok;
+    g_works = true;
+    bool ok = hookImport("user32.dll", "PeekMessageA", &peekMessage, g_peek);
     if (g_s.codePage != -1) {
         ok = hookImport("kernel32.dll", "MultiByteToWideChar", &mbToWide, g_mb) && ok;
         ok = hookImport("kernel32.dll", "WideCharToMultiByte", &wideToMb, g_wide) && ok;
@@ -236,9 +208,8 @@ void installRoext() {
     }
     char line[300];
     std::snprintf(line, sizeof line,
-                  "roext: ROExt's work in the driver (its dinput8.dll aside, [roext]): window %s%s, mouse buttons %s, "
+                  "roext: ROExt's work in the driver (its dinput8.dll aside, [roext]): mouse buttons %s, "
                   "Alt+F4 %s, Ctrl+W %s, %d ms behind other windows, code page %d%s",
-                  g_s.windowLock ? "locked" : "framed", g_s.windowOnTop ? " on top" : "",
                   g_s.mouseButtons ? "F24-F22" : "as they are", g_s.altF4 ? "as F4" : "closes",
                   g_s.minimizeKey ? "minimizes" : "as it is", g_s.freeCpu, g_s.codePage,
                   ok ? (cyrillic ? " (Windows' own is not 1251: uaRO's words are)" : "") : " - not every import found");

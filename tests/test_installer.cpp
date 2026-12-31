@@ -568,9 +568,9 @@ TEST(roext_goes_aside_with_its_settings) {
     auto ini = settings::readIni(at(L"uaro-graphics\\uaro-graphics.ini"));
     CHECK_EQ(ini["roext.mouse_buttons"], std::string("1"));
     CHECK_EQ(ini["roext.free_cpu"], std::string("4"));
-    CHECK_EQ(ini["roext.window_lock"], std::string("1"));
-    CHECK_EQ(ini["roext.window_width"], std::string("1600"));
-    CHECK_EQ(ini["roext.window_height"], std::string("863"));
+    CHECK_EQ(ini["display.window_lock"], std::string("1"));
+    CHECK_EQ(ini["display.game_width"], std::string("1600"));
+    CHECK_EQ(ini["display.game_height"], std::string("863"));
     CHECK_EQ(ini["roext.code_page"], std::string("-1"));
     app::installer::Result r;
     put(L"uaro-graphics\\uaro-graphics.ini", "[client]\r\nroext = 0\r\n");  // off: ROExt back
@@ -670,4 +670,18 @@ TEST(uninstall_says_what_stayed_and_keeps_the_games_library) {
     CHECK_EQ(int(r.left.size()), 2);
     CHECK_EQ(at(L"uaro-graphics\\original\\cps.dll"), std::string("the game's own"));
     CHECK_EQ(at(L"uaro-graphics\\version.txt"), std::string("<none>"));
+}
+
+// 3.0.29-beta.33: [roext]'s window keys move into [display] as an update ends, and back under an older version
+TEST(installer_moves_the_windows_keys) {
+    clientWithLibraries("1");
+    put(L"uaro-graphics\\uaro-graphics.ini", 
+        "[roext]\r\nwindow_lock = 0\r\nwindow_width = 1097\r\nwindow_height = 617\r\n");
+    CHECK(app::installer::putPackage(app::exeFolder(), stage("3.0.30"), false).ok);
+    CHECK(app::installer::finishInstall(app::exeFolder(), true).ok);
+    auto ini = settings::readIni(at(L"uaro-graphics\\uaro-graphics.ini"));
+    CHECK(ini["display.game_width"] == "1097" && ini["display.window_lock"] == "0" && !ini.count("roext.window_width"));
+    CHECK(app::installer::putPackage(app::exeFolder(), stage("3.0.28"), false).ok);
+    ini = settings::readIni(at(L"uaro-graphics\\uaro-graphics.ini"));
+    CHECK(ini["roext.window_width"] == "1097" && ini["roext.window_lock"] == "0" && !ini.count("display.game_width"));
 }

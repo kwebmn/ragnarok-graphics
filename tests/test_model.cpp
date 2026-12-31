@@ -168,8 +168,8 @@ TEST(model_roext_in_the_driver_takes_the_windows_size) {
     c.ui = 200;  // the same 3360 x 1890 window, the interface larger: the game 1680 x 945
     m.setScreen(c);
     CHECK(m.apply(Lang::En).empty());
-    CHECK_EQ(valueOf(w.files[ini], "roext.window_width"), std::string("1680"));
-    CHECK_EQ(valueOf(w.files[ini], "roext.window_height"), std::string("945"));
+    CHECK_EQ(valueOf(w.files[ini], "display.game_width"), std::string("1680"));
+    CHECK_EQ(valueOf(w.files[ini], "display.game_height"), std::string("945"));
     CHECK(!w.files.count(fake::path(L"dinput8.ini")));
     w.gameRunning = true;  // as with ROExt's own ini: the window's size waits for the game to close
     m.refreshRunning();

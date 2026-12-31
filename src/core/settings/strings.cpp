@@ -5037,9 +5037,9 @@ constexpr Entry kTexts[] = {
      "Вимкнено — dinput8.dll ROExt і його dinput8.ini.",
      "Драйвер делает то, что делал ROExt (его настройки — на «Игра и чат»), его dinput8.dll больше не нужна. "
      "Выключено — dinput8.dll ROExt и его dinput8.ini."},
-    {Text::RoextHeading, "The game's window, mouse and keys (ROExt)",
-     "Вікно, миша й клавіші гри (ROExt)",
-     "Окно, мышь и клавиши игры (ROExt)"},
+    {Text::RoextHeading, "The game's window, mouse and keys",
+     "Вікно, миша й клавіші гри",
+     "Окно, мышь и клавиши игры"},
     {Text::RoextNote,
      "What ROExt did, done by the driver; its dinput8.ini's settings were brought here. They change at the game's "
      "next start.",

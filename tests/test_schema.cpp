@@ -75,7 +75,7 @@ TEST(schema_covers_every_key_of_the_shipped_ini) {
     for (const auto& kv : keys) {
         const bool screen = kv.first == "display.mode" || kv.first == "display.monitor" ||
                             kv.first == "display.window_width" || kv.first == "display.window_height" ||
-                            kv.first == "roext.window_width" || kv.first == "roext.window_height";  // 3.0.1-beta.8
+                            kv.first == "display.game_width" || kv.first == "display.game_height";
         CHECK(screen || findSetting(kv.first) != nullptr);
     }
 }
@@ -93,6 +93,9 @@ TEST(schema_live_keys_are_the_specs) {
                                 k.compare(0, 6, "roext.") != 0 &&   // 3.0.1-beta.8: read as the game starts
                                 k != "renderer.safe_mode" &&     // 2.12: the start's renderer
                                 k != "display.ui_native" &&
+                                // 3.0.29-beta.33: the game's window as it is made
+                                k != "display.window_lock" && k != "display.window_on_top" &&
+                                k != "display.window_x" && k != "display.window_y" &&
                                 k != "display.dpi_aware" &&  // 3.0.22-beta.6: the window made so at its creation
                                 k != "display.hdr" &&
                                 k.compare(0, 12, "quality.dlss") != 0 &&  // 2.4.2: its own size and model too

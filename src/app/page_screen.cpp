@@ -175,8 +175,8 @@ public:
                 p.note(tf(Text::ScreenNowFullscreen, {num(now.game.width), num(now.game.height), num(now.choice.ui)}));
         }
         if (roext) {
-            p.note(tf(Text::ScreenRoext, {snap.roextInDriver ? std::string("uaro-graphics.ini [roext]")
-                                                             : snap.modules[size_t(snap.roextModule)].info.ini}));
+            if (!snap.roextInDriver)  // 3.0.29-beta.33: the driver makes the window itself, no ROExt to tell of
+                p.note(tf(Text::ScreenRoext, {snap.modules[size_t(snap.roextModule)].info.ini}));
             if (!open) p.note(t(Text::ErrGameRunning), Tone::Warn);  // spec §4.1
         }
         p.note(t(Text::AfterRestart));

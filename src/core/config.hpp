@@ -936,6 +936,7 @@ struct Config {
     // [roext] its settings (core/roext.hpp), dinput8.ini's brought over by the installer
     bool clientRoext = true;
     roext::Settings roext;
+    gamewindow::Settings gameWindow;  // 3.0.29-beta.33: [display] window_lock ... game_height, [roext]'s before
     // 3.0.3-beta.2 (the user, several game windows at once): [windows] title_name - the character's name in the game
     // window's title; remember_place - each character's window (a framed one) where it was put (core/window_places)
     bool windowTitleName = true, windowRememberPlace = true;

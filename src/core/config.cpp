@@ -479,7 +479,36 @@ AiSettings parseAiArgument(const std::string& word) {
     return parseConfig(text).ai;
 }
 
+namespace {
+
+// 3.0.29-beta.33: the game's window's keys - [display]'s, or what they were in [roext] while [display] has none
+// (`seen`: a bit for each it has)
+bool windowKey(const std::string& key, const std::string& val, gamewindow::Settings& w, unsigned& seen) {
+    unsigned at = 0;
+    for (const gamewindow::Key& k : gamewindow::kKeys) {
+        const bool now = key == std::string("display.") + k.name;
+        if (now || key == std::string("roext.") + k.old) {
+            if (now) seen |= 1u << at;
+            if (!now && (seen & 1u << at)) return true;
+            switch (at) {
+                case 0: setBool(val, w.lock); break;
+                case 1: setBool(val, w.onTop); break;
+                case 2: toInt(val, -100000, 100000, w.x); break;
+                case 3: toInt(val, -100000, 100000, w.y); break;
+                case 4: toInt(val, 0, 100000, w.width); break;
+                default: toInt(val, 0, 100000, w.height); break;
+            }
+            return true;
+        }
+        ++at;
+    }
+    return false;
+}
+
+}  // namespace
+
 Config parseConfig(const std::string& text) {
+    unsigned windowKeys = 0;
     Config c;
     // 0.11's keys count only where [ai] has no valid key of its own, wherever they stand in the file.
     AiSettings legacy;
@@ -591,18 +620,7 @@ Config parseConfig(const std::string& text) {
             setBool(val, c.clientRoext);
         } else if (key == "client.updates") {  // 3.0.2-beta.5: the client's graphics updates
             setBool(val, c.clientUpdates);
-        } else if (key == "roext.window_lock") {
-            setBool(val, c.roext.windowLock);
-        } else if (key == "roext.window_on_top") {
-            setBool(val, c.roext.windowOnTop);
-        } else if (key == "roext.window_x") {
-            toInt(val, -100000, 100000, c.roext.windowX);
-        } else if (key == "roext.window_y") {
-            toInt(val, -100000, 100000, c.roext.windowY);
-        } else if (key == "roext.window_width") {
-            toInt(val, 0, 100000, c.roext.windowWidth);
-        } else if (key == "roext.window_height") {
-            toInt(val, 0, 100000, c.roext.windowHeight);
+        } else if (windowKey(key, val, c.gameWindow, windowKeys)) {
         } else if (key == "roext.mouse_buttons") {
             setBool(val, c.roext.mouseButtons);
         } else if (key == "roext.alt_f4") {
