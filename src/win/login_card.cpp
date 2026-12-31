@@ -177,7 +177,6 @@ struct State {
     int toastW = 0, toastH = 0;
     shelftoast::Layout toastLayout;
     bool toastHot = false, toastBlocked = false;
-    std::string toastKey;
 };
 
 State& state() {

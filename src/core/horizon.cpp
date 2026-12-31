@@ -184,8 +184,8 @@ std::string climateRegion(const std::string& map, const std::string& lookRegion,
 }
 
 Level levelForCard(int card) {
-    if (card <= 1) return Level{2048, 224, 64, 0, 28};
-    return card == 2 ? Level{4096, 448, 128, 24, 64} : Level{8192, 896, 128, 24, 112};
+    if (card <= 1) return Level{2048, 224, 64, 0};
+    return card == 2 ? Level{4096, 448, 128, 24} : Level{8192, 896, 128, 24};
 }
 
 float uOf(float x, float z) {
@@ -209,84 +209,5 @@ float seaMirror(float down, float reflections) {
 }
 
 bool wanted(bool on, bool wideView, bool outdoors, bool hung) { return on && wideView && outdoors && !hung; }
-
-bool Key::operator==(const Key& o) const {
-    if (region != o.region || weak != o.weak || std::fabs(mapRadius - o.mapRadius) >= 1.0f) return false;
-    for (int k = 0; k < 3; ++k)
-        if (std::fabs(sun[k] - o.sun[k]) >= 1e-3f) return false;
-    return true;
-}
-
-void pack(const Climate& c, float mapRadius, const float sun[3], const Level& level, int row0, int row1,
-          float out[kPackedFloats]) {
-    for (int k = 0; k < kPackedFloats; ++k) out[k] = 0.0f;
-    const float head[12] = {float(int(c.land)), float(c.seed), mapRadius, c.hillAmp, c.hillFreq, c.mountAmp,
-                            c.mountFreq, c.mountStart, c.mountFull, c.snowLine, c.treeLine, c.haze};
-    for (int k = 0; k < 12; ++k) out[k] = head[k];
-    const auto rgb = [&](int at, const Rgb& v) {
-        out[at] = v.r;
-        out[at + 1] = v.g;
-        out[at + 2] = v.b;
-    };
-    rgb(12, c.grass);
-    rgb(15, c.forest);
-    out[18] = float(level.steps);
-    out[19] = float(level.shadowSteps);
-    rgb(20, c.rock);
-    out[23] = kEyeHeight;
-    rgb(24, c.snow);
-    for (int k = 0; k < 3; ++k) out[28 + k] = sun[k];
-    out[32] = float(level.width);
-    out[33] = float(level.height);
-    out[36] = float(row0);
-    out[37] = float(row1);
-    rgb(38, c.sand);
-}
-
-Slice step(Bake& b, const Key& key, const Level& level, uint64_t now) {
-    Slice s;
-    const bool sameLevel = b.level.width == level.width && b.level.height == level.height &&
-                           b.level.steps == level.steps && b.level.shadowSteps == level.shadowSteps &&
-                           b.level.slices == level.slices;
-    const bool sameLand = b.key.region == key.region && b.key.weak == key.weak &&
-                          std::fabs(b.key.mapRadius - key.mapRadius) < 1.0f;
-    float moved = 0.0f;
-    for (int k = 0; k < 3; ++k) moved += (b.key.sun[k] - key.sun[k]) * (b.key.sun[k] - key.sun[k]);
-    if (!b.started || !sameLand || !sameLevel) {
-        b = Bake{};
-        b.key = key;
-        b.level = level;
-        b.started = true;
-        b.startedAt = now;
-        s.restart = true;
-    } else if (b.ready && !b.relighting && level.shadowSteps > 0 && moved > kRelightAngle * kRelightAngle) {
-        // 3.0.22-beta.15: the sun moved on - its shadows drawn again over the strip as it stands, shown meanwhile
-        for (int k = 0; k < 3; ++k) b.key.sun[k] = key.sun[k];
-        b.rowsDone = 0;
-        b.relighting = true;
-    }
-    if (b.rowsDone >= level.height || level.height <= 0 || level.slices <= 0) return s;
-    const int per = (level.height + level.slices - 1) / level.slices;
-    s.row0 = b.rowsDone;
-    s.row1 = std::min(level.height, b.rowsDone + per);
-    b.rowsDone = s.row1;
-    s.relight = b.relighting;
-    if (!b.relighting) ++b.frames;
-    if (b.rowsDone >= level.height) {
-        s.last = true;
-        if (b.relighting) {
-            b.relighting = false;
-        } else {
-            b.ready = true;
-            b.readyAt = now;
-        }
-    }
-    return s;
-}
-
-float fadeOf(const Bake& b, uint64_t now) {
-    if (!b.ready) return 0.0f;
-    return now <= b.readyAt ? 0.0f : std::min(1.0f, float(now - b.readyAt) / float(kFadeMs));
-}
 
 }  // namespace uagfx::horizon

@@ -80,14 +80,13 @@ Under hiddenUnder(const std::string& sectionKey, const std::function<std::string
 
 // 3.0.11-beta.302 (the review «Ревизия конфигуратора», C: 109 rows in the order the betas added them): «Інтерфейс»
 // in sections, each with its heading and its rows in order; `folded` - shown behind a button (the 35 windows). The
-// controller's rows are the Controller page's (padInterfaceKeys), not here.
+// controller's rows are the Controller page's, not here.
 struct InterfaceSection {
     Text heading;
     std::vector<const char*> keys;
     bool folded = false;
 };
 const std::vector<InterfaceSection>& interfaceSections();
-const std::vector<const char*>& padInterfaceKeys();
 
 // 3.0.11-beta.303 (the review, E): the rows new to the player - the schema's keys not in the known list (a key a
 // line); none when there is no list yet (a first start marks nothing). knownRowsText - the list of every key now.

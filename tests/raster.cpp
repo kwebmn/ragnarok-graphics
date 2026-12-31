@@ -1,4 +1,4 @@
-#include "core/raster.hpp"
+#include "raster.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -28,7 +28,8 @@ int wrapIndex(int i, int n, uint32_t address) {
 }
 
 Rgb texel(const RefTexture& t, int x, int y, uint32_t address) {
-    const uint32_t c = t.argb[size_t(wrapIndex(y, t.height, address)) * size_t(t.width) + size_t(wrapIndex(x, t.width, address))];
+    const size_t row = size_t(wrapIndex(y, t.height, address)), column = size_t(wrapIndex(x, t.width, address));
+    const uint32_t c = t.argb[row * size_t(t.width) + column];
     return Rgb{double((c >> 16) & 255) / 255.0, double((c >> 8) & 255) / 255.0, double(c & 255) / 255.0};
 }
 
@@ -133,7 +134,8 @@ void RefRaster::triangle(const TlVertex& a, const TlVertex& b, const TlVertex& c
                 const auto mix = [&](double c00, double c10, double c01, double c11) {
                     return (c00 * (1 - tx.w) + c10 * tx.w) * (1 - ty.w) + (c01 * (1 - tx.w) + c11 * tx.w) * ty.w;
                 };
-                t = Rgb{mix(s00.r, s10.r, s01.r, s11.r), mix(s00.g, s10.g, s01.g, s11.g), mix(s00.b, s10.b, s01.b, s11.b)};
+                t = Rgb{mix(s00.r, s10.r, s01.r, s11.r), mix(s00.g, s10.g, s01.g, s11.g),
+                        mix(s00.b, s10.b, s01.b, s11.b)};
             }
             const auto chan = [&](int shift) {
                 const double d0 = double((p0->diffuse >> shift) & 255) / 255.0;

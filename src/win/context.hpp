@@ -441,6 +441,7 @@ private:
     bool settingsKnown_ = false;    // its write time and size below are those of the text read last
     FILETIME settingsTime_{};
     uint64_t settingsSize_ = 0;
+    unsigned settingsReads_ = 0;  // 3.0.29-beta.44: how many times it has been read ("Settings" builds its rows by it)
     bool minimized_ = false;  // the game's window, as the last present saw it
     bool foreground_ = true;
     uint64_t minimizedAt_ = 0;

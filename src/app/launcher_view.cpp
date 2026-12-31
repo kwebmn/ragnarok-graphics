@@ -309,13 +309,6 @@ void LauncherView::setData(const LauncherData& d) {
     if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
 }
 
-void LauncherView::setProgress(bool downloading, float share, double bytesPerSecond) {
-    downloading_ = downloading;
-    share_ = std::clamp(share, 0.0f, 1.0f);
-    speed_ = std::max(0.0, bytesPerSecond);
-    if (hwnd_) InvalidateRect(hwnd_, nullptr, FALSE);
-}
-
 RECT LauncherView::screenRect(Part part, int index) const {
     const Box b = boxOf(Hit{part, index});
     RECT r{LONG(std::floor(b.x)), LONG(std::floor(b.y)), LONG(std::ceil(b.x + b.w)), LONG(std::ceil(b.y + b.h))};
@@ -331,7 +324,6 @@ std::wstring LauncherView::tf(Text x, const std::vector<std::string>& args) cons
 PlayState LauncherView::playState() const {
     launcherview::PlayInputs in;
     in.offered = data_.update.kind == UpdateState::Done && !data_.update.offer.empty();
-    in.downloading = downloading_;
     in.gameRunning = data_.gameRunning;
     return launcherview::playState(in);
 }
@@ -710,50 +702,40 @@ void LauncherView::compose() {
         const Box btn{L.check.x, L.play.y, L.check.w + L.play.w + L.playMore.w, L.play.h};
         const float r = 10 * s;
         const PlayState state = playState();
-        if (state == PlayState::Play || state == PlayState::Running) {  // .206: another window gold too
+        const bool gold = state != PlayState::Update;  // .206: another window of the game's gold too
+        if (gold) {
             for (int i = 6; i >= 1; --i) {
                 const float g = float(i) * 3 * s;
                 panel::roundRect(pic_, pb(Box{btn.x - g, btn.y + 7 * s - g / 2, btn.w + 2 * g, btn.h + g}), r + g,
                                  kGold, 0.035f);
             }
             gradient(pic_, btn, r, 0xF0CF83, 0xD7AC58, 0xB88A3A, 1.0f);
-        } else if (state == PlayState::Update) {
+        } else {
             for (int i = 5; i >= 1; --i) {
                 const float g = float(i) * 3 * s;
                 panel::roundRect(pic_, pb(Box{btn.x - g, btn.y + 7 * s - g / 2, btn.w + 2 * g, btn.h + g}), r + g,
                                  0x7A9CF0, 0.035f);
             }
             gradient(pic_, btn, r, 0x86A7F3, 0x6C90E4, 0x5279D6, 1.0f);
-        } else {
-            panel::roundRect(pic_, pb(btn), r, kRaise, 0.96f, kLine, 1.0f, edge);
-            if (state == PlayState::Updating && share_ > 0) {
-                pic_.clipX1 = int(std::lround(btn.x + btn.w * share_));
-                gradient(pic_, btn, r, 0x4A5F96, 0x5C76B8, 0x7A9CF0, 0.75f, true);
-                pic_.clipX1 = 1 << 30;
-            }
         }
-        const bool bright = state == PlayState::Play || state == PlayState::Update || state == PlayState::Running;
-        if (bright) {  // the light along its top edge
-            pic_.clipY1 = int(std::lround(btn.y + 2 * s));
-            panel::roundRect(pic_, pb(btn), r, kWhite, 0.5f);
-            pic_.clipY1 = 1 << 30;
-        }
-        // the hovered part lighter, the pressed one darker (⟳ not while the update comes)
+        // the light along its top edge
+        pic_.clipY1 = int(std::lround(btn.y + 2 * s));
+        panel::roundRect(pic_, pb(btn), r, kWhite, 0.5f);
+        pic_.clipY1 = 1 << 30;
+        // the hovered part lighter, the pressed one darker
         for (const auto& [part, box] : {std::pair{Part::Check, L.check}, std::pair{Part::Play, L.play},
                                         std::pair{Part::PlayMore, L.playMore}}) {
-            if (!hovered(part) || (part == Part::Check && state == PlayState::Updating)) continue;
+            if (!hovered(part)) continue;
             pic_.clipX0 = int(std::lround(box.x));
             pic_.clipX1 = int(std::lround(box.x + box.w));
             panel::roundRect(pic_, pb(btn), r, pressedOn(part) ? 0x000000 : kWhite, pressedOn(part) ? 0.14f : 0.1f);
             pic_.clipX0 = 0;
             pic_.clipX1 = 1 << 30;
         }
-        const uint32_t split = bright ? 0x3C280A : kLine;
         for (const float x : {L.play.x, L.playMore.x})
-            panel::roundRect(pic_, pb(Box{x, btn.y + 14 * s, edge, btn.h - 28 * s}), 0, split, bright ? 0.35f : 1.0f);
-        const bool gold = state == PlayState::Play || state == PlayState::Running;
-        const uint32_t arrow = gold ? kOnGoldArrow : state == PlayState::Update ? kOnBlue : kMuted;
-        triangleDown(pic_, L.playMore.x + L.playMore.w / 2, btn.y + btn.h / 2, 7 * s, arrow, 1.0f);
+            panel::roundRect(pic_, pb(Box{x, btn.y + 14 * s, edge, btn.h - 28 * s}), 0, 0x3C280A, 0.35f);
+        triangleDown(pic_, L.playMore.x + L.playMore.w / 2, btn.y + btn.h / 2, 7 * s, gold ? kOnGoldArrow : kOnBlue,
+                     1.0f);
     }
     // 3.0.18-beta.199: «Грати без оновлення» under the button while an update is offered - in sight, not in a menu
     if (L.noUpdate.w > 0) {
@@ -960,7 +942,7 @@ void LauncherView::words(HDC dc) {
         if (state == PlayState::Play) {
             st = Style{Face::ExtraBold, 28, kOnGold, 5};
             said = t(Text::LauncherPlay);
-        } else if (state == PlayState::Update || state == PlayState::Running) {
+        } else {
             // 3.0.18-beta.199/.200: «ОНОВИТИ», the version and its size under; 3.0.18-beta.206 (the owner: «не явно
             // сказано что можно запустить еще одно окно»): «+ ЩЕ ОДНЕ ВІКНО», «Гра вже запущена · вікон: N» under
             const bool update = state == PlayState::Update;
@@ -976,11 +958,8 @@ void LauncherView::words(HDC dc) {
             const float cx = L.play.x + L.play.w / 2;
             line(dc, big, fit(dc, big, word, room), cx + 0.75f * s, L.play.y + 30 * s, 0);
             line(dc, small, fit(dc, small, what, room), cx, L.play.y + 48 * s, 0);
-        } else if (state == PlayState::Updating) {
-            st = Style{Face::SemiBold, 16, kText, 0.5f};
-            said = tf(Text::LauncherUpdating, {std::to_string(int(share_ * 100)), oneDecimal(speed_ / 1048576.0)});
         }
-        if (state == PlayState::Play || state == PlayState::Updating) {
+        if (state == PlayState::Play) {
             st = shrunk(dc, st, said, int(L.play.w - 24 * s));
             const std::wstring shown = fit(dc, st, said, int(L.play.w - 24 * s));
             const float base = L.play.y + L.play.h / 2 + ascentOf(dc, st) * 0.36f;
@@ -995,16 +974,9 @@ void LauncherView::words(HDC dc) {
     // 3.0.18-beta.202/.203: «Перевірити» - the big button's left part (its glyph, «Перевіряю…» while the check
     // asks), in the button's ink; «Реліз | Бета»
     {
-        const PlayState state = playState();
-        const bool asking = data_.update.kind == UpdateState::Checking, idle = state == PlayState::Updating;
-        const uint32_t ink = state == PlayState::Play || state == PlayState::Running ? kOnGold
-                             : state == PlayState::Update ? kOnBlue
-                             : hovered(Part::Check)       ? kWhite
-                                                          : kText;
-        const uint32_t ground = state == PlayState::Play || state == PlayState::Running ? 0xD7AC58
-                                : state == PlayState::Update                              ? 0x6C90E4
-                                                                                          : kRaise;
-        const uint32_t shown = asking || idle ? mix(ink, ground, 0.55f) : ink;
+        const bool asking = data_.update.kind == UpdateState::Checking, blue = playState() == PlayState::Update;
+        const uint32_t ink = blue ? kOnBlue : kOnGold;
+        const uint32_t shown = asking ? mix(ink, blue ? 0x6C90E4 : 0xD7AC58, 0.55f) : ink;
         const float cx = L.check.x + L.check.w / 2;
         if (hasIcons()) {
             const Style glyph{Face::Icons, 19, shown};
@@ -1890,7 +1862,6 @@ Box LauncherView::boxOf(Hit hit) const {
 void LauncherView::press(Hit hit) {
     if (hit.part == Part::None || !host_) return;
     if (hit.part == Part::Plate && layout_.plate.w <= 0) return;
-    if (hit.part == Part::Check && downloading_) return;  // 3.0.18-beta.203: no check while the update comes
     if (hit.part == Part::Look) {  // 3.0.18-beta.194: the look picker over the launcher
         openPicker();
         return;

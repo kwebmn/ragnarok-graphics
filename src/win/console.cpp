@@ -821,14 +821,7 @@ void Console::draw(HWND game, const Config& file, const GpuTiming* timing) {
             DeleteObject(brush);
         }
         // 3.0.11-beta.260 (the tester: «написано непрозорим, а воно прозоре»): its ground opaque, not the panels'
-        const uint32_t ground = 255;
-        for (size_t i = 0; i < size_t(w) * size_t(h); ++i) {
-            const uint32_t c = px[i] & 0xFFFFFF;
-            const uint32_t v = std::max({c & 0xFF, (c >> 8) & 0xFF, c >> 16});
-            const uint32_t a = v > 0x50 ? 255u : ground;  // the panel see-through, the text solid
-            const uint32_t r = (c >> 16) * a / 255, g = ((c >> 8) & 0xFF) * a / 255, b = (c & 0xFF) * a / 255;
-            px[i] = a << 24 | r << 16 | g << 8 | b;
-        }
+        for (size_t i = 0; i < size_t(w) * size_t(h); ++i) px[i] |= 0xFF000000u;
         drawnBox_ = RECT{box.x, box.y, box.x + w, box.y + h};  // 3.0.11-beta.260: where the mouse finds the rows
         drawnFirstRow_ = line + line / 2 - line / 8;
         drawnLine_ = line;

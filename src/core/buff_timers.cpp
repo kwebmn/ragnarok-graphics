@@ -187,9 +187,14 @@ std::vector<uint16_t> Ending::due(const Timers& t, uint64_t now, uint32_t within
     return out;
 }
 
+uint32_t shown(uint32_t ms) {
+    const uint32_t s = uint32_t((uint64_t(ms) + 999) / 1000);
+    return s < 600 ? s : s / 60 * 60;
+}
+
 std::string label(uint32_t ms) {
     if (ms == 0) return "";
-    const uint32_t s = (ms + 999) / 1000;
+    const uint32_t s = shown(ms);
     char buf[16];
     if (s < 60)
         std::snprintf(buf, sizeof buf, "%u", s);

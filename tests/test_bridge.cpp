@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/bridge_outbox.hpp"
+#include "core/bridge_protocol.hpp"
 #include "core/bridge_ring.hpp"
 #include "core/bridge_wire.hpp"
 #include "core/config.hpp"
@@ -499,4 +500,13 @@ TEST(bridge_every_effect_setting_crosses) {
     WireReader cut(shorter.data(), shorter.size());
     EffectSettings old;
     CHECK(!readEffects(cut, old) || old.glow == e.glow);
+}
+
+// 3.0.29-beta.44 (the audit, task 19): the bridge's two sides know each other by the build's words, not by a number
+// raised by hand
+TEST(bridge_another_build_has_another_number) {
+    static_assert(bridge::buildNumber("") == 2166136261u, "FNV-1a's start");
+    CHECK(bridge::buildNumber("3.0.29-beta.44") == bridge::buildNumber("3.0.29-beta.44"));
+    CHECK(bridge::buildNumber("3.0.29-beta.44") != bridge::buildNumber("3.0.29-beta.45"));
+    CHECK(bridge::buildNumber("3.0.29") != bridge::buildNumber("3.0.29-beta.44"));
 }

@@ -503,18 +503,6 @@ bool freeEyeLost(bool otherMap, const float eye[3], const float feet[3]) {
     return otherMap || !(std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) <= kFreeReach * 1.1f);
 }
 
-void flyStep(float eye[3], const float f[3], const float right[3], int ahead, int aside, int rise, float seconds,
-             bool fast, const float feet[3]) {
-    if (!ahead && !aside && !rise) return;
-    const float v = kFreeSpeed * (fast ? kFreeFast : 1.0f) * std::max(seconds, 0.0f);
-    for (int i = 0; i < 3; ++i)
-        eye[i] += (f[i] * float(ahead) + right[i] * float(aside) + kWorldUp[i] * float(rise)) * v;
-    float d[3] = {eye[0] - feet[0], eye[1] - feet[1], eye[2] - feet[2]};
-    const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    if (len > kFreeReach)
-        for (int i = 0; i < 3; ++i) eye[i] = feet[i] + d[i] / len * kFreeReach;
-}
-
 namespace {
 
 void keepWithin(float eye[3], const float feet[3]) {

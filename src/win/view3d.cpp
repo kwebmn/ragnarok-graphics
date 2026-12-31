@@ -1537,8 +1537,6 @@ uint32_t clickCasts() { return g_state.casts; }
 
 bool looking() { return g_state.mode != view3d::Mode::Off && g_state.looking; }
 
-bool fromTheEyes() { return g_state.mode == view3d::Mode::First; }
-
 bool freeOn(bool on) {
     State& s = g_state;
     if (s.mode == view3d::Mode::Off) return false;

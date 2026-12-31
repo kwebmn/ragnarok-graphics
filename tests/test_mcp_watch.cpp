@@ -1,6 +1,7 @@
 // 3.0.24-beta.35 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 7; the owner: «давай все через mcp»): the
 // settings app's own MCP - the watchdog beside the game (its port + 1): the game started, closed, killed; the
 // computer's load; the logs, the dumps, the ini
+#include <regex>
 #include <string>
 
 #include "core/json.hpp"
@@ -163,4 +164,25 @@ TEST(mcp_watch_update_steps) {
         mcpwatch::updateStep(false, mcpwatch::Check::Done, "3.0.24-beta.36", "3.0.24-beta.37", "3.0.24-beta.37");
     CHECK(go.step == UpdateStep::Update);
     CHECK(go.words.find("3.0.24-beta.37") != std::string::npos);
+}
+
+// 3.0.29-beta.44 (the audit, task 19): the files' names by hand - as the regular expressions they were
+TEST(mcp_watch_names_of_files) {
+    const std::regex kinds("^[A-Za-z0-9_.-]+\\.(ini|log|txt|dmp|json|csv)(-[0-9]+)?$");
+    const std::regex pictures("^[A-Za-z0-9_.-]+\\.png$");
+    const char* const parts[] = {"uaro", "-", "graphics", ".", "log", "ini", "png", "json", "7", "12", "_", "txt", " ",
+                                 "\xD0\xB0", "..", ".dmp", ".log-", "csv"};
+    uint32_t seed = 44;
+    const auto random = [&seed](uint32_t n) { return ((seed = seed * 1664525u + 1013904223u) >> 8) % n; };
+    int fit = 0;
+    for (int i = 0; i < 20000; ++i) {
+        std::string f;
+        for (uint32_t n = 1 + random(6); n; --n) f += parts[random(uint32_t(sizeof parts / sizeof parts[0]))];
+        const bool safe = f != "." && f.find("..") == std::string::npos;
+        const bool own = safe && std::regex_match(f, kinds), logs = own || (safe && std::regex_match(f, pictures));
+        CHECK_EQ(mcpwatch::fileAllowed(f), own);
+        CHECK_EQ(mcpwatch::fileAllowed("logs\\" + f), logs);
+        fit += logs;
+    }
+    CHECK(fit > 500 && fit < 19000);
 }

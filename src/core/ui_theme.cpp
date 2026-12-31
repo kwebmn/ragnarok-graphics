@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <regex>
 #include <sstream>
 
 namespace uagfx::uitheme {
@@ -106,28 +105,75 @@ const std::unordered_map<uint32_t, float>& lightAlphas() {  // 3.0.24-beta.55
     return m;
 }
 
+// 3.0.29-beta.44 (the audit, task 19): a colour in a style's text, found by hand - 5 MB of the interface's texts took
+// std::regex 139 ms, 3 ms so
+struct Colour {
+    size_t at = std::string::npos;  // its «#», npos none
+    int digits = 0;                 // 6, or 8 with its alpha
+};
+
+// The colour that begins at `at` (its «#»), a word's end after its digits
+int colourDigits(const std::string& text, size_t at) {
+    size_t n = 0, hex = 0;
+    for (size_t i = at + 1; i < text.size(); ++i, ++n) {
+        const unsigned char c = static_cast<unsigned char>(text[i]);
+        if (c >= 0x80 || (!std::isalnum(c) && c != '_')) break;
+        if (n == hex && std::isxdigit(c)) ++hex;
+        if (n > 8) return 0;
+    }
+    return n == hex && (n == 6 || n == 8) ? int(n) : 0;
+}
+
+Colour nextColour(const std::string& text, size_t from) {
+    for (size_t at = text.find('#', from); at != std::string::npos; at = text.find('#', at + 1))
+        if (const int digits = colourDigits(text, at)) return {at, digits};
+    return {};
+}
+
+bool space(char c) { return c == ' ' || (c >= '\t' && c <= '\r'); }
+
+// Each number right after `key` («border-radius:», spaces between them) `k` times as big
+std::string scaled(const std::string& text, const std::string& key, float k) {
+    if (k == 1) return text;
+    std::string out;
+    size_t from = 0;
+    for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + 1)) {
+        size_t a = at + key.size();
+        while (a < text.size() && space(text[a])) ++a;
+        size_t b = a;
+        while (b < text.size() && ((text[b] >= '0' && text[b] <= '9') || text[b] == '.')) ++b;
+        if (a == b) continue;
+        char number[24];
+        std::snprintf(number, sizeof number, "%g", double(std::strtof(text.substr(a, b - a).c_str(), nullptr) * k));
+        out.append(text, from, a - from);
+        out += number;
+        from = b;
+    }
+    out.append(text, from, std::string::npos);
+    return out;
+}
+
 // The text's colours through the theme; `word` (not kNoWord): the grey words' («color:») colour
 std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
-    static const std::regex hexes("#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?\\b");
     std::string out;
     out.reserve(text.size());
-    auto at = text.cbegin();
-    for (std::sregex_iterator it(text.begin(), text.end(), hexes), end; it != end; ++it) {
-        const std::smatch& m = *it;
-        out.append(at, m[0].first);
+    size_t from = 0;
+    for (Colour m = nextColour(text, 0); m.at != std::string::npos; m = nextColour(text, from)) {
+        const size_t pos = m.at, past = m.at + 1 + size_t(m.digits);
+        out.append(text, from, pos - from);
+        from = past;
         // 3.0.24-beta.30: a shadow's colour stays (ua-shadow(...)'s black would come out white in the light theme)
-        const size_t pos = size_t(m.position(0)), shadow = text.rfind("ua-shadow(", pos);
+        const size_t shadow = text.rfind("ua-shadow(", pos);
         if (shadow != std::string::npos && text.find(')', shadow) > pos) {
-            out += m[0].str();
-            at = m[0].second;
+            out.append(text, pos, past - pos);
             continue;
         }
-        const uint32_t rgb = uint32_t(std::strtoul(m[1].str().c_str(), nullptr, 16));
+        const uint32_t rgb = uint32_t(std::strtoul(text.substr(pos + 1, 6).c_str(), nullptr, 16));
         // 3.0.27-beta.14: the own colour of the role it plays where it stands (an edge's white, a hover's white)
-        const uint32_t own = ownOf(t, themecolours::roleOf(propertyAt(text, size_t(m.position(0))), rgb));
+        const uint32_t own = ownOf(t, themecolours::roleOf(propertyAt(text, pos), rgb));
         uint32_t c = own ? own & 0xFFFFFF : drawn(t, rgb);
         if (!own && word != kNoWord && chroma(of(rgb)) <= 0.18f) {
-            size_t k = size_t(m.position(0));  // the property before: «color:» alone (not «background-color:»)
+            size_t k = pos;  // the property before: «color:» alone (not «background-color:»)
             while (k > 0 && (text[k - 1] == ' ' || text[k - 1] == '\t')) --k;
             if (k > 0 && text[k - 1] == ':') {
                 size_t e = k - 1;
@@ -140,7 +186,8 @@ std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
         char b[16];
         std::snprintf(b, sizeof b, "#%06x", unsigned(c));
         out += b;
-        std::string alpha = m[2].str();  // 3.0.24-beta.33: a light ground less see-through (groundAlpha)
+        // 3.0.24-beta.33: a light ground less see-through (groundAlpha)
+        std::string alpha = text.substr(pos + 7, size_t(m.digits - 6));
         if (own) {  // an own colour: its alpha as drawn
         } else if (const auto anchor = t.alphas.find(rgb & 0xFFFFFF); anchor != t.alphas.end() && !alpha.empty()) {
             char ab[4];  // 3.0.24-beta.55: the anchor's own alpha in this look
@@ -155,9 +202,8 @@ std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
             }
         }
         out += alpha;
-        at = m[0].second;
     }
-    out.append(at, text.cend());
+    out.append(text, from, std::string::npos);
     return out;
 }
 
@@ -166,11 +212,19 @@ std::string recoloured(const Theme& t, const std::string& text, uint32_t word) {
 // button: its grey words light or dark by that ground as the theme draws it; otherwise kNoWord
 uint32_t wordOnGround(const Theme& t, const std::string& body) {
     if (t.greys == Greys::Keep && !t.accent) return kNoWord;
-    static const std::regex ground("(^|[^-a-z])background-color:\\s*#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?\\b");
-    std::smatch m;
-    if (!std::regex_search(body, m, ground)) return kNoWord;
-    if (m[3].matched && std::strtoul(m[3].str().c_str(), nullptr, 16) < 0x99) return kNoWord;
-    const uint32_t rgb = uint32_t(std::strtoul(m[2].str().c_str(), nullptr, 16));
+    static const std::string kGround = "background-color:";
+    size_t at = std::string::npos;
+    int digits = 0;
+    for (size_t p = body.find(kGround); p != std::string::npos && !digits; p = body.find(kGround, p + 1)) {
+        const char before = p ? body[p - 1] : ' ';
+        if (before == '-' || (before >= 'a' && before <= 'z')) continue;  // another property's end
+        at = p + kGround.size();
+        while (at < body.size() && space(body[at])) ++at;
+        if (at < body.size() && body[at] == '#') digits = colourDigits(body, at);
+    }
+    if (!digits) return kNoWord;
+    if (digits == 8 && std::strtoul(body.substr(at + 7, 2).c_str(), nullptr, 16) < 0x99) return kNoWord;
+    const uint32_t rgb = uint32_t(std::strtoul(body.substr(at + 1, 6).c_str(), nullptr, 16));
     const Rgb c = of(rgb);
     if (t.accent && gold(c)) return lum(of(accented(c, t.accent))) > 0.55f ? kInk : 0xFFFFFF;
     if (t.greys == Greys::Keep || chroma(c) <= 0.18f) return kNoWord;  // dark: as drawn; a grey ground: the greys'
@@ -306,23 +360,9 @@ std::string themedCss(const Theme& t, const std::string& css) {
         out += '}';
         i = close + 1;
     }
-    const auto scaled = [](const std::string& text, const std::regex& re, float k) {
-        if (k == 1) return text;
-        std::string r;
-        auto from = text.cbegin();
-        for (std::sregex_iterator it(text.begin(), text.end(), re), end; it != end; ++it) {
-            const std::smatch& m = *it;
-            r.append(from, m[2].first);
-            char b[24];
-            std::snprintf(b, sizeof b, "%g", double(std::strtof(m[2].str().c_str(), nullptr) * k));
-            r += b;
-            from = m[2].second;
-        }
-        r.append(from, text.cend());
-        return r;
-    };
-    out = scaled(out, std::regex("(border-radius:\\s*)([0-9.]+)"), t.radius);
-    out = scaled(out, std::regex("(border(?:-width)?:\\s*)([0-9.]+)"), t.edge);
+    out = scaled(out, "border-radius:", t.radius);
+    out = scaled(out, "border:", t.edge);
+    out = scaled(out, "border-width:", t.edge);
     return out;
 }
 

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "core/built_once.hpp"
 #include "core/effect_groups.hpp"
 #include "core/live_config.hpp"
 #include "core/settings/catalogue.hpp"
@@ -353,4 +354,19 @@ TEST(settings_window_resets_all_back_to_the_defaults) {
     const std::vector<settingswin::Reset> back = settingswin::resetsAll(shown, d);
     CHECK_EQ(back.size(), size_t(2));
     for (const settingswin::Reset& r : back) CHECK(r.key == "interface.storage" || r.key == "interface.settings_full");
+}
+
+// 3.0.29-beta.44 (the audit, task 5): the rows were built seven times a second and each frame after a click
+TEST(settings_window_rows_built_when_what_they_show_changes) {
+    BuiltOnce<int> rows;
+    CHECK(rows.due(7, 5000));  // the first ask
+    int builds = 0;
+    for (uint64_t ms = 5016; ms < 5990; ms += 16) builds += rows.due(7, ms);
+    CHECK_EQ(builds, 0);          // the same settings: nothing to build
+    CHECK(rows.due(8, 5992));     // the file read again: at once
+    CHECK(!rows.due(8, 6000));
+    CHECK(rows.due(8, 6992));     // a second on: what nothing told of
+    rows.again();
+    CHECK(rows.due(8, 6993));     // another entry chosen
+    CHECK(!rows.due(8, 6994));
 }

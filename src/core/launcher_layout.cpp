@@ -130,7 +130,6 @@ int nearestToward(const std::vector<Box>& boxes, int from, int dx, int dy) {
 
 PlayState playState(const PlayInputs& in) {
     if (in.gameRunning) return PlayState::Running;
-    if (in.downloading) return PlayState::Updating;
     return in.offered ? PlayState::Update : PlayState::Play;
 }
 

@@ -20,7 +20,6 @@ struct Spec {
 constexpr uint32_t kMagic = 0x54504155;  // "UAPT"
 Spec parse(const std::string& target);
 std::string withCrop(const std::string& path, float x, float y, float w, float h);
-std::string withShrink(const std::string& path, int n);
 // A width x height B8G8R8A8 picture (rows `pitch` apart) n times smaller a side, its rows packed (w * 4 apart)
 std::vector<uint8_t> shrunk(const uint8_t* bgra, int width, int height, size_t pitch, int n, int& w, int& h);
 // The pixels the spec takes of a width x height picture (inside it, at least 1 x 1)

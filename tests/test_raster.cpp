@@ -1,7 +1,7 @@
 #include <cmath>
 
 #include "core/d3d7.hpp"
-#include "core/raster.hpp"
+#include "raster.hpp"
 #include "core/scale.hpp"
 #include "test.hpp"
 

@@ -113,9 +113,6 @@ struct State {
     gamefield::Caret caret;
     int focusNo = -1;
     std::string liveKey;
-    uisheet::Sheet sheet;  // 3.0.18-beta.33: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
     WindowShadow shadow;
     bool on = false, shown = false, moved = false;
     unsigned codePage = 0;
@@ -124,13 +121,7 @@ struct State {
     uint32_t window = 0;
     cm::Fields fields;
     std::map<std::tuple<int, int, int, int>, panel::Picture> faces;  // by sex, hair, colour, side
-    cm::Show show;
-    cm::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
+    int row = -1;  // the controller's and the arrows': 0 the hair, 1 its colour, 2-4 the pairs
     int told = 0;
 };
 
@@ -217,18 +208,11 @@ cm::Texts texts() {
     return t;
 }
 
-void render(State& s) {
-    ++s.sheetGen;
-}
-
 void block(const State& s, HWND game) {
     RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
+    int x = 0, y = 0, w = 0, h = 0;
+    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client) || !s.live.box(x, y, w, h)) return;
+    const RECT r = clientBox(client, s.targetW, s.targetH, float(x), float(y), float(w), float(h));
     uapad::gamewindow::setBlocked(Blocker::CharMake, game, &r, false);
 }
 
@@ -243,7 +227,6 @@ void send(State& s, int id, int times, const char* what) {
     if (s.told++ < 40) LOG_INFO("character make: %s - the game's 0x%X%s", what, unsigned(id), times > 1 ? " x8" : "");
     const auto fn = reinterpret_cast<SendMsgFn>(uintptr_t(read32(read32(window) + kSendMsgSlot)));
     for (int i = 0; i < times; ++i) fn(window, 0, kButtonMsg, id, 0, 0);
-    s.key.clear();
 }
 
 void act(State& s, cm::Part p, int index) {
@@ -252,7 +235,6 @@ void act(State& s, cm::Part p, int index) {
             const uint32_t window = gameMake();
             const uint32_t edit = window ? read32(window + kNameEdit) : 0;
             if (edit) reinterpret_cast<SetFocusFn>(uintptr_t(kSetFocus))(kWindowMgr, edit);
-            s.key.clear();
             break;
         }
         case cm::Part::HairBefore: send(s, cm::hairButton(false), 1, "the hair before"); break;
@@ -283,7 +265,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.codePage = codePage;
     if (on != s.on) {
         s.on = on;
-        s.key.clear();
         LOG_INFO("character make: [interface] char_make = %d", on ? 1 : 0);
     }
     const uint32_t window = gameMake();
@@ -296,7 +277,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     if (!s.shown || window != s.window) {
         LOG_INFO("character make: the game's window - the new one shows it (the account's sex %u)",
                  unsigned(read32(kSex)));
-        s.show.focusRow = -1;
+        s.row = -1;
     }
     s.window = window;
     s.k = float(k);
@@ -304,27 +285,6 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     s.fields = fieldsOf(s, window);
-    s.layout = cm::layout(targetWidth, targetHeight, s.scale);
-    s.show.hover = cm::Part::None;
-    s.show.hoverIndex = -1;
-    int cx = 0, cy = 0;
-    if (readHoverCursor(cx, cy)) {
-        const cm::Hit h = cm::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        s.show.hover = h.part;
-        s.show.hoverIndex = h.index;
-    }
-    const cm::Fields& f = s.fields;
-    std::string key = f.name + ';' + (f.focus ? "f" : "") + ';' + std::to_string(f.hair) + ',' +
-                      std::to_string(f.colour) + (f.face ? "p" : "") + ';' + std::to_string(int(s.show.hover)) + ',' +
-                      std::to_string(s.show.hoverIndex) + ',' + std::to_string(s.show.focusRow) + ';' +
-                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                      std::to_string(uistyle::generation());
-    for (int st : f.stats) key += ',' + std::to_string(st);
-    if (const std::string drawn = key + (uaui::readyAnywhere() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.33
-        s.key = drawn;
-        render(s);
-    }
     s.shown = true;
     block(s, game);
 }
@@ -369,7 +329,7 @@ static void liveFrame(State& s) {
         m.BindEventCallback("cm_act", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
             if (a.size() < 2) return;
             State& st = state();
-            st.show.focusRow = -1;  // the mouse leads now
+            st.row = -1;  // the mouse leads now
             act(st, cm::Part(a[0].Get<int>()), a[1].Get<int>());
         });
     });
@@ -378,7 +338,7 @@ static void liveFrame(State& s) {
     const cm::Fields& f = s.fields;
     std::string key = f.name + (f.focus ? "f" : "") + ';' + std::to_string(f.hair) +
                       ',' + std::to_string(f.colour) + ',' + std::to_string(uintptr_t(f.face)) + ';' +
-                      std::to_string(s.show.focusRow) + ';' + t.title + t.make;
+                      std::to_string(s.row) + ';' + t.title + t.make;
     for (int st : f.stats) key += ',' + std::to_string(st);
     if (key != s.liveKey) {
         s.liveKey = key;
@@ -386,7 +346,7 @@ static void liveFrame(State& s) {
         s.nameHint = t.nameHint, s.pairsHint = t.pairsHint, s.make = t.make, s.cancel = t.cancel;
         s.keysHint = t.keysHint;
         s.name = f.name, s.nameFocus = f.focus;
-        s.hair = std::to_string(f.hair), s.colour = std::to_string(f.colour), s.focusNo = s.show.focusRow;
+        s.hair = std::to_string(f.hair), s.colour = std::to_string(f.colour), s.focusNo = s.row;
         s.face = f.face && f.face->width > 0 ? uaui::picture(f.face, uaui::stamp(f.face), s.facePrev) : "";
         s.faceW = f.face ? float(f.face->width) : 0, s.faceH = f.face ? float(f.face->height) : 0;
         s.pairViews.resize(3);
@@ -460,7 +420,7 @@ void beforeGameDraw() {
 void padCommand(PadCommand c) {
     State& s = state();
     if (!s.shown) return;
-    int& row = s.show.focusRow;
+    int& row = s.row;
     const bool side = c == PadCommand::Left || c == PadCommand::Right;
     switch (c) {
         case PadCommand::Up: row = row <= 0 ? cm::kRows - 1 : row - 1; break;
@@ -476,7 +436,6 @@ void padCommand(PadCommand c) {
         else if (row == 1) act(s, after ? cm::Part::ColourAfter : cm::Part::ColourBefore, -1);
         else act(s, after ? cm::Part::PairRight : cm::Part::PairLeft, row - 2);
     }
-    s.key.clear();
 }
 
 bool key(UINT m, WPARAM wp, LPARAM) {  // 3.0.18-beta.228
@@ -485,27 +444,20 @@ bool key(UINT m, WPARAM wp, LPARAM) {  // 3.0.18-beta.228
     if (wp != VK_UP && wp != VK_DOWN && wp != VK_LEFT && wp != VK_RIGHT) return false;
     if (GetKeyState(VK_CONTROL) < 0 || GetKeyState(VK_MENU) < 0) return false;
     const bool sides = wp == VK_LEFT || wp == VK_RIGHT;
-    if (sides && !cm::keySides(s.show.focusRow)) return false;  // the name's: its caret, the game's
+    if (sides && !cm::keySides(s.row)) return false;  // the name's: its caret, the game's
     if (m == WM_KEYUP) return true;
     if (sides) {
         padCommand(wp == VK_RIGHT ? PadCommand::Right : PadCommand::Left);
     } else {
-        s.show.focusRow = cm::keyRow(s.show.focusRow, wp == VK_DOWN);
-        s.key.clear();
+        s.row = cm::keyRow(s.row, wp == VK_DOWN);
     }
-    if (s.told++ < 40) LOG_INFO("character make: a key - the row %d (-1 the name)", s.show.focusRow);
+    if (s.told++ < 40) LOG_INFO("character make: a key - the row %d (-1 the name)", s.row);
     return true;
 }
 
 bool box(int& x, int& y, int& w, int& h) {
     const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
+    return s.shown && s.live.box(x, y, w, h);
 }
 
 }  // namespace uagfx::win::charmakewin

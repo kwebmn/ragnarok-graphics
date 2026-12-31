@@ -95,8 +95,6 @@ TEST(launcher_play_state_running_wins) {
     CHECK(launcherview::playState(in) == PlayState::Play);
     in.offered = true;
     CHECK(launcherview::playState(in) == PlayState::Update);
-    in.downloading = true;
-    CHECK(launcherview::playState(in) == PlayState::Updating);
     in.gameRunning = true;  // never an update over a running game: another window
     CHECK(launcherview::playState(in) == PlayState::Running);
 }

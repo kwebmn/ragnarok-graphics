@@ -194,9 +194,8 @@ std::map<std::string, std::string> mapNames(const std::string& text);
 std::string shortName(const std::string& name);
 // 3.0.11-beta.200 (the tester: «в паті лісті виводиться назва файла мапи»): a map's words for a list - the client's
 // name, its code's number added where the name is more than one map's («Payon Cave 3»), else its code
-std::string mapWords(const std::map<std::string, std::string>& names, const std::string& code);
-// 3.0.19-beta.44 (R-XHRKGN: the party's panel 2.5 ms a frame on a laptop - mapWords goes through every map's name for
-// each call): the same words, the short names' counts made once - for a list asked each frame
+// 3.0.19-beta.44 (R-XHRKGN: the party's panel 2.5 ms a frame on a laptop - every map's name gone through for each
+// call): the short names' counts made once - for a list asked each frame
 class MapWords {
 public:
     MapWords() = default;

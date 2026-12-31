@@ -55,8 +55,6 @@ std::vector<MemberHp> membersHp();
 // HP share, buffs and their times) with its HP and most as the server told the party (-1, 0 not known); false: not a
 // member now, or the panel's parts not read this frame (its switch off, not in the world)
 bool memberOf(uint32_t account, partypanel::Member& out, int& hp, int& most);
-// The members the panel read this frame (the character's own not among them), in its order
-std::vector<uint32_t> memberIds();
 // As a press on its row: the skill waited for cast on it, else the way to it
 void pick(uint32_t account);
 // A skill waits for its target - a press on a member casts it there (the frames' gold edge)

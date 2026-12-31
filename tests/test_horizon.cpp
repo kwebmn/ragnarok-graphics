@@ -44,14 +44,9 @@ TEST(horizon_strip_geometry) {
     const horizon::Level sharp = horizon::levelForCard(3), full = horizon::levelForCard(2),
                          weak = horizon::levelForCard(1);
     CHECK(sharp.width == 8192 && sharp.height == 896 && sharp.steps == 128 && sharp.shadowSteps == 24);
-    CHECK(sharp.slices == 112);
-    CHECK(full.width == 4096 && full.height == 448 && full.steps == 128 && full.shadowSteps == 24 && full.slices == 64);
-    CHECK(weak.width == 2048 && weak.height == 224 && weak.steps == 64 && weak.shadowSteps == 0 && weak.slices == 28);
+    CHECK(full.width == 4096 && full.height == 448 && full.steps == 128 && full.shadowSteps == 24);
+    CHECK(weak.width == 2048 && weak.height == 224 && weak.steps == 64 && weak.shadowSteps == 0);
     CHECK(horizon::levelForCard(0).width == 2048 && horizon::levelForCard(4).width == 8192);
-    for (const horizon::Level& l : {sharp, full, weak}) {
-        CHECK(l.height % l.slices == 0);
-        CHECK(l.width * (l.height / l.slices) <= 65536);  // texels a frame
-    }
     const auto near = [](float a, float b) { return std::fabs(a - b) < 1e-5f; };
     CHECK(near(horizon::uOf(1, 0), 0.0f));
     CHECK(near(horizon::uOf(0, 1), 0.25f));
@@ -93,33 +88,6 @@ TEST(horizon_wanted) {
     CHECK(!horizon::wanted(true, false, true, false));
     CHECK(!horizon::wanted(true, true, false, false));
     CHECK(!horizon::wanted(true, true, true, true));
-}
-
-TEST(horizon_key_and_pack) {
-    horizon::Key a{"Prontera", {0.5f, -0.7f, 0.5f}, false, 1200.0f};
-    horizon::Key b = a;
-    b.sun[1] += 0.0005f;
-    CHECK(a == b);
-    b.sun[1] += 0.01f;
-    CHECK(!(a == b));
-    horizon::Key c = a;
-    c.region = "Payon";
-    CHECK(!(a == c));
-    horizon::Key d = a;
-    d.weak = true;
-    CHECK(!(a == d));
-    float out[horizon::kPackedFloats] = {};
-    const horizon::Climate lutie = horizon::climateOf("Lutie");
-    const horizon::Level l = horizon::levelForCard(2);
-    horizon::pack(lutie, 1200.0f, a.sun, l, 48, 96, out);
-    CHECK(out[0] == float(int(Land::Alps)));
-    CHECK(out[1] == float(lutie.seed));
-    CHECK(out[2] == 1200.0f);
-    CHECK(out[18] == 128.0f && out[19] == 24.0f);
-    CHECK(out[28] == 0.5f && out[29] == -0.7f && out[30] == 0.5f);
-    CHECK(out[32] == 4096.0f && out[33] == 448.0f);
-    CHECK(out[36] == 48.0f && out[37] == 96.0f);
-    CHECK(out[38] == lutie.sand.r && out[40] == lutie.sand.b);
 }
 
 // The CPU twin of the bake shader's land (core/horizon_terrain; shaders.cpp hz... the same math): its shape, its
@@ -206,42 +174,6 @@ TEST(horizon_light_by_the_night) {
     CHECK(mid.r > 0.3f && mid.r < 0.6f);
 }
 
-// The bake's progress, the renderers' twin state (core horizon::Bake): a slice of rows a frame, ready after the last,
-// faded in over a second; a new key (another region's map mid-bake, another level) starts it anew
-TEST(horizon_bake_by_slices) {
-    horizon::Bake b;
-    const horizon::Key k{"Prontera", {0.5f, -0.7f, 0.5f}, false, 1000.0f};
-    const horizon::Level l = horizon::levelForCard(2);  // 448 rows over 64 frames: 7 a frame
-    horizon::Slice s = horizon::step(b, k, l, 1000);
-    CHECK(s.restart && s.row0 == 0 && s.row1 == 7 && !s.last);
-    CHECK(!b.ready && horizon::fadeOf(b, 1000) == 0.0f);
-    for (int i = 1; i < 64; ++i) s = horizon::step(b, k, l, 1000 + uint64_t(i) * 16);
-    CHECK(s.last && s.row0 == 441 && s.row1 == 448 && !s.restart);
-    CHECK(b.ready && b.frames == 64);
-    const uint64_t at = 1000 + 63 * 16;
-    s = horizon::step(b, k, l, at + 100);
-    CHECK(s.row1 <= s.row0 && !s.restart && !s.last);  // nothing more to draw
-    CHECK(horizon::fadeOf(b, at + 500) > 0.45f && horizon::fadeOf(b, at + 500) < 0.55f);
-    CHECK(horizon::fadeOf(b, at + 2000) == 1.0f);
-}
-
-TEST(horizon_bake_restarts_on_a_new_key) {
-    horizon::Bake b;
-    const horizon::Level l = horizon::levelForCard(2);
-    const horizon::Key k{"Prontera", {0.5f, -0.7f, 0.5f}, false, 1000.0f};
-    horizon::step(b, k, l, 0);
-    horizon::step(b, k, l, 16);
-    horizon::Key m = k;
-    m.region = "Payon";
-    const horizon::Slice s = horizon::step(b, m, l, 32);  // a map of another region mid-bake
-    CHECK(s.restart && s.row0 == 0 && !b.ready && horizon::fadeOf(b, 32) == 0.0f);
-    horizon::Bake w;
-    for (int i = 0; i < 64; ++i) horizon::step(w, k, l, uint64_t(i));
-    CHECK(w.ready);
-    const horizon::Slice r = horizon::step(w, k, horizon::levelForCard(1), 100);  // the weak level's textures
-    CHECK(r.restart && r.row0 == 0 && r.row1 == 8 && !w.ready);  // 224 rows over 28 frames
-}
-
 // 3.0.22-beta.13 (the owner's R-VDN9YH «над горизонтом ... очень размыто», cmd_fild02): no wall right past the map's
 // edge - Comodo's islands stood at their whole height a step past the beach, up to the strip's roof; within 1500 of
 // the edge the land in every climate stays under 0.15 of its distance, its mountains and islands rising farther off
@@ -270,40 +202,6 @@ TEST(horizon_sea_shines_toward_the_horizon) {
     CHECK(horizon::seaShine(horizon::kRiseLow) < 0.2f);
     CHECK(horizon::seaShine(-0.01f) > horizon::seaShine(-0.03f));
     CHECK(horizon::seaShine(0.02f) == horizon::seaShine(-0.02f));
-}
-
-// 3.0.22-beta.15 (the owner 19.11 «можно» - the sun moving by the clock): the sun moved on more than a degree - the
-// strip's shadows drawn again slice by slice while it stays shown (no fade, no new textures); less than a degree, or
-// while they are being drawn, nothing new till they are done; the weak level draws no shadows, the sun nothing there
-TEST(horizon_bake_relights_as_the_sun_moves) {
-    horizon::Bake b;
-    const horizon::Level l = horizon::levelForCard(2);  // 64 frames of 7 rows
-    const horizon::Key k{"Prontera", {0.5f, -0.7f, 0.5f}, false, 1000.0f};
-    for (int i = 0; i < 64; ++i) horizon::step(b, k, l, uint64_t(i));
-    CHECK(b.ready);
-    horizon::Key small = k;
-    small.sun[0] += 0.01f;  // half a degree
-    const horizon::Slice none = horizon::step(b, small, l, 4000);
-    CHECK(!none.restart && !none.relight && none.row1 <= none.row0);
-    horizon::Key m = k;
-    m.sun[0] = 0.6f;
-    const horizon::Slice s = horizon::step(b, m, l, 5000);
-    CHECK(!s.restart && s.relight && s.row0 == 0 && s.row1 == 7 && !s.last);
-    CHECK(b.ready && horizon::fadeOf(b, 5000) == 1.0f);
-    horizon::Key again = m;
-    again.sun[2] = 0.3f;  // on again while its shadows are drawn: those finished first
-    horizon::Slice t = horizon::step(b, again, l, 5001);
-    CHECK(t.relight && t.row0 == 7 && !t.restart);
-    for (int i = 2; i < 64; ++i) t = horizon::step(b, again, l, 5000 + uint64_t(i));
-    CHECK(t.last && t.relight && b.ready && t.row1 == 448 && b.frames == 64);  // the first bake's frames kept
-    const horizon::Slice next = horizon::step(b, again, l, 6000);  // then for the sun as it stands now
-    CHECK(next.relight && next.row0 == 0);
-    horizon::Bake w;
-    const horizon::Level weak = horizon::levelForCard(1);
-    for (int i = 0; i < 28; ++i) horizon::step(w, k, weak, uint64_t(i));
-    CHECK(w.ready);
-    const horizon::Slice n = horizon::step(w, m, weak, 100);
-    CHECK(!n.restart && !n.relight && n.row1 <= n.row0);
 }
 
 // 3.0.22-beta.15: the panorama's light by the height of what lights it (the sky pass's twin): as before high up; a

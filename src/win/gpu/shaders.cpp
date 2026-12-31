@@ -809,7 +809,9 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out floa
 float3 townWindows(float2 uv, float2 du, float2 dv, float3 wall, float3 own, float3 across, bool drawn) {
     float4 w = mirrorTex.SampleGrad(samp0, uv, du, dv);
     float up = abs(across.x * r1 + across.y * r4 + across.z * r7) / max(length(across), 1e-12);
-    float lit = uiPixels.z * (1.0 - smoothstep(0.35, 0.6, up));  // an upright face's
+    // a wall's, not a flat roof's that has the same picture. 3.0.29-beta.44: the leaning ones too - of Veins' domes and
+    // Morroc's halls (the towns' models: up to 0.8 they are such walls, from 0.85 flat roofs and ledges)
+    float lit = uiPixels.z * (1.0 - smoothstep(0.78, 0.86, up));
     float d = saturate((dot(own, float3(0.299, 0.587, 0.114)) / max(w.a, 0.1) - 0.3) / 0.6);
     d = lerp(0.5, d, smoothstep(0.12, 0.3, w.a));  // 3.0.29-beta.39: black glass burns evenly, not dark orange
     // 3.0.29-beta.37: along one line of warm colours, orange to pale yellow: by it night_ps (litGlass) knows
@@ -1939,20 +1941,7 @@ WaterIn water_vs(VsIn i) {
 
 // The slope of a few travelling waves at a point of the water (world units): long swells and short ripples, each
 // its own way, so that the pattern never repeats on screen.
-float2 waveSlope(float2 p, float t) {
-    const float2 dir[5] = {float2(0.96, 0.28), float2(-0.51, 0.86), float2(0.2, -0.98), float2(-0.93, -0.37),
-                           float2(0.66, 0.75)};
-    const float len[5] = {23.0, 13.0, 7.3, 4.1, 2.3};
-    const float speed[5] = {2.1, 1.6, 1.2, 0.9, 0.7};
-    const float amp[5] = {0.30, 0.18, 0.08, 0.04, 0.02};
-    float2 g = float2(0.0, 0.0);
-    [unroll] for (int k = 0; k < 5; ++k) {
-        float w = 6.2831853 / len[k];
-        g += dir[k] * (amp[k] * w * cos(w * (dot(dir[k], p) - speed[k] * t)));
-    }
-    return g;
-}
-
+//
 // 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее ... и красивее?», «делай 1-5»): the
 // waves band-limited - the five travelling waves and three short ones in place of the ripples' noise (three noises a
 // pixel), each going down to nothing as its length falls under some 6 pixels of the picture there (`fw` the world
@@ -2028,7 +2017,6 @@ bool viewToPixelIn(float3 q, float2 size, out float2 tp) {
     tp = float2(q.x / q.z * f0 + cx, q.y / q.z * f1 + cy) * scale + 0.5 + float2(jitterX, jitterY);
     return all(tp >= 0.0) && all(tp < size);
 }
-bool viewToPixel(float3 q, out float2 tp) { return viewToPixelIn(q, targetSize, tp); }
 
 // What the reflected ray meets first in the picture (size: its pixels) before the water (screen-space reflection),
 // and how sure that is: 0 for the sky (the ray left the picture or met nothing).
@@ -2176,10 +2164,6 @@ float4 hzFetch(Texture2D t, float u, float v) {
     float4 a = t.Load(int3(x0, y0, 0)), b = t.Load(int3(x1, y0, 0));
     float4 c = t.Load(int3(x0, y1, 0)), d = t.Load(int3(x1, y1, 0));
     return lerp(lerp(a, b, ax), lerp(c, d, ax), ay);
-}
-float3 hzDisplay(float3 linearColour) {  // core horizon::toDisplay
-    float3 x = max(linearColour, 0.0) * 0.8;
-    return pow(saturate(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14)), 1.0 / 2.2);
 }
 void hzLightAt(float night, out float3 sun, out float3 ambient) {  // core horizon::lightAt
     float n = saturate(night);
@@ -2595,10 +2579,6 @@ float3 skyFromMap(float3 dir) {  // between its four texels round the way (no sa
     float3 c00 = tex1.Load(int3(x0, y0, 0)).rgb, c10 = tex1.Load(int3(x1, y0, 0)).rgb;
     float3 c01 = tex1.Load(int3(x0, y1, 0)).rgb, c11 = tex1.Load(int3(x1, y1, 0)).rgb;
     return lerp(lerp(c00, c10, f.x), lerp(c01, c11, f.x), f.y);
-}
-
-float3 waterReflection(float3 p, float3 r, bool lean, out float weight) {
-    return lean ? reflectionMarch(p, r, targetSize, 10, 1.6, weight) : reflectionIn(p, r, targetSize, weight);
 }
 
 // 2.7.17, the rain's puddles (floor_reflect_ps): what stands close by, in even steps of a unit, fading along the way.
@@ -7378,7 +7358,7 @@ float4 shafts_ps(PresentOut i) : SV_Target {
 }
 
 // 0.72, reflections on the floor (haze.cpp): what faces up - the floors of the dungeons and houses, the ground in the
-// rain - reflects the picture (t2, before it) along the mirrored view (waterReflection), the more the flatter one looks
+// rain - reflects the picture (t2, before it) along the mirrored view, the more the flatter one looks
 // along it. twinX its strength. 0.86: drawn at half the world's size (a pixel for four: a quarter of the rays),
 // premultiplied - none where nothing reflects - then laid over the world by half_over_ps. 2.7.36: twinW the night.
 float4 floor_reflect_ps(PresentOut i) : SV_Target {

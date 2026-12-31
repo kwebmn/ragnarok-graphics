@@ -58,7 +58,6 @@ bool watched(uint16_t id);  // the ids `read` takes
 // A watched packet's whole length: the fixed ones' as the server's packet_db has them (0x015a 66, 0x015c 90, 0x0184
 // 10, 0x016f 182), the others' at +2
 size_t lengthOf(const uint8_t* packet);
-std::string skillName(int id);
 // 3.0.27-beta.2: the request for the positions' rights and tax (0x014f, its kind 2 - what the game's «Посади» asks;
 // the server answers 0x0166 and 0x0160)
 std::vector<uint8_t> rightsAsk();  // the guild's skills (10000-10014) as the server's skill_db names them; "" else

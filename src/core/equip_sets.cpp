@@ -106,11 +106,6 @@ bool wornNow(const Set& set, const ew::Worn now[ew::kSlots]) {
     return true;
 }
 
-Click clickOf(const Set& set, const ew::Worn now[ew::kSlots]) {
-    if (set.things.empty()) return Click::Keep;
-    return wornNow(set, now) ? Click::AlreadyOn : Click::PutOn;
-}
-
 std::vector<Thing> missing(const Set& set, const std::vector<Owned>& bag, const ew::Worn now[ew::kSlots]) {
     std::vector<Thing> out;
     std::vector<bool> used(bag.size(), false);

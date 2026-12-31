@@ -1099,8 +1099,6 @@ bool memberOf(uint32_t account, pp::Member& out, int& hp, int& most) {
     return false;
 }
 
-std::vector<uint32_t> memberIds() { return state().rowsOf; }
-
 void pick(uint32_t account) {
     State& s = state();
     for (size_t i = 0; i < s.rowsOf.size(); ++i)

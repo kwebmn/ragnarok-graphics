@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "core/built_once.hpp"
 #include "core/card_place.hpp"
 #include "core/checks_now.hpp"
 #include "core/console_tiles.hpp"
@@ -76,20 +77,26 @@ constexpr int kOptionsWindow = 0xD;
 using uikit::options::ChoiceView;
 using uikit::options::NavView;
 using SetRowView = uikit::options::RowView;
-struct OptionRowView {
-    Rml::String label;
-    bool on = false;
-    int vol = 0;
+// 3.0.29-beta.44: what the rows are built of besides the window's own entry, search and mode
+struct BuiltOf {
+    unsigned reads = 0;  // the settings' file's
+    int theme = 0;
+    bool view3d = false;
+    std::string map;
+    oc::Values values;  // the game's own
+    bool operator==(const BuiltOf& o) const {
+        return reads == o.reads && theme == o.theme && view3d == o.view3d && map == o.map && values == o.values;
+    }
 };
 
 struct State {
     uilive::Window live;  // 3.0.18-beta.81
-    std::vector<OptionRowView> rowViews;
     // 3.0.18-beta.122: «Налаштування» - the section, the search, the rows shown, the config and the file they write
     uikit::options::Model m;  // 3.0.21-beta.3: what the markup shows (the entry, the search, the list, the rows)
     int shownSec = -1;
     Rml::String shownQuery;
-    ULONGLONG builtAt = 0, hotUntil = 0;  // when the rows were built last; built each frame until then
+    ULONGLONG hotUntil = 0;  // something done in the window until then: the file's mode is not taken over it
+    BuiltOnce<BuiltOf> built;  // 3.0.29-beta.44
     std::string rowsKey;
     const Config* config = nullptr;
     std::string iniPath;
@@ -105,34 +112,22 @@ struct State {
     std::string backKey, backToken;
     int backWait = 0;
     std::string shownNote;
-    ULONGLONG countAt = 0;  // when «Змінені» is counted next
     std::string themeNote;  // 3.0.27-beta.14: «Тема у файлі»'s last word (saved, taken, a line not understood)
     std::string layoutNote;  // 3.0.27-beta.14 (idea 11): «Розміщення у файлі»'s
     int warnTold = 0;
-    uisheet::Sheet sheet;  // 3.0.18-beta.34: the window drawn by uaUI
-    int sheetGen = 0;
-    bool sheetShown = false;
     WindowShadow shadow;
     bool on = false, shown = false;
     uint32_t hidden = 0;
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
     oc::Values values;
-    oc::Show show;
-    oc::Layout layout;
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
-    int dragging = -1;  // the slider held
     int told = 0;
     int scrollGroup = -1;  // 3.0.24-beta.2: «Детально» - the group the full mode scrolls to once laid out
     int scrollTries = 0;
     // 3.0.24-beta.3: «Перевіряємо зараз» - the checks marked done ([utility] checks_done), read once a second; the
     // open ones' count (0: no such entry - not a beta build, or nothing to check): the list's first entry then
     std::string checksDone;
-    ULONGLONG checksAt = 0;
+    unsigned settingsReads = 0, checksRead = ~0u;  // 3.0.29-beta.44: the file's reads; the one the checks are of
     int checks = 0;
     ULONGLONG resetArmedUntil = 0;  // 3.0.24-beta.5: «Усе за замовчуванням» pressed once - the second press until then
 };
@@ -186,25 +181,17 @@ oc::Texts texts() {
     return t;
 }
 
-void render(State& s) {
-    ++s.sheetGen;
-}
-
 void block(const State& s, HWND game) {
     RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    panel::Box b = s.layout.glass;
-    float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    int lx = 0, ly = 0, lw = 0, lh = 0;  // 3.0.18-beta.81: the live window's own box
-    if (s.live.box(lx, ly, lw, lh)) x0 = float(lx), y0 = float(ly), b.w = float(lw), b.h = float(lh);
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
+    int x = 0, y = 0, w = 0, h = 0;
+    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client) || !s.live.box(x, y, w, h)) return;
+    const RECT r = clientBox(client, s.targetW, s.targetH, float(x), float(y), float(w), float(h));
     uapad::gamewindow::setBlocked(Blocker::Options, game, &r, false);
 }
 
 void hide(State& s) {
     if (s.shown) uapad::gamewindow::setBlocked(Blocker::Options, nullptr, nullptr, false);
     s.shown = false;
-    s.dragging = -1;
 }
 
 void setVolume(State& s, int i, int volume);  // 3.0.24-beta.50: the switch and its slider as one
@@ -219,7 +206,6 @@ void toggle(State& s, int i) {
     send(window, 0, kRefresh, 0, 0, 0);  // its own checkboxes from the game's switches again
     if (s.told++ < 40) LOG_INFO("options: switch %d %s (its checkbox's 0x93)", i, now ? "on" : "off");
     s.values = valuesOf(window);
-    s.key.clear();
     // 3.0.24-beta.50 (the audit 28.11, item 11): a sound switched on at 0 heard - its slider half way
     if (i < 2) {
         const oc::SoundStep step = oc::afterSwitch(s.values.on[i], s.values.volume[i]);
@@ -236,7 +222,6 @@ void setVolume(State& s, int i, int volume) {
     reinterpret_cast<SendMsgFn>(uintptr_t(kOptionsSend))(window, slider, oc::kStepMsg, by, 0, 0);
     if (s.told++ < 40) LOG_INFO("options: volume %d to %d (its slider's message 8 by %d)", i, target, by);
     s.values = valuesOf(window);
-    s.key.clear();
     // 3.0.24-beta.50 (the audit 28.11, item 11: «Музика» on and silent): the slider to 0 switches the sound off, up
     // from 0 on
     if (oc::afterSlider(s.values.on[i], s.values.volume[i]).toggle) toggle(s, i);
@@ -247,18 +232,14 @@ void closeIt(State& s) {
     if (!window) return;
     if (s.told++ < 40) LOG_INFO("options: closed (the window's 0x87)");
     reinterpret_cast<SendMsgFn>(uintptr_t(kOptionsSend))(window, 0, kButtonMsg, oc::kCloseButton, 0, 0);
-    s.key.clear();
 }
 
 }  // namespace
 
-static void frameInner(HWND game, bool on, unsigned codePage, double k, int targetWidth,
-                       int targetHeight) {
+static void frameInner(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    (void)codePage;
     if (on != s.on) {
         s.on = on;
-        s.key.clear();
         LOG_INFO("options: [interface] settings_window = %d", on ? 1 : 0);  // 3.0.21-beta.7: its key now
     }
     const bool world = inGameWorld();
@@ -268,36 +249,12 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         hide(s);
         return;
     }
-    if (!s.shown) {
-        s.show = oc::Show{};
-        LOG_INFO("options: the game's options window - the new card shows it");
-    }
+    if (!s.shown) LOG_INFO("options: the game's options window - the new card shows it");
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
     s.targetW = targetWidth;
     s.targetH = targetHeight;
     s.values = valuesOf(window);
-    s.layout = oc::layout(targetWidth, targetHeight, s.scale);
-    s.show.hoverToggle = s.show.hoverSlider = -1;
-    s.show.hoverClose = false;
-    int cx = 0, cy = 0;
-    if (windowstack::cursorIn(winstack::Win::Options, cx, cy)) {
-        const oc::Hit h = oc::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == oc::Part::Toggle) s.show.hoverToggle = h.index;
-        if (h.part == oc::Part::Slider) s.show.hoverSlider = h.index;
-        s.show.hoverClose = h.part == oc::Part::Close;
-    }
-    std::string key = std::to_string(s.values.volume[0]) + ',' + std::to_string(s.values.volume[1]) + ';' +
-                      std::to_string(s.show.hoverToggle) + ',' + std::to_string(s.show.hoverSlider) +
-                      (s.show.hoverClose ? "x" : "") + ',' + std::to_string(s.show.focus) + ';' +
-                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + '#' +
-                      std::to_string(uistyle::generation());
-    for (bool b : s.values.on) key += b ? '1' : '0';
-    if (const std::string drawn = key + (uaui::ready() ? "u" : ""); drawn != s.key) {  // 3.0.18-beta.34
-        s.key = drawn;
-        render(s);
-    }
     s.shown = true;
     block(s, game);
 }
@@ -670,9 +627,9 @@ static void buildNav(State& s) {
 
 // 3.0.24-beta.3: the checks marked done read again (once a second, at once after «Працює ✓»); the list on the left
 // made again when their count changes - the entry shown stays the same entry
-static void readChecks(State& s, ULONGLONG now) {
-    if (now < s.checksAt) return;
-    s.checksAt = now + 1000;
+static void readChecks(State& s) {
+    if (s.checksRead == s.settingsReads) return;  // 3.0.29-beta.44: not once a second from the disk
+    s.checksRead = s.settingsReads;
     if (!checksnow::shown(kVersion) || s.iniPath.empty()) return;
     std::ifstream in(s.iniPath, std::ios::binary);
     std::stringstream text;
@@ -927,7 +884,7 @@ static void liveFrame(State& s) {
                 std::ofstream(file, std::ios::binary) << checksnow::workedNote(k, kVersion);
                 startCheckReport(file);
                 LOG_INFO("checks: «%s» works - marked, sent", k.id);
-                st.checksAt = 0;  // the list again at once
+                st.checksRead = ~0u;  // the list again at once
                 st.rowsKey.clear();
                 break;
             }
@@ -986,7 +943,7 @@ static void liveFrame(State& s) {
     if (!s.live.made()) return;
     backStep(s);  // 3.0.21-beta.10: a group on its way back goes on though the window is closed meanwhile
     if (!s.shown) {  // 3.0.18-beta.170 (R-CD8KCP: 0.14 ms a frame while closed): nothing built for a hidden card
-        s.live.frame(false, s.layout.x, s.layout.y, int(winstack::Win::Options), uikit::options::kWalked);
+        s.live.frame(false, 0, 0, int(winstack::Win::Options), uikit::options::kWalked);
         return;
     }
     if (const int level = Context::get().cardLevel(); level != s.defaultsLevel) {
@@ -1009,7 +966,7 @@ static void liveFrame(State& s) {
         s.shownQuery = "\x01";  // the counts and the rows again
         s.live.doc.dirtyAll();
     }
-    readChecks(s, GetTickCount64());  // 3.0.24-beta.3
+    readChecks(s);  // 3.0.24-beta.3
     if (s.resetArmedUntil && GetTickCount64() >= s.resetArmedUntil) {  // 3.0.24-beta.5: the second press not come
         s.resetArmedUntil = 0;
         s.m.resetBtn = say(settings::Text::SettingsResetAll);
@@ -1032,16 +989,17 @@ static void liveFrame(State& s) {
         s.rowsKey.clear();
         if (Rml::Element* pane = s.live.doc.byId("spane")) pane->SetScrollTop(0);  // another entry: from its top
     }
-    // 3.0.21-beta.3: an entry holds up to two hundred rows now - they are built anew each frame only for a moment
-    // after something is done in the window, else seven times a second (a change from outside - the console, the
-    // game's own keys - shows that much later)
+    // 3.0.29-beta.44: an entry holds up to 250 rows - built anew when the file has been read again (a click here, the
+    // console), the game's own values, the map, the view or the theme changed, else once a second (core/built_once)
     const ULONGLONG now = GetTickCount64();
-    if (s.rowsKey.empty()) s.hotUntil = now + 700;
-    if (!s.rowsKey.empty() && now >= s.hotUntil && now - s.builtAt < 150) {
+    const bool another = s.rowsKey.empty();  // another entry, search or mode
+    if (another) s.hotUntil = now + 700, s.built.again();
+    const bool read = s.built.of().reads != s.settingsReads;
+    if (!s.built.due(BuiltOf{s.settingsReads, uistyle::generation(), view3dwin::active(), readGameMap(), s.values},
+                     now)) {
         placeLive(s);
         return;
     }
-    s.builtAt = now;
     {  // 3.0.21-beta.10: what the entry says over its rows; «Змінені»'s count and its words when nothing is off
         const std::vector<settingswin::Nav>& list = settingswin::nav();
         const bool searching = !s.m.query.empty();
@@ -1061,9 +1019,7 @@ static void liveFrame(State& s) {
             s.m.none = none;
             s.live.doc.dirty("none");
         }
-        // counted at once after something is done in the window, else once a second (every row's value is read)
-        if (s.config && !searching && (now < s.hotUntil || now >= s.countAt)) {
-            s.countAt = now + 1000;
+        if (s.config && !searching && (another || read)) {  // every row's value is asked: only when one may differ
             const size_t navOffset = size_t(navOff(s));
             for (size_t i = 0; i + navOffset < s.m.nav.size() && i < list.size(); ++i) {
                 if (list[i].area != settingswin::kChangedArea) continue;
@@ -1124,8 +1080,8 @@ static void liveFrame(State& s) {
     scrollToGroup(s);
 }
 
-void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
-    frameInner(game, on, codePage, k, targetWidth, targetHeight);
+void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
+    frameInner(game, on, k, targetWidth, targetHeight);
     State& s = state();
     liveFrame(s);  // the old edition (the sheet) gone: the live window alone
 }
@@ -1160,38 +1116,14 @@ void beforeGameDraw() {
     if (s.on && inGameWorld()) hold(s, gameOptions(), true);
 }
 
-void padCommand(PadCommand c) {
-    State& s = state();
-    if (!s.shown) return;
-    int& f = s.show.focus;
-    if (f < 0) f = 0;
-    switch (c) {
-        case PadCommand::Up: f = f <= 0 ? 5 : f - 1; break;
-        case PadCommand::Down: f = f >= 5 ? 0 : f + 1; break;
-        case PadCommand::Left:
-        case PadCommand::Right:
-            if (f < 2) setVolume(s, f, s.values.volume[f] + (c == PadCommand::Right ? kPadStep : -kPadStep));
-            else toggle(s, f);
-            break;
-        case PadCommand::Press: toggle(s, f); break;
-        case PadCommand::Close: closeIt(s); break;
-    }
-    s.key.clear();
-}
-
 bool box(int& x, int& y, int& w, int& h) {
     const State& s = state();
-    if (!s.shown) return false;
-    if (s.live.box(x, y, w, h)) return true;  // 3.0.18-beta.81
-    x = s.layout.x;
-    y = s.layout.y;
-    w = s.layout.w;
-    h = s.layout.h;
-    return true;
+    return s.shown && s.live.box(x, y, w, h);
 }
 
-void setSettings(const Config* config, const std::string& iniPath) {
+void setSettings(const Config* config, const std::string& iniPath, unsigned reads) {
     State& s = state();
+    s.settingsReads = reads;
     s.config = config;
     s.iniPath = iniPath;
 }

@@ -3,7 +3,7 @@
 
 #include "core/d3d7.hpp"
 #include "core/pixel.hpp"
-#include "core/raster.hpp"
+#include "raster.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

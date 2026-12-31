@@ -896,16 +896,6 @@ std::vector<std::string> skillDescription(const std::string& aegis, const std::s
     return out;
 }
 
-std::vector<std::string> itemDescription(int id) {
-    State& s = state();
-    readTables(s);
-    std::vector<std::string> out;
-    const auto d = s.tables.items.find(std::to_string(id));
-    if (d == s.tables.items.end()) return out;
-    for (const std::string& l : d->second) out.push_back(utf8(s, gamewords::withoutColours(l)));
-    return out;
-}
-
 std::vector<std::string> itemDescriptionMarked(int id) {
     State& s = state();
     readTables(s);

@@ -47,27 +47,23 @@ TEST(equip_sets_kept_and_put_on) {
     CHECK(es::Set::parse("").things.empty());
 }
 
-// 3.0.18-beta.219 (the owner: «так и не понял как кнопкой 1 2 3 пользоваться, и оно как-то не функциональное» - a
-// click on an empty set did nothing, keeping one was the right button's alone): a set's click says itself
-TEST(equip_sets_click_keeps_puts_on_or_says_worn) {
+// 3.0.18-beta.219: whether all of a set is worn now - the same things at the same refine; an empty set is not
+TEST(equip_sets_say_whether_worn_now) {
     ew::Worn now[ew::kSlots];
     now[ew::Weapon] = worn(5, 1201, 7, 4001);
     now[ew::Armor] = worn(6, 2301, 4);
     const es::Set empty;
-    CHECK(es::clickOf(empty, now) == es::Click::Keep);  // empty: a click keeps what is worn
     CHECK(!es::wornNow(empty, now));
     const es::Set kept = es::capture(now);
     CHECK(es::wornNow(kept, now));
-    CHECK(es::clickOf(kept, now) == es::Click::AlreadyOn);  // all of it worn: nothing to do, said so
     ew::Worn later[ew::kSlots];
     later[ew::Armor] = worn(6, 2301, 4);
     later[ew::Weapon] = worn(9, 1101, 0);
     CHECK(!es::wornNow(kept, later));
-    CHECK(es::clickOf(kept, later) == es::Click::PutOn);
     ew::Worn refined[ew::kSlots];  // the same knife at another refine: not this set's
     refined[ew::Armor] = worn(6, 2301, 4);
     refined[ew::Weapon] = worn(5, 1201, 6, 4001);
-    CHECK(es::clickOf(kept, refined) == es::Click::PutOn);
+    CHECK(!es::wornNow(kept, refined));
 }
 
 // What a set holds but neither is worn nor in the bag (sold, stored) - told after it is put on
@@ -98,7 +94,6 @@ TEST(equip_sets_take_off_what_the_set_has_not) {
     now[ew::Weapon] = worn(5, 1201, 7);
     now[ew::Garment] = worn(8, 2501, 0);  // a manteau put on since
     CHECK(!es::wornNow(set, now));  // the manteau too: not just the set
-    CHECK(es::clickOf(set, now) == es::Click::PutOn);
     const std::vector<es::Step> steps = es::plan(set, {}, now);
     CHECK_EQ(steps.size(), size_t(1));
     CHECK(steps.size() == 1 && steps[0].off && steps[0].slot == ew::Garment);

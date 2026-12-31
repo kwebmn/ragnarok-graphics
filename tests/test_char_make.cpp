@@ -1,7 +1,6 @@
 // 3.0.11-beta.153 (task 3 of the remaining windows, the login's part three): the game's character make in the new look
 // (core/char_make) - the stats in the game's three pairs (STR - INT, AGI - LUK, VIT - DEX, each pair 10 together) and
-// the game's buttons moving a point inside a pair, the hair's style and colour, the card's places and the mouse, its
-// words and picture
+// the game's buttons moving a point inside a pair, the hair's style and colour, the hexagon
 #include <algorithm>
 #include <string>
 #include <utility>
@@ -13,8 +12,6 @@
 using namespace uagfx;
 
 namespace {
-
-std::pair<float, float> mid(const panel::Box& b) { return {b.x + b.w / 2, b.y + b.h / 2}; }
 
 charmake::Texts texts() {
     charmake::Texts t;
@@ -56,29 +53,6 @@ TEST(char_make_hair_buttons) {
     CHECK(charmake::colourPresses(true) == 1 && charmake::colourPresses(false) == 8);
     CHECK(charmake::kMakeButton == 0x76 && charmake::kCancelButton == 0x77);
 }
-
-// A card at the screen's middle: the face and the hair on the left, the name and the three pairs on the right, the two
-// buttons under them; the mouse over each part
-TEST(char_make_places_and_the_mouse) {
-    const charmake::Layout L = charmake::layout(1920, 1080, 1.0f);
-    CHECK(L.x + L.w / 2 > 900 && L.x + L.w / 2 < 1020);
-    CHECK(L.y + L.h / 2 > 480 && L.y + L.h / 2 < 600);
-    CHECK(L.face.x + L.face.w <= L.name.x);  // the face left of the name
-    for (int i = 0; i < 3; ++i) CHECK(L.pairs[i].y > L.name.y);
-    CHECK(L.make.y > L.pairs[2].y && L.cancel.y == L.make.y);
-    using P = charmake::Part;
-    CHECK(charmake::hitTest(L, mid(L.name).first, mid(L.name).second).part == P::Name);
-    const charmake::Hit left = charmake::hitTest(L, mid(L.pairLeft[1]).first, mid(L.pairLeft[1]).second);
-    CHECK(left.part == P::PairLeft && left.index == 1);
-    const charmake::Hit right = charmake::hitTest(L, mid(L.pairRight[2]).first, mid(L.pairRight[2]).second);
-    CHECK(right.part == P::PairRight && right.index == 2);
-    CHECK(charmake::hitTest(L, mid(L.hairAfter).first, mid(L.hairAfter).second).part == P::HairAfter);
-    CHECK(charmake::hitTest(L, mid(L.colourBefore).first, mid(L.colourBefore).second).part == P::ColourBefore);
-    CHECK(charmake::hitTest(L, mid(L.make).first, mid(L.make).second).part == P::Make);
-    CHECK(charmake::hitTest(L, mid(L.cancel).first, mid(L.cancel).second).part == P::Cancel);
-    CHECK(charmake::hitTest(L, -5, -5).part == P::None);
-}
-
 
 // 3.0.18-beta.228 (the keyboard concept, stage 5: the character make by the keys): ↑ ↓ go round the rows - the name
 // (-1: its field's caret takes ← →), the hair, its colour, the three pairs; ← → change the row chosen
@@ -134,4 +108,108 @@ TEST(char_make_hexagon_picture_follows_the_stats) {
         return (p.px[size_t(y) * size_t(p.width) + size_t(x)] >> 16) & 255;
     };
     CHECK(red(tall, c, y) > red(even, c, y) + 40);  // gold there now, the dark ground before
+}
+
+// 3.0.29-beta.44: the hexagon as it was drawn until then - each pixel's sixteen points asked of both shapes and its
+// distance to each of the 21 lines (20-230 ms a press on a quick processor, 100-240 on the players'); the quick
+// drawing must give the same picture
+namespace {
+struct P2 {
+    float x, y;
+};
+float segmentDistance(P2 p, P2 a, P2 b) {
+    const float dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+    float t = l > 0 ? ((p.x - a.x) * dx + (p.y - a.y) * dy) / l : 0;
+    t = std::clamp(t, 0.0f, 1.0f);
+    const float ex = a.x + t * dx - p.x, ey = a.y + t * dy - p.y;
+    return std::sqrt(ex * ex + ey * ey);
+}
+bool inside(const std::vector<P2>& poly, float x, float y) {  // even-odd
+    bool in = false;
+    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+        if ((poly[i].y > y) != (poly[j].y > y) &&
+            x < (poly[j].x - poly[i].x) * (y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+            in = !in;
+    return in;
+}
+// `top` (straight ARGB, its alpha scaled by `cover`) over the premultiplied pixel
+void over(uint32_t& px, uint32_t argb, float cover) {
+    const float a = float(argb >> 24) / 255.0f * std::clamp(cover, 0.0f, 1.0f);
+    if (a <= 0) return;
+    float c[4] = {float(px >> 24), float((px >> 16) & 255), float((px >> 8) & 255), float(px & 255)};
+    const float s[4] = {255.0f, float((argb >> 16) & 255), float((argb >> 8) & 255), float(argb & 255)};
+    for (int i = 0; i < 4; ++i) c[i] = s[i] * a + c[i] * (1 - a);
+    px = uint32_t(std::lround(c[0])) << 24 | uint32_t(std::lround(c[1])) << 16 | uint32_t(std::lround(c[2])) << 8 |
+         uint32_t(std::lround(c[3]));
+}
+panel::Picture slowHexagon(const int stats[6], int side) {
+    panel::Picture p;
+    if (side <= 0) return p;
+    p.width = p.height = side;
+    p.px.assign(size_t(side) * size_t(side), 0);
+    const float c = float(side) / 2, r = float(charmake::hexRadius(side)), line = std::max(1.0f, float(side) / 300.0f);
+    const auto at = [&](int k, float rr) {
+        const float a = -3.14159265f / 2 + float(k) * 3.14159265f / 3;
+        return P2{c + rr * std::cos(a), c + rr * std::sin(a)};
+    };
+    std::vector<P2> outer, shape;
+    for (int k = 0; k < 6; ++k) {
+        outer.push_back(at(k, r));
+        shape.push_back(at(k, r * float(std::clamp(stats[charmake::kHexOrder[k]], 0, 9)) / 9.0f));
+    }
+    std::vector<std::pair<P2, P2>> grid;
+    for (const float f : {1.0f, 2.0f / 3, 1.0f / 3})
+        for (int k = 0; k < 6; ++k) grid.push_back({at(k, r * f), at(k + 1, r * f)});
+    for (int k = 0; k < 3; ++k) grid.push_back({at(k, r), at(k + 3, r)});
+    constexpr int kSub = 4;
+    for (int y = 0; y < side; ++y)
+        for (int x = 0; x < side; ++x) {
+            uint32_t& px = p.px[size_t(y) * size_t(side) + size_t(x)];
+            int inOuter = 0, inShape = 0;
+            for (int sy = 0; sy < kSub; ++sy)
+                for (int sx = 0; sx < kSub; ++sx) {
+                    const float fx = float(x) + (float(sx) + 0.5f) / kSub, fy = float(y) + (float(sy) + 0.5f) / kSub;
+                    inOuter += inside(outer, fx, fy);
+                    inShape += inside(shape, fx, fy);
+                }
+            const P2 m{float(x) + 0.5f, float(y) + 0.5f};
+            over(px, 0xE00C1019, float(inOuter) / (kSub * kSub));
+            float g = 1e9f;
+            for (const auto& [a, b] : grid) g = std::min(g, segmentDistance(m, a, b));
+            over(px, 0xFF2E3650, line - g + 0.5f);
+            over(px, 0x8CD8B46A, float(inShape) / (kSub * kSub));
+            float e = 1e9f;
+            for (size_t i = 0; i < shape.size(); ++i) e = std::min(e, segmentDistance(m, shape[i], shape[(i + 1) % 6]));
+            over(px, 0xFFD8B46A, line * 1.5f - e + 0.5f);
+            float d = 1e9f;
+            for (const P2& q : shape) d = std::min(d, std::hypot(m.x - q.x, m.y - q.y));
+            over(px, 0xFFF1D9A0, line * 3.0f - d + 0.5f);
+        }
+    return p;
+}
+}  // namespace
+
+TEST(char_make_hexagon_quick_drawing_is_the_same_picture) {
+    const int sets[4][6] = {{5, 5, 5, 5, 5, 5}, {1, 9, 1, 9, 1, 9}, {9, 1, 5, 1, 7, 9}, {2, 3, 4, 8, 6, 7}};
+    for (const auto& stats : sets)
+        for (const int side : {60, 143, 260}) {
+            const panel::Picture was = slowHexagon(stats, side), now = charmake::hexPicture(stats, side);
+            CHECK_EQ(now.px.size(), was.px.size());
+            if (now.px.size() != was.px.size()) return;
+            int most = 0;
+            double sum = 0;
+            for (size_t i = 0; i < was.px.size(); ++i)
+                for (int s = 0; s < 32; s += 8) {
+                    const int d = std::abs(int(was.px[i] >> s & 255) - int(now.px[i] >> s & 255));
+                    most = std::max(most, d);
+                    sum += d;
+                }
+            CHECK(most <= 24);  // an edge's pixel: its share by sixteenths before, by its length now
+            CHECK(sum / double(was.px.size() * 4) < 0.15);
+        }
+    const panel::Picture even = slowHexagon(sets[0], 143), other = charmake::hexPicture(sets[1], 143);
+    size_t far = 0;  // other stats: another picture (what is compared above is the shape, not the ground)
+    for (size_t i = 0; i < even.px.size(); ++i)
+        far += std::abs(int(even.px[i] >> 16 & 255) - int(other.px[i] >> 16 & 255)) > 24;
+    CHECK(far > 1000);
 }

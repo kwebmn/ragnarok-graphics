@@ -1528,9 +1528,4 @@ int mapViewMarkAt(const MapView& m, const Scene& sc, float x, float y) {
     return best;
 }
 
-bool mapViewCellAt(const MapView& m, const Scene& sc, float x, float y, Cell& out) {
-    if (x < 0 || y < 0 || x >= float(m.w) || y >= float(m.h)) return false;
-    return cellUnder(viewOf(m, sc.map), sc.map, x, y, out);
-}
-
 }  // namespace uagfx::minimap

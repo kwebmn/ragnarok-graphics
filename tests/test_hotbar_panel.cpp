@@ -242,26 +242,12 @@ TEST(hotbar_lift_click_or_drag) {
     CHECK(!hotbar::moved(none, 500, 500, 99999, 1.0f));  // nothing pressed
 }
 
-// 3.0.11-beta.147: a lifted icon let go - over another cell: the two swapped; well off the bar (24 px x the scale past
-// its glass): its slot emptied; over its own cell, the bar's other parts or just past its edge: nothing
-TEST(hotbar_lifted_icon_let_go) {
+// 3.0.11-beta.147: a lifted icon let go well off the bar (24 px x the scale past its glass) is taken off it
+TEST(hotbar_away_from_the_bar) {
     const hotbar::Layout L = hotbar::layout(hotbar::Mode::Normal, 400, 200, 1.0f);
-    const auto at = [&](const hotbar::Layout& Y, int from, const panel::Box& b) {
-        return hotbar::letGo(Y, from, b.x + b.w / 2, b.y + b.h / 2);
-    };
-    hotbar::Release r = at(L, 2, L.cells[6]);
-    CHECK(r.what == hotbar::Let::Swap && r.cell == 6);
-    CHECK(at(L, 2, L.cells[2]).what == hotbar::Let::Nothing);
-    CHECK(at(L, 2, L.toggle).what == hotbar::Let::Nothing && at(L, 2, L.row).what == hotbar::Let::Nothing);
-    CHECK(hotbar::letGo(L, 2, L.glass.x + 100, L.glass.y - 10).what == hotbar::Let::Nothing);  // just over its edge
-    r = hotbar::letGo(L, 2, L.glass.x + 100, L.glass.y - 30);
-    CHECK(r.what == hotbar::Let::Empty && r.cell == 2);
-    CHECK(hotbar::letGo(L, 2, -500, -400).what == hotbar::Let::Empty);  // far off, outside its picture
-    CHECK(hotbar::away(L, -500, -400) && !hotbar::away(L, L.glass.x + 100, L.glass.y - 10));
-    const hotbar::Layout B = hotbar::layout(hotbar::Mode::Battle, 400, 300, 1.0f);
-    r = at(B, 0, B.cells[26]);
-    CHECK(r.what == hotbar::Let::Swap && r.cell == 26);
-    CHECK(hotbar::letGo(L, -1, -500, -400).what == hotbar::Let::Nothing);  // nothing lifted
+    CHECK(hotbar::away(L, -500, -400) && hotbar::away(L, L.glass.x + 100, L.glass.y - 30));
+    CHECK(!hotbar::away(L, L.glass.x + 100, L.glass.y - 10));  // just over its edge
+    CHECK(!hotbar::away(L, L.cells[2].x + 1, L.cells[2].y + 1));
 }
 
 // 3.0.11-beta.147: a lifted icon at the cursor - on a dark plate, a little faded; well off the bar a red badge with a

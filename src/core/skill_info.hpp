@@ -26,12 +26,11 @@ bool quest(int id);
 bool wedding(int id);
 bool soulLink(int id);
 const char* name(int id);  // 3.0.11-beta.228: "" none
-// 3.0.18-beta.244: the card's facts ("" / 0 none); idOf: a skill by its AEGIS name, 0 none
+// 3.0.18-beta.244: the card's facts ("" / 0 none)
 const char* aegis(int id);
 int most(int id);
 int element(int id);
 const char* kind(int id);
-int idOf(const char* aegis);
 // Every skill of the tree, by its number
 std::vector<int> all();
 

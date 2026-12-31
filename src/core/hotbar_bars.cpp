@@ -102,18 +102,6 @@ int dropUnlearned(Bar& bar, const std::set<std::string>& learned) {
     return dropped;
 }
 
-void swapSlots(Bar& bar, int a, int b) {
-    if (a < 0 || b < 0 || a >= kBarSlots || b >= kBarSlots) return;
-    std::swap(bar.slots[size_t(a)], bar.slots[size_t(b)]);
-    std::swap(bar.levels[size_t(a)], bar.levels[size_t(b)]);
-}
-
-void emptySlot(Bar& bar, int slot) {
-    if (slot < 0 || slot >= kBarSlots) return;
-    bar.slots[size_t(slot)].clear();
-    bar.levels[size_t(slot)] = 0;
-}
-
 bool BarOwner::cameIn(bool world, const std::string& name) {
     if (!world) {  // the login screens: the game reads its F-row anew at the next entry
         of_.clear();

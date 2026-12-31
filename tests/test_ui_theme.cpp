@@ -329,3 +329,17 @@ TEST(ui_theme_winter_frosts_the_windows) {
     b.winter = true;
     CHECK(a != b);  // the themes made again when winter comes
 }
+
+// 3.0.29-beta.44 (the audit, task 19): a style's colours and numbers found by hand, not by a regular expression - what
+// is no colour left alone, a number after its property alone made bigger
+TEST(ui_theme_a_styles_colours_and_numbers_by_hand) {
+    uitheme::Theme t = uitheme::named("light");
+    std::string bad;
+    uitheme::read("radius = 2\nedge = 3\n", t, bad);
+    const auto same = [&](const std::string& css) { return uitheme::themedCss(t, css) == css; };
+    CHECK(same("#a_10141c { x: y; }") && same("#1014 { x: #1; }") && same(".a { x: #10141c7; }"));  // 7 figures: none
+    CHECK(same(".a { x: #10141c_; y: #10141cz; z: #10141ccc0; w: #; }") && same("#"));
+    CHECK(uitheme::themedCss(t, ".a { color: #10141c-; }") == ".a { color: #f6f8fc-; }");  // a word's end
+    CHECK(uitheme::themedCss(t, ".a{border:1dp;border-width:\n 2.5dp;border-radius:4dp 5dp;border-width:thin;}") ==
+          ".a{border:3dp;border-width:\n 7.5dp;border-radius:8dp 5dp;border-width:thin;}");
+}

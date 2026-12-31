@@ -70,11 +70,11 @@ struct FirstRun {
 FirstRun firstRunFor(const Layout& L);
 int firstRunAt(const FirstRun& f, float x, float y);  // a card 0..3, kKindCards «Пропустити», -1 none
 
-// What the big button does now: the game running - another window (never an update over it); an update coming in;
-// one offered; else play
-enum class PlayState : uint8_t { Update, Updating, Play, Running };
+// What the big button does now: the game running - another window (never an update over it); an update offered; else
+// play (an update coming in has a window of its own: app/modes)
+enum class PlayState : uint8_t { Update, Play, Running };
 struct PlayInputs {
-    bool offered = false, downloading = false, gameRunning = false;
+    bool offered = false, gameRunning = false;
 };
 PlayState playState(const PlayInputs& in);
 

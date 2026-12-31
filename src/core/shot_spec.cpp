@@ -37,8 +37,6 @@ std::string withCrop(const std::string& path, float x, float y, float w, float h
     return path + buf;
 }
 
-std::string withShrink(const std::string& path, int n) { return path + "|/" + std::to_string(n); }
-
 std::vector<uint8_t> shrunk(const uint8_t* bgra, int width, int height, size_t pitch, int n, int& w, int& h) {
     n = std::max(1, n);
     w = std::max(1, width / n);

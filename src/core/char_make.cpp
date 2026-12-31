@@ -28,13 +28,60 @@ float segmentDistance(P2 p, P2 a, P2 b) {
     const float ex = a.x + t * dx - p.x, ey = a.y + t * dy - p.y;
     return std::sqrt(ex * ex + ey * ey);
 }
-bool inside(const std::vector<P2>& poly, float x, float y) {  // even-odd
-    bool in = false;
-    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
-        if ((poly[i].y > y) != (poly[j].y > y) &&
-            x < (poly[j].x - poly[i].x) * (y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
-            in = !in;
-    return in;
+// One row of a picture's pixels: how much of each a part covers, and where on the row it has any
+struct Row {
+    std::vector<float> cover;
+    int from = 0, to = 0;
+    explicit Row(int side) : cover(size_t(side), 0.0f), from(side) {}
+    void clear() {
+        for (int x = from; x < to; ++x) cover[size_t(x)] = 0;
+        from = int(cover.size()), to = 0;
+    }
+    bool take(float a, float b, int& x0, int& x1) {  // the pixels a..b touches
+        x0 = std::max(0, int(std::max(a, 0.0f))), x1 = std::min(int(cover.size()), int(std::max(b, 0.0f)) + 1);
+        if (x0 >= x1) return false;
+        from = std::min(from, x0), to = std::max(to, x1);
+        return true;
+    }
+};
+// A polygon's (even-odd): along four lines of the row the lengths inside, exact
+void fill(const std::vector<P2>& poly, int y, Row& row) {
+    constexpr int kLines = 4;
+    for (int k = 0; k < kLines; ++k) {
+        const float fy = float(y) + (float(k) + 0.5f) / kLines;
+        float at[8];
+        int n = 0;
+        for (size_t i = 0, j = poly.size() - 1; i < poly.size() && n < 8; j = i++)
+            if ((poly[i].y > fy) != (poly[j].y > fy))
+                at[n++] = (poly[j].x - poly[i].x) * (fy - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x;
+        std::sort(at, at + n);
+        for (int i = 0; i + 1 < n; i += 2) {
+            int x0 = 0, x1 = 0;
+            if (!row.take(at[i], at[i + 1], x0, x1)) continue;
+            for (int x = x0; x < x1; ++x) {
+                const float in = std::min(at[i + 1], float(x + 1)) - std::max(at[i], float(x));
+                if (in > 0) row.cover[size_t(x)] += in / kLines;
+            }
+        }
+    }
+}
+// A line `half` wide each way with a soft half pixel past it, over what the row has: where lines cross - once
+void stroke(P2 a, P2 b, float half, int y, Row& row) {
+    const float reach = half + 0.5f, fy = float(y) + 0.5f, dy = b.y - a.y;
+    float t0 = 0, t1 = 1;  // the part of the line near this row
+    if (std::fabs(dy) > 1e-3f) {
+        t0 = (fy - reach - a.y) / dy, t1 = (fy + reach - a.y) / dy;
+        if (t0 > t1) std::swap(t0, t1);
+        t0 = std::max(t0, 0.0f), t1 = std::min(t1, 1.0f);
+        if (t0 > t1) return;
+    } else if (std::fabs(fy - a.y) > reach) {
+        return;
+    }
+    const float xa = a.x + (b.x - a.x) * t0, xb = a.x + (b.x - a.x) * t1;
+    int x0 = 0, x1 = 0;
+    if (!row.take(std::min(xa, xb) - reach - 0.5f, std::max(xa, xb) + reach + 0.5f, x0, x1)) return;
+    for (int x = x0; x < x1; ++x)
+        row.cover[size_t(x)] = std::max(row.cover[size_t(x)], reach - segmentDistance(P2{float(x) + 0.5f, fy}, a, b));
 }
 // `top` (straight ARGB, its alpha scaled by `cover`) over the premultiplied pixel
 void over(uint32_t& px, uint32_t argb, float cover) {
@@ -43,8 +90,7 @@ void over(uint32_t& px, uint32_t argb, float cover) {
     float c[4] = {float(px >> 24), float((px >> 16) & 255), float((px >> 8) & 255), float(px & 255)};
     const float s[4] = {255.0f, float((argb >> 16) & 255), float((argb >> 8) & 255), float(argb & 255)};
     for (int i = 0; i < 4; ++i) c[i] = s[i] * a + c[i] * (1 - a);
-    px = uint32_t(std::lround(c[0])) << 24 | uint32_t(std::lround(c[1])) << 16 | uint32_t(std::lround(c[2])) << 8 |
-         uint32_t(std::lround(c[3]));
+    px = uint32_t(c[0] + 0.5f) << 24 | uint32_t(c[1] + 0.5f) << 16 | uint32_t(c[2] + 0.5f) << 8 | uint32_t(c[3] + 0.5f);
 }
 }  // namespace
 
@@ -67,38 +113,32 @@ panel::Picture hexPicture(const int stats[6], int side) {
     for (const float f : {1.0f, 2.0f / 3, 1.0f / 3})
         for (int k = 0; k < 6; ++k) grid.push_back({at(k, r * f), at(k + 1, r * f)});
     for (int k = 0; k < 3; ++k) grid.push_back({at(k, r), at(k + 3, r)});
-    constexpr int kSub = 4;
-    for (int y = 0; y < side; ++y)
-        for (int x = 0; x < side; ++x) {
-            uint32_t& px = p.px[size_t(y) * size_t(side) + size_t(x)];
-            int inOuter = 0, inShape = 0;
-            for (int sy = 0; sy < kSub; ++sy)
-                for (int sx = 0; sx < kSub; ++sx) {
-                    const float fx = float(x) + (float(sx) + 0.5f) / kSub, fy = float(y) + (float(sy) + 0.5f) / kSub;
-                    inOuter += inside(outer, fx, fy);
-                    inShape += inside(shape, fx, fy);
-                }
-            const P2 m{float(x) + 0.5f, float(y) + 0.5f};
-            over(px, 0xE00C1019, float(inOuter) / (kSub * kSub));
-            float g = 1e9f;
-            for (const auto& [a, b] : grid) g = std::min(g, segmentDistance(m, a, b));
-            over(px, 0xFF2E3650, line - g + 0.5f);
-            over(px, 0x8CD8B46A, float(inShape) / (kSub * kSub));
-            float e = 1e9f;
-            for (size_t i = 0; i < shape.size(); ++i) e = std::min(e, segmentDistance(m, shape[i], shape[(i + 1) % 6]));
-            over(px, 0xFFD8B46A, line * 1.5f - e + 0.5f);
-            float d = 1e9f;
-            for (const P2& q : shape) d = std::min(d, std::hypot(m.x - q.x, m.y - q.y));
-            over(px, 0xFFF1D9A0, line * 3.0f - d + 0.5f);
-        }
+    // 3.0.29-beta.44 (the audit, task 5): row by row, each part where it is - until then every pixel asked for its
+    // sixteen points in both shapes and its distance to all 21 lines: 100-240 ms on players' computers at each press
+    Row row(side);
+    const auto put = [&](int y, uint32_t argb) {
+        uint32_t* px = p.px.data() + size_t(y) * size_t(side);
+        for (int x = row.from; x < row.to; ++x) over(px[x], argb, row.cover[size_t(x)]);
+        row.clear();
+    };
+    for (int y = 0; y < side; ++y) {
+        fill(outer, y, row);
+        put(y, 0xE00C1019);
+        for (const auto& [a, b] : grid) stroke(a, b, line, y, row);
+        put(y, 0xFF2E3650);
+        fill(shape, y, row);
+        put(y, 0x8CD8B46A);
+        for (size_t i = 0; i < shape.size(); ++i) stroke(shape[i], shape[(i + 1) % 6], line * 1.5f, y, row);
+        put(y, 0xFFD8B46A);
+        for (const P2& q : shape) stroke(q, q, line * 3.0f, y, row);
+        put(y, 0xFFF1D9A0);
+    }
     return p;
 }
+
 namespace {
 
-// At scale 1: the card 620 wide, 22 in; the face 128; a row 34; the buttons 42 high
-constexpr float kW = 620, kPad = 22, kTitleH = 40, kFace = 128, kRowH = 34, kButtonH = 42, kLeftW = 200;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
-constexpr uint32_t kMuted = 0x9AA3B5, kBlue = 0x3D7EEB, kBlack = 0x000000;
+constexpr float kFace = 128;  // at scale 1
 
 }  // namespace
 
@@ -130,71 +170,5 @@ int keyRow(int row, bool down) {  // 3.0.18-beta.228
 }
 
 bool keySides(int row) { return row >= 0 && row < kRows; }
-
-Layout layout(int targetW, int targetH, float scale) {
-    Layout L;
-    const float s = scale > 0 ? scale : 1.0f;
-    L.s = s;
-    const float pad = kPad * s, w = kW * s, row = kRowH * s, arrow = 28 * s;
-    L.title = panel::Box{pad, pad, w - 2 * pad, kTitleH * s};
-    const float top = pad + kTitleH * s + 10 * s, lw = kLeftW * s;
-    // the left column: the face, the hair's style and colour under it
-    L.face = panel::Box{pad + (lw - kFace * s) / 2, top, kFace * s, kFace * s};
-    float y = top + kFace * s + 14 * s;
-    const auto chooser = [&](panel::Box& label, panel::Box& before, panel::Box& value, panel::Box& after) {
-        label = panel::Box{pad, y, lw, 18 * s};
-        y += 20 * s;
-        before = panel::Box{pad, y + (row - arrow) / 2, arrow, arrow};
-        value = panel::Box{pad + arrow, y, lw - 2 * arrow, row};
-        after = panel::Box{pad + lw - arrow, y + (row - arrow) / 2, arrow, arrow};
-        y += row + 8 * s;
-    };
-    chooser(L.hairLabel, L.hairBefore, L.hairValue, L.hairAfter);
-    chooser(L.colourLabel, L.colourBefore, L.colourValue, L.colourAfter);
-    const float leftBottom = y;
-    // the right column: the name, the three pairs
-    const float rx = pad + lw + 24 * s, rw = w - pad - rx;
-    L.nameLabel = panel::Box{rx, top, rw, 18 * s};
-    L.name = panel::Box{rx, top + 22 * s, rw, 36 * s};
-    float py = top + 22 * s + 36 * s + 22 * s;
-    for (int i = 0; i < 3; ++i) {
-        // + STR 5 [gold | blue] 5 INT + : each stat's own plus beside it (the point comes from its pair)
-        L.pairs[i] = panel::Box{rx, py, rw, row};
-        L.pairLeft[i] = panel::Box{rx, py + (row - arrow) / 2, arrow, arrow};
-        L.leftWords[i] = panel::Box{rx + arrow + 8 * s, py, 60 * s, row};
-        L.pairRight[i] = panel::Box{rx + rw - arrow, py + (row - arrow) / 2, arrow, arrow};
-        L.rightWords[i] = panel::Box{L.pairRight[i].x - 8 * s - 60 * s, py, 60 * s, row};
-        const float bx = L.leftWords[i].x + 60 * s + 6 * s, bw = L.rightWords[i].x - 6 * s - bx;
-        L.pairBar[i] = panel::Box{bx, py + row / 2 - 4 * s, bw, 8 * s};
-        py += row + 10 * s;
-    }
-    L.pairsHint = panel::Box{rx, py, rw, 18 * s};
-    py += 18 * s;
-    const float by = std::max(leftBottom, py) + 14 * s, bw = (w - 2 * pad - 14 * s) / 2;
-    L.make = panel::Box{pad, by, bw, kButtonH * s};
-    L.cancel = panel::Box{pad + bw + 14 * s, by, bw, kButtonH * s};
-    const float h = by + kButtonH * s + pad;
-    L.glass = panel::Box{0, 0, w, h};
-    L.w = int(std::ceil(w));
-    L.h = int(std::ceil(h));
-    L.x = std::max(0, targetW / 2 - L.w / 2);
-    L.y = std::max(0, targetH / 2 - L.h / 2);
-    return L;
-}
-
-Hit hitTest(const Layout& L, float x, float y) {
-    if (L.name.contains(x, y)) return Hit{Part::Name, -1};
-    if (L.hairBefore.contains(x, y)) return Hit{Part::HairBefore, -1};
-    if (L.hairAfter.contains(x, y)) return Hit{Part::HairAfter, -1};
-    if (L.colourBefore.contains(x, y)) return Hit{Part::ColourBefore, -1};
-    if (L.colourAfter.contains(x, y)) return Hit{Part::ColourAfter, -1};
-    for (int i = 0; i < 3; ++i) {
-        if (L.pairLeft[i].contains(x, y)) return Hit{Part::PairLeft, i};
-        if (L.pairRight[i].contains(x, y)) return Hit{Part::PairRight, i};
-    }
-    if (L.make.contains(x, y)) return Hit{Part::Make, -1};
-    if (L.cancel.contains(x, y)) return Hit{Part::Cancel, -1};
-    return Hit{};
-}
 
 }  // namespace uagfx::charmake

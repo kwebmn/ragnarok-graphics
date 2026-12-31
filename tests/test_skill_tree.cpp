@@ -65,8 +65,6 @@ TEST(skill_info_card_facts_and_the_jobs) {
     CHECK_EQ(std::string(skillinfo::aegis(19)), std::string("MG_FIREBOLT"));
     CHECK_EQ(skillinfo::element(19), 3);  // fire
     CHECK_EQ(std::string(skillinfo::kind(19)), std::string("magic"));
-    CHECK_EQ(skillinfo::idOf("MG_FIREBOLT"), 19);
-    CHECK_EQ(skillinfo::idOf("NO_SUCH_SKILL"), 0);
     CHECK_EQ(std::string(skillinfo::aegis(99999)), std::string());
     const std::vector<int> jobs = skilltree::jobs();
     CHECK(!jobs.empty() && jobs.front() == 0);  // Novice first

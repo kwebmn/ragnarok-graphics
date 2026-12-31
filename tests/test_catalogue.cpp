@@ -189,9 +189,6 @@ TEST(catalogue_feeds_the_interface_sections) {
     CHECK(minimap);
     CHECK(windows);
     CHECK(chat);
-    const std::vector<const char*>& pad = padInterfaceKeys();
-    CHECK(std::any_of(pad.begin(), pad.end(), [](const char* k) { return std::string(k) == "interface.pad_walk"; }));
-    CHECK(std::none_of(pad.begin(), pad.end(), [](const char* k) { return std::string(k) == "pad.enabled"; }));
 }
 
 // 3.0.21-beta.2 (step 2: the console's laboratory): the trials by area, the diagnostics that apply at once, what a
