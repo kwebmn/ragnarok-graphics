@@ -1,3 +1,15 @@
+# uaRO Graphics 3.0.29-beta.52 — what's new · 2026-12-31
+
+- «Items», «Storage» and «Cart» are written anew on one common base: each had its own copy of the same work, and each was mended apart. They look and work as before, but for what is told below.
+- The storage no longer opens over «Items»: with no room on either side the bag moves aside, and goes back to its place when the storage closes. The same for «Equipment» and «Trade».
+- Several things picked in the storage and dragged over the cart go into the cart (they went into the bag); from the cart into the storage too. With the storage and the cart open at once, all the picked things of the bag go where they are let go, not one of them.
+- A thing let go outside the game's window no longer hangs on the cursor: the drag is over, the thing stays where it was. The same in «Equipment», «Skills» and the guild's window.
+- A thing that does not fit is told of at once in the window's foot, and as many as fit are moved; before, the whole of it was asked for and the server moved nothing.
+- While several things are moved one after another, a «How many?» you opened yourself (in a trade or a shop) is no longer answered for you with the most.
+- After the last potion of a cell is used, a quick next click no longer uses the thing that has moved into its place.
+- Choice of things (arrows, forging, the incubator and others): Enter chooses the marked row; with nothing marked the button is dim.
+- A window opened beside another is no longer drawn for one frame at its old place. The four buttons of the pet's window stand in line with the bars above them.
+
 # uaRO Graphics 3.0.29-beta.51 — what's new · 2026-12-31
 
 - Sixteen windows are written anew on one common base: pet, friends and party, chat macros, whisper settings, an NPC's talk, requests and messages, «How many?», the shops, choice of things, the command list, a chat room, the tip of the day, the server's choice. They look and work as before; about five thousand lines of code are gone.
