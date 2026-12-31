@@ -1,3 +1,15 @@
+# uaRO Graphics 3.0.29-beta.57 — what's new · 2027-01-01
+
+- «Shop» (an NPC's): a bar beside the wares and the cart shows how much more there is and can be pulled; before, nothing told that a list goes on.
+- «Shop»: a search that finds nothing and a bag with nothing to sell say so instead of an empty list.
+- «Shop»: the mark of a chosen row no longer shifts its icon and name, the headings stand over their columns, and a long name ends with dots.
+- «Shop»: the names tell the cards put into a thing and its slots, as in «Items».
+- «Shop»: a double click counts only when both presses fall on the same item; − and + in the cart leave the lists where they stand.
+- «Shop»: a thing with a card or from +5 up is asked about before the sale also when its amount is typed; the question is dropped when the list changes.
+- «Shop»: the search is a common field now - all of it chosen by Ctrl+A, words pasted, the caret always in sight. Esc first leaves the chat's line when you are typing there.
+- «Shop»: its corner stands still while you pull it, and the title let go outside the game's window no longer sticks to the cursor.
+- Inside: the driver finds, hides and tells the game's own windows in one common way in about forty places that each had their own. Nothing should look or work differently; if a window does, please send a report.
+
 # uaRO Graphics 3.0.29-beta.56 — what's new · 2027-01-01
 
 - «Skills»: the list is as tall as the tab has skills - with a few of them the window used to stay eight rows tall, and with its corner pulled further down the rows ran out of it.
