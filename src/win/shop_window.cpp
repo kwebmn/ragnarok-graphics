@@ -9,12 +9,10 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
 
-#include "core/bytes.hpp"
 #include "core/char_status.hpp"
 #include "core/hotbar_panel.hpp"
 #include "core/layout.hpp"
@@ -31,6 +29,7 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_item.hpp"
 #include "win/item_net.hpp"
 #include "win/item_window.hpp"
 #include "win/log.hpp"
@@ -58,8 +57,6 @@ namespace sw = uagfx::shopwin;
 // cart (0x17: FUN_004b35d0 - 6 / 0x76 its OK, sent as an NPC's shop's while its [0x28] is 0; 0x77 its cancel) and the
 // sell cart (0x18: FUN_004b6b70, the same buttons); a window's shown flag +0x38, its SendMsg the vtable's +0x94
 constexpr uint32_t kWindowMgr = 0x727ED8;
-// 3.0.24-beta.47: the arrows worn now - the ammo place's index (win/equip_window's kAmmoNow); the wear place's ammo bit
-constexpr uint32_t kAmmoNow = 0x771148 + 0xEEC, kAmmoBit = 0x8000;
 constexpr uint32_t kListAt = kWindowMgr + 0xEC, kBuyAt = kWindowMgr + 0xF0, kSellAt = kWindowMgr + 0xF4;
 constexpr uint32_t kChooseAt = kWindowMgr + 0xF8;
 constexpr uint32_t kListClass = 0x69B3E0, kBuyClass = 0x69B5A8, kSellClass = 0x69B6D8, kChooseClass = 0x699410;
@@ -70,11 +67,6 @@ constexpr uint32_t kBarAt = kWindowMgr + 0xD0, kBarClass = 0x6988C8;
 constexpr uint32_t kBuySendMsg = 0x4B35D0, kSellSendMsg = 0x4B6B70, kChooseSendMsg = 0x47E430;
 constexpr uint32_t kShown = 0x38, kSendMsgSlot = 0x94, kCartKind = 0xA0, kChooseNpc = 0x60;
 constexpr int kButtonMsg = 6, kCancel = 0x77, kChooseSell = 0x9D, kChooseBuy = 0x9E;
-// The session's deal list (a list's head; a node's ITEM_INFO at +8, 72 bytes: +0x08 the bag's place, +0x10 the count,
-// +0x18 the price after Discount / Overcharge, +0x30 / +0x34 its name - the item's number as text, +0x3C identified,
-// +0x40 the refine; the purchase and sale lists our deal filled through the game gone 3.0.26-beta.32)
-constexpr uint32_t kSession = 0x771148, kDeals = kSession + 0xF28, kInfo = 8, kCount = 0x10;
-constexpr size_t kInfoSize = 0x48, kMostNodes = 512;
 // The game mode's SendMsg: 0x28 sell, 0x29 buy from the NPC (its a) - the packet 0x00c5
 constexpr int kAskSell = 0x28, kAskBuy = 0x29;
 // 3.0.25-beta.2 (R-GX33QA): the deal's end - the game mode's 0x2B, as the game's own cart ends it after its OK (0x25
@@ -148,8 +140,6 @@ State& state() {
     return s;
 }
 
-using bytes::rd32;
-
 uint32_t window(uint32_t slot, uint32_t cls) {
     const uint32_t w = read32(slot);
     return w && read32(w) == cls ? w : 0;
@@ -214,12 +204,6 @@ void keepState(const State& s) {
     if (!writeFileAtomic(path, std::string(text))) LOG_INFO("shop: %s cannot be written", path.c_str());
 }
 
-const panel::Picture* iconOf(const State& s, int id) {
-    const auto& files = clienttables::itemFiles();
-    const auto f = files.find(std::to_string(id));
-    return f == files.end() ? nullptr : clienttables::icon(f->second, sw::iconSide(s.scale), 4 * s.scale);
-}
-
 void emptyCart(State& s) {
     s.data.cart.clear();
     s.show.edit = sw::Edit{};
@@ -228,49 +212,38 @@ void emptyCart(State& s) {
     s.show.cartFocus = false;
 }
 
-// The game's deal list as the tab's wares; a list not as before empties the cart
+// The game's deal list (each thing's price after Discount / Overcharge) as the tab's wares; a list not as before
+// empties the cart
 void readDeal(State& s, sw::Tab tab) {
     std::vector<sw::Ware> wares;
     std::vector<uint32_t> infos;
-    std::string key = tab == sw::Tab::Buy ? "b" : "s";
+    const bool sell = tab == sw::Tab::Sell;
+    std::string key = sell ? "s" : "b";
     const auto refs = reference::index();
-    const uint32_t head = read32(kDeals);
-    uint32_t node = head ? read32(head) : 0;
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        uint8_t raw[kInfoSize] = {};
-        if (!readGame(node + kInfo, raw, sizeof raw)) break;
-        const uint32_t ptr = rd32(raw, 0x30), len = rd32(raw, 0x34);
-        char digits[17] = {};
-        if (!ptr || !len || len > 16 || !readGame(ptr, digits, len)) continue;
-        sw::Ware w;
-        w.id = std::atoi(digits);
+    const uint32_t arrows = gameitem::arrowsNow();
+    for (gameitem::Thing& t : gameitem::list(gameitem::kDealList)) {
+        if (!t.id) continue;
         // 3.0.24-beta.21 (the spec: «обране» never in the sale's list): the items' starred left out of the sale;
-        // 3.0.24-beta.46 (the owner's «скрывать»): the worn ones too - ITEM_INFO's wear place (+0xC); 3.0.24-beta.47
-        // (the laptop: «Arrow ×12», not worn, gone too): its arrows' bit stays from the login - the arrows worn are
-        // the ammo place's index (as win/equip_window readBag)
-        const uint32_t wear = rd32(raw, 0x0C), ammoNow = read32(kAmmoNow);
-        const bool worn = (wear & ~kAmmoBit) != 0 || (ammoNow != 0 && rd32(raw, 0x08) == ammoNow);
-        if (tab == sw::Tab::Sell && !shopguard::sellable(itemswin::starredIds().count(w.id) > 0, worn)) continue;
-        w.type = int(rd32(raw, 0x00));
-        if (tab == sw::Tab::Sell) {  // its real cards (a forged one's slots hold none)
-            int cards[4] = {};
-            for (int c = 0; c < 4; ++c) cards[c] = int(rd32(raw, 0x1C + size_t(c) * 4));
-            w.cards = shopguard::cardsIn(cards);
-        }
-        w.price = int(rd32(raw, 0x18));
-        w.count = tab == sw::Tab::Sell ? int(rd32(raw, kCount)) : 0;
-        const int refine = int(rd32(raw, 0x40));
-        w.refine = tab == sw::Tab::Sell && refine > 0 && refine <= 20 ? refine : 0;
-        w.identified = raw[0x3C] != 0;
-        w.name = clienttables::itemWords(w.id, w.identified, s.codePage);
-        w.icon = iconOf(s, w.id);
+        // 3.0.24-beta.46 (the owner's «скрывать»): what is worn too, the arrows by their place
+        iteminfo::wearArrows(t, arrows);
+        if (sell && !shopguard::sellable(itemswin::starredIds().count(t.id) > 0, t.worn != 0)) continue;
+        sw::Ware w;
+        w.id = t.id;
+        w.type = t.type;
+        if (sell) w.cards = shopguard::cardsIn(t.cards);  // its real cards (a forged one's slots hold none)
+        w.price = t.price;
+        w.count = sell ? t.count : 0;
+        w.refine = sell ? t.refine : 0;
+        w.identified = t.identified;
+        w.name = clienttables::itemWords(t.id, t.identified, s.codePage);
+        w.icon = clienttables::itemIcon(t.id, sw::iconSide(s.scale), 4 * s.scale);
         if (refs) {
-            const auto it = refs->items.find(w.id);
+            const auto it = refs->items.find(t.id);
             if (it != refs->items.end()) w.weight = it->second.weight;
         }
-        key += std::to_string(rd32(raw, 0x08)) + ':' + std::to_string(w.id) + 'x' + std::to_string(w.count) + ',';
+        key += std::to_string(t.index) + ':' + std::to_string(t.id) + 'x' + std::to_string(w.count) + ',';
         wares.push_back(std::move(w));
-        infos.push_back(node + kInfo);
+        infos.push_back(t.at);
     }
     if (key != s.listKey) {
         s.listKey = key;

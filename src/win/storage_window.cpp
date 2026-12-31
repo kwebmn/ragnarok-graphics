@@ -5,6 +5,7 @@
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/core/config/bindings.hpp"
+#include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/item_net.hpp"
 #include "win/item_window.hpp"
@@ -19,8 +20,7 @@ using itemactions::Kind;
 using settings::Text;
 using winstack::Win;
 
-// uaRO.exe's: the storage in the session - a list of things and its count
-constexpr uint32_t kList = 0x771148 + 0xF40, kCount = 0x771148 + 0xF44;
+constexpr uint32_t kCount = gameitem::kStorageList + 4;  // uaRO.exe's: how many things the storage's list has
 
 constexpr PlacedWindow::Kept kKept{"storage", layout::kStorageState, {0.30f, 0.23f}, uistyle::itemScale};
 constexpr ThingsWindow::About kAbout{
@@ -42,7 +42,7 @@ struct State final : ThingsWindow {
     bool bagAsked = false;  // just opened: «Речі» beside it, made before the game draws its windows
 
     void readThings() override {
-        readServer(itemnet::state().storage(), kList);
+        readServer(itemnet::state().storage(), gameitem::kStorageList);
         countRead = read32(kCount);
         show.weight = places, show.weightMost = most, show.zeny = -1;
     }

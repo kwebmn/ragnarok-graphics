@@ -34,6 +34,7 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_item.hpp"
 #include "win/ground_units.hpp"
 #include "win/held_button.hpp"
 #include "core/potion_warn.hpp"
@@ -65,11 +66,9 @@ namespace {
 namespace hb = uagfx::hotbar;
 
 // uaRO.exe's: the session's slots (27, a row 9: an MSVC 6 std::string 16 bytes each - its c_str at +4, its length at
-// +8 - and a skill's level), its bag (a list: a node's next at +0, its ITEM_INFO at +8 - m_num +0x10, m_itemName
-// +0x2C, identified +0x3C), the row shown (F12 goes round them, FUN_004d8f10) and the battle mode's flag
+// +8 - and a skill's level), the row shown (F12 goes round them, FUN_004d8f10) and the battle mode's flag
 constexpr uint32_t kSession = 0x771148, kSlotNames = kSession + 0x314, kSlotLevels = kSession + 0x4C4;
-constexpr uint32_t kBag = kSession + 0xF1C, kRow = 0x771458, kBattle = 0x772D54;
-constexpr uint32_t kItemCount = 8 + 0x10, kItemName = 8 + 0x2C, kItemKnown = 8 + 0x3C;
+constexpr uint32_t kRow = 0x771458, kBattle = 0x772D54;
 // The windows' manager: its bar (UI window 0x24, its class's vtable; FUN_004d42d0 makes it in the list always), the
 // player's own choice for it (+1000, SHORTCUTWNDINFO_SHOW), its windows' list; a window's shown flag and place; the
 // bar's SendMsg FUN_0046e470 (message 0x29: a slot used - its cell, in the battle mode its row)
@@ -337,21 +336,8 @@ void holdGameBar(State& s, bool on) {
 // One pass over the bag: each identified item's count by its number (as the game finds a slot's item by its name)
 std::map<std::string, int> readBag() {
     std::map<std::string, int> out;
-    const uint32_t head = read32(kBag);
-    if (!head) return out;
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        uint8_t raw[kItemKnown + 4] = {};
-        if (!readGame(node, raw, sizeof raw)) break;
-        int32_t count = 0;
-        uint32_t ptr = 0, len = 0;
-        std::memcpy(&count, raw + kItemCount, 4);
-        std::memcpy(&ptr, raw + kItemName + 4, 4);
-        std::memcpy(&len, raw + kItemName + 8, 4);
-        if (!raw[kItemKnown] || !ptr || !len || len > 64) continue;
-        std::string name(len, '\0');
-        if (readGame(ptr, name.data(), len)) out[name] += std::max(0, count);
-    }
+    for (const gameitem::Thing& t : gameitem::bag())
+        if (t.identified) out[std::to_string(t.id)] += std::max(0, t.count);
     return out;
 }
 

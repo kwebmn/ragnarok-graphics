@@ -32,6 +32,9 @@ bool openGround(const refindex::MapHints& m) {
 
 bool lessonsOnly(const std::string& map) { return map == kBridge || map == kSchool; }
 
+// More gear on than the server gives a new character: the knife and the cotton shirt
+bool moreThanNew(const Now& n) { return n.worn.size() >= 3; }
+
 Goal at(const char* map, int x, int y) { return Goal{map, x, y}; }
 
 // The school's three halls (new_zone02): the entrance with its receptionist, the lessons, the practice
@@ -158,7 +161,7 @@ bool leads(const Kept* kept, const Now& now) {
 Kept begin(const Now& now) {
     Kept k;
     k.fought = !lessonsOnly(now.map) && (now.baseLevel >= 3 || now.jobLevel >= 3);
-    k.wore = now.worn >= 3;
+    k.wore = moreThanNew(now);
     k.learnt = now.basicSkill > 0;
     return k;
 }
@@ -168,7 +171,12 @@ bool observe(Kept& kept, const Now& before, const Now& now) {
     const bool more = now.baseLevel > before.baseLevel || now.jobLevel > before.jobLevel ||
                       (now.baseLevel == before.baseLevel && now.baseExp > before.baseExp);
     if (more && now.map == before.map && !lessonsOnly(now.map)) kept.fought = true;
-    if (now.worn > before.worn) kept.wore = true;
+    const auto onBefore = [&before](int place) {
+        return std::find(before.worn.begin(), before.worn.end(), place) != before.worn.end();
+    };
+    // none before: not dressed at once, the login's list has just come
+    if (before.worn.empty() ? moreThanNew(now) : !std::all_of(now.worn.begin(), now.worn.end(), onBefore))
+        kept.wore = true;
     if (now.statusPoints < before.statusPoints) kept.spent = true;
     if (now.basicSkill > before.basicSkill) kept.learnt = true;
     return kept.fought != was.fought || kept.wore != was.wore || kept.spent != was.spent || kept.learnt != was.learnt;

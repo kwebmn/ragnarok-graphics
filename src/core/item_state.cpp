@@ -197,6 +197,12 @@ std::optional<Change> State::feed(const uint8_t* p, size_t n) {
             c.result = p[6] != 0 ? 0 : 1;
             return c;
         }
+        case 0x013c: {  // 3.0.29-beta.55: arrows worn - {index}; refused they are answered by 0x00aa as the rest
+            if (n < 4) return std::nullopt;
+            Change c{Where::Bag, rd16(p, 2), 0};
+            c.result = 0;
+            return c;
+        }
         default: return std::nullopt;
     }
 }

@@ -1,3 +1,4 @@
+#include "core/item_packets.hpp"
 #include "core/item_state.hpp"
 
 #include "test.hpp"
@@ -193,6 +194,19 @@ TEST(item_state_equip_answers) {
     worn[6] = 1;
     c = s.feed(worn.data(), worn.size());
     CHECK(c && c->index == 9 && c->result == 0);
+}
+
+// 3.0.29-beta.55 (two players' reports: arrows worn, and 2 s later «no answer»): the server says so by a packet of its
+// own (uAthena clif_arrowequip), not by the gear's
+TEST(item_state_arrows_worn) {
+    is::State s;
+    Bytes b(4, 0);
+    w16(b, 0, 0x013c);
+    w16(b, 2, 16);
+    CHECK_EQ(itempackets::serverLength(0x013c), 4);
+    const auto c = s.feed(b.data(), b.size());
+    CHECK(c && c->where == is::Where::Bag && c->index == 16 && c->delta == 0 && c->result == 0);
+    CHECK(!s.feed(b.data(), 3));  // cut short
 }
 
 // 3.0.24-beta.136 (the tester's guild storage, R-DZPF2T: clothes under «Витратне»): each list's thing keeps the

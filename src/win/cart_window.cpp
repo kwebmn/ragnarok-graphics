@@ -7,6 +7,7 @@
 #include "core/ui_style.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/item_net.hpp"
 #include "win/log.hpp"
@@ -22,9 +23,9 @@ using itemactions::Kind;
 using settings::Text;
 using winstack::Win;
 
-// uaRO.exe's: the cart in the session - a list of things and its count; the server's 0x0121 as the game keeps it - the
-// things, their most, the weight and its most
-constexpr uint32_t kList = 0x771148 + 0xF4C, kCount = 0x771148 + 0xF50, kNumbers = 0x77192C;
+// uaRO.exe's: how many things the cart's list has; the server's 0x0121 as the game keeps it - the things, their most,
+// the weight and its most
+constexpr uint32_t kCount = gameitem::kCartList + 4, kNumbers = 0x77192C;
 
 constexpr PlacedWindow::Kept kKept{"cart", layout::kCartState, {0.72f, 0.23f}, uistyle::itemScale};
 constexpr ThingsWindow::About kAbout{
@@ -45,7 +46,7 @@ struct State final : ThingsWindow {
     uint32_t countRead = 0;
 
     void readThings() override {
-        readServer(itemnet::state().cart(), kList);
+        readServer(itemnet::state().cart(), gameitem::kCartList);
         countRead = read32(kCount);
         readGame(kNumbers, numbers, sizeof numbers);
         show.weight = numbers[2], show.weightMost = numbers[3], show.zeny = -1;

@@ -219,6 +219,20 @@ TEST(item_actions_use_equip_drop_wait_for_their_answers) {
     CHECK(q.askUse(8, 1, false, 7000, out) == ia::Result::NotConnected);
 }
 
+// 3.0.29-beta.55: the arrows' own answer ends the wear that waits at their place, and nothing else - it comes at every
+// login too, whatever is on its way then
+TEST(item_actions_arrows_worn_end_their_wear_alone) {
+    ia::Queue q;
+    itempackets::Bytes out;
+    is::Change arrows{is::Where::Bag, 16, 0};
+    arrows.result = 0;
+    CHECK(q.onChange(arrows) == ia::Outcome::None);
+    CHECK(q.askEquip(16, 0x8000, true, 1000, out) == ia::Result::Sent);
+    CHECK(q.onChange(arrows) == ia::Outcome::Done && !q.waiting(is::Where::Bag, 16));
+    CHECK(q.askDrop(16, 5, 100, true, 2000, out) == ia::Result::Sent);
+    CHECK(q.onChange(arrows) == ia::Outcome::None && q.waiting(is::Where::Bag, 16));
+}
+
 // 3.0.29-beta.52: the side a move puts the thing into - whose room says how many of it fit
 TEST(item_actions_the_side_a_thing_comes_to) {
     using K = itemactions::Kind;

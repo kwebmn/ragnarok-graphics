@@ -6,7 +6,7 @@
 
 namespace uagfx::gearcompare {
 
-// 3.0.11-beta.285 (the owner's feature 13): a weapon or an armour of the bag against the one worn where it goes, by
+// 3.0.11-beta.285 (the owner's feature 13): a weapon or an armour of the bag against what is worn where it goes, by
 // the server's numbers (db/item_db*.txt - tools/gear_stats.py -> core/gear_stats.inc) and its refine rules
 // (db/refine_db.txt, src/map/status.c): a weapon's refine ATK 2, 3, 5, 7 a level by its weapon level, an armour's 0.7
 // DEF a level (the server keeps hundredths); past +10 half as much (refine_over_bonus_percent 50). Cards and scripts
@@ -19,16 +19,23 @@ const Gear* find(int id);
 int atkOf(const Gear& g, int refine);    // a weapon's ATK with its refine
 int defOf100(const Gear& g, int refine); // an armour's DEF with its refine, in hundredths
 
-struct Worn {
+struct Thing {  // of the bag, or worn
     int id = 0, refine = 0;
-    std::string name;  // as shown, «+4 Knife»
+    uint32_t place = 0;  // where it goes, as the server told it; of a worn one: where it is worn (its bits)
+    std::string name;    // as shown, «+4 Knife»
     std::array<int, 4> cards{};  // 3.0.27-beta.13: its cards (the first 255, 254 or 0xFF00: forged, made, an egg)
 };
+// 3.0.29-beta.55: what of the worn goes off when `it` is put on by a double click - as the server does it (uAthena
+// src/map/pc.c pc_equipitem): whatever stands in any of its places; but a ring and an Assassin's one-handed weapon,
+// which go into either of two, take one - the right when it is free, else the left
+std::vector<const Thing*> replaced(const Thing& it, const std::vector<Thing>& worn);
+
 struct Texts {
-    std::string instead, none, slots;  // «Замість {1}: {2}», «Нічого не вдягнуто: {1}», «слоти»
+    std::string instead, none, slots;  // «Замість {1}: {2}», «Там нічого не вдягнуто: {1}», «слоти»
 };
-// The tip's line: «Замість +4 Knife: ATK 25 → 31 (+6) · слоти 3 → 1»; "" none (not gear, or no numbers)
-std::string line(int id, int refine, const std::vector<Worn>& worn, const Texts& t);
+// The tip's line: «Замість +4 Knife: ATK 25 → 31 (+6) · слоти 3 → 1», «Замість Knife, Guard: ATK 17 → 65 (+48) ·
+// DEF 3 → 0 (−3)»; no numbers on either side: the names alone; "" - not gear
+std::string line(const Thing& it, const std::vector<Thing>& worn, const Texts& t);
 
 // ---- 3.0.27-beta.13 (RO Classic+ idea 18, «что прибавится, что убавится»; [interface] gear_bonuses): the bonuses
 // a thing gives always - its script's and its cards' `bonus bX,N;` with no condition (db/item_db*.txt by
@@ -58,7 +65,7 @@ struct BonusTexts {
 struct BonusLines {
     std::string better, worse;  // «Краще: LUK +4 · MDEF +5», «Гірше: STR −2»; "" none
 };
-// Wearing `id` with its cards instead of the worn one where it goes (as line() finds it; nothing: against none)
-BonusLines bonusLines(int id, const std::array<int, 4>& cards, const std::vector<Worn>& worn, const BonusTexts& t);
+// Wearing `it` with its cards instead of all that goes off (nothing: against none)
+BonusLines bonusLines(const Thing& it, const std::vector<Thing>& worn, const BonusTexts& t);
 
 }  // namespace uagfx::gearcompare

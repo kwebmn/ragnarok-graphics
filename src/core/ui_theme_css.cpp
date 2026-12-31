@@ -1252,7 +1252,8 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
     line-height: 2.1667rem;
           text-align: center; border-radius: 0.5833rem; color: #9aa3b5; font-size: 1.0833rem; }
 .trl .x.hot { background-color: #ffffff24; color: #ffffff; }
-.trl .sides { display: flex; position: relative; justify-content: space-between; padding: 0 1.5rem; }
+.trl .both { display: block; position: relative; padding: 0 1.5rem; }
+.trl .sides { display: flex; justify-content: space-between; }
 .trl .side { display: block; width: 19.3333rem; }
 .trl .line { position: absolute; left: 50%; top: 0; width: 0.0833rem; height: 100%; margin-left: -0.0417rem;
     background-color: #ffffff1f; }

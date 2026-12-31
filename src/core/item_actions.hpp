@@ -36,7 +36,7 @@ public:
                    itempackets::Bytes& out);
     // 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): a bag thing used, worn,
     // taken off, dropped - each its packet, ended at its cell: used by what is left (0x01c8) or refused (0x00a8),
-    // worn and taken off by 0x00aa / 0x00ac (Done or Refused), dropped by its going out (0x00af)
+    // worn and taken off by 0x00aa / 0x00ac (Done or Refused; arrows worn by 0x013c), dropped by its going out (0x00af)
     Result askUse(uint16_t index, uint32_t account, bool connected, uint32_t nowMs, itempackets::Bytes& out);
     Result askEquip(uint16_t index, uint16_t places, bool connected, uint32_t nowMs, itempackets::Bytes& out);
     Result askUnequip(uint16_t index, bool connected, uint32_t nowMs, itempackets::Bytes& out);

@@ -1,6 +1,8 @@
 #pragma once
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace uagfx::iteminfo {
 
@@ -21,5 +23,21 @@ struct Info {
     int refine = 0, refineRaw = 0;   // +0x40: +1 to +20 (else 0), as the windows show it; as the game has it
 };
 Info of(const uint8_t raw[kSize]);
+
+// 3.0.29-beta.55: what is worn is not in the bag's list. The session keeps the gear worn apart, in ten places by the
+// bits of `worn` - a two-hander in both hands', a full helm in three; the arrows worn stay in the bag, known by their
+// place alone, which the server tells (0x013c): the bit the login's list gives them stays after others are worn
+constexpr int kWornPlaces = 10;
+constexpr uint32_t kArrows = 0x8000;
+template <class Thing>
+std::vector<Thing> wornOnce(const std::vector<Thing>& places) {  // each thing worn once, in the places' order
+    std::vector<Thing> out;
+    for (const Thing& t : places) {
+        const bool seen = std::any_of(out.begin(), out.end(), [&t](const Thing& o) { return o.index == t.index; });
+        if (t.index && t.worn && !seen) out.push_back(t);
+    }
+    return out;
+}
+void wearArrows(Info& t, uint32_t place);  // the arrows' bit of a thing of the bag as it is now; `place` 0: none worn
 
 }  // namespace uagfx::iteminfo

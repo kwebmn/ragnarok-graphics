@@ -27,6 +27,8 @@ void packet(uint16_t id, const uint8_t* packet);  // the server's, as the game r
 // A thing of the bag (its place, its count) offered as a drag let go over it does - «Речі»'s double click and the
 // controller's A while «Обмін» is open; false: not open, or your offer is locked
 bool put(int index, int count);
+// One of the things you offer in the trade that is up: its place in the bag, its number
+bool offered(int index, int id);
 
 // Played with the controller: the D-pad moves a gold frame over both sides' cells, A the next step («Готово», then
 // «Обмін»), Y the card, B cancels the trade

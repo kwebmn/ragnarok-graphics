@@ -22,4 +22,9 @@ Info of(const uint8_t raw[kSize]) {
     return i;
 }
 
+void wearArrows(Info& t, uint32_t place) {
+    t.worn &= ~kArrows;
+    if (place && uint32_t(t.index) == place) t.worn |= kArrows;
+}
+
 }  // namespace uagfx::iteminfo

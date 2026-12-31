@@ -14,7 +14,7 @@ Now fresh() {  // as the server makes one: the knife and the cotton shirt worn
     Now n;
     n.map = "new_zone01";
     n.x = 53, n.y = 111;
-    n.worn = 2;
+    n.worn = {2, 3};
     return n;
 }
 
@@ -82,7 +82,7 @@ TEST(next_step_goes_from_the_bridge_to_the_guild) {
     n = after;
     CHECK(k.fought);
     CHECK(current(k, n) == Step::Wear);
-    after.worn = 3, after.wearable = 1;
+    after.worn = {2, 3, 5}, after.wearable = 1;
     CHECK(observe(k, n, after));
     n = after;
     CHECK(current(k, n) == Step::JobLevel);  // no points yet
@@ -145,6 +145,33 @@ TEST(next_step_another_character_is_not_compared) {
     b = a;
     b.map = "prontera", b.baseExp = 50;  // the experience came with the map: a talk's, not a monster's
     CHECK(!observe(k, a, b));
+}
+
+// 3.0.29-beta.55: the gear worn is told from now on (it was looked for in the bag, where the game keeps none: the step
+// ended by nothing the player put on). A swap counts, the login's list coming in and a thing taken off do not
+TEST(next_step_a_thing_put_on_is_seen) {
+    const Now worn = fresh();
+    const auto after = [&worn](std::vector<int> now, std::vector<int> before) {
+        Now a = worn, b = worn;
+        a.worn = std::move(before), b.worn = std::move(now);
+        Kept k = begin(a);
+        const bool told = observe(k, a, b);
+        CHECK_EQ(told, k.wore);
+        return k.wore;
+    };
+    CHECK(after({2, 3, 7}, {2, 3}));
+    CHECK(after({7, 3}, {2, 3}));   // the gift in the knife's place, the knife back in the bag
+    CHECK(!after({2, 3}, {2, 3}));
+    CHECK(!after({3}, {2, 3}));     // taken off
+    CHECK(!after({2, 3}, {}));      // the list just come at the login, no more than a new one wears
+    CHECK(!after({}, {2, 3}));
+    Now dressed = worn;             // met for the first time with more on than a new one has
+    dressed.worn = {2, 3, 7};
+    CHECK(begin(dressed).wore && !begin(worn).wore);
+    Now naked = worn;               // ... or met before the login's list came
+    naked.worn.clear();
+    Kept k = begin(naked);
+    CHECK(!k.wore && observe(k, naked, dressed) && k.wore);
 }
 
 TEST(next_step_the_card_leads_through_the_training) {

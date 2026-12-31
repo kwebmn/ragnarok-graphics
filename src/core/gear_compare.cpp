@@ -10,6 +10,8 @@ namespace {
 
 constexpr int kWeaponPerLevel[5] = {0, 2, 3, 5, 7};
 constexpr int kArmourPerLevel100 = 70, kCanon = 10, kOverPercent = 50;
+constexpr int kWeapon = 4;  // Gear::type
+constexpr uint32_t kRightHand = 0x02, kLeftHand = 0x20, kRightRing = 0x80, kLeftRing = 0x08;  // uAthena's EQP_*
 
 int refined(int perLevel, int refine) {
     refine = std::max(0, refine);
@@ -27,6 +29,15 @@ std::string fill(std::string s, const std::string& a, const std::string& b = "")
     return s;
 }
 
+// The form without its last word when there is none: «Замість {1}: {2}» -> «Замість {1}»
+std::string without(std::string s, const std::string& key) {
+    size_t at = s.find(key);
+    if (at == std::string::npos) return s;
+    const size_t end = at + key.size();
+    while (at > 0 && (s[at - 1] == ' ' || s[at - 1] == ':')) --at;
+    return s.erase(at, end - at);
+}
+
 std::string signedOf(int v) {
     return (v > 0 ? "+" : v < 0 ? "\xE2\x88\x92" : "\xC2\xB1") + std::to_string(v < 0 ? -v : v);
 }
@@ -34,6 +45,15 @@ std::string signedOf(int v) {
 std::string dec(int hundredths) {  // 7.7 DEF shown whole as the game shows it (it drops the hundredths)
     return std::to_string(hundredths / 100);
 }
+
+// A weapon's ATK, an armour's DEF, in hundredths
+int numberOf(const Gear& g, int refine) { return g.type == kWeapon ? atkOf(g, refine) * 100 : defOf100(g, refine); }
+
+std::string changed(const char* what, int from, int to) {  // «ATK 25 → 31 (+6)»
+    return what + dec(from) + " \xE2\x86\x92 " + dec(to) + " (" + signedOf(to / 100 - from / 100) + ")";
+}
+
+void append(std::string& to, const std::string& part) { to += (to.empty() ? "" : " \xC2\xB7 ") + part; }
 
 // 3.0.27-beta.13: the first card's ids of a thing with no cards in its four (eAthena's CARD0_FORGE, CARD0_CREATE and
 // CARD0_PET: its maker's or its pet's numbers in them)
@@ -70,15 +90,6 @@ std::string nameOf(Stat s, const BonusTexts& t) {
     }
 }
 
-// the worn one where `g` goes (the first: two rings, the left's), null none
-const Worn* wornFor(const Gear& g, const std::vector<Worn>& worn) {
-    for (const Worn& w : worn) {
-        const Gear* o = find(w.id);
-        if (o && o->type == g.type && (o->location & g.location)) return &w;
-    }
-    return nullptr;
-}
-
 }  // namespace
 
 const Gear* find(int id) {
@@ -93,24 +104,48 @@ int atkOf(const Gear& g, int refine) {
 
 int defOf100(const Gear& g, int refine) { return g.def * 100 + refined(kArmourPerLevel100, refine); }
 
-std::string line(int id, int refine, const std::vector<Worn>& worn, const Texts& t) {
-    const Gear* g = find(id);
+std::vector<const Thing*> replaced(const Thing& it, const std::vector<Thing>& worn) {
+    const auto taken = [&worn](uint32_t place) {
+        return std::any_of(worn.begin(), worn.end(), [place](const Thing& w) { return (w.place & place) != 0; });
+    };
+    uint32_t place = it.place;
+    if (place == (kRightRing | kLeftRing)) place = taken(kRightRing) ? kLeftRing : kRightRing;
+    const Gear* g = find(it.id);  // a two-hander takes both hands: only the table tells the one from the other
+    if (place == (kRightHand | kLeftHand) && g && uint32_t(g->location) == kRightHand)
+        place = taken(kRightHand) ? kLeftHand : kRightHand;
+    std::vector<const Thing*> out;
+    for (const Thing& w : worn)
+        if (w.place & place) out.push_back(&w);
+    return out;
+}
+
+std::string line(const Thing& it, const std::vector<Thing>& worn, const Texts& t) {
+    const Gear* g = find(it.id);
     if (!g) return "";
-    const bool weapon = g->type == 4;
-    const auto value = [&](const Gear& x, int r) { return weapon ? atkOf(x, r) * 100 : defOf100(x, r); };
-    const std::string what = weapon ? "ATK " : "DEF ";
-    const int mine = value(*g, refine);
-    if (const Worn* w = wornFor(*g, worn)) {
-        const Gear* o = find(w->id);
-        const int theirs = value(*o, w->refine);
-        std::string s = what + dec(theirs) + " \xE2\x86\x92 " + dec(mine) + " (" + signedOf(mine / 100 - theirs / 100) +
-                        ")";
-        if (o->slots != g->slots)
-            s += " \xC2\xB7 " + t.slots + " " + std::to_string(o->slots) + " \xE2\x86\x92 " +
-                 std::to_string(g->slots);
-        return fill(t.instead, w->name, s);
+    std::string names;
+    int own = 0, other = 0;  // what goes off gives: of its own kind (a weapon's ATK, an armour's DEF), of the other
+    bool known = true;
+    const Gear* last = nullptr;
+    const std::vector<const Thing*> off = replaced(it, worn);
+    for (const Thing* w : off) {
+        names += (names.empty() ? "" : ", ") + w->name;
+        last = find(w->id);
+        if (last) (last->type == g->type ? own : other) += numberOf(*last, w->refine);
+        else known = false;
     }
-    return fill(t.none, what + dec(mine));
+    const char *const what = g->type == kWeapon ? "ATK " : "DEF ", *const lost = g->type == kWeapon ? "DEF " : "ATK ";
+    const int mine = numberOf(*g, it.refine), least = 100;  // less is shown 0
+    std::string numbers;
+    if (off.empty() || !known) {
+        if (mine >= least) numbers = what + dec(mine);
+    } else {
+        if (mine >= least || own >= least) append(numbers, changed(what, own, mine));
+        if (other >= least) append(numbers, changed(lost, other, 0));
+        if (off.size() == 1 && last->type == g->type && last->slots != g->slots)
+            append(numbers, t.slots + " " + std::to_string(last->slots) + " \xE2\x86\x92 " + std::to_string(g->slots));
+    }
+    if (off.empty()) return numbers.empty() ? without(t.none, "{1}") : fill(t.none, numbers);
+    return numbers.empty() ? fill(without(t.instead, "{2}"), names) : fill(t.instead, names, numbers);
 }
 
 Stats bonusesOf(int id, const std::array<int, 4>& cards) {
@@ -125,21 +160,21 @@ Stats bonusesOf(int id, const std::array<int, 4>& cards) {
 
 bool lessIsBetter(Stat s) { return s == Stat::CastRate; }
 
-BonusLines bonusLines(int id, const std::array<int, 4>& cards, const std::vector<Worn>& worn, const BonusTexts& t) {
+BonusLines bonusLines(const Thing& it, const std::vector<Thing>& worn, const BonusTexts& t) {
     BonusLines out;
-    const Gear* g = find(id);
-    if (!g) return out;
-    const Stats mine = bonusesOf(id, cards);
-    const Worn* w = wornFor(*g, worn);
-    const Stats theirs = w ? bonusesOf(w->id, w->cards) : Stats{};
+    if (!find(it.id)) return out;
+    Stats now = bonusesOf(it.id, it.cards);
+    for (const Thing* w : replaced(it, worn)) {
+        const Stats theirs = bonusesOf(w->id, w->cards);
+        for (size_t i = 0; i < kStats; ++i) now[i] -= theirs[i];
+    }
     std::string better, worse;
     for (size_t i = 0; i < kStats; ++i) {
-        const int by = mine[i] - theirs[i];
+        const int by = now[i];
         if (!by) continue;
         const Stat st = Stat(i);
         const std::string one = nameOf(st, t) + " " + signedOf(by) + (rate(st) ? " %" : "");
-        std::string& to = (by < 0) == lessIsBetter(st) ? better : worse;
-        to += (to.empty() ? "" : " \xC2\xB7 ") + one;
+        append((by < 0) == lessIsBetter(st) ? better : worse, one);
     }
     if (!better.empty()) out.better = fill(t.better, better);
     if (!worse.empty()) out.worse = fill(t.worse, worse);

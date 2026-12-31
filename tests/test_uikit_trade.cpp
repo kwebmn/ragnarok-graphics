@@ -64,6 +64,8 @@ TEST(uikit_trade_refit_finds_cells_field_and_buttons) {
         CHECK(l.x - (L.mineHead.x + L.mineHead.w) >= 7);
         CHECK(L.cells[10].x - (l.x + l.w) >= 7 && L.theirHead.x - (l.x + l.w) >= 7);
         CHECK(L.cells[14].x + L.cells[14].w < L.w - 17 && L.theirZeny.x + L.theirZeny.w < L.w - 17);
+        // 3.0.29-beta.55: as tall as the sides, from the heads down to the zeny (it was drawn nowhere, 0 high)
+        CHECK(l.y <= L.mineHead.y + 1 && l.y + l.h >= L.zenyField.y + L.zenyField.h - 1);
     }
     for (int i : {0, 4, 9, 10, 16, 19}) {
         const panel::Box p = mid(L.cells[i]);

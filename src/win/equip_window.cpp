@@ -11,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "core/bytes.hpp"
 #include "core/char_block.hpp"
 #include "core/char_status.hpp"
 #include "core/equip_window.hpp"
@@ -34,6 +33,7 @@
 #include "win/code_page.hpp"
 #include "win/collection_watch.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_item.hpp"
 #include "core/equip_sets.hpp"
 #include "win/head_picture.hpp"
 #include "win/held_button.hpp"
@@ -73,17 +73,6 @@ constexpr int kWearMsg = 0x14, kAmmoMsg = 100, kTakeOffMsg = 0x15, kDragWornMsg 
 // 3.0.11-beta.110: a drag let go - the game mode's 0x12 (the cursor's x, y), as its frame sends it when the button
 // comes up (as «Речі»'s and «Навички»'s)
 constexpr int kDropMsg = 0x12;
-// The bag (win/item_window's): the session's list, a node's ITEM_INFO at +8, 72 bytes
-constexpr uint32_t kBag = 0x771148 + 0xF1C, kInfo = 8;
-constexpr size_t kInfoSize = 0x48, kMostNodes = 256;
-// 3.0.11-beta.118 (R-2YRWU2 «1 thing(s) worn» - the arrows alone - and R-8YW96B «0 worn» on a dressed Paladin; the
-// owner's «шмоток нету»): the worn gear is not in the bag - the session keeps it apart, an ITEM_INFO for
-// each of the ten places by its bit (+0xFC0, 72 bytes apart: FUN_00628e50 at the equipment's list 0x00a4 and at the
-// wear's answer 0x00aa; a two-hander or a full helm in each of its places); the arrows worn stay in the bag - their
-// place at +0xEEC (0x013c, at the login too). 3.0.11-beta.120 (R-4T7N4D: Sleep Arrow shown while plain arrows were
-// worn): the place alone - the login list's worn 0x8000 stays on the first arrows after others are worn
-constexpr uint32_t kWorn = 0x771148 + 0xFC0, kAmmoNow = 0x771148 + 0xEEC, kAmmoBit = 0x8000;
-constexpr int kWornPlaces = 10;
 // The character: its job, sex, hair style and colour (the character block's)
 constexpr uint32_t kJob = 0x771F8C, kSex = 0x772DEC, kHead = 0x7718F4, kHairColour = 0x771910;
 constexpr ULONGLONG kReadMs = 200;
@@ -91,15 +80,7 @@ constexpr ULONGLONG kReadMs = 200;
 using MakeFn = uint32_t(__attribute__((thiscall)) *)(uint32_t manager, int id);
 using DropFn = void(__attribute__((thiscall)) *)(uint32_t self, int x, int y, uint32_t drag);
 
-struct Thing {  // a thing of the bag as the game keeps it
-    uint32_t info = 0;
-    int index = 0, id = 0, type = 0, count = 0, refine = 0;
-    int refineRaw = 0;  // 3.0.25-beta.23: as the game has it (the chance's; `refine` shown to +20)
-    uint32_t location = 0, worn = 0;
-    int cards[4] = {};
-    bool identified = true;
-    std::string name;
-};
+using gameitem::Thing;
 
 struct State {
     // 3.0.18-beta.96 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): live - laid out by RmlUi
@@ -174,8 +155,6 @@ State& state() {
     return s;
 }
 
-using bytes::rd32;
-
 uint32_t gameWindow() {
     const uint32_t w = read32(kEquipAt);
     return w && read32(w) == kEquipClass ? w : 0;
@@ -223,60 +202,13 @@ const panel::Picture* iconOf(const State& s, int id) {
     return f == files.end() ? nullptr : clienttables::icon(f->second, ew::iconSide(s.scale), 4 * s.scale);
 }
 
-// An ITEM_INFO at `info` as a thing; false: no thing there
-bool thingAt(uint32_t info, Thing& t) {
-    uint8_t raw[kInfoSize] = {};
-    if (!readGame(info, raw, sizeof raw)) return false;
-    const uint32_t index = rd32(raw, 0x08), ptr = rd32(raw, 0x30), len = rd32(raw, 0x34);
-    if (!index || !ptr || !len || len > 16) return false;
-    char digits[17] = {};
-    if (!readGame(ptr, digits, len)) return false;
-    t = Thing{};
-    t.info = info;
-    t.index = int(index);
-    t.id = std::atoi(digits);
-    t.type = int(rd32(raw, 0x00));
-    t.location = rd32(raw, 0x04);
-    t.worn = rd32(raw, 0x0C);
-    t.count = int(rd32(raw, 0x10));
-    for (int c = 0; c < 4; ++c) t.cards[c] = int(rd32(raw, 0x1C + size_t(c) * 4));
-    t.identified = raw[0x3C] != 0;
-    const int refine = int(rd32(raw, 0x40));
-    t.refine = refine > 0 && refine <= 20 ? refine : 0;
-    t.refineRaw = refine;
-    return true;
-}
+void readBag(State& s) { s.bag = gameitem::bag(); }
 
-void readBag(State& s) {
-    s.bag.clear();
-    const uint32_t head = read32(kBag);
-    if (!head) return;
-    const uint32_t ammo = read32(kAmmoNow);
-    uint32_t node = read32(head);
-    for (size_t n = 0; node && node != head && n < kMostNodes; ++n, node = read32(node)) {
-        Thing t;
-        if (!thingAt(node + kInfo, t)) continue;
-        t.worn &= ~kAmmoBit;  // 3.0.11-beta.120: the arrows worn by their place alone (the login's flag stays stale)
-        if (ammo && uint32_t(t.index) == ammo) t.worn |= kAmmoBit;  // 3.0.11-beta.118: the arrows worn
-        s.bag.push_back(t);
-    }
-}
+void readWorn(State& s) { s.worn = gameitem::worn(); }
 
-// 3.0.11-beta.118: the worn gear, from the session's ten places (a thing in two or three of them once)
-void readWorn(State& s) {
-    s.worn.clear();
-    for (int place = 0; place < kWornPlaces; ++place) {
-        Thing t;
-        if (!thingAt(kWorn + uint32_t(place) * uint32_t(kInfoSize), t) || !t.worn) continue;
-        const bool seen = std::any_of(s.worn.begin(), s.worn.end(), [&](const Thing& w) { return w.index == t.index; });
-        if (!seen) s.worn.push_back(t);
-    }
-}
-
-// 3.0.27-beta.84 (F203): a hand's thing - the place of its bit (FUN_00628e50: 0x02 the second, 0x20 the sixth)
-uagfx::statwin::Held heldAt(int place) {
-    Thing t;
-    if (!thingAt(kWorn + uint32_t(place) * uint32_t(kInfoSize), t) || !t.worn) return {};
+// 3.0.27-beta.84 (F203): a hand's thing
+uagfx::statwin::Held heldAt(uint32_t bit) {
+    const Thing t = gameitem::held(bit);
     return {t.id, t.worn};
 }
 
@@ -291,7 +223,7 @@ void readData(State& s) {
     const auto refs = reference::index();
     std::vector<Thing> worn = s.worn;  // the gear, then the arrows worn (in the bag)
     for (const Thing& t : s.bag)
-        if (t.worn & kAmmoBit) worn.push_back(t);
+        if (t.worn) worn.push_back(t);
     for (const Thing& t : worn) {
         if (!t.worn) continue;
         collectionwatch::noteThing(t.id, t.cards);  // 3.0.25-beta.22: the collection book - the gear and its cards
@@ -315,7 +247,7 @@ void readData(State& s) {
                 const auto it = refs->items.find(t.id);
                 if (it != refs->items.end()) w.slots = std::clamp(it->second.slots, 0, 4);
             }
-            s.slotInfo[slots[n]] = t.info;
+            s.slotInfo[slots[n]] = t.at;
         }
     }
     const std::string own = readOwnName();
@@ -723,7 +655,7 @@ void readGear(State& s) {
     for (ew::Worn& w : s.data.slots) w = ew::Worn{};
     std::vector<Thing> worn = s.worn;
     for (const Thing& t : s.bag)
-        if (t.worn & kAmmoBit) worn.push_back(t);
+        if (t.worn) worn.push_back(t);
     for (const Thing& t : worn) {
         if (!t.worn) continue;
         const std::vector<int> slots = ew::slotsOf(t.worn);
@@ -1279,7 +1211,9 @@ std::vector<uagfx::padcarry::Place> slotPlaces() {  // 3.0.11-beta.121
     return out;
 }
 
-uagfx::statwin::Hands handsNow() { return uagfx::statwin::handsOf(heldAt(1), heldAt(5)); }
+uagfx::statwin::Hands handsNow() {
+    return uagfx::statwin::handsOf(heldAt(ew::kBits[ew::Weapon]), heldAt(ew::kBits[ew::Shield]));
+}
 
 int setLook(int set) {  // 3.0.27-beta.15 (idea 12)
     const State& s = state();

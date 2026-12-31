@@ -377,6 +377,15 @@ bool drop(int x, int y, uint32_t drag) { return state().drop(x, y, drag); }
 
 bool put(int index, int count) { return state().put(index, count); }
 
+bool offered(int index, int id) {
+    for (int i = 0; kTrade.now() && i < tw::kSlots; ++i) {
+        gameitem::Thing t;
+        const bool there = gameitem::read(kMine + uint32_t(i * iteminfo::kSize), t) && t.count > 0;
+        if (there && t.index == index && t.id == id) return true;
+    }
+    return false;
+}
+
 void packet(uint16_t id, const uint8_t* p) {
     Window& s = state();
     if (id == 0x00ea) return s.answered(bytes::rd16(p, 2), p[4]);

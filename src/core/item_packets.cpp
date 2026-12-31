@@ -182,6 +182,7 @@ int serverLength(uint16_t id) {
         case 0x00a8:             // 3.0.24-beta.20: a thing not used
         case 0x00aa:             // worn (or refused)
         case 0x00ac: return 7;   // taken off
+        case 0x013c: return 4;   // 3.0.29-beta.55: arrows worn
         default: return 0;
     }
 }

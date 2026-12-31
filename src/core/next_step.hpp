@@ -24,7 +24,8 @@ struct Now {
     int x = -1, y = -1;
     int job = 0, baseLevel = 1, jobLevel = 1, baseExp = 0;
     int statusPoints = 0, skillPoints = 0, basicSkill = 0;
-    int worn = 0, wearable = 0;  // the gear worn; the gear lying in the bag
+    std::vector<int> worn;  // the gear worn, by its places in the bag (the server's: a thing keeps its own when worn)
+    int wearable = 0;       // how much gear lies in the bag
 };
 
 // What is kept of a character (uaro-graphics\next-step.txt)

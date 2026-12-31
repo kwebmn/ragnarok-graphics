@@ -1,6 +1,7 @@
 #include "win/item_window.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <iterator>
 
@@ -18,6 +19,7 @@
 #include "win/chat_window.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_camera.hpp"
+#include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/item_net.hpp"
@@ -38,11 +40,8 @@ using itemactions::Kind;
 using settings::Text;
 using winstack::Win;
 
-// uaRO.exe's: the bag in the session. The gear worn is in it too, by its flag; the arrows worn are known by their place
-// alone, which the server tells (0x013c) - the flag the login's list gives them stays on after others are worn
-constexpr uint32_t kList = 0x771148 + 0xF1C, kArrowsNow = 0x772034, kArrowsFlag = 0x8000;
 constexpr int kGameWindow = 8;
-// ... its box of a thing picked up, 180 x 32 at the top's middle (UI window 0x3A), shown by the pickup's packet
+// uaRO.exe's: its box of a thing picked up, 180 x 32 at the top's middle (UI window 0x3A), shown by the pickup's packet
 constexpr gamewnd::Known kPickedBox{gamewnd::kManager + 0x16C, 0x698960};
 // ... the world mode's messages: a card to be put into a slot, a drag of the bag's begun, and let go at the cursor
 constexpr int kCard = 0x88, kDrag = 0x11, kLetGo = 0x12;
@@ -139,6 +138,8 @@ Stars& stars() {
     return s;
 }
 
+std::array<int, 4> cardsOf(const int (&cards)[4]) { return {cards[0], cards[1], cards[2], cards[3]}; }
+
 struct State final : ThingsWindow {
     State() : ThingsWindow(Win::Items, kKept, kAbout) {}
 
@@ -166,22 +167,14 @@ struct State final : ThingsWindow {
     void readThings() override {
         items.clear();
         infos.clear();
-        std::vector<gearcompare::Worn> gear;
-        const uint32_t arrows = read32(kArrowsNow);
-        for (const gameitem::Thing& t : gameitem::list(kList)) {
-            if (!t.index || !t.id) continue;
-            if (t.worn && !(t.worn & kArrowsFlag)) {
-                gear.push_back(wornOf(t));
-                continue;
-            }
+        for (const gameitem::Thing& t : gameitem::bag()) {
             iw::Item it = itemOf(t);
-            it.worn = arrows && uint32_t(it.index) == arrows;
+            it.worn = t.worn != 0;
             it.fresh = unseen.count(it.index) > 0;
             items.push_back(std::move(it));
             infos.push_back(t.at);
         }
-        worn = int(gear.size());
-        compare(gear);
+        compare();
         for (auto u = unseen.begin(); u != unseen.end();)  // gone from the bag, or worn: no longer new
             u = atPlace(*u) ? std::next(u) : unseen.erase(u);
         charstatus::Status st;
@@ -193,22 +186,20 @@ struct State final : ThingsWindow {
     bool stale() const override { return items.empty(); }
     std::optional<stashbook::Kind> keptAs() const override { return stashbook::Kind::Bag; }
 
-    gearcompare::Worn wornOf(const gameitem::Thing& t) const {
-        gearcompare::Worn w;
-        w.id = t.id;
-        w.refine = t.refineRaw > 0 && t.refineRaw <= 99 ? t.refineRaw : 0;
-        w.name = (w.refine ? "+" + std::to_string(w.refine) + " " : "") + clienttables::itemWords(t.id, true, codePage);
-        std::copy(std::begin(t.cards), std::end(t.cards), w.cards.begin());
-        return w;
-    }
-
-    // 3.0.11-beta.285 (the owner's feature 13): the bag's gear against the worn, in its tips
-    void compare(const std::vector<gearcompare::Worn>& gear) {
-        std::string now = std::to_string(gear.size()) + ":";
-        for (const gearcompare::Worn& w : gear)
-            now += " " + std::to_string(w.id) + (gearcompare::find(w.id) ? "" : "?") + "+" + std::to_string(w.refine);
+    // 3.0.11-beta.285 (the owner's feature 13): the bag's gear against what is worn where it goes, in its tips
+    void compare() {
+        std::vector<gearcompare::Thing> gear;
+        std::string now;
+        for (const gameitem::Thing& t : gameitem::worn()) {
+            const std::string plus = t.refine ? "+" + std::to_string(t.refine) + " " : "";
+            const std::string name = plus + clienttables::itemWords(t.id, true, codePage);
+            gear.push_back({t.id, t.refine, t.worn, name, cardsOf(t.cards)});
+            now += " " + plus + "#" + std::to_string(t.id) + (gearcompare::find(t.id) ? "" : "?");
+        }
+        worn = int(gear.size());
         if (now != wornTold)
-            LOG_INFO("items: the worn gear for the comparison - %s (? not in the gear table)", now.c_str());
+            LOG_INFO("items: the gear worn, for the comparison -%s (? not in the gear table)",
+                     now.empty() ? " none" : now.c_str());
         wornTold = now;
         const gearcompare::Texts t{say(Text::ItemsCompareInstead), say(Text::ItemsCompareNone),
                                    say(Text::ItemsCompareSlots)};
@@ -219,10 +210,10 @@ struct State final : ThingsWindow {
         int told = 0;
         for (iw::Item& it : items) {
             if (!it.identified || !it.location) continue;
-            it.compare = gearcompare::line(it.id, it.refine, gear, t);
+            const gearcompare::Thing mine{it.id, it.refine, uint32_t(it.location), it.name, cardsOf(it.cards)};
+            it.compare = gearcompare::line(mine, gear, t);
             if (!bonuses) continue;
-            const gearcompare::BonusLines lines = gearcompare::bonusLines(
-                it.id, {it.cards[0], it.cards[1], it.cards[2], it.cards[3]}, gear, bt);
+            const gearcompare::BonusLines lines = gearcompare::bonusLines(mine, gear, bt);
             it.gains = lines.better, it.losses = lines.worse;
             told += !lines.better.empty() || !lines.worse.empty();
         }
@@ -233,10 +224,11 @@ struct State final : ThingsWindow {
     }
 
     void came(const packets::Pickup& p) {
+        readAt = 0;
+        if (tradewin::offered(p.index, p.item)) return;  // given back by a trade not made: nothing new
         const std::string name = clienttables::itemWords(p.item, true, codePage);
         unseen.insert(int(p.index));
         toast.tell("+" + std::to_string(p.amount) + " " + name);
-        readAt = 0;
         if (gainsTold++ >= kMostGains) return;
         LOG_INFO("items: %s #%d x%d came into the bag (its place %d, the server's kind %d) - «Речі» shows it under "
                  "«%s»%s",
