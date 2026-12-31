@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <utility>
 
 #include "core/ai/texture_cache.hpp"
 #include "core/full_colour.hpp"
@@ -16,7 +17,7 @@ namespace {
 const uint8_t kPacked[] = {
 #include "core/town_windows.inc"
 };
-constexpr size_t kRaw = 49646;
+constexpr size_t kRaw = 250338;
 
 struct Pane {
     int left = 0, top = 0, right = 0, bottom = 0;
@@ -31,6 +32,7 @@ struct Entry {
 struct Table {
     std::vector<uint8_t> raw;
     std::vector<Entry> entries;
+    std::vector<std::pair<int, int>> sizes;  // each once
 };
 
 template <typename T>
@@ -71,6 +73,8 @@ Table read() {
             at += (size_t(w.right - w.left) * size_t(w.bottom - w.top) + 7) / 8;
             e.panes.push_back(w);
         }
+        const std::pair<int, int> size(e.width, e.height);
+        if (std::find(t.sizes.begin(), t.sizes.end(), size) == t.sizes.end()) t.sizes.push_back(size);
         t.entries.push_back(std::move(e));
     }
     return at == t.raw.size() ? t : Table{};
@@ -108,9 +112,8 @@ int burning(int index) {
 }
 
 bool sized(int width, int height) {
-    for (const Entry& e : table().entries)
-        if (e.width == width && e.height == height) return true;
-    return false;
+    const auto& s = table().sizes;
+    return std::find(s.begin(), s.end(), std::make_pair(width, height)) != s.end();
 }
 
 int find(uint64_t hash, int width, int height) {
