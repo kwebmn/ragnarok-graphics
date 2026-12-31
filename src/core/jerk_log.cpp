@@ -110,7 +110,7 @@ std::string Log::line(const framepace::GameFrame& f, double endMs) const {
         line += format(" (%.2f s before%s)", (endMs - t.seen.at) / 1000.0,
                        t.seen.first ? ", the first of this game" : "");
     }
-    if (told.size() > kMostTold) line += format(" and %zu more", told.size() - kMostTold);
+    if (told.size() > kMostTold) line += format(" and %u more", unsigned(told.size() - kMostTold));
     return line;
 }
 

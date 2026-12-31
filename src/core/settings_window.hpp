@@ -59,6 +59,13 @@ std::vector<Line> lines(int entry);
 // The search: every row of every entry matching each word of the query (labels and hints in the language; the game's
 // own and the choices by their names), details too, under their groups' names; an empty query finds nothing
 std::vector<Line> find(const std::string& query, settings::Lang l);
+// 3.0.29-beta.49 (the check of beta.48: «64-біт» found nothing, though the launcher has that row): what the query finds
+// in the launcher alone, before the game starts - its name and its page there, its best kInLauncher
+struct InLauncher {
+    settings::Text name, page;
+};
+constexpr size_t kInLauncher = 8;
+std::vector<InLauncher> inLauncher(const std::string& query, settings::Lang l);
 
 // 3.0.21-beta.10 (the owner after R-MSAM96 - eight sliders to bring back by hand: «надо кнопку по умолчанию сделать.
 // чтобы не искать»): the window knows what is not as shipped.

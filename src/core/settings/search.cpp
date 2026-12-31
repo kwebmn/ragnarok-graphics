@@ -2,6 +2,7 @@
 #include "core/settings/search.hpp"
 
 #include <algorithm>
+#include <functional>
 
 #include "core/settings/game_settings.hpp"
 #include "core/settings/old_names.hpp"
@@ -136,41 +137,72 @@ bool textMatches(const std::string& text, const std::string& query) {
                        [&](const std::string& w) { return folded.find(w) != std::string::npos; });
 }
 
-bool queryMatches(const std::string& text, const std::string& query) {
-    const std::vector<std::string> list = words(foldCase(query));
-    if (list.empty()) return false;
-    const std::string folded = foldCase(text);
-    return std::all_of(list.begin(), list.end(), [&](const std::string& w) {
-        const std::vector<std::string> alts = alternatives(w);
-        return std::any_of(alts.begin(), alts.end(),
-                           [&](const std::string& a) { return !a.empty() && folded.find(a) != std::string::npos; });
-    });
-}
+bool queryMatches(const std::string& text, const std::string& query) { return Query(query).in(foldCase(text)); }
 
 namespace {
-// .301: a row's name in every language - its label and its name before (a match there ranks first)
-std::string allNames(const IniSetting& s) {
-    std::string text;
+// .301: a row's words in every language, folded
+struct RowWords {
+    std::string names;  // its label and its name before (a match there ranks first)
+    std::string hints;
+};
+RowWords wordsOf(const IniSetting& s) {
+    std::string names, hints;
     for (const Lang l : {Lang::Uk, Lang::Ru, Lang::En}) {
-        text += std::string(tr(l, s.label)) + "\n";
-        if (const char* old = oldName(sectionKey(s), l)) text += std::string(old) + "\n";
+        names += std::string(tr(l, s.label)) + "\n";
+        if (const char* old = oldName(sectionKey(s), l)) names += std::string(old) + "\n";
+        hints += std::string(tr(l, s.hint)) + "\n";
     }
-    return text;
+    return {foldCase(names), foldCase(hints)};
 }
-// .301: a row's words in every language - its label, its hint, its name before
-std::string allWords(const IniSetting& s) {
-    std::string text;
-    for (const Lang l : {Lang::Uk, Lang::Ru, Lang::En}) {
-        text += std::string(tr(l, s.label)) + "\n" + tr(l, s.hint) + "\n";
-        if (const char* old = oldName(sectionKey(s), l)) text += std::string(old) + "\n";
-    }
-    return text;
+// the schema's rows', in its order: made at the first search
+const std::vector<RowWords>& schemaWords() {
+    static const std::vector<RowWords> all = [] {
+        std::vector<RowWords> out;
+        out.reserve(iniSettings().size());
+        for (const IniSetting& s : iniSettings()) out.push_back(wordsOf(s));
+        return out;
+    }();
+    return all;
+}
+const RowWords& wordsAt(const IniSetting& s, RowWords& own) {
+    const std::vector<IniSetting>& rows = iniSettings();
+    const std::less<const IniSetting*> before;
+    if (!before(&s, rows.data()) && before(&s, rows.data() + rows.size()))
+        return schemaWords()[size_t(&s - rows.data())];
+    own = wordsOf(s);  // a row of no schema's
+    return own;
+}
+bool anyOf(const std::vector<std::string>& alts, const std::string& folded) {
+    return std::any_of(alts.begin(), alts.end(),
+                       [&](const std::string& a) { return !a.empty() && folded.find(a) != std::string::npos; });
 }
 }  // namespace
 
-bool settingMatches(const IniSetting& s, const std::string& query, Lang) {
-    return queryMatches(allWords(s), query);  // .301: the console's letters as the app's search
+Query::Query(const std::string& text) {
+    for (const std::string& w : words(foldCase(text))) words_.push_back(alternatives(w));
 }
+
+bool Query::in(const std::string& folded) const {
+    return !words_.empty() && std::all_of(words_.begin(), words_.end(), [&](const std::vector<std::string>& alts) {
+        return anyOf(alts, folded);
+    });
+}
+
+bool Query::in(const IniSetting& s, const std::string& more) const {
+    if (words_.empty()) return false;
+    RowWords own;
+    const RowWords& row = wordsAt(s, own);
+    return std::all_of(words_.begin(), words_.end(), [&](const std::vector<std::string>& alts) {
+        return anyOf(alts, row.names) || anyOf(alts, row.hints) || (!more.empty() && anyOf(alts, more));
+    });
+}
+
+bool Query::named(const IniSetting& s) const {
+    RowWords own;
+    return in(wordsAt(s, own).names);
+}
+
+bool settingMatches(const IniSetting& s, const std::string& query) { return Query(query).in(s); }
 
 const std::vector<Action>& actions() {
     static const std::vector<Action> list{
@@ -229,6 +261,7 @@ std::vector<Hit> findSettings(const std::string& query, Lang l, Mode m) {
                             (named ? 0 : 5000) + (elsewhere ? 2000 : 0);
         found.push_back({rank, {kind, index, place, std::max(level, m), elsewhere}});
     };
+    const Query wanted(query);
     const std::vector<IniSetting>& rows = iniSettings();
     for (size_t i = 0; i < rows.size(); ++i) {
         const IniSetting& s = rows[i];
@@ -236,12 +269,11 @@ std::vector<Hit> findSettings(const std::string& query, Lang l, Mode m) {
         // 3.0.21-beta.6: a row hidden behind a choice is the file's alone - not found
         const catalogue::Row* cat = catalogue::find(sectionKey(s));
         if (cat && catalogue::homeOf(*cat) == catalogue::Home::File) continue;
-        std::string text = allWords(s);
-        if (m == Mode::Developer) text += "\n" + sectionKey(s);  // the ini's own words too
-        if (!queryMatches(text, query)) continue;
+        // (the developer's: the ini's own words too)
+        if (!wanted.in(s, m == Mode::Developer ? foldCase(sectionKey(s)) : std::string())) continue;
         const bool main = m == Mode::Simple && mainKey(sectionKey(s));
         add(HitKind::Ini, i, main ? Place{View::Main, 0} : placeOf(s), main ? Mode::Simple : levelOf(s),
-            queryMatches(allNames(s), query), !main && !inApp(s));
+            wanted.named(s), !main && !inApp(s));
     }
     {  // the game's own key: the Detailed mode's pages
         const std::vector<RegSetting>& reg = regSettings();
@@ -249,7 +281,7 @@ std::vector<Hit> findSettings(const std::string& query, Lang l, Mode m) {
             std::string text;
             for (const Lang k : {Lang::Uk, Lang::Ru, Lang::En})
                 text += std::string(tr(k, reg[i].label)) + "\n" + tr(k, reg[i].hint) + "\n";
-            if (queryMatches(text, query)) add(HitKind::Reg, i, placeOf(reg[i].page), Mode::Detailed);
+            if (wanted.in(foldCase(text))) add(HitKind::Reg, i, placeOf(reg[i].page), Mode::Detailed);
         }
     }
     const std::vector<Action>& acts = actions();
@@ -257,7 +289,7 @@ std::vector<Hit> findSettings(const std::string& query, Lang l, Mode m) {
         if (acts[i].level > most) continue;
         std::string text = std::string(acts[i].words) + "\n";
         for (const Lang k : {Lang::Uk, Lang::Ru, Lang::En}) text += std::string(tr(k, acts[i].label)) + "\n";
-        if (queryMatches(text, query)) add(HitKind::Action, i, acts[i].place, acts[i].level);
+        if (wanted.in(foldCase(text))) add(HitKind::Action, i, acts[i].place, acts[i].level);
     }
     std::stable_sort(found.begin(), found.end(), [](const Ranked& a, const Ranked& b) { return a.view < b.view; });
     std::vector<Hit> hits;

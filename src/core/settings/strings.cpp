@@ -12322,6 +12322,10 @@ constexpr Entry kTexts[] = {
      "GitHub віддав список версій без підпису uaRO Graphics, тому з нього нічого не береться. Повідомте розробника.",
      "GitHub отдал список версий без подписи uaRO Graphics, поэтому из него ничего не берётся. Сообщите "
      "разработчику."},
+    {Text::SettingsInLauncher,  // 3.0.29-beta.49
+     "In the launcher, before the game starts", "У лаунчері, до запуску гри", "В лаунчере, до запуска игры"},
+    {Text::SettingsLauncherPage, "The launcher's settings, page «{1}»", "Налаштування лаунчера, сторінка «{1}»",
+     "Настройки лаунчера, страница «{1}»"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

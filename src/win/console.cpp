@@ -170,9 +170,10 @@ void Console::build(Lang lang, const Config& config) {
     };
     const std::vector<const catalogue::Row*> diagnostics = catalogue::liveDiagnostics();
     if (!filter_.empty()) {
+        const settings::Query wanted(filter_);
         const auto found = [&](const catalogue::Row* r) {
             const IniSetting* st = settingOf(r->key);
-            return st && settingMatches(*st, filter_, lang);
+            return st && wanted.in(*st);
         };
         bool named = false;
         for (const catalogue::LabSection& sec : catalogue::trials())
@@ -192,17 +193,17 @@ void Console::build(Lang lang, const Config& config) {
         for (int g = 0; g < kEffectGroups; ++g) {
             const IniSetting* group = settingOf(groupKey(g));
             if (!group) continue;
-            const bool all = settingMatches(*group, filter_, lang);
+            const bool all = wanted.in(*group);
             named = false;
             for (int i = 0; i < effect_groups::memberCount(); ++i) {
                 const effect_groups::Member& m = effect_groups::members()[i];
                 const EffectLayout* e = m.group == g ? layoutOf(m) : nullptr;
                 if (!e || !here(e->box, config)) continue;
-                bool hit = all || settingMatches(*settingOf(e->box), filter_, lang);
+                bool hit = all || wanted.in(*settingOf(e->box));
                 for (int k = 0; k < kLayoutChecks && e->checks[k] && !hit; ++k)
-                    if (const IniSetting* c = settingOf(e->checks[k])) hit = settingMatches(*c, filter_, lang);
+                    if (const IniSetting* c = settingOf(e->checks[k])) hit = wanted.in(*c);
                 for (int k = 0; k < 5 && e->sliders[k] && !hit; ++k)
-                    if (const IniSetting* v = settingOf(e->sliders[k])) hit = settingMatches(*v, filter_, lang);
+                    if (const IniSetting* v = settingOf(e->sliders[k])) hit = wanted.in(*v);
                 if (!hit) continue;
                 if (!named) rows_.push_back(Row{Kind::Heading, tr(lang, group->label), 0});
                 named = true;

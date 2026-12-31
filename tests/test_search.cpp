@@ -115,11 +115,11 @@ TEST(search_finds_effects_by_their_old_names) {
 TEST(search_one_setting_by_its_label_hint_and_old_name) {
     // 2.6.22: the console's letters search by the same words as the app's search
     const IniSetting& rim = *findSetting("effects.rim_light");
-    CHECK(settingMatches(rim, "край", Lang::Ru));        // its label now
-    CHECK(settingMatches(rim, "контровой", Lang::Ru));   // its name before
-    CHECK(settingMatches(rim, "факел", Lang::Ru));       // its hint
-    CHECK(!settingMatches(rim, "снег", Lang::Ru));
-    CHECK(!settingMatches(rim, "", Lang::Ru));           // no words: nothing
+    CHECK(settingMatches(rim, "край"));        // its label now
+    CHECK(settingMatches(rim, "контровой"));   // its name before
+    CHECK(settingMatches(rim, "факел"));       // its hint
+    CHECK(!settingMatches(rim, "снег"));
+    CHECK(!settingMatches(rim, ""));           // no words: nothing
 }
 
 // 3.0.11-beta.302 (the review, C): every row of «Інтерфейс» in one of its sections, or the Controller page's - none

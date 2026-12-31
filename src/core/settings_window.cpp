@@ -1,8 +1,11 @@
 #include "core/settings_window.hpp"
 
+#include <algorithm>
+
 #include "core/effect_groups.hpp"
 #include "core/settings/catalogue.hpp"
 #include "core/settings/choice_presets.hpp"
+#include "core/settings/game_settings.hpp"
 #include "core/settings/schema.hpp"
 #include "core/settings/search.hpp"
 
@@ -140,6 +143,7 @@ std::vector<Line> lines(int entry) {
 std::vector<Line> find(const std::string& query, settings::Lang l) {
     std::vector<Line> out;
     if (query.find_first_not_of(' ') == std::string::npos) return out;
+    const settings::Query wanted(query);
     std::vector<Line> named = gameSoundLines(entryOf(cat::Area::Sound));  // 3.0.24-beta.138: the music first
     for (Line& line : firstLines()) named.push_back(std::move(line));
     for (Line& line : named) {
@@ -147,7 +151,7 @@ std::vector<Line> find(const std::string& query, settings::Lang l) {
         const settings::Text name = line.kind == Kind::Game
                                         ? kGameNames[i]
                                         : settings::presets::headOf(settings::presets::Choice(i));
-        if (settings::queryMatches(settings::tr(l, name), query)) out.push_back(std::move(line));
+        if (wanted.in(settings::foldCase(settings::tr(l, name)))) out.push_back(std::move(line));
     }
     const std::vector<cat::Group>& groups = cat::groups();
     for (size_t g = 0; g < groups.size(); ++g) {
@@ -155,13 +159,37 @@ std::vector<Line> find(const std::string& query, settings::Lang l) {
         if (entry < 0) continue;
         for (const cat::Row& r : groups[g].rows) {
             const settings::IniSetting* s = inGame(r) ? settings::findSetting(r.key) : nullptr;
-            if (!s || !settings::settingMatches(*s, query, l)) continue;
+            if (!s || !wanted.in(*s)) continue;
             Line found = row(Kind::Keys, r.key, int(g), entry, groups[g].name);
             found.part = !r.under.empty();
             out.push_back(std::move(found));
         }
     }
     head(out);
+    return out;
+}
+
+std::vector<InLauncher> inLauncher(const std::string& query, settings::Lang l) {
+    std::vector<InLauncher> out;
+    for (const settings::Hit& hit : settings::findSettings(query, l, settings::Mode::Detailed)) {
+        if (hit.elsewhere) continue;  // it lives in the game
+        settings::Text name = settings::Text::Count;
+        if (hit.kind == settings::HitKind::Ini) {
+            const settings::IniSetting& s = settings::iniSettings()[hit.index];
+            const cat::Row* r = cat::find(settings::sectionKey(s));
+            if (r && inGame(*r)) continue;  // a card of the simple page
+            name = s.label;
+        } else {
+            name = hit.kind == settings::HitKind::Reg ? settings::regSettings()[hit.index].label
+                                                      : settings::actions()[hit.index].label;
+        }
+        const settings::Text page = settings::viewName(hit.place.view);
+        const std::string word = settings::tr(l, name);  // «Розмір вікна» is a row and a part of its page
+        if (std::any_of(out.begin(), out.end(), [&](const InLauncher& o) { return word == settings::tr(l, o.name); }))
+            continue;
+        out.push_back({name, page});
+        if (out.size() == kInLauncher) break;
+    }
     return out;
 }
 

@@ -292,7 +292,7 @@ TEST(catalogue_the_settings_window_is_switched_in_the_laboratory) {
     for (const catalogue::Row* d : catalogue::liveDiagnostics()) live = live || d->key == "interface.settings_window";
     CHECK(live);
     const IniSetting* st = findSetting("interface.settings_window");
-    CHECK(st && settingMatches(*st, "Картка налаштувань гри", Lang::Uk));  // its name until 3.0.21-beta.7
+    CHECK(st && settingMatches(*st, "Картка налаштувань гри"));  // its name until 3.0.21-beta.7
 }
 
 // 3.0.21-beta.4 («строка сама говорит, почему не работает»): what keeps a row from doing anything now - the renderer,
@@ -475,11 +475,11 @@ TEST(catalogue_names_say_what_is_seen) {
     CHECK_EQ(name("interface.detail_console", Lang::Ru), std::string("Alt+D открывает «Настройки»"));
     // found by the name before, in each language
     const IniSetting* models = findSetting("view3d.own_models");
-    CHECK(models && settingMatches(*models, "моделі нашим рендером", Lang::Uk));
-    CHECK(models && settingMatches(*models, "модели нашим рендером", Lang::Ru));
-    CHECK(models && settingMatches(*models, "models by our renderer", Lang::En));
+    CHECK(models && settingMatches(*models, "моделі нашим рендером"));
+    CHECK(models && settingMatches(*models, "модели нашим рендером"));
+    CHECK(models && settingMatches(*models, "models by our renderer"));
     const IniSetting* detail = findSetting("interface.detail_console");
-    CHECK(detail && settingMatches(*detail, "консоль графіки", Lang::Uk));
+    CHECK(detail && settingMatches(*detail, "консоль графіки"));
     // the file's name stays in the hint
     const IniSetting* ijl = findSetting("client.ijl");
     CHECK(ijl && std::string(tr(Lang::Uk, ijl->hint)).find("ijl15.dll") != std::string::npos);

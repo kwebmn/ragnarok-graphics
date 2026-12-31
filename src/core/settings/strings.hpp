@@ -1342,6 +1342,7 @@ enum class Text : uint16_t {
     WindowShare, WindowShareUsual, WindowOwnSize, WindowOwnSizeFields, UiItem, UiItemWindows, UiOwn,  // .29-beta.29
     ScreenResultWindow, ScreenPictureDesk, ScreenSettledWindow, ScreenSettledFull, WindowWholeScreen,
     WhyNotSigned,  // 3.0.29-beta.47
+    SettingsInLauncher, SettingsLauncherPage,  // 3.0.29-beta.49
     Count
 };
 

@@ -8,6 +8,32 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.49 (win/gpu/map_reading: the maps' reader in steps of its own)
+        {"map_reading_29b49", "3.0.29-beta.49", "",
+         {"The world round you as before", "Світ навколо такий, як був", "Мир вокруг такой, как был"},
+         {"The code that reads a map's land, its neighbours and the water past its edges is laid out anew; the "
+          "picture must be the same. Go through a few towns and fields, look past a map's edge and over the sea in the "
+          "3D view. A problem - a hole in the ground, land or water missing or in the wrong place, a map that loads "
+          "much longer.",
+          "Код, що читає землю карти, її сусідів і воду за її краєм, розкладено наново; картинка має бути та сама. "
+          "Пройдіться кількома містами й полями, гляньте за край карти й на море у 3D-режимі. Проблема - дірка в "
+          "землі, землі чи води бракує або вони не на місці, карта вантажиться значно довше.",
+          "Код, который читает землю карты, её соседей и воду за её краем, разложен заново; картинка должна быть та "
+          "же. Пройдитесь по нескольким городам и полям, посмотрите за край карты и на море в 3D-режиме. Проблема - "
+          "дыра в земле, земли или воды не хватает или они не на месте, карта грузится намного дольше."}},
+        // 3.0.29-beta.49 (core/settings_window inLauncher)
+        {"settings_search_29b49", "3.0.29-beta.49", "",
+         {"The search tells of the launcher's settings", "Пошук підказує й налаштування лаунчера",
+          "Поиск подсказывает и настройки лаунчера"},
+         {"Type «64» or «window size» into this window's search. Under what is found here now stands «In the launcher, "
+          "before the game starts» with the setting's name and its page there. A problem - a setting named there that "
+          "the launcher does not have, or the field answers late.",
+          "Введіть «64» або «розмір вікна» у пошук цього вікна. Під знайденим тепер стоїть «У лаунчері, до запуску "
+          "гри» з назвою налаштування та сторінкою. Проблема - там названо налаштування, якого в лаунчері немає, або "
+          "поле відповідає із запізненням.",
+          "Введите «64» или «размер окна» в поиск этого окна. Под найденным теперь стоит «В лаунчере, до запуска игры» "
+          "с названием настройки и страницей. Проблема - там названа настройка, которой в лаунчере нет, или поле "
+          "отвечает с опозданием."}},
         // 3.0.29-beta.48 (core/settings/schema: a setting is one row)
         {"settings_table_29b48", "3.0.29-beta.48", "",
          {"Every setting is as you left it", "Кожне налаштування лишилося, як було",

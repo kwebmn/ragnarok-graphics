@@ -19,9 +19,22 @@ bool textMatches(const std::string& text, const std::string& query);
 // search - each word of the query by its stem (a word of 4 letters less its last, of 5 or more less its last two)
 // or one of its synonyms («шрифт» - text, «плавность» - smoothing, «лаги» - frames and the connection)
 bool queryMatches(const std::string& text, const std::string& query);
-// 2.6.22: a row of the schema by its label, its hint and its name before (old_names) in a language - the app's search
-// and the console's letters
-bool settingMatches(const IniSetting& s, const std::string& query, Lang l);
+
+// 3.0.29-beta.49: a query taken apart once - for each of its words what will do in its place - and the rows' words
+// folded once (before: both for every row, 2-5 ms a letter typed and again each second)
+class Query {
+public:
+    explicit Query(const std::string& text);
+    bool in(const std::string& folded) const;  // each of its words there; an empty query is nowhere
+    // 2.6.22: a row of the schema by its label, its hint and its name before (old_names), in every language - the app's
+    // search and the console's letters; `more`: words of its own besides, folded
+    bool in(const IniSetting& s, const std::string& more = {}) const;
+    bool named(const IniSetting& s) const;  // by its label or its name before alone
+
+private:
+    std::vector<std::vector<std::string>> words_;
+};
+bool settingMatches(const IniSetting& s, const std::string& query);
 
 enum class HitKind : uint8_t { Ini, Reg, Action };
 struct Hit {

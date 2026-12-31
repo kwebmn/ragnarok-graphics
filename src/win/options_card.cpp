@@ -465,6 +465,17 @@ static std::vector<SetRowView> buildRows(const State& s) {
         }
         out.push_back(std::move(r));
     }
+    if (searching) {  // 3.0.29-beta.49: and what is set in the launcher - where it is, no control
+        const size_t own = out.size();
+        for (const sw::InLauncher& l : sw::inLauncher(s.m.query, lang)) {
+            SetRowView r;
+            r.key = "launcher." + std::to_string(int(l.name));
+            if (out.size() == own) r.group = say(settings::Text::SettingsInLauncher);
+            r.label = say(l.name);
+            r.hint = settings::fmt(say(settings::Text::SettingsLauncherPage), {say(l.page)});
+            out.push_back(std::move(r));
+        }
+    }
     return out;
 }
 

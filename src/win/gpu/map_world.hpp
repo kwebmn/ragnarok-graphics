@@ -2,13 +2,11 @@
 #include <windows.h>
 
 #include <array>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "core/cave_vault.hpp"
-#include "core/far_tiles.hpp"
 #include "core/garlands.hpp"
 #include "core/grass_beds.hpp"
 #include "core/ground_heights.hpp"
@@ -179,7 +177,11 @@ private:
         terrain::Mesh flatWalls;         // 3.0.23-beta.8: the room walls' mesh alone (Direct3D 11)
         std::unique_ptr<OwnGround> own;  // 3.0.4-beta.10
     };
+    // the thread's (map_reading.hpp): what it shares with the rest, what it keeps, one map read, its own ground made
     struct Shared;
+    struct Kept;
+    struct Reading;
+    struct OwnMaking;
     static DWORD WINAPI threadMain(void* self);
     void loop();
     void tryAxes();
@@ -190,10 +192,6 @@ private:
     void letGo(std::unique_ptr<Read> read);  // 3.0.27-beta.69: by the thread
 
     std::unique_ptr<Shared> shared_;  // with the loader's thread
-    // 3.0.24-beta.92 (the desktop check 29.11: past the ring one flat lime): the next maps' pictures' mean colours by
-    // name (lower case; < 0 not read), 3.0.27-beta.58 with where they show - the loader's thread's alone, kept for
-    // the maps after
-    std::map<std::string, fartiles::Look> farLooks_;
     HANDLE thread_ = nullptr;
     std::string gameDir_;
     std::string shown_;  // the map read_ is of

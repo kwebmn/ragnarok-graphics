@@ -227,6 +227,34 @@ TEST(settings_window_search) {
     CHECK(settingswin::find("zzzzqqq", settings::Lang::En).empty());
 }
 
+// 3.0.29-beta.49 (the check of beta.48: «64-біт» said nothing was found): what the query finds in the launcher alone,
+// by its name and its page there; none of what the game's own window shows, no name twice, not more than a few
+TEST(settings_window_search_in_the_launcher) {
+    const auto page = [](const std::vector<settingswin::InLauncher>& list, settings::Text name) {
+        for (const settingswin::InLauncher& l : list)
+            if (l.name == name) return l.page;
+        return settings::Text::Count;
+    };
+    CHECK(settingswin::find("64-біт", settings::Lang::Uk).empty());
+    const std::vector<settingswin::InLauncher> bits = settingswin::inLauncher("64-біт", settings::Lang::Uk);
+    CHECK(!bits.empty() && bits[0].name == settings::Text::RenderBridge);
+    CHECK(page(bits, settings::Text::RenderBridge) == settings::Text::ViewScreenRender);
+    CHECK(page(settingswin::inLauncher("розмір вікна", settings::Lang::Uk), settings::Text::ScreenWindowSize) ==
+          settings::Text::ViewScreenRender);
+    CHECK(settingswin::inLauncher("", settings::Lang::Uk).empty());
+    CHECK(settingswin::inLauncher("zzzzqqq", settings::Lang::En).empty());
+    for (const char* query : {"екран", "вода", "dlss", "текстур", "карта", "звук", "геймпад"}) {
+        const std::vector<settingswin::InLauncher> list = settingswin::inLauncher(query, settings::Lang::Uk);
+        CHECK(list.size() <= settingswin::kInLauncher);
+        std::set<std::string> names;
+        for (const settingswin::InLauncher& l : list)
+            CHECK(names.insert(settings::tr(settings::Lang::Uk, l.name)).second);
+        for (const settingswin::Line& own : settingswin::find(query, settings::Lang::Uk))
+            if (const settings::IniSetting* s = settings::findSetting(own.key))
+                CHECK(page(list, s->label) == settings::Text::Count);
+    }
+}
+
 // 3.0.21-beta.10 (the owner after R-MSAM96, eight sliders to bring back by hand: «надо кнопку по умолчанию сделать.
 // чтобы не искать»): the window knows what is not as shipped. The default of a row is the shipped file's value - the
 // driver's own but «Якість ефектів» (the file says auto), each effect's switch as that set gives it on this card
