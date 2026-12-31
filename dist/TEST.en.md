@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.51 — what's new · 2026-12-31
+
+- Sixteen windows are written anew on one common base: pet, friends and party, chat macros, whisper settings, an NPC's talk, requests and messages, «How many?», the shops, choice of things, the command list, a chat room, the tip of the day, the server's choice. They look and work as before; about five thousand lines of code are gone.
+- «Command list» (Alt+Y) stands in two columns again: at some sizes of the interface it was one long column that did not fit the screen. The Reference (Ctrl+F) has five tiles in a row at every size.
+- Two requests at the same time (a trade and a party's, for one): the second no longer shows in the game's old look beside ours.
+- A line the game adds to a message that is already in our words is no longer garbled in Cyrillic, and the countdown to the next login keeps it.
+- Controller: «Done» of «How many?» tells the button that presses it.
+
 # uaRO Graphics 3.0.29-beta.50 — what's new · 2026-12-31
 
 - The interface's windows: which one is on top, what Esc closes, where a window may be dragged and how it is sized - all of it stands in one table now, a row for each window (42 of them). It was written out in nine places before. Nothing changes for you.
