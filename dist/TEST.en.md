@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.29-beta.54 — what's new · 2026-12-31
+
+- "Trade": the sum of zeny can be changed until you press "Ready" - type more or less and press Enter; your partner sees it at once. Before, once a sum was offered, neither another sum nor a thing could be: the game waited for an answer that comes only with "Ready".
+- "Trade": your own sum shows right before and after "Ready" (it was zero, then the count of the last stack offered; the server always counted the zeny right). A sum larger than your partner can hold is said so in the window, and the one before it stays.
+- "Trade" no longer takes the keys from the chat when it begins: you can write to your partner at once.
+- The player's name in a request for a trade or a friendship, and the party's or guild's in an invitation, no longer disappear after a minute.
+- A window stands still while you pull its corner or size it with Ctrl and the wheel: its top left corner no longer slides away ("Status", "Trade", "Items", "Storage", "Cart"). A window docked beside it gives way just as much as needed.
+- "Planning": the plan begins from your real stats also when they changed without points.
+- The line between the two sides of "Trade" stands in the very middle.
+
 # uaRO Graphics 3.0.29-beta.53 — what's new · 2026-12-31
 
 - The guild's storage is told from your own: the window is called «Guild storage», and the line «Also» under the list of things names them apart (the guild's things were noted as yours before, and «Storage ×1284 · Storage ×1284» came up). The storage of another account of yours goes by the character that opened it last; while that is not known - «another account».
