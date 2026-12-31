@@ -30,9 +30,9 @@ const Mesh& RenderManagerAccess::GetMesh(RenderManager* render_manager, const Ge
 	return render_manager->GetMesh(geometry);
 }
 
-bool RenderManagerAccess::ReleaseTexture(RenderManager* render_manager, const String& texture_source)
+bool RenderManagerAccess::ReleaseTexture(RenderManager* render_manager, const String& texture_source, bool& was_missing)
 {
-	return render_manager->ReleaseTexture(texture_source);
+	return render_manager->ReleaseTexture(texture_source, was_missing);
 }
 
 void RenderManagerAccess::ReleaseAllTextures(RenderManager* render_manager)

@@ -9,6 +9,7 @@
 #include <vector>
 #include <cstring>
 
+#include "core/uaui_pictures.hpp"
 #include "core/ui_theme_css.hpp"
 #include "test.hpp"
 #include "uikit/doc_sources.hpp"
@@ -26,6 +27,9 @@ std::vector<std::string> g_words;
 std::vector<Quad> g_quads;  // 3.0.27-beta.57: and the plain boxes it drew
 std::map<std::string, int> g_loads;  // 3.0.21-beta.14: the textures' loads by source
 std::set<std::string> g_failing;     // and the sources whose loads fail
+int g_still = 0;     // 3.0.29-beta.45: the pictures claimed still and compared,
+int g_unseen = 0;    // the ones that came out another since they were asked for
+bool g_unseenMeant = false;
 
 class System final : public Rml::SystemInterface {
 public:
@@ -56,14 +60,33 @@ class Render final : public Rml::RenderInterface {
     Rml::CompiledGeometryHandle next_ = 1;
     bool cut_ = false;
     Rml::Rectanglei by_;
+    uagfx::uaui::Pictures pictures_;
 
 public:
+    void begin() { pictures_.begin(); }
+    // 3.0.29-beta.45: every document is drawn in every frame here (context() - SetKeepStill), and one in which nothing
+    // was seen to change must come out as it was: the game would have shown the picture it had
+    bool BeginDocument(Rml::ElementDocument* d, bool still) override { return pictures_.document(d, still); }
+    void EndDocument(Rml::ElementDocument* d) override {
+        const bool claimed = d->WasStill();
+        g_still += claimed;
+        if (!pictures_.end(claimed)) return;
+        ++g_unseen;
+        if (g_unseenMeant) return;
+        std::printf("  «%s» changed, no change of it was seen: the game would show its old picture\n",
+                    d->GetSourceURL().c_str());
+        ++t::failures;
+    }
     Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> v, Rml::Span<const int>) override {
         ++g_work.compiled;
         made_[next_].assign(v.begin(), v.end());
         return next_++;
     }
-    void RenderGeometry(Rml::CompiledGeometryHandle g, Rml::Vector2f t, Rml::TextureHandle) override {
+    void RenderGeometry(Rml::CompiledGeometryHandle g, Rml::Vector2f t, Rml::TextureHandle texture) override {
+        uagfx::uaui::Batch b;
+        b.geometry = g, b.dx = t.x, b.dy = t.y, b.texture = texture, b.clipped = cut_;
+        b.clip = {float(by_.Left()), float(by_.Top()), float(by_.Right()), float(by_.Bottom()), {}};
+        pictures_.add(std::move(b));
         ++g_work.drawn;
         const auto it = placed_.find(g);
         const bool same = it != placed_.end() && it->second.x == t.x && it->second.y == t.y &&
@@ -82,7 +105,10 @@ public:
             g_quads.push_back(q);
         }
     }
-    void ReleaseGeometry(Rml::CompiledGeometryHandle g) override { placed_.erase(g), made_.erase(g); }
+    void ReleaseGeometry(Rml::CompiledGeometryHandle g) override {
+        placed_.erase(g), made_.erase(g);
+        pictures_.geometryGone(g);
+    }
     Rml::TextureHandle LoadTexture(Rml::Vector2i& dimensions, const Rml::String& source) override {
         ++g_loads[source];  // 3.0.21-beta.14: each source's loads counted, the failing ones refused
         if (g_failing.count(source)) {
@@ -200,6 +226,7 @@ Rml::Context* context(int w, int h) {
         uagfx::uikit::registerTypedField();
         uagfx::uikit::registerTalkLog();
         g_context = Rml::CreateContext("host", Rml::Vector2i(w, h));
+        g_context->SetKeepStill(true, -1);  // 3.0.29-beta.45: every frame of every document checked
     }
     g_context->SetDimensions(Rml::Vector2i(w, h));
     return g_context;
@@ -236,8 +263,21 @@ Rml::ElementDocument* load(const std::string& rml, const std::function<void(Rml:
 
 void update() {
     for (Rml::DataModelHandle& h : g_handles) h.DirtyAllVariables();
-    const uagfx::uikit::Applying applying;
-    for (int i = 0; i < 4; ++i) context()->Update();
+    for (int i = 0; i < 4; ++i) {
+        {
+            const uagfx::uikit::Applying applying;
+            context()->Update();
+        }
+        // 3.0.29-beta.45: drawn too, as the game does after each update - every picture claimed still is compared
+        g_render.begin();
+        context()->Render();
+    }
+}
+
+int stillPictures() { return g_still; }
+int unseenChanges(bool meant) {
+    g_unseenMeant = meant;
+    return std::exchange(g_unseen, 0);
 }
 
 Work frame() {
@@ -247,6 +287,7 @@ Work frame() {
         const uagfx::uikit::Applying applying;
         context()->Update();
     }
+    g_render.begin();
     context()->Render();
     return g_work;
 }

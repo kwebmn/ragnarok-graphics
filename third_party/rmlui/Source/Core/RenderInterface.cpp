@@ -23,6 +23,14 @@ void RenderInterface::RenderToClipMask(ClipMaskOperation /*operation*/, Compiled
 
 void RenderInterface::SetTransform(const Matrix4f* /*transform*/) {}
 
+// uaRO Graphics 3.0.29-beta.45
+bool RenderInterface::BeginDocument(ElementDocument* /*document*/, bool /*still*/)
+{
+	return false;
+}
+
+void RenderInterface::EndDocument(ElementDocument* /*document*/) {}
+
 LayerHandle RenderInterface::PushLayer()
 {
 	return {};

@@ -7,6 +7,8 @@
 
 namespace Rml {
 
+class ElementDocument;
+
 enum class ClipMaskOperation {
 	Set,        // Set the clip mask to the area of the rendered geometry, clearing any existing clip mask.
 	SetInverse, // Set the clip mask to the area *outside* the rendered geometry, clearing any existing clip mask.
@@ -138,6 +140,13 @@ public:
 	/// Called by RmlUi when it no longer needs a previously compiled shader.
 	/// @param[in] shader The handle to a previously compiled shader.
 	virtual void ReleaseShader(CompiledShaderHandle shader);
+
+	/// uaRO Graphics 3.0.29-beta.45: called before a document's elements are drawn. `still`: nothing in it changed since
+	/// they were drawn last (Context::SetKeepStill).
+	/// @return True: its last picture is used again, its elements are not drawn.
+	virtual bool BeginDocument(ElementDocument* document, bool still);
+	/// Called after a document's elements were drawn.
+	virtual void EndDocument(ElementDocument* document);
 };
 
 } // namespace Rml

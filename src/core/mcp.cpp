@@ -166,8 +166,11 @@ const std::vector<Tool>& table() {
          "The interface's open windows (uaUI) checked: each one's words too faint to read (under 3:1 against what "
          "lies under them, the game's picture taken mid grey) or cut by their box - their text, place, colours and "
          "contrast. `doc`: one window by its name (the windows tool lists them); `all`: every word of it, not only "
-         "the faint and the cut.",
-         R"({"type":"object","properties":{"doc":{"type":"string","maxLength":60},"all":{"type":"boolean"}}})"},
+         "the faint and the cut. `draw` instead of them, until the game ends: how the windows nothing changed in are "
+         "drawn - kept (their last pictures, as built), checked (drawn and compared in every frame) or all (drawn in "
+         "every frame); the answer tells the ones that changed unseen.",
+         R"({"type":"object","properties":{"doc":{"type":"string","maxLength":60},"all":{"type":"boolean"},)"
+         R"("draw":{"type":"string","enum":["kept","checked","all"]}}})"},
         {"game",
          "What the game holds now, to see what an action did: `what` character (name, class, levels, HP, SP, weight, "
          "zeny, the free points, guild, party, the arrows), items (the bag's, the cart's and the storage's things: "
@@ -683,6 +686,8 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         if (args.has("doc") && (d.type() != json::Value::String || d.asString().size() > 60 || !oneLine(d.asString())))
             return "doc: a window's name (the windows tool's), 60 letters at most";
         if (args.has("all") && args["all"].type() != json::Value::Bool) return "all: true or false";
+        const std::string how = args["draw"].asString();  // 3.0.29-beta.45
+        if (args.has("draw") && how != "kept" && how != "checked" && how != "all") return "draw: kept, checked or all";
     } else if (tool == "perf") {  // 3.0.24-beta.34
         if (args.has("seconds") && !wholeIn(args["seconds"], 1, 60)) return "seconds: a whole number, 1-60";
     } else if (tool == "pause" || tool == "photo") {

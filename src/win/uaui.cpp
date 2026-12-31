@@ -25,6 +25,7 @@
 #include "core/states.hpp"
 #include "core/ui_style.hpp"
 #include "core/uaui_mesh.hpp"
+#include "core/uaui_pictures.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_scene.hpp"
 #include "core/ui_sources.hpp"
@@ -119,6 +120,10 @@ struct Stats {
     double emitNow = 0;  // 3.0.27-beta.57: the frame under way, its layers together (`frames` counted the layers)
     double ours = 0;  // 3.0.18-beta.161: of `update`, our parts' frames before RmlUi's own (begin to its Update)
     double since = 0;
+    // 3.0.29-beta.45: the documents shown and the ones of them that kept their pictures, and how often each was drawn
+    // anew - a change seen in it, not its turn to be checked
+    long shown = 0, kept = 0;
+    std::map<const Rml::ElementDocument*, int> anew;
 };
 
 struct Texture {
@@ -128,16 +133,6 @@ struct Texture {
     uint32_t id = 0;  // the renderer's
     bool upload = true;
     const uint32_t* pixels() const { return shared ? shared->data() : px.data(); }
-};
-
-struct Batch {
-    uintptr_t geometry = 0;
-    float dx = 0, dy = 0;
-    uintptr_t texture = 0;
-    bool clipped = false;
-    ::uagfx::uaui::ClipBox clip{};
-    bool transformed = false;
-    float m[16] = {};
 };
 
 struct Geometry {
@@ -173,8 +168,10 @@ struct State {
     // reads the copy, never the address in the source
     ::uagfx::uisources::Sources named;
     std::vector<uint32_t> released;
-    std::vector<Batch> batches;
-    // 3.0.18-beta.27: the windows' documents (z-index 10) after the parts' (auto) - the batches from `split` on
+    // 3.0.29-beta.45 (core/uaui_pictures): the frame's pictures, a document's each - one nothing changed in keeps its
+    ::uagfx::uaui::Pictures pictures;
+    std::map<const Rml::ElementDocument*, int> sly;  // the documents that changed and nobody saw it, how often
+    // 3.0.18-beta.27: the windows' documents (z-index 10) after the parts' (auto) - the pictures from `split` on
     // (the marker's, z-index 5) drawn where the windows are drawn
     size_t split = 0;
     bool splitSeen = false;
@@ -185,7 +182,7 @@ struct State {
     Rml::ElementDocument* cursorMarker = nullptr;
     Rml::ElementDocument* marker = nullptr;
     // 3.0.18-beta.38: the world's documents (z-index 1: the bars over the monsters, the plates) before the parts'
-    // (3) - the batches up to `worldSplit` (the marker's at z-index 2) drawn where the world's overlays are
+    // (3) - the pictures up to `worldSplit` (the marker's at z-index 2) drawn where the world's overlays are
     size_t worldSplit = 0;
     partsturn::Asked asked;  // 3.0.18-beta.40: a document not asked to show in a frame is hidden at its end
     bool worldSeen = false;
@@ -297,8 +294,32 @@ public:
     }
 };
 
+std::string nameOf(const State& s, const Rml::ElementDocument* d) {
+    for (const Doc* one : s.docs)
+        if (one->doc() == d) return one->name;
+    return d->GetSourceURL();
+}
+
 class Render final : public Rml::RenderInterface {
 public:
+    // 3.0.29-beta.45 (the code audit's task 6): a document RmlUi saw no change in keeps its picture, its elements not
+    // visited; one in turn is drawn all the same and compared (Context::SetKeepStill). One whose changes go unseen is
+    // named in the log and, the third time, drawn in every frame from then on
+    bool BeginDocument(Rml::ElementDocument* d, bool still) override {
+        State& s = state();
+        if (s.pictures.document(d, still)) return true;
+        if (!d->WasStill()) ++s.stats.anew[d];
+        return false;
+    }
+    void EndDocument(Rml::ElementDocument* d) override {
+        State& s = state();
+        if (!s.pictures.end(d->WasStill())) return;
+        const int times = ++s.sly[d];
+        if (times > 3) return;
+        LOG_INFO("uaui: «%s» changed and no change of it was seen%s", nameOf(s, d).c_str(),
+                 times == 3 ? " - drawn in every frame from now on" : "");
+        if (times == 3) d->SetAlwaysVisited(true);
+    }
     Rml::CompiledGeometryHandle CompileGeometry(Rml::Span<const Rml::Vertex> v, Rml::Span<const int> ix) override {
         State& s = state();
         Geometry g;
@@ -315,7 +336,7 @@ public:
     }
     void RenderGeometry(Rml::CompiledGeometryHandle geometry, Rml::Vector2f t, Rml::TextureHandle texture) override {
         State& s = state();
-        Batch b;
+        ::uagfx::uaui::Batch b;
         b.geometry = uintptr_t(geometry);
         b.dx = t.x;
         b.dy = t.y;
@@ -329,16 +350,19 @@ public:
         }
         b.transformed = s.transformOn;
         if (s.transformOn) std::copy(s.transform, s.transform + 16, b.m);
-        s.batches.push_back(b);
+        s.pictures.add(std::move(b));
+    }
+    static void forget(State& s, uintptr_t geometry) {
+        s.geometries.erase(geometry);
+        s.meshed.erase(geometry);
+        s.pictures.geometryGone(geometry);  // 3.0.29-beta.45
     }
     void ReleaseGeometry(Rml::CompiledGeometryHandle geometry) override {
         State& s = state();
-        s.geometries.erase(uintptr_t(geometry));
-        s.meshed.erase(uintptr_t(geometry));
+        forget(s, uintptr_t(geometry));
         for (auto it = s.shaded.begin(); it != s.shaded.end();)  // 3.0.18-beta.61: its shaded copies with it
             if (it->first.second == uintptr_t(geometry)) {
-                s.geometries.erase(it->second);
-                s.meshed.erase(it->second);
+                forget(s, it->second);
                 it = s.shaded.erase(it);
             } else {
                 ++it;
@@ -394,8 +418,7 @@ public:
         s.shaders.erase(uintptr_t(shader));
         for (auto it = s.shaded.begin(); it != s.shaded.end();)
             if (it->first.first == uintptr_t(shader)) {
-                s.geometries.erase(it->second);
-                s.meshed.erase(it->second);
+                forget(s, it->second);
                 it = s.shaded.erase(it);
             } else {
                 ++it;
@@ -459,6 +482,7 @@ public:
         if (it == s.textures.end()) return;
         if (it->second.id) s.released.push_back(it->second.id);
         s.textures.erase(it);
+        s.pictures.textureGone(uintptr_t(texture));  // 3.0.29-beta.45
     }
     void EnableScissorRegion(bool enable) override { state().clipOn = enable; }
     void SetScissorRegion(Rml::Rectanglei r) override {
@@ -1109,7 +1133,8 @@ private:
 };
 Rml::ElementInstancerGeneric<ElementRing> g_ringInstancer;
 
-// 3.0.18-beta.27: where the windows' documents begin - the batches rendered so far are the parts'
+// 3.0.18-beta.27: where the windows' documents begin - the pictures shown so far (its own empty one with them) are
+// the parts'
 class ElementSplit final : public Rml::Element {
 public:
     explicit ElementSplit(const Rml::String& tag) : Rml::Element(tag) {}
@@ -1122,16 +1147,16 @@ void ElementSplit::OnRender() {
     State& s = state();
     const int at = GetAttribute<int>("at", 2);
     if (at == 1) {  // 3.0.18-beta.38: the world's end
-        s.worldSplit = s.batches.size();
+        s.worldSplit = s.pictures.shown().size();
         s.worldSeen = true;
         return;
     }
     if (at == 3 || at == 4) {  // 3.0.18-beta.69: the top layer's start, the cursor's
-        (at == 3 ? s.topSplit : s.cursorSplit) = s.batches.size();
+        (at == 3 ? s.topSplit : s.cursorSplit) = s.pictures.shown().size();
         (at == 3 ? s.topSeen : s.cursorSeen) = true;
         return;
     }
-    s.split = s.batches.size();
+    s.split = s.pictures.shown().size();
     s.splitSeen = true;
 }
 
@@ -1229,6 +1254,10 @@ bool start(State& s) {
         if (d) d->Show(Rml::ModalFlag::None, Rml::FocusFlag::None);
         (at == 3 ? s.topMarker : s.cursorMarker) = d;
     }
+    // 3.0.29-beta.45: a document nothing changed in keeps its picture; the markers tell their place in every frame
+    s.context->SetKeepStill(true);
+    for (Rml::ElementDocument* d : {s.marker, s.worldMarker, s.topMarker, s.cursorMarker})
+        if (d) d->SetAlwaysVisited(true);
     s.started = true;
     LOG_INFO("uaui: RmlUi %s started - its context %dx%d, %.2f target pixels a concept pixel; the theme %s",
              Rml::GetVersion().c_str(), s.targetW, s.targetH, double(uistyle::partScale(s.k)),
@@ -2127,6 +2156,20 @@ json::Value describe() {
 
 void anew() { state().asked.anew(); }
 
+json::Value stillDocs(const std::string& how) {
+    State& s = state();
+    json::Value out = json::Value::object();
+    if (!s.context) return out;
+    s.context->SetKeepStill(how != "all", how == "checked" ? -1 : 4);
+    out.set("draw", how);
+    out.set("pictures", int64_t(s.pictures.shown().size()));
+    out.set("kept", int64_t(s.pictures.kept()));
+    json::Value unseen = json::Value::object();
+    for (const auto& [d, times] : s.sly) unseen.set(nameOf(s, d), int64_t(times));
+    out.set("changedUnseen", unseen);
+    return out;
+}
+
 void end() {
     State& s = state();
     // 3.0.18-beta.40: a document its part did not ask to show this frame (the part no longer runs: «Продовжити» after
@@ -2146,6 +2189,7 @@ void end() {
         s.atlas.touch(0, kAtlas);
         for (auto& [key, face] : s.faces) face.glyphs.clear(), face.halos[0].clear(), face.halos[1].clear();
         ++s.fontVersion;
+        s.context->MarkAllChanged();  // 3.0.29-beta.45: every kept picture's letters lie elsewhere now
     }
     for (Doc* d : s.docs)  // a frame after showing: the fade in runs (the theme's transition)
         if (d->fadePending && d->shown()) d->doc()->SetClass("away", false), d->fadePending = false;
@@ -2168,20 +2212,65 @@ void end() {
         uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, nullptr, nullptr, false);
     }
     const double t1 = clockNow();
-    s.batches.clear();
+    s.pictures.begin();
     s.splitSeen = s.worldSeen = s.topSeen = s.cursorSeen = false;
     s.context->Render();
+    const size_t shown = s.pictures.shown().size();
     if (!s.worldSeen) s.worldSplit = 0;
-    if (!s.splitSeen) s.split = s.batches.size();
-    if (!s.topSeen) s.topSplit = s.batches.size();
-    if (!s.cursorSeen) s.cursorSplit = s.batches.size();
+    if (!s.splitSeen) s.split = shown;
+    if (!s.topSeen) s.topSplit = shown;
+    if (!s.cursorSeen) s.cursorSplit = shown;
     const double t2 = clockNow();
     s.stats.update += t1 - s.frameStart;
     s.stats.ours += t0 - s.frameStart;
     s.stats.render += t2 - t1;
+    s.stats.shown += long(shown);
+    s.stats.kept += s.pictures.kept();
     ++s.stats.frames;
     s.stats.emitNow = 0;
 }
+
+namespace {
+
+using ::uagfx::uaui::Picture;
+
+// 3.0.29-beta.45: a picture's triangles in the game's pixels, made when it is another one or the scale is
+void mesh(State& s, Picture& p, float k, float half) {
+    if (p.meshed && p.k == k && p.half == half) return;
+    p.runs.clear();
+    p.vertices.clear();
+    for (const ::uagfx::uaui::Batch& b : p.batches) {
+        const auto g = s.geometries.find(b.geometry);
+        if (g == s.geometries.end()) continue;
+        ::uagfx::uaui::Meshed& c = s.meshed[b.geometry];
+        if (::uagfx::uaui::meshAt(c, g->second.points, g->second.indices, b.dx, b.dy, b.transformed ? b.m : nullptr,
+                                  b.clipped ? &b.clip : nullptr, k, half))
+            ++s.stats.remeshed;
+        if (c.v.empty()) continue;  // cut away whole
+        const bool smooth = b.transformed || (b.texture && b.texture != kAtlasHandle);
+        if (p.runs.empty() || p.runs.back().texture != b.texture || p.runs.back().smooth != smooth)
+            p.runs.push_back({b.texture, smooth, uint32_t(p.vertices.size()), 0});
+        p.vertices.insert(p.vertices.end(), c.v.begin(), c.v.end());
+        p.runs.back().count += uint32_t(c.v.size());
+    }
+    p.k = k, p.half = half;
+    p.meshed = true;
+}
+
+// A run's texture at the renderer, sent when it is new there; 0 - it is gone (or there is no room for it)
+uint32_t textureOf(State& s, FrameRecord& record, gpu::Renderer& renderer, uintptr_t texture) {
+    if (texture == kAtlasHandle) return s.atlasId;
+    const auto t = s.textures.find(texture);
+    if (t == s.textures.end()) return 0;
+    if (!t->second.id) t->second.id = renderer.createTexture(t->second.w, t->second.h, 1);
+    if (t->second.id && t->second.upload) {
+        record.upload(t->second.id, 0, Rect{0, 0, t->second.w, t->second.h}, t->second.pixels());
+        t->second.upload = false;
+    }
+    return t->second.id;
+}
+
+}  // namespace
 
 void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX, float moveY) {
     State& s = state();
@@ -2199,8 +2288,9 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
     } underGame{record, worldEnd, commandsBefore, layer == Layer::World};
     for (uint32_t id : s.released) renderer.releaseTexture(id);
     s.released.clear();
-    if (!readyAnywhere() || s.batches.empty()) return;
-    const size_t n = s.batches.size(), world = std::min(s.worldSplit, n), split = std::max(world, std::min(s.split, n));
+    const std::vector<Picture*>& shown = s.pictures.shown();
+    if (!readyAnywhere() || shown.empty()) return;
+    const size_t n = shown.size(), world = std::min(s.worldSplit, n), split = std::max(world, std::min(s.split, n));
     const size_t top = std::max(split, std::min(s.topSplit, n)), cur = std::max(top, std::min(s.cursorSplit, n));
     const size_t from = layer == Layer::Cursor  ? cur
                         : layer == Layer::Top   ? top
@@ -2223,24 +2313,41 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
         ++s.atlas.uploads;
     }
     const float k = float(s.k), half = 0.5f / float(partStretch());
-    std::vector<glint::Vertex> verts;
-    uint32_t runTexture = 0;
-    bool runSmooth = false;
+    // the layer's pictures one after another, neighbours of one texture in one draw
+    struct Piece {
+        const glint::Vertex* from;
+        uint32_t count, texture;
+        bool smooth;
+    };
+    static std::vector<Piece> pieces;
+    pieces.clear();
+    for (size_t i = from; i < to; ++i) {
+        mesh(s, *shown[i], k, half);
+        for (const Picture::Run& r : shown[i]->runs) {
+            const uint32_t texture = r.texture ? textureOf(s, record, renderer, r.texture) : 0;
+            if (r.texture && !texture) continue;
+            pieces.push_back({shown[i]->vertices.data() + r.first, r.count, texture, r.smooth});
+        }
+    }
     int draws = 0, vertices = 0;
-    const auto flush = [&]() {
-        if (verts.empty()) return;
+    for (size_t i = 0; i < pieces.size();) {
+        const Piece& p = pieces[i];
+        size_t next = i;
+        uint32_t count = 0;
+        while (next < pieces.size() && pieces[next].texture == p.texture && pieces[next].smooth == p.smooth)
+            count += pieces[next++].count;
         DrawSetup st;  // premultiplied over the world, no depth (win/picture_draw's)
         st.ui = true;
         st.blend = true;
         st.srcBlend = d3d7::BLEND_ONE;
         st.dstBlend = d3d7::BLEND_INVSRCALPHA;
-        if (runTexture) {
+        if (p.texture) {
             st.stage[0].colorOp = st.stage[0].alphaOp = d3d7::TOP_MODULATE;
             st.stage[0].colorArg1 = st.stage[0].alphaArg1 = d3d7::TA_TEXTURE;
             st.stage[0].colorArg2 = st.stage[0].alphaArg2 = d3d7::TA_DIFFUSE;
             st.stage[0].addressU = st.stage[0].addressV = d3d7::TADDRESS_CLAMP;
-            st.stage[0].magFilter = runSmooth ? d3d7::TFG_LINEAR : d3d7::TFG_POINT;
-            st.stage[0].minFilter = runSmooth ? d3d7::TFN_LINEAR : d3d7::TFN_POINT;
+            st.stage[0].magFilter = p.smooth ? d3d7::TFG_LINEAR : d3d7::TFG_POINT;
+            st.stage[0].minFilter = p.smooth ? d3d7::TFN_LINEAR : d3d7::TFN_POINT;
         } else {
             st.stage[0].colorOp = st.stage[0].alphaOp = d3d7::TOP_SELECTARG1;
             st.stage[0].colorArg1 = st.stage[0].alphaArg1 = d3d7::TA_DIFFUSE;
@@ -2248,49 +2355,23 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
         st.stage[1].colorOp = st.stage[1].alphaOp = d3d7::TOP_DISABLE;
         DrawCmd cmd;
         cmd.state = record.addState(st);
-        cmd.texture[0] = runTexture;
+        cmd.texture[0] = p.texture;
         cmd.effect = uint8_t(effect_exe::Kind::Panel);
         cmd.primitive = d3d7::PT_TRIANGLELIST;
         cmd.fvf = d3d7::FVF_TL1;
-        record.draw(cmd, verts.data(), uint32_t(verts.size()), nullptr, 0);
+        if (next == i + 1 && moveX == 0 && moveY == 0) {
+            record.draw(cmd, p.from, count, nullptr, 0);
+            i = next;
+        } else {
+            const DrawCmd& made = record.draws()[record.drawRoom(cmd, count, 0)];
+            auto* out = reinterpret_cast<glint::Vertex*>(record.vertexData() + made.vertexOffset);
+            for (; i < next; ++i) out = std::copy_n(pieces[i].from, pieces[i].count, out);
+            if (moveX != 0 || moveY != 0)
+                for (glint::Vertex* v = out - count; v != out; ++v) v->x += moveX / k, v->y += moveY / k;
+        }
         ++draws;
-        vertices += int(verts.size());
-        verts.clear();
-    };
-    for (size_t bi = from; bi < to; ++bi) {
-        const Batch& b = s.batches[bi];
-        const auto g = s.geometries.find(b.geometry);
-        if (g == s.geometries.end()) continue;
-        uint32_t texture = 0;
-        if (b.texture == kAtlasHandle) {
-            texture = s.atlasId;
-        } else if (b.texture) {
-            const auto t = s.textures.find(b.texture);
-            if (t != s.textures.end()) {
-                if (!t->second.id) t->second.id = renderer.createTexture(t->second.w, t->second.h, 1);
-                if (t->second.id && t->second.upload) {
-                    record.upload(t->second.id, 0, Rect{0, 0, t->second.w, t->second.h}, t->second.pixels());
-                    t->second.upload = false;
-                }
-                texture = t->second.id;
-            }
-        }
-        const bool smooth = b.transformed || (b.texture && b.texture != kAtlasHandle);
-        if (texture != runTexture || smooth != runSmooth) {
-            flush();
-            runTexture = texture;
-            runSmooth = smooth;
-        }
-        ::uagfx::uaui::Meshed& c = s.meshed[b.geometry];
-        if (::uagfx::uaui::meshAt(c, g->second.points, g->second.indices, b.dx, b.dy, b.transformed ? b.m : nullptr,
-                                  b.clipped ? &b.clip : nullptr, k, half))
-            ++s.stats.remeshed;
-        const size_t added = verts.size();
-        verts.insert(verts.end(), c.v.begin(), c.v.end());
-        if (moveX != 0 || moveY != 0)
-            for (size_t v = added; v < verts.size(); ++v) verts[v].x += moveX / k, verts[v].y += moveY / k;
+        vertices += int(count);
     }
-    flush();
     const double spent = clockNow() - t0;
     Stats& st = s.stats;
     st.emit += spent;
@@ -2317,8 +2398,8 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
                           e->GetNumChildren());
             docs += line;
         }
-        LOG_INFO("uaui: shown: %s (batches %zu: world %zu, parts to %zu)", docs.empty() ? "none" : docs.c_str(),
-                 s.batches.size(), s.worldSplit, s.split);
+        LOG_INFO("uaui: shown: %s (batches %zu in %zu pictures: world %zu, parts to %zu)",
+                 docs.empty() ? "none" : docs.c_str(), s.pictures.batches(), shown.size(), s.worldSplit, s.split);
         const double n = st.frames;
         if (s.scenesDrawn)
             LOG_INFO("uaui: in %.0f s %d pictures of the parts drawn by their scenes, %.0f vertices a frame; %zu words "
@@ -2357,6 +2438,20 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
                  st.render * 1000 / n, st.emit * 1000 / n, st.worst * 1000, st.draws / n, st.vertices / n,
                  double(st.remeshed) / n, s.atlas.glyphs, kAtlas, kAtlas, s.atlas.full ? " (full)" : "",
                  s.atlas.uploads);
+        {  // 3.0.29-beta.45: the documents that kept their pictures, the ones drawn anew the most
+            std::vector<std::pair<int, std::string>> most;
+            for (Doc* d : s.docs)
+                if (const auto it = st.anew.find(d->doc()); it != st.anew.end()) most.emplace_back(it->second, d->name);
+            std::sort(most.begin(), most.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            std::string line;
+            for (size_t i = 0; i < most.size() && i < 8; ++i) {
+                char part[96];
+                std::snprintf(part, sizeof part, "%s%s %.2f", i ? ", " : "", most[i].second.c_str(), most[i].first / n);
+                line += part;
+            }
+            LOG_INFO("uaui: %.1f of %.1f documents a frame kept their pictures; drawn anew - %s", double(st.kept) / n,
+                     double(st.shown) / n, line.empty() ? "none" : line.c_str());
+        }
         // 3.0.18-beta.172: the parts whose data changed the most (each change RmlUi's work in its next update)
         {
             std::vector<std::pair<double, const Doc*>> most;

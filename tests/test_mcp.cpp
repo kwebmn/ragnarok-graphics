@@ -343,6 +343,13 @@ TEST(mcp_ui_args) {
     a.set("all", "yes");
     CHECK(!mcp::checkArgs("ui", a).empty());
     a.set("all", false);
+    for (const char* how : {"kept", "checked", "all"}) {  // 3.0.29-beta.45: how the windows at rest are drawn
+        a.set("draw", how);
+        CHECK(mcp::checkArgs("ui", a).empty());
+    }
+    a.set("draw", "never");
+    CHECK(!mcp::checkArgs("ui", a).empty());
+    a.set("draw", "kept");
     a.set("doc", std::string(61, 'x'));
     CHECK(!mcp::checkArgs("ui", a).empty());
     bool listed = false;

@@ -189,8 +189,13 @@ bool Context::Update()
 		RequestNextUpdate(0);
 
 	// Update the hover chain to detect any new or moved elements under the mouse.
-	if (mouse_active)
+	// uaRO Graphics 3.0.29-beta.45: only when an element changed since it was looked for last (the mouse's own moves look
+	// for it by themselves)
+	if (mouse_active && (!keep_still || drag || changes != hover_changes))
+	{
+		hover_changes = changes;  // what the events below change is looked at in the next frame
 		UpdateHoverChain(mouse_position);
+	}
 
 	// Update all the data models before updating properties and layout.
 	for (auto& data_model : data_models)
@@ -202,12 +207,18 @@ bool Context::Update()
 	root->dirty_definition = false;
 	root->dirty_child_definitions = false;
 
+	ChooseCheckedDocuments();  // uaRO Graphics 3.0.29-beta.45
+	visited_documents = 0;
+
 	root->Update(density_independent_pixel_ratio, Vector2f(dimensions));
 
 	for (int i = 0; i < root->GetNumChildren(); ++i)
 	{
 		if (auto doc = root->GetChild(i)->GetOwnerDocument())
 		{
+			if (!doc->visited)
+				continue;
+			++visited_documents;
 			doc->UpdateLayout();
 			doc->UpdatePosition();
 		}
@@ -217,6 +228,47 @@ bool Context::Update()
 	ReleaseUnloadedDocuments();
 
 	return true;
+}
+
+// uaRO Graphics 3.0.29-beta.45
+void Context::SetKeepStill(bool keep, int _check_every)
+{
+	keep_still = keep;
+	check_every = _check_every;
+	MarkAllChanged();
+}
+
+void Context::MarkAllChanged()
+{
+	for (int i = 0; i < root->GetNumChildren(); ++i)
+	{
+		if (ElementDocument* document = root->GetChild(i)->GetOwnerDocument())
+			document->MarkChanged();
+	}
+}
+
+void Context::ChooseCheckedDocuments()
+{
+	check_hidden = check_shown = nullptr;
+	const int num_documents = root->GetNumChildren();
+	if (!keep_still || check_every <= 0 || num_documents == 0)
+		return;
+
+	check_hidden_at = (check_hidden_at + 1) % num_documents;
+	Element* hidden = root->GetChild(check_hidden_at);
+	if (!hidden->IsVisible())
+		check_hidden = hidden->GetOwnerDocument();
+
+	if (++check_frame < check_every)
+		return;
+	check_frame = 0;
+	for (int i = 0; i < num_documents && !check_shown; ++i)
+	{
+		check_shown_at = (check_shown_at + 1) % num_documents;
+		Element* shown = root->GetChild(check_shown_at);
+		if (shown->IsVisible())
+			check_shown = shown->GetOwnerDocument();
+	}
 }
 
 bool Context::Render()
@@ -342,6 +394,7 @@ void Context::UnloadDocument(ElementDocument* _document)
 
 		// Move document to a temporary location to be released later.
 		unloaded_documents.push_back(root->RemoveChild(document));
+		++changes;  // uaRO Graphics 3.0.29-beta.45
 	}
 
 	// Remove the item from the focus history.
@@ -480,6 +533,7 @@ void Context::PullDocumentToFront(ElementDocument* document)
 				root->children.insert(root->children.begin() + root->GetNumChildren(), std::move(element));
 
 				root->DirtyStackingContext();
+				++changes;  // uaRO Graphics 3.0.29-beta.45: another one under the mouse, maybe
 			}
 		}
 	}
@@ -499,6 +553,7 @@ void Context::PushDocumentToBack(ElementDocument* document)
 				root->children.insert(root->children.begin(), std::move(element));
 
 				root->DirtyStackingContext();
+				++changes;  // uaRO Graphics 3.0.29-beta.45: another one under the mouse, maybe
 			}
 		}
 	}

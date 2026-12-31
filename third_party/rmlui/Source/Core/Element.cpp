@@ -125,9 +125,24 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 	RMLUI_ZoneText(name.c_str(), name.size());
 #endif
 
+	// uaRO Graphics 3.0.29-beta.45: a document nothing changed in - its elements left as they are
+	struct DocumentUpdate {
+		ElementDocument* document;
+		~DocumentUpdate()
+		{
+			if (document)
+				document->EndUpdate();
+		}
+	} document_update{nullptr};
+
 	// uaRO Graphics 3.0.18-beta.222: a document's own dp scale, for itself and every element under it
 	if (owner_document && static_cast<const Element*>(owner_document) == this)
+	{
+		if (!owner_document->BeginUpdate())
+			return;
+		document_update.document = owner_document;
 		dp_ratio *= owner_document->GetDpScale();
+	}
 
 	OnUpdate();
 
@@ -197,6 +212,11 @@ void Element::Render()
 	RMLUI_ZoneText(name.c_str(), name.size());
 #endif
 
+	// uaRO Graphics 3.0.29-beta.45: a document nothing changed in - the picture it had
+	const bool is_document = (owner_document && static_cast<const Element*>(owner_document) == this);
+	if (is_document && !owner_document->BeginRender())
+		return;
+
 	UpdateAbsoluteOffsetAndRenderBoxData();
 
 	if (stacking_context_dirty)
@@ -223,6 +243,16 @@ void Element::Render()
 
 	ElementUtilities::ApplyTransform(*this);
 	meta->effects.RenderEffects(RenderStage::Exit);
+
+	if (is_document)
+		owner_document->EndRender();
+}
+
+// uaRO Graphics 3.0.29-beta.45
+void Element::MarkChanged()
+{
+	if (owner_document)
+		owner_document->MarkChanged();
 }
 
 ElementPtr Element::Clone() const
@@ -421,6 +451,8 @@ void Element::UpdateAbsoluteOffsetAndRenderBoxData()
 
 void Element::SetClipArea(BoxArea _clip_area)
 {
+	if (clip_area != _clip_area)
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	clip_area = _clip_area;
 }
 
@@ -433,6 +465,7 @@ void Element::SetScrollableOverflowRectangle(Vector2f _scrollable_overflow_recta
 {
 	if (scrollable_overflow_rectangle != _scrollable_overflow_rectangle)
 	{
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		scrollable_overflow_rectangle = _scrollable_overflow_rectangle;
 		if (clamp_scroll_offset)
 			ClampScrollOffset();
@@ -452,6 +485,7 @@ void Element::SetBox(const Box& box)
 		}
 #endif
 
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		main_box = box;
 		additional_boxes.clear();
 
@@ -468,6 +502,7 @@ void Element::SetBox(const Box& box)
 
 void Element::AddBox(const Box& box, Vector2f offset)
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	additional_boxes.emplace_back(PositionedBox{box, offset});
 	OnResize();
 	meta->background_border.DirtyBackground();
@@ -1716,6 +1751,7 @@ void Element::OnStyleSheetChange() {}
 
 void Element::OnAttributeChange(const ElementAttributes& changed_attributes)
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	for (const auto& element_attribute : changed_attributes)
 	{
 		const auto& attribute = element_attribute.first;
@@ -2150,7 +2186,9 @@ void Element::SetOwnerDocument(ElementDocument* document, bool force_set)
 	// If this element is a document, then never change owner_document, except if forced.
 	if (owner_document != this || force_set)
 	{
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45: the document it leaves, the one it comes to
 		owner_document = document;
+		MarkChanged();
 		for (ElementPtr& child : children)
 			child->SetOwnerDocument(document, false);
 	}
@@ -2236,6 +2274,7 @@ void Element::SetParent(Element* _parent)
 
 void Element::DirtyAbsoluteOffset()
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	if (!absolute_offset_dirty)
 		DirtyAbsoluteOffsetRecursive();
 }
@@ -2502,6 +2541,7 @@ void Element::AddToStackingContext(Vector<StackingContextChild>& stacking_childr
 
 void Element::DirtyStackingContext()
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	if (Element* stacking_context_parent = ClosestStackingContextContainer())
 		stacking_context_parent->stacking_context_dirty = true;
 }
@@ -2520,6 +2560,7 @@ Element* Element::ClosestStackingContextContainer()
 
 void Element::DirtyDefinition(DirtyNodes dirty_nodes)
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	switch (dirty_nodes)
 	{
 	case DirtyNodes::Self: dirty_definition = true; break;
@@ -2549,7 +2590,11 @@ void Element::UpdateDefinition()
 	{
 		dirty_child_definitions = false;
 		for (const ElementPtr& child : children)
+		{
 			child->dirty_definition = true;
+			if (!owner_document)
+				child->MarkChanged();  // uaRO Graphics 3.0.29-beta.45: the context's root - its documents
+		}
 	}
 }
 
@@ -2620,6 +2665,7 @@ ElementAnimationList::iterator Element::StartAnimation(PropertyId property_id, c
 	}
 	else
 	{
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		animations.emplace_back();
 		it = animations.end() - 1;
 	}
@@ -2692,6 +2738,7 @@ bool Element::StartTransition(const Transition& transition, const Property& star
 	if (it == animations.end())
 	{
 		// Add transition as new animation
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		animations.push_back(ElementAnimation{transition.id, ElementAnimationOrigin::Transition, start_value, *this, start_time, 0.0f, 1, false});
 		it = (animations.end() - 1);
 	}
@@ -2902,6 +2949,7 @@ void Element::AdvanceAnimations()
 
 void Element::DirtyTransformState(bool perspective_dirty, bool transform_dirty)
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	dirty_perspective |= perspective_dirty;
 	dirty_transform |= transform_dirty;
 }
@@ -3075,6 +3123,7 @@ void Element::OnStyleSheetChangeRecursive()
 
 void Element::OnDpRatioChangeRecursive()
 {
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45: its effects too, whether its style has a dp in it or not
 	meta->effects.DirtyEffects();
 	GetStyle()->DirtyPropertiesWithUnits(Unit::DP_SCALABLE_LENGTH);
 

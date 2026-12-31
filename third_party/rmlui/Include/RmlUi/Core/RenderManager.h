@@ -84,6 +84,8 @@ public:
 
 	CompiledFilter SaveLayerAsMaskImage();
 
+	RenderInterface* GetRenderInterface() const { return render_interface; }  // uaRO Graphics 3.0.29-beta.45
+
 private:
 	void ApplyClipMask(const ClipMaskGeometryList& clip_elements);
 
@@ -95,7 +97,7 @@ private:
 	void GetTextureSourceList(StringList& source_list) const;
 	const Mesh& GetMesh(const Geometry& geometry) const;
 
-	bool ReleaseTexture(const String& texture_source);
+	bool ReleaseTexture(const String& texture_source, bool& was_missing);  // uaRO Graphics 3.0.29-beta.45: was_missing
 	void ReleaseAllTextures();
 	void ReleaseAllCompiledGeometry();
 

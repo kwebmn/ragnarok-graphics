@@ -249,9 +249,9 @@ const Mesh& RenderManager::GetMesh(const Geometry& geometry) const
 	return geometry_list[geometry.resource_handle].mesh;
 }
 
-bool RenderManager::ReleaseTexture(const String& texture_source)
+bool RenderManager::ReleaseTexture(const String& texture_source, bool& was_missing)
 {
-	return texture_database->file_database.ReleaseTexture(render_interface, texture_source);
+	return texture_database->file_database.ReleaseTexture(render_interface, texture_source, was_missing);
 }
 
 void RenderManager::ReleaseAllTextures()

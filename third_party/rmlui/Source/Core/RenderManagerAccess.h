@@ -28,7 +28,7 @@ private:
 	static void GetTextureSourceList(RenderManager* render_manager, StringList& source_list);
 	static const Mesh& GetMesh(RenderManager* render_manager, const Geometry& geometry);
 
-	static bool ReleaseTexture(RenderManager* render_manager, const String& texture_source);
+	static bool ReleaseTexture(RenderManager* render_manager, const String& texture_source, bool& was_missing);
 	static void ReleaseAllTextures(RenderManager* render_manager);
 	static void ReleaseAllCompiledGeometry(RenderManager* render_manager);
 

@@ -504,6 +504,8 @@ void ElementStyle::UpdateDefinition()
 		definition = new_definition;
 
 		DirtyProperties(changed_properties);
+		if (!changed_variables.empty() || !changed_shorthands.empty())
+			element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		dirty_variables.insert(std::make_move_iterator(changed_variables.begin()), std::make_move_iterator(changed_variables.end()));
 		dirty_var_shorthands.insert(changed_shorthands.begin(), changed_shorthands.end());
 	}
@@ -619,12 +621,14 @@ bool ElementStyle::SetProperty(PropertyId id, const Property& property)
 
 void ElementStyle::SetCustomProperty(const String& name, const Property& property)
 {
+	element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	inline_properties.SetCustomProperty(name, property);
 	dirty_variables.insert(name);
 }
 
 void ElementStyle::SetVarShorthand(ShorthandId id, const Property& property)
 {
+	element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	inline_properties.SetVarShorthand(id, property);
 	dirty_var_shorthands.insert(id);
 }
@@ -641,13 +645,19 @@ void ElementStyle::RemoveProperty(PropertyId id)
 void ElementStyle::RemoveCustomProperty(const String& name)
 {
 	if (inline_properties.RemoveCustomProperty(name))
+	{
+		element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		dirty_variables.insert(name);
+	}
 }
 
 void ElementStyle::RemoveVarShorthand(ShorthandId id)
 {
 	if (inline_properties.RemoveVarShorthand(id))
+	{
+		element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		dirty_var_shorthands.insert(id);
+	}
 }
 
 const Property* ElementStyle::GetProperty(PropertyId id) const
@@ -805,6 +815,7 @@ float ElementStyle::ResolveRelativeLength(NumericValue value, RelativeTarget rel
 
 void ElementStyle::DirtyInheritedProperties()
 {
+	element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	dirty_properties |= StyleSheetSpecification::GetRegisteredInheritedProperties();
 }
 
@@ -869,6 +880,7 @@ void ElementStyle::Shutdown()
 
 void ElementStyle::DirtyProperty(PropertyId id)
 {
+	element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	dirty_properties.Insert(id);
 }
 
@@ -1018,6 +1030,8 @@ PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const S
 			auto child = element->GetChild(i);
 			child->GetStyle()->dirty_properties |= dirty_inherited_properties;
 			child->GetStyle()->dirty_variables.insert(dirty_variables.begin(), dirty_variables.end());
+			if (!element->GetOwnerDocument())
+				child->MarkChanged();  // uaRO Graphics 3.0.29-beta.45: the context's root - its documents
 		}
 	}
 
@@ -1040,6 +1054,8 @@ ElementStyle::DirtyPropertiesRef ElementStyle::GetDirtyPropertiesRef()
 
 void ElementStyle::DirtyProperties(const PropertyIdSet& properties)
 {
+	if (!properties.Empty())
+		element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	dirty_properties |= properties;
 }
 

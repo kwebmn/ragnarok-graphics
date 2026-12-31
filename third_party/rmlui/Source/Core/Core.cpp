@@ -403,8 +403,18 @@ bool ReleaseTexture(const String& source, RenderInterface* match_render_interfac
 	{
 		if (!match_render_interface || render_manager.first == match_render_interface)
 		{
-			if (RenderManagerAccess::ReleaseTexture(render_manager.second.get(), source))
+			bool was_missing = false;
+			if (RenderManagerAccess::ReleaseTexture(render_manager.second.get(), source, was_missing))
 				result = true;
+			// uaRO Graphics 3.0.29-beta.45: a picture that did not load let go - the documents drawn without it draw again
+			if (was_missing)
+			{
+				for (auto& context : core_data->contexts)
+				{
+					if (&context.second->GetRenderManager() == render_manager.second.get())
+						context.second->MarkAllChanged();
+				}
+			}
 		}
 	}
 	return result;

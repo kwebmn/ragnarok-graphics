@@ -26,6 +26,11 @@ struct Work {
     int measured = 0;  // 3.0.21-beta.9: words measured - a layout of the document measures them again
 };
 Work frame();
+// 3.0.29-beta.45: a window in which nothing changed keeps its picture in the game (core/uaui_pictures) - here each is
+// drawn in every frame and one claimed still must come out as it was, else the test fails. How many were compared so
+// since the start; the ones that came out another since the last call (`meant`: from now on not a failure)
+int stillPictures();
+int unseenChanges(bool meant = false);
 // 3.0.27-beta.57: what the last frame() drew in plain boxes, in their order - four vertices of one colour each, where
 // they came on the target; the colour as drawn, premultiplied, #rrggbbaa
 struct Quad {

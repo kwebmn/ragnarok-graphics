@@ -432,6 +432,7 @@ void WidgetTextInput::OnUpdate()
 {
 	if (cursor_timer > 0)
 	{
+		parent->MarkChanged();  // uaRO Graphics 3.0.29-beta.45: typed into - its caret and selection drawn as they are now
 		double current_time = Clock::GetElapsedTime();
 		cursor_timer -= float(current_time - last_update_time);
 		last_update_time = current_time;
