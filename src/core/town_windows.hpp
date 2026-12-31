@@ -29,7 +29,8 @@ struct Picture {
 };
 bool picture(int index, Picture& out);  // false: none burns
 
-// How far the night has them lit, 0..1 (night: 0..100; snow: how much of it lies, winter's windows light at dusk)
-float lit(int night, bool winter, float snow);
+// How far the night has them lit, 0..1 (night: 0..100, strength: its most;
+// snow: how much of it lies, winter's windows light at dusk)
+float lit(int night, int strength, bool winter, float snow);
 
 }  // namespace uagfx::townwin

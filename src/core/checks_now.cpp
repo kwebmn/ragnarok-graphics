@@ -9,7 +9,7 @@ namespace uagfx::checksnow {
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
         // 3.0.29-beta.36-.39 (core/town_windows)
-        {"town_windows_29b41", "3.0.29-beta.41", "effects.night_windows",
+        {"town_windows_29b42", "3.0.29-beta.42", "effects.night_windows",
          {"Burning windows of every town", "Вогні у вікнах усіх міст", "Горящие окна всех городов"},
          {"Any town at night, in the usual and in the anime look: about two windows of three burn, the frames and "
           "curtains can be seen. A problem - light on a wall, a door or past the frame, a town left dark.",

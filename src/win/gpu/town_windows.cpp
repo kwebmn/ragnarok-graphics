@@ -22,7 +22,8 @@ float Renderer::Impl::windowsLit() const {
     // 1.21: as the night comes (night_windows; outdoors); 3.0.25-beta.6 (the seasons page's 24): in winter at dusk
     // already (season_windows) - their threshold lower by the snow lying
     if (!effects.nightWindows || !mapOutdoors) return 0.0f;
-    return townwin::lit(effects.nightNow, effects.seasons && effects.seasonWindows, mapYear.snow);
+    return townwin::lit(effects.nightNow, effects.nightStrength,
+                        effects.seasons && effects.seasonWindows, mapYear.snow);
 }
 
 void Renderer::Impl::windowPicturesFrame() {
