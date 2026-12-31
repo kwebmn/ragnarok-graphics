@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.50 — what's new · 2026-12-31
+
+- The interface's windows: which one is on top, what Esc closes, where a window may be dragged and how it is sized - all of it stands in one table now, a row for each window (42 of them). It was written out in nine places before. Nothing changes for you.
+- The showing of each frame is laid out in steps; it was one function of a thousand lines. The order of what is done was compared with the old code line by line.
+- Gone: twenty drawing functions that drew nothing any more since the windows are drawn the new way, and about 500 lines of repeated small functions.
+- Controller: its settings file is read by the same code as the rest; capital and small letters in the names of sections and keys no longer matter.
+- The log: the driver's "own work" now includes the drawing of the interface at the end of a frame, so that number is a little larger - the work itself is not.
+
 # uaRO Graphics 3.0.29-beta.49 — what's new · 2026-12-31
 
 - Maps: the code that reads a map's land, the neighbouring maps and the water past their edges was one function of 3300 lines; now it is laid out in steps, each in its own place. The picture is the same: 123 readings of maps were compared with the last beta byte by byte.
