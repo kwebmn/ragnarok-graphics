@@ -55,6 +55,8 @@ std::string passOf(const std::string& key);
 // grass apart - "grass_thin" first while it is worth a millisecond (or nothing is measured), turned off ("grass") last
 // 3.0.5-beta.3: `overMs` - how far the card's work a frame is over keep_fps's (slowForCard's 85 % of a frame at its
 // target; below 0 unknown): the grass, thinned, goes first when the others left cost less together than that
+// 3.0.29-beta.34: the anime world's drawing by hand before all of it (handFirst), the anime world itself after all
+bool handFirst(const EffectSettings& e, const std::set<std::string>& dropped);
 std::string pickToDrop(const EffectSettings& e, const Costs& c, const std::set<std::string>& dropped,
                        double overMs = -1.0);
 // 3.0.5-beta.3: what the switches keep_fps may still turn off but the grass cost together, measured ones (a pass

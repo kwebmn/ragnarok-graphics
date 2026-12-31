@@ -1847,14 +1847,16 @@ constexpr Entry kTexts[] = {
     {Text::FramesKeepFpsHint,
      "When the game runs below this many frames a second for ten seconds because of the graphics card, the costliest "
      "effect is turned off for the rest of the game (the log says which), then the next if needed. Slow for the "
-     "processor's part (a crowd, a town), the effects stay: turning them off would not help. The settings file is not "
-     "changed. 0 = never.",
+     "processor's part (a crowd, a town), the effects stay: turning them off would not help. In the anime world the "
+     "drawing by hand goes first, the anime world itself last. The settings file is not changed. 0 = never.",
      "Якщо гра десять секунд іде повільніше за стільки кадрів на секунду через відеокарту, найдорожчий ефект "
      "вимикається до кінця гри (лог каже, який), за потреби наступний. Коли гальмує процесор (натовп, місто), ефекти "
-     "лишаються: вимикати їх марно. Файл налаштувань не змінюється. 0 — ніколи.",
+     "лишаються: вимикати їх марно. В аніме-світі першим вимикається малюнок від руки, сам аніме-світ - останнім. "
+     "Файл налаштувань не змінюється. 0 — ніколи.",
      "Если игра десять секунд идёт медленнее стольких кадров в секунду из-за видеокарты, самый дорогой эффект "
      "выключается до конца игры (лог говорит, какой), при необходимости следующий. Когда тормозит процессор (толпа, "
-     "город), эффекты остаются: выключать их бесполезно. Файл настроек не меняется. 0 — никогда."},
+     "город), эффекты остаются: выключать их бесполезно. В аниме-мире первым выключается рисунок от руки, сам "
+     "аниме-мир - последним. Файл настроек не меняется. 0 — никогда."},
     // 3.0.18-beta.186: the game's own light skill effects when the frames run short
     {Text::FramesKeepEffects, "Never turn effects off for the frames", "Не вимикати ефекти заради кадрів",
      "Не выключать эффекты ради кадров"},

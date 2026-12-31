@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <string>
 
 #include "core/effect_costs.hpp"
@@ -217,4 +218,28 @@ TEST(effect_costs_the_living_ground_timed_and_its_switches) {
     e.sandDrift = e.ao = true;
     const effect_costs::Costs c{{"ground_life", 3.4}, {"ao", 0.8}};
     CHECK(effect_costs::pickToDrop(e, c, {}) == "sand_drift");  // the dearer pass first
+}
+
+// 3.0.29-beta.34: a slow card with the anime world - the drawing by hand goes first (its cost is in the world's draws,
+// no pass tells it), the style itself last: before, its cheap pass was the costliest measured and it went whole
+TEST(costs_the_anime_world_loses_its_drawing_by_hand_first_and_goes_last) {
+    EffectSettings e = effectsOff();
+    e.anime = e.animeDrawn = e.animeHand = e.grass = e.ao = true;
+    e.grassThin = false;
+    const effect_costs::Costs c = {{"anime", 3.0}, {"ao", 1.0}, {"grass", 2.0}};
+    std::set<std::string> gone;
+    for (const char* next : {"anime_hand", "grass_thin", "ao", "grass", "anime", ""}) {
+        const std::string k = effect_costs::pickToDrop(e, c, gone);
+        CHECK_EQ(k, std::string(next));
+        if (k.empty()) break;
+        effect_costs::drop(e, k);
+        gone.insert(k);
+    }
+    CHECK(!e.animeHand && !e.anime);
+    e = effectsOff();  // the usual look: its box is on by default, nothing to turn off
+    e.animeHand = e.ao = true;
+    CHECK(!effect_costs::handFirst(e, {}) && effect_costs::pickToDrop(e, c, {}) == "ao");
+    e.anime = e.animeDrawn = true;
+    CHECK(effect_costs::pickToDrop(e, c, {"anime_hand"}) == "ao");  // the player's own, kept
+    CHECK(settings::findSetting("effects.anime_hand") != nullptr);  // named on the screen
 }
