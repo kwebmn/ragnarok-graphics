@@ -102,6 +102,11 @@ std::map<std::string, uint64_t> wordsPrint();
 // 3.0.24-beta.34 (the MCP's ui tool, uikit/ui_check): the shown documents' faint or cut words; `doc` one by its name
 // (`all`: every word of it)
 json::Value check(const std::string& doc, bool all);
+// 3.0.29-beta.45: how the documents nothing changed in are drawn, until the game ends - «kept»: their pictures stand,
+// one in turn drawn all the same to be compared (as built); «checked»: every one drawn and compared in every frame;
+// «all»: every one drawn in every frame, as before. What the comparison found since the start: each document that
+// changed unseen, how often
+json::Value stillDocs(const std::string& how);
   // the game's words (its code page) as UTF-8
 // A picture of the driver's as an <img> source - «pic:<address>:<generation>»; another generation is another texture
 // (the one of `previous` let go when it changes)

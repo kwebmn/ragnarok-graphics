@@ -293,6 +293,18 @@ public:
 	/// @return Time until the next update is expected.
 	double GetNextUpdateDelay() const;
 
+	/// uaRO Graphics 3.0.29-beta.45: a document in which nothing changed is neither updated nor drawn again - the render
+	/// interface keeps its picture (RenderInterface::BeginDocument). Off, as the library is: every element of every
+	/// document visited each frame.
+	/// @param[in] check_every All the same one hidden document in turn is visited each frame and a shown one each so many
+	/// frames - a change that went unmarked is seen soon (ElementDocument::WasStill tells such a visit); 0: none, -1: every
+	/// one in every frame.
+	void SetKeepStill(bool keep, int check_every = 4);
+	/// Every document as if something had changed in it.
+	void MarkAllChanged();
+	/// How many documents the last Update visited.
+	int GetVisitedDocuments() const { return visited_documents; }
+
 protected:
 	void Release() override;
 
@@ -390,6 +402,20 @@ private:
 	// See RequestNextUpdate() and NextUpdateRequested() for details.
 	double next_update_timeout = 0;
 
+	// uaRO Graphics 3.0.29-beta.45: SetKeepStill; the documents visited in their turn in this update; how often anything
+	// changed (ElementDocument::MarkChanged), and how often when the element under the mouse was looked for last
+	bool keep_still = false;
+	int check_every = 4;
+	int check_frame = 0;
+	int check_hidden_at = 0;
+	int check_shown_at = 0;
+	const ElementDocument* check_hidden = nullptr;
+	const ElementDocument* check_shown = nullptr;
+	int visited_documents = 0;
+	unsigned long long changes = 1;
+	unsigned long long hover_changes = 0;
+	void ChooseCheckedDocuments();
+
 	// Internal callback for when an element is detached or removed from the hierarchy.
 	void OnElementDetach(Element* element);
 	// Internal callback for when a new element gains focus.
@@ -442,6 +468,7 @@ private:
 	static void SendEvents(const ElementSet& old_items, const ElementSet& new_items, EventId id, const Dictionary& parameters);
 
 	friend class Rml::Element;
+	friend class Rml::ElementDocument;
 };
 
 } // namespace Rml

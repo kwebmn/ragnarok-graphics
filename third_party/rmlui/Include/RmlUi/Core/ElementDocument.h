@@ -103,6 +103,16 @@ public:
 	void SetDpScale(float scale);
 	float GetDpScale() const { return dp_scale; }
 
+	/// uaRO Graphics 3.0.29-beta.45: a document nothing changed in keeps its picture (Context::SetKeepStill): its elements
+	/// are neither updated nor drawn again. Every change of an element - its style, attributes, words, place, children -
+	/// comes through here; an element that changes what it draws by itself calls it too.
+	void MarkChanged();
+	/// Its elements visited every frame, whatever changed (they do something as they are drawn).
+	void SetAlwaysVisited(bool always);
+	/// Nothing was seen to change in it since its last picture, it was visited and drawn all the same: its turn to be
+	/// checked (Context::SetKeepStill). For the render interface - its picture must come out the same.
+	bool WasStill() const { return was_still; }
+
 	/// Finds the next tabbable element in the document tree, starting at the given element, possibly wrapping around the document.
 	/// @param[in] current_element The element to start from.
 	/// @param[in] forward True to search forward, false to search backward.
@@ -166,6 +176,12 @@ private:
 	/// Sets the dirty flag for document positioning
 	void DirtyPosition();
 
+	// uaRO Graphics 3.0.29-beta.45: false - nothing changed, its elements left as they are (Element::Update, Render)
+	bool BeginUpdate();
+	void EndUpdate();
+	bool BeginRender();
+	void EndRender();
+
 	String title;
 	String source_url;
 
@@ -181,6 +197,19 @@ private:
 
 	float dp_scale = 1.0f;  // uaRO Graphics 3.0.18-beta.222
 
+	// uaRO Graphics 3.0.29-beta.45: changed since its elements were updated last, since they were drawn last; visited in
+	// this Context::Update, in its turn to be checked; the time its elements asked to be updated at by themselves (an
+	// animation, a caret)
+	bool update_due = true;
+	bool render_due = true;
+	bool visited = true;
+	bool checked = false;
+	bool was_still = false;
+	bool always_visited = false;
+	double wake_time = 0;
+	double outer_timeout = 0;
+
+	friend class Rml::Element;
 	friend class Rml::Context;
 	friend class Rml::Factory;
 };

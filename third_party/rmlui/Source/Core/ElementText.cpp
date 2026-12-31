@@ -112,6 +112,7 @@ void ElementText::SetText(const String& _text)
 {
 	if (text != _text)
 	{
+		MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 		text = _text;
 
 		if (dirty_layout_on_change)
@@ -342,6 +343,7 @@ void ElementText::ClearLines()
 	lines.clear();
 	generated_decoration = Style::TextDecoration::None;
 	geometry_dirty = true;
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void ElementText::AddLine(Vector2f line_position, String line)
@@ -352,6 +354,7 @@ void ElementText::AddLine(Vector2f line_position, String line)
 	lines.emplace_back(std::move(line), line_position);
 
 	geometry_dirty = true;
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void ElementText::SuppressAutoLayout()

@@ -252,6 +252,7 @@ void WidgetDropDown::OnLayout()
 
 	box_layout_dirty = true;
 	value_layout_dirty = true;
+	parent_element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void WidgetDropDown::OnValueChange(const String& value)
@@ -281,6 +282,7 @@ void WidgetDropDown::OnValueChange(const String& value)
 
 	value_rml_dirty = true;
 	value_changed_since_last_box_format = true;
+	parent_element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void WidgetDropDown::SetSelection(Element* select_option, bool force)
@@ -316,6 +318,7 @@ void WidgetDropDown::SetSelection(Element* select_option, bool force)
 	}
 
 	value_rml_dirty = true;
+	parent_element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void WidgetDropDown::SeekSelection(bool seek_forward)
@@ -434,6 +437,7 @@ void WidgetDropDown::OnChildAdd(Element* element)
 
 	selection_dirty = true;
 	box_layout_dirty = true;
+	parent_element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void WidgetDropDown::OnChildRemove(Element* element)
@@ -448,6 +452,7 @@ void WidgetDropDown::OnChildRemove(Element* element)
 
 	selection_dirty = true;
 	box_layout_dirty = true;
+	parent_element->MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void WidgetDropDown::AttachScrollEvent()

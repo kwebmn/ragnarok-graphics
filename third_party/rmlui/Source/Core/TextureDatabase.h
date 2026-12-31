@@ -48,7 +48,8 @@ public:
 
 	void GetSourceList(StringList& source_list) const;
 
-	bool ReleaseTexture(RenderInterface* render_interface, const String& source);
+	// uaRO Graphics 3.0.29-beta.45: `was_missing`: it had been asked for and did not load - what shows it is to ask again
+	bool ReleaseTexture(RenderInterface* render_interface, const String& source, bool& was_missing);
 	void ReleaseAllTextures(RenderInterface* render_interface);
 
 private:

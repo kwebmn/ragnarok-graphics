@@ -53,6 +53,10 @@ public:
 	Element(const String& tag);
 	virtual ~Element();
 
+	/// uaRO Graphics 3.0.29-beta.45: something of the element changed - its document is updated and drawn anew
+	/// (ElementDocument::MarkChanged). For an element that changes what it draws by itself.
+	void MarkChanged();
+
 	/// Clones this element, returning a new, unparented element.
 	ElementPtr Clone() const;
 

@@ -66,6 +66,8 @@ void DataViews::OnElementRemove(Element* element)
 
 bool DataViews::Update(DataModel& model, const DirtyVariables& dirty_variables)
 {
+	if (dirty_variables.empty() && views_to_add.empty() && views_to_remove.empty())
+		return false;  // uaRO Graphics 3.0.29-beta.45
 	bool result = false;
 	size_t num_dirty_variables_prev = 0;
 

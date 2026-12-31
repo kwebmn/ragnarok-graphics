@@ -148,7 +148,7 @@ void FileTextureDatabase::GetSourceList(StringList& source_list) const
 		source_list.push_back(texture.first);
 }
 
-bool FileTextureDatabase::ReleaseTexture(RenderInterface* render_interface, const String& source)
+bool FileTextureDatabase::ReleaseTexture(RenderInterface* render_interface, const String& source, bool& was_missing)
 {
 	auto it = texture_map.find(source);
 	if (it == texture_map.end())
@@ -164,6 +164,7 @@ bool FileTextureDatabase::ReleaseTexture(RenderInterface* render_interface, cons
 
 	// uaRO Graphics 3.0.21-beta.14 (R-DP7PVN): a failed load cleared too - a picture's source named again
 	// (core/ui_sources) loads again when it is next needed, not never
+	was_missing |= texture.load_texture_failed;
 	texture = {};
 	return false;
 }

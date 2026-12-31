@@ -3,9 +3,12 @@
 #include "../../Include/RmlUi/Core/ElementText.h"
 #include "../../Include/RmlUi/Core/Factory.h"
 #include "../../Include/RmlUi/Core/Profiling.h"
+#include "../../Include/RmlUi/Core/RenderInterface.h"
+#include "../../Include/RmlUi/Core/RenderManager.h"
 #include "../../Include/RmlUi/Core/StreamMemory.h"
 #include "../../Include/RmlUi/Core/StyleSheet.h"
 #include "../../Include/RmlUi/Core/StyleSheetContainer.h"
+#include "Clock.h"
 #include "DocumentHeader.h"
 #include "ElementStyle.h"
 #include "EventDispatcher.h"
@@ -17,6 +20,7 @@
 #include "TemplateCache.h"
 #include "XMLParseTools.h"
 #include <limits.h>
+#include <limits>
 
 namespace Rml {
 
@@ -473,7 +477,84 @@ void ElementDocument::SetDpScale(float scale)
 	if (scale <= 0.f || scale == dp_scale)
 		return;
 	dp_scale = scale;
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 	GetStyle()->DirtyPropertiesWithUnitsRecursive(Unit::DP_SCALABLE_LENGTH);
+}
+
+// uaRO Graphics 3.0.29-beta.45
+void ElementDocument::MarkChanged()
+{
+	update_due = true;
+	render_due = true;
+	if (context)
+		++context->changes;
+}
+
+void ElementDocument::SetAlwaysVisited(bool always)
+{
+	always_visited = always;
+}
+
+bool ElementDocument::BeginUpdate()
+{
+	visited = true;
+	checked = false;
+	if (!context)
+		return true;
+
+	constexpr double never = std::numeric_limits<double>::infinity();
+	if (context->keep_still && !always_visited && !update_due)
+	{
+		const double left = (wake_time == never ? never : wake_time - Clock::GetElapsedTime());
+		if (left <= 0.0)
+		{
+			render_due = true;  // its time has come
+		}
+		else if (context->check_every >= 0 && context->check_shown != this && context->check_hidden != this)
+		{
+			visited = false;
+			context->next_update_timeout = Math::Min(context->next_update_timeout, left);
+			return false;
+		}
+		else
+		{
+			checked = true;
+		}
+	}
+
+	update_due = false;  // what the visit itself changes brings another one in the next frame
+	outer_timeout = context->next_update_timeout;
+	context->next_update_timeout = never;
+	return true;
+}
+
+void ElementDocument::EndUpdate()
+{
+	if (!context)
+		return;
+	const double asked = context->next_update_timeout;
+	wake_time = (asked == std::numeric_limits<double>::infinity() ? asked : Clock::GetElapsedTime() + asked);
+	context->next_update_timeout = Math::Min(outer_timeout, asked);
+}
+
+bool ElementDocument::BeginRender()
+{
+	RenderInterface* render_interface = (context ? context->GetRenderManager().GetRenderInterface() : nullptr);
+	if (!render_interface)
+		return true;
+	const bool still = (context->keep_still && !always_visited && !render_due);
+	was_still = (still && checked);
+	if (render_interface->BeginDocument(this, still && !checked))
+		return false;
+	checked = false;
+	render_due = false;
+	return true;
+}
+
+void ElementDocument::EndRender()
+{
+	if (RenderInterface* render_interface = (context ? context->GetRenderManager().GetRenderInterface() : nullptr))
+		render_interface->EndDocument(this);
 }
 
 void ElementDocument::UpdateDocument()
@@ -555,11 +636,13 @@ void ElementDocument::UpdatePosition()
 void ElementDocument::DirtyPosition()
 {
 	position_dirty = true;
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 void ElementDocument::DirtyLayout()
 {
 	layout_dirty = true;
+	MarkChanged();  // uaRO Graphics 3.0.29-beta.45
 }
 
 bool ElementDocument::IsLayoutDirty()
