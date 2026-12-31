@@ -9,6 +9,7 @@
 #include "win/code_detour.hpp"
 #include "win/context.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win::resourcelock {
 namespace {
@@ -87,13 +88,11 @@ std::atomic<uint32_t> g_gameThread{0};  // of the frames' end: none known, nothi
 std::atomic<bool> g_held{false};
 HANDLE g_open = nullptr;  // set: the loader goes on
 
-double nowMs();
-
 // The game's thread is to wait for the loader now
 void holdLoader(uint32_t loader) {
     if (!g_open || GetCurrentThreadId() != g_gameThread.load(std::memory_order_relaxed)) return;
     AcquireSRWLockExclusive(&g_gateLock);
-    if (g_gate.asked(loader, nowMs())) {
+    if (g_gate.asked(loader, qpc::nowMs())) {
         ResetEvent(g_open);
         g_held.store(true, std::memory_order_release);
     }
@@ -107,29 +106,9 @@ void standHere(const CRITICAL_SECTION* lock) {
         Context::get().heldHere())
         return;
     AcquireSRWLockShared(&g_gateLock);
-    const double left = g_gate.left(nowMs());
+    const double left = g_gate.left(qpc::nowMs());
     ReleaseSRWLockShared(&g_gateLock);
     if (left > 0) WaitForSingleObject(g_open, DWORD(left) + 1);
-}
-
-double msSince(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
-    static const double hz = [] {
-        LARGE_INTEGER f{};
-        QueryPerformanceFrequency(&f);
-        return f.QuadPart > 0 ? double(f.QuadPart) : 1.0;
-    }();
-    return double(b.QuadPart - a.QuadPart) * 1000.0 / hz;
-}
-
-double nowMs() {
-    static const LARGE_INTEGER from = [] {
-        LARGE_INTEGER t{};
-        QueryPerformanceCounter(&t);
-        return t;
-    }();
-    LARGE_INTEGER t{};
-    QueryPerformanceCounter(&t);
-    return msSince(from, t);
 }
 
 // The game's lock for the call's time, as core/res_lock tells
@@ -157,12 +136,10 @@ public:
             return;
         }
         holdLoader(loaderNow);
-        LARGE_INTEGER a{}, b{};
-        QueryPerformanceCounter(&a);
+        const LONGLONG from = qpc::ticks();
         EnterCriticalSection(lock);
-        QueryPerformanceCounter(&b);
+        const double ms = qpc::msSince(from);
         lock_ = lock;
-        const double ms = msSince(a, b);
         const Turn t = turn(loaderNow, i, true, ms);
         if (reslock::tell(t.n))
             LOG_INFO("resources: %s waited %.2f ms for the map's model loader (its %u in this load; since the start %u "
@@ -247,7 +224,7 @@ void frameEnd() {
     if (gone && g_tallyLoader.load(std::memory_order_relaxed)) noteLoader(0);
     if (!gone && !g_held.load(std::memory_order_relaxed)) return;
     AcquireSRWLockExclusive(&g_gateLock);
-    g_gate.frameEnd(nowMs());
+    g_gate.frameEnd(qpc::nowMs());
     if (gone) g_gate.gone();
     if (g_held.exchange(false, std::memory_order_release)) SetEvent(g_open);
     ReleaseSRWLockExclusive(&g_gateLock);

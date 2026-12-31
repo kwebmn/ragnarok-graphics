@@ -65,6 +65,7 @@
 #include "win/gpu/draw_constants.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -3258,12 +3259,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
         QueryPerformanceCounter(&a);
         hr = swap_->Present(sync, flags);
         QueryPerformanceCounter(&b);
-        static const double ticksPerMs = [] {  // 3.0.19-beta.8 (qpcPerMs_ is the profile's, set with it alone)
-            LARGE_INTEGER f;
-            QueryPerformanceFrequency(&f);
-            return double(f.QuadPart) / 1000.0;
-        }();
-        if (ticksPerMs > 0.0) recentPresentMs_ += double(b.QuadPart - a.QuadPart) / ticksPerMs;
+        recentPresentMs_ += qpc::msOf(b.QuadPart - a.QuadPart);  // 3.0.19-beta.8
     }
     if (FAILED(hr))
         failed("Present", hr);
@@ -5903,12 +5899,7 @@ void Renderer11::timeFrame() {
         recent_.gpuMs = recentMs_ / recentFrames_;
         recent_.presentMs = recentPresentMs_ / recentFrames_;  // 3.0.19-beta.8 (core/present_watch)
         recentPresentMs_ = 0.0;
-        static const double qpcPerMs = [] {  // 3.0.24-beta.36: the drawing's processor time a frame
-            LARGE_INTEGER f;
-            QueryPerformanceFrequency(&f);
-            return double(f.QuadPart) / 1000.0;
-        }();
-        recent_.cpuMs = qpcPerMs > 0.0 ? double(recentCpuTicks_) / qpcPerMs / recentFrames_ : 0.0;
+        recent_.cpuMs = qpc::msOf(recentCpuTicks_) / recentFrames_;  // the drawing's processor time a frame
         recentCpuTicks_ = 0;
         recent_.loading = ai_ && ai_->pending() > 0;  // 3.0.6-beta.3: the AI textures' pictures of what is drawn
         recent_.effects.clear();

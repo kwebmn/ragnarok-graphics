@@ -1,12 +1,6 @@
 #pragma once
 #include <windows.h>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
-
 namespace uagfx::win::mobcardwin {
 
 // 3.0.11-beta.279 (the owner's feature 5): [interface] mob_card - a small card by the monster under the mouse cursor
@@ -16,6 +10,5 @@ namespace uagfx::win::mobcardwin {
 // The character's numbers from the status window's (HIT, FLEE, perfect dodge, DEF, ATK). It takes no clicks: the
 // monster stays the world's. On the game's thread.
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 
 }  // namespace uagfx::win::mobcardwin

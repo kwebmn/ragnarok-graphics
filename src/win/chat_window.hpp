@@ -4,12 +4,7 @@
 #include <vector>
 #include <windows.h>
 
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::chatwin {
 
@@ -62,7 +57,6 @@ void sendOwnLine();
 void setColours(const std::string& party, const std::string& guild, const std::string& own, const std::string& others);
 // 3.0.11-beta.241: a press on its corner - its own (its size), not the interface's drag of the whole chat
 bool ownsPress(HWND game, LPARAM lp);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // F10 its height, Alt+F10 folded to its input, Tab the channel - while it shows
 // 3.0.11-beta.284 (the owner's feature 17): Ctrl+F in the chat's field - search its lines (before «Довідник»'s)

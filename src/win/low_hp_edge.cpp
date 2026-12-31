@@ -93,9 +93,4 @@ void frame(int strength, double k, int targetWidth, int targetHeight) {
     }
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws the edge
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::lowhpedge

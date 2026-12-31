@@ -8,6 +8,37 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.50 (win/windows_table: a window is one row)
+        {"windows_table_29b50", "3.0.29-beta.50", "",
+         {"The windows open and close as before", "Вікна відкриваються й закриваються, як раніше",
+          "Окна открываются и закрываются, как раньше"},
+         {"Which window is on top, what Esc closes, where a window may be dragged and sized - all of it stands in one "
+          "table now. Open several windows at once, drag them, click one behind another, close them by Esc and the "
+          "cross. A problem - Esc closes the wrong window, one does not come to the front, jumps aside or does not "
+          "close.",
+          "Яке вікно зверху, що закриває Esc, куди вікно можна перетягти й як змінити його розмір - усе це тепер "
+          "стоїть в одній таблиці. Відкрийте кілька вікон разом, перетягніть їх, клацніть по тому, що ззаду, закрийте "
+          "через Esc і хрестиком. Проблема - Esc закриває не те вікно, вікно не виходить наперед, відстрибує чи не "
+          "закривається.",
+          "Какое окно сверху, что закрывает Esc, куда окно можно перетащить и как изменить его размер - всё это теперь "
+          "стоит в одной таблице. Откройте несколько окон сразу, перетащите их, щёлкните по тому, что сзади, закройте "
+          "по Esc и крестиком. Проблема - Esc закрывает не то окно, окно не выходит вперёд, отскакивает или не "
+          "закрывается."}},
+        // 3.0.29-beta.50 (win/context_present: a picture by its steps)
+        {"frame_steps_29b50", "3.0.29-beta.50", "",
+         {"Each picture is made by steps", "Кожен кадр складається за кроками", "Каждый кадр собирается по шагам"},
+         {"The code that shows a picture is laid out in steps; what is seen must be the same. Play as usual, minimise "
+          "the game and come back, press Pause twice, take a picture by Ctrl+Shift+F12, hide the interface by "
+          "Ctrl+Alt+F12 and bring it back. A problem - a part of the interface is missing or in the wrong place, a key "
+          "does nothing, the game stutters.",
+          "Код, що показує кадр, розкладено за кроками; на екрані має бути те саме. Грайте як завжди, згорніть гру й "
+          "поверніться, двічі натисніть Pause, зробіть знімок через Ctrl+Shift+F12, сховайте інтерфейс через "
+          "Ctrl+Alt+F12 і поверніть. Проблема - частини інтерфейсу бракує або вона не на місці, клавіша не діє, гра "
+          "смикається.",
+          "Код, который показывает кадр, разложен по шагам; на экране должно быть то же самое. Играйте как обычно, "
+          "сверните игру и вернитесь, дважды нажмите Pause, сделайте снимок через Ctrl+Shift+F12, спрячьте интерфейс "
+          "через Ctrl+Alt+F12 и верните. Проблема - части интерфейса нет или она не на месте, клавиша не действует, "
+          "игра дёргается."}},
         // 3.0.29-beta.49 (win/gpu/map_reading: the maps' reader in steps of its own)
         {"map_reading_29b49", "3.0.29-beta.49", "",
          {"The world round you as before", "Світ навколо такий, як був", "Мир вокруг такой, как был"},

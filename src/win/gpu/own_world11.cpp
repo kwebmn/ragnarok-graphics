@@ -22,6 +22,7 @@
 #include "win/gpu/renderer11.hpp"
 #include "win/gpu/threads.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::gpu {
 namespace {
@@ -36,15 +37,7 @@ constexpr float kFactorsJump = 0.1f;
 
 using com::drop;
 
-double msBetween(const LARGE_INTEGER& a, const LARGE_INTEGER& b) {
-    static double perMs = 0.0;
-    if (perMs <= 0.0) {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        perMs = double(f.QuadPart) / 1000.0;
-    }
-    return double(b.QuadPart - a.QuadPart) / perMs;
-}
+double msBetween(const LARGE_INTEGER& a, const LARGE_INTEGER& b) { return qpc::msOf(b.QuadPart - a.QuadPart); }
 
 map::Axes axesOf(const MapWorld& w) { return w.axes().known() ? w.axes() : map::Axes{1, 1, 1}; }
 

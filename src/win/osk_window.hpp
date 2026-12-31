@@ -5,12 +5,6 @@
 #include <functional>
 #include <string>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
-
 namespace uagfx::win::oskwin {
 
 // 3.0.11-beta.214 (the owner: «3. можно»): the controller's on-screen keyboard (core/osk) - the chat wheel's A opens
@@ -38,6 +32,5 @@ enum class Command : uint8_t {
 };
 void command(Command c);
 void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 
 }  // namespace uagfx::win::oskwin

@@ -9,6 +9,7 @@
 #include "core/render_place.hpp"
 #include "core/start_wait.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::gpu {
 
@@ -543,9 +544,7 @@ void Remote::execute(const FrameRecord& record) {
 }
 
 BridgeTimes Remote::bridgeTimes() const {
-    LARGE_INTEGER f;
-    QueryPerformanceFrequency(&f);
-    const double ms = 1000.0 / double(f.QuadPart);
+    const double ms = 1.0 / qpc::perMs();
     const win::bridge::Channel::Sent& s = channel_.sent();
     BridgeTimes t;
     t.sentMs = double(sendTotal_) * ms;
@@ -708,9 +707,7 @@ void Remote::present(HWND window, int outputWidth, int outputHeight, const Rect&
     waitTicks_ += b.QuadPart - a.QuadPart;
     waitTotal_ += b.QuadPart - a.QuadPart;
     if (frameEnd_ && ease_.left <= 0) {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        const double ms = std::min(double(b.QuadPart - frameEnd_) * 1000.0 / double(f.QuadPart), 100.0);
+        const double ms = std::min(qpc::msOf(b.QuadPart - frameEnd_), 100.0);
         usualMs_ = usualMs_ > 0.0 ? usualMs_ + (ms - usualMs_) * 0.05 : ms;
     }
     frameEnd_ = b.QuadPart;
@@ -726,11 +723,7 @@ void Remote::waitShown() {
     } else if (!waited_) {
         ease_ = reflexpace::Ease{};
     }
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    const double soFar = double(now.QuadPart - frameEnd_) * 1000.0 / double(f.QuadPart);
-    const double most = reflexpace::easeWait(ease_, soFar, usualMs_);
+    const double most = reflexpace::easeWait(ease_, qpc::msSince(frameEnd_), usualMs_);
     const bool shown = channel_.waitPresented(presentsSent_, most < 0.0 ? 1000.0 : most);
     if (!shown && channel_.peerGone()) return setLost(who_ + " exited");
     if (most < 0.0 || !shown) return;

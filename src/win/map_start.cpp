@@ -7,6 +7,7 @@
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
 #include "win/profiler.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -26,17 +27,10 @@ volatile LONG g_moves = 0;
 volatile ULONGLONG g_movedAt = 0;
 MapTimes g_times;  // 3.0.27-beta.75 (the game's thread's)
 
-double clockMs() {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart) * 1000.0 / double(f.QuadPart);
-}
-
 uint32_t __attribute__((thiscall)) mapStart(void* mode, const char* map) {
     InterlockedIncrement(&g_starts);
     InterlockedIncrement(&g_starting);
-    g_times.began = clockMs();
+    g_times.began = qpc::nowMs();
     cameraBeforeMapStart();  // 3.0.11-beta.184: the camera as left last time into the game's slots, once
     const uint32_t result = reinterpret_cast<StartFn>(uintptr_t(kStart))(mode, map);
     InterlockedDecrement(&g_starting);
@@ -47,7 +41,7 @@ uint32_t __attribute__((thiscall)) mapStart(void* mode, const char* map) {
 
 void __attribute__((thiscall)) mapExit(void* mode) {
     const uint32_t at = uint32_t(reinterpret_cast<uintptr_t>(mode));
-    g_times.left = clockMs();
+    g_times.left = qpc::nowMs();
     Profiler::get().leaving(GetCurrentThreadId());
     cameraBeforeMapExit(at);  // a building held free: its flag the game's again, its camera kept with the buildings'
     reinterpret_cast<ExitFn>(uintptr_t(kExit))(mode);

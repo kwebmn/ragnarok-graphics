@@ -16,6 +16,7 @@
 #include "core/own_time.hpp"
 #include "host/self_read.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 #include "win/threads.hpp"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
@@ -46,13 +47,6 @@ std::unique_ptr<Looked> g_looked;
 std::atomic<uint32_t> g_message{0};  // 3.0.27-beta.75: a load's message under way by its number, 0 in none
 std::atomic<uint32_t> g_loads{0};    // the loads over
 std::atomic<bool> g_busy{false};     // 3.0.28-beta.53: in a message, not waiting for the game's next
-
-double nowMs() {
-    LARGE_INTEGER now, of;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&of);
-    return double(now.QuadPart) * 1000.0 / double(of.QuadPart);
-}
 
 // Held still: no memory asked for, no lock, no line of the log till it runs on
 bool look(Looked& l, CONTEXT& c, size_t& count, uint32_t& message) {
@@ -109,7 +103,7 @@ public:
     }
     void look(const CONTEXT& c, bool busy, const std::vector<callers64::Caller>& calls, callers64::Walker& walker,
               const std::vector<stackscan::Module>& images, int ours) {
-        const double now = nowMs();
+        const double now = qpc::nowMs();
         if (busy && c.Rip == rip_ && c.Rsp == rsp_) {
             if (seen_ || now - since_ < kStandMs) return;
             seen_ = true;
@@ -201,7 +195,7 @@ DWORD WINAPI watch(void* looked) {
             std::memcpy(r.of, &c.Rax, sizeof r.of);  // rax to r15 lie in the instructions' order
             const std::vector<callers64::Caller> calls = walker.walk(r, l.words.data(), count, images, kMostCalls);
             tally.add(calls, images, ours);
-            longest.add(message, nowMs(), calls, images, ours);
+            longest.add(message, qpc::nowMs(), calls, images, ours);
             stands.look(c, busy, calls, walker, images, ours);
         }
         if (const uint32_t over = g_loads.load(std::memory_order_relaxed); over != loads) {

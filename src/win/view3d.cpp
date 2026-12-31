@@ -20,6 +20,7 @@
 #include "win/log.hpp"
 #include "win/mob_hp.hpp"
 #include "win/model_census.hpp"
+#include "win/qpc.hpp"
 #include "win/target_card.hpp"
 #include "win/uaui.hpp"
 #include "win/walk_mode.hpp"
@@ -785,8 +786,6 @@ void uprightSprites(State& s) {
 // the distance and its target (the wheel's)
 constexpr uint32_t kHeldFields[6] = {kYaw, kYawTo, kTilt, kTiltTo, 0x24, kDistanceTo};
 
-double preciseNow();
-
 // 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's own
 // camera stayed turned so, a house over the character): the game's own camera turned back as the 3D view ends (core
 // view3d::turnBack) - at once, the turn and its target: the 2D view as it was, not the way the 3D view last looked
@@ -814,7 +813,7 @@ void switchTo(State& s, uint32_t view) {
         uint32_t world = 0;
         readGame(view + kViewWorld, &world, 4);
         s.held = view3d::hold(from, s.free, world, fields);
-        s.heldAt = preciseNow();
+        s.heldAt = qpc::nowSeconds();
         s.heldLines = 0;
         release(s);
         walkmodewin::setOn(s.walkBefore);
@@ -837,7 +836,7 @@ void switchTo(State& s, uint32_t view) {
         if (view3d::resumesHeld(h, to, world)) {  // back the same: the game's fields as the view left them
             for (int i = 0; i < 6; ++i) *at(view, kHeldFields[i]) = h.fields[i];
             s.free = h.free;
-            if (s.flying) s.flightAt += preciseNow() - s.heldAt;  // the flight goes on from where it stood
+            if (s.flying) s.flightAt += qpc::nowSeconds() - s.heldAt;  // the flight goes on from where it stood
             s.flewAt = 0.0;
             s.mode = to;
             s.frames = 0;
@@ -911,15 +910,9 @@ void tell(State& s, uint32_t view, const float eye[3], const float feet[3], cons
 // pose, or eased toward the mouse's in the free camera ([view3d] free_smooth), else the mouse's own
 // 3.0.22-beta.24: the camera's own clock - the performance counter's seconds (GetTickCount's 16 ms steps made a flight
 // shiver on a recording)
-double preciseNow() {
-    LARGE_INTEGER f, c;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&c);
-    return double(c.QuadPart) / double(f.QuadPart > 0 ? f.QuadPart : 1);
-}
 
 void lookShown(State& s) {
-    const double now = preciseNow();
+    const double now = qpc::nowSeconds();
     const double gap = s.lookAt > 0.0 ? now - s.lookAt : 1.0;
     const float seconds = float(std::min(gap, 0.1));
     s.lookAt = now;
@@ -1028,11 +1021,12 @@ void __attribute__((thiscall)) build(uint32_t view) {
         applySight(s, camera::kFar);  // 3.0.19-beta.24: the game's own culling
         // 3.0.22-beta.30 (the owner: «при включении Pause около 1.5 с мелькают странные ракурсы сверху»): the game's
         // own camera in Pause's first seconds - a line each half a second
-        if (s.held.on && s.heldLines < 4 && preciseNow() - s.heldAt >= 0.5 * s.heldLines) {
+        if (s.held.on && s.heldLines < 4 && qpc::nowSeconds() - s.heldAt >= 0.5 * s.heldLines) {
             ++s.heldLines;
             LOG_INFO("3D view: held for Pause, %.1f s - the game's own camera: yaw %.1f (to %.1f), tilt %.1f "
-                     "(to %.1f), distance %.1f (to %.1f)", preciseNow() - s.heldAt, *at(view, kYaw), *at(view, kYawTo),
-                     *at(view, kTilt), *at(view, kTiltTo), *at(view, 0x24), *at(view, kDistanceTo));
+                     "(to %.1f), distance %.1f (to %.1f)", qpc::nowSeconds() - s.heldAt, *at(view, kYaw),
+                     *at(view, kYawTo), *at(view, kTilt), *at(view, kTiltTo), *at(view, 0x24),
+                     *at(view, kDistanceTo));
         }
         return;
     }
@@ -1124,12 +1118,12 @@ void __attribute__((thiscall)) build(uint32_t view) {
     if (s.free && !s.flying) {
         const std::string map = readGameMap();
         if (view3d::freeEyeLost(map != s.freeMap, s.freeEye, feet)) {
-            s.freeAnewAt = preciseNow();
+            s.freeAnewAt = qpc::nowSeconds();
             LOG_INFO("3D view: the free camera by the character again on %s - its eye was left at %.0f, %.0f, %.0f "
                      "on %s", map.c_str(), s.freeEye[0], s.freeEye[1], s.freeEye[2], s.freeMap.c_str());
             s.freeMap = map;
         }
-        if (s.freeAnewAt > 0.0 && preciseNow() - s.freeAnewAt < 0.5) {
+        if (s.freeAnewAt > 0.0 && qpc::nowSeconds() - s.freeAnewAt < 0.5) {
             std::copy(eye, eye + 3, s.freeEye);
             s.glide = view3d::Glide{};
             if (s.movePending) s.freeAnewAt = 0.0;  // the MCP's move: on from here
@@ -1138,7 +1132,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
     if (s.free) {
         float f[3], right[3];
         view3d::axesOf(flat, up, s.shown.pitch, f, right);
-        const double flewNow = preciseNow();  // 3.0.22-beta.24: precise, as the flight's
+        const double flewNow = qpc::nowSeconds();  // 3.0.22-beta.24: precise, as the flight's
         const float seconds = s.flewAt > 0.0 ? float(std::min(flewNow - s.flewAt, 0.1)) : 0.0f;
         s.flewAt = flewNow;
         const auto held = [](int vk) { return GetAsyncKeyState(vk) < 0 ? 1 : 0; };
@@ -1393,7 +1387,7 @@ void hookMonsterRender(const std::unordered_map<uint32_t, view3d::Offset>& piled
 // 3.0.24-beta.118 (the 3D combat concept, piles «как справа»): the fan's offsets this frame - the pad's world's cells
 // (core view3d::fanOf), eased; off: none
 void fanStep(State& s, bool on) {
-    const double now = preciseNow();
+    const double now = qpc::nowSeconds();
     const float seconds = s.fanAt > 0 ? float(std::min(0.1, std::max(0.0, now - s.fanAt))) : 0.0f;
     s.fanAt = now;
     if (!on) {

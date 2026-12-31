@@ -1900,11 +1900,6 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 // 3.0.26-beta.7 (stage 5b): a press on the rows let go unmoved - the name's or the link's click (as the press did)
 void clickRow(State& s, const cp::Hit& h) {
     const char* did = "";

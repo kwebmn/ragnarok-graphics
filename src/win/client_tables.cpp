@@ -19,6 +19,7 @@
 #include "win/log.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 #include "win/updates_hook.hpp"
 
 namespace uagfx::win::clienttables {
@@ -183,16 +184,6 @@ namespace {
 // disk, each from the game's archive and the AI texture pack: the game still for 15 s): their first reads kept to
 // kIconReadMs a frame (core/read_budget) - the rest in the next frames, drawn without their icon until then
 constexpr double kIconReadMs = 4.0, kFrameMs = 16.0;
-double clockMs() {
-    static const double perMs = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return f.QuadPart > 0 ? double(f.QuadPart) / 1000.0 : 1.0;
-    }();
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return double(t.QuadPart) / perMs;
-}
 }  // namespace
 
 namespace {
@@ -230,7 +221,7 @@ bool dueNow(const Read& r, ULONGLONG now) {
 
 void tellBurst(Icons& st) {
     if (!st.burst.reads) return;
-    const std::string line = iconreads::over(st.burst, clockMs());
+    const std::string line = iconreads::over(st.burst, qpc::nowMs());
     if (!line.empty()) LOG_INFO("%s", line.c_str());
 }
 
@@ -250,7 +241,7 @@ void readIcon(Icons& st, const std::string& file, Read& r, ULONGLONG now, double
     for (auto& [key, made] : r.sized)
         made.picture = r.argb.empty() ? panel::Picture{}
                                       : buffpanel::iconPicture(r.argb, r.w, r.h, true, key.first, made.radius);
-    const double tookMs = clockMs() - readFrom;
+    const double tookMs = qpc::nowMs() - readFrom;
     st.budget.spend(tookMs);
     const iconreads::From kind = from.rfind("the AI", 0) == 0 ? iconreads::From::Pack
                                  : found                      ? iconreads::From::Game
@@ -266,7 +257,7 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
     Read& r = st.reads[file];
     const ULONGLONG now = GetTickCount64();
     const bool due = dueNow(r, now);
-    const double readFrom = due ? clockMs() : 0.0;
+    const double readFrom = due ? qpc::nowMs() : 0.0;
     if (due && !st.budget.allowed(readFrom)) {
         iconreads::waited(st.burst);
         st.queue.put(file);  // 3.0.25-beta.28: read ahead in the next frames (pumpIcons)
@@ -289,11 +280,11 @@ const panel::Picture* icon(const std::string& file, int side, float radius) {
 void pumpIcons() {
     Icons& st = iconState();
     if (!st.queue.size()) return;
-    st.queue.pump([&st] { return st.budget.allowed(clockMs()); },
+    st.queue.pump([&st] { return st.budget.allowed(qpc::nowMs()); },
                   [&st](const std::string& file) {
                       Read& r = st.reads[file];
                       const ULONGLONG now = GetTickCount64();
-                      if (dueNow(r, now)) readIcon(st, file, r, now, clockMs());  // not read meanwhile
+                      if (dueNow(r, now)) readIcon(st, file, r, now, qpc::nowMs());  // not read meanwhile
                   });
     tellBurst(st);
 }

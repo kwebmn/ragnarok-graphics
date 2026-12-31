@@ -4,12 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "core/frame.hpp"
 #include "win/pad_panels.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::trackerwin {
 
@@ -19,7 +14,6 @@ namespace uagfx::win::trackerwin {
 // the way the new minimap leads, the items pinned to collect (who drops them most). ▾ folds it, ✕ hides it until a new
 // pin; a click on an entry's name opens its card, its ✕ lets it go. The pins kept in uaro-graphics\tracker-state.txt.
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // The pins («Довідник»'s cards): another pin shows the panel again
 // 3.0.18-beta.120 (the concept «Ігровий інтерфейс»: the character block's icon): hidden by its own ✕ or not; the icon

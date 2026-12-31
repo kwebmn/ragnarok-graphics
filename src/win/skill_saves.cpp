@@ -10,6 +10,7 @@
 #include "win/exe_call.hpp"
 #include "win/iat.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -107,33 +108,26 @@ void tell(bool some, double ms) {
     }
 }
 
-double clockMs() {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart) * 1000.0 / double(f.QuadPart);
-}
-
 void __attribute__((thiscall)) saveLevels(uint32_t windows) {
     const bool some = skillsaves::toAnotherMap(wordAt(shadow_exe::kManager), wordAt(shadow_exe::kManager + 0x5C),
                                                wordAt(kClosed));
-    const double from = clockMs();
+    const double from = qpc::nowMs();
     begins(some ? Doing::Saving : Doing::SavingAll);
     g_save(windows);
     g_doing = Doing::Nothing;
-    tell(some, clockMs() - from);
+    tell(some, qpc::nowMs() - from);
 }
 
 void __attribute__((thiscall)) readLevels(uint32_t windows) {
     g_levels.clear();
-    const double from = clockMs();
+    const double from = qpc::nowMs();
     begins(Doing::Reading);
     g_read(windows);
     g_doing = Doing::Nothing;
     static int told = 0;
     if (++told <= 2)
         LOG_INFO("skills' levels: %u read of the registry as the character enters, %u it has none of; %.1f ms", g_held,
-                 g_none, clockMs() - from);
+                 g_none, qpc::nowMs() - from);
 }
 
 }  // namespace

@@ -1,5 +1,6 @@
 #include "pad/win/client_memory.hpp"
 
+#include "win/qpc.hpp"
 #include "win/safe_read.hpp"
 
 namespace uapad::clientmem {
@@ -28,10 +29,8 @@ SIZE_T query(uintptr_t at, MEMORY_BASIC_INFORMATION& mbi) {
 void countOn(DWORD gameThread) { g_countedThread = gameThread; }
 
 void takeQueries(uint32_t& count, double& ms) {
-    LARGE_INTEGER f;
-    QueryPerformanceFrequency(&f);
     count = g_queries;
-    ms = f.QuadPart ? double(g_ticks) * 1000.0 / double(f.QuadPart) : 0.0;
+    ms = uagfx::qpc::msOf(LONGLONG(g_ticks));
     g_queries = 0;
     g_ticks = 0;
 }

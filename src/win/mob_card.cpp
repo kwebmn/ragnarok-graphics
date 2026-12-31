@@ -163,9 +163,4 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::mobcardwin

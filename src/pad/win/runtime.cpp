@@ -47,6 +47,7 @@
 #include "core/pad_glyphs.hpp"
 #include "win/key_nav.hpp"
 #include "win/key_walk.hpp"
+#include "win/qpc.hpp"
 #include "win/ui_sheet.hpp"
 #include "win/disk.hpp"
 #include "win/paths.hpp"
@@ -2333,10 +2334,7 @@ bool pointerSince(int& dx, int& dy, double& ms) {
     if (!GetClientRect(s.hwnd, &rc) || !clientmouse::read(cx, cy, gw, gh) ||
         !s.bridge.since(target.x, target.y, rc.right - rc.left, rc.bottom - rc.top, gw, gh, dx, dy))
         return false;
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    ms = double(now.QuadPart - s.polledAt) * 1000.0 / double(f.QuadPart);
+    ms = uagfx::qpc::msSince(s.polledAt);
     return true;
 }
 

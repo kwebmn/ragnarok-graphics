@@ -194,11 +194,6 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 void fillLabel(uisheet::Content& c, uisheet::Sheet& sheet, const cb::Layout& L, const cb::Data& d, float dx,
                float dy) {
     const float sc = L.s;

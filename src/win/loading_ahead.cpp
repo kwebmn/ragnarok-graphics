@@ -15,6 +15,7 @@
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::win::loadingahead {
@@ -80,13 +81,6 @@ T at(uint32_t address) {
     return value;
 }
 
-double clockMs() {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart) * 1000.0 / double(f.QuadPart);
-}
-
 const char* shortName(const std::string& name) {  // without its folder, whose letters are not ours to write
     const size_t slash = name.rfind('\\');
     return name.c_str() + (slash == std::string::npos ? 0 : slash + 1);
@@ -107,13 +101,13 @@ void readAhead(Picture& p) {
 
 DWORD WINAPI make(LPVOID) {
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
-    const double from = clockMs();
+    const double from = qpc::nowMs();
     try {
         readAhead(g_next);
     } catch (...) {  // no memory for it (the game's address space): the game's own way
         g_next.texels = loadingpicture::Texels{};
     }
-    g_next.ms = clockMs() - from;
+    g_next.ms = qpc::nowMs() - from;
     g_making.store(false, std::memory_order_release);
     SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
     return 0;
@@ -152,10 +146,10 @@ bool __attribute__((thiscall)) loadJpeg(uint32_t bitmap, const uint8_t* jpg, uin
     // every JPEG of the game's comes here: its size tells the others apart
     if (GetCurrentThreadId() == g_thread && !g_making.load(std::memory_order_acquire) && g_next.texels.argb &&
         size == g_next.size) {
-        const double from = clockMs();
+        const double from = qpc::nowMs();
         if (bytesMark(jpg, size) == g_next.mark && give(bitmap, g_next.texels)) {
             LOG_INFO("loading picture: %s, %dx%d, was unpacked ahead in %.0f ms - handed over in %.1f",
-                     shortName(g_next.name), g_next.texels.width, g_next.texels.height, g_next.ms, clockMs() - from);
+                     shortName(g_next.name), g_next.texels.width, g_next.texels.height, g_next.ms, qpc::nowMs() - from);
             g_next = Picture{};
             return true;
         }

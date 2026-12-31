@@ -23,6 +23,7 @@
 #include "win/gpu/shader_compile.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::gpu {
@@ -49,20 +50,6 @@ constexpr int kPlainLeast = 24 * 24;  // 3.0.28-beta.50: a smaller piece by the 
 constexpr size_t kBatchBytes = size_t(32) << 20;
 
 // 3.0.2-beta.7: the log's times by QueryPerformanceCounter - GetTickCount64 moves in 15.6 ms steps
-int64_t clockNow() {
-    LARGE_INTEGER t;
-    QueryPerformanceCounter(&t);
-    return t.QuadPart;
-}
-
-double msBetween(int64_t from, int64_t to) {
-    static const double perMs = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return double(f.QuadPart) / 1000.0;
-    }();
-    return double(to - from) / perMs;
-}
 
 // The pictures' times by what they are (loadTimes_)
 enum LoadKind { kLoadFrames, kLoadIcons, kLoadWorld, kLoadUi };
@@ -239,12 +226,12 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     generate_ = s.generate;
     seenDir_ = gameDir + "\\uaro-graphics\\seen";  // 2.3
     const std::string dir = gameDir + "\\uaro-graphics\\ai\\";
-    const int64_t began = clockNow();  // 3.0.2-beta.7: each step timed, a line at the end
+    const int64_t began = qpc::ticks();  // 3.0.2-beta.7: each step timed, a line at the end
     ai::Steps steps;
     int64_t at = began;
     const auto step = [&](const char* name) {
-        const int64_t now = clockNow();
-        steps.add(name, msBetween(at, now));
+        const int64_t now = qpc::ticks();
+        steps.add(name, qpc::msOf(now - at));
         at = now;
     };
     bool anyKind = false;
@@ -262,9 +249,9 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
         error = "no kind of texture is chosen (the AI textures page)";
         return false;
     }
-    at = clockNow();
+    at = qpc::ticks();
     if (!createGpu(error, generate_, &steps)) return false;
-    at = clockNow();
+    at = qpc::ticks();
     const ULONGLONG t0 = GetTickCount64();
     for (size_t i = 0; i < nets_.size(); ++i)
         if (!selfTest(int(i), error)) return false;
@@ -382,7 +369,7 @@ bool AiTextures::start(const std::string& gameDir, const AiSettings& s, std::str
     LOG_INFO("AI textures: the copies keep to %llu MB of video memory (the system gives the game %llu MB)%s",
              static_cast<unsigned long long>(vramBudget_ >> 20), static_cast<unsigned long long>(systemBudget_ >> 20),
              compress_ ? "; the ones with nothing see-through kept compressed (BC7, a quarter)" : "");
-    LOG_INFO("AI textures: started in %.0f ms - %s%s", msBetween(began, clockNow()), steps.line().c_str(),
+    LOG_INFO("AI textures: started in %.0f ms - %s%s", qpc::msSince(began), steps.line().c_str(),
              alongside ? "" : (" (the index " + std::to_string(indexFile.size() >> 10) + " KB)").c_str());
     return true;
 }
@@ -400,10 +387,10 @@ void AiTextures::logPack(const std::string& how) const {
 // its pictures listed - handed over to the game's thread (packOpened) with its steps' times.
 void AiTextures::openPack(IoResult& res) {
     ai::Steps steps;
-    int64_t at = clockNow();
+    int64_t at = qpc::ticks();
     const auto step = [&](const char* name) {
-        const int64_t now = clockNow();
-        steps.add(name, msBetween(at, now));
+        const int64_t now = qpc::ticks();
+        steps.add(name, qpc::msOf(now - at));
         at = now;
     };
     res.opened = true;
@@ -446,7 +433,7 @@ void AiTextures::packOpened(IoResult& r) {
     pictures_ = std::move(r.pictures);
     char how[96];
     std::snprintf(how, sizeof how, " - opened alongside the game, %.1f s after the start",
-                  msBetween(startedAt_, clockNow()) / 1000.0);
+                  qpc::msSince(startedAt_) / 1000.0);
     logPack(how);
     LOG_INFO("AI textures: the texture pack's steps - %s", r.text.c_str());
     size_t textures = 0, frames = 0;
@@ -752,9 +739,9 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
     std::vector<shader_cache::Shader> kept = shader_cache::ofKey(readShaders(keptFile), key);
     int readyTaken = 0, reused = 0, compiled = 0;
     std::vector<std::pair<std::string, double>> made;  // 3.0.2-beta.7: each shader's compile and pipeline
-    const int64_t shadersFrom = clockNow();
+    const int64_t shadersFrom = qpc::ticks();
     const auto pso = [&](const std::string& entry, ID3D12PipelineState*& out) {
-        const int64_t from = clockNow();
+        const int64_t from = qpc::ticks();
         const auto in = [&](const std::vector<shader_cache::Shader>& all) -> const std::vector<uint8_t>* {
             bool safe = false;
             for (const shader_cache::Shader& s : all)
@@ -792,7 +779,7 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
             r = device->CreateComputePipelineState(&d, __uuidof(ID3D12PipelineState), reinterpret_cast<void**>(&out));
             if (FAILED(r)) error = "pipeline " + entry;
         }
-        made.emplace_back(entry, msBetween(from, clockNow()));
+        made.emplace_back(entry, qpc::msSince(from));
         return SUCCEEDED(r);
     };
     for (const std::string& entry : ai::shadersFor(network)) {
@@ -813,15 +800,15 @@ bool AiTextures::createGpu(std::string& error, bool network, ai::Steps* steps) {
                      keptFile.c_str());
     }
     LOG_INFO("AI textures: shaders - %d ready with the update, %d kept from the last start, %d compiled, in %.0f ms",
-             readyTaken, reused, compiled, msBetween(shadersFrom, clockNow()));
+             readyTaken, reused, compiled, qpc::msSince(shadersFrom));
     if (steps) {
-        steps->add("shaders", msBetween(shadersFrom, clockNow()));
+        steps->add("shaders", qpc::msSince(shadersFrom));
         for (const auto& m : made) steps->addPart(m.first, m.second);
     }
-    const int64_t weightsFrom = clockNow();
+    const int64_t weightsFrom = qpc::ticks();
     for (auto& n : nets_)
         if (!uploadWeights(*n, error)) return false;
-    if (steps && !nets_.empty()) steps->add("the weights", msBetween(weightsFrom, clockNow()));
+    if (steps && !nets_.empty()) steps->add("the weights", qpc::msSince(weightsFrom));
     return true;
 }
 
@@ -2120,11 +2107,11 @@ void AiTextures::takeLoaded() {
     EnterCriticalSection(&ioLock_);
     results.swap(ioOut_);
     LeaveCriticalSection(&ioLock_);
-    const int64_t now = clockNow();
-    const double frameMs = lastTake_ ? msBetween(lastTake_, now) : 0.0;  // 3.0.2-beta.12: this frame's length
+    const int64_t now = qpc::ticks();
+    const double frameMs = lastTake_ ? qpc::msOf(now - lastTake_) : 0.0;  // 3.0.2-beta.12: this frame's length
     lastTake_ = now;
     const auto timed = [&](IoResult& r, int kind) {  // 3.0.2-beta.7: its wait for this frame, then its parts
-        r.part[int(ai::LoadPart::Frame)] = msBetween(r.out, now);
+        r.part[int(ai::LoadPart::Frame)] = qpc::msOf(now - r.out);
         loadTimes_[kind].add(r.part, frameMs);
     };
     for (IoResult& r : results) {
@@ -2402,7 +2389,7 @@ void AiTextures::logNow(bool final) {
 }
 
 void AiTextures::request(IoRequest r) {
-    r.asked = clockNow();
+    r.asked = qpc::ticks();
     EnterCriticalSection(&ioLock_);
     ioIn_.push_back(std::move(r));
     LeaveCriticalSection(&ioLock_);
@@ -2494,21 +2481,21 @@ void AiTextures::ioLoop() {
             res.id = r.id;
             res.name = r.name;
             res.cell = std::move(r.cell);
-            res.part[int(ai::LoadPart::Queue)] = msBetween(r.asked, clockNow());  // 3.0.2-beta.7
+            res.part[int(ai::LoadPart::Queue)] = qpc::msSince(r.asked);  // 3.0.2-beta.7
             bool got = false;
             win::attempt("texture pack reader", [&] { got = readBlob(r, res, task.blob); });
             if (!got) {
-                res.out = clockNow();
+                res.out = qpc::ticks();
                 deliver(std::move(res));
                 continue;
             }
             task.width = r.width;
             task.height = r.height;
             task.shown = std::move(r.shown);
-            task.pushed = clockNow();
+            task.pushed = qpc::ticks();
             if (decoders_.empty()) {  // no pool: here, as before 3.0.2-beta.10
                 decode(task);
-                res.out = clockNow();
+                res.out = qpc::ticks();
                 deliver(std::move(res));
                 continue;
             }
@@ -2552,7 +2539,7 @@ std::string AiTextures::packIndex() const {
 // found it, or in it since a checkpoint - 4 times the game's texture: twice at x2, and (0.45) a whole texture's
 // picture for one at a lower texture detail, 8 or 16 times its size.
 bool AiTextures::readBlob(const IoRequest& r, IoResult& res, std::vector<uint8_t>& blob) {
-    const int64_t from = clockNow();  // 3.0.2-beta.7
+    const int64_t from = qpc::ticks();  // 3.0.2-beta.7
     EnterCriticalSection(&ioLock_);
     const std::shared_ptr<pack::Reader> reader = pack_;  // 2.3: swapped by a reload of the studio's
     LeaveCriticalSection(&ioLock_);
@@ -2561,7 +2548,7 @@ bool AiTextures::readBlob(const IoRequest& r, IoResult& res, std::vector<uint8_t
         blob = u->second;
     else if (!reader->read(r.name, blob) && !(fresh_.isOpen() && fresh_.read(r.name, blob)))
         return false;
-    res.part[int(ai::LoadPart::Read)] = msBetween(from, clockNow());
+    res.part[int(ai::LoadPart::Read)] = qpc::msSince(from);
     return true;
 }
 
@@ -2581,12 +2568,12 @@ void AiTextures::decode(DecodeTask& t) {
 
 void AiTextures::unpack(DecodeTask& t) {
     IoResult& res = t.res;
-    const int64_t from = clockNow();
+    const int64_t from = qpc::ticks();
     res.ok = webp::decode(t.blob.data(), t.blob.size(), res.argb, res.width, res.height);
     std::vector<uint8_t>().swap(t.blob);
     if (!res.ok) return;
-    const int64_t decoded = clockNow();
-    res.part[int(ai::LoadPart::Decode)] = msBetween(from, decoded);
+    const int64_t decoded = qpc::ticks();
+    res.part[int(ai::LoadPart::Decode)] = qpc::msOf(decoded - from);
     while (t.width > 0 && t.height > 0 && res.width > t.width * scale_ && res.height > t.height * scale_ &&
            res.width % 2 == 0 && res.height % 2 == 0)
         ai::halve(res.argb, res.width, res.height);
@@ -2597,7 +2584,7 @@ void AiTextures::unpack(DecodeTask& t) {
         ai::recolour(res.argb, res.width, res.height, cj.own.data(), cj.dyed.data(), cj.width, cj.height);
     if (compress_ && !cj.cell && !cj.icon)  // 3.0.28-beta.7
         res.opaque = ai::whole(res.argb.data(), size_t(res.width) * size_t(res.height));
-    res.part[int(ai::LoadPart::Fit)] = msBetween(decoded, clockNow());
+    res.part[int(ai::LoadPart::Fit)] = qpc::msSince(decoded);
 }
 
 DWORD WINAPI AiTextures::decodeMain(void* self) {
@@ -2615,9 +2602,9 @@ void AiTextures::decodeLoop() {
         decoding_ += have;
         LeaveCriticalSection(&decodeLock_);
         if (!have) return;  // stopping
-        task.res.part[int(ai::LoadPart::Queue)] += msBetween(task.pushed, clockNow());  // waited for a worker too
+        task.res.part[int(ai::LoadPart::Queue)] += qpc::msSince(task.pushed);  // waited for a worker too
         decode(task);
-        task.res.out = clockNow();
+        task.res.out = qpc::ticks();
         deliver(std::move(task.res));
         EnterCriticalSection(&decodeLock_);
         --decoding_;

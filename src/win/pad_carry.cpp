@@ -264,9 +264,4 @@ void frame(HWND game, double k, int targetWidth, int targetHeight) {
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its pictures) gone: uaUI draws the ring and the hint
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::padcarrywin

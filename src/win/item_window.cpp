@@ -1171,11 +1171,6 @@ bool open() {  // 3.0.11-beta.115: as the character block's button opens it
     return made;
 }
 
-void drawToast(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws the toast (.158)
-    (void)renderer;
-}
-
 void packet(const packets::Event& e) {
     const auto* p = std::get_if<packets::Pickup>(&e);
     State& s = state();

@@ -36,7 +36,6 @@ void skillsSeen(const uint8_t* packet, size_t size);
 bool hired();
 bool toggleCard();
 void blockFrame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void blockDraw(FrameRecord& record, gpu::Renderer& renderer);
 bool blockMouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 
 }  // namespace uagfx::win::merccardwin

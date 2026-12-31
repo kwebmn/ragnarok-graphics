@@ -23,6 +23,7 @@
 #include "win/mob_hp.hpp"
 #include "win/party_marks.hpp"
 #include "win/pick_hook.hpp"
+#include "win/qpc.hpp"
 #include "win/target_card.hpp"
 #include "win/view3d.hpp"
 
@@ -60,14 +61,6 @@ struct Walk {
     float endMax = 0, endSum = 0, feetMax = 0, lenMin = 0, lenMax = 0;
     float endX = 0, endZ = 0, feetX = 0, feetZ = 0;
 };
-
-double clockMs() {
-    static LARGE_INTEGER frequency{};
-    if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
-    LARGE_INTEGER count{};
-    QueryPerformanceCounter(&count);
-    return double(count.QuadPart) * 1000.0 / double(frequency.QuadPart);
-}
 
 // One frame of a walk measured: how far the arrow's end moved against the feet, how far the feet moved (cells)
 void measure(Walk& w, const float me[3], float cs) {
@@ -296,7 +289,7 @@ void skillCast(uint16_t skill, int lv, int x, int y) {
     Flash f;
     for (const skillarea::Cell& c : cells) f.cells.emplace_back(c.x, c.y);
     colours(skill, f.fill, f.line);
-    f.atMs = clockMs();
+    f.atMs = qpc::nowMs();
     if (s.castsTold++ < 20)
         LOG_INFO("skill cells: skill %u lv %d at %d, %d cast from %d, %d - %zu cells flashed", unsigned(skill), lv, x,
                  y, px, py, f.cells.size());
@@ -365,7 +358,7 @@ void draw(FrameRecord& record, int width, int height) {
     bool cut = false;
     int lead = 0;
     if (walking) uapad::runtime::walkWay(wayEast, wayNorth, cut, lead);
-    const double now = clockMs();
+    const double now = qpc::nowMs();
     const float dt = w.lastMs > 0 ? float(std::min(now - w.lastMs, 100.0)) : 0.0f;
     w.lastMs = now;
     w.alpha = walking ? std::min(1.0f, w.alpha + dt / kFadeInMs) : std::max(0.0f, w.alpha - dt / kFadeOutMs);
@@ -386,7 +379,7 @@ void draw(FrameRecord& record, int width, int height) {
     if (!mate && s.ring != TargetRing::Off) mate = uapad::runtime::friendTarget();
     const bool mouse = !target && s.ring == TargetRing::Always;
     if (mouse) target = targetpanel::fighting();  // 3.0.11-beta.99: the card on or not
-    const double nowFlash = clockMs();  // 3.0.11-beta.142: a ground skill's cells after its cast
+    const double nowFlash = qpc::nowMs();  // 3.0.11-beta.142: a ground skill's cells after its cast
     s.flashes.erase(std::remove_if(s.flashes.begin(), s.flashes.end(),
                                    [&](const Flash& f) { return nowFlash - f.atMs > kFlashMs; }),
                     s.flashes.end());

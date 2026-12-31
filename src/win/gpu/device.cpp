@@ -38,6 +38,7 @@
 #include "win/dpi.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::gpu {
 
@@ -429,11 +430,7 @@ void Renderer::Impl::noteGpuFrame() {
         }
         // 3.0.19-beta.8 (core/present_watch): the processor's time a frame in the present and in the drawing, this half
         // second - the 30 s log empties the counts (their marks with them)
-        static const double qpcMs = [] {
-            LARGE_INTEGER f;
-            QueryPerformanceFrequency(&f);
-            return f.QuadPart > 0 ? 1000.0 / double(f.QuadPart) : 0.0;
-        }();
+        const double qpcMs = 1.0 / qpc::perMs();
         const LONGLONG swapNow = swapTicks, cpuNow = cpuTicks;
         recent.presentMs = double(swapNow >= recentSwapMark ? swapNow - recentSwapMark : swapNow) * qpcMs /
                            double(recentFrames);
@@ -583,15 +580,8 @@ void Renderer::Impl::noteGpuFrame() {
 // drawing, the frame limit's wait, the present's and Reflex's, the rest waiting for the game's next frame - with the
 // drawing's dearest part. Not a loading picture's or one behind another window, nor the first after such.
 void Renderer::Impl::notePace(bool counts) {
-    static const double perMs = [] {
-        LARGE_INTEGER f;
-        QueryPerformanceFrequency(&f);
-        return f.QuadPart > 0 ? double(f.QuadPart) / 1000.0 : 0.0;
-    }();
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
     PaceMarks n;
-    n.at = now.QuadPart;
+    n.at = qpc::ticks();
     n.cpu = cpuTicks;
     n.pacer = pacerTicks;
     n.swap = swapTicks;
@@ -607,10 +597,10 @@ void Renderer::Impl::notePace(bool counts) {
     n.runCycles = runCycles;
     n.runTsc = runTsc;
     n.drawn = drawsGathered;
-    if (counts && !paceSkipped && paceMarks.at && perMs > 0.0) {
+    if (counts && !paceSkipped && paceMarks.at) {
         const PaceMarks& b = paceMarks;
         const auto ms = [](LONGLONG later, LONGLONG before) {
-            return later > before ? double(later - before) / perMs : 0.0;
+            return later > before ? qpc::msOf(later - before) : 0.0;
         };
         framepace::DrawnFrame f;
         f.ms = ms(n.at, b.at);
@@ -621,7 +611,7 @@ void Renderer::Impl::notePace(bool counts) {
         f.card = ms(n.card, b.card);  // 3.0.19-beta.52
         if (n.idle) f.idle = ms(n.idle, b.idle);  // 3.0.28-beta.47: only the 64-bit renderer's loop tells it
         for (const auto& [name, ticks] : handledTicks)  // 3.0.29-beta.1
-            if (const double took = double(ticks) / perMs; took > f.messageMs) {
+            if (const double took = qpc::msOf(ticks); took > f.messageMs) {
                 f.messageMs = took;
                 f.message = name;
             }
@@ -2746,22 +2736,6 @@ void Renderer::askGroundLightCheck() {  // 3.0.22-beta.10: Direct3D 11 only
     if (d3d11_) d3d11_->askGroundLightCheck();
 }
 
-namespace {
-
-double msOf(LONGLONG ticks) {
-    LARGE_INTEGER f;
-    QueryPerformanceFrequency(&f);
-    return double(ticks) * 1000.0 / double(f.QuadPart);
-}
-
-double nowMs() {
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return msOf(now.QuadPart);
-}
-
-}  // namespace
-
 void Renderer::setMap(const std::string& map) {
     if (remix_) return;
     if (d3d11_) return d3d11_->setMap(map);  // 0.79: the region's look
@@ -2772,7 +2746,7 @@ void Renderer::setMap(const std::string& map) {
     if (!map.empty()) impl_->nextMap.clear();  // likewise: the way off the map before
     impl_->trodden.newMap(map);  // 3.0.25-beta.3
     impl_->mapName = map;  // 0.31: lava's maps
-    impl_->mapLoad.begin(map, nowMs());  // 3.0.27-beta.72 (F176)
+    impl_->mapLoad.begin(map, qpc::nowMs());  // 3.0.27-beta.72 (F176)
     for (Impl::RoomRow& row : impl_->roomRows) row.none = false;  // 3.0.27-beta.73
     impl_->takeSeason(true);  // 1.7 the trees', 1.20 the year's; 2.6.22: the chosen season's month; .24 at once
     LOG_INFO("trees: %s - the crowns %s", map.c_str(), trees::word(impl_->treeSeasonShown()));  // 3.0.25-beta.7
@@ -2813,13 +2787,13 @@ Renderer::Impl::LoadNote::~LoadNote() {
     if (!load) return;
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
-    load->note(kind, msOf(now.QuadPart - from.QuadPart), count);
+    load->note(kind, qpc::msOf(now.QuadPart - from.QuadPart), count);
 }
 
 void Renderer::loadStep(loadparts::Part part) {
     if (remix_ || d3d11_ || remote_ || !impl_ || !impl_->mapLoad.going()) return;
-    if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, nowMs());
-    LOG_INFO("%s; %s", impl_->mapLoad.end(nowMs()).c_str(), impl_->roomWords().c_str());
+    if (part != loadparts::Part::Shown || !impl_->mapPictures) return impl_->mapLoad.step(part, qpc::nowMs());
+    LOG_INFO("%s; %s", impl_->mapLoad.end(qpc::nowMs()).c_str(), impl_->roomWords().c_str());
     if (!impl_->mapLoad.longest().empty()) LOG_INFO("%s", impl_->mapLoad.longest().c_str());  // 3.0.27-beta.75 (F180)
 }
 
@@ -3653,7 +3627,8 @@ void Renderer::execute(const FrameRecord& record) {
                 const LONGLONG spent = to.QuadPart - from.QuadPart, parts = m.partsNow() - partsBefore;
                 m.drawsTicks += spent;
                 m.partsInDraws += parts;
-                if (m.mapLoad.going()) m.mapLoad.note(loadparts::Note::Draws, msOf(spent), 1);  // 3.0.27-beta.75 (F180)
+                if (m.mapLoad.going())  // 3.0.27-beta.75 (F180)
+                    m.mapLoad.note(loadparts::Note::Draws, qpc::msOf(spent), 1);
                 m.kindTicks[kind] += std::max<LONGLONG>(spent - parts, 0);
                 ++m.kindDraws[kind];
                 if (m.looking && s.ui) m.lookedInterface += covered::pixels(record, d, m.gameWidth, m.gameHeight);

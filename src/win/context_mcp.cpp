@@ -29,6 +29,7 @@
 #include "win/mcp_server.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
+#include "win/qpc.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/sleigh_key.hpp"
 #include "win/time_lapse.hpp"
@@ -110,7 +111,7 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         }
         f.plan = startup().computer.plan;
         f.gameMemoryMb = processMemoryMb();
-        return said(json::dump(mcpperf::report(frameStats_.stats(uint64_t(nowMs() * 1000.0), seconds),
+        return said(json::dump(mcpperf::report(frameStats_.stats(uint64_t(qpc::nowMs() * 1000.0), seconds),
                                                lastGpuKnown_ ? &lastGpu_ : nullptr, f)));
     }
     if (tool == "state") {

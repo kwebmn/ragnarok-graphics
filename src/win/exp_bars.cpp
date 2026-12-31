@@ -252,9 +252,4 @@ void frame(bool on, double k, int targetWidth, int targetHeight) {
     s.uiShown = uiFrame(s);
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::expbars

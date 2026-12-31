@@ -13,7 +13,6 @@
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
-#include "win/gpu/renderer.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
@@ -192,11 +191,6 @@ void frame(bool on, unsigned codePage, double k, int targetWidth, int targetHeig
     s.sheet.world = true;
     s.sheetShown = s.sheet.frame("signs", uaui::ready() && !s.shown.empty() && s.k > 0, false, 0, 0, ++s.sheetGen,
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture plates) gone: uaUI draws them
-    (void)renderer;
 }
 
 }  // namespace uagfx::win::worldsigns

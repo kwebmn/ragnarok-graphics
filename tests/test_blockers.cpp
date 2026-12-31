@@ -45,13 +45,15 @@ TEST(blockers_the_panels_are_the_parts_one_arranges) {
         CHECK_EQ(uapad::isPanel(Blocker(i)), std::count(kPanels.begin(), kPanels.end(), Blocker(i)) == 1);
 }
 
-// Every window of the windows' stack lies over the panels: read from the stack's own table, a new one with it
+// Every window of the windows' stack lies over the panels: read from the windows' own table, a new one with it. A row
+// names its blocker, or the window whose name the blocker has (its macros WINDOW and OWN)
 TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
-    const std::string stack = sourceOf("/src/win/window_stack.cpp");
+    const std::string source = sourceOf("/src/win/windows_table.cpp");
     const std::string names = sourceOf("/src/pad/core/logic/blockers.hpp");
-    const size_t from = stack.find("Blocker blockerOf(Win w)");
+    const size_t from = source.find("kRows = {");
     CHECK(from != std::string::npos);
-    const std::string table = stack.substr(from, stack.find("\n}\n", from) - from);
+    if (from == std::string::npos) return;
+    const std::string table = source.substr(from, source.find("\n};\n", from) - from);
     // the enum's names in their order, without its remarks
     std::string body = names.substr(names.find("enum class Blocker {") + 20);
     body = body.substr(0, body.find("};"));
@@ -65,22 +67,24 @@ TEST(blockers_every_window_of_the_stack_is_over_a_panel) {
     }
     CHECK_EQ(int(order.size()), uapad::kBlockerCount);
     int windows = 0;
-    const std::string answer = "return Blocker::";
-    for (size_t at = table.find(answer); at != std::string::npos; at = table.find(answer, at + 1)) {
-        const size_t a = at + answer.size();
-        const std::string name = table.substr(a, table.find(';', a) - a);
-        const auto it = std::find(order.begin(), order.end(), name);
-        CHECK(it != order.end());
-        if (it == order.end()) continue;
-        ++windows;
-        const Blocker b = Blocker(int(it - order.begin()));
-        CHECK(!uapad::isPanel(b));
-        Parts p;
-        p[Blocker::Chat] = box(0, 400, 600, 600);
-        p[b] = box(100, 300, 500, 500);
-        CHECK(p.over(499, 499));  // its corner over the chat
-        CHECK(!p.over(550, 550));  // the chat beside it
-    }
+    const std::vector<std::string> ways = {"\n    WINDOW(", "\n    OWN(", "Blocker::"};
+    for (const std::string& before : ways)
+        for (size_t at = table.find(before); at != std::string::npos; at = table.find(before, at + 1)) {
+            const size_t a = at + before.size();
+            size_t end = a;
+            while (end < table.size() && std::isalnum(static_cast<unsigned char>(table[end]))) ++end;
+            const auto it = std::find(order.begin(), order.end(), table.substr(a, end - a));
+            CHECK(it != order.end());
+            if (it == order.end()) continue;
+            ++windows;
+            const Blocker b = Blocker(int(it - order.begin()));
+            CHECK(!uapad::isPanel(b));
+            Parts p;
+            p[Blocker::Chat] = box(0, 400, 600, 600);
+            p[b] = box(100, 300, 500, 500);
+            CHECK(p.over(499, 499));  // its corner over the chat
+            CHECK(!p.over(550, 550));  // the chat beside it
+        }
     CHECK_EQ(windows, 42);
 }
 

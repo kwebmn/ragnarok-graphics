@@ -8,6 +8,7 @@
 #include "core/ground_pick.hpp"
 #include "win/log.hpp"
 #include "win/map_start.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -47,7 +48,6 @@ const Known kKnown[] = {
 
 pick::Trust g_trust;
 bool g_on = false;
-LARGE_INTEGER g_freq{};
 int64_t g_theirs = 0, g_ours = 0;  // the ticks both took while checked on the map
 // 3.0.2-beta.13: the picks, those checked and the game's own ticks on them - all of the game's (pickCounts)
 unsigned g_picks = 0, g_checked = 0;
@@ -134,8 +134,7 @@ unsigned char pickWhere(uint32_t mode, int* x, int* y) {
         g_theirs += ended - middle;
     }
     if (g_trust.result(right)) {
-        if (!g_freq.QuadPart) QueryPerformanceFrequency(&g_freq);
-        const double n = pick::Trust::kAgree * double(g_freq.QuadPart) / 1000.0;
+        const double n = pick::Trust::kAgree * qpc::perMs();
         LOG_INFO("pick: the cell under the mouse found the fast way on this map (%dx%d cells) - %.3f ms a time, the "
                  "game's own %.3f ms", w, h, double(g_ours) / n, double(g_theirs) / n);
         g_ours = g_theirs = 0;
@@ -191,10 +190,9 @@ bool lastMiss(PickMiss& out) {
 }
 
 void pickCounts(unsigned& picks, unsigned& checked, double& theirsMs) {
-    if (!g_freq.QuadPart) QueryPerformanceFrequency(&g_freq);
     picks = g_picks;
     checked = g_checked;
-    theirsMs = double(g_theirsAll) * 1000.0 / double(g_freq.QuadPart);
+    theirsMs = qpc::msOf(LONGLONG(g_theirsAll));
 }
 
 bool installPickHook(bool on) {

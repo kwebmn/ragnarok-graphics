@@ -87,6 +87,7 @@
 #include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "win/gpu/upscaler.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::gpu {
 
@@ -113,12 +114,7 @@ void releaseCom(T*& p) {
     }
 }
 
-inline double msSince(const LARGE_INTEGER& from) {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart - from.QuadPart) * 1000.0 / double(f.QuadPart);
-}
+inline double msSince(const LARGE_INTEGER& from) { return qpc::msSince(from.QuadPart); }
 
 constexpr UINT kSlots = 3;              // submissions in flight at most (3.0.28-beta.23: slotsUsed of them)
 constexpr UINT kMarks12 = 256;          // 3.0.5-beta.2: [debug] profile's marks a list (more stretch the last span)

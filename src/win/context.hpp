@@ -156,7 +156,7 @@ public:
     DrawSetup orbSetup;
     int orbSprites = 0, orbOwn = 0, orbLogs = 0;  // 2.7.26: a frame's Ruwach sprites, the raised; lines logged
     void drawSparkles();
-    double nowMs() const;    // a millisecond clock for the effects made as the game draws
+    void sayOnScreen(const std::wstring& note, bool evenOff = false);  // evenOff: under Pause too
 
 private:
     bool gameWindowsMarked_ = false;      // 3.0.11-beta.109: the game drew its own windows this frame
@@ -167,6 +167,32 @@ private:
     bool gameWindowsTold_ = false;
     int worldInWindowsTold_ = 0;  // 3.0.11-beta.294: the world's draws among the game's windows told
     Context();
+    // 3.0.29-beta.50: a present by its steps, in this order (win/context_present) - `Present` what they hand on
+    struct Present;
+    void endFrame(Present& p);           // the game's frame played
+    void presentMinimised();             // then nothing after it
+    void placeWindow(const Present& p);  // its mode, once; the several windows' places
+    void takeKeys(Present& p);           // the compare key, the counter, the photo mode; the MCP's calls
+    void gameRules();                    // the settings of the game's own camera, walk and words
+    void studioKeys(const Present& p);
+    void askShot(Present& p);
+    void sizePicture(Present& p);  // the scale, DLSS, TAA, MSAA
+    void layInterface(const Present& p);
+    void passView(const Present& p);
+    void followMap(bool waitForVblank);
+    void watchRate(const Present& p);
+    void passEffects();
+    void clockEffects(EffectSettings& fx);
+    void compareEffects(EffectSettings& fx);
+    void tellScale(const Present& p);
+    gpu::PresentOptions presentOptions(const Present& p) const;
+    void showPicture(Present& p);  // the renderer's present
+    void readCard(Present& p);
+    void takeAsks(const Present& p);  // of the console, «Налаштування», the menu
+    void endPresent(const Present& p);
+    bool passCamera();
+    void newMap(const std::string& map);
+    void tellMapLight() const;
     // One log line every 30 seconds and one at close: frames shown and reads of the frame from the GPU. Reads
     // should stay near 0 while playing: the per-frame Lock must not cause any (Review Focus 1).
     void logStats(bool final);
@@ -228,6 +254,8 @@ private:
     uitheme::Look interfaceLook() const;
     partsturn::Where whereNow() const;
     bool drawOwnParts();  // those of a picture that takes not all of them, drawn; false: it takes all
+    void drawInterface(std::vector<Command>& game, std::vector<Command>& picture);
+    void drawLate(bool drawnAnew);
     void behind();                   // 3.0.3-beta.12: behind another window, by the clock - what the presents did
     ULONGLONG windowsAt_ = 0;  // 3.0.3-beta.7: checked by the clock (a light window draws 10 frames a second)
     bool checkingWindows_ = false;  // 3.0.3-beta.4: a present from the game's WM_MOVE handler meanwhile skips it
@@ -271,7 +299,6 @@ private:
     bool testMarkTaken_ = false, testWaiting_ = false;
     double testWaitSince_ = 0.0;
     std::string testWaitMap_;
-    static double testClockS();              // QueryPerformanceCounter's seconds
     EffectSettings testSet(graphics_test::Set s) const;
     graphics_test::Run test_;
     EffectSettings testFx_;
@@ -390,7 +417,6 @@ private:
     void noteFirstGame(const Config& config, double fps);
     std::vector<double> firstMapFps_;
     bool firstGameNoted_ = false;
-    void sayOnScreen(const std::wstring& note, bool evenOff = false);  // evenOff: under Pause too
     void toggleCompare();  // the compare key's turn (Pause, Scroll Lock) - the MCP's «pause» too
     // 3.0.22-beta.32 (the client's MCP; win/mcp_server, core/mcp): a tool run on the game's thread (win/context_mcp)
     mcp::CallResult mcpCall(const std::string& tool, const json::Value& args);

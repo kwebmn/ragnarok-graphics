@@ -31,6 +31,7 @@
 #include "win/dx7/surface7.hpp"
 #include "win/effect_hook.hpp"
 #include "win/game_camera.hpp"
+#include "win/qpc.hpp"
 #include "win/threat_arc.hpp"
 #include "win/updates_hook.hpp"
 #include "win/view3d.hpp"
@@ -879,7 +880,7 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
         const uint8_t kind = tex->spriteAt(u * float(tex->width()), w * float(tex->height()), &card);
         if ((fx.hitFlash || fx.deathFlash) && kind == uint8_t(sprite_exe::Source::Monster)) {
             c.monsters.note(hit_flash::Box{x0, x1, y0, y1});  // 2.7.10: the next frame's hits find it here
-            flash = c.flashes.strength(x0, x1, y0, y1, c.nowMs());
+            flash = c.flashes.strength(x0, x1, y0, y1, qpc::nowMs());
         }
         // 3.0.16-beta.13: the character's own sprite (a player's, about its feet on the screen): its tint after it
         if (kind == uint8_t(sprite_exe::Source::Player) && hero_.known && tint_.strength > 0) {
@@ -890,7 +891,7 @@ HRESULT Device7::record(D3DPRIMITIVETYPE type, DWORD fvf, const void* vertices, 
         }
         if (fx.glint && card && kind == uint8_t(sprite_exe::Source::Item)) {
             const uint32_t seed = uint32_t(int(x) / 8 * 7919 + int(y) / 8 * 104729);
-            const float flare = glint::flare(c.nowMs() / 1000.0, seed);
+            const float flare = glint::flare(qpc::nowMs() / 1000.0, seed);
             if (flare > 0.01f && c.sparkles.size() < 64) {
                 // 0.95: adding light, untextured (white), tested against the depth but not written to it. 2.7.14:
                 // a sparkle, not a cross, drawn once the world's sprites are (Context::drawSparkles) - drawn at once,

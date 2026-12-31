@@ -49,6 +49,7 @@
 #include "win/party_panel.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
+#include "win/qpc.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_load.hpp"
 #include "win/quest_progress_win.hpp"
@@ -1782,14 +1783,8 @@ void loadWaiting(State& s) {
     // picture (its sprite read and drawn) costs a few ms, eight a frame made frames of 20-40 ms; now about 3 ms of them
     // a frame (one at least)
     constexpr double kMsAFrame = 3.0;
-    LARGE_INTEGER hz{}, start{};
-    QueryPerformanceFrequency(&hz);
-    QueryPerformanceCounter(&start);
-    const auto spent = [&]() {
-        LARGE_INTEGER now{};
-        QueryPerformanceCounter(&now);
-        return hz.QuadPart > 0 ? double(now.QuadPart - start.QuadPart) * 1000.0 / double(hz.QuadPart) : 0.0;
-    };
+    const LONGLONG start = qpc::ticks();
+    const auto spent = [&] { return qpc::msSince(start); };
     int made = 0;
     bool late = false;
     for (size_t i = 0; i < s.waiting.size();) {

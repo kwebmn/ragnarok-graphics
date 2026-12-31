@@ -10,6 +10,7 @@
 #include "win/context.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -43,7 +44,7 @@ void noteHit(const char* name, float x, float y, float z, bool death) {
     // drawn last frame under or over it (hit_flash::Monsters)
     const float heardX = sx, heardY = sy;
     const bool aimed = c.monsters.aim(sx, sy);
-    c.flashes.add(sx, sy, c.nowMs(), death);
+    c.flashes.add(sx, sy, qpc::nowMs(), death);
     static int probes = 0;  // 2.7.11: the first three no monster took - what is drawn there, in the log
     if (!aimed && probes < 3 && c.hitProbe.frames == 0) {
         ++probes;

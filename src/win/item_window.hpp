@@ -26,8 +26,8 @@ namespace uagfx::win::itemswin {
 // click uses (0x1D) or wears (0x14), a card into a slot (0x88), arrows (100); a press drags (0x11) as its own; a right
 // click its item's card (window 0xC, its message 0x18). Drags let go over it are its window's (win/world_mouse). Its
 // place and tab kept in uaro-graphics\items-state.txt. On the game's thread. 3.0.11-beta.186: `toast` - [interface]
-// item_toast: «+N …» of a thing picked up, the game's own box at the top (UI window 0x3A) hidden for it while «Речі»
-// is on; off: the game's box alone.
+// item_toast: «+N …» of a thing picked up for 2 s - over the bag, or in the screen's lower middle with it closed -, the
+// game's own box at the top (UI window 0x3A) hidden for it while «Речі» is on; off: the game's box alone.
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight, bool toast);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
@@ -44,9 +44,6 @@ void beforeGameDraw();
 // 3.0.11-beta.107 (the owner: «я сделал стрелы и они в инвентаре не появились»): an item come into the bag (0x00a0
 // through win/packet_tap) told the log - which, how many, its place, the server's kind and the tab «Речі» shows it in
 void packet(const packets::Event& e);
-// 3.0.11-beta.112 (question 3 «да»): the words of a thing come into the bag («+500 Fire Arrow») for 2 s - over the bag,
-// or the screen's lower middle with it closed (win/context, after the windows)
-void drawToast(FrameRecord& record, gpu::Renderer& renderer);
 
 // 3.0.11-beta.91 (the concept «Контроллер в интерфейсе uaRO», stage 6): played with the controller - the D-pad moves a
 // gold frame over the cells (its tip at once, the controller's buttons in it), A uses (as a double click), Y its card,

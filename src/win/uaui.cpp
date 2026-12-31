@@ -52,6 +52,7 @@
 #include "win/gpu/renderer.hpp"
 #include "win/code_page.hpp"
 #include "win/game_files.hpp"
+#include "win/qpc.hpp"
 #include "win/ui_field.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
@@ -64,14 +65,6 @@ namespace {
 constexpr int kAtlas = 2048;  // the glyphs' atlas, one texture (3.0.18-beta.48: 1024 filled up at 4K, R-QTH95E)
 constexpr uintptr_t kAtlasHandle = 1;      // its RmlUi texture handle
 constexpr int kGlyphPad = 1;               // clear pixels round a glyph in the atlas
-
-double clockNow() {
-    static LARGE_INTEGER f{};
-    if (!f.QuadPart) QueryPerformanceFrequency(&f);
-    LARGE_INTEGER c{};
-    QueryPerformanceCounter(&c);
-    return double(c.QuadPart) / double(f.QuadPart);
-}
 
 std::wstring wide(const std::u32string& s) {
     std::wstring w;
@@ -275,7 +268,7 @@ State& state() {
 
 class System final : public Rml::SystemInterface {
 public:
-    double GetElapsedTime() override { return clockNow(); }
+    double GetElapsedTime() override { return qpc::nowSeconds(); }
     // 3.0.18-beta.72: Ctrl+C/X/V in a field of uaUI's - the Windows clipboard
     void SetClipboardText(const Rml::String& text) override { uifield::setClipboard(text); }
     void GetClipboardText(Rml::String& text) override { text = uifield::clipboardText(); }
@@ -1199,11 +1192,11 @@ Close g_close;
 // Every document's style sheets again; the theme's text parsed once a group of windows (3.0.27-beta.57: uikit/restyle).
 // The milliseconds it took: the log says them
 double restyleAll(State& s) {
-    const double t0 = clockNow();
+    const double t0 = qpc::nowSeconds();
     std::vector<Rml::ElementDocument*> docs;
     for (Doc* d : s.docs) docs.push_back(d->doc());
     ::uagfx::uikit::restyle(docs);
-    return (clockNow() - t0) * 1000;
+    return (qpc::nowSeconds() - t0) * 1000;
 }
 
 bool themeChanged(State& s) {
@@ -2043,7 +2036,7 @@ void begin(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
     if (!world)  // 3.0.18-beta.33: outside the world only the login's windows
         for (Doc* d : s.docs)
             if (!d->anywhere) d->show(false);
-    s.frameStart = clockNow();
+    s.frameStart = qpc::nowSeconds();
     s.context->SetDimensions({targetWidth, targetHeight});
     s.context->SetDensityIndependentPixelRatio(uistyle::partScale(k));
     const ULONGLONG nowMs = GetTickCount64();
@@ -2222,7 +2215,7 @@ void end() {
     }
     for (Doc* d : s.docs)  // a frame after showing: the fade in runs (the theme's transition)
         if (d->fadePending && d->shown()) d->doc()->SetClass("away", false), d->fadePending = false;
-    const double t0 = clockNow();  // 3.0.18-beta.161: our parts' frames so far, RmlUi's own update next
+    const double t0 = qpc::nowSeconds();  // 3.0.18-beta.161: our parts' frames so far, RmlUi's own update next
     {
         // 3.0.21-beta.9 (R-MSAM96): the models' values reach the elements here - a «change» an element tells of
         // them is not a person's (uikit/applying; «Налаштування» wrote such sliders into uaro-graphics.ini)
@@ -2240,7 +2233,7 @@ void end() {
     } else {
         uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, nullptr, nullptr, false);
     }
-    const double t1 = clockNow();
+    const double t1 = qpc::nowSeconds();
     s.pictures.begin();
     s.splitSeen = s.worldSeen = s.topSeen = s.cursorSeen = false;
     s.context->Render();
@@ -2249,7 +2242,7 @@ void end() {
     if (!s.splitSeen) s.split = shown;
     if (!s.topSeen) s.topSplit = shown;
     if (!s.cursorSeen) s.cursorSplit = shown;
-    const double t2 = clockNow();
+    const double t2 = qpc::nowSeconds();
     s.stats.update += t1 - s.frameStart;
     s.stats.ours += t0 - s.frameStart;
     s.stats.render += t2 - t1;
@@ -2341,7 +2334,7 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
                       : layer == Layer::Hud     ? split
                                                 : world;
     if (from >= to) return;
-    const double t0 = clockNow();
+    const double t0 = qpc::nowSeconds();
     // the glyphs' atlas, once made and again when new letters came
     if (!s.atlasId) s.atlasId = renderer.createTexture(kAtlas, kAtlas, 1), s.atlas.touch(0, kAtlas);
     if (s.atlasId && s.atlas.dirty) {  // 3.0.18-beta.48: the rows changed alone
@@ -2410,13 +2403,13 @@ void draw(FrameRecord& record, gpu::Renderer& renderer, Layer layer, float moveX
         ++draws;
         vertices += int(count);
     }
-    const double spent = clockNow() - t0;
+    const double spent = qpc::nowSeconds() - t0;
     Stats& st = s.stats;
     st.emit += spent;
     st.emitNow += spent;
     st.draws += draws;
     st.vertices += vertices;
-    const double now = clockNow();
+    const double now = qpc::nowSeconds();
     if (st.since == 0) st.since = now;
     st.worst = std::max(st.worst, st.emitNow);
     if (now - st.since >= 10.0 && st.frames > 0) {

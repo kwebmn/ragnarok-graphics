@@ -1,12 +1,7 @@
 #pragma once
 #include <cstdint>
 
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::worldsigns {
 
@@ -19,6 +14,5 @@ void packet(const packets::Event& e);
 // In the game's windows' draw: whether this window is a sign drawn anew (noted then: its place, whose)
 bool take(uint32_t window);
 void frame(bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 
 }  // namespace uagfx::win::worldsigns

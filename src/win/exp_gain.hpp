@@ -1,12 +1,7 @@
 #pragma once
 
 #include "core/exp_gain.hpp"
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::expgainwin {
 
@@ -15,7 +10,6 @@ namespace uagfx::win::expgainwin {
 // bars at the bottom (win/exp_bars). On the game's thread (the packets as the game takes them).
 void packet(const packets::Event& e);
 void frame(bool on, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 // The label by the bars: the last gain and when (its ms 0: none, or the switch off)
 expgain::Label label();
 

@@ -9,18 +9,12 @@
 #include "win/hero_picture.hpp"
 #include "win/log.hpp"
 #include "win/pack_pictures.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
 
 constexpr float kShare = 0.92f;  // how much of its round ground the figure takes
-
-double clockMs() {
-    LARGE_INTEGER now, f;
-    QueryPerformanceCounter(&now);
-    QueryPerformanceFrequency(&f);
-    return double(now.QuadPart) * 1000.0 / double(f.QuadPart);
-}
 
 heropicture::Looks looksOf(const charinfo::Info& who, int sex) {
     heropicture::Looks l;
@@ -59,11 +53,11 @@ const panel::Picture* CharFigures::of(const charinfo::Info& who, int sex, int si
             ++made_;
             Figure f;
             std::string from;
-            const double began = clockMs();
+            const double began = qpc::nowMs();
             const bool ok = heropicture::figure(looksOf(who, sex), 0, f.whole, &from);
             if (told_++ < 20)
                 LOG_INFO("characters: %s in %.0f ms - %s", ok ? "a figure" : "no figure, its head alone",
-                         clockMs() - began, from.c_str());
+                         qpc::nowMs() - began, from.c_str());
             it = figures_.emplace(std::move(key), std::move(f)).first;
         }
         Figure& f = it->second;

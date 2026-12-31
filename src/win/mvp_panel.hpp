@@ -3,14 +3,9 @@
 
 #include <vector>
 
-#include "core/frame.hpp"
 #include "core/game_packets.hpp"
 #include "core/mvp_timers.hpp"
 #include "win/pad_panels.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::mvpwin {
 
@@ -21,7 +16,6 @@ namespace uagfx::win::mvpwin {
 // 0x0080 «died» of its actor (the class read before the game takes the packet). Kept in uaro-graphics\mvp.txt.
 void packet(const packets::Event& e);
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 
 // 3.0.18-beta.242 (the reference's boss cards: «Ваші таймери» first): the timers the panel shows now, the soonest first

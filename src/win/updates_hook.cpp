@@ -26,6 +26,7 @@
 #include "win/game_files.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -90,23 +91,12 @@ std::string g_paceSlowest;
 double g_paceSlowestMs = 0.0;
 std::vector<std::string> g_slowReads;  // 3.0.22-beta.2: the slow ones' names (core/read_ahead), the same thread's
 
-double qpcMs() {
-    static const double perMs = [] {
-        LARGE_INTEGER hz{};
-        QueryPerformanceFrequency(&hz);
-        return hz.QuadPart > 0 ? double(hz.QuadPart) / 1000.0 : 0.0;
-    }();
-    LARGE_INTEGER now{};
-    QueryPerformanceCounter(&now);
-    return perMs > 0.0 ? double(now.QuadPart) / perMs : 0.0;
-}
-
 void* readInTurn(GetDataFn fn, void* self, const char* name, uint32_t* size) {
     if (GetCurrentThreadId() != g_paceThread.load(std::memory_order_relaxed))
         return readUncounted(fn, self, name, size);
-    const double from = qpcMs();
+    const double from = qpc::nowMs();
     void* const data = readUncounted(fn, self, name, size);
-    const double ms = qpcMs() - from;
+    const double ms = qpc::nowMs() - from;
     ++g_paceReads;
     g_paceReadMs += ms;
     if (readahead::slow(ms) && name && g_slowReads.size() < 64) g_slowReads.emplace_back(name);
@@ -124,13 +114,10 @@ void* readInTurn(GetDataFn fn, void* self, const char* name, uint32_t* size) {
 void* readUncounted(GetDataFn fn, void* self, const char* name, uint32_t* size) {
     if (!g_inTurn) return fn(self, name, size);
     if (!TryEnterCriticalSection(&g_turn)) {
-        LARGE_INTEGER a{}, b{}, hz{};
-        QueryPerformanceCounter(&a);
+        const LONGLONG from = qpc::ticks();
         EnterCriticalSection(&g_turn);
-        QueryPerformanceCounter(&b);
-        QueryPerformanceFrequency(&hz);
+        const double ms = qpc::msSince(from);
         const unsigned n = unsigned(InterlockedIncrement(&g_waits));
-        const double ms = hz.QuadPart > 0 ? double(b.QuadPart - a.QuadPart) * 1000.0 / double(hz.QuadPart) : 0.0;
         if (updates::tellWait(n))
             LOG_INFO("files: %s waited %.2f ms for another thread's read of the game's archives (thread %lu; %u "
                      "reads waited so far) - read in turn, as a castle's 3D models beside the map's loader",

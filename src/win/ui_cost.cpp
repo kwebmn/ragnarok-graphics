@@ -8,6 +8,7 @@
 #include <iterator>
 
 #include "win/log.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win::uicost {
 namespace {
@@ -23,28 +24,13 @@ double g_wordsMs = 0;  // 3.0.11-beta.57: drawWords's time, all of it so far
 int g_fresh = 0, g_kept = 0;  // since the last told
 size_t g_keptBytes = 0;
 
-long long ticks() {
-    LARGE_INTEGER t{};
-    QueryPerformanceCounter(&t);
-    return t.QuadPart;
-}
-
-double perMs() {
-    static const double f = [] {
-        LARGE_INTEGER q{};
-        QueryPerformanceFrequency(&q);
-        return double(q.QuadPart) / 1000.0;
-    }();
-    return f;
-}
-
 }  // namespace
 
 Paint::Paint(const char* part, int width, int height)
-    : part_(part), start_(ticks()), words_(g_wordsMs), width_(width), height_(height) {}
+    : part_(part), start_(qpc::ticks()), words_(g_wordsMs), width_(width), height_(height) {}
 
 Paint::~Paint() {
-    const double ms = double(ticks() - start_) / perMs(), words = g_wordsMs - words_;
+    const double ms = qpc::msSince(start_), words = g_wordsMs - words_;
     for (Part& p : g_parts) {
         if (p.name && std::strcmp(p.name, part_) != 0) continue;
         p.name = part_;
@@ -61,10 +47,10 @@ Paint::~Paint() {
     }
 }
 
-Words::Words() : start_(ticks()) {}
+Words::Words() : start_(qpc::ticks()) {}
 
 Words::~Words() {
-    g_wordsMs += double(ticks() - start_) / perMs();
+    g_wordsMs += qpc::msSince(start_);
     g_fresh += fresh_;
     g_kept += kept_;
     if (fresh_ || kept_) g_keptBytes = bytes_;

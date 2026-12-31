@@ -4,6 +4,7 @@
 #include <new>
 
 #include "core/version.hpp"
+#include "win/qpc.hpp"
 
 namespace uagfx::win::bridge {
 
@@ -321,13 +322,10 @@ uint32_t Channel::presented() const {
 }
 
 bool Channel::waitPresented(uint32_t count, double ms) {
-    LARGE_INTEGER start, now, f;
-    QueryPerformanceCounter(&start);
-    QueryPerformanceFrequency(&f);
+    const LONGLONG start = qpc::ticks();
     while (int32_t(presented() - count) < 0) {
         if (peerGone()) return false;
-        QueryPerformanceCounter(&now);
-        const double rest = ms - double(now.QuadPart - start.QuadPart) * 1000.0 / double(f.QuadPart);
+        const double rest = ms - qpc::msSince(start);
         if (rest <= 0.0) return false;
         const DWORD left = DWORD(std::min(rest, 19.0)) + 1;
         if (!whileWaiting_ || inWhileWaiting_) {

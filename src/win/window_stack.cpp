@@ -1,82 +1,31 @@
 #include "win/window_stack.hpp"
-#include "win/uaui.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <iterator>
-#include <vector>
-
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "core/window_sizes.hpp"
 #include "pad/win/game_window.hpp"
+#include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
-#include "win/cart_window.hpp"
-#include "win/char_make.hpp"
-#include "win/char_select.hpp"
-#include "win/chat_window.hpp"
-#include "win/ask_card.hpp"
-#include "win/equip_window.hpp"
-#include "win/guild_card.hpp"
-#include "win/homun_card.hpp"
-#include "win/info_card.hpp"
-#include "win/item_window.hpp"
-#include "win/login_card.hpp"
-#include "win/macro_card.hpp"
-#include "win/menu_window.hpp"
-#include "win/merc_card.hpp"
-#include "win/msg_box.hpp"
-#include "win/my_shop.hpp"
-#include "win/vend_setup.hpp"
-#include "win/log.hpp"
-#include "win/npc_talk.hpp"
-#include "win/options_card.hpp"
-#include "win/party_setup.hpp"
-#include "win/pet_card.hpp"
-#include "win/pick_card.hpp"
 #include "win/reference_window.hpp"
-#include "win/server_card.hpp"
-#include "win/shop_window.hpp"
-#include "win/skill_window.hpp"
-#include "win/social_card.hpp"
-#include "win/stat_window.hpp"
-#include "win/storage_window.hpp"
-#include "win/tip_window.hpp"
-#include "win/emote_window.hpp"
-#include "win/command_window.hpp"
-#include "win/chatroom_window.hpp"
-#include "win/room_window.hpp"
-#include "win/popup_window.hpp"
-#include "win/whisper_window.hpp"
-#include "win/trade_window.hpp"
-#include "win/vend_shop.hpp"
-#include "win/next_step.hpp"
-#include "win/quests_window.hpp"
-#include "win/whisper_setup.hpp"
+#include "win/uaui.hpp"
+#include "win/windows_table.hpp"
 
 namespace uagfx::win::windowstack {
 namespace {
 
-using winstack::Win;
 using uapad::gamewindow::Blocker;
+using windowstable::Corner;
+using windowstable::of;
+using winstack::Win;
 
-constexpr const char* kNames[] = {"«Речі»",  "«Характеристики»", "«Навички»", "«Спорядження»",
-                                  "the shop", "the NPC talk",      "«Довідник»", "«Склад»", "«Обмін»",
-                                  "the menu", "the item card", "the skill card", "the request",
-                                  "the message box", "the login", "the character select", "the character make",
-                                  "«Візок»", "«Лавка»", "the choice of things", "the party's settings",
-                                  "the pet", "the homunculus", "the mercenary", "the game's options",
-                                  "the friends and the party", "the server select", "the guild", "one's own shop",
-                                  "the whisper's settings", "the chat's macros", "the tip of the day",
-                                  "the emotions", "the command list", "the chat room",
-                                  "the chat room's own", "a popup menu", "the whisper cards",
-                                  "the shop's opening", "a slot's card", "the newcomer's questions",
-                                  "the quests"};
-static_assert(std::size(kNames) == size_t(winstack::kWins), "a name for each window");
 constexpr int kMostTold = 40;
 
 struct Dock {  // 3.0.11-beta.111: «Спорядження» beside «Речі» (3.0.11-beta.115: or «Склад», while it is open)
@@ -93,49 +42,13 @@ struct State {
     int tells = 0;
 };
 
-// 3.0.18-beta.151: the windows one can size by their corner - those laid out in rem by their own scale
-const char* sizeKey(Win w) {
-    switch (w) {
-        case Win::Items: return "items";
-        case Win::Equip: return "equip";
-        case Win::Stats: return "stats";
-        case Win::Skills: return "skills";
-        case Win::Storage: return "storage";
-        case Win::Cart: return "cart";
-        case Win::Trade: return "trade";
-        case Win::Shop: return "shop";
-        case Win::Guild: return "guild";
-        // 3.0.18-beta.152: the companions (their own scale) and the live windows (their document zoomed)
-        case Win::Homun: return "homun";
-        case Win::Merc: return "merc";
-        case Win::Npc: return "npc";
-        case Win::Vending: return "vending";
-        case Win::VendSetup: return "shop_setup";
-        case Win::MyShop: return "my_shop";
-        case Win::Reference: return "reference";  // 3.0.18-beta.239: its box, not a zoom (win/reference_window)
-        case Win::Pick: return "pick";
-        case Win::Pet: return "pet";
-        case Win::Options: return "options";
-        case Win::Social: return "social";
-        case Win::Room: return "chat_room";
-        case Win::Whispers: return "whisper";  // 3.0.27-beta.85: live windows too, one size for all of them
-        case Win::ChatRoom: return "chat_room_make";
-        case Win::Macros: return "macros";
-        case Win::WhisperSetup: return "whisper_setup";
-        case Win::Commands: return "commands";
-        default: return nullptr;
-    }
-}
-
-// 3.0.24-beta.48 (the audit 28.11, the owner's «сделать»: «растягиваешь инвентарь то становится больше итемов»): the
-// grid windows - their corner adds whole cells (core windowsizes::cellsPulled), their scale by Ctrl and the wheel
-bool isGrid(Win w) { return w == Win::Items || w == Win::Storage || w == Win::Cart; }
+// 3.0.18-beta.151: the windows one can size by their corner; 3.0.24-beta.48 (the audit 28.11, the owner's «сделать»:
+// «растягиваешь инвентарь то становится большое все, а не увеличиваются количество ячеек»), .52: a grid's corner adds
+// whole cells, a list's whole rows (core/window_sizes cellsPulled, rowsPulled), their scale by Ctrl and the wheel
+const char* sizeKey(Win w) { return of(w).size; }
+bool isGrid(Win w) { return of(w).corner == Corner::Cells; }
+bool isList(Win w) { return of(w).corner == Corner::Rows; }
 constexpr windowsizes::Cells kGridCells{8, 5};
-// 3.0.24-beta.52 (the audit 28.11, item 10: the lists still scaled by their corner): the list windows - their corner
-// adds whole rows (core/window_sizes rowsPulled), the scale by Ctrl and the wheel; their rows unless pulled
-bool isList(Win w) { return w == Win::Skills || w == Win::Shop; }
-int listRowsOf(Win w) { return w == Win::Shop ? 10 : 8; }  // core/shop_window kListRows, core/skill_window kRows
-
 struct Sizing {
     bool read = false;
     windowsizes::Sizes sizes;
@@ -166,301 +79,14 @@ State& state() {
     return s;
 }
 
-const char* nameOf(Win w) { return kNames[int(w)]; }
+const char* nameOf(Win w) { return of(w).name; }
+bool shown(Win w) { return of(w).shown(); }
+bool boxOf(Win w, winstack::Box& b) { return of(w).box(b.x, b.y, b.w, b.h); }
 
 void tell(State& s, const char* what, Win w) {
     if (s.tells >= kMostTold) return;
     ++s.tells;
     LOG_INFO("windows: %s %s (%zu shown)", nameOf(w), what, s.stack.bottomUp().size());
-}
-
-bool shown(Win w) {
-    switch (w) {
-        case Win::Items: return itemswin::shown();
-        case Win::Stats: return statswin::shown();
-        case Win::Skills: return skillswin::shown();
-        case Win::Equip: return equipwin::shown();
-        case Win::Shop: return shopwin::shown();
-        case Win::Npc: return npcwin::shown();
-        case Win::Reference: return referencewin::isOpen();
-        case Win::Storage: return storagewin::shown();
-        case Win::Trade: return tradewin::shown();
-        case Win::Menu: return menuwin::shown();  // 3.0.11-beta.140
-        case Win::ItemCard: return infocardwin::shown(infocardwin::Kind::Item);  // 3.0.11-beta.149
-        case Win::SkillCard: return infocardwin::shown(infocardwin::Kind::Skill);
-        case Win::Ask: return askcardwin::shown();  // 3.0.11-beta.150
-        case Win::Message: return msgboxwin::shown();  // 3.0.11-beta.151
-        case Win::Login: return loginwin::shown();
-        case Win::CharSelect: return charselectwin::shown();  // 3.0.11-beta.152
-        case Win::CharMake: return charmakewin::shown();  // 3.0.11-beta.153
-        case Win::Cart: return cartwin::shown();  // 3.0.11-beta.154
-        case Win::Vending: return vendshopwin::shown();  // 3.0.11-beta.156
-        case Win::Pick: return pickcardwin::shown();  // 3.0.11-beta.157
-        case Win::PartySetup: return partysetupwin::shown();  // 3.0.11-beta.158
-        case Win::Pet: return petcardwin::shown();  // 3.0.11-beta.159
-        case Win::Homun: return homuncardwin::shown();  // 3.0.11-beta.160
-        case Win::Merc: return merccardwin::shown();  // 3.0.11-beta.161
-        case Win::Options: return optionscardwin::shown();  // 3.0.11-beta.162
-        case Win::Social: return socialcardwin::shown();  // 3.0.11-beta.163
-        case Win::Servers: return servercardwin::shown();  // 3.0.11-beta.164
-        case Win::Guild: return guildcardwin::shown();  // 3.0.11-beta.165
-        case Win::NextStep: return nextstepwin::shown();  // 3.0.27-beta.89
-        case Win::Quests: return questswin::shown();      // 3.0.27-beta.92
-        case Win::MyShop: return myshopwin::shown();  // 3.0.11-beta.166
-        case Win::WhisperSetup: return whispersetupwin::shown();  // 3.0.11-beta.168
-        case Win::Macros: return macrocardwin::shown();  // 3.0.11-beta.169
-        case Win::Tip: return tipwin::shown();  // 3.0.11-beta.204
-        case Win::Emotes: return emotewin::shown();  // 3.0.11-beta.205
-        case Win::Commands: return commandwin::shown();  // 3.0.11-beta.206
-        case Win::ChatRoom: return chatroomwin::shown();  // 3.0.11-beta.207
-        case Win::Room: return roomwin::shown();  // 3.0.11-beta.208
-        case Win::Popup: return popupwin::shown();  // 3.0.11-beta.211
-        case Win::Whispers: return whisperwin::shown();  // 3.0.11-beta.212
-        case Win::VendSetup: return vendsetupwin::shown();  // 3.0.16-beta.33
-        case Win::SlotCard: return infocardwin::shown(infocardwin::Kind::Card);  // 3.0.18-beta.139
-    }
-    return false;
-}
-
-Blocker blockerOf(Win w) {
-    switch (w) {
-        case Win::Items: return Blocker::Items;
-        case Win::Stats: return Blocker::Stats;
-        case Win::Skills: return Blocker::Skills;
-        case Win::Equip: return Blocker::Equip;
-        case Win::Shop: return Blocker::Shop;
-        case Win::Npc: return Blocker::Npc;
-        case Win::Storage: return Blocker::Storage;
-        case Win::Trade: return Blocker::Trade;
-        case Win::Menu: return Blocker::Menu;
-        case Win::ItemCard: return Blocker::ItemCard;
-        case Win::SkillCard: return Blocker::SkillCard;
-        case Win::Ask: return Blocker::Ask;
-        case Win::Message: return Blocker::Message;
-        case Win::Login: return Blocker::Login;
-        case Win::CharSelect: return Blocker::CharSelect;
-        case Win::CharMake: return Blocker::CharMake;
-        case Win::Cart: return Blocker::Cart;
-        case Win::Vending: return Blocker::Vending;
-        case Win::Pick: return Blocker::Pick;
-        case Win::PartySetup: return Blocker::PartySetup;
-        case Win::Pet: return Blocker::Pet;
-        case Win::Homun: return Blocker::Homun;
-        case Win::Merc: return Blocker::Merc;
-        case Win::Options: return Blocker::Options;
-        case Win::Social: return Blocker::Social;
-        case Win::Servers: return Blocker::Servers;
-        case Win::Guild: return Blocker::Guild;
-        case Win::NextStep: return Blocker::NextStepAsk;
-        case Win::Quests: return Blocker::Quests;
-        case Win::MyShop: return Blocker::MyShop;
-        case Win::WhisperSetup: return Blocker::WhisperSetup;
-        case Win::Macros: return Blocker::Macros;
-        case Win::Tip: return Blocker::Tip;
-        case Win::Emotes: return Blocker::Emotes;
-        case Win::Commands: return Blocker::Commands;
-        case Win::ChatRoom: return Blocker::ChatRoom;
-        case Win::Room: return Blocker::Room;
-        case Win::Popup: return Blocker::Popup;
-        case Win::Whispers: return Blocker::Whispers;
-        case Win::VendSetup: return Blocker::VendSetup;
-        case Win::SlotCard: return Blocker::SlotCard;
-        case Win::Reference: break;
-    }
-    return Blocker::Reference;
-}
-
-void drawOne(Win w, FrameRecord& record, gpu::Renderer& renderer) {
-    switch (w) {
-        case Win::Items: itemswin::draw(record, renderer); break;
-        case Win::Stats: statswin::draw(record, renderer); break;
-        case Win::Skills: skillswin::draw(record, renderer); break;
-        case Win::Equip: equipwin::draw(record, renderer); break;
-        case Win::Shop: shopwin::draw(record, renderer); break;
-        case Win::Npc: npcwin::draw(record, renderer); break;
-        case Win::Reference: referencewin::draw(record, renderer); break;
-        case Win::Storage: storagewin::draw(record, renderer); break;
-        case Win::Trade: tradewin::draw(record, renderer); break;
-        case Win::Menu: menuwin::draw(record, renderer); break;
-        case Win::ItemCard: infocardwin::draw(infocardwin::Kind::Item, record, renderer); break;
-        case Win::SkillCard: infocardwin::draw(infocardwin::Kind::Skill, record, renderer); break;
-        case Win::Ask: askcardwin::draw(record, renderer); break;
-        case Win::Message: msgboxwin::draw(record, renderer); break;
-        case Win::Login: loginwin::draw(record, renderer); break;
-        case Win::CharSelect: charselectwin::draw(record, renderer); break;
-        case Win::CharMake: charmakewin::draw(record, renderer); break;
-        case Win::Cart: cartwin::draw(record, renderer); break;
-        case Win::Vending: vendshopwin::draw(record, renderer); break;
-        case Win::Pick: pickcardwin::draw(record, renderer); break;
-        case Win::PartySetup: partysetupwin::draw(record, renderer); break;
-        case Win::Pet: petcardwin::draw(record, renderer); break;
-        case Win::Homun: homuncardwin::draw(record, renderer); break;
-        case Win::Merc: merccardwin::draw(record, renderer); break;
-        case Win::Options: optionscardwin::draw(record, renderer); break;
-        case Win::Social: socialcardwin::draw(record, renderer); break;
-        case Win::Servers: servercardwin::draw(record, renderer); break;
-        case Win::Guild: guildcardwin::draw(record, renderer); break;
-        case Win::NextStep: nextstepwin::draw(record, renderer); break;
-        case Win::Quests: questswin::draw(record, renderer); break;
-        case Win::MyShop: myshopwin::draw(record, renderer); break;
-        case Win::WhisperSetup: whispersetupwin::draw(record, renderer); break;
-        case Win::Macros: macrocardwin::draw(record, renderer); break;
-        case Win::Tip: tipwin::draw(record, renderer); break;
-        case Win::Emotes: emotewin::draw(record, renderer); break;
-        case Win::Commands: commandwin::draw(record, renderer); break;
-        case Win::ChatRoom: chatroomwin::draw(record, renderer); break;
-        case Win::Room: roomwin::draw(record, renderer); break;
-        case Win::Popup: popupwin::draw(record, renderer); break;
-        case Win::Whispers: whisperwin::draw(record, renderer); break;
-        case Win::VendSetup: vendsetupwin::draw(record, renderer); break;
-        case Win::SlotCard: infocardwin::draw(infocardwin::Kind::Card, record, renderer); break;
-    }
-}
-
-bool mouseOne(Win w, HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
-    switch (w) {
-        case Win::Items: return itemswin::mouse(game, m, wp, lp, result);
-        case Win::Stats: return statswin::mouse(game, m, wp, lp, result);
-        case Win::Skills: return skillswin::mouse(game, m, wp, lp, result);
-        case Win::Equip: return equipwin::mouse(game, m, wp, lp, result);
-        case Win::Shop: return shopwin::mouse(game, m, wp, lp, result);
-        case Win::Npc: return npcwin::mouse(game, m, wp, lp, result);
-        case Win::Reference: return referencewin::mouse(game, m, wp, lp, result);
-        case Win::Storage: return storagewin::mouse(game, m, wp, lp, result);
-        case Win::Trade: return tradewin::mouse(game, m, wp, lp, result);
-        case Win::Menu: return menuwin::mouse(game, m, wp, lp, result);
-        case Win::ItemCard: return infocardwin::mouse(infocardwin::Kind::Item, game, m, wp, lp, result);
-        case Win::SkillCard: return infocardwin::mouse(infocardwin::Kind::Skill, game, m, wp, lp, result);
-        case Win::Ask: return askcardwin::mouse(game, m, wp, lp, result);
-        case Win::Message: return msgboxwin::mouse(game, m, wp, lp, result);
-        case Win::Login: return loginwin::mouse(game, m, wp, lp, result);
-        case Win::CharSelect: return charselectwin::mouse(game, m, wp, lp, result);
-        case Win::CharMake: return charmakewin::mouse(game, m, wp, lp, result);
-        case Win::Cart: return cartwin::mouse(game, m, wp, lp, result);
-        case Win::Vending: return vendshopwin::mouse(game, m, wp, lp, result);
-        case Win::Pick: return pickcardwin::mouse(game, m, wp, lp, result);
-        case Win::PartySetup: return partysetupwin::mouse(game, m, wp, lp, result);
-        case Win::Pet: return petcardwin::mouse(game, m, wp, lp, result);
-        case Win::Homun: return homuncardwin::mouse(game, m, wp, lp, result);
-        case Win::Merc: return merccardwin::mouse(game, m, wp, lp, result);
-        case Win::Options: return optionscardwin::mouse(game, m, wp, lp, result);
-        case Win::Social: return socialcardwin::mouse(game, m, wp, lp, result);
-        case Win::Servers: return servercardwin::mouse(game, m, wp, lp, result);
-        case Win::Guild: return guildcardwin::mouse(game, m, wp, lp, result);
-        case Win::NextStep: return nextstepwin::mouse(game, m, wp, lp, result);
-        case Win::Quests: return questswin::mouse(game, m, wp, lp, result);
-        case Win::MyShop: return myshopwin::mouse(game, m, wp, lp, result);
-        case Win::WhisperSetup: return whispersetupwin::mouse(game, m, wp, lp, result);
-        case Win::Macros: return macrocardwin::mouse(game, m, wp, lp, result);
-        case Win::Tip: return tipwin::mouse(game, m, wp, lp, result);
-        case Win::Emotes: return emotewin::mouse(game, m, wp, lp, result);
-        case Win::Commands: return commandwin::mouse(game, m, wp, lp, result);
-        case Win::ChatRoom: return chatroomwin::mouse(game, m, wp, lp, result);
-        case Win::Room: return roomwin::mouse(game, m, wp, lp, result);
-        case Win::Popup: return popupwin::mouse(game, m, wp, lp, result);
-        case Win::Whispers: return whisperwin::mouse(game, m, wp, lp, result);
-        case Win::VendSetup: return vendsetupwin::mouse(game, m, wp, lp, result);
-        case Win::SlotCard: return infocardwin::mouse(infocardwin::Kind::Card, game, m, wp, lp, result);
-    }
-    return false;
-}
-
-bool keyOne(Win w, UINT m, WPARAM wp, LPARAM lp) {  // the windows with keys of their own
-    switch (w) {
-        case Win::Items: return itemswin::key(m, wp, lp);  // its search's while it types
-        case Win::Shop: return shopwin::key(m, wp, lp);
-        case Win::Npc: return npcwin::key(m, wp, lp);
-        case Win::Reference: return referencewin::key(m, wp, lp);
-        case Win::Storage: return storagewin::key(m, wp, lp);  // 3.0.11-beta.115: its search's
-        case Win::Trade: return tradewin::key(m, wp, lp);      // 3.0.11-beta.116: its zeny field's
-        case Win::Menu: return menuwin::key(m, wp, lp);        // 3.0.11-beta.140: ↑ ↓ Enter
-        case Win::ItemCard: return infocardwin::key(infocardwin::Kind::Item, m, wp, lp);  // .149: ↑ ↓ scroll
-        case Win::SkillCard: return infocardwin::key(infocardwin::Kind::Skill, m, wp, lp);
-        case Win::Message: return msgboxwin::key(m, wp, lp);  // 3.0.11-beta.151: Enter, Esc - the box's answers
-        case Win::Login: return loginwin::key(m, wp, lp);     // 3.0.11-beta.176: «Полиця»'s
-        case Win::Cart: return cartwin::key(m, wp, lp);       // 3.0.11-beta.154: its search's
-        case Win::Tip: return tipwin::key(m, wp, lp);         // 3.0.11-beta.204: ← →
-        case Win::Guild: return guildcardwin::key(m, wp, lp);  // 3.0.11-beta.271: the notice's fields
-        case Win::SlotCard: return infocardwin::key(infocardwin::Kind::Card, m, wp, lp);
-        case Win::VendSetup: return vendsetupwin::key(m, wp, lp);  // 3.0.18-beta.105: Tab / Enter between fields
-        case Win::Ask: return askcardwin::key(m, wp, lp);  // 3.0.18-beta.190: Enter on an empty count - the most
-        case Win::CharMake: return charmakewin::key(m, wp, lp);  // 3.0.18-beta.228: ↑ ↓ the rows, ← → change
-        case Win::Pick: return pickcardwin::key(m, wp, lp);      // 3.0.24-beta.24: its search's
-        default: return false;
-    }
-}
-
-bool movable(Win w) {  // .140: the menu centred; .149: a card beside the cursor that opened it
-    return w != Win::Npc && w != Win::Reference && w != Win::Menu && w != Win::ItemCard && w != Win::SkillCard &&
-           w != Win::Ask && w != Win::Message && w != Win::Login && w != Win::CharSelect && w != Win::CharMake &&
-           w != Win::Vending && w != Win::Pick && w != Win::PartySetup && w != Win::Pet && w != Win::Homun &&
-           w != Win::Merc && w != Win::Options && w != Win::Social && w != Win::Servers && w != Win::Guild &&
-           w != Win::MyShop && w != Win::WhisperSetup && w != Win::Macros && w != Win::Tip &&
-           w != Win::Emotes && w != Win::Commands && w != Win::ChatRoom && w != Win::Room && w != Win::Popup &&
-           w != Win::Whispers && w != Win::VendSetup && w != Win::SlotCard && w != Win::NextStep &&
-           w != Win::Quests;
-}
-
-bool boxOf(Win w, winstack::Box& b) {
-    switch (w) {
-        case Win::Items: return itemswin::box(b.x, b.y, b.w, b.h);
-        case Win::Stats: return statswin::box(b.x, b.y, b.w, b.h);
-        case Win::Skills: return skillswin::box(b.x, b.y, b.w, b.h);
-        case Win::Equip: return equipwin::box(b.x, b.y, b.w, b.h);
-        case Win::Shop: return shopwin::box(b.x, b.y, b.w, b.h);
-        case Win::Npc: return npcwin::box(b.x, b.y, b.w, b.h);
-        case Win::Reference: return referencewin::box(b.x, b.y, b.w, b.h);
-        case Win::Storage: return storagewin::box(b.x, b.y, b.w, b.h);
-        case Win::Trade: return tradewin::box(b.x, b.y, b.w, b.h);
-        case Win::Menu: return menuwin::box(b.x, b.y, b.w, b.h);
-        case Win::ItemCard: return infocardwin::box(infocardwin::Kind::Item, b.x, b.y, b.w, b.h);
-        case Win::SkillCard: return infocardwin::box(infocardwin::Kind::Skill, b.x, b.y, b.w, b.h);
-        case Win::Ask: return askcardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Message: return msgboxwin::box(b.x, b.y, b.w, b.h);
-        case Win::Login: return loginwin::box(b.x, b.y, b.w, b.h);
-        case Win::CharSelect: return charselectwin::box(b.x, b.y, b.w, b.h);
-        case Win::CharMake: return charmakewin::box(b.x, b.y, b.w, b.h);
-        case Win::Cart: return cartwin::box(b.x, b.y, b.w, b.h);
-        case Win::Vending: return vendshopwin::box(b.x, b.y, b.w, b.h);
-        case Win::Pick: return pickcardwin::box(b.x, b.y, b.w, b.h);
-        case Win::PartySetup: return partysetupwin::box(b.x, b.y, b.w, b.h);
-        case Win::Pet: return petcardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Homun: return homuncardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Merc: return merccardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Options: return optionscardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Social: return socialcardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Servers: return servercardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Guild: return guildcardwin::box(b.x, b.y, b.w, b.h);
-        case Win::NextStep: return nextstepwin::box(b.x, b.y, b.w, b.h);
-        case Win::Quests: return questswin::box(b.x, b.y, b.w, b.h);
-        case Win::MyShop: return myshopwin::box(b.x, b.y, b.w, b.h);
-        case Win::WhisperSetup: return whispersetupwin::box(b.x, b.y, b.w, b.h);
-        case Win::Macros: return macrocardwin::box(b.x, b.y, b.w, b.h);
-        case Win::Tip: return tipwin::box(b.x, b.y, b.w, b.h);
-        case Win::Emotes: return emotewin::box(b.x, b.y, b.w, b.h);
-        case Win::Commands: return commandwin::box(b.x, b.y, b.w, b.h);
-        case Win::ChatRoom: return chatroomwin::box(b.x, b.y, b.w, b.h);
-        case Win::Room: return roomwin::box(b.x, b.y, b.w, b.h);
-        case Win::Popup: return popupwin::box(b.x, b.y, b.w, b.h);
-        case Win::Whispers: return whisperwin::box(b.x, b.y, b.w, b.h);
-        case Win::VendSetup: return vendsetupwin::box(b.x, b.y, b.w, b.h);
-        case Win::SlotCard: return infocardwin::box(infocardwin::Kind::Card, b.x, b.y, b.w, b.h);
-    }
-    return false;
-}
-
-void moveTo(Win w, int x, int y, bool keep = true) {
-    switch (w) {
-        case Win::Items: itemswin::moveTo(x, y, keep); break;
-        case Win::Stats: statswin::moveTo(x, y); break;
-        case Win::Skills: skillswin::moveTo(x, y); break;
-        case Win::Equip: equipwin::moveTo(x, y, keep); break;
-        case Win::Shop: shopwin::moveTo(x, y); break;
-        case Win::Storage: storagewin::moveTo(x, y, keep); break;
-        case Win::Cart: cartwin::moveTo(x, y, keep); break;  // 3.0.11-beta.154
-        case Win::Trade: tradewin::moveTo(x, y, keep); break;
-        default: break;
-    }
 }
 
 // 3.0.11-beta.111 (question 1: «два окна вплотную друг к другу как одно окно»): «Спорядження» and «Речі» opened
@@ -475,10 +101,7 @@ void dockFrame(State& s, bool opened, int targetW, int targetH) {
         s.dock = Dock{};
         return;
     }
-    const bool bagMoving = itemswin::moving();
-    const bool gearMoving = partner == Win::Storage ? storagewin::moving()
-                            : partner == Win::Trade ? tradewin::moving()
-                                                    : equipwin::moving();
+    const bool bagMoving = of(Win::Items).moving(), gearMoving = of(partner).moving();
     const bool dragged = bagMoving || gearMoving;
     if (opened && !s.dock.on) {
         s.dock.on = true;
@@ -507,10 +130,10 @@ void dockFrame(State& s, bool opened, int targetW, int targetH) {
     const Win follower = gearLeads ? Win::Items : partner;
     const winstack::Box at = gearLeads ? bag : gear;
     if (want.x != at.x || want.y != at.y) {
-        moveTo(follower, want.x, want.y, !dragged);
+        of(follower).moveTo(want.x, want.y, !dragged);
         s.dock.unsaved = dragged;
     } else if (!dragged && s.dock.unsaved) {
-        moveTo(follower, at.x, at.y, true);  // the drag over: the follower's place kept too
+        of(follower).moveTo(at.x, at.y, true);  // the drag over: the follower's place kept too
         s.dock.unsaved = false;
     }
 }
@@ -519,7 +142,7 @@ void dockFrame(State& s, bool opened, int targetW, int targetH) {
 // else 24 down and right of it (core/window_stack place)
 void placeNew(State& s, Win w, int targetW, int targetH, double k) {
     winstack::Box b;
-    if (!movable(w) || !boxOf(w, b) || targetW <= 0 || targetH <= 0) return;
+    if (!of(w).moveTo || !boxOf(w, b) || targetW <= 0 || targetH <= 0) return;
     std::vector<winstack::Box> open;
     for (const Win o : s.stack.bottomUp()) {
         winstack::Box ob;
@@ -528,51 +151,11 @@ void placeNew(State& s, Win w, int targetW, int targetH, double k) {
     const int gap = int(std::lround(8 * k)), step = int(std::lround(24 * k));
     const winstack::Box to = winstack::place(b, open, targetW, targetH, gap, step);
     if (to.x == b.x && to.y == b.y) return;
-    moveTo(w, to.x, to.y);
+    of(w).moveTo(to.x, to.y, true);
     if (s.tells < kMostTold) {
         ++s.tells;
         LOG_INFO("windows: %s opened where another stands - at %d, %d instead of %d, %d", nameOf(w), to.x, to.y, b.x,
                  b.y);
-    }
-}
-
-// Esc on the top one: closed as its own ✕ does (the NPC talk and the shop have an Esc of their own)
-bool close(Win w) {
-    switch (w) {
-        case Win::Items: itemswin::padCommand(itemswin::PadCommand::Close); return true;
-        case Win::Stats: statswin::padCommand(statswin::PadCommand::Close); return true;
-        case Win::Skills: skillswin::padCommand(skillswin::PadCommand::Close); return true;
-        case Win::Equip: equipwin::padCommand(equipwin::PadCommand::Close); return true;
-        case Win::Reference: referencewin::padCommand(referencewin::PadCommand::Close); return true;
-        case Win::Storage: storagewin::padCommand(storagewin::PadCommand::Close); return true;
-        case Win::Trade: tradewin::padCommand(tradewin::PadCommand::Cancel); return true;
-        case Win::ItemCard: infocardwin::close(infocardwin::Kind::Item); return true;  // 3.0.11-beta.149
-        case Win::SkillCard: infocardwin::close(infocardwin::Kind::Skill); return true;
-        case Win::Ask: return askcardwin::close();  // 3.0.11-beta.150: a request declined (an input: the game's)
-        case Win::Message: return msgboxwin::close();  // 3.0.11-beta.151
-        case Win::Cart: cartwin::padCommand(cartwin::PadCommand::Close); return true;  // 3.0.11-beta.154
-        case Win::Vending: return vendshopwin::close();  // 3.0.11-beta.156: «Скасувати»
-        case Win::Pick: return pickcardwin::close();     // 3.0.11-beta.157: cancel
-        case Win::PartySetup: return partysetupwin::close();  // 3.0.11-beta.158: cancel
-        case Win::Pet: return petcardwin::close();              // 3.0.11-beta.159
-        case Win::Homun: return homuncardwin::close();          // 3.0.11-beta.160
-        case Win::Merc: return merccardwin::close();            // 3.0.11-beta.161
-        case Win::Options: return optionscardwin::close();      // 3.0.11-beta.162
-        case Win::Social: return socialcardwin::close();        // 3.0.11-beta.163
-        case Win::Guild: return guildcardwin::close();          // 3.0.11-beta.165
-        case Win::NextStep: return nextstepwin::close();  // 3.0.27-beta.89
-        case Win::Quests: return questswin::close();      // 3.0.27-beta.92
-        case Win::WhisperSetup: return whispersetupwin::close();  // 3.0.11-beta.168
-        case Win::Macros: return macrocardwin::close();         // 3.0.11-beta.169
-        case Win::Tip: return tipwin::close();                  // 3.0.11-beta.204
-        case Win::Emotes: return emotewin::close();             // 3.0.11-beta.205
-        case Win::Commands: return commandwin::close();         // 3.0.11-beta.206
-        case Win::Popup: return popupwin::close();              // 3.0.11-beta.211
-        case Win::Whispers: return whisperwin::close();         // 3.0.11-beta.212
-        case Win::SlotCard: infocardwin::close(infocardwin::Kind::Card); return true;  // 3.0.18-beta.139
-        case Win::VendSetup: return vendsetupwin::close();      // 3.0.16-beta.33: «Скасувати»
-        case Win::ChatRoom: return chatroomwin::close();        // 3.0.11-beta.207
-        default: return false;
     }
 }
 
@@ -621,7 +204,7 @@ static void sizingFrame(State& s, int targetWidth, int targetHeight, double k) {
                 if (grid)
                     LOG_INFO("windows: %s sized to %d x %d cells", key, c.columns, c.rows);
                 else if (list)
-                    LOG_INFO("windows: %s sized to %d rows", key, z.sizes.rows(key, listRowsOf(*z.pulling)));
+                    LOG_INFO("windows: %s sized to %d rows", key, z.sizes.rows(key, of(*z.pulling).rows));
                 else
                     LOG_INFO("windows: %s sized to %.0f %%", key, double(z.sizes.of(key) * 100));
             }
@@ -727,7 +310,7 @@ windowsizes::Cells cellsOf(winstack::Win w) {  // 3.0.24-beta.48
 
 int rowsOf(winstack::Win w) {  // 3.0.24-beta.52
     const char* key = sizeKey(w);
-    return key && isList(w) ? sizing().sizes.rows(key, listRowsOf(w)) : listRowsOf(w);
+    return key && isList(w) ? sizing().sizes.rows(key, of(w).rows) : of(w).rows;
 }
 
 void setCellStep(winstack::Win w, float px) {
@@ -749,7 +332,7 @@ void frame(int targetWidth, int targetHeight, double k) {
     }
     dockFrame(s, pairOpened, targetWidth, targetHeight);
     std::vector<Blocker> order;
-    for (const Win w : s.stack.topDown()) order.push_back(blockerOf(w));
+    for (const Win w : s.stack.topDown()) order.push_back(of(w).blocker);
     uapad::gamewindow::setOrder(order);
     const std::optional<Win> t = s.stack.top();
     if (t != s.told && t && s.stack.bottomUp().size() >= 2) tell(s, "on top", *t);
@@ -761,7 +344,7 @@ void draw(FrameRecord& record, gpu::Renderer& renderer) {
     int rank = 0;  // 3.0.18-beta.43: uaUI's windows raised to their places too
     for (const Win w : state().stack.bottomUp()) {
         uaui::setWindowRank(rank++, marked(w));
-        drawOne(w, record, renderer);
+        of(w).draw(record, renderer);
     }
     uaui::setWindowRank(90);  // the windows outside the stack (the controller's tiles, the cards) over them
 }
@@ -802,7 +385,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                     z.pulling = w;
                     z.from = z.sizes.of(sizeKey(w));
                     z.fromCells = z.sizes.cells(sizeKey(w), kGridCells);  // 3.0.24-beta.48
-                    z.fromRows = z.sizes.rows(sizeKey(w), listRowsOf(w));  // 3.0.24-beta.52
+                    z.fromRows = z.sizes.rows(sizeKey(w), of(w).rows);  // 3.0.24-beta.52
                     z.w0 = b.w, z.h0 = b.h, z.x0 = x, z.y0 = y;
                     s.stack.raise(w);
                     result = 0;
@@ -814,7 +397,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     const bool press = m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_RBUTTONDOWN || m == WM_RBUTTONDBLCLK ||
                        m == WM_MBUTTONDOWN;
     for (const Win w : s.stack.topDown()) {
-        if (!mouseOne(w, game, m, wp, lp, result)) continue;
+        if (!of(w).mouse(game, m, wp, lp, result)) continue;
         if (press && s.stack.top() != w) {
             s.stack.raise(w);
             s.told = w;
@@ -850,14 +433,16 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     }
     if (m == WM_SYSCHAR && wp == '`') return true;  // its letter: no beep
     const std::optional<Win> t = s.stack.top();
-    if (t && keyOne(*t, m, wp, lp)) return true;  // the top's own keys first
+    const auto taken = [&](Win w) { return of(w).key && of(w).key(m, wp, lp); };
+    if (t && taken(*t)) return true;  // the top's own keys first
     // 3.0.26-beta.34 (the owner 15.12 «да»): not the Esc that lets the chat's line go - the top one with the next
-    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && !chatwin::escForLine() && chatwin::inputEmpty() && close(*t)) {
+    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && !chatwin::escForLine() && chatwin::inputEmpty() &&
+        of(*t).close && of(*t).close()) {
         tell(s, "closed by Esc (the top one)", *t);
         return true;
     }
     for (const Win w : s.stack.topDown())
-        if ((!t || w != *t) && keyOne(w, m, wp, lp)) return true;
+        if ((!t || w != *t) && taken(w)) return true;
     return !referencewin::isOpen() && referencewin::key(m, wp, lp);  // Ctrl+F opens it
 }
 

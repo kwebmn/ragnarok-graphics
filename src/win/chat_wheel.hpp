@@ -5,12 +5,6 @@
 #include <cstdint>
 #include <string>
 
-#include "core/frame.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
-
 namespace uagfx::win::chatwheelwin {
 
 // 3.0.11-beta.214 (the owner: «посмотри, как сделать удобно начинать общение с геймпада»): the chat wheel
@@ -38,6 +32,5 @@ struct Pad {
 };
 void pad(const Pad& p);
 void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 
 }  // namespace uagfx::win::chatwheelwin

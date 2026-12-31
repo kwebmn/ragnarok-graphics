@@ -177,9 +177,4 @@ void frame(HWND game, bool names, bool highlight, unsigned codePage, double k, i
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::groundwin

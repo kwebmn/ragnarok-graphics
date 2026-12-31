@@ -17,6 +17,7 @@
 #include "win/locks.hpp"
 #include "win/log.hpp"
 #include "win/mcp_input.hpp"
+#include "win/qpc.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::win::mcpwin {
@@ -447,11 +448,8 @@ std::string shotWanted(int pictureWidth) {
     const int n = std::clamp(pictureWidth > 0 ? int(std::ceil(double(pictureWidth) / double(want))) : 1, 1, 8);
     g_job.shotFile = file;
     if (frames) {
-        LARGE_INTEGER now, f;
-        QueryPerformanceCounter(&now);
-        QueryPerformanceFrequency(&f);
         g_job.files.push_back(file);
-        g_job.times.push_back(double(now.QuadPart) * 1000.0 / double(f.QuadPart));
+        g_job.times.push_back(qpc::nowMs());
     }
     if (!frames || int(g_job.files.size()) >= g_job.count) g_job.state = State::ShotSent;
     g_job.at = GetTickCount64();

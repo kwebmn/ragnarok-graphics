@@ -359,11 +359,6 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     block(s, game);
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 // A press on a part of the panel: the mouse, 3.0.18-beta.135 the pad (win/pad_panels)
 static void pressPart(State& s, tk::Part part, int entry) {
     const bool known = entry >= 0 && size_t(entry) < s.entries.size();

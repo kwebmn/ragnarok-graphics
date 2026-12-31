@@ -332,9 +332,4 @@ void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 }  // namespace uagfx::win::oskwin

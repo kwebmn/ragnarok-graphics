@@ -273,11 +273,6 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     uapad::gamewindow::setBlocked(Blocker::Mvp, game, &r, false);
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     State& s = state();
     (void)wp;

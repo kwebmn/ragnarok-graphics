@@ -621,11 +621,6 @@ void blockFrame(HWND game, bool on, unsigned codePage, double k, int targetWidth
                                  [&](uisheet::Content& c) { blockSheet(s, c); });
 }
 
-void blockDraw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its picture) gone: uaUI draws it
-    (void)renderer;
-}
-
 bool blockMouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     BlockState& s = blockState();
     (void)wp;

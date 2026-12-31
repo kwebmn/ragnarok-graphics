@@ -1214,11 +1214,6 @@ bool panelBox(int& x, int& y, int& w, int& h) {
     return true;
 }
 
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    (void)record;  // the old edition (its pictures) gone: uaUI draws it
-    (void)renderer;
-}
-
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
     // the old edition (its picture's own clicks) gone: uaUI's events take its clicks (press, changeView)
     (void)game, (void)m, (void)wp, (void)lp, (void)result;

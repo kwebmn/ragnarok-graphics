@@ -2,13 +2,8 @@
 #include <windows.h>
 
 #include "core/config.hpp"
-#include "core/frame.hpp"
 #include "core/char_block.hpp"
 #include "core/game_packets.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::charpanel {
 
@@ -24,7 +19,6 @@ namespace uagfx::win::charpanel {
 // (0x15 and 0x31, hidden as its Basic Info), which open «Характеристики», «Навички» and go as the game takes them away
 void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, double k, int targetWidth,
            int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // 3.0.11-beta.39: its block's box in the target while it shows (the party's panel stands under it); false: not shown
 bool panelBox(int& x, int& y, int& w, int& h);

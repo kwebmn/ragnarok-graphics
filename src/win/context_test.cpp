@@ -18,6 +18,7 @@
 #include "win/map_start.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
+#include "win/qpc.hpp"
 #include "win/real_ddraw.hpp"
 
 // 3.0.5-beta.6 (the user: «есть также идея сделать некий режим теста в игре, тоисть я в консоле выбираю пункт
@@ -39,14 +40,6 @@ std::string said(Text t, const std::vector<std::string>& args = {}) {
 std::string resultFile() { return gameDir() + "\\uaro-graphics\\graphics-test.txt"; }
 
 }  // namespace
-
-double Context::testClockS() {
-    static LARGE_INTEGER frequency{};
-    if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return double(now.QuadPart) / double(frequency.QuadPart);
-}
 
 void Context::testNote(const std::string& utf8) {
     notes_.hold(utf8Wide(utf8), enhanced_);  // keep_fps's line ends no other
@@ -114,7 +107,7 @@ void Context::testStart() {
     }
     testStart_ = {yaw, distance};
     testMap_ = map;
-    testLastS_ = testClockS();
+    testLastS_ = qpc::nowSeconds();
     testLeftShown_ = -1;
     testSendAt_ = testSentUntil_ = 0;
     testFx_ = testSet(graphics_test::Set::Off);  // the game's draws ask effects() before the next present's step
@@ -148,7 +141,7 @@ void Context::testCountdown(bool foreground) {
         }
         return;
     }
-    const double now = testClockS();
+    const double now = qpc::nowSeconds();
     if (map != testWaitMap_) {  // a map now, or another one: the countdown from its start
         testWaitMap_ = map;
         testWaitSince_ = now;
@@ -186,7 +179,7 @@ void Context::testFrame(bool foreground) {
                       : !inGameWorld() || readGameMap() != testMap_ ? "the map changed"
                                                                       : nullptr;
     if (why) return testStop(why);
-    const double now = testClockS();
+    const double now = qpc::nowSeconds();
     const graphics_test::Step step = test_.frame(now, (now - testLastS_) * 1000.0, rendererLoading_);
     testLastS_ = now;
     if (step.measureEnds) renderer->profileCut(graphics_test::tagOf(step.ended), true);

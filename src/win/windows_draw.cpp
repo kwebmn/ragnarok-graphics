@@ -28,49 +28,14 @@
 #include "win/game_camera.hpp"
 #include "win/chat_window.hpp"
 #include "win/hotbar.hpp"
-#include "win/item_window.hpp"
 #include "win/log.hpp"
-#include "win/equip_window.hpp"
 #include "win/mob_hp.hpp"
 #include "win/npc_tag.hpp"
 #include "win/npc_talk.hpp"
-#include "win/shop_window.hpp"
-#include "win/skill_window.hpp"
-#include "win/stat_window.hpp"
 #include "win/window_guard.hpp"
-#include "win/storage_window.hpp"
-#include "win/ask_card.hpp"
-#include "win/info_card.hpp"
-#include "win/cart_window.hpp"
-#include "win/char_make.hpp"
-#include "win/char_select.hpp"
-#include "win/party_setup.hpp"
-#include "win/guild_card.hpp"
-#include "win/homun_card.hpp"
-#include "win/merc_card.hpp"
-#include "win/my_shop.hpp"
-#include "win/vend_setup.hpp"
-#include "win/options_card.hpp"
-#include "win/server_card.hpp"
-#include "win/social_card.hpp"
-#include "win/pet_card.hpp"
-#include "win/pick_card.hpp"
-#include "win/vend_shop.hpp"
-#include "win/whisper_setup.hpp"
-#include "win/login_card.hpp"
-#include "win/macro_card.hpp"
-#include "win/tip_window.hpp"
-#include "win/emote_window.hpp"
-#include "win/command_window.hpp"
-#include "win/chatroom_window.hpp"
-#include "win/room_window.hpp"
+#include "win/windows_table.hpp"
 #include "win/detail_window.hpp"
-#include "win/popup_window.hpp"
-#include "win/whisper_window.hpp"
 #include "win/loading_bar.hpp"
-#include "win/msg_box.hpp"
-#include "win/menu_window.hpp"
-#include "win/trade_window.hpp"
 #include "win/view3d.hpp"
 #include "win/far_bars.hpp"
 #include "win/actor_names.hpp"
@@ -545,52 +510,17 @@ void putBack(std::vector<std::pair<uint32_t, int32_t>>& held) {
 // The windows the driver draws anew - each one's game window out of sight before the game draws its windows
 // (3.0.11-beta.203: in the login's modes too - their message boxes, «Please wait...», the login, the characters)
 void hideReplaced() {
-    itemswin::beforeGameDraw();   // «Речі»
-    statswin::beforeGameDraw();   // «Характеристики»
-    skillswin::beforeGameDraw();  // 3.0.11-beta.96: «Навички»
-    equipwin::beforeGameDraw();   // 3.0.11-beta.97: «Спорядження»
-    npcwin::beforeGameDraw();     // 3.0.11-beta.98: the NPC talk
-    shopwin::beforeGameDraw();    // 3.0.11-beta.100: the shop (its deal's choice pressed)
-    storagewin::beforeGameDraw();  // 3.0.11-beta.115: «Склад» (and «Речі» made beside it)
-    tradewin::beforeGameDraw();    // 3.0.11-beta.116: «Обмін» (and «Речі» made beside it)
-    menuwin::beforeGameDraw();     // 3.0.11-beta.140: the menu and the death screen
-    infocardwin::beforeGameDraw();  // 3.0.11-beta.149: the item card and the skill card
-    askcardwin::beforeGameDraw();   // 3.0.11-beta.150: the requests and the NPC's inputs
-    msgboxwin::beforeGameDraw();    // 3.0.11-beta.151: the game's message boxes
-    loginwin::beforeGameDraw();     // 3.0.11-beta.151: the login
-    charselectwin::beforeGameDraw();  // 3.0.11-beta.152: the character select
-    charmakewin::beforeGameDraw();    // 3.0.11-beta.153: the character make
-    cartwin::beforeGameDraw();        // 3.0.11-beta.154: «Візок»
-    vendshopwin::beforeGameDraw();    // 3.0.11-beta.156: «Лавка»
-    pickcardwin::beforeGameDraw();    // 3.0.11-beta.157: the choice of things
-    partysetupwin::beforeGameDraw();  // 3.0.11-beta.158: the party's settings
-    petcardwin::beforeGameDraw();     // 3.0.11-beta.159: the pet
-    homuncardwin::beforeGameDraw();   // 3.0.11-beta.160: the homunculus
-    merccardwin::beforeGameDraw();    // 3.0.11-beta.161: the mercenary
-    optionscardwin::beforeGameDraw();  // 3.0.11-beta.162: the game's options
-    socialcardwin::beforeGameDraw();   // 3.0.11-beta.163: the friends and the party
-    servercardwin::beforeGameDraw();   // 3.0.11-beta.164: the server select
-    guildcardwin::beforeGameDraw();    // 3.0.11-beta.165: the guild
-    myshopwin::beforeGameDraw();       // 3.0.11-beta.166: one's own shop
-    vendsetupwin::beforeGameDraw();    // 3.0.16-beta.33: the shop's opening
-    whispersetupwin::beforeGameDraw();  // 3.0.11-beta.168: the whisper's settings
-    macrocardwin::beforeGameDraw();     // 3.0.11-beta.169: the chat's macros
-    tipwin::beforeGameDraw();           // 3.0.11-beta.204: the tip of the day
-    emotewin::beforeGameDraw();         // 3.0.11-beta.205: the emotion list
-    commandwin::beforeGameDraw();       // 3.0.11-beta.206: the command list
-    chatroomwin::beforeGameDraw();      // 3.0.11-beta.207: the chat rooms
-    roomwin::beforeGameDraw();          // 3.0.11-beta.208: the chat room's own window
-    detailwin::beforeGameDraw();        // 3.0.11-beta.209: Alt+D - the driver's console
-    popupwin::beforeGameDraw();         // 3.0.11-beta.211: the popup menus
-    whisperwin::beforeGameDraw();       // 3.0.11-beta.212: the whisper windows
-    loadingbarwin::beforeGameDraw();    // 3.0.18-beta.180: the map loading bar
-    mobhpwin::beforeGameDraw();   // 3.0.11-beta.100: the monsters' per cent asked
-    npctagwin::beforeGameDraw();  // 3.0.11-beta.256: the tagged NPC's name asked
-    actornameswin::beforeGameDraw();  // 3.0.27-beta.11 (idea 9): the names on the screen asked
-    targetpanel::beforeGameDraw();    // 3.0.27-beta.12 (idea 17): the name of whom the target hits asked
-    charpanel::beforeGameDraw();  // the Basic Info window
-    hotbarwin::beforeGameDraw();  // the hotkeys' bar
-    chatwin::beforeGameDraw();    // the chat (out of sight)
+    for (const windowstable::Row& w : windowstable::all())  // 3.0.29-beta.50: the windows of the stack
+        if (w.hide) w.hide();
+    detailwin::beforeGameDraw();      // Alt+D - the driver's console
+    loadingbarwin::beforeGameDraw();  // the map loading bar
+    mobhpwin::beforeGameDraw();       // the monsters' per cent asked
+    npctagwin::beforeGameDraw();      // the tagged NPC's name asked
+    actornameswin::beforeGameDraw();  // the names on the screen asked
+    targetpanel::beforeGameDraw();    // the name of whom the target hits asked
+    charpanel::beforeGameDraw();      // the Basic Info window
+    hotbarwin::beforeGameDraw();      // the hotkeys' bar
+    chatwin::beforeGameDraw();        // the chat
 }
 
 void __attribute__((thiscall)) windowsDraw(uint32_t manager) {

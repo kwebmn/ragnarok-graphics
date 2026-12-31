@@ -3,13 +3,8 @@
 
 #include <string>
 
-#include "core/frame.hpp"
 #include "core/pad_carry.hpp"
 #include "core/window_panel.hpp"
-
-namespace uagfx::gpu {
-class Renderer;
-}
 
 namespace uagfx::win::padcarrywin {
 
@@ -25,6 +20,5 @@ void begin(const uagfx::padcarry::Thing& t, float x, float y, const panel::Pictu
 enum class Command : uint8_t { Up, Down, Left, Right, Put, Cancel };
 void command(Command c);
 void frame(HWND game, double k, int targetWidth, int targetHeight);
-void draw(FrameRecord& record, gpu::Renderer& renderer);
 
 }  // namespace uagfx::win::padcarrywin

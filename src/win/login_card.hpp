@@ -42,17 +42,15 @@ void draw(FrameRecord& record, gpu::Renderer& renderer);
 // 3.0.25-beta.7 (the seasons page's 27: «зимний экран входа»): snow falling over the login screen, under its card
 // (core/login_snow) - [effects] seasons and season_login, December to February
 void setWinter(bool on);
-// 3.0.11-beta.175 (the login concept's shelf): «kweb додано на полицю · Скасувати» at the screen's top for 6 s after
-// the login the card sent was accepted and put on the shelf - drawn over the windows (the character select, or the
-// world with «Одразу в гру»), its «Скасувати» takes the login off again
-void drawToast(FrameRecord& record, gpu::Renderer& renderer);
 // 3.0.11-beta.203 (the tester: «приховав це додатковим вікном завантаження»): the veil over the way into the game a
 // one-click login goes by itself (core/enter_veil) - over the windows, under the cursor
-void drawVeil(FrameRecord& record, gpu::Renderer& renderer);
 // 3.0.11-beta.261 (the tester: «після вибору персонажа, 2 вікна завантаження. 1 в новому стилі, після нього в
 // старому»): the veil over the way in after «Увійти» in the character select too - its name and «job · level» (UTF-8)
 void veilOver(const std::string& name, const std::string& line);
 bool veilOn();  // 3.0.18-beta.164: the veil shows (win/map_entry_hook tells its wait on it then)
+// 3.0.11-beta.175 (the login concept's shelf): «kweb додано на полицю · Скасувати» at the screen's top for 6 s after
+// the login the card sent was accepted and put on the shelf - drawn over the windows (the character select, or the
+// world with «Одразу в гру»), its «Скасувати» takes the login off again
 bool toastMouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 // 3.0.11-beta.176 (a click on the shelf enters): a shelf row's login and password into the game's fields, sent at
 // once as accounts::planFor says (Shift held: the character select shown; no password, or refused: the keys to the
