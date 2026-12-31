@@ -52,12 +52,18 @@ const Costly kWorldExtras[] = {
     {"soft_particles", "", &EffectSettings::softParticles},
 };
 
+// 3.0.29-beta.34: the anime world's drawing by hand - inside the world's own draws, no pass to time, and the dearest of
+// the style: with it a full HD frame took 2.4-3 times the usual look's on Direct3D 12, without it (the ground laid anew
+// goes with it) 1.3-1.6
+const Costly kHand{"anime_hand", "", &EffectSettings::animeHand};
+
 const Costly* find(const std::string& key) {
     const std::string k = key.compare(0, 8, "effects.") == 0 ? key.substr(8) : key;
     for (const Costly& c : kCostly)
         if (k == c.key) return &c;
     for (const Costly& c : kWorldExtras)
         if (k == c.key) return &c;
+    if (k == kHand.key) return &kHand;
     return nullptr;
 }
 
@@ -159,27 +165,36 @@ double othersCost(const EffectSettings& e, const Costs& c, const std::set<std::s
     double sum = 0.0;
     std::set<std::string> passes;
     for (const Costly& k : kCostly) {
-        if (std::string(k.key) == "grass" || !(e.*k.on) || dropped.count(k.key) || !*k.pass) continue;
+        const std::string key = k.key;
+        if (key == "grass" || key == "anime" || !(e.*k.on) || dropped.count(key) || !*k.pass) continue;
         const auto it = c.find(k.pass);
         if (it != c.end() && passes.insert(k.pass).second) sum += it->second;
     }
     return sum;
 }
 
+// 3.0.29-beta.34: whether the anime world draws by hand - keep_fps's very first step
+bool handFirst(const EffectSettings& e, const std::set<std::string>& dropped) {
+    return e.anime && e.animeDrawn && e.animeHand && !dropped.count(kHand.key);
+}
+
 // 3.0.5-beta.3 (R-UQKHFX, a Radeon 610M: the grass 20 ms of a 45 frames' frame, two and a half minutes at 15-26
 // frames while 15 others went first): the thinned grass off at once when the others cannot make the frame up
 std::string pickToDrop(const EffectSettings& e, const Costs& c, const std::set<std::string>& dropped, double overMs) {
+    if (handFirst(e, dropped)) return kHand.key;
     const bool grassOn = e.grass && !dropped.count("grass");
     const bool canThin = grassOn && !e.grassThin && !dropped.count("grass_thin");
     const auto grassCost = c.find("grass");
     if (canThin && (grassCost == c.end() || grassCost->second >= 1.0)) return "grass_thin";
     std::set<std::string> others = dropped;
     others.insert("grass");
+    others.insert("anime");  // 3.0.29-beta.34: a style the player chose - the last to go, after the grass
     if (grassOn && !canThin && grassCost != c.end() && overMs > 0.0 && othersCost(e, c, others) < overMs)
         return "grass";
     const std::string other = pickOther(e, c, others);
     if (!other.empty()) return other;
-    return canThin ? "grass_thin" : grassOn ? "grass" : "";
+    if (grassOn) return canThin ? "grass_thin" : "grass";
+    return e.anime && !dropped.count("anime") ? "anime" : "";
 }
 
 void drop(EffectSettings& e, const std::string& key) {
@@ -197,6 +212,7 @@ std::vector<std::string> turnedOn(const EffectSettings& was, const EffectSetting
     };
     for (const Costly& k : kCostly) look(k);
     for (const Costly& k : kWorldExtras) look(k);
+    look(kHand);
     return out;
 }
 

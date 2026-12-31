@@ -2426,10 +2426,15 @@ void Context::keepFrameRate(const Config& config, HWND window) {
     keepSlow_ = effect_costs::slowForCard(fps, aim, gpuMs) ? keepSlow_ + 1 : 0;
     if (keepSlow_ < 2) return;
     keepSlow_ = 0;
+    EffectSettings fx = effects();
+    for (const std::string& k : keepOff_) effect_costs::drop(fx, k);
+    std::set<std::string> passed = keepOff_;  // 3.0.4-beta.11: and what the player turned on in this game
+    passed.insert(keepByHand_.begin(), keepByHand_.end());
     // 3.0.24-beta.38 (the owner: «оба»; the laptop's run: 4x MSAA 3-5 ms of a Radeon 610M's 16-21 ms frame): MSAA a
     // step lower first - Direct3D 12 alone draws it (scaledSamples_: what the renderer was given)
     const int drawn = renderer && !renderer->d3d11() && !renderer->remix() ? scaledSamples_ : 1;
-    if (effect_costs::lowerMsaa(config.msaa, drawn, keepMsaa_)) {
+    // 3.0.29-beta.34: the anime world's drawing by hand before it - several times dearer
+    if (!effect_costs::handFirst(fx, passed) && effect_costs::lowerMsaa(config.msaa, drawn, keepMsaa_)) {
         char card[48] = "";
         if (gpuMs >= 0) std::snprintf(card, sizeof card, ", the card %.1f ms a frame", gpuMs);
         LOG_INFO("keep_fps: %.0f fps, under %d%s - MSAA %dx -> %s for this game", fps, aim, card, drawn,
@@ -2446,10 +2451,6 @@ void Context::keepFrameRate(const Config& config, HWND window) {
                                           std::to_string(int(fps + 0.5)), std::to_string(aim)})));
         return;
     }
-    EffectSettings fx = effects();
-    for (const std::string& k : keepOff_) effect_costs::drop(fx, k);
-    std::set<std::string> passed = keepOff_;  // 3.0.4-beta.11: and what the player turned on in this game
-    passed.insert(keepByHand_.begin(), keepByHand_.end());
     // 3.0.5-beta.3: how far the card is over the frame keep_fps wants - the thinned grass goes first when the others
     // cannot make that up (R-UQKHFX)
     const double overMs = gpuMs >= 0.0 ? gpuMs - 0.85 * 1000.0 / double(aim) : -1.0;
