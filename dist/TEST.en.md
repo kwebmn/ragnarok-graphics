@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.42 — what's new · 2026-12-31
+
+- Lit windows at night burn in full: at the usual strength of the night (60) they were lit by three quarters, and the pale blue of the glass showed through - most of all in the anime world, where they turned a pale pink.
+
 # uaRO Graphics 3.0.29-beta.41 — what's new · 2026-12-31
 
 - Lit windows at night: from afar small panes burn as warm as near by, in the usual and in the anime look - the pale blue of the glass used to show through the light.
