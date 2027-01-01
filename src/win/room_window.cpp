@@ -175,15 +175,12 @@ rc::Texts texts() {
 }
 
 void block(const State& s, HWND game) {
-    RECT client{};
     int x = 0, y = 0, w = 0, h = 0;
-    if (!s.live.box(x, y, w, h) || s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, s.targetW, s.targetH, float(x), float(y), float(w), float(h));
-    uapad::gamewindow::setBlocked(Blocker::Room, game, &r, false);
+    if (s.live.box(x, y, w, h)) keepMouse(Blocker::Room, game, s.targetW, s.targetH, x, y, w, h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Room, nullptr, nullptr, false);
+    if (s.shown) freeMouse(Blocker::Room);
     s.shown = false;
 }
 

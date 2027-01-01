@@ -82,6 +82,39 @@ TEST(hud_layout_snaps_to_edges_and_the_others) {
     CHECK(s.x == 500 && s.y == 500 && s.guideX == -1 && s.guideY == -1);
 }
 
+// 3.0.29-beta.58 (a window of 1920 x 1080 over 1097 x 617 of the game's pixels: a bar dragged to the top stayed two
+// pixels under it, its place kept from the game's mouse being whole pixels of the game's): dragged to an edge of the
+// screen a part is at that very edge, whatever place it is dragged from; one whose solid part begins further in - a
+// picture with a shadow round it - keeps that
+TEST(hud_layout_a_part_reaches_the_very_edge) {
+    struct Screen {
+        int w, h, gameW, gameH;
+    };
+    for (const Screen& c : {Screen{1920, 1080, 1097, 617}, Screen{3840, 2160, 2194, 1234},
+                            Screen{2560, 1440, 1024, 576}, Screen{1920, 1080, 1920, 1080}}) {
+        const float k = float(c.w) / float(c.gameW);
+        const auto there = [](int at, int of, int to) { return int(int64_t(at) * to / of); };
+        const auto blocked = [&](const hudlayout::Box& b) {  // as the parts say it: a game pixel more right and down
+            const int x0 = there(there(b.x, c.w, c.gameW), c.gameW, c.w);
+            const int y0 = there(there(b.y, c.h, c.gameH), c.gameH, c.h);
+            const int x1 = there(there(b.x + b.w, c.w, c.gameW) + 1, c.gameW, c.w);
+            const int y1 = there(there(b.y + b.h, c.h, c.gameH) + 1, c.gameH, c.h);
+            return hudlayout::Box{x0, y0, x1 - x0, y1 - y0};
+        };
+        int off = 0;
+        for (int at = 0; at < 64; ++at) {
+            const hudlayout::Box picture{300 + at, 40 + at, 701, 83};
+            const hudlayout::Box solid = hudlayout::solidIn(blocked(picture), picture, k);
+            off += solid.x != picture.x || solid.y != picture.y || solid.w != picture.w || solid.h != picture.h;
+            const hudlayout::Box glass{picture.x + 20, picture.y + 12, 640, 60};
+            const hudlayout::Box its = hudlayout::solidIn(blocked(glass), picture, k);
+            CHECK(std::abs(its.x - glass.x) <= 3 && std::abs(its.y - glass.y) <= 3);
+            CHECK(std::abs(its.x + its.w - glass.x - glass.w) <= 3 && std::abs(its.y + its.h - glass.y - glass.h) <= 3);
+        }
+        CHECK_EQ(off, 0);
+    }
+}
+
 TEST(hud_layout_size_steps) {
     CHECK(std::fabs(hudlayout::stepped(1.0f, 1) - 1.05f) < 1e-4f);
     CHECK(std::fabs(hudlayout::stepped(1.0f, -2) - 0.9f) < 1e-4f);

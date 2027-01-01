@@ -51,6 +51,7 @@ struct Row {
 std::vector<Row> rows(const std::vector<Sent>& sent, int points, bool master, int coolMs);
 int coolLeft(uint64_t usedAt, uint64_t now);  // after a use at `usedAt` (0: none), ms
 std::string clock(int ms);                    // «3:12», rounded up
+uint64_t keyOf(const std::vector<Row>& rows);  // what they are drawn from, as one number
 
 // The side panel's level lines: the auras' «+N STR», Regeneration's three, Battle Orders' and Restoration's one,
 // Guild Extension's places now and at the next level (`places`: «{1} місць»); the others none

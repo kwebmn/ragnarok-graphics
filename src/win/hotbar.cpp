@@ -205,17 +205,12 @@ struct State {
     int dragsTold = 0, cardsTold = 0;
     bool battleChecked = false, battleCan = false;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int usesLogged = 0;
     // 3.0.11-beta.78: each character's own bar (core/hotbar_bars, uaro-graphics\hotbar-bars.txt)
     bool barsChecked = false, barsCan = false, barsRead = false;
     hb::Bars bars;
     hb::BarOwner barOwner;  // the character whose own bar the game's is now (none yet; 3.0.27-beta.40: core)
     int profile = 1;    // 3.0.11-beta.288 (the owner's feature 20): its bar's profile now (1-3, Ctrl+Shift+1..3)
-    ULONGLONG profileShownAt = 0;
     int levelTold = 0;  // 3.0.11-beta.289
     enum class BarStep : uint8_t { None, Put, Kept } barStep = BarStep::None;
     ULONGLONG barSince = 0, barReadAt = 0, barChangedAt = 0;
@@ -1335,26 +1330,23 @@ Under underOf(const State& s, float x, float y) {
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     for (int b = 0; b < kBars; ++b) {
         const uapad::gamewindow::Blocker who = b ? kMoreBlockers[b - 1] : uapad::gamewindow::Blocker::Hotbar;
         if (!barShown(s, b)) {  // 3.0.27-beta.15: a more bar not shown - its place the world's
-            uapad::gamewindow::setBlocked(who, nullptr, nullptr, false);
+            freeMouse(who);
             continue;
         }
         const hb::Layout& L = layoutOf(s, b);
         const panel::Box& g = L.glass;
-        const RECT r = clientBox(client, s.targetW, s.targetH, float(L.x) + g.x, float(L.y) + g.y, g.w, g.h);
-        uapad::gamewindow::setBlocked(who, game, &r, false);
+        keepMouse(who, game, s.targetW, s.targetH, float(L.x) + g.x, float(L.y) + g.y, g.w, g.h);
     }
 }
 
 void hide(State& s) {
     if (s.shown) {
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Hotbar, nullptr, nullptr, false);
+        freeMouse(uapad::gamewindow::Blocker::Hotbar);
         for (const uapad::gamewindow::Blocker who : kMoreBlockers)  // 3.0.27-beta.15
-            uapad::gamewindow::setBlocked(who, nullptr, nullptr, false);
+            freeMouse(who);
     }
     s.shown = false;
     for (More& m : s.more) m.shown = false;
@@ -1736,7 +1728,6 @@ bool switchProfile(int want, const char* why) {
     LOG_INFO("hotbar: profile %d -> %d (%s, %d cells, %s)", s.profile, want, known ? "put in" : "new - the bar copied",
              filled(next), why);
     s.profile = want;
-    s.profileShownAt = GetTickCount64();
     return true;
 }
 

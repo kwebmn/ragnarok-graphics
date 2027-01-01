@@ -56,10 +56,7 @@ struct State {
     // 3.0.13-beta.13: [interface] who_hits - the monsters that hit us, «⚔ N» over the character (the screen's middle)
     bool whoHits = false;
     mobhp::Hitters hitters;
-    panel::Picture countPic;
-    uint32_t countTex = 0;
-    int countW = 0, countH = 0, countX = 0, countY = 0, countShown = 0, hitsTold = 0;
-    bool countUpload = false;
+    int countX = 0, countY = 0, countShown = 0, hitsTold = 0;
     std::unordered_map<int, mobhp::Rank> ranks;  // a class's, as the reference has it
     int rankTold = 0;
     mobhp::Table table;
@@ -73,11 +70,7 @@ struct State {
     float k = 0;
     uint32_t target = 0;
     // the target's per cent beside its bar
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false, text = false;
-    std::string key;
+    bool text = false;
     int textX = 0, textY = 0;
     int heard = 0, told = 0;
     uint32_t pointedLast = 0;  // 3.0.11-beta.99: the target's last, and where it came from (logged)
@@ -332,20 +325,15 @@ static void frameInner(HWND game, MobHp mode, double k, int targetWidth, int tar
         if (!s.percent) continue;  // 3.0.11-beta.293: the plate off
         const float scale = uistyle::partScale(k);
         const std::string text = mobhp::percentText(m.hp);
-        const std::string key = text + ';' + std::to_string(scale) + (uaui::ready() ? "u" : "");
         {  // 3.0.18-beta.53: uaUI's plate - its words and size
             const float px = 12 * scale;
             s.pctText = text;
             s.pctW = wordsWidth(utf8Wide(text), px, true) + int(std::lround(8 * scale));
             s.pctH = int(std::lround(16 * scale));
         }
-        if (key != s.key) {
-            s.key = key;
-        }
-        const int plateH = uaui::ready() ? s.pctH : s.picture.height;
         s.textX = int(std::lround((b.x + b.w) * kk + 4 * scale));
-        s.textY = int(std::lround((b.y + b.h / 2) * kk - float(plateH) / 2));
-        s.text = uaui::ready() ? s.pctW > 0 : s.picture.width > 0;
+        s.textY = int(std::lround((b.y + b.h / 2) * kk - float(s.pctH) / 2));
+        s.text = uaui::ready() && s.pctW > 0;
     }
     if (!s.bars.empty() && s.told < 10) {
         ++s.told;

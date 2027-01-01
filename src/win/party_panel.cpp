@@ -34,7 +34,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_files.hpp"
 #include "win/ground_marks.hpp"
-#include "win/guild_card.hpp"
+#include "win/guild_facts.hpp"
 #include "win/head_picture.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
@@ -124,10 +124,6 @@ struct State {
     std::vector<pp::Member> members;
     pp::Layout layout;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
     // 3.0.11-beta.79 (the owner: «плашка с пати её надо иметь возможность сворачивать»): folded to its header, kept
     bool folded = false, stateRead = false;
@@ -166,8 +162,8 @@ void keepLooks(State& s) {
 const panel::Picture* faceOf(State& s, uint32_t account, int side, const std::string& name) {
     auto it = s.looks.find(account);
     if (it == s.looks.end()) {  // 3.0.11-beta.263: not seen yet - a guild mate's looks from the guild's list
-        guildcardwin::MateLook g;
-        if (guildcardwin::mateLook(account, g)) {
+        guildfacts::MateLook g;
+        if (guildfacts::mateLook(account, g)) {
             it = s.looks.emplace(account, Look{g.sex, g.hair, g.colour, g.job, g.level}).first;
             if (!s.looksChangedAt) s.looksChangedAt = GetTickCount64();
             if (s.facesTold < 20)
@@ -244,17 +240,14 @@ void take(State& s, uint32_t account, const std::string& name, const std::string
 void uiRect(float& x, float& y, float& w, float& h);
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     panel::Box b = s.layout.glass;
     float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
     uiRect(x0, y0, b.w, b.h);  // 3.0.18-beta.50 (R-VMGJE8): as uaUI draws it - its clicks and the editor's frame
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Party, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Party, game, s.targetW, s.targetH, x0, y0, b.w, b.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Party, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Party);
     s.shown = false;
 }
 
@@ -414,7 +407,7 @@ struct Ui {
     bool folded = false, compact = false;
     std::vector<RowView> rows;
     std::string key;
-    std::map<const panel::Picture*, std::string> sources;  // the faces' and icons' <img> sources, by their pictures
+    uaui::Pictures pictures;  // the faces and the icons
     panel::Picture crownPic, routePic, arrowPic;
     std::string crownSrc, routeSrc, arrowSrc;
     float iconsPx = 0;
@@ -439,11 +432,6 @@ void uiRect(float& x, float& y, float& w, float& h) {
     int dx = 0, dy = 0, dw = 0, dh = 0;
     if (!uaui::ready() || !ui().doc.box(dx, dy, dw, dh)) return;
     x = float(dx), y = float(dy), w = float(dw), h = float(dh);  // 3.0.18-beta.222: laid out at its size
-}
-
-std::string sourceOf(Ui& u, const panel::Picture* p) {
-    if (!p || p->width <= 0) return {};
-    return uaui::picture(p, uaui::stamp(p), u.sources[p]);
 }
 
 bool uiFrame(State& s) {
@@ -570,7 +558,7 @@ bool uiFrame(State& s) {
         r.name = r.low ? "! " + m.name : m.name;
         const bool wide = !m.name.empty() && (static_cast<unsigned char>(m.name[0]) & 0xE0) == 0xC0;
         r.letter = m.name.empty() ? "?" : m.name.substr(0, wide ? 2 : 1);
-        r.face = sourceOf(u, m.face);
+        r.face = u.pictures.of(m.face);
         r.leader = m.leader;
         r.casting = !m.casting.empty() && m.castPart >= 0;
         r.after = r.casting ? m.casting : m.job;
@@ -594,7 +582,7 @@ bool uiFrame(State& s) {
         r.deg = float(std::atan2(m.dirX, -m.dirY) * 180.0 / 3.14159265);  // up the screen 0, clockwise
         for (const pp::Buff& b : m.buffs) {
             BuffView v;
-            v.icon = sourceOf(u, b.icon);
+            v.icon = u.pictures.of(b.icon);
             v.left = b.left >= 0 ? std::clamp(b.left, 0.0f, 1.0f) * 100 : -1;
             if (b.seconds >= 0) v.secs = std::to_string(b.seconds);  // 3.0.25-beta.24
             if (b.glow > 0) {

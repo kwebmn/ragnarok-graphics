@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/item_info.hpp"
 #include "core/settings/strings.hpp"
 #include "win/client_tables.hpp"
 #include "win/game_camera.hpp"
@@ -163,8 +164,7 @@ int look(int set) {
 const equipsets::Set& set(int set) { return state().sets[size_t(set)]; }
 
 std::string words(const equipsets::Thing& t) {
-    const std::string name = clienttables::itemWords(t.id, true, state().codePage);
-    return t.refine > 0 ? "+" + std::to_string(t.refine) + " " + name : name;
+    return iteminfo::refined(t.refine, clienttables::itemWords(t.id, true, state().codePage));
 }
 
 const std::string& note() { return state().note; }

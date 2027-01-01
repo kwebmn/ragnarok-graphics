@@ -49,7 +49,6 @@ struct Shown {
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the plates drawn by uaUI (the world's layer), said again each frame
     int sheetGen = 0;
-    bool sheetShown = false;
     float scale = 1;
     int targetW = 0, targetH = 0;
     bool on = false;
@@ -60,7 +59,7 @@ struct State {
     std::unordered_map<uint32_t, Room> rooms;
     std::vector<Seen> seen;  // this frame's
     std::vector<Shown> shown;
-    int shopsTold = 0, roomsTold = 0, missTold = 0;
+    int missTold = 0;
 };
 
 State& state() {
@@ -189,8 +188,8 @@ void frame(bool on, unsigned codePage, double k, int targetWidth, int targetHeig
     frameInner(on, codePage, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.world = true;
-    s.sheetShown = s.sheet.frame("signs", uaui::ready() && !s.shown.empty() && s.k > 0, false, 0, 0, ++s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("signs", uaui::ready() && !s.shown.empty() && s.k > 0, false, 0, 0, ++s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::worldsigns

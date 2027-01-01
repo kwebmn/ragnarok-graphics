@@ -352,20 +352,8 @@ TEST(shop_window_twice_on_the_very_same) {
     CHECK(!c.twice(-1, 2200, 500) && !c.twice(-1, 2300, 500));
 }
 
-TEST(shop_window_a_press_falls_on_the_upper_one) {
-    using shopwin::Hit;
+TEST(shop_window_parts_of_the_cart) {
     using shopwin::Part;
-    shopwin::Layout L;
-    L.glass = {0, 0, 100, 100};
-    L.spots = {{{Part::More, 7}, {50, 10, 10, 10}},
-               {{Part::Line, 7}, {0, 10, 80, 10}},
-               {{Part::Cart, -1}, {0, 10, 80, 60}}};
-    CHECK((shopwin::hitTest(L, 55, 15) == Hit{Part::More, 7}));
-    CHECK((shopwin::hitTest(L, 5, 15) == Hit{Part::Line, 7}));
-    CHECK((shopwin::hitTest(L, 5, 45) == Hit{Part::Cart, -1}));
-    CHECK((shopwin::hitTest(L, 95, 95) == Hit{Part::Body, -1}));
-    CHECK((shopwin::hitTest(L, 105, 95) == Hit{}));
-    CHECK(shopwin::boxOf(L, {Part::Line, 7}).w == 80 && shopwin::boxOf(L, {Part::Line, 8}).w == 0);
     CHECK(shopwin::ofCart(Part::Line) && shopwin::ofCart(Part::TakeBack) && !shopwin::ofCart(Part::Ware));
     CHECK(!shopwin::ofCart(Part::ListBar) && !shopwin::ofCart(Part::Etc));
 }

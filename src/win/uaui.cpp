@@ -139,7 +139,7 @@ struct Geometry {
 
 
 struct State {
-    bool started = false, failed = false, inWorld = false, dragging = false;
+    bool started = false, failed = false, inWorld = false;
     bool leftDown = false, rightDown = false;  // 3.0.18-beta.22: a press taken by uaUI, its release ours too
     Rml::Context* context = nullptr;
     HWND game = nullptr;
@@ -240,7 +240,6 @@ struct State {
     uint32_t wordsId = 0;
     bool wordsDirty = false;
     int scenesDrawn = 0, sceneVertices = 0;
-    bool recordingTold = false;
     // 3.0.18-beta.13: the theme ([interface] theme, uaro-graphics\ui\palette.txt over it); its serial in the meshes
     // 3.0.24-beta.19: a theme a group of windows (core/ui_theme themeFor), the palette's file over each
     std::array<uitheme::Theme, uitheme::kGroups> themes;
@@ -2034,7 +2033,7 @@ void begin(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
     panel::setRecording(false);
     if (!s.started || !readyAnywhere()) {
         for (Doc* d : s.docs) d->show(false);
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, nullptr, nullptr, false);
+        freeMouse(uapad::gamewindow::Blocker::Uaui);
         return;
     }
     if (!world)  // 3.0.18-beta.33: outside the world only the login's windows
@@ -2228,15 +2227,11 @@ void end() {
     }
     // 3.0.18-beta.10 (the owner: «когда мышкой колесиком скролю мир увеличивается и уменьшается»): the document under
     // the game's cursor a window for the game (win/world_mouse)
-    RECT client{};
     int x = 0, y = 0, w = 0, h = 0;
     Doc* under = docUnder(s);
-    if (under && under->box(x, y, w, h) && GetClientRect(s.game, &client)) {
-        const RECT r = clientBox(client, s.targetW, s.targetH, x, y, w, h);
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, s.game, &r, false);
-    } else {
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Uaui, nullptr, nullptr, false);
-    }
+    if (under && under->box(x, y, w, h))
+        keepMouse(uapad::gamewindow::Blocker::Uaui, s.game, s.targetW, s.targetH, x, y, w, h);
+    else freeMouse(uapad::gamewindow::Blocker::Uaui);
     const double t1 = qpc::nowSeconds();
     s.pictures.begin();
     s.splitSeen = s.worldSeen = s.topSeen = s.cursorSeen = false;

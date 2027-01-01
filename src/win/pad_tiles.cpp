@@ -14,10 +14,9 @@
 #include "win/char_block.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
-#include "win/merc_card.hpp"
+#include "win/merc_block.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/next_step.hpp"
-#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/reference_window.hpp"
 #include "win/uaui.hpp"
@@ -27,6 +26,7 @@
 #include "win/hotbar.hpp"
 #include "win/own_windows.hpp"
 #include "win/pad_panels.hpp"
+#include "win/window_input.hpp"
 
 namespace uagfx::win::padtileswin {
 namespace {
@@ -39,17 +39,13 @@ constexpr int kItems = 0x80, kStats = 0x7E, kSkills = 0x82, kEquip = 0x81, kFrie
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.35: drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false, sheetSony = false;
-    std::vector<Words> sheetWords;
+    bool sheetSony = false;
+    std::vector<pt::Words> words;
     bool open = false, shown = false;
     int focus = 0;
     int count = pt::kTiles;  // 3.0.11-beta.216: ten with a mercenary hired («Найманець»)
     std::vector<pt::Tile> list;  // 3.0.18-beta.124: the tiles in their places (ours switched on, the mercenary)
     pt::Layout layout;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::string key;
     float k = 0;
     int targetW = 0, targetH = 0;
@@ -58,17 +54,6 @@ struct State {
 State& state() {
     static State s;
     return s;
-}
-
-std::vector<Words> gdiWords(const std::vector<pt::Words>& in) {
-    std::vector<Words> out;
-    for (const pt::Words& w : in)
-        out.push_back(Words{w.box, utf8Wide(w.text), w.rgb, w.px, w.bold,
-                            UINT(w.align == pt::Align::Right    ? DT_RIGHT
-                                 : w.align == pt::Align::Center ? DT_CENTER
-                                                                : DT_LEFT),
-                            false});
-    return out;
 }
 
 void render(State& s, bool sony) {
@@ -85,26 +70,19 @@ void render(State& s, bool sony) {
         names.push_back(t == pt::Tile::Profile  // 3.0.18-beta.136: the profile now named
                             ? settings::fmt(settings::tr(l, byTile[int(t)]), {std::to_string(hotbarwin::profileNow())})
                             : std::string(settings::tr(l, byTile[int(t)])));
-    std::vector<Words> words = gdiWords(pt::words(s.layout, names, settings::tr(l, Text::TilesTitle),
-                                            settings::tr(l, Text::TilesOpen), settings::tr(l, Text::TilesClose),
-                                            sony));
-    s.sheetWords = std::move(words);  // 3.0.18-beta.35: the words for uaUI's sheet (.158: no picture)
+    s.words = pt::words(s.layout, names, settings::tr(l, Text::TilesTitle), settings::tr(l, Text::TilesOpen),
+                        settings::tr(l, Text::TilesClose), sony);
     s.sheetSony = sony;
     ++s.sheetGen;
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const RECT r{LONG(int64_t(s.layout.x) * client.right / s.targetW),
-                 LONG(int64_t(s.layout.y) * client.bottom / s.targetH),
-                 LONG(int64_t(s.layout.x + s.layout.w) * client.right / s.targetW + 1),
-                 LONG(int64_t(s.layout.y + s.layout.h) * client.bottom / s.targetH + 1)};
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PadTiles, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::PadTiles, game, s.targetW, s.targetH, s.layout.x, s.layout.y, s.layout.w,
+              s.layout.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PadTiles, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::PadTiles);
     s.shown = false;
 }
 
@@ -149,7 +127,7 @@ void run(State& s) {
             break;
         case pt::Tile::Reference: what = "«Довідник»"; referencewin::toggleFromPad(); break;
         case pt::Tile::Pad: what = "the controller's own menu"; uapad::runtime::openPadMenu(); break;
-        case pt::Tile::Merc: what = "the mercenary's card"; done = merccardwin::toggleCard(); break;  // .216
+        case pt::Tile::Merc: what = "the mercenary's window"; done = mercblockwin::toggle(); break;  // .216
         case pt::Tile::Hunt: what = "«Полювання»"; ownTile(closedwin::Own::Hunt); break;
         case pt::Tile::Mvp: what = "«Таймери босів»"; ownTile(closedwin::Own::Mvp); break;
         case pt::Tile::Tracker: what = "«Відстеження»"; ownTile(closedwin::Own::Tracker); break;
@@ -212,7 +190,7 @@ static void frameInner(HWND game, double k, int targetWidth, int targetHeight) {
         if (o == closedwin::Own::Quests) s.list.push_back(pt::Tile::Quests);          // 3.0.27-beta.92
     }
     if (nextstepwin::cardShown()) s.list.push_back(pt::Tile::NextStep);  // 3.0.27-beta.89
-    if (merccardwin::hired()) s.list.push_back(pt::Tile::Merc);
+    if (mercblockwin::hired()) s.list.push_back(pt::Tile::Merc);
     if (hotbarwin::profilesReady()) s.list.push_back(pt::Tile::Profile);  // 3.0.18-beta.136
     s.count = int(s.list.size());
     if (s.focus >= s.count) s.focus = 0;
@@ -259,15 +237,15 @@ static void fillSheet(State& s, uisheet::Content& c) {
     const float y = L.hints.y + (L.hints.h - kGlyph * sc) / 2;
     s.sheet.glyph(c, int(padglyph::Button::A), s.sheetSony, L.hints.x, y, kGlyph * sc);
     s.sheet.glyph(c, int(padglyph::Button::B), s.sheetSony, L.hints.x + 130 * sc, y, kGlyph * sc);
-    uisheet::sayGdi(c, s.sheetWords);
+    c.say(s.words);
 }
 
 void frame(HWND game, double k, int targetWidth, int targetHeight) {
     frameInner(game, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("pad tiles", s.shown, true, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("pad tiles", s.shown, true, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

@@ -39,7 +39,7 @@ struct KeyV {
 };
 struct Model {
     float base = 12, side = 26;  // the window's scale in pixels as 12 of its own (its sizes in rem); an icon's pixels
-    float listH = 0;             // the list's height (rem): its rows
+    float listH = 0, cartH = 0;  // the list's and the cart's heights (rem): their rows
     Rml::String ground = "#00000000", title, place, query, hint, searchIcon;
     Rml::String wareWord, priceWord, weightWord, cartWord, amountWord, sumWord;
     Rml::String listWords, cartWords;  // in the list's place, in the cart's: nothing in it, and why

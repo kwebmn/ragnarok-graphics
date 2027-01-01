@@ -34,7 +34,6 @@ constexpr size_t kFieldMost = 120;  // a field's bytes at most
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.40: the card drawn by uaUI (before the world)
     int sheetGen = 0;
-    bool sheetShown = false;
     bool open = false;
     ss::Way way = ss::Way::Password;
     ss::Field focus = ss::Field::Email;
@@ -60,14 +59,9 @@ struct State {
     bool probing = false;
     ULONGLONG probedAt = 0;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
     ss::Layout layout;
     ss::Show show;
     std::string picKey;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
 };
 
 State& state() {
@@ -481,8 +475,6 @@ static void frameInner(double k, int targetWidth, int targetHeight) {
     if (!s.open) return;
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
     const ULONGLONG now = GetTickCount64();
     if (!s.deviceCode.empty()) {
         if (now >= s.expiresAt) {
@@ -624,8 +616,8 @@ void frame(double k, int targetWidth, int targetHeight) {
     frameInner(k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.anywhere = true;
-    s.sheetShown = s.sheet.frame("site sign-in", uaui::readyAnywhere() && s.open && s.k > 0 && s.sheetGen > 0, true,
-                                 s.layout.x, s.layout.y, s.sheetGen, [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("site sign-in", uaui::readyAnywhere() && s.open && s.k > 0 && s.sheetGen > 0, true,
+                  s.layout.x, s.layout.y, s.sheetGen, [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

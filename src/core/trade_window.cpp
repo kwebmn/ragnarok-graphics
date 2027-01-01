@@ -6,6 +6,7 @@
 #include <iterator>
 
 #include "core/hash64.hpp"
+#include "core/item_info.hpp"
 #include "core/ui_style.hpp"
 
 namespace uagfx::tradewin {
@@ -19,7 +20,7 @@ constexpr float kHintH = 24, kSide = 18, kSidesGap = 16;
 }  // namespace
 
 std::string tipFirst(const Thing& x) {
-    std::string s = x.refine > 0 ? "+" + std::to_string(x.refine) + " " + x.name : x.name;
+    std::string s = iteminfo::refined(x.refine, x.name);
     if (x.count > 1) s += " \xC3\x97" + itemwin::grouped(x.count);
     return s;
 }

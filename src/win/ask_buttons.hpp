@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/ask_card.hpp"
+#include "core/pad_glyphs.hpp"
 #include "core/settings/strings.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "win/words.hpp"
@@ -16,6 +17,12 @@ struct AskButton {
     bool main = false;
     bool operator==(const AskButton& o) const { return label == o.label && key == o.key && main == o.main; }
 };
+
+// What presses the controller's button: its own name - or, while the arrows drive the window (win/key_nav), the key
+// that stands for it
+inline std::string pressedBy(padglyph::Button b) {
+    return padglyph::keyCaps() ? padglyph::keyName(b) : uapad::buttonLabel(size_t(b));
+}
 
 inline settings::Text askWord(askcard::Button b) {
     switch (b) {
@@ -31,9 +38,9 @@ inline settings::Text askWord(askcard::Button b) {
 
 // "" - nothing: Enter accepts no request, and an NPC's number or words are typed on the controller's own keyboard
 inline std::string askKey(askcard::Kind kind, askcard::Button b, bool pad) {
-    if (askcard::refuses(b)) return pad ? uapad::buttonLabel(1) : "Esc";
+    if (askcard::refuses(b)) return pad ? pressedBy(padglyph::Button::B) : "Esc";
     if (!pad) return b == askcard::Button::Accept ? "" : "Enter";
-    return kind == askcard::Kind::Number || kind == askcard::Kind::Text ? "" : uapad::buttonLabel(0);
+    return kind == askcard::Kind::Number || kind == askcard::Kind::Text ? "" : pressedBy(padglyph::Button::A);
 }
 
 inline std::vector<AskButton> askButtons(askcard::Kind kind, bool pad) {

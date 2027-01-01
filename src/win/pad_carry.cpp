@@ -28,18 +28,14 @@ namespace pc = uagfx::padcarry;
 
 constexpr uint32_t kGold = 0xF3C653, kCard = 0x10141C, kMuted = 0x9AA3B5, kText = 0xEEF2F8;
 
-struct Layer {  // a picture of its own, its texture
+struct Layer {  // a picture of its own
     panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::string key;
 };
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.39: the carry drawn by uaUI, said again each frame
     int sheetGen = 0;
-    bool sheetShown = false;
     std::vector<Words> hintWords;  // the hint's, its own pixels
     int hintW = 0, hintH = 0;
     bool active = false, shown = false;
@@ -53,7 +49,7 @@ struct State {
     int focusIndex = -1;  // the focused place kept by what it is, the windows moving under it
     float k = 0, scale = 1;
     int targetW = 0, targetH = 0;
-    Layer ring, icon, hint;
+    Layer icon, hint;
     int told = 0;
 };
 
@@ -160,7 +156,6 @@ void begin(const pc::Thing& t, float x, float y, const panel::Picture* icon, con
     if (icon && icon->width > 0) {
         s.icon.picture = *icon;
         s.iconOf = icon;
-        s.icon.upload = true;
     }
     s.fromX = x;
     s.fromY = y;
@@ -259,8 +254,8 @@ void frame(HWND game, double k, int targetWidth, int targetHeight) {
     frameInner(game, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("pad carry", s.shown && s.k > 0, true, 0, 0, ++s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("pad carry", s.shown && s.k > 0, true, 0, 0, ++s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::padcarrywin

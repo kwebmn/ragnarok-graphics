@@ -36,7 +36,6 @@ constexpr uint32_t kSendMode = 0x772D60;  // uaRO.exe's: 0 near, 1 the party, 2 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the wheel drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     bool open = false;
     cw::Page page = cw::Page::Phrases;
     cw::Channel channel = cw::Channel::Near;
@@ -45,14 +44,9 @@ struct State {
     std::vector<std::string> phrases, emotes;
     unsigned codePage = 0;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
     cw::Layout layout;
     std::vector<panel::Picture> icons;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
 };
 
@@ -232,8 +226,6 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
     }
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
     const std::vector<std::string>& list = items(s);
     s.layout = cw::layout(int(list.size()), targetWidth, targetHeight, s.scale);
     if (s.page == cw::Page::Emotes && s.icons.size() != s.emotes.size()) emotePictures(s);
@@ -301,8 +293,8 @@ void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
     frameInner(game, codePage, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("chat wheel", s.open, true, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("chat wheel", s.open, true, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::chatwheelwin

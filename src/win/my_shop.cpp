@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/char_block.hpp"
+#include "core/item_info.hpp"
 #include "core/item_window.hpp"
 #include "core/my_shop.hpp"
 #include "core/settings/strings.hpp"
@@ -115,7 +116,7 @@ void readShop(State& s) {
         r.icon = clienttables::itemIcon(t.id, itemwin::iconSide(s.scale) * 7 / 8, 4 * s.scale);
         r.left = t.count, r.price = t.price, r.refine = t.refine;
         r.index = t.index, r.info = t.at;  // 3.0.18-beta.143
-        s.ledger.stock(r.index, r.refine > 0 ? "+" + std::to_string(r.refine) + " " + r.name : r.name, r.price);
+        s.ledger.stock(r.index, iteminfo::refined(r.refine, r.name), r.price);
         s.rows.push_back(std::move(r));
     }
     const uint32_t sign = read32(kSign);
@@ -136,7 +137,7 @@ void fill(State& s) {
     std::vector<OwnWareView> wares;
     for (const ms::Row& r : s.rows) {
         OwnWareView v;
-        v.name = r.refine > 0 ? "+" + std::to_string(r.refine) + " " + r.name : r.name;
+        v.name = iteminfo::refined(r.refine, r.name);
         v.left = settings::fmt(say(Text::MyShopLeft), {std::to_string(r.left)});
         v.price = money(r.price);
         v.inside = r.inside;

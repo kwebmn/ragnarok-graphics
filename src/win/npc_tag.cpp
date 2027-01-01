@@ -13,11 +13,9 @@
 #include "pad/win/runtime.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
-#include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/log.hpp"
 #include "win/npc_talk.hpp"
-#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
@@ -33,7 +31,7 @@ constexpr uint32_t kDot = 0x99E8C36Au;  // a faint gold dot over the others
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the plate drawn by uaUI (the world's layer)
     int sheetGen = 0;
-    bool sheetShown = false, sheetSony = false;
+    bool sheetSony = false;
     uisheet::Sheet dotSheet;  // 3.0.18-beta.69: the gold dots over the other NPCs, screen-wide
     int dotGen = 0;
     bool dotsShown = false;
@@ -44,10 +42,7 @@ struct State {
     uint32_t tag = 0;
     std::vector<ph::Part> parts;
     ph::Layout layout;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false, shown = false;
+    bool shown = false;
     std::string key;
     float k = 0, scale = 1;
     struct Dot {
@@ -145,8 +140,8 @@ void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
     frameInner(game, codePage, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.world = true;
-    s.sheetShown = s.sheet.frame("npc tag", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("npc tag", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
     s.targetW = targetWidth, s.targetH = targetHeight;
     s.dotSheet.world = true;
     s.dotsShown = s.dotSheet.frame("npc dots", !s.dots.empty() && k > 0, false, 0, 0, ++s.dotGen,

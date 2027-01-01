@@ -36,11 +36,10 @@ namespace {
 
 using uapad::gamewindow::Blocker;
 constexpr uint32_t kOwnAccount = 0x771F7C, kActorClass = 0x20C;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kText = 0xEEF2F8, kMuted = 0x9AA3B5, kGold = 0xE6CB8A;
 constexpr float kW = 300, kLineH = 19, kPad = 10, kTitleH = 24;
 
 struct State {
-    bool on = false, shown = false, upload = false;
+    bool on = false, shown = false;
     hunt::Stats stats;
     std::unordered_map<uint32_t, std::pair<std::string, uint64_t>> fought;  // a monster hit: its name, when
     std::unordered_map<uint32_t, std::string> party;  // 3.0.13-beta.14: the party's members (account, name)
@@ -52,11 +51,7 @@ struct State {
     panel::Box close;         // 3.0.18-beta.120 (the concept «Ігровий інтерфейс»): ✕ - hidden till its icon or key
     bool hoverClose = false;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
     int told = 0;
-    bool uiShown = false;  // 3.0.18-beta.25: drawn by uaUI
     std::vector<std::string> lines;
     std::string viewKey;
 };
@@ -122,11 +117,11 @@ Ui& ui() {
     return u;
 }
 
-bool uiFrame(State& s) {
+void uiFrame(State& s) {
     Ui& u = ui();
     if (!uaui::ready() || !s.shown || s.lines.empty()) {
         u.doc.show(false);
-        return false;
+        return;
     }
     if (!u.doc.made()) {
         u.doc.passive = true;
@@ -142,7 +137,7 @@ bool uiFrame(State& s) {
                 m.Bind("lines", &u.lines);
                 m.Bind("again", &u.again);  // 3.0.24-beta.26
             }))
-            return false;
+            return;
     }
     if (s.viewKey != u.key) {
         u.key = s.viewKey;
@@ -173,7 +168,6 @@ bool uiFrame(State& s) {
     // panels' layer is 3 (1-2 the world's, under the minimap: .39's 1 hid it whole), the windows' from 5
     u.doc.raise(4);
     u.doc.show(true);
-    return true;
 }
 
 }  // namespace
@@ -230,9 +224,9 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         LOG_INFO("hunt: [interface] hunt_panel = %d", on ? 1 : 0);
     }
     const auto hide = [&] {
-        if (s.shown) uapad::gamewindow::setBlocked(Blocker::Hunt, nullptr, nullptr, false);
+        if (s.shown) freeMouse(Blocker::Hunt);
         s.shown = false;
-        s.uiShown = uiFrame(s);
+        uiFrame(s);
     };
     if (!on || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld()) return hide();
     if (ownwin::closed(closedwin::Window::Hunt)) return hide();  // 3.0.18-beta.120: ✕
@@ -277,11 +271,8 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.lines = lines;
     s.viewKey = key;
     s.shown = true;
-    s.uiShown = uiFrame(s);
-    RECT client{};
-    if (!GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
-    uapad::gamewindow::setBlocked(Blocker::Hunt, game, &r, false);
+    uiFrame(s);
+    keepMouse(Blocker::Hunt, game, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

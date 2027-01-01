@@ -32,7 +32,6 @@ constexpr uint32_t kLongest = 0x54;  // uaRO.exe's: an edit's longest words
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.34: the keyboard drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     osk::Grid sheetGrid;
     bool open = false, shift = false;
     osk::Lang lang = osk::Lang::Uk;
@@ -46,10 +45,6 @@ struct State {
     std::string line;  // UTF-8, as the game's line has it
     osk::Layout layout;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
 };
 
@@ -301,8 +296,8 @@ void frame(HWND game, unsigned codePage, double k, int targetWidth, int targetHe
     frameInner(game, codePage, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("keyboard", s.open && s.k > 0, true, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("keyboard", s.open && s.k > 0, true, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::oskwin

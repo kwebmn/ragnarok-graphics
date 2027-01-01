@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "core/client_libs.hpp"
+#include "core/hash64.hpp"
 #include "core/item_window.hpp"
 #include "core/pack_source.hpp"
 #include "core/settings/strings.hpp"
@@ -15,7 +16,6 @@ namespace gs = uagfx::guildskills;
 
 constexpr uint32_t kTabRights[kTabs] = {0, 0x01, 0x02, 0, 0x10, 0x80};  // FUN_0049c4d0's
 // At scale 1 the head 46, the tabs 32 and 8 under them, the body, 8, the foot 40 with its line, the edges (RmlUi: 781)
-constexpr float kChromeH = 46 + 32 + 8 + 8 + 41 + 4;
 const char* const kDot = " \xC2\xB7 ";     // ·
 const char* const kDash = "\xE2\x80\x94";  // —
 
@@ -108,44 +108,32 @@ int castles(const std::string& territory) {
     return -1;
 }
 
-Layout layout(int targetW, int targetH, float scale) {
-    Layout L;
-    L.s = scale > 0 ? scale : 1.0f;
-    L.w = int(std::ceil(kWide * L.s));
-    L.h = int(std::ceil((kBodyH + kChromeH) * L.s));
-    L.glass = panel::Box{0, 0, float(L.w), float(L.h)};
-    L.x = std::clamp(int(float(targetW) * 0.56f), 0, std::max(0, targetW - L.w));
-    // 3.0.27-beta.6 (the laptop 15.12: 975 px of 1080 at 125 % stood on the bottom edge): too tall for its place 12 %
-    // from the top - in the middle, as much room under it as over it
-    L.y = std::clamp(int(float(targetH) * 0.12f), 0, std::max(0, (targetH - L.h) / 2));
-    return L;
-}
-
 float fitScale(int targetW, int targetH, float scale) {
     if (!(scale > 0) || targetW <= 0 || targetH <= 0) return scale;
     constexpr float kMargin = 0.96f;
-    const float most = std::min(float(targetH) * kMargin / (kBodyH + kChromeH), float(targetW) * kMargin / kWide);
-    return std::min(scale, most);
+    return std::min({scale, float(targetH) * kMargin / kHigh, float(targetW) * kMargin / kWide});
 }
 
-float thumbTop(int first, int total, int rows, float thumbH) {
-    const int most = total - rows;
-    if (most <= 0) return 0.0f;
-    return (100.0f - thumbH) * float(std::clamp(first, 0, most)) / float(most);
+uint64_t keyOf(const Info& g) {
+    return Key64()
+        .all(g.name, g.master, g.territory, g.level, g.members, g.most, g.average, g.tax, g.exp, g.nextExp)
+        .value();
 }
 
-int firstAt(float frac, int total, int rows) {
-    const int most = total - rows;
-    if (most <= 0) return 0;
-    return std::clamp(int(std::lround(std::clamp(frac, 0.0f, 1.0f) * float(most))), 0, most);
+uint64_t keyOf(const std::vector<Member>& members) {
+    Key64 key;
+    for (const Member& m : members) key.all(m.name, m.title, m.job, m.level, m.online, m.account, m.character);
+    return key.value();
 }
 
-Hit hitTest(const Layout& L, float x, float y) {
-    const HitBox* best = nullptr;
-    for (const HitBox& b : L.hits)
-        if (b.box.contains(x, y) && (!best || b.box.w * b.box.h < best->box.w * best->box.h)) best = &b;
-    if (best) return Hit{best->part, best->index};
-    return L.glass.contains(x, y) ? Hit{Part::Body, -1} : Hit{};
+uint64_t keyOf(const Show& sh) {
+    const PositionEdit& e = sh.pos;
+    return Key64()
+        .all(sh.tab, sh.rights, sh.pad, sh.sony, sh.skill, sh.member, sh.position, sh.expelled, sh.first)
+        .all(sh.hover.part, sh.hover.index, sh.editing, sh.subject, sh.body, sh.field, sh.caret, sh.search, sh.typing)
+        .all(sh.all, sh.sort, gs::clock(sh.coolMs), sh.me, sh.picking, sh.ask, sh.asked, sh.reason, sh.unfolded)
+        .all(sh.emblems, e.id, e.name, e.invite, e.expel, e.tax, e.field)
+        .value();
 }
 
 // ---- «Навички»

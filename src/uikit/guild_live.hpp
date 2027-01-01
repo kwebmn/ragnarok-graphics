@@ -7,6 +7,7 @@
 #include <RmlUi/Core/Types.h>
 
 #include "core/guild_card.hpp"
+#include "uikit/window_bits.hpp"
 
 namespace Rml {
 class ElementDocument;
@@ -89,10 +90,10 @@ struct PickV {  // 3.0.27-beta.4: a position in the master's list on the card (c
 };
 struct MembersV {
     Rml::String count, shownSearch, cardName, cardSub, cardPosition, cardGiven, positionLabel, givenLabel;
-    bool typing = false, caret = false, searchHot = false, searched = false, card = false, scroll = false;
+    bool typing = false, caret = false, searchHot = false, searched = false, card = false;
     bool canPick = false, picking = false, pickHot = false;  // 3.0.27-beta.4: the master's position box
     std::vector<PickV> picks;
-    float thumbTop = 0, thumbH = 0;
+    BarV bar;
     // always five - from the making (3.0.24-beta.36: the markup reads them by place before the first fill)
     std::vector<PairV> heads = std::vector<PairV>(5);
     std::vector<MemberRowV> rows;
@@ -131,10 +132,6 @@ struct NoticeV {
     bool editHot = false;
     int field = 0;
 };
-struct PadV {
-    Rml::String glyph, words;
-    float w = 0, h = 0;
-};
 struct AskV {  // 3.0.27-beta.4: the foot's asking line (core guildcard AskV)
     bool shown = false, caret = false, fieldHot = false, yesHot = false, noHot = false, field = false;
     Rml::String title, reason, placeholder, yes, no;
@@ -146,7 +143,7 @@ struct Model {
     // 3.0.22-beta.27: no guild - how to join and how to make one (Alt+G)
     bool noGuild = false;
     Rml::String ngHead, ngSub, ngJoin, ngJoinText, ngMake, ngMakeText;
-    int tab = 0;
+    int tab = 0, chosen = -1;  // 0: all the words of the field typed into (Ctrl+A)
     std::vector<TabV> tabs;
     std::vector<SkillRowV> skills;
     SideV side;
@@ -156,7 +153,7 @@ struct Model {
     ExpelledV expelled;
     NoticeV notice;
     std::vector<Rml::String> hints;
-    std::vector<PadV> pad;
+    std::vector<ButtonV> pad;
     AskV ask;
 };
 
@@ -175,7 +172,7 @@ struct Frame {
     guildcard::NoticeView notice;
     guildcard::FootV foot;
     guildcard::AskV ask;  // 3.0.27-beta.4
-    bool typing = false, caret = false, searchHot = false, allHot = false;
+    bool typing = false, caret = false, all = false, searchHot = false, allHot = false;
     bool noGuild = false;  // 3.0.22-beta.27: its words from the texts below
     std::string ngHead, ngSub, ngJoin, ngJoinText, ngMake, ngMakeText;
 };
@@ -193,5 +190,6 @@ void bind(Rml::DataModelConstructor& c, Model& m);
 void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, const Glyph& glyph,
           const ActIcon& actIcon = nullptr);
 bool refit(Rml::ElementDocument* doc, guildcard::Layout& L);
+const char* wordOf(guildcard::Part part);  // its data-hit
 
 }  // namespace uagfx::uikit::guild

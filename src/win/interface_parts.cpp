@@ -32,6 +32,7 @@
 #include "win/collection_watch.hpp"
 #include "win/collection_window.hpp"
 #include "win/command_window.hpp"
+#include "win/companion_window.hpp"
 #include "win/console_hint.hpp"
 #include "win/context.hpp"
 #include "win/cursor_look.hpp"
@@ -50,7 +51,6 @@
 #include "win/ground_thin.hpp"
 #include "win/guild_card.hpp"
 #include "win/head_bars.hpp"
-#include "win/homun_card.hpp"
 #include "win/hotbar.hpp"
 #include "win/hud_edit.hpp"
 #include "win/hunt_panel.hpp"
@@ -63,7 +63,7 @@
 #include "win/low_hp_edge.hpp"
 #include "win/macro_card.hpp"
 #include "win/menu_window.hpp"
-#include "win/merc_card.hpp"
+#include "win/merc_block.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/mob_card.hpp"
 #include "win/mob_casts.hpp"
@@ -367,8 +367,7 @@ void npcTalk(const Frame& f) {
 }
 
 void menu(const Frame& f) {
-    menuwin::setRecap(f.ui.deathRecap);
-    menuwin::frame(f.window, f.ui.menuWindow, f.codePage, f.k, f.width, f.height);
+    menuwin::frame(f.window, f.ui.menuWindow, f.ui.deathRecap, f.k, f.width, f.height);
 }
 
 void cards(const Frame& f) {
@@ -495,9 +494,9 @@ constexpr Part kParts[] = {
     {"loadingbarwin", loadingBar},
     {"partysetupwin", window<partysetupwin::frame, &Config::partySetupWindow>},
     {"petcardwin", window<petcardwin::frame, &Config::petWindow>},
-    {"homuncardwin", window<homuncardwin::frame, &Config::homunWindow>},
-    {"merccardwin", window<merccardwin::frame, &Config::mercWindow>},
-    {"merccardwin blockFrame", window<merccardwin::blockFrame, &Config::mercWindow>},
+    {"homunwin", window<homunwin::frame, &Config::homunWindow>},
+    {"mercwin", window<mercwin::frame, &Config::mercWindow>},
+    {"mercblockwin", window<mercblockwin::frame, &Config::mercWindow>},
     {"huntwin", window<huntwin::frame, &Config::huntPanel>},
     {"mobcardwin", panel<mobcardwin::frame, &Config::mobCard>},
     {"mvpwin", panel<mvpwin::frame, &Config::mvpTimers>},
@@ -560,7 +559,6 @@ void drawWindows(FrameRecord& record, gpu::Renderer& renderer) {
 }
 
 void drawOver(FrameRecord& record, gpu::Renderer& renderer, WindowSwitch& windows) {
-    answercard::draw(record, renderer);
     windows.draw(record, renderer);
     padtileswin::draw(record, renderer);
     padassignwin::draw(record, renderer);

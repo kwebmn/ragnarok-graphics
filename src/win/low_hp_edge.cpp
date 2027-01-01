@@ -10,29 +10,17 @@
 #include "core/ui_style.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
 
 namespace uagfx::win::lowhpedge {
 namespace {
-
-// The concept's (build12 .vign): rgba(255, 45, 35, .40) at the edge, fading in over about a third of the screen
-constexpr uint32_t kRed = 0xFF2D23;
-constexpr float kAlpha = 0.40f, kDepth = 0.33f;
-constexpr int kW = 256, kH = 144;  // stretched over the screen, smoothly
 
 struct State {
     int strength = 0;
     bool low = false;
     float k = 0, opacity = 0;
-    int targetW = 0, targetH = 0;
     ULONGLONG changedAt = 0;
-    panel::Picture picture;
     uaui::Doc doc;  // 3.0.18-beta.69 (the big six, B): drawn by uaUI (its world layer)
-    bool docShown = false;
     float w = 0, h = 0, op = 0;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
 };
 
@@ -63,13 +51,10 @@ void frame(int strength, double k, int targetWidth, int targetHeight) {
         }
     }
     s.k = float(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
     const float fade = low ? motion::fadeIn(now, s.changedAt, motion::kToastInMs)
                            : motion::fadeOut(now, s.changedAt, motion::kToastOutMs);
     s.opacity = float(strength) / 100.0f * fade;
     // 3.0.18-beta.69: a radial gradient of uaUI's over the world, under the game's windows
-    s.docShown = false;
     if (uaui::ready()) {
         if (!s.doc.made()) {
             s.doc.passive = true;
@@ -88,7 +73,6 @@ void frame(int strength, double k, int targetWidth, int targetHeight) {
             if (w != s.w || h != s.h || op != s.op) s.w = w, s.h = h, s.op = op, s.doc.dirtyAll();
             s.doc.place(0, 0);
             s.doc.show(s.opacity > 0);
-            s.docShown = s.opacity > 0;
         }
     }
 }

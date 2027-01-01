@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/equip_window.hpp"
+#include "core/guild_card.hpp"
 #include "core/hash64.hpp"
 #include "core/shop_window.hpp"
 #include "core/skill_window.hpp"
@@ -297,4 +298,70 @@ TEST(window_keys_what_the_shop_shows) {
         [](S& s) { s.edit.before = 908; },
         [](S& s) { s.said = "a card in it"; },
     }), 0);
+}
+
+TEST(window_keys_a_guild) {
+    using I = guildcard::Info;
+    CHECK_EQ(unseen(I{}, Changes<I>{
+        [](I& g) { g.name = "Bastion"; },
+        [](I& g) { g.master = "Bastion's"; },
+        [](I& g) { g.territory = "Two Castles"; },
+        [](I& g) { g.level = 901; },
+        [](I& g) { g.members = 902; },
+        [](I& g) { g.most = 903; },
+        [](I& g) { g.average = 904; },
+        [](I& g) { g.tax = 905; },
+        [](I& g) { g.exp = 906; },
+        [](I& g) { g.nextExp = 907; },
+    }), 0);
+    using M = std::vector<guildcard::Member>;
+    CHECK_EQ(unseen(M(2), Changes<M>{
+        [](M& m) { m.emplace_back(); },
+        [](M& m) { m[1].name = "Oren"; },
+        [](M& m) { m[1].title = "Captain"; },
+        [](M& m) { m[1].job = "Hunter"; },
+        [](M& m) { m[1].level = 901; },
+        [](M& m) { m[1].online = true; },
+        [](M& m) { m[1].account = 902; },
+        [](M& m) { m[1].character = 903; },
+    }), 0);
+    using R = std::vector<guildskills::Row>;  // a wait within the same second: the same words
+    CHECK_EQ(unseen(R(2), Changes<R>{
+        [](R& r) { r.emplace_back(); },
+        [](R& r) { r[1].id = 901; },
+        [](R& r) { r[1].level = 902; },
+        [](R& r) { r[1].locked = true; },
+        [](R& r) { r[1].plus = true; },
+        [](R& r) { r[1].usable = true; },
+        [](R& r) { r[1].coolMs = 61000; },
+    }), 0);
+    R waiting(1), later(1);
+    waiting[0].coolMs = 60990, later[0].coolMs = 60010;
+    CHECK_EQ(guildskills::keyOf(waiting), guildskills::keyOf(later));
+}
+
+TEST(window_keys_what_the_guilds_window_shows) {
+    using S = guildcard::Show;
+    using namespace guildcard;
+    Changes<S> all = {
+        [](S& s) { s.tab = Tab::Notice; },          [](S& s) { s.rights = 0x57; },
+        [](S& s) { s.pad = true; },                 [](S& s) { s.sony = true; },
+        [](S& s) { s.skill = 10011; },              [](S& s) { s.member = 901; },
+        [](S& s) { s.position = 902; },             [](S& s) { s.expelled = 903; },
+        [](S& s) { s.hover.part = Part::Member; },  [](S& s) { s.hover.index = 904; },
+        [](S& s) { s.editing = true; },             [](S& s) { s.subject = "To all"; },
+        [](S& s) { s.body = "Tonight"; },           [](S& s) { s.field = 1; },
+        [](S& s) { s.caret = false; },              [](S& s) { s.search = "or"; },
+        [](S& s) { s.typing = true; },              [](S& s) { s.all = true; },
+        [](S& s) { s.sort = Sort::Given; },         [](S& s) { s.coolMs = 61000; },
+        [](S& s) { s.me = "Oren"; },                [](S& s) { s.picking = true; },
+        [](S& s) { s.ask = Ask::Expel; },           [](S& s) { s.asked = 905; },
+        [](S& s) { s.reason = "away"; },            [](S& s) { s.unfolded = true; },
+        [](S& s) { s.emblems = true; },             [](S& s) { s.pos.id = 3; },
+        [](S& s) { s.pos.name = "Captain"; },       [](S& s) { s.pos.invite = true; },
+        [](S& s) { s.pos.expel = true; },           [](S& s) { s.pos.tax = 906; },
+        [](S& s) { s.pos.field = 1; },
+    };
+    eachOf(all, kTabs, [](S& s, int i) { s.first[i] = 7; });
+    CHECK_EQ(unseen(S{}, all), 0);
 }

@@ -202,6 +202,8 @@ uint64_t keyOf(const Show& sh) {
                        cartFocus, framed, ware, line, typed, digits, before, said).value();
 }
 
+int cartRows(const Show& sh) { return std::max(2, sh.rows - (kListRows - kCartRows)); }
+
 std::vector<int> shownOf(const std::vector<Ware>& wares, const std::string& search) {
     std::vector<int> out;
     const std::string want = text::lower(search);
@@ -227,18 +229,18 @@ void follow(const Data& d, Show& sh) {
     const int wares = listed(d, sh), lines = int(d.cart.size());
     if (!lines) sh.cartFocus = false;
     sh.ware = within(sh.ware, wares - 1), sh.scroll = within(sh.scroll, wares - sh.rows);
-    sh.line = within(sh.line, lines - 1), sh.cartScroll = within(sh.cartScroll, lines - kCartRows);
+    sh.line = within(sh.line, lines - 1), sh.cartScroll = within(sh.cartScroll, lines - cartRows(sh));
 }
 
 void showFrame(const Data& d, Show& sh) {
     follow(d, sh);
-    if (sh.cartFocus) sh.cartScroll = scrollFor(sh.line, sh.cartScroll, kCartRows, int(d.cart.size()));
+    if (sh.cartFocus) sh.cartScroll = scrollFor(sh.line, sh.cartScroll, cartRows(sh), int(d.cart.size()));
     else sh.scroll = scrollFor(sh.ware, sh.scroll, sh.rows, listed(d, sh));
 }
 
 void showLine(const Data& d, Show& sh, int ware) {
     if (const int at = lineOf(d.cart, ware); at >= 0 && !sh.cartFocus)
-        sh.cartScroll = scrollFor(at, sh.cartScroll, kCartRows, int(d.cart.size()));
+        sh.cartScroll = scrollFor(at, sh.cartScroll, cartRows(sh), int(d.cart.size()));
 }
 
 void moveFrame(const Data& d, Show& sh, int step) {
@@ -271,12 +273,12 @@ void wheel(const Data& d, Show& sh, Part over, bool up) {
 }
 
 scrollbar::Thumb thumbOf(const Data& d, const Show& sh, bool cart) {
-    if (cart) return scrollbar::thumb(float(sh.cartScroll), float(kCartRows), float(d.cart.size()));
+    if (cart) return scrollbar::thumb(float(sh.cartScroll), float(cartRows(sh)), float(d.cart.size()));
     return scrollbar::thumb(float(sh.scroll), float(sh.rows), float(listed(d, sh)));
 }
 
 void barTo(const Data& d, Show& sh, bool cart, float at) {
-    if (cart) sh.cartScroll = int(std::lround(scrollbar::brought(at, float(kCartRows), float(d.cart.size()))));
+    if (cart) sh.cartScroll = int(std::lround(scrollbar::brought(at, float(cartRows(sh)), float(d.cart.size()))));
     else sh.scroll = int(std::lround(scrollbar::brought(at, float(sh.rows), float(listed(d, sh)))));
 }
 
@@ -323,18 +325,5 @@ std::vector<FooterKey> footerKeys(const Texts& t, Tab tab) {
 int iconSide(float scale) { return int(std::lround(kIcon * scale)); }
 
 float rowStep(float scale) { return kRowH * (scale > 0 ? scale : 1.0f); }
-
-Hit hitTest(const Layout& L, float x, float y) {
-    if (!L.glass.contains(x, y)) return {};
-    for (const Spot& s : L.spots)
-        if (s.box.contains(x, y)) return s.hit;
-    return {Part::Body, -1};
-}
-
-panel::Box boxOf(const Layout& L, const Hit& hit) {
-    for (const Spot& s : L.spots)
-        if (s.hit == hit) return s.box;
-    return {};
-}
 
 }  // namespace uagfx::shopwin

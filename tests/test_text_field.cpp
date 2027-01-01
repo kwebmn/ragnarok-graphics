@@ -24,3 +24,12 @@ TEST(text_field_types_any_language_and_removes_whole_letters) {
     CHECK_EQ(f.text, std::string("ab"));
     CHECK_EQ(textfield::oneLine("a\r\nb\tc\x01"), std::string("a  b c"));
 }
+
+// 3.0.29-beta.58: which of the keyboard's letters a field takes. Ctrl's are commands (Ctrl+F's own is 6, but «+» of a
+// numeric pad comes as it is); AltGr is Ctrl and Alt at once, and types - «@», «€», «[» of many keyboards
+TEST(text_field_takes_the_letters_of_altgr) {
+    CHECK(textfield::letter('a', false, false) && textfield::letter(0xE9, false, false));
+    CHECK(!textfield::letter('+', true, false) && !textfield::letter(6, true, false));
+    CHECK(textfield::letter('@', true, true) && textfield::letter('[', true, true));
+    CHECK(!textfield::letter(27, false, false) && !textfield::letter(127, false, false));
+}

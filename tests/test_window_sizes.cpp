@@ -72,6 +72,7 @@ TEST(window_sizes_a_lists_corner_adds_rows) {
     CHECK_EQ(windowsizes::rowsPulled(8, 46, -500), windowsizes::kLeastListRows);
     CHECK_EQ(windowsizes::rowsPulled(8, 46, 5000), windowsizes::kMostListRows);
     CHECK_EQ(windowsizes::rowsPulled(8, 0, 100), 8);     // no step known: as it was
+    CHECK_EQ(windowsizes::rowsPulled(8, 46, -500, 6), 6);  // 3.0.29-beta.58: a window's own fewest
     windowsizes::Sizes s;
     CHECK_EQ(s.rows("skills", 8), 8);
     s.setRows("skills", 12);

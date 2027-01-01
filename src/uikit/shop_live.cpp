@@ -6,6 +6,7 @@
 #include <cmath>
 
 #include "core/char_block.hpp"
+#include "core/item_info.hpp"
 #include "core/settings/strings.hpp"
 #include "uikit/hits.hpp"
 
@@ -45,9 +46,10 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 <div class="rcol"><div class="ct">{{cartWord}}</div>
 <div class="ch"><span class="hw">{{wareWord}}</span><span class="ha"
   data-if="lines.size > 0">{{amountWord}}</span><span class="hs" data-if="lines.size > 0">{{sumWord}}</span></div>
-<div class="cart" data-hit="cart"><div class="none" data-if="cartWords != ''">{{cartWords}}</div><div class="line"
-  data-for="l : lines" data-hit="line" data-attr-data-index="l.ware" data-class-hot="l.hot"><div class="fr"
-  data-if="l.framed"></div><div class="ic"><img data-if="l.icon != ''" data-attr-src="l.icon"
+<div class="cart" data-hit="cart" data-style-height="cartH + 'rem'"><div class="none"
+  data-if="cartWords != ''">{{cartWords}}</div><div class="line" data-for="l : lines" data-hit="line"
+  data-attr-data-index="l.ware" data-class-hot="l.hot"><div class="fr" data-if="l.framed"></div><div
+  class="ic"><img data-if="l.icon != ''" data-attr-src="l.icon"
   data-style-width="side + 'px'" data-style-height="side + 'px'"/></div><span class="ln">{{l.name}}</span><span
   class="st" data-hit="less" data-attr-data-index="l.ware" data-class-hot="l.over == 'less'">&#x2212;</span><div
   class="am" data-hit="amount" data-attr-data-index="l.ware" data-class-typed="l.typed"
@@ -71,24 +73,14 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 </body></rml>)RML";
 
 // Its parts as the markup calls them, the upper ones first: a press falls on the first that is there
-struct Named {
-    Part part;
-    const char* word;
-};
-constexpr Named kParts[] = {
+constexpr Named<Part> kParts[] = {
     {Part::Close, "close"},     {Part::Tab, "tab"},         {Part::Search, "search"}, {Part::Confirm, "confirm"},
     {Part::Clear, "clear"},     {Part::Etc, "etc"},         {Part::Less, "less"},     {Part::Amount, "amount"},
     {Part::More, "more"},       {Part::TakeBack, "drop"},   {Part::Line, "line"},     {Part::Ware, "ware"},
     {Part::ListBar, "listbar"}, {Part::CartBar, "cartbar"}, {Part::List, "list"},     {Part::Cart, "cart"},
     {Part::Title, "title"}};
 
-const char* wordOf(Part part) {
-    for (const Named& n : kParts)
-        if (n.part == part) return n.word;
-    return "";
-}
-
-std::string nameOf(const sw::Ware& w) { return w.refine > 0 ? "+" + std::to_string(w.refine) + " " + w.name : w.name; }
+std::string nameOf(const sw::Ware& w) { return iteminfo::refined(w.refine, w.name); }
 
 }  // namespace
 
@@ -109,6 +101,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("base", &m.base);
     c.Bind("side", &m.side);
     c.Bind("listH", &m.listH);
+    c.Bind("cartH", &m.cartH);
     c.Bind("ground", &m.ground);
     c.Bind("title", &m.title);
     c.Bind("place", &m.place);
@@ -154,7 +147,7 @@ void fill(Model& m, const sw::Data& d, const sw::Show& sh, const sw::Texts& t, f
     m.base = 12 * scale;
     m.side = float(sw::iconSide(scale));
     m.title = d.name.empty() ? t.title : d.name, m.place = d.place;
-    m.over = wordOf(sh.over.part);
+    m.over = wordOf(kParts, sh.over.part);
     m.pad = sh.pad;
     m.back = m.onward = m.start = {};
     if (sh.pad) m.back = press(Button::LB, {}), m.onward = press(Button::RB, {}), m.start = press(Button::Start, {});
@@ -173,7 +166,7 @@ void fill(Model& m, const sw::Data& d, const sw::Show& sh, const sw::Texts& t, f
                   : !query.empty() ? settings::fmt(t.notFound, {query})
                   : buy            ? std::string()
                                    : t.nothingToSell;
-    m.listH = float(sh.rows) * sw::rowStep(1) / 12;
+    m.listH = float(sh.rows) * sw::rowStep(1) / 12, m.cartH = float(sw::cartRows(sh)) * sw::rowStep(1) / 12;
     m.listBar = bar(sw::thumbOf(d, sh, false));
     m.wares.clear();
     for (int i = sh.scroll; i < std::min(sh.scroll + sh.rows, int(shown.size())); ++i) {
@@ -197,7 +190,7 @@ void fill(Model& m, const sw::Data& d, const sw::Show& sh, const sw::Texts& t, f
     m.cartWords = d.cart.empty() ? t.empty : "";
     m.cartBar = bar(sw::thumbOf(d, sh, true));
     m.lines.clear();
-    for (int i = sh.cartScroll; i < std::min(sh.cartScroll + sw::kCartRows, int(d.cart.size())); ++i) {
+    for (int i = sh.cartScroll; i < std::min(sh.cartScroll + sw::cartRows(sh), int(d.cart.size())); ++i) {
         const sw::Line& line = d.cart[size_t(i)];
         if (line.ware < 0 || line.ware >= int(d.wares.size())) continue;
         const sw::Ware& w = d.wares[size_t(line.ware)];
@@ -208,7 +201,7 @@ void fill(Model& m, const sw::Data& d, const sw::Show& sh, const sw::Texts& t, f
         v.typed = sh.edit.ware == line.ware, v.caret = v.typed && sh.caretOn;
         v.amount = v.typed ? sh.edit.digits : grouped(line.amount);
         v.sum = sw::money((long long)w.price * line.amount);
-        if (sw::ofCart(sh.over.part) && sh.over.index == line.ware) v.hot = true, v.over = wordOf(sh.over.part);
+        if (sw::ofCart(sh.over.part) && sh.over.index == line.ware) v.hot = true, v.over = m.over;
         v.framed = framed && sh.cartFocus && i == sh.line;
         m.lines.push_back(std::move(v));
     }
@@ -239,17 +232,6 @@ void fill(Model& m, const sw::Data& d, const sw::Show& sh, const sw::Texts& t, f
         for (const sw::FooterKey& k : sw::footerKeys(t, d.tab)) m.keys.push_back({k.cap, k.words});
 }
 
-bool refit(Rml::ElementDocument* doc, sw::Layout& L) {
-    if (!doc || !doc->IsVisible()) return false;
-    const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
-    if (size.x <= 0 || size.y <= 0) return false;
-    L.w = int(std::ceil(size.x)), L.h = int(std::ceil(size.y));
-    L.glass = {0, 0, size.x, size.y};
-    L.spots.clear();
-    const Places at(doc);  // one walk for them all
-    for (const Named& n : kParts)
-        for (const Placed& p : at.of(n.word)) L.spots.push_back({{n.part, p.index}, p.box});
-    return true;
-}
+bool refit(Rml::ElementDocument* doc, sw::Layout& L) { return spotted(doc, kParts, L); }
 
 }  // namespace uagfx::uikit::shop

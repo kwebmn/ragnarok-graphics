@@ -38,7 +38,6 @@ using TimeFn = DWORD(WINAPI*)();
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the cast drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     bool on = false, shown = false;
     float k = 0, scale = 1;
     uint32_t hidGauge = 0;  // the game's gauge this one hides
@@ -47,10 +46,6 @@ struct State {
     cb::Data data;
     cb::Layout layout;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
 };
 
@@ -168,8 +163,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
-    s.sheetShown = s.sheet.frame("cast", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("cast", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void fillLabel(uisheet::Content& c, uisheet::Sheet& sheet, const cb::Layout& L, const cb::Data& d, float dx,

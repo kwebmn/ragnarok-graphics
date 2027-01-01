@@ -109,7 +109,7 @@ struct State {
     // the window
     uilive::Window live;
     WindowShadow shadow;
-    Ask ask = Ask::None, asked = Ask::None;
+    Ask ask = Ask::None;
     bool putOff = false;       // the question closed with no answer: not again till the next time in the world
     bool offered = false;      // the choice came up by itself once
     bool windowShown = false;
@@ -240,17 +240,8 @@ void answer(State& s, bool yes) {
     s.ask = Ask::None;
 }
 
-void unblock(Blocker b) { uapad::gamewindow::setBlocked(b, nullptr, nullptr, false); }
-
-void block(const State& s, HWND game, Blocker b, int x, int y, int w, int h) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, s.targetW, s.targetH, float(x), float(y), float(w), float(h));
-    uapad::gamewindow::setBlocked(b, game, &r, false);
-}
-
 void hideCard(State& s) {
-    if (s.cardShown) unblock(Blocker::NextStep);
+    if (s.cardShown) freeMouse(Blocker::NextStep);
     s.cardShown = false;
     if (s.doc.made()) s.doc.show(false);
 }
@@ -341,7 +332,7 @@ void cardFrame(State& s, HWND game, bool on) {
     s.doc.place(s.x, s.y);
     s.doc.raise(4);
     s.cardShown = true;
-    block(s, game, Blocker::NextStep, s.x, s.y, s.w, s.h);
+    keepMouse(Blocker::NextStep, game, s.targetW, s.targetH, s.x, s.y, s.w, s.h);
 }
 
 bool makeWindow(State& s) {
@@ -417,7 +408,7 @@ void windowFrame(State& s, HWND game, bool world) {
     }
     const bool show = want && s.live.made();
     if (!show && s.windowShown) {
-        unblock(Blocker::NextStepAsk);
+        freeMouse(Blocker::NextStepAsk);
         if (s.ask == Ask::None) s.figures.clear(), s.jobs.clear(), s.picSrc = {};
     }
     s.windowShown = show;
@@ -427,7 +418,8 @@ void windowFrame(State& s, HWND game, bool world) {
     };
     if (s.live.made()) s.live.frame(show, place, int(winstack::Win::NextStep), ".job, .btn");
     int x = 0, y = 0, w = 0, h = 0;
-    if (show && s.live.box(x, y, w, h)) block(s, game, Blocker::NextStepAsk, x, y, w, h);
+    if (show && s.live.box(x, y, w, h))
+        keepMouse(Blocker::NextStepAsk, game, s.targetW, s.targetH, x, y, w, h);
 }
 
 void gone(State& s) {  // out of the world, or another character

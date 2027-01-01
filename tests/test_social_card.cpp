@@ -31,7 +31,13 @@ TEST(social_card_friends_online_first) {
     CHECK(f == std::vector<int>({1, 3, 0, 2}));
     const std::vector<int> p = socialcard::order(e, socialcard::Tab::Party);
     CHECK(p == std::vector<int>({0, 1, 2, 3}));
-    CHECK_EQ(socialcard::onlineCount(e), 2);
+    CHECK(socialcard::onlineCount(e, socialcard::Tab::Friends) == 2);
+    CHECK(socialcard::onlineCount(e, socialcard::Tab::Party) == 2);
+    e[1].self = true;  // the character's own row: of the party alone
+    CHECK(socialcard::order(e, socialcard::Tab::Friends) == std::vector<int>({3, 0, 2}));
+    CHECK(socialcard::order(e, socialcard::Tab::Party) == p);
+    CHECK(socialcard::onlineCount(e, socialcard::Tab::Friends) == 1);
+    CHECK(socialcard::onlineCount(e, socialcard::Tab::Party) == 2);
 }
 
 // A person's menu: the whisper to one online, the leader's expel, one's own leave, the friend's remove, the party

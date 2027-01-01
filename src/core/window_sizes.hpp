@@ -24,7 +24,7 @@ float wheeled(float from, int notches);  // +1 a notch up (bigger)
 // 3.0.24-beta.52 (the audit 28.11, item 10: the lists still scaled by their corner): a list window's («Навички», the
 // NPC's shop) corner adds whole rows, their size kept; `step` a row's height (0: unknown - as it was)
 constexpr int kLeastListRows = 4, kMostListRows = 16;
-int rowsPulled(int from, float step, float dy);
+int rowsPulled(int from, float step, float dy, int least = kLeastListRows);  // `least`: the window's own
 
 class Sizes {
 public:

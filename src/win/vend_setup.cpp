@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/item_info.hpp"
 #include "core/item_window.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
@@ -175,8 +176,7 @@ void readSide(State& s, Side& side, uint32_t list, uint32_t window, unsigned cod
         r.count = t.count;
         r.place = t.index;
         WareView v;
-        v.name = gameitem::name(t, codePage, &v.inside);
-        if (t.refine > 0) v.name = "+" + std::to_string(t.refine) + " " + v.name;
+        v.name = iteminfo::refined(t.refine, gameitem::name(t, codePage, &v.inside));
         v.colour = infocardwin::nameHex(t.id, t.raw, uitheme::Group::Trade);
         v.icon = s.icons.of(clienttables::itemIcon(t.id, iw::iconSide(s.scale) * 3 / 4, 4 * s.scale));
         v.count = "\xC3\x97" + std::to_string(t.count);

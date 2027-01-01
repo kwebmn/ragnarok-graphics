@@ -76,7 +76,7 @@ struct State {
     bool on = false, shown = false;
     pf::Popped popped;
     std::array<Frame, pf::kMost> frames;  // by the slot
-    std::map<const panel::Picture*, std::string> sources;  // the faces' and icons' <img> sources
+    uaui::Pictures pictures;  // the faces and the icons
     uint32_t puts = 0;
     int told = 0;
     bool blocking = false;
@@ -90,11 +90,6 @@ struct State {
 State& state() {
     static State s;
     return s;
-}
-
-std::string sourceOf(State& s, const panel::Picture* p) {
-    if (!p || p->width <= 0) return {};
-    return uaui::picture(p, uaui::stamp(p), s.sources[p]);
 }
 
 void back(State& s, uint32_t account, const char* how) {
@@ -116,7 +111,7 @@ View viewOf(State& s, const pp::Member& m, int hp, int most, bool targeting) {
     v.name = m.name;
     const bool wide = !m.name.empty() && (static_cast<unsigned char>(m.name[0]) & 0xE0) == 0xC0;
     v.letter = m.name.empty() ? "?" : m.name.substr(0, wide ? 2 : 1);
-    v.face = sourceOf(s, m.face);
+    v.face = s.pictures.of(m.face);
     v.casting = !m.casting.empty() && m.castPart >= 0;
     v.after = v.casting ? m.casting : m.job;
     if (m.dead && m.online) {
@@ -138,7 +133,7 @@ View viewOf(State& s, const pp::Member& m, int hp, int most, bool targeting) {
     v.cast = m.castPart >= 0 && here ? std::clamp(m.castPart, 0.0f, 1.0f) * 100 : -1;
     for (const pp::Buff& b : m.buffs) {
         BuffView bv;
-        bv.icon = sourceOf(s, b.icon);
+        bv.icon = s.pictures.of(b.icon);
         bv.left = b.left >= 0 ? std::clamp(b.left, 0.0f, 1.0f) * 100 : -1;
         if (b.seconds >= 0) bv.secs = std::to_string(b.seconds);
         if (b.glow > 0.5f) bv.glow = "1";  // the panel's pulse as an edge on and off (no new words every frame)
@@ -209,7 +204,7 @@ void hideAll(State& s) {
         f.shown = false;
         f.pressed = false;
     }
-    if (s.blocking) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PartyFrames, nullptr, nullptr, false);
+    if (s.blocking) freeMouse(uapad::gamewindow::Blocker::PartyFrames);
     s.blocking = false;
     s.shown = false;
 }
@@ -319,18 +314,16 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
         }
     s.shown = true;
     // the frame under the game's cursor a window for the game (win/world_mouse): no world's hover or wheel under it
-    RECT client{};
     bool blocked = false;
     for (Frame& f : s.frames) {
         int x = 0, y = 0, w = 0, h = 0;
-        if (!f.shown || !f.doc.hoverIn() || !f.doc.box(x, y, w, h) || !GetClientRect(game, &client)) continue;
-        const RECT r = clientBox(client, targetWidth, targetHeight, float(x), float(y), float(w), float(h));
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PartyFrames, game, &r, false);
+        if (!f.shown || !f.doc.hoverIn() || !f.doc.box(x, y, w, h)) continue;
+        keepMouse(uapad::gamewindow::Blocker::PartyFrames, game, targetWidth, targetHeight, x, y, w, h);
         blocked = true;
         break;
     }
     if (!blocked && s.blocking)
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PartyFrames, nullptr, nullptr, false);
+        freeMouse(uapad::gamewindow::Blocker::PartyFrames);
     s.blocking = blocked;
     if (s.told < 3 && !s.popped.out.empty()) {
         ++s.told;

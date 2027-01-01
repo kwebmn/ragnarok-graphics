@@ -344,7 +344,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
         sw::follow(data, show);
         float x = 0, y = 0;  // under the controller its own place is lit alone
         show.over = bar_.index >= 0                 ? sw::Hit{Part(bar_.index), -1}
-                    : !pad.shown && pointed(x, y) ? sw::hitTest(layout, x, y)
+                    : !pad.shown && pointed(x, y) ? panel::hitAt(layout, x, y, sw::kGround)
                                                   : sw::Hit{};
     }
 
@@ -428,7 +428,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
             if (!moved) bar_ = {};
             return result = 0, true;
         }
-        const sw::Hit hit = sw::hitTest(layout, x - float(layout.x), y - float(layout.y));
+        const sw::Hit hit = panel::hitAt(layout, x - float(layout.x), y - float(layout.y), sw::kGround);
         if (hit.part == Part::None) {  // the world's, or another window's: nothing is typed here any longer
             if (left || m == WM_RBUTTONDOWN) show.typing = false, sw::endEdit(data, show.edit);
             return false;
@@ -479,7 +479,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
 
     void scrolled(float y) {  // the bar's thumb to the pointer, till the button comes up
         const Part part = Part(bar_.index);
-        const panel::Box track = sw::boxOf(layout, {part, -1});
+        const panel::Box track = panel::spotOf(layout, sw::Hit{part, -1});
         if (track.h > 0) sw::barTo(data, show, part == Part::CartBar, (y - float(layout.y) - track.y) / track.h);
     }
 
@@ -506,7 +506,7 @@ struct Window final : PlacedPart<sl::Model, sw::Layout, sl::rml, sl::bind, sl::r
             if (framed >= 0) typeDigit(framed, digit);
             return framed >= 0;
         }
-        const int page = show.cartFocus ? sw::kCartRows : show.rows;
+        const int page = show.cartFocus ? sw::cartRows(show) : show.rows;
         switch (wp) {
             case VK_BACK:
                 if (!typed()) return false;

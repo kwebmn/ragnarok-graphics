@@ -22,9 +22,11 @@ struct Entry {
 };
 
 // 3.0.18-beta.141 (the owner: «все» - the card handier): the rows' order - the friends online first (each kind in
-// the game's order), the party as the game lists it - as indices into `entries`; how many are online
+// the game's order), the party as the game lists it - as indices into `entries`; how many of those are online
+// 3.0.29-beta.58: the character's own row, the first of the game's friends, is not a friend («1 / 1 у мережі» with
+// none): left out there
 std::vector<int> order(const std::vector<Entry>& entries, Tab t);
-int onlineCount(const std::vector<Entry>& entries);
+int onlineCount(const std::vector<Entry>& entries, Tab t);
 // A person's menu (a right click, the controller's A): what may be done to them - `leader` the character leads the
 // party, `elsewhere` they are on another map (a way there); 3.0.24-beta.27: `invite` a friend may be asked into the
 // party (friendids::canInvite, [interface] party_invite) - «Запросити в групу» after the whisper

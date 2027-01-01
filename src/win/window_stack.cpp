@@ -193,7 +193,8 @@ static void sizingFrame(State& s, int targetWidth, int targetHeight, double k) {
                 z.sizes.setCells(key, windowsizes::cellsPulled(z.fromCells, z.step[size_t(*z.pulling)], x - z.x0,
                                                                y - z.y0));
             else if (list)  // 3.0.24-beta.52: whole rows, their size kept
-                z.sizes.setRows(key, windowsizes::rowsPulled(z.fromRows, z.step[size_t(*z.pulling)], y - z.y0));
+                z.sizes.setRows(key, windowsizes::rowsPulled(z.fromRows, z.step[size_t(*z.pulling)], y - z.y0,
+                                                              of(*z.pulling).least));
             else
                 z.sizes.set(key, windowsizes::pulled(z.from, z.w0, z.h0, z.w0 + (x - z.x0), z.h0 + (y - z.y0)));
         }
@@ -296,7 +297,7 @@ windowsizes::Cells cellsOf(winstack::Win w) {  // 3.0.24-beta.48
 
 int rowsOf(winstack::Win w) {  // 3.0.24-beta.52
     const char* key = sizeKey(w);
-    return key && isList(w) ? sizing().sizes.rows(key, of(w).rows) : of(w).rows;
+    return key && isList(w) ? std::max(of(w).least, sizing().sizes.rows(key, of(w).rows)) : of(w).rows;
 }
 
 uint64_t sizeStamp(winstack::Win w) {
@@ -377,7 +378,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                     z.pulling = w;
                     z.from = z.sizes.of(sizeKey(w));
                     z.fromCells = z.sizes.cells(sizeKey(w), kGridCells);  // 3.0.24-beta.48
-                    z.fromRows = z.sizes.rows(sizeKey(w), of(w).rows);  // 3.0.24-beta.52
+                    z.fromRows = rowsOf(w);  // 3.0.24-beta.52
                     z.w0 = b.w, z.h0 = b.h, z.x0 = x, z.y0 = y;
                     s.stack.raise(w);
                     result = 0;

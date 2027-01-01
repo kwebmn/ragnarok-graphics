@@ -88,6 +88,7 @@ constexpr uint32_t kMode = 0x772D60, kBattle = 0x772D54, kTyping = 0x772D58;
 // The character's account, the session's skills (a list: a node's next at +0, its SKILL_INFO at +8 - its id +4, its
 // name +0x1C, FUN_00642860)
 constexpr uint32_t kOwnAccount = 0x771F7C;
+constexpr size_t kSearchMost = 60;  // its letters, UTF-8
 constexpr int kAway = -4000;  // the game's chat window's x while the new one shows
 using GetTextFn = const char*(__attribute__((thiscall)) *)(uint32_t edit);
 using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* text);
@@ -107,7 +108,6 @@ struct Raw {
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.32: the chat drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     bool on = false, shown = false, moved = false, forced = false, oldTold = false, folded = false;
     bool overChat = false;  // 3.0.22-beta.48: the pointer over it (its keys scroll the history)
     bool overRows = false;  // 3.0.26-beta.10: over its rows (the key hints' drag line)
@@ -143,10 +143,6 @@ struct State {
     std::string rowsKey, key;
     std::string rowsTab;  // 3.0.26-beta.6: the rows' tab (the view kept only within one)
     int anchorTold = 0;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::map<uint32_t, ULONGLONG> hitAt;  // the monsters the character hit, when
     uint32_t exp[3] = {0, 0, 0};
     bool expKnown[3] = {false, false, false};
@@ -1011,16 +1007,13 @@ void makeRows(State& s) {
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the world's
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     const panel::Box& b = s.layout.glass;
-    const float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Chat, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Chat, game, s.targetW, s.targetH, float(s.layout.x) + b.x,
+              float(s.layout.y) + b.y, b.w, b.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Chat, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Chat);
     s.shown = false;
 }
 
@@ -1850,8 +1843,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, codePage, k, targetWidth, targetHeight);
     State& s = state();
-    s.sheetShown = s.sheet.frame("chat", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("chat", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 // 3.0.26-beta.7 (stage 5b): a press on the rows let go unmoved - the name's or the link's click (as the press did)
@@ -2294,6 +2287,10 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
         s.key.clear();
         LOG_INFO("chat: the search closed (%s)", why);
     };
+    const auto typed = [&s](const auto& how) {  // whole letters only
+        textfield::Field f{s.search};
+        if (how(f)) s.search = f.text;
+    };
     if (m == WM_KEYDOWN && wp == 'F' && ctrl && !alt && (inField || s.searching)) {
         if (s.searching) {
             close("Ctrl+F");
@@ -2314,18 +2311,15 @@ bool searchKey(UINT m, WPARAM wp, LPARAM lp) {
             return true;
         }
         if (wp == VK_BACK) {
-            while (!s.search.empty() && (uint8_t(s.search.back()) & 0xC0) == 0x80) s.search.pop_back();
-            if (!s.search.empty()) s.search.pop_back();
+            typed([](textfield::Field& f) { return textfield::backspace(f); });
             s.skipChar = 8;
             s.key.clear();
             return true;
         }
         return wp != VK_CONTROL && wp != VK_SHIFT && wp != VK_MENU && !ctrl;  // the game's keys held back
     }
-    if (m == WM_CHAR && wp >= 32 && !ctrl) {
-        const char c = char(wp);
-        s.search += utf8(s, std::string(1, c));
-        if (s.search.size() > 60) s.search.resize(60);
+    if (m == WM_CHAR && textfield::letter(unsigned(wp), ctrl, alt)) {
+        typed([&](textfield::Field& f) { return textfield::type(f, utf8(s, std::string(1, char(wp))), kSearchMost); });
         s.key.clear();
         return true;
     }

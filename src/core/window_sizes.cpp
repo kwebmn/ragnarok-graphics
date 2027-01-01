@@ -34,9 +34,8 @@ Cells Sizes::cells(const std::string& window, Cells fallback) const {
 
 void Sizes::setCells(const std::string& window, Cells c) { cells_[window] = clamped(c); }
 
-int rowsPulled(int from, float step, float dy) {
-    if (step <= 0) return std::clamp(from, kLeastListRows, kMostListRows);
-    return std::clamp(from + int(std::lround(dy / step)), kLeastListRows, kMostListRows);
+int rowsPulled(int from, float step, float dy, int least) {
+    return std::clamp(step > 0 ? from + int(std::lround(dy / step)) : from, least, kMostListRows);
 }
 
 int Sizes::rows(const std::string& window, int fallback) const {

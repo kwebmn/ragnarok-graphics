@@ -2,6 +2,7 @@
 
 #include <RmlUi/Core.h>
 
+#include <cmath>
 #include <cstdlib>
 
 namespace uagfx::uikit {
@@ -53,6 +54,15 @@ std::vector<Placed> Places::of(const char* part) const {
     for (const Found& f : found_)
         if (f.part == part) out.push_back(f.place);
     return out;
+}
+
+bool sized(Rml::ElementDocument* doc, panel::Standing& to) {
+    if (!doc || !doc->IsVisible()) return false;
+    const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
+    if (size.x <= 0 || size.y <= 0) return false;
+    to.w = int(std::ceil(size.x)), to.h = int(std::ceil(size.y));
+    to.glass = {0, 0, size.x, size.y};
+    return true;
 }
 
 std::vector<Placed> placesOf(Rml::ElementDocument* doc, const char* part) {

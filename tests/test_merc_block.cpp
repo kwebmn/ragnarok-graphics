@@ -1,6 +1,6 @@
 // 3.0.11-beta.216 (the owner: «в интерфейсе нету управления наемниками»): the hired mercenary's block under the
 // character block / the party's panel - its kind and level, its name, HP and SP bars, the contract's time left and its
-// loyalty; a click opens or closes its card (the game's Ctrl+R window, win/merc_card)
+// loyalty; a click opens or closes its window (the game's Ctrl+R one, win/companion_window)
 #include <algorithm>
 #include <string>
 #include <vector>
@@ -32,7 +32,7 @@ TEST(merc_block_layout_and_hit) {
 TEST(merc_block_picture_and_words) {
     const mercblock::Layout L = mercblock::layout(0, 0, 220, 1.0f);
     mercblock::Info i;
-    i.kind = merccard::Kind::Archer;
+    i.kind = companion::Kind::Archer;
     i.name = "Rowan";
     i.level = 5;
     i.hp = 300;

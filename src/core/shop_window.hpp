@@ -5,7 +5,7 @@
 
 #include "core/scroll_bar.hpp"
 #include "core/text_field.hpp"
-#include "core/window_panel.hpp"
+#include "core/window_spots.hpp"
 
 namespace uagfx::refindex {
 struct Shop;
@@ -21,7 +21,7 @@ namespace uagfx::shopwin {
 // A ware is its place in Data::wares wherever one is named; only the frame the keys move goes by rows.
 enum class Tab : uint8_t { Buy, Sell };
 constexpr int kMostBought = 30000;  // a cart row's most when bought (the purchase packet's amount is a short)
-constexpr int kListRows = 10, kCartRows = 6;
+constexpr int kListRows = 10, kLeastListRows = 6, kCartRows = 6;  // the cart's with the list's ten
 
 struct Ware {  // a thing of the deal's list, as the game keeps it
     int id = 0;
@@ -113,7 +113,7 @@ struct Hit {
 
 struct Show {
     Hit over;  // what the mouse points at
-    int rows = kListRows;  // 3.0.24-beta.52: the list's - its corner's (win/window_stack), 4-16
+    int rows = kListRows;  // 3.0.24-beta.52: the list's - its corner's (win/window_stack), 6-16
     int scroll = 0, cartScroll = 0;  // the first row seen of the list, of the cart
     bool typing = false, caretOn = false;  // the search has the keys
     textfield::Field search;
@@ -126,6 +126,9 @@ struct Show {
     std::string said;  // for a while in the note's place: why nothing went, what is asked first
 };
 uint64_t keyOf(const Show& sh);
+// 3.0.29-beta.58: the cart's rows, always as many fewer than the list's: both sides grow and shrink with the corner
+// (of a shorter list alone the window kept its height, an empty band under it)
+int cartRows(const Show& sh);
 
 std::vector<int> shownOf(const std::vector<Ware>& wares, const std::string& search);  // the names holding it, any case
 int framedWare(const Data& d, const Show& sh);  // -1 none
@@ -187,14 +190,7 @@ std::vector<FooterKey> footerKeys(const Texts& t, Tab tab);
 int iconSide(float scale);
 float rowStep(float scale);  // 3.0.24-beta.52: a list row's height - the corner's step
 
-struct Spot {
-    Hit hit;
-    panel::Box box;
-};
-struct Layout : panel::Standing {
-    std::vector<Spot> spots;  // where each part is on the screen, the upper ones first
-};
-Hit hitTest(const Layout& L, float x, float y);
-panel::Box boxOf(const Layout& L, const Hit& hit);  // 0 wide: not on the screen
+using Layout = panel::Spots<Hit>;
+constexpr Hit kGround{Part::Body, -1};  // where nothing else of it is
 
 }  // namespace uagfx::shopwin

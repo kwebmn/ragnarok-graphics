@@ -62,7 +62,7 @@ bool key(textfield::Field& f, UINT m, WPARAM wp, size_t most, Result& result) {
         return true;
     }
     if (m == WM_CHAR) {
-        if (!ctrl && wp >= 32 && wp != 127 && textfield::type(f, typedUtf8(unsigned(wp)), most))
+        if (textfield::letter(unsigned(wp), ctrl, alt) && textfield::type(f, typedUtf8(unsigned(wp)), most))
             result = Result::Changed;
         return true;
     }

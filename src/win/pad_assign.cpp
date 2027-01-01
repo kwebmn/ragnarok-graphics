@@ -13,10 +13,10 @@
 #include "win/game_camera.hpp"
 #include "win/hotbar.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/uaui.hpp"
 #include "win/ui_sheet.hpp"
+#include "win/window_input.hpp"
 
 namespace uagfx::win::padassignwin {
 namespace {
@@ -26,8 +26,8 @@ namespace pa = uagfx::padassign;
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.35: drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false, sheetSony = false;
-    std::vector<Words> sheetWords;
+    bool sheetSony = false;
+    std::vector<pa::Words> words;
     bool open = false, shown = false;
     std::string value, what;
     int level = 0;
@@ -35,10 +35,6 @@ struct State {
     std::vector<pa::Row> rows;
     std::vector<int> slots;  // each row's cell of the bar
     pa::Layout layout;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::string key;
     float k = 0;
     int targetW = 0, targetH = 0;
@@ -67,40 +63,22 @@ void readRows(State& s) {  // the buttons that use the bar's cells, as the layou
     if (s.focus >= int(s.rows.size())) s.focus = 0;
 }
 
-std::vector<Words> gdiWords(const std::vector<pa::Words>& in) {
-    std::vector<Words> out;
-    for (const pa::Words& w : in)
-        out.push_back(Words{w.box, utf8Wide(w.text), w.rgb, w.px, w.bold,
-                            UINT(w.align == pa::Align::Right    ? DT_RIGHT
-                                 : w.align == pa::Align::Center ? DT_CENTER
-                                                                : DT_LEFT),
-                            false});
-    return out;
-}
-
 void render(State& s, bool sony) {
     using settings::Text;
     const settings::Lang l = language();
-    std::vector<Words> words = gdiWords(pa::words(s.layout, s.rows, s.what, settings::tr(l, Text::AssignTitle),
-                                            settings::tr(l, Text::AssignPut), settings::tr(l, Text::AssignCancel),
-                                            settings::tr(l, Text::AssignEmpty), sony));
-    s.sheetWords = std::move(words);  // 3.0.18-beta.35: the words for uaUI's sheet (.158: no picture)
+    s.words = pa::words(s.layout, s.rows, s.what, settings::tr(l, Text::AssignTitle), settings::tr(l, Text::AssignPut),
+                        settings::tr(l, Text::AssignCancel), settings::tr(l, Text::AssignEmpty), sony);
     s.sheetSony = sony;
     ++s.sheetGen;
 }
 
 void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const RECT r{LONG(int64_t(s.layout.x) * client.right / s.targetW),
-                 LONG(int64_t(s.layout.y) * client.bottom / s.targetH),
-                 LONG(int64_t(s.layout.x + s.layout.w) * client.right / s.targetW + 1),
-                 LONG(int64_t(s.layout.y + s.layout.h) * client.bottom / s.targetH + 1)};
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PadAssign, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::PadAssign, game, s.targetW, s.targetH, s.layout.x, s.layout.y, s.layout.w,
+              s.layout.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::PadAssign, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::PadAssign);
     s.shown = false;
 }
 
@@ -177,15 +155,15 @@ static void fillSheet(State& s, uisheet::Content& c) {
     const float y = L.hints.y + (L.hints.h - kGlyph * sc) / 2;
     s.sheet.glyph(c, int(padglyph::Button::A), s.sheetSony, L.hints.x, y, kGlyph * sc);
     s.sheet.glyph(c, int(padglyph::Button::B), s.sheetSony, L.hints.x + 140 * sc, y, kGlyph * sc);
-    uisheet::sayGdi(c, s.sheetWords);
+    c.say(s.words);
 }
 
 void frame(HWND game, double k, int targetWidth, int targetHeight) {
     frameInner(game, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("pad assign", s.shown, true, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("pad assign", s.shown, true, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

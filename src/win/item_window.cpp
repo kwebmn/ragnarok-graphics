@@ -7,6 +7,7 @@
 
 #include "core/char_status.hpp"
 #include "core/gear_compare.hpp"
+#include "core/item_info.hpp"
 #include "core/item_ui.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
@@ -190,10 +191,9 @@ struct State final : ThingsWindow {
         std::vector<gearcompare::Thing> gear;
         std::string now;
         for (const gameitem::Thing& t : gameitem::worn()) {
-            const std::string plus = t.refine ? "+" + std::to_string(t.refine) + " " : "";
-            const std::string name = plus + clienttables::itemWords(t.id, true, codePage);
+            const std::string name = iteminfo::refined(t.refine, clienttables::itemWords(t.id, true, codePage));
             gear.push_back({t.id, t.refine, t.worn, name, cardsOf(t.cards)});
-            now += " " + plus + "#" + std::to_string(t.id) + (gearcompare::find(t.id) ? "" : "?");
+            now += " " + iteminfo::refined(t.refine, "#" + std::to_string(t.id)) + (gearcompare::find(t.id) ? "" : "?");
         }
         worn = int(gear.size());
         if (now != wornTold)

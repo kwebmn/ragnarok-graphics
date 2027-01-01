@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "core/window_panel.hpp"
+#include "core/window_spots.hpp"
 
 namespace Rml {
 class Element;
@@ -43,5 +44,32 @@ private:
     };
     std::vector<Found> found_;
 };
+
+// 3.0.29-beta.58 (the audit 31.12, task 16): a window as it is on the screen - its size, its glass; false: not there
+bool sized(Rml::ElementDocument* doc, panel::Standing& to);
+
+// A window's part as its markup calls it (data-hit)
+template <class Part>
+struct Named {
+    Part part;
+    const char* word;
+};
+template <class Part, size_t N>
+const char* wordOf(const Named<Part> (&parts)[N], Part part) {  // "" none of them
+    for (const Named<Part>& n : parts)
+        if (n.part == part) return n.word;
+    return "";
+}
+
+// ... and where each of them is now, in the table's order: a press falls on the first that is there
+template <class Part, size_t N, class Hit>
+bool spotted(Rml::ElementDocument* doc, const Named<Part> (&parts)[N], panel::Spots<Hit>& to) {
+    if (!sized(doc, to)) return false;
+    to.spots.clear();
+    const Places at(doc);  // one walk for them all
+    for (const Named<Part>& n : parts)
+        for (const Placed& p : at.of(n.word)) to.spots.push_back({{n.part, p.index}, p.box});
+    return true;
+}
 
 }  // namespace uagfx::uikit

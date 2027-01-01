@@ -145,15 +145,10 @@ void PlacedWindow::moveTo(int x, int y, bool forGood) {
 // The game's own mouse kept from its glass
 void PlacedWindow::keepMouse(bool here) {
     const uapad::gamewindow::Blocker blocker = windowstable::of(win).blocker;
-    RECT client{};
-    if (!here || !GetClientRect(game_, &client)) {
-        uapad::gamewindow::setBlocked(blocker, nullptr, nullptr, false);
-        return;
-    }
+    if (!here) return freeMouse(blocker);
     const panel::Standing& s = stands();
-    const RECT r = clientBox(client, targetW, targetH, float(s.x) + s.glass.x, float(s.y) + s.glass.y, s.glass.w,
-                             s.glass.h);
-    uapad::gamewindow::setBlocked(blocker, game_, &r, false);
+    uagfx::win::keepMouse(blocker, game_, targetW, targetH, float(s.x) + s.glass.x, float(s.y) + s.glass.y, s.glass.w,
+                          s.glass.h);
 }
 
 void PlacedWindow::draw(FrameRecord& record, gpu::Renderer& renderer) {

@@ -30,10 +30,9 @@ namespace lco = logincontinue;
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.40: the card drawn by uaUI (before the world)
     int sheetGen = 0;
-    bool sheetShown = false;
     std::vector<Words> words;
     float k = 0, scale = 1;
-    int targetW = 0, targetH = 0;
+    int targetH = 0;
     unsigned codePage = 0;
     std::string chosen;  // the account picked in «Змінити акаунт» (the game's words; "" the one used last)
     int index = -1;      // the account shown: its place on the shelf
@@ -41,20 +40,12 @@ struct State {
     lco::Show show;
     lco::Account account;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     // «Змінити акаунт»'s list: its own picture under (or over) the link
     bool dropOpen = false;
     logincard::DropLayout drop;  // in the target's pixels
     int dropHover = -1;
     std::vector<logincard::DropRow> rows;
     std::string dropKey;
-    panel::Picture dropPicture;
-    uint32_t dropTexture = 0;
-    int dropTexW = 0, dropTexH = 0;
-    bool dropUpload = false;
 };
 
 State& state() {
@@ -124,7 +115,6 @@ static void frameInner(double k, int targetWidth, int targetHeight, unsigned cod
     State& s = state();
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
     s.targetH = targetHeight;
     s.codePage = codePage;
     const accounts::Shelf& shelf = accountsstore::shelf();
@@ -231,8 +221,8 @@ void frame(double k, int targetWidth, int targetHeight, unsigned codePage) {
     State& s = state();
     s.sheet.anywhere = true;
     const int gen = s.sheetGen ^ (s.dropOpen ? (s.dropHover + 2) * 7919 : 0);  // ▾'s list and its row lit too
-    s.sheetShown = s.sheet.frame("login continue", uaui::readyAnywhere() && s.k > 0 && s.sheetGen > 0, true,
-                                 s.layout.x, s.layout.y, gen, [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("login continue", uaui::readyAnywhere() && s.k > 0 && s.sheetGen > 0, true,
+                  s.layout.x, s.layout.y, gen, [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

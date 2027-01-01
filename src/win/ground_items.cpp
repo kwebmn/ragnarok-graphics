@@ -28,22 +28,17 @@ constexpr uint32_t kGround = 0x0B0F16, kText = 0xEEF2F8, kCardRgb = 0xD3A6FF, kG
 constexpr size_t kMost = 48;  // labels at most at once
 
 struct Label {
-    std::string text;  // 3.0.18-beta.38: uaUI\'s - its words, colour, plain or framed, size
+    std::string text;  // 3.0.18-beta.38: uaUI's - its words, colour, plain or framed, size
     uint32_t rgb = 0;
     bool plain = true;
     int w = 0, h = 0;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int x = 0, y = 0;
 };
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.38: the names drawn by uaUI (the world's layer), said again each frame
     int sheetGen = 0;
-    bool sheetShown = false;
     float scale = 1;
     int targetW = 0, targetH = 0;
     gi::Ground ground;
@@ -173,8 +168,8 @@ void frame(HWND game, bool names, bool highlight, unsigned codePage, double k, i
     frameInner(game, names, highlight, codePage, k, targetWidth, targetHeight);
     State& s = state();
     s.sheet.world = true;
-    s.sheetShown = s.sheet.frame("ground items", s.used > 0 && s.k > 0, false, 0, 0, ++s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("ground items", s.used > 0 && s.k > 0, false, 0, 0, ++s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::groundwin

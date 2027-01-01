@@ -53,6 +53,10 @@ struct Snapped {
     int x = 0, y = 0;
     int guideX = -1, guideY = -1;
 };
+// 3.0.29-beta.58: what of a part takes the pointer, known by the place the game's mouse is kept from - whole pixels of
+// the game's, k of the picture's each, so up to two off the part's own edge: an edge within one of them of the
+// picture's is that edge. Dragged to the top of the screen the hotbar stood two pixels under it
+Box solidIn(const Box& blocked, const Box& picture, float k);
 Snapped snap(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int within);
 // 3.0.27-beta.14 (RO Classic+ idea 11: «сетка и прилипание»): [interface] layout_grid - the box's top left on the
 // grid's nearest lines `step` pixels apart (0: none) where it snapped to no edge; those lines its guides

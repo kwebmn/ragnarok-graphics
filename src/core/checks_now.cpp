@@ -8,6 +8,82 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.58 (win/guild_card on win/placed_part, win/guild_facts)
+        {"guild_window_29b58", "3.0.29-beta.58", "interface.guild",
+         {"«Guild» keeps its place and its corner",
+          "«Гільдія» пам'ятає місце, кут стоїть",
+          "«Гильдия» помнит место, угол стоит"},
+         {"Open «Guild» (Alt+G), move it, pull its corner, close it and open it again: it stands where you left it, "
+          "and its top left corner does not move while you pull. Type into the search of the members: Ctrl+A, Ctrl+V "
+          "and Delete work. Open «Expel from the guild…» and close the window: the question is gone when it opens "
+          "again. A problem - the window jumps, letters land elsewhere, or a button answers for another member.",
+          "Відкрийте «Гільдія» (Alt+G), пересуньте, потягніть за кут, закрийте й відкрийте знову: вікно стоїть там, "
+          "де ви його лишили, а лівий верхній кут не рухається, поки ви тягнете. Пишіть у пошуку учасників: Ctrl+A, "
+          "Ctrl+V і Delete працюють. Відкрийте «Вигнати з гільдії…» і закрийте вікно: коли воно відкриється знову, "
+          "питання вже немає. Проблема - вікно стрибає, букви йдуть в інше місце або кнопка відповідає за іншого "
+          "учасника.",
+          "Откройте «Гильдия» (Alt+G), передвиньте, потяните за угол, закройте и откройте снова: окно стоит там, "
+          "где вы его оставили, а левый верхний угол не движется, пока вы тянете. Пишите в поиске участников: "
+          "Ctrl+A, Ctrl+V и Delete работают. Откройте «Изгнать из гильдии…» и закройте окно: когда оно откроется "
+          "снова, вопроса уже нет. Проблема - окно прыгает, буквы идут в другое место или кнопка отвечает за другого "
+          "участника."}},
+        // 3.0.29-beta.58 (win/menu_window on win/live_card, uikit/menu_live)
+        {"menu_29b58", "3.0.29-beta.58", "interface.menu",
+         {"The menu and the death screen can be moved",
+          "Меню й екран загибелі можна пересувати",
+          "Меню и экран гибели можно передвигать"},
+         {"Press Esc: take the menu by its empty edge and move it. «Keys» in it scrolls when the screen is low, "
+          "«Back» is always in sight. A button answers when the mouse button is let go over it; ↑ ↓ and Enter choose "
+          "as before, the controller too. A problem - a button does something else, or the menu stands off the "
+          "screen.",
+          "Натисніть Esc: візьміть меню за порожній край і пересуньте. «Клавіші» в ньому гортаються, коли екран "
+          "низький, «Назад» завжди видно. Кнопка відповідає, коли ви відпускаєте над нею кнопку миші; ↑ ↓ і Enter "
+          "вибирають, як раніше, контролер теж. Проблема - кнопка робить щось інше або меню стоїть за краєм екрана.",
+          "Нажмите Esc: возьмите меню за пустой край и передвиньте. «Клавиши» в нём прокручиваются, когда экран "
+          "низкий, «Назад» всегда на виду. Кнопка отвечает, когда вы отпускаете над ней кнопку мыши; ↑ ↓ и Enter "
+          "выбирают, как раньше, контроллер тоже. Проблема - кнопка делает что-то другое или меню стоит за краем "
+          "экрана."}},
+        // 3.0.29-beta.58 (core/shop_window cartRows, the table's least rows)
+        {"shop_corner_29b58", "3.0.29-beta.58", "interface.shop",
+         {"The NPC's shop: its corner makes the window lower",
+          "Крамниця NPC: кут робить вікно нижчим",
+          "Магазин NPC: угол делает окно ниже"},
+         {"Pull the corner of the shop's window up and down: the list and the cart get shorter and longer together, "
+          "from 6 to 16 rows, and no empty room stays under them. A problem - a gap under the list, or rows over the "
+          "footer.",
+          "Потягніть кут вікна крамниці вгору і вниз: список і кошик коротшають і довшають разом, від 6 до 16 "
+          "рядків, і порожнього місця під ними немає. Проблема - порожнеча під списком або рядки поверх підвалу "
+          "вікна.",
+          "Потяните угол окна магазина вверх и вниз: список и корзина укорачиваются и удлиняются вместе, от 6 до 16 "
+          "строк, и пустого места под ними нет. Проблема - пустота под списком или строки поверх нижнего края окна."}},
+        // 3.0.29-beta.58 (win/companion_window: one window for both, win/companion_facts)
+        {"companions_29b58", "3.0.29-beta.58", "interface.homun",
+         {"«Homunculus» and «Mercenary» keep their places",
+          "«Гомункул» і «Найманець» пам'ятають місце",
+          "«Гомункул» и «Наёмник» помнят место"},
+         {"If you have a homunculus (Alt+R) or a mercenary (Ctrl+R): move its window, leave the game and come back "
+          "- it stands there. A skill dragged shows its own picture at the cursor and lands on the bar. A problem - "
+          "a skill does not land, or the feeding or a level does nothing.",
+          "Якщо у вас є гомункул (Alt+R) або найманець (Ctrl+R): пересуньте його вікно, вийдіть з гри й поверніться "
+          "- воно стоїть там само. Навичка, яку ви тягнете, показує біля курсора свою картинку і лягає на панель. "
+          "Проблема - навичка не лягає або годування чи рівень нічого не робить.",
+          "Если у вас есть гомункул (Alt+R) или наёмник (Ctrl+R): передвиньте его окно, выйдите из игры и вернитесь "
+          "- оно стоит там же. Навык, который вы тянете, показывает у курсора свою картинку и ложится на панель. "
+          "Проблема - навык не ложится или кормление либо уровень ничего не делает."}},
+        // 3.0.29-beta.58 (pad/win/runtime: the windows' buttons as tables)
+        {"pad_windows_29b58", "3.0.29-beta.58", "pad.enabled",
+         {"The controller's buttons in every window",
+          "Кнопки контролера в кожному вікні",
+          "Кнопки контроллера в каждом окне"},
+         {"With a controller walk through the windows you use - «Items», «Equipment», «Skills», «Guild», the "
+          "storage, the trade, the shop, the menu: the D-pad moves, and every button does what its hint says. A "
+          "problem - a button does nothing, or it does what it should do in another window.",
+          "З контролером пройдіться вікнами, якими користуєтеся, - «Речі», «Спорядження», «Навички», «Гільдія», "
+          "склад, обмін, крамниця, меню: хрестовина рухає вибір, і кожна кнопка робить те, що каже її підказка. "
+          "Проблема - кнопка нічого не робить або робить те, що мала б в іншому вікні.",
+          "С контроллером пройдитесь по окнам, которыми пользуетесь, - «Вещи», «Снаряжение», «Навыки», «Гильдия», "
+          "склад, обмен, магазин, меню: крестовина двигает выбор, и каждая кнопка делает то, что говорит её "
+          "подсказка. Проблема - кнопка ничего не делает или делает то, что должна в другом окне."}},
         // 3.0.29-beta.57 (win/shop_window on win/placed_part, core/scroll_bar)
         {"shop_list_29b57", "3.0.29-beta.57", "interface.shop",
          {"The NPC's shop: a bar beside its lists",

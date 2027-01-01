@@ -19,7 +19,7 @@
 #include "win/game_memory.hpp"
 #include "win/guild_card.hpp"
 #include "win/log.hpp"
-#include "win/merc_card.hpp"
+#include "win/companion_facts.hpp"
 #include "win/net_predict.hpp"
 #include "win/net_smooth.hpp"
 
@@ -335,7 +335,7 @@ void packet(void* connection, uint16_t id, const uint8_t* data) {
     if (id == mercpacket::kSkills && data) {  // 3.0.11-beta.218: the mercenary's skills, for its card's list
         uint16_t len = 0;
         std::memcpy(&len, data + 2, 2);
-        merccardwin::skillsSeen(data, len);
+        companionwin::skillsSeen(data, len);
     }
     if (!inGameWorld()) return;
     const ULONGLONG now = GetTickCount64();

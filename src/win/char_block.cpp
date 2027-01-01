@@ -111,7 +111,7 @@ struct State {
     int fightHp = 0, fightSp = 0;
     ULONGLONG lastHitAt = 0, costAt = 0;
     float hpCost = -1, spCost = -1;
-    ULONGLONG warnAt = 0, levelAt = 0;
+    ULONGLONG levelAt = 0;
     int lastBase = 0, lastJob = 0;
     cb::View shownView = cb::View::Full;  // 3.0.11-beta.49: compact while the windows are open
     int hoverId = 0, pressedButton = -1;  // 3.0.11-beta.51: what is pointed at since when (its tip after 0.4 s)
@@ -282,17 +282,14 @@ cb::Texts texts() {
 void uiRect(float& x, float& y, float& w, float& h);
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the game's
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     panel::Box b = s.layout.block;
     float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
     uiRect(x0, y0, b.w, b.h);  // 3.0.18-beta.50 (R-VMGJE8): as uaUI draws it - its clicks and the editor's frame
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Character, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Character, game, s.targetW, s.targetH, x0, y0, b.w, b.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Character, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Character);
     s.shown = false;
 }
 
@@ -937,9 +934,7 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     // the block as the player set it while windows are open too - beta.49 folded it to compact under «Речі»,
     // «Характеристики» and «Довідник» alone, its buttons gone with it (the one that opened the window among them)
     const cb::View view = s.view;
-    if (view != s.shownView) {
-        s.shownView = view;
-    }
+    s.shownView = view;
     // 3.0.11-beta.235: the session's rows at the last levels (as the last frame's numbers had them)
     s.layout = cb::layout(view, panelLook, int(std::lround(10 * scale)), int(std::lround(10 * scale)), scale,
                           cb::lastLevels(s.data));
@@ -1079,7 +1074,6 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     d.homun = upkeepwatch::homun();
     const bool low = cb::lowHp(d);
     if (low && !s.wasLow) {
-        s.warnAt = now;
         s.warnUntil = now + kWarnMs;
         LOG_INFO("character: low HP - %d of %d", d.hp, d.hpMost);
     }

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/hotbar_panel.hpp"
+#include "core/item_info.hpp"
 #include "core/item_window.hpp"
 #include "core/pick_card.hpp"
 #include "core/reference_index.hpp"
@@ -334,7 +335,7 @@ void fill(State& s, bool padNow) {
         const pc::Entry& e = s.entries[size_t(at)];
         EntryView v;
         v.index = at;
-        v.name = e.refine > 0 ? "+" + std::to_string(e.refine) + " " + e.name : e.name;
+        v.name = iteminfo::refined(e.refine, e.name);
         v.inside = e.inside;
         v.colour = e.colour;
         v.icon = s.icons.of(e.icon);

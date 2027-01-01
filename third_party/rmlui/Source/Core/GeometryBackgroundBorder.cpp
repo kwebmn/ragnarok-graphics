@@ -103,6 +103,10 @@ void GeometryBackgroundBorder::DrawBorder(const BorderMetrics& metrics, EdgeSize
 		draw_edge[BOTTOM] || draw_edge[LEFT],
 	};
 
+	// uaRO Graphics 3.0.29-beta.58: a corner's colour runs from one of its sides to the other, but not to one that has no
+	// width - to that one's colour, white when none was given: light dots at the ends of a rounded tab's underline
+	const auto corner_color = [&](Edge edge, Edge other) { return border_colors[edge_sizes[edge] > 0 ? edge : other]; };
+
 	for (int corner = 0; corner < 4; corner++)
 	{
 		const Edge edge0 = Edge((corner + 3) % 4);
@@ -111,8 +115,8 @@ void GeometryBackgroundBorder::DrawBorder(const BorderMetrics& metrics, EdgeSize
 		if (draw_corner[corner])
 		{
 			DrawBorderCorner(Corner(corner), metrics.positions_outer[corner], metrics.positions_inner[corner],
-				metrics.positions_circle_center[corner], metrics.outer_radii[corner], metrics.inner_radii[corner], border_colors[edge0],
-				border_colors[edge1]);
+				metrics.positions_circle_center[corner], metrics.outer_radii[corner], metrics.inner_radii[corner],
+				corner_color(edge0, edge1), corner_color(edge1, edge0));
 		}
 
 		if (draw_edge[edge1])

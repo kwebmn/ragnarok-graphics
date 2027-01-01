@@ -74,13 +74,7 @@ struct State {
     bool hover = false, hoverBook = false;
     std::map<std::pair<int, int>, panel::Picture> pictures;  // by monster and side
     int picturesFor = -2;  // 3.0.11-beta.76: win/pack_pictures' iconsStamp() they were made for
-    std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
-    ULONGLONG shownAt = 0, goneAt = 0;  // 3.0.11-beta.46: the concept's motion - it fades in and out, 4 px
     bool uiShown = false;  // 3.0.18-beta.18: drawn by uaUI this frame
     // 3.0.27-beta.12 (RO Classic+ idea 17): whom each monster hits, the names heard (0x0095, 0x0195) to say whom, the
     // one to ask the server's name of; the one the card shows (the target, or a boss in sight with no target)
@@ -182,21 +176,15 @@ tc::Texts texts() {
 void uiRect(float& x, float& y, float& w, float& h);
 
 void block(const State& s, HWND game) {  // the mouse's clicks on the card are its own
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     panel::Box b = s.layout.card;
     float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
     uiRect(x0, y0, b.w, b.h);  // 3.0.18-beta.53: as uaUI draws it - its clicks and the editor's frame
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Target, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Target, game, s.targetW, s.targetH, x0, y0, b.w, b.h);
 }
 
 void hide(State& s) {
     s.uiShown = false;
-    if (s.shown) {
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Target, nullptr, nullptr, false);
-        s.goneAt = GetTickCount64();  // its last picture fades out
-    }
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Target);
     s.shown = false;
     s.hover = s.hoverBook = false;
 }
@@ -663,17 +651,7 @@ void frame(HWND game, bool on, bool padHints, bool whom, bool bossFrame, unsigne
         s.layout = tc::layout(s.data, t, targetWidth / 2, s.layout.y, scale, hover);
     }
     s.hoverBook = hoverBook;
-    const std::string key = std::to_string(cls) + ';' + std::to_string(s.layout.w) + 'x' + std::to_string(s.layout.h) +
-                            ';' + std::to_string(scale) + ';' + (hover ? "h" : "") + (hoverBook ? "b" : "") +
-                            (s.data.picture ? "p" : "") + (s.data.pad ? (s.data.padSony ? "S" : "X") : "") + ';' +
-                            std::to_string(s.data.hp) + ';' + std::to_string(s.data.cells) + ';' + s.data.whom;
     s.uiShown = uiFrame(s);  // 3.0.18-beta.18: by uaUI while [interface] uaui is on
-    if (!s.uiShown) {
-        if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()); drawn != s.key) {
-            s.key = drawn;  // its grounds
-        }
-    }
-    if (!s.shown) s.shownAt = now;
     s.shown = true;
     block(s, game);
 }

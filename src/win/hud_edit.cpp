@@ -58,7 +58,6 @@ constexpr float kGripGame = 14;  // the grip's side, off the part's bottom right
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.35: the editor drawn by uaUI (said again each frame it shows)
     int sheetGen = 0;
-    bool sheetShown = false;
     bool read = false;
     hudlayout::Layout layout;
     bool perChar = false;   // 3.0.11-beta.288: [interface] layout_per_char
@@ -243,7 +242,7 @@ void block(State& s, HWND game, bool all) {  // the world takes no clicks while 
         RECT client{};
         if (game && GetClientRect(game, &client)) uapad::gamewindow::setBlocked(Blocker::HudEdit, game, &client, true);
     } else if (s.blocking) {
-        uapad::gamewindow::setBlocked(Blocker::HudEdit, nullptr, nullptr, false);
+        freeMouse(Blocker::HudEdit);
     }
     s.blocking = all;
 }
@@ -477,7 +476,7 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
         const int y0 = int(int64_t(r.top) * targetH / client.bottom);
         const int x1 = int(int64_t(r.right) * targetW / client.right);
         const int y1 = int(int64_t(r.bottom) * targetH / client.bottom);
-        s.solid[size_t(i)] = hudlayout::Box{x0, y0, std::max(1, x1 - x0), std::max(1, y1 - y0)};
+        s.solid[size_t(i)] = hudlayout::solidIn(hudlayout::Box{x0, y0, x1 - x0, y1 - y0}, s.boxes[size_t(i)], s.k);
     }
     const float scale = uistyle::partScale(k);
     // 3.0.27-beta.14 (idea 11: «заглушки для частей, которых сейчас нет»): a part never on the screen yet, framed at
@@ -627,8 +626,8 @@ void frame(HWND game, double k, int targetW, int targetH) {
     State& s = state();
     const bool busy = s.on || s.hover >= 0 || s.gripPart >= 0 || s.drag >= 0 || s.sizing >= 0;  // .46: else none
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
-    s.sheetShown = s.sheet.frame("hud edit", s.shown && s.k > 0 && busy, true, 0, 0, ++s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("hud edit", s.shown && s.k > 0 && busy, true, 0, 0, ++s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

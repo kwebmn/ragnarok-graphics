@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 
+#include "core/window_sizes.hpp"
 #include "core/window_stack.hpp"
 #include "pad/win/game_window.hpp"
 
@@ -38,7 +39,7 @@ struct Row {
     bool (*moving)() = nullptr;                         // its title dragged now (those that dock to «Речі»)
     const char* size = nullptr;                         // its line in uaro-graphics\window-sizes.txt
     Corner corner = Corner::No;
-    int rows = 0;  // Corner::Rows: how many till it is pulled
+    int rows = 0, least = 0;  // Corner::Rows: how many till it is pulled, the fewest
 
     constexpr Row hides(void (*h)()) const { return with([&](Row& r) { r.hide = h; }); }
     constexpr Row clicks(bool (*m)(HWND, UINT, WPARAM, LPARAM, LRESULT&)) const {
@@ -50,8 +51,9 @@ struct Row {
     constexpr Row moves(void (*to)(int, int, bool), bool (*now)() = nullptr) const {
         return with([&](Row& r) { r.moveTo = to, r.moving = now; });
     }
-    constexpr Row sized(const char* line, Corner c = Corner::Scale, int listRows = 0) const {
-        return with([&](Row& r) { r.size = line, r.corner = c, r.rows = listRows; });
+    constexpr Row sized(const char* line, Corner c = Corner::Scale, int listRows = 0,
+                        int fewest = windowsizes::kLeastListRows) const {
+        return with([&](Row& r) { r.size = line, r.corner = c, r.rows = listRows, r.least = fewest; });
     }
 
 private:

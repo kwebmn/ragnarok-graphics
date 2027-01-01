@@ -187,6 +187,10 @@ constexpr const char* kKills = "uaro-graphics\\kills.txt";
 constexpr const char* kCollection = "uaro-graphics\\collection.txt";
 // 3.0.11-beta.96: «Навички»'s place («at 0.2 0.15») and its tab («tab 2»)
 constexpr const char* kSkillsState = "uaro-graphics\\skills-state.txt";
+// 3.0.29-beta.58: the homunculus' and the mercenary's windows' places
+constexpr const char* kHomunState = "uaro-graphics\\homun-state.txt";
+constexpr const char* kMercState = "uaro-graphics\\merc-state.txt";
+constexpr const char* kGuildState = "uaro-graphics\\guild-state.txt";  // ... and the guild's
 // 3.0.11-beta.241: the chat's size by its corner («width 640», «rows 10»)
 constexpr const char* kChatState = "uaro-graphics\\chat-state.txt";
 // 3.0.18-beta.120: our windows closed by ✕ (core/closed_windows)

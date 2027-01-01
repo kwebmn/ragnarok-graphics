@@ -155,7 +155,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int
 
 int countOf(const gc::Layout& L, gc::Part part) {
     int n = 0;
-    for (const gc::HitBox& b : L.hits) n += b.part == part ? 1 : 0;
+    for (const gc::Layout::Spot& b : L.spots) n += b.hit.part == part ? 1 : 0;
     return n;
 }
 
@@ -204,12 +204,11 @@ TEST(uikit_guild_skills_tab_laid_out_with_every_part_pressable) {
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     if (!error.empty()) std::printf("RmlUi: %s", error.c_str());
     CHECK_EQ(error, std::string());
-    const gc::Layout core = gc::layout(1920, 1080, 1);
-    gc::Layout L = core;
+    gc::Layout L;
     CHECK(gl::refit(d, L));
-    std::printf("  guild window %d x %d (core %d x %d)\n", L.w, L.h, core.w, core.h);
+    std::printf("  guild window %d x %d (core %.0f)\n", L.w, L.h, double(gc::kHigh));
     CHECK(std::abs(L.w - 760) <= 2);
-    CHECK(std::abs(L.h - core.h) <= 3);
+    CHECK(std::abs(float(L.h) - gc::kHigh) <= 3);
     CHECK_EQ(countOf(L, gc::Part::Tab), gc::kTabs);
     CHECK_EQ(countOf(L, gc::Part::Skill), 14);
     CHECK(countOf(L, gc::Part::Plus) >= 4);
@@ -219,15 +218,15 @@ TEST(uikit_guild_skills_tab_laid_out_with_every_part_pressable) {
     const std::vector<uikit::Placed> area = uikit::placesOf(d, "area"), side = uikit::placesOf(d, "side");
     CHECK(area.size() == 1 && side.size() == 1);
     if (area.size() == 1 && side.size() == 1)
-        for (const gc::HitBox& b : L.hits) {  // the lists inside their places, every row whole
-            if (b.part == gc::Part::Skill) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
-            if (b.part == gc::Part::Use || b.part == gc::Part::Raise)
+        for (const gc::Layout::Spot& b : L.spots) {  // the lists inside their places, every row whole
+            if (b.hit.part == gc::Part::Skill) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
+            if (b.hit.part == gc::Part::Use || b.hit.part == gc::Part::Raise)
                 CHECK(b.box.x >= side[0].box.x && b.box.x + b.box.w <= side[0].box.x + side[0].box.w + 0.5f);
         }
-    for (const gc::HitBox& b : L.hits)
-        if (b.part == gc::Part::Plus) {
-            const gc::Hit h = gc::hitTest(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2);
-            CHECK(h.part == gc::Part::Plus && h.index == b.index);  // over its row, the smaller box wins
+    for (const gc::Layout::Spot& b : L.spots)
+        if (b.hit.part == gc::Part::Plus) {
+            const gc::Hit h = panel::hitAt(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2, gc::kGround);
+            CHECK(h.part == gc::Part::Plus && h.index == b.hit.index);  // over its row, the smaller box wins
         }
     rmlhost::close(d);
 }
@@ -239,7 +238,7 @@ TEST(uikit_guild_members_tab_its_rows_heads_and_the_card) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Member), gc::kMemberRows);
     CHECK_EQ(countOf(L, gc::Part::Head), 4);  // the class is no sort
@@ -249,8 +248,8 @@ TEST(uikit_guild_members_tab_its_rows_heads_and_the_card) {
     CHECK_EQ(countOf(L, gc::Part::Pick), 0);  // its list closed
     const std::vector<uikit::Placed> area = uikit::placesOf(d, "area");
     if (area.size() == 1)
-        for (const gc::HitBox& b : L.hits)
-            if (b.part == gc::Part::Member) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
+        for (const gc::Layout::Spot& b : L.spots)
+            if (b.hit.part == gc::Part::Member) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
     rmlhost::close(d);
 }
 
@@ -263,7 +262,7 @@ TEST(uikit_guild_info_positions_expelled_and_the_notice_load) {
         Rml::ElementDocument* d =
             rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
         CHECK_EQ(error, std::string());
-        gc::Layout L = gc::layout(1920, 1080, 1);
+        gc::Layout L;
         CHECK(gl::refit(d, L));
         if (tab == gc::Tab::Info) CHECK_EQ(countOf(L, gc::Part::AllMembers), 1);
         if (tab == gc::Tab::Positions) CHECK_EQ(countOf(L, gc::Part::Position), 4);
@@ -292,7 +291,7 @@ TEST(uikit_guild_shorter_lists_without_errors) {
     const std::string added = rmlhost::log().substr(logBefore);
     if (!added.empty()) std::printf("RmlUi said: %s\n", added.c_str());
     CHECK(added.find("out of bounds") == std::string::npos);
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Use), 0);  // a member: no buttons
     rmlhost::close(d);
@@ -305,7 +304,7 @@ TEST(uikit_guild_its_size_follows_the_scale) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 100, 50, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1.5f);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK(std::abs(L.w - 1140) <= 3);
     rmlhost::close(d);
@@ -327,7 +326,7 @@ TEST(uikit_guild_no_guild_two_cards) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     std::printf("  no guild: %d x %d\n", L.w, L.h);
     CHECK(std::abs(L.w - 600) <= 2);
@@ -373,7 +372,7 @@ TEST(uikit_guild_skills_groups_show_their_names) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     Rml::ElementList heads;
     d->GetElementsByClassName(heads, "gwgr");
@@ -424,7 +423,7 @@ TEST(uikit_guild_member_actions_as_the_chat_buttons) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Action), 4);  // still each one pressable
     const std::vector<Rml::Element*> acts = shownOf(d, "gwac");
@@ -536,7 +535,7 @@ TEST(uikit_guild_the_masters_position_list_in_the_card) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::PickBox), 1);
     CHECK_EQ(countOf(L, gc::Part::Pick), 19);
@@ -544,12 +543,12 @@ TEST(uikit_guild_the_masters_position_list_in_the_card) {
     const std::vector<uikit::Placed> side = uikit::placesOf(d, "side");
     CHECK_EQ(side.size(), size_t(1));
     std::vector<int> ids;
-    for (const gc::HitBox& b : L.hits)
-        if (b.part == gc::Part::Pick) {
-            ids.push_back(b.index);
+    for (const gc::Layout::Spot& b : L.spots)
+        if (b.hit.part == gc::Part::Pick) {
+            ids.push_back(b.hit.index);
             if (side.size() == 1) CHECK(b.box.y + b.box.h <= side[0].box.y + side[0].box.h + 0.5f);
-            const gc::Hit h = gc::hitTest(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2);
-            CHECK(h.part == gc::Part::Pick && h.index == b.index);
+            const gc::Hit h = panel::hitAt(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2, gc::kGround);
+            CHECK(h.part == gc::Part::Pick && h.index == b.hit.index);
         }
     CHECK(ids.size() == 19 && ids.front() == 1 && ids.back() == 19);
     rmlhost::close(d);
@@ -573,7 +572,7 @@ TEST(uikit_guild_asks_at_the_foot) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::AskField), 1);
     CHECK_EQ(countOf(L, gc::Part::AskYes), 1);
@@ -607,7 +606,7 @@ TEST(uikit_guild_the_masters_position_editor_in_the_side) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Field), 2);
     CHECK_EQ(countOf(L, gc::Part::Toggle), 2);
@@ -618,9 +617,9 @@ TEST(uikit_guild_the_masters_position_editor_in_the_side) {
     const std::vector<uikit::Placed> side = uikit::placesOf(d, "side");
     CHECK_EQ(side.size(), size_t(1));
     if (side.size() == 1)
-        for (const gc::HitBox& b : L.hits)
-            if (b.part == gc::Part::Field || b.part == gc::Part::Toggle || b.part == gc::Part::Step ||
-                b.part == gc::Part::Save || b.part == gc::Part::Cancel) {
+        for (const gc::Layout::Spot& b : L.spots)
+            if (b.hit.part == gc::Part::Field || b.hit.part == gc::Part::Toggle || b.hit.part == gc::Part::Step ||
+                b.hit.part == gc::Part::Save || b.hit.part == gc::Part::Cancel) {
                 CHECK(b.box.x >= side[0].box.x - 0.5f && b.box.x + b.box.w <= side[0].box.x + side[0].box.w + 0.5f);
                 CHECK(b.box.y + b.box.h <= side[0].box.y + side[0].box.h + 0.5f);
             }
@@ -656,20 +655,20 @@ TEST(uikit_guild_all_twenty_positions_fit_unfolded) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Position), 20);
     CHECK_EQ(countOf(L, gc::Part::Unfold), 0);
     const std::vector<uikit::Placed> area = uikit::placesOf(d, "area");
     if (area.size() == 1)
-        for (const gc::HitBox& b : L.hits)
-            if (b.part == gc::Part::Position) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
+        for (const gc::Layout::Spot& b : L.spots)
+            if (b.hit.part == gc::Part::Position) CHECK(b.box.y + b.box.h <= area[0].box.y + area[0].box.h + 0.5f);
     rmlhost::close(d);
     m = gl::Model{};
     gl::fill(m, frameOf(gc::Tab::Positions, 1, 6, true, 20), iconOf, nullptr, nullptr);
     d = rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    L = gc::layout(1920, 1080, 1);
+    L = {};
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Position), 4);
     CHECK_EQ(m.positions.folded, Rml::String("Ще 16 посад без людей"));
@@ -692,7 +691,7 @@ TEST(uikit_guild_the_masters_alliances_pressable) {
         Rml::ElementDocument* d =
             rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
         CHECK_EQ(error, std::string());
-        gc::Layout L = gc::layout(1920, 1080, 1);
+        gc::Layout L;
         CHECK(gl::refit(d, L));
         CHECK_EQ(countOf(L, gc::Part::Ally), master ? 2 : 0);
         CHECK_EQ(countOf(L, gc::Part::Enemy), master ? 1 : 0);
@@ -719,7 +718,7 @@ TEST(uikit_guild_the_masters_emblem_list) {
     Rml::ElementDocument* d =
         rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
     CHECK_EQ(error, std::string());
-    gc::Layout L = gc::layout(1920, 1080, 1);
+    gc::Layout L;
     CHECK(gl::refit(d, L));
     CHECK_EQ(countOf(L, gc::Part::Emblem), 1);
     CHECK_EQ(countOf(L, gc::Part::EmblemFile), 1);  // the fitting one only
@@ -795,6 +794,98 @@ std::vector<gl::Frame> everyState() {
     frames.push_back(frameOf(gc::Tab::Expelled, 1, 6));
     frames.push_back(frameOf(gc::Tab::Notice, 1, 6));
     return frames;
+}
+
+// 3.0.29-beta.58: a press falls on the first of the places there, as the module lists them - in each tab and state
+// every place's middle is its own, not that of what it lies over or under
+TEST(uikit_guild_each_place_is_pressed_at_its_middle) {
+    size_t all = 0;
+    for (const gl::Frame& f : everyState()) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, f, iconOf, nullptr, nullptr, actIcon);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        gc::Layout L;
+        CHECK(gl::refit(d, L));
+        for (const gc::Layout::Spot& b : L.spots) {
+            if (b.hit.part == gc::Part::Title) continue;  // the head's ground: its middle may hold the head's own
+            const gc::Hit at = panel::hitAt(L, b.box.x + b.box.w / 2, b.box.y + b.box.h / 2, gc::kGround);
+            if (at != b.hit)
+                std::printf("  tab %d: the middle of %s %d is %s %d\n", int(f.tab), gl::wordOf(b.hit.part), b.hit.index,
+                            gl::wordOf(at.part), at.index);
+            CHECK(at == b.hit);
+            ++all;
+        }
+        rmlhost::close(d);
+    }
+    CHECK(all > 200);
+}
+
+// The members' bar: a place to press wider than it is drawn, all of the track; its thumb as much of it as is seen of
+// the list, and where; none once all of them are
+TEST(uikit_guild_the_members_bar) {
+    for (const float s : {1.0f, 1.5f}) {
+        static gl::Model m;
+        m = gl::Model{};
+        gl::fill(m, frameOf(gc::Tab::Members, s, 51, true, 4, [](gc::Show& sh) { sh.first[1] = 34; }), iconOf, nullptr,
+                 nullptr);
+        std::string error;
+        Rml::ElementDocument* d =
+            rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
+        CHECK_EQ(error, std::string());
+        gc::Layout L;
+        CHECK(gl::refit(d, L));
+        const panel::Box bar = panel::spotOf(L, gc::Hit{gc::Part::MembersBar, -1});
+        const std::vector<Rml::Element*> track = shownOf(d, "gwsck"), thumb = shownOf(d, "gwsct");
+        CHECK(track.size() == 1 && thumb.size() == 1);
+        if (track.size() != 1 || thumb.size() != 1) return;
+        const float top = track[0]->GetAbsoluteTop(), high = track[0]->GetClientHeight();
+        const float from = thumb[0]->GetAbsoluteTop() - top, size = thumb[0]->GetClientHeight();
+        CHECK(bar.w >= 14 * s && track[0]->GetClientWidth() <= 6 * s && std::fabs(bar.h - high) <= 1);
+        CHECK(std::fabs(size - high / 3) <= 1.5f && std::fabs(from + size - high) <= 1.5f);  // the last 17 of 51
+        rmlhost::close(d);
+        gl::fill(m, frameOf(gc::Tab::Members, s, gc::kMemberRows), iconOf, nullptr, nullptr);
+        CHECK_EQ(m.members.bar.size, 0.0f);
+    }
+}
+
+// Ctrl+A in a field: its words lit as chosen - in the one typed into alone
+TEST(uikit_guild_a_fields_words_all_chosen) {
+    struct Case {
+        gc::Tab tab;
+        std::function<void(gc::Show&)> typed;
+        const char* field;
+    };
+    const Case cases[] = {
+        {gc::Tab::Members, [](gc::Show& s) { s.typing = true, s.search = "mem"; }, "gwse"},
+        {gc::Tab::Members, [](gc::Show& s) { s.ask = gc::Ask::Expel, s.asked = 1001, s.reason = "away"; }, "gwafd"},
+        {gc::Tab::Positions, [](gc::Show& s) { s.pos = {2, "Guard", true, false, 5, 0}, s.position = 2; }, "gwfd"},
+        {gc::Tab::Notice, [](gc::Show& s) { s.editing = true, s.subject = "To all", s.body = "Tonight"; }, "gwfd"},
+    };
+    for (const Case& c : cases)
+        for (const bool all : {false, true}) {
+            static gl::Model m;
+            m = gl::Model{};
+            gl::Frame f = frameOf(c.tab, 1, 20, true, 4, c.typed);
+            f.typing = c.tab == gc::Tab::Members && !f.ask.shown, f.all = all;
+            gl::fill(m, f, iconOf, nullptr, nullptr);
+            std::string error;
+            Rml::ElementDocument* d =
+                rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& to) { gl::bind(to, m); }, 300, 100, &error);
+            CHECK_EQ(error, std::string());
+            const std::vector<Rml::Element*> fields = shownOf(d, c.field);
+            CHECK(!fields.empty());
+            for (size_t i = 0; i < fields.size(); ++i) {
+                if (fields[i]->GetTagName() != "ua-field") continue;
+                const int anchor = fields[i]->GetAttribute<int>("anchor", -1);
+                CHECK_EQ(anchor, all && i == 0 ? 0 : -1);
+            }
+            CHECK(shownOf(d, "gwchosen").empty());  // the notice's words of many lines: not the one typed into
+            rmlhost::close(d);
+        }
 }
 
 TEST(uikit_guild_no_bare_words_in_flex_boxes) {
@@ -939,7 +1030,7 @@ TEST(uikit_guild_nothing_hidden_under_its_places_bottom) {
         Rml::ElementDocument* d =
             rmlhost::load(gl::rml(), [&](Rml::DataModelConstructor& c) { gl::bind(c, m); }, 300, 100, &error);
         CHECK_EQ(error, std::string());
-        gc::Layout L = gc::layout(1920, 1080, 1);
+        gc::Layout L;
         CHECK(gl::refit(d, L));
         std::string first;
         const int n = hiddenUnder(d, 1e9f, first);

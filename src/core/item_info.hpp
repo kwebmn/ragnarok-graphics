@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace uagfx::iteminfo {
@@ -23,6 +24,10 @@ struct Info {
     int refine = 0, refineRaw = 0;   // +0x40: +1 to +20 (else 0), as the windows show it; as the game has it
 };
 Info of(const uint8_t raw[kSize]);
+// A thing's name with its refinement before it: «+8 Gakkung Bow»
+inline std::string refined(int refine, const std::string& name) {
+    return refine > 0 ? '+' + std::to_string(refine) + ' ' + name : name;
+}
 
 // 3.0.29-beta.55: what is worn is not in the bag's list. The session keeps the gear worn apart, in ten places by the
 // bits of `worn` - a two-hander in both hands', a full helm in three; the arrows worn stay in the bag, known by their

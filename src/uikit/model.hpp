@@ -56,6 +56,15 @@ bool put(Doc& doc, const char* name, T& to, U&& now) {
     return true;
 }
 
+// The whole of a model said anew, the document told when anything of it is another
+template <class Doc, class Model>
+bool whole(Doc& doc, Model& to, Model now) {
+    if (to == now) return false;
+    to = std::move(now);
+    doc.dirtyAll();
+    return true;
+}
+
 // Several of them, the document told once of all when any is another: Values(doc)(title, t.title)(hint, t.hint)
 template <class Doc>
 class Values {

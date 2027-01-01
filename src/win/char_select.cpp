@@ -70,10 +70,6 @@ struct State {
     cs::Show show;
     cs::Layout layout;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int told = 0;
     ULONGLONG clickMs = 0;  // the last click on a place (two on it: into the game - the window may get no double click)
     int clickPlace = -1;
@@ -157,17 +153,14 @@ void render(State& s) {
 }
 
 void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     const panel::Box& b = s.layout.glass;
-    const float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::CharSelect, game, &r, false);
+    keepMouse(Blocker::CharSelect, game, s.targetW, s.targetH, float(s.layout.x) + b.x, float(s.layout.y) + b.y,
+              b.w, b.h);
 }
 
 void hide(State& s) {
     if (s.shown) {
-        uapad::gamewindow::setBlocked(Blocker::CharSelect, nullptr, nullptr, false);
+        freeMouse(Blocker::CharSelect);
         s.slots.clear();  // they name the pictures
         s.figures.clear();
     }
@@ -433,7 +426,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     State& s = state();
     s.live.raise();  // 3.0.18-beta.43: at its place in the windows' stack
-    if (!s.shown || s.k <= 0 || ((s.picture.width <= 0 || s.picture.height <= 0) && !s.sheetShown)) return;
+    if (!s.shown || s.k <= 0 || !s.sheetShown) return;
     int cursor = -1, cx = 0, cy = 0;
     if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
     const panel::Box& g = s.layout.glass;

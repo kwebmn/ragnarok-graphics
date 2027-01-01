@@ -24,11 +24,12 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/app/*.cpp src/core/settings/*.cpp
         src/win/accounts_store.cpp src/win/answer_card.cpp src/win/ask_card.cpp src/win/cart_window.cpp
         src/win/char_diary.cpp src/win/char_make.cpp src/win/char_select.cpp src/win/chatroom_window.cpp
-        src/win/command_window.cpp src/win/console.cpp src/win/detail_window.cpp src/win/emote_window.cpp
-        src/win/equip_window.cpp src/win/game_logins.cpp src/win/game_skill.cpp src/win/gear.cpp
-        src/win/gear_sets.cpp src/win/guild_card.cpp src/win/homun_ai_files.cpp
-        src/win/homun_card.cpp src/win/hud_edit.cpp src/win/info_card.cpp src/win/item_lists.cpp src/win/item_window.cpp
-        src/win/login_*.cpp src/win/macro_card.cpp src/win/menu_window.cpp src/win/merc_card.cpp
+        src/win/command_window.cpp src/win/companion_window.cpp src/win/console.cpp src/win/detail_window.cpp
+        src/win/emote_window.cpp src/win/equip_window.cpp src/win/game_logins.cpp src/win/game_skill.cpp
+        src/win/gear.cpp src/win/gear_sets.cpp src/win/guild_card.cpp src/win/guild_emblem.cpp
+        src/win/guild_facts.cpp src/win/homun_ai_files.cpp
+        src/win/hud_edit.cpp src/win/info_card.cpp src/win/item_lists.cpp src/win/item_window.cpp
+        src/win/login_*.cpp src/win/macro_card.cpp src/win/menu_window.cpp src/win/merc_block.cpp
         src/win/mob_card.cpp src/win/msg_box.cpp src/win/my_shop.cpp src/win/npc_talk.cpp src/win/old_windows.cpp
         src/win/open_page.cpp src/win/options_card.cpp src/win/own_windows.cpp src/win/party_setup.cpp
         src/win/pet_card.cpp src/win/pick_card.cpp src/win/placed_window.cpp src/win/popup_window.cpp
@@ -46,16 +47,16 @@ if(CMAKE_SYSTEM_PROCESSOR STREQUAL "i686" AND CMAKE_BUILD_TYPE STREQUAL "Release
         src/win/whisper_window.cpp
         src/core/accounts.cpp src/core/answer_card.cpp src/core/ask_card.cpp src/core/card_names.cpp
         src/core/cart_window.cpp src/core/char_diary.cpp src/core/char_make.cpp src/core/char_select.cpp
-        src/core/client_patch.cpp src/core/command_card.cpp src/core/computer.cpp
+        src/core/client_patch.cpp src/core/command_card.cpp src/core/companion_card.cpp src/core/computer.cpp
         src/core/config.cpp src/core/console_box.cpp src/core/console_pins.cpp src/core/console_tiles.cpp
-        src/core/death_recap.cpp src/core/emote_card.cpp src/core/equip_sets.cpp src/core/equip_window.cpp
+        src/core/death_recap.cpp src/core/equip_sets.cpp src/core/equip_window.cpp
         src/core/first_game.cpp src/core/game_colours.cpp src/core/gear_compare.cpp src/core/graphics_test.cpp
-        src/core/guild_card.cpp src/core/guild_tabs.cpp src/core/homun_ai.cpp src/core/homun_card.cpp
+        src/core/guild_card.cpp src/core/guild_tabs.cpp src/core/homun_ai.cpp
         src/core/hud_layout_panel.cpp
         src/core/info_card.cpp src/core/ini_upgrade.cpp src/core/install_ping.cpp src/core/item_elements.cpp
         src/core/item_elements_data.cpp src/core/item_pick.cpp src/core/item_window.cpp src/core/launcher.cpp
         src/core/layout_migration.cpp src/core/log_files.cpp src/core/login_*.cpp src/core/macro_card.cpp
-        src/core/menu_window.cpp src/core/merc_ai.cpp src/core/merc_card.cpp src/core/mob_search.cpp
+        src/core/menu_window.cpp src/core/merc_ai.cpp src/core/mob_search.cpp
         src/core/my_shop.cpp src/core/npc_talk.cpp src/core/options_card.cpp src/core/party_setup.cpp
         src/core/pet_card.cpp src/core/pick_card.cpp src/core/popup_card.cpp src/core/reference_live.cpp
         src/core/reference_now.cpp src/core/reference_pack.cpp src/core/reference_pages.cpp

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/item_info.hpp"
 #include "core/item_window.hpp"
 #include "core/reference_index.hpp"
 #include "core/settings/strings.hpp"
@@ -263,8 +264,7 @@ void fill(State& s, uint32_t account, bool padNow, unsigned codePage) {
         const vs::Row& r = s.rows[i];
         const gameitem::Thing& t = s.things[i];
         RowView v;
-        v.name = gameitem::name(t, codePage, &v.inside);
-        if (t.refine > 0) v.name = "+" + std::to_string(t.refine) + " " + v.name;
+        v.name = iteminfo::refined(t.refine, gameitem::name(t, codePage, &v.inside));
         v.colour = infocardwin::nameHex(t.id, t.raw, uitheme::Group::Trade);
         v.icon = s.icons.of(clienttables::itemIcon(t.id, itemwin::iconSide(s.scale), 4 * s.scale));
         v.stock = settings::fmt(say(Text::VendStock), {std::to_string(r.stock)});

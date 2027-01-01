@@ -70,7 +70,7 @@ Ui& ui() {
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(Blocker::Recap, nullptr, nullptr, false);
+    if (s.shown) freeMouse(Blocker::Recap);
     s.shown = false;
     ui().doc.show(false);
 }
@@ -137,10 +137,7 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     u.doc.place(s.x, s.y);
     u.doc.show(true);
     s.shown = true;
-    RECT client{};
-    if (!GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
-    uapad::gamewindow::setBlocked(Blocker::Recap, game, &r, false);
+    keepMouse(Blocker::Recap, game, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

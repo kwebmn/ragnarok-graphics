@@ -17,15 +17,22 @@ int gameButton(Action a) {
 
 std::vector<int> order(const std::vector<Entry>& entries, Tab t) {
     std::vector<int> out;
-    for (int pass = 0; pass < 2; ++pass)
+    const auto take = [&](auto which) {
         for (size_t i = 0; i < entries.size(); ++i)
-            if (t == Tab::Party ? pass == 0 : entries[i].online == (pass == 0)) out.push_back(int(i));
+            if (which(entries[i])) out.push_back(int(i));
+    };
+    if (t == Tab::Party) {
+        take([](const Entry&) { return true; });
+    } else {
+        take([](const Entry& e) { return e.online && !e.self; });
+        take([](const Entry& e) { return !e.online && !e.self; });
+    }
     return out;
 }
 
-int onlineCount(const std::vector<Entry>& entries) {
+int onlineCount(const std::vector<Entry>& entries, Tab t) {
     int n = 0;
-    for (const Entry& e : entries) n += e.online;
+    for (const int i : order(entries, t)) n += entries[size_t(i)].online;
     return n;
 }
 

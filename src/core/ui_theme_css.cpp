@@ -696,6 +696,52 @@ ua-field { white-space: pre; image-color: #c9a55b6b; }
              vertical-align: middle; }
 .mw .quick { display: flex; margin-bottom: 10dp; }
 .mw .quick .btn { margin-left: 0; margin-right: 6dp; }
+/* 3.0.29-beta.58: the game's menu and its death (uikit/menu_live), as it was painted - the frame of the one under the
+   pointer or the arrows is twice as thick and its words stand still */
+.mnu { width: 288dp; padding: 15dp; }
+.mnu.wide { width: 388dp; }
+.mnu.keys { width: 528dp; }
+.mnu .mnt { display: block; height: 28dp; line-height: 28dp; margin-bottom: 10dp; font-size: 17dp; font-weight: bold;
+            white-space: nowrap; }
+.mnu.dead .mnt { color: #ff5a4e; }
+.mnu .mnb { display: flex; align-items: center; box-sizing: border-box; height: 38dp; margin-top: 8dp; padding: 0 13dp;
+            border-radius: 8dp; background-color: #ffffff0d; border: 1dp #ffffff1a; font-size: 14dp; }
+.mnu .mnb.apart { margin-top: 18dp; }
+.mnu .mnb:hover, .mnu .mnb.on { padding: 0 12dp; background-color: #ffffff1f; border: 2dp #e6cb8acc; }
+.mnu .mnb.first { background-color: #c9a55b29; border-color: #e6cb8a8c; color: #e6cb8a; font-weight: bold; }
+.mnu .mnb.first:hover, .mnu .mnb.first.on { background-color: #c9a55b42; border-color: #e6cb8ae6; }
+.mnu .mnbw { display: block; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mnu .mnbk { display: block; flex-shrink: 0; margin-left: 8dp; font-size: 12dp; font-weight: normal; color: #9aa3b5; }
+.mnu .mnh { display: block; margin-bottom: 10dp; padding: 4dp 10dp 8dp 10dp; border-radius: 8dp;
+            background-color: #00000040; }
+.mnu .mnht { display: block; line-height: 20dp; font-size: 12.5dp; font-weight: bold; color: #ff5a4e; }
+.mnu .mnhr { display: block; line-height: 19dp; font-size: 12dp; color: #9aa3b5; }
+.mnu .mnhr.last { font-weight: bold; color: #eceff5; }
+.mnu .mnk { display: block; overflow-y: auto; }
+.mnu .mnkr { display: flex; margin-bottom: 4dp; line-height: 19dp; }
+.mnu .mnkk { display: block; flex-shrink: 0; width: 180dp; margin-right: 14dp; font-size: 13dp; font-weight: bold;
+             color: #e6cb8a; }
+.mnu .mnkw { display: block; flex: 1; font-size: 12.5dp; }
+/* 3.0.29-beta.58: the party's settings (uikit/party_setup_live) */
+.pst { width: 384dp; padding: 17dp; }
+.pst .pstt { display: block; height: 32dp; line-height: 32dp; margin-bottom: 4dp; font-size: 15dp; font-weight: bold; }
+.pst .pstr { display: block; margin-bottom: 10dp; }
+.pst .pstn { display: block; line-height: 20dp; margin-bottom: 2dp; font-size: 12dp; color: #9aa3b5; }
+.pst .pstc { position: relative; display: flex; }
+.pst .psto { display: block; flex: 1; box-sizing: border-box; height: 34dp; line-height: 32dp; border-radius: 8dp;
+             background-color: #ffffff0a; border: 1dp #ffffff24; font-size: 13dp; text-align: center;
+             white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pst .psto.two, .pst .pstb .btn.two { margin-left: 10dp; }
+.pst .psto:hover { background-color: #ffffff1a; }
+.pst .psto.on { background-color: #c9a55b42; border-color: #c9a55bd9; font-weight: bold; }
+.pst .lit .psto { border-color: #c9a55b99; }
+.pst .lit .psto.on { border: 2dp #e6cb8a; line-height: 30dp; }
+.pst .fixed .psto { background-color: #ffffff0a; color: #9aa3b5; }
+.pst .fixed .psto.on { background-color: #c9a55b24; border-color: #c9a55b73; }
+.pst .pstw { display: block; margin-bottom: 6dp; font-size: 11.5dp; text-align: center; color: #9aa3b5; }
+.pst .pstb { display: flex; }
+.pst .pstb .btn { box-sizing: border-box; flex: 1; height: 38dp; line-height: 24dp; margin-left: 0;
+                  font-size: 13.5dp; text-align: center; }
 .petw { width: 340dp; }
 .lw .namerow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8dp; }
 .lw .name { font-size: 15dp; font-weight: bold; color: #e6cb8a; }
@@ -1622,7 +1668,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .skl .fb.hot { background-color: #ffffff1f; }
 .skl .fb.go { border-color: #6ea3ff4d; background-color: #6ea3ff14; color: #7e889a; font-weight: bold; }
 .skl .fb.go.on { border-color: #6ea3ffe6; background-color: #6ea3ff52; color: #eef2f8; }
-/* 3.0.18-beta.98: the homunculus' and the mercenary's cards live (uikit/companion_live) - 320dp */
+/* 3.0.18-beta.98: the homunculus' and the mercenary's windows (uikit/companion_live) - 320dp */
 .lw.cmp { width: 26.6667rem; padding: 1.3333rem 1.3333rem 0.6667rem 1.3333rem; font-size: 1rem;
     box-sizing: border-box; }
 .cmp .head { display: block; height: 2.5rem; line-height: 2.5rem; padding-right: 2.3333rem; }
@@ -1632,8 +1678,9 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .cmp .x.hot { background-color: #ffffff24; }
 .cmp .nrow { display: flex; justify-content: space-between; align-items: center; height: 2rem;
     margin: 0.1667rem 0 0.5rem 0; }
-.cmp .cn { font-size: 1.25rem; font-weight: bold; color: #e6cb8a; }
-.cmp .clv { font-size: 1.0417rem; color: #9aa3b5; }
+.cmp .cn { display: block; flex: 1; font-size: 1.25rem; font-weight: bold; color: #e6cb8a; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }
+.cmp .clv { display: block; flex-shrink: 0; margin-left: 0.6667rem; font-size: 1.0417rem; color: #9aa3b5; }
 .cmp .b { display: block; margin-bottom: 0.5833rem; }
 .cmp .bl { display: flex; justify-content: space-between; height: 1.3333rem; line-height: 1.3333rem;
     margin-bottom: 0.0833rem;
@@ -1663,15 +1710,16 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .cmp .shd { display: block; height: 1.6667rem; line-height: 1.5rem; margin-bottom: 0.3333rem; font-size: 1rem;
     font-weight: bold;
             color: #e6cb8a; border-bottom: 0.0833rem #c9a55b73; box-sizing: border-box; }
-.cmp .shd.focus { color: #f3c653; }
 .cmp .sks { display: block; }
 .cmp .sk { display: flex; align-items: center; height: 1.6667rem; margin-bottom: 0.1667rem;
     padding: 0 0.3333rem 0 0.5rem;
            border-radius: 0.5rem; border: 0.125rem #00000000; box-sizing: border-box; }
 .cmp .sk.hot { background-color: #ffffff12; }
 .cmp .sk.pad { border-color: #c9a55be6; }
-.cmp .skn { display: block; flex: 1; font-size: 1rem; color: #eef2f8; white-space: nowrap; overflow: hidden; }
-.cmp .skn.dash { color: #9aa3b5; }
+.cmp .skn { display: block; flex: 1; font-size: 1rem; color: #eef2f8; white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; }
+.cmp .dash { display: block; height: 1.6667rem; line-height: 1.6667rem; margin-bottom: 0.1667rem;
+    padding-left: 0.625rem; font-size: 1rem; color: #9aa3b5; }
 .cmp .ar { display: block; width: 1.3333rem; height: 1.3333rem; line-height: 1.3333rem; text-align: center;
     border-radius: 0.4167rem;
            font-size: 1rem; font-weight: bold; color: #eef2f8; background-color: #ffffff0f; }
@@ -1689,6 +1737,11 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
     text-align: center;
            border-radius: 0.5rem; font-size: 0.9167rem; color: #e0675c; }
 .cmp .rm.hot { background-color: #e0675c1f; }
+/* 3.0.29-beta.58: the controller's buttons, as high as the link they stand in for */
+.cmp .pads { display: flex; justify-content: center; align-items: center; height: 1.5rem; margin-top: 1.3333rem; }
+.cmp .pb { display: flex; align-items: center; flex-shrink: 0; margin: 0 0.5833rem; font-size: 0.9583rem;
+    color: #eef2f8; white-space: nowrap; }
+.cmp .pb img { display: block; flex-shrink: 0; margin-right: 0.4167rem; }
 /* 3.0.18-beta.99: the NPC's shop live (uikit/shop_live) - 1000dp: the list 520dp, the cart 424dp beside it */
 .lw.shl { width: 83.3333rem; padding: 0; font-size: 1rem; box-sizing: border-box; }
 .shl .head { display: flex; align-items: center; height: 3.8333rem; padding: 0 4.3333rem 0 1.3333rem; }
@@ -1734,8 +1787,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .shl .hwt { display: block; width: 5.3333rem; text-align: right; }
 .shl .ha { display: block; width: 8.6667rem; text-align: center; }
 .shl .hs { display: block; width: 7.5rem; text-align: right; margin: 0 2.5rem 0 0.8333rem; }
-.shl .wlist { display: block; position: relative; height: 29.1667rem; }
-.shl .cart { display: block; position: relative; height: 17.5rem; }
+.shl .wlist, .shl .cart { display: block; position: relative; }  /* as high as their rows are many */
 .shl .none { display: block; margin: 0.5rem; font-size: 1rem; color: #7e889a; }
 .shl .wlist .none { font-size: 1.0417rem; color: #9aa3b5; }
 .shl .wr, .shl .line { display: flex; align-items: center; position: relative; height: 2.9167rem;
@@ -2036,9 +2088,11 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .gdw .gwc5 { display: block; width: 4.1667rem; text-align: right; white-space: nowrap; }
 .gdw .gwdn { display: block; width: 0.6667rem; height: 0.6667rem; border-radius: 0.3333rem; background-color: #4cc777; }
 .gdw .gwdn.gwdf { background-color: #5c6370; }
-.gdw .gwsc { position: absolute; right: 0; top: 5rem; width: 0.4167rem; height: 40rem; border-radius: 0.2083rem;
-             background-color: #ffffff0d; }
-.gdw .gwsct { position: absolute; left: 0; width: 0.4167rem; border-radius: 0.2083rem; background-color: #ffffff47; }
+.gdw .gwsc { position: absolute; right: 0; top: 5rem; width: 1.25rem; height: 40rem; }  /* wider than it is drawn */
+.gdw .gwsck { position: absolute; right: 0; top: 0; width: 0.4167rem; height: 40rem; border-radius: 0.2083rem;
+              background-color: #ffffff0d; }
+.gdw .gwsct { position: absolute; right: 0; width: 0.4167rem; border-radius: 0.2083rem; background-color: #ffffff47; }
+.gdw .gwtall.gwchosen { background-color: #c9a55b6b; }  /* as ua-field shows the words chosen */
 .gdw .gwsep { display: block; height: 0.0833rem; margin: 0.8333rem 0 0.3333rem 0; background-color: #ffffff14; }
 .gdw .gwacs { display: flex; flex-wrap: wrap; }
 .gdw .gwai { display: block; margin: 0.5rem 0.5rem 0 0; }

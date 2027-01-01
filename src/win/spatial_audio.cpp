@@ -34,7 +34,7 @@ using CoCreateFn = HRESULT(WINAPI*)(REFCLSID, IUnknown*, DWORD, REFIID, void**);
 
 struct State {
     CRITICAL_SECTION lock;
-    bool started = false, ready = false, failed = false;
+    bool started = false, ready = false;
     volatile bool quit = false;  // 3.0.4-beta.1: stop()'s word to the thread
     bool com = false;            // its thread in COM (left at its end)
     std::string device;          // its output device ("" Windows' default)
@@ -200,7 +200,6 @@ void play(State& s) {  // until it is asked to end or the stream does
 DWORD WINAPI run(void*) {
     State& s = state();
     s.ready = open(s);
-    s.failed = !s.ready;
     SetEvent(s.up);
     if (s.ready && !win::attempt("spatial sound", [&] { play(s); }, false)) giveUp(s);
     close(s);

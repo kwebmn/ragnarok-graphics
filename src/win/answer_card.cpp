@@ -15,7 +15,6 @@
 #include "core/report_texts.hpp"
 #include "core/settings/strings.hpp"
 #include "pad/win/game_window.hpp"
-#include "win/game_camera.hpp"
 #include "win/log.hpp"
 #include "win/notifier.hpp"
 #include "win/paths.hpp"
@@ -36,7 +35,6 @@ constexpr float kLine = 18;               // a line of the developer's words at 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.31: the card drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     std::vector<Words> words;
     std::vector<reports::Answer> list;  // the file's, newest first
     FILETIME stamp{};
@@ -50,11 +48,9 @@ struct State {
     size_t more = 0;  // 3.0.20-beta.17: the card's other new answers
     long long newestId = 0;
     ULONGLONG shownAt = 0;
-    bool shown = false, dirty = true, upload = true;
+    bool shown = false, dirty = true;
     card::Geometry geometry;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0, x = 0, y = 0, targetW = 0, targetH = 0;
+    int x = 0, y = 0, targetW = 0, targetH = 0;
     float k = 0, scale = 1;
     card::Part hover = card::Part::None, pressed = card::Part::None;
 };
@@ -114,7 +110,7 @@ void hide(State& s) {
     if (!s.shown) return;
     s.shown = false;
     s.hover = s.pressed = card::Part::None;
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Card, nullptr, nullptr, false);
+    freeMouse(uapad::gamewindow::Blocker::Card);
 }
 
 // 3.0.20-beta.17: the card's answers put off up to the newest of them - kept between games
@@ -223,10 +219,8 @@ void fillSheet(State& s, uisheet::Content& c) {
 }
 
 void block(const State& s, HWND game) {  // the pad's clicks there are the card's
-    RECT client{};
-    if (!GetClientRect(game, &client) || s.targetW <= 0 || s.targetH <= 0) return;
-    const RECT r = clientBox(client, s.targetW, s.targetH, s.x, s.y, s.geometry.width, s.geometry.height);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Card, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Card, game, s.targetW, s.targetH, s.x, s.y, s.geometry.width,
+              s.geometry.height);
 }
 
 void open(State& s, const char* by) {
@@ -304,18 +298,8 @@ void frame(HWND game, double k, int targetWidth, int targetHeight) {
     if (uaui::readyAnywhere() && s.shown && s.words.empty()) s.dirty = true;  // painted for the picture before: again
     if (uaui::readyAnywhere() && s.dirty && s.shown) render(s);
     s.sheet.anywhere = true;  // 3.0.18-beta.78: the developer's answer on the login's screens too
-    s.sheetShown = s.sheet.frame("answer", s.shown, true, s.x, s.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
-}
-
-void draw(FrameRecord& record, gpu::Renderer& renderer) {
-    State& s = state();
-    if (!s.shown || s.sheetShown || s.picture.width <= 0 || s.picture.height <= 0 || s.k <= 0) return;
-    // under the game's own cursor, as the windows' panel: the cursor's draw moved to the frame's end
-    int cursor = -1, cx = 0, cy = 0;
-    if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
-    drawPicture(record, renderer, s.picture, s.texture, s.texW, s.texH, s.upload, s.x, s.y, s.k);
-    if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
+    s.sheet.frame("answer", s.shown, true, s.x, s.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 bool mouse(HWND game, UINT m, LPARAM lp, LRESULT& result) {

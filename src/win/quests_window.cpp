@@ -400,17 +400,14 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
         fill(s);
     }
     const bool show = want && s.live.made();
-    if (!show && s.shown) uapad::gamewindow::setBlocked(Blocker::Quests, nullptr, nullptr, false);
+    if (!show && s.shown) freeMouse(Blocker::Quests);
     s.shown = show;
     const auto place = [targetWidth, targetHeight](int w, int h) {
         return cardplace::At{std::max(0, (targetWidth - w) / 2), std::max(0, (targetHeight - h) * 2 / 5)};
     };
     if (s.live.made()) s.live.frame(show, place, int(winstack::Win::Quests), ".qtab, .quest, .btn, .x");
     int x = 0, y = 0, w = 0, h = 0;
-    RECT client{};
-    if (!show || !s.live.box(x, y, w, h) || !GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, targetWidth, targetHeight, float(x), float(y), float(w), float(h));
-    uapad::gamewindow::setBlocked(Blocker::Quests, game, &r, false);
+    if (show && s.live.box(x, y, w, h)) keepMouse(Blocker::Quests, game, targetWidth, targetHeight, x, y, w, h);
 }
 
 bool shown() { return state().shown; }

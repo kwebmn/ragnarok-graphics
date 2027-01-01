@@ -1,22 +1,22 @@
 #include "win/windows_table.hpp"
 
+#include "core/shop_window.hpp"
 #include "win/ask_card.hpp"
 #include "win/cart_window.hpp"
 #include "win/char_make.hpp"
 #include "win/char_select.hpp"
 #include "win/chatroom_window.hpp"
 #include "win/command_window.hpp"
+#include "win/companion_window.hpp"
 #include "win/emote_window.hpp"
 #include "win/equip_window.hpp"
 #include "win/guild_card.hpp"
-#include "win/homun_card.hpp"
 #include "win/info_card.hpp"
 #include "win/item_window.hpp"
 #include "win/live_card.hpp"
 #include "win/login_card.hpp"
 #include "win/macro_card.hpp"
 #include "win/menu_window.hpp"
-#include "win/merc_card.hpp"
 #include "win/msg_box.hpp"
 #include "win/my_shop.hpp"
 #include "win/next_step.hpp"
@@ -139,7 +139,7 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .sized("equip"),
     PLACED(Shop, shopwin, "the shop")
         .keys(shopwin::key)
-        .sized("shop", Corner::Rows, 10),  // core/shop_window kListRows
+        .sized("shop", Corner::Rows, uagfx::shopwin::kListRows, uagfx::shopwin::kLeastListRows),
     CARD(Npc, npcwin, "the NPC talk").keys(npcwin::key).sized("npc"),
     Row{Win::Reference, "«Довідник»", Blocker::Reference, referencewin::isOpen, referencewin::box, referencewin::draw,
         referencewin::mouse}
@@ -152,7 +152,7 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .closes(CLOSED_BY(tradewin, Cancel))
         .takes(tradewin::drop)
         .sized("trade"),
-    WINDOW(Menu, menuwin, "the menu").keys(menuwin::key),
+    CARD(Menu, menuwin, "the menu").keys(menuwin::key),
     card<Kind::Item>(Win::ItemCard, "the item card", Blocker::ItemCard).hides(infocardwin::beforeGameDraw),
     card<Kind::Skill>(Win::SkillCard, "the skill card", Blocker::SkillCard),
     CARD(Ask, askcardwin, "the request").keys(askcardwin::key).closes(askcardwin::close),
@@ -166,21 +166,24 @@ constexpr std::array<Row, size_t(winstack::kWins)> kRows = {
         .keys(pickcardwin::key)
         .closes(pickcardwin::close)
         .sized("pick"),
-    WINDOW(PartySetup, partysetupwin, "the party's settings").closes(partysetupwin::close),
+    CARD(PartySetup, partysetupwin, "the party's settings").closes(partysetupwin::close),
     CARD(Pet, petcardwin, "the pet").closes(petcardwin::close).sized("pet"),
-    WINDOW(Homun, homuncardwin, "the homunculus").closes(homuncardwin::close).sized("homun"),
-    WINDOW(Merc, merccardwin, "the mercenary").closes(merccardwin::close).sized("merc"),
+    PLACED(Homun, homunwin, "the homunculus").closes(CLOSED_BY(homunwin, Close)).sized("homun"),
+    PLACED(Merc, mercwin, "the mercenary").closes(CLOSED_BY(mercwin, Close)).sized("merc"),
     WINDOW(Options, optionscardwin, "the game's options").closes(optionscardwin::close).sized("options"),
     CARD(Social, socialcardwin, "the friends and the party").closes(socialcardwin::close).sized("social"),
     CARD(Servers, servercardwin, "the server select"),
-    WINDOW(Guild, guildcardwin, "the guild").keys(guildcardwin::key).closes(guildcardwin::close).sized("guild"),
+    PLACED(Guild, guildcardwin, "the guild")
+        .keys(guildcardwin::key)
+        .closes(CLOSED_BY(guildcardwin, Close))
+        .sized("guild"),
     CARD(MyShop, myshopwin, "one's own shop").sized("my_shop"),
     CARD(WhisperSetup, whispersetupwin, "the whisper's settings")
         .closes(whispersetupwin::close)
         .sized("whisper_setup"),
     CARD(Macros, macrocardwin, "the chat's macros").closes(macrocardwin::close).sized("macros"),
     CARD(Tip, tipwin, "the tip of the day").keys(tipwin::key).closes(tipwin::close),
-    WINDOW(Emotes, emotewin, "the emotions").closes(emotewin::close),
+    CARD(Emotes, emotewin, "the emotions").closes(emotewin::close),
     CARD(Commands, commandwin, "the command list").closes(commandwin::close).sized("commands"),
     CARD(ChatRoom, chatroomwin, "the chat room").closes(chatroomwin::close).sized("chat_room_make"),
     WINDOW(Room, roomwin, "the chat room's own").sized("chat_room"),

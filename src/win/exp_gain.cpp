@@ -11,21 +11,16 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
-#include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
 
 namespace uagfx::win::expgainwin {
 namespace {
 
 constexpr uint32_t kOwnAccount = 0x771F7C;
-constexpr uint32_t kGold = 0xF3D27A;
 
-struct Shown {  // a floater's picture
+struct Shown {  // a floater
     std::string text;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0, x = 0, y = 0;
-    bool upload = false;
+    int x = 0, y = 0;
     float alpha = 0;
 };
 
@@ -36,7 +31,6 @@ struct State {
     float k = 0;
     std::vector<Shown> shown;
     int told = 0;
-    bool uiShown = false;  // 3.0.18-beta.24: drawn by uaUI
     int targetW = 0, targetH = 0;
     float scale = 1;
 };
@@ -121,7 +115,6 @@ struct Ui {
     uaui::Doc doc;
     float w = 0, h = 0, s = 1;
     std::vector<FloaterV> floaters;
-    size_t count = 0;
 };
 
 Ui& ui() {
@@ -172,7 +165,7 @@ bool uiFrame(State& s) {
 void frame(bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
     frameInner(s, on, k, targetWidth, targetHeight);
-    s.uiShown = uiFrame(s);
+    uiFrame(s);
 }
 
 expgain::Label label() {

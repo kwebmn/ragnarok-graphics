@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "core/hash64.hpp"
+#include "core/item_info.hpp"
 
 namespace uagfx::itemwin {
 
@@ -332,9 +333,7 @@ void BarDrag::move(const Layout& L, size_t shownCount, int& scroll, float y) con
 std::string tipFirst(const Item& it) { return tipFirstOf(it); }
 std::string tipSecond(const Item& it, const Texts& t) { return tipSecondOf(it, t); }
 
-std::string nameOf(const Item& it) {
-    return it.refine > 0 ? "+" + std::to_string(it.refine) + " " + it.name : it.name;
-}
+std::string nameOf(const Item& it) { return iteminfo::refined(it.refine, it.name); }
 
 std::string grouped(long long n) {
     std::string digits = std::to_string(n < 0 ? -n : n), out;

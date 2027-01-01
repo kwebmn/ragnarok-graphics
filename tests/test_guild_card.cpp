@@ -146,21 +146,6 @@ TEST(guild_card_castles_in_the_servers_words) {
     CHECK_EQ(gc::castles("Prontera"), -1);
 }
 
-TEST(guild_card_its_size_and_the_smallest_box_under_the_mouse) {
-    gc::Layout L = gc::layout(1920, 1080, 1.0f);
-    CHECK_EQ(L.w, 760);
-    CHECK(L.h > 690 && L.y + L.h <= 1080 && L.x + L.w <= 1920);  // 3.0.27-beta.7: 697 (17 members' rows)
-    L.hits = {{gc::Part::Skill, 10011, panel::Box{10, 100, 400, 38}},
-              {gc::Part::Plus, 10011, panel::Box{380, 106, 24, 24}}};
-    CHECK(gc::hitTest(L, 390, 110).part == gc::Part::Plus);
-    const gc::Hit row = gc::hitTest(L, 50, 110);
-    CHECK(row.part == gc::Part::Skill && row.index == 10011);
-    CHECK(gc::hitTest(L, 700, 650).part == gc::Part::Body);
-    CHECK(gc::hitTest(L, -3, 5).part == gc::Part::None);
-    const gc::Layout big = gc::layout(1920, 1080, 1.5f);
-    CHECK_EQ(big.w, 1140);
-}
-
 TEST(guild_card_skills_view_master_and_member) {
     const gc::Texts t = texts();
     gc::Show sh;
@@ -378,18 +363,13 @@ TEST(guild_card_emblem_from_the_games_file) {
 // 3.0.23-beta.15 (a tester's doc: «ги окно огромне и даже конца низа нет не могу попробувати зменшити», «на скрол не
 // реагує тіки колесико миши»): the guild window's scale kept within the screen's height (its corner reachable); the
 // members' scroll thumb where the list stands, and a press on the bar puts the list there
-TEST(guild_card_fits_the_screen_and_its_bar_follows) {
+TEST(guild_card_fits_the_screen) {
     namespace gc = guildcard;
     const float tall = gc::fitScale(1920, 1080, 2.0f);
     CHECK(tall < 2.0f);
-    CHECK(gc::layout(1920, 1080, tall).h <= 1080);
+    CHECK(tall * gc::kHigh <= 1080 && gc::fitScale(1366, 768, 1.5f) * gc::kHigh <= 768);
+    CHECK(gc::fitScale(800, 2160, 2.0f) * gc::kWide <= 800);
     CHECK(std::fabs(gc::fitScale(3840, 2160, 1.0f) - 1.0f) < 1e-6f);  // fits: as asked
-    CHECK(std::fabs(gc::thumbTop(0, 60, 20, 33.0f)) < 1e-4f);
-    CHECK(std::fabs(gc::thumbTop(40, 60, 20, 33.0f) - 67.0f) < 1e-3f);  // the last rows: at the bottom
-    CHECK_EQ(gc::firstAt(0.0f, 60, 20), 0);
-    CHECK_EQ(gc::firstAt(1.0f, 60, 20), 40);
-    CHECK_EQ(gc::firstAt(0.5f, 60, 20), 20);
-    CHECK_EQ(gc::firstAt(0.5f, 10, 20), 0);  // no scroll
 }
 
 // 3.0.27-beta.2 (found 15.12 reading act(): 3.0.22-beta.27 put «У друзі»'s request under «Посада й вигнання…»): each
@@ -801,30 +781,16 @@ TEST(guild_card_member_away_has_no_whisper_party_friend) {
     CHECK(own.card.actions.size() == 1 && own.card.actions[0].first == int(gc::Act::Leave));
 }
 
-// 3.0.27-beta.6 (the laptop 15.12, 1920 x 1080 at 125 %: the window 975 px tall stood on the screen's bottom edge): a
-// window too tall to stand 12 % from the top stands in the middle - as much room under it as over it; one that fits
-// keeps its place
-TEST(guild_card_tall_window_stands_in_the_middle) {
-    const gc::Layout big = gc::layout(1920, 1080, 1.4f);  // 3.0.27-beta.7: lower now - at 125 % it fits 12 % down
-    CHECK(big.h > 950);
-    CHECK(big.y > 0);
-    CHECK(std::abs((1080 - (big.y + big.h)) - big.y) <= 1);  // the room under it as over it
-    const gc::Layout fits = gc::layout(1920, 1080, 1.0f);
-    CHECK_EQ(fits.y, int(1080 * 0.12f));  // as before
-    const gc::Layout most = gc::layout(1366, 768, gc::fitScale(1366, 768, 1.0f));
-    CHECK(most.y >= 0 && most.y + most.h <= 768);
-    CHECK(std::abs((768 - (most.y + most.h)) - most.y) <= 1);
-}
-
 // 3.0.27-beta.7 (the laptop 15.12: at 125 % the window, 52..1022 of 1080, covered the bar's F5-F9; the owner's «делай»
 // 16.12 to 17 members' rows instead of 20): on a 1920x1080 screen the window ends over the bar's glass
 TEST(guild_card_window_leaves_the_hotbar_free) {
     for (const float s : {1.0f, 1.25f}) {
-        const gc::Layout L = gc::layout(1920, 1080, gc::fitScale(1920, 1080, s));
+        const float high = gc::kHigh * gc::fitScale(1920, 1080, s), top = gc::kFirstY * (1080 - high);
         const hotbar::Layout bar = hotbar::layout(hotbar::Mode::Normal, 960, 1080 - int(8 * s), s);
         const int glassTop = bar.y + int(bar.glass.y);
-        std::printf("  scale %.2f: the window %d..%d, the bar's glass from %d\n", double(s), L.y, L.y + L.h, glassTop);
-        CHECK(L.y + L.h <= glassTop);
+        std::printf("  scale %.2f: the window %.0f..%.0f, the bar's glass from %d\n", double(s), double(top),
+                    double(top + high), glassTop);
+        CHECK(top + high <= float(glassTop));
     }
     CHECK_EQ(gc::kMemberRows, 17);
 }

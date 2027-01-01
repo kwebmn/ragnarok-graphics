@@ -6,7 +6,7 @@
 
 #include "core/guild_skills.hpp"
 #include "core/guild_tabs.hpp"
-#include "core/window_panel.hpp"
+#include "core/window_spots.hpp"
 
 namespace uagfx::guildcard {
 
@@ -15,7 +15,7 @@ namespace uagfx::guildcard {
 // (docs/superpowers/plans/2026-11-19-guild-window.md - the tester: «а ГІ можливо також картинки скілів»; the owner:
 // «все делай»): rebuilt as «Навички» is - a head, six tabs underlined, a list with a side panel, a foot. The parts that
 // need no Windows: the tabs' views (what each shows, from the game's guild object, its members' list and the server's
-// packets), the window's size before RmlUi lays it out, the hit test over RmlUi's boxes.
+// packets), what of the window fits the screen.
 constexpr int kWindows = 6;
 constexpr uint32_t kFirstAt = 0x170;  // the manager's place of the first of them (4 apart)
 enum class Tab : uint8_t { Info, Members, Positions, Skills, Expelled, Notice };
@@ -111,7 +111,11 @@ enum class Ask : uint8_t { None, Expel, Leave, Ally, Enemy, Emblem };
 struct Hit {
     Part part = Part::None;
     int index = -1;
+    bool operator==(const Hit& o) const { return part == o.part && index == o.index; }
+    bool operator!=(const Hit& o) const { return !(*this == o); }
 };
+constexpr Hit kGround{Part::Body, -1};  // where nothing else of it is
+using Layout = panel::Spots<Hit>;
 // What the player changed and what is under the mouse
 struct Show {
     Tab tab = Tab::Info;
@@ -128,6 +132,7 @@ struct Show {
     bool caret = true;
     std::string search;        // «Учасники»: the search, typed into while `typing`
     bool typing = false;
+    bool all = false;          // 3.0.29-beta.58: Ctrl+A - the field typed into, all its words chosen
     Sort sort = Sort::Online;
     int coolMs = 0;            // the four war skills' shared cooldown left
     std::string me;            // the player's name (UTF-8)
@@ -164,28 +169,20 @@ struct EmblemV {
 // one's 30 (17 shown) - 3.0.27-beta.7 (the laptop 15.12: at 125 % the window covered the bar's F5-F9; the owner's
 // «делай» 16.12): 17 members' rows, not 20 (the body 642 before)
 constexpr float kWide = 760, kBodyH = 558;
+constexpr float kHigh = kBodyH + 46 + 32 + 8 + 8 + 41 + 4;  // its head, tabs, gaps and foot
+// Where it stands till the player moves it, in shares of the screen's room left free: over the hotbar's cells
+constexpr float kFirstX = 0.93f, kFirstY = 0.34f;
 constexpr int kMemberRows = 17, kPositionRows = 16, kExpelledRows = 17;
 constexpr int kEmblemRows = 12;  // 3.0.27-beta.4: the master's emblem list (the wheel from Show::first[Info])
-struct HitBox {
-    Part part = Part::None;
-    int index = -1;
-    panel::Box box;
-};
-struct Layout {
-    float s = 1;
-    int x = 0, y = 0, w = 0, h = 0;
-    panel::Box glass;
-    std::vector<HitBox> hits;  // RmlUi's boxes of every pressable part (uikit guild's refit)
-};
-Layout layout(int targetW, int targetH, float scale);  // its size before RmlUi lays it out, placed right of the middle
 // 3.0.23-beta.15 (a tester: «окно огромне і навіть кінця низу немає»): `scale` made smaller where the window would be
 // taller (or wider) than the screen (a margin kept) - its bottom and its corner on the screen
 float fitScale(int targetW, int targetH, float scale);
-// The members' scroll: the thumb's top (percent of the bar) for the list from `first` of `total` with `rows` shown and
-// the thumb `thumbH` percent tall; the first row for a press at `frac` (0-1) of the bar
-float thumbTop(int first, int total, int rows, float thumbH);
-int firstAt(float frac, int total, int rows);
-Hit hitTest(const Layout& L, float x, float y);        // the smallest box under (x, y); Body inside it, None outside
+
+// What it is drawn from, as one number (core/hash64 Key64): another - its words said again. What the server's packets
+// said is counted by the window itself
+uint64_t keyOf(const Info& g);
+uint64_t keyOf(const std::vector<Member>& members);
+uint64_t keyOf(const Show& sh);
 
 // ---- the tabs' views (what uikit guild shows)
 struct FootV {
@@ -298,7 +295,7 @@ struct MembersView {
     std::vector<HeadV> heads;  // the columns: name, class, level, position, given (a click sorts)
     std::vector<MemberRowV> rows;
     int total = 0;  // the list's length (searched), for the scroll
-    int first = 0;  // 3.0.23-beta.15: the first row shown (the thumb's place)
+    int first = 0;  // 3.0.23-beta.15: the first row shown
     CardV card;
 };
 // The members in the list's order (sorted, searched): their indices into `members`

@@ -77,7 +77,7 @@ void WindowPanel::frame(HWND game, bool main, Config& config, double k, int targ
         if (shown_) {
             if ((dragging_ || sizing_) && GetCapture() == game) ReleaseCapture();
             dragging_ = sizing_ = false;
-            uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Panel, nullptr, nullptr, false);
+            freeMouse(uapad::gamewindow::Blocker::Panel);
         }
         shown_ = false;
         closeMenu();
@@ -255,11 +255,9 @@ panel::Hit WindowPanel::hitAt(float tx, float ty) const {
 }
 
 void WindowPanel::block(HWND game) {
-    RECT client{};
-    if (!GetClientRect(game, &client) || targetW_ <= 0 || targetH_ <= 0) return;
-    const RECT r = clientBox(client, targetW_, targetH_, x_, y_, geometry_.width, geometry_.height);
     // its menu open: every click is its or closes it
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Panel, game, &r, dragging_ || sizing_ || menuOpen_);
+    keepMouse(uapad::gamewindow::Blocker::Panel, game, targetW_, targetH_, x_, y_, geometry_.width, geometry_.height,
+              dragging_ || sizing_ || menuOpen_);
 }
 
 bool WindowPanel::mouse(HWND game, UINT m, LPARAM lp, LRESULT& result) {

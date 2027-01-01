@@ -9,6 +9,7 @@
 #include <exception>
 #include <fstream>
 #include <memory>
+#include <initializer_list>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -71,8 +72,7 @@
 #include "win/login_card.hpp"
 #include "win/party_setup.hpp"
 #include "win/guild_card.hpp"
-#include "win/homun_card.hpp"
-#include "win/merc_card.hpp"
+#include "win/companion_window.hpp"
 #include "win/vend_setup.hpp"
 #include "win/my_shop.hpp"
 #include "win/server_card.hpp"
@@ -484,44 +484,72 @@ bool saveLayouts() {
     return true;
 }
 
-// The settings menu behind Start. True while the menu had the pad this tick (the tick it closes included,
-// so the button that closed it does not reach the game as a new press).
+// The left stick as the D-pad for the windows: a step on a push, again every 250 ms held; 0 none
+uint16_t stickSteps(const PadState& pad, DWORD now) {
+    static DWORD stickAt = 0;
+    const bool pushed = std::fabs(pad.lx) > 0.6f || std::fabs(pad.ly) > 0.6f;
+    if (!pushed) {
+        stickAt = 0;
+        return 0;
+    }
+    if (stickAt && now - stickAt < 250) return 0;
+    stickAt = now ? now : 1;
+    if (std::fabs(pad.lx) > std::fabs(pad.ly)) return pad.lx > 0 ? kPadRight : kPadLeft;
+    return pad.ly > 0 ? kPadUp : kPadDown;
+}
+
+// The controller's buttons held, its triggers among them (pushed past their middle); none while it is unplugged
+uint16_t heldNow(const PadState& pad) {
+    if (!pad.connected) return 0;
+    return uint16_t(pad.buttons | (pad.lt > 0.5f ? kPadLT : 0) | (pad.rt > 0.5f ? kPadRT : 0));
+}
+
+// ... the ones that went down since the last look; with the time - the left stick's steps too, as the D-pad's
+uint16_t wentDown(const PadState& pad, std::optional<DWORD> now = {}) {
+    uint16_t& before = S().prevPadButtons;
+    const uint16_t held = heldNow(pad), down = uint16_t(held & ~before);
+    before = held;
+    return uint16_t(down | (now ? stickSteps(pad, *now) : 0));
+}
+
+// 3.0.29-beta.58 (the audit 31.12, task 16): a window's buttons and what each does in it; every one that went down
+// gives its command, in the list's order
+template <class C>
+using Keys = std::initializer_list<std::pair<uint16_t, C>>;
+template <class C, class To>
+bool send(uint16_t down, const To& to, Keys<C> keys) {
+    for (const auto& [button, command] : keys)
+        if (down & button) to(command);
+    return true;
+}
+template <class C, class To>
+bool send(const PadState& pad, DWORD now, const To& to, Keys<C> keys) {
+    return send<C>(wentDown(pad, now), to, keys);
+}
+
 // 3.0.11-beta.21: «Довідник» (uaRO Graphics' reference window) open - the pad's buttons are its; the character waits
 // meanwhile. 3.0.18-beta.241 (the concept's pad, «as in other windows»): the D-pad or the left stick walks the gold
 // frame, A opens, B back, X «Вести сюди», Y the search with the on-screen keyboard, LB / RB the sections, Start closes,
 // the right stick scrolls; on a map the pad took the left stick moves its cross
-uint16_t stickSteps(const PadState& pad, DWORD now);
-
 bool referencePad(const PadState& pad, DWORD now) {
     State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const bool cross = uagfx::win::referencewin::padCrossOn();
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | (cross ? 0 : stickSteps(pad, now)));
-    s.prevPadButtons = buttons;
     const float seconds = s.refPadAt && now > s.refPadAt ? std::min(0.1f, float(now - s.refPadAt) / 1000.0f) : 0.0f;
     s.refPadAt = now;
-    using uagfx::win::referencewin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},           {kPadDown, PadCommand::Down},        {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right},     {kPadA, PadCommand::Enter},          {kPadB, PadCommand::Back},
-        {kPadStart, PadCommand::Close},     {kPadLB, PadCommand::PrevSection},   {kPadRB, PadCommand::NextSection},
-        {kPadX, PadCommand::Lead},          {kPadY, PadCommand::Search}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::referencewin::padCommand(command);
+    using C = uagfx::win::referencewin::PadCommand;
+    const Keys<C> keys = {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                          {kPadA, C::Enter}, {kPadB, C::Back}, {kPadStart, C::Close}, {kPadLB, C::PrevSection},
+                          {kPadRB, C::NextSection}, {kPadX, C::Lead}, {kPadY, C::Search}};
+    send<C>(uagfx::win::referencewin::padCrossOn() ? wentDown(pad) : wentDown(pad, now),
+            uagfx::win::referencewin::padCommand, keys);
     if (pad.connected) uagfx::win::referencewin::padSticks(pad.lx, pad.ly, pad.rx, pad.ry, seconds);
     return true;
 }
-
-// 3.0.11-beta.90 (the concept's stage 6): the windows' tile open - the pad's buttons are its: the D-pad (or the left
-// stick) moves its frame, A opens, B or Start closes; the character waits meanwhile
 
 // 3.0.18-beta.133 (the pad analysis: the big map on the controller): the big map open, no window over it - the left
 // stick moves its cross, X the next NPC / warp, A plots the way there, Y clears it, B closes; the character waits
 bool bigMapPad(const PadState& pad, DWORD now) {
     State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t(buttons & ~s.prevPadButtons);
-    s.prevPadButtons = buttons;
+    const uint16_t down = wentDown(pad);
     uagfx::win::minimapproto::BigPad p;
     p.lx = pad.lx;
     p.ly = pad.ly;
@@ -537,10 +565,7 @@ bool bigMapPad(const PadState& pad, DWORD now) {
 // 3.0.18-beta.135: an open panel's buttons on the controller (win/pad_panels) - the D-pad or the left stick walks
 // them, A presses, B leaves
 bool panelsPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
+    const uint16_t down = wentDown(pad, now);
     namespace pp = uagfx::win::padpanels;
     if (down & (kPadUp | kPadLeft)) pp::command(pp::Command::Prev);
     if (down & (kPadDown | kPadRight)) pp::command(pp::Command::Next);
@@ -553,9 +578,7 @@ bool panelsPad(const PadState& pad, DWORD now) {
 // the channel, Y the voice, B closes; the character waits meanwhile
 bool wheelPad(const PadState& pad, bool talkHeld) {
     State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t(buttons & ~s.prevPadButtons);
-    s.prevPadButtons = buttons;
+    const uint16_t down = wentDown(pad);
     const bool lt = pad.lt > 0.5f, rt = pad.rt > 0.5f;
     uagfx::win::chatwheelwin::Pad p;
     p.rx = pad.rx;
@@ -578,26 +601,21 @@ bool wheelPad(const PadState& pad, bool talkHeld) {
 // LB/RB the language, LT Shift, Start sends, B closes
 bool keyboardPad(const PadState& pad, DWORD now) {
     State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
+    const uint16_t down = wentDown(pad, now);
     const bool lt = pad.lt > 0.5f;
-    using uagfx::win::oskwin::Command;
-    const std::pair<uint16_t, Command> keys[] = {
-        {kPadLeft, Command::Left},     {kPadRight, Command::Right},  {kPadUp, Command::Up},
-        {kPadDown, Command::Down},     {kPadA, Command::Press},      {kPadX, Command::Erase},
-        {kPadY, Command::Space},       {kPadLB, Command::LangBack},  {kPadRB, Command::LangOn},
-        {kPadStart, Command::Send},    {kPadB, Command::Close}};
-    for (const auto& [button, c] : keys)
-        if (down & button) uagfx::win::oskwin::command(c);
-    if (lt && !s.wheelLt) uagfx::win::oskwin::command(Command::Shift);
+    using C = uagfx::win::oskwin::Command;
+    send<C>(down, uagfx::win::oskwin::command,
+            {{kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Press},
+             {kPadX, C::Erase}, {kPadY, C::Space}, {kPadLB, C::LangBack}, {kPadRB, C::LangOn}, {kPadStart, C::Send},
+             {kPadB, C::Close}});
+    if (lt && !s.wheelLt) uagfx::win::oskwin::command(C::Shift);
     s.wheelLt = lt;
     // 3.0.18-beta.134 (the pad analysis: chat): RT the channel round (near, party, guild), R3 «/r » - the
     // reply to the last whisper, the right stick up and down the history
     const bool rt = pad.rt > 0.5f;
     if (rt && !s.wheelRt) uagfx::win::chatwin::padChannel();
     s.wheelRt = rt;
-    if (down & kPadR3) uagfx::win::oskwin::command(Command::Reply);
+    if (down & kPadR3) uagfx::win::oskwin::command(C::Reply);
     if (std::fabs(pad.ry) > 0.5f && now - s.chatScrollAt >= 120) {
         s.chatScrollAt = now;
         uagfx::win::chatwin::padScroll(pad.ry > 0 ? 1 : -1);
@@ -614,350 +632,168 @@ uint16_t talkButton(State& s) {
     return 0;
 }
 
+// 3.0.11-beta.90 (the concept's stage 6): the windows' tile open - the pad's buttons are its: the D-pad (or the left
+// stick) moves its frame, A opens, B or Start closes; the character waits meanwhile
 bool tilePad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::padtileswin::Command;
-    const std::pair<uint16_t, Command> keys[] = {{kPadUp, Command::Up},       {kPadDown, Command::Down},
-                                                 {kPadLeft, Command::Left},   {kPadRight, Command::Right},
-                                                 {kPadA, Command::Enter},     {kPadB, Command::Close},
-                                                 {kPadStart, Command::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::padtileswin::command(command);
-    return true;
-}
-
-// The left stick as the D-pad for the windows: a step on a push, again every 250 ms held; 0 none
-uint16_t stickSteps(const PadState& pad, DWORD now) {
-    static DWORD stickAt = 0;
-    const bool pushed = std::fabs(pad.lx) > 0.6f || std::fabs(pad.ly) > 0.6f;
-    if (!pushed) {
-        stickAt = 0;
-        return 0;
-    }
-    if (stickAt && now - stickAt < 250) return 0;
-    stickAt = now ? now : 1;
-    if (std::fabs(pad.lx) > std::fabs(pad.ly)) return pad.lx > 0 ? kPadRight : kPadLeft;
-    return pad.ly > 0 ? kPadUp : kPadDown;
+    using C = uagfx::win::padtileswin::Command;
+    return send<C>(pad, now, uagfx::win::padtileswin::command,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                    {kPadA, C::Enter}, {kPadB, C::Close}, {kPadStart, C::Close}});
 }
 
 // 3.0.11-beta.91 (the concept's stage 6): «Призначити» open - the D-pad chooses the button, A puts, B or Start cancel
 bool assignPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::padassignwin::Command;
-    const std::pair<uint16_t, Command> keys[] = {{kPadUp, Command::Up},   {kPadDown, Command::Down},
-                                                 {kPadA, Command::Enter}, {kPadB, Command::Close},
-                                                 {kPadStart, Command::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::padassignwin::command(command);
-    return true;
+    using C = uagfx::win::padassignwin::Command;
+    return send<C>(pad, now, uagfx::win::padassignwin::command,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Enter}, {kPadB, C::Close},
+                    {kPadStart, C::Close}});
 }
 
 // 3.0.11-beta.121 (the concept's stage 5): a thing carried (win/pad_carry) - the D-pad (or the left stick) from place
 // to place, A puts it there, B or Start cancel
 bool carryPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::padcarrywin::Command;
-    const std::pair<uint16_t, Command> keys[] = {{kPadUp, Command::Up},     {kPadDown, Command::Down},
-                                                 {kPadLeft, Command::Left}, {kPadRight, Command::Right},
-                                                 {kPadA, Command::Put},     {kPadB, Command::Cancel},
-                                                 {kPadStart, Command::Cancel}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::padcarrywin::command(command);
-    return true;
+    using C = uagfx::win::padcarrywin::Command;
+    return send<C>(pad, now, uagfx::win::padcarrywin::command,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Put},
+                    {kPadB, C::Cancel}, {kPadStart, C::Cancel}});
 }
 
 // «Речі», «Склад» or «Візок» on top - the D-pad (or the left stick) moves its frame, A does what a double click does, Y
 // the thing's card, X takes it up to carry, LB / RB the tabs, B or Start close it; the character stands meanwhile
 bool thingsPad(uagfx::win::ThingsWindow& window, const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::ThingsPad;
-    constexpr std::pair<uint16_t, ThingsPad> kKeys[] = {
-        {kPadUp, ThingsPad::Up},       {kPadDown, ThingsPad::Down}, {kPadLeft, ThingsPad::Left},
-        {kPadRight, ThingsPad::Right}, {kPadA, ThingsPad::Take},    {kPadY, ThingsPad::Card},
-        {kPadX, ThingsPad::Carry},     {kPadLB, ThingsPad::TabBack}, {kPadRB, ThingsPad::TabOn},
-        {kPadB, ThingsPad::Close},     {kPadStart, ThingsPad::Close}};
-    for (const auto& [button, command] : kKeys)
-        if (down & button) window.pad(command);
-    return true;
+    using C = uagfx::win::ThingsPad;
+    return send<C>(pad, now, [&](C c) { window.pad(c); },
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                    {kPadA, C::Take}, {kPadY, C::Card}, {kPadX, C::Carry}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn},
+                    {kPadB, C::Close}, {kPadStart, C::Close}});
 }
 
 // 3.0.11-beta.116: «Обмін» open - the D-pad (or the left stick) moves its frame over both sides, A the next step
 // («Готово», then «Обмін»), Y the card, B or Start cancel the trade
 bool tradePad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::tradewin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down}, {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Next},    {kPadY, PadCommand::Card},
-        {kPadB, PadCommand::Cancel},    {kPadStart, PadCommand::Cancel}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::tradewin::padCommand(command);
-    return true;
+    using C = uagfx::win::tradewin::PadCommand;
+    return send<C>(pad, now, uagfx::win::tradewin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                    {kPadA, C::Next}, {kPadY, C::Card}, {kPadB, C::Cancel}, {kPadStart, C::Cancel}});
 }
 
 // 3.0.11-beta.140: the menu or the death screen open - the D-pad (or the left stick) chooses, A presses, B or Start
 // «Повернутися до гри»
 bool menuPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::menuwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},   {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::Press}, {kPadB, PadCommand::Back},
-                                                    {kPadStart, PadCommand::Back}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::menuwin::padCommand(command);
-    return true;
+    using C = uagfx::win::menuwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::menuwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Press}, {kPadB, C::Back}, {kPadStart, C::Back}});
 }
 
-// 3.0.11-beta.149: a card (an item's or a skill's) on top - the D-pad (or the left stick) up and down scrolls it, B, A
-// or Start close it
-bool cardPad(bool item, const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::infocardwin::Kind;
-    using uagfx::win::infocardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadB, PadCommand::Close},   {kPadA, PadCommand::Close},
-                                                    {kPadStart, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::infocardwin::padCommand(item ? Kind::Item : Kind::Skill, command);
-    return true;
-}
-
-// 3.0.18-beta.139: a slot's card in its own window on top - the same buttons as the item card's
-bool slotCardPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    namespace ic = uagfx::win::infocardwin;
-    if (down & kPadUp) ic::padCommand(ic::Kind::Card, ic::PadCommand::Up);
-    if (down & kPadDown) ic::padCommand(ic::Kind::Card, ic::PadCommand::Down);
-    if (down & (kPadB | kPadA | kPadStart)) ic::padCommand(ic::Kind::Card, ic::PadCommand::Close);
-    return true;
+// 3.0.11-beta.149: a card (an item's, a skill's, a slot's in its own window) on top - the D-pad (or the left stick) up
+// and down scrolls it, B, A or Start close it
+using CardKind = uagfx::win::infocardwin::Kind;
+bool cardPad(CardKind kind, const PadState& pad, DWORD now) {
+    using C = uagfx::win::infocardwin::PadCommand;
+    return send<C>(pad, now, [&](C c) { uagfx::win::infocardwin::padCommand(kind, c); },
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadB, C::Close}, {kPadA, C::Close}, {kPadStart, C::Close}});
 }
 
 // 3.0.11-beta.150: a request on top (a trade's, a party's, a guild's, a friend's) - A accepts, B declines; an NPC's
 // number or words to type left to the game's own field (the pad's NPC typing), so not paused
-bool askPad(const PadState& pad) {
-    State& s = S();
+bool askPad(const PadState& pad, DWORD now) {
     if (!uagfx::win::askcardwin::asking()) return false;
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t(buttons & ~s.prevPadButtons);
-    s.prevPadButtons = buttons;
-    using uagfx::win::askcardwin::PadCommand;
-    if (down & kPadA) uagfx::win::askcardwin::padCommand(PadCommand::Accept);
-    if (down & kPadB) uagfx::win::askcardwin::padCommand(PadCommand::Decline);
-    return true;
+    using C = uagfx::win::askcardwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::askcardwin::padCommand, {{kPadA, C::Accept}, {kPadB, C::Decline}});
 }
 
 // 3.0.11-beta.151: the game's message box on top - A its first button (OK, Yes), B its second (No, Cancel) or its Esc
-bool messagePad(const PadState& pad) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t(buttons & ~s.prevPadButtons);
-    s.prevPadButtons = buttons;
-    using uagfx::win::msgboxwin::PadCommand;
-    if (down & kPadA) uagfx::win::msgboxwin::padCommand(PadCommand::First);
-    if (down & kPadB) uagfx::win::msgboxwin::padCommand(PadCommand::Second);
-    return true;
+bool messagePad(const PadState& pad, DWORD now) {
+    using C = uagfx::win::msgboxwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::msgboxwin::padCommand, {{kPadA, C::First}, {kPadB, C::Second}});
 }
 
 // 3.0.11-beta.179 (the login concept): the login screen - «Полиця», «Продовжити» or the card (win/login_card): the
 // D-pad (or the left stick), A, B, X, Y as its own
 bool loginPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::loginwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right},
-                                                    {kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::A},       {kPadB, PadCommand::B},
-                                                    {kPadX, PadCommand::X},       {kPadY, PadCommand::Y}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::loginwin::padCommand(command);
-    return true;
+    using C = uagfx::win::loginwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::loginwin::padCommand,
+                   {{kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::A},
+                    {kPadB, C::B}, {kPadX, C::X}, {kPadY, C::Y}});
 }
 
 // 3.0.11-beta.152: the character select - the D-pad (or the left stick) left and right chooses a place, A enters
 // (an empty place: makes a character there), X makes one, LB / RB the pages, B back to the login
 bool charSelectPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::charselectwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadLeft, PadCommand::Left},   {kPadRight, PadCommand::Right},
-                                                    {kPadA, PadCommand::Enter},     {kPadX, PadCommand::Make},
-                                                    {kPadB, PadCommand::Back},      {kPadLB, PadCommand::PageBefore},
-                                                    {kPadRB, PadCommand::PageAfter}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::charselectwin::padCommand(command);
-    return true;
+    using C = uagfx::win::charselectwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::charselectwin::padCommand,
+                   {{kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Enter}, {kPadX, C::Make}, {kPadB, C::Back},
+                    {kPadLB, C::PageBefore}, {kPadRB, C::PageAfter}});
 }
 
 // 3.0.11-beta.153: the character make - the D-pad (or the left stick) up and down chooses a row (the hair, its
 // colour, the three pairs), left and right change it (a pair: the left stat's + or the right one's), A makes, B
 // cancels; the name typed on the keyboard
 bool charMakePad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::charmakewin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right},
-                                                    {kPadA, PadCommand::Make},    {kPadB, PadCommand::Cancel}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::charmakewin::padCommand(command);
-    return true;
+    using C = uagfx::win::charmakewin::PadCommand;
+    return send<C>(pad, now, uagfx::win::charmakewin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                    {kPadA, C::Make}, {kPadB, C::Cancel}});
 }
 
 // 3.0.11-beta.156: «Лавка» open - the D-pad (or the left stick) up and down a row, A one more of it, X one less, Y
 // its item card (3.0.18-beta.138; was buy), Start buys, B gives up
 bool vendPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::vendshopwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::More}, {kPadX, PadCommand::Less},
-                                                    {kPadY, PadCommand::Card}, {kPadStart, PadCommand::Buy},
-                                                    {kPadB, PadCommand::Cancel}};  // .138: Y the card, Start buys
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::vendshopwin::padCommand(command);
-    return true;
+    using C = uagfx::win::vendshopwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::vendshopwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::More}, {kPadX, C::Less}, {kPadY, C::Card},
+                    {kPadStart, C::Buy}, {kPadB, C::Cancel}});
 }
 
 // 3.0.11-beta.157: the magnifier's or a card's choice of things - up and down choose, A OKs, B cancels
 bool pickPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::pickcardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::Ok},  {kPadB, PadCommand::Cancel},
-                                                    {kPadY, PadCommand::Card}};  // 3.0.18-beta.142
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::pickcardwin::padCommand(command);
-    return true;
+    using C = uagfx::win::pickcardwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::pickcardwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Ok}, {kPadB, C::Cancel}, {kPadY, C::Card}});
 }
 
 // 3.0.11-beta.158: the party's settings - up and down a row, left and right its choice, A OKs, B cancels
 bool partySetupPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::partysetupwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down},
-                                                    {kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right},
-                                                    {kPadA, PadCommand::Ok},      {kPadB, PadCommand::Cancel}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::partysetupwin::padCommand(command);
-    return true;
+    using C = uagfx::win::partysetupwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::partysetupwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Ok},
+                    {kPadB, C::Cancel}});
 }
 
-// 3.0.11-beta.160: the homunculus' card - left and right between feed and its skills, A presses, B closes
-bool homunPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::homuncardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadLeft, PadCommand::Left}, {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Press},
-        {kPadB, PadCommand::Close},   {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},
-        {kPadX, PadCommand::Raise}};  // 3.0.16-beta.39: its skills' rows
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::homuncardwin::padCommand(command);
-    return true;
+// 3.0.11-beta.160, .161: the homunculus' and the mercenary's windows - up and down over the meal and the skills, left
+// and right the level one is used at, A the meal or the skill, X «+1», B closes
+bool companionPad(void (*to)(uagfx::win::companionwin::PadCommand), const PadState& pad, DWORD now) {
+    using C = uagfx::win::companionwin::PadCommand;
+    return send<C>(pad, now, to,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Press},
+                    {kPadX, C::Raise}, {kPadB, C::Close}});
 }
 
 // 3.0.16-beta.39: the shop's opening (vend_setup) - the D-pad over the cart's and the sale's rows, A puts up, X takes
 // back, LB / RB the price a step, Y opens the shop, B gives up
 bool vendSetupPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::vendsetupwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down}, {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Put},   {kPadX, PadCommand::Take},
-        {kPadLB, PadCommand::Less},   {kPadRB, PadCommand::More},   {kPadY, PadCommand::Open},
-        {kPadB, PadCommand::Cancel}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::vendsetupwin::padCommand(command);
-    return true;
-}
-
-// 3.0.11-beta.161: the mercenary's card - A its skills, B closes
-bool mercPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::merccardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadA, PadCommand::Press},   {kPadB, PadCommand::Close},     {kPadUp, PadCommand::Up},
-        {kPadDown, PadCommand::Down}, {kPadLeft, PadCommand::Left},   {kPadRight, PadCommand::Right}};
-    for (const auto& [button, command] : keys)  // 3.0.16-beta.39: its skills' rows
-        if (down & button) uagfx::win::merccardwin::padCommand(command);
-    return true;
+    using C = uagfx::win::vendsetupwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::vendsetupwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Put},
+                    {kPadX, C::Take}, {kPadLB, C::Less}, {kPadRB, C::More}, {kPadY, C::Open}, {kPadB, C::Cancel}});
 }
 
 // 3.0.11-beta.204: the tip of the day - A or → the next, X or ← the one before, Y the start box, B closes
 bool tipPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::tipwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadA, PadCommand::Next},    {kPadRight, PadCommand::Next},
-                                                    {kPadX, PadCommand::Back},    {kPadLeft, PadCommand::Back},
-                                                    {kPadY, PadCommand::Startup}, {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::tipwin::padCommand(command);
-    return true;
+    using C = uagfx::win::tipwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::tipwin::padCommand,
+                   {{kPadA, C::Next}, {kPadRight, C::Next}, {kPadX, C::Back}, {kPadLeft, C::Back},
+                    {kPadY, C::Startup}, {kPadB, C::Close}});
 }
 
 // 3.0.18-beta.60 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 4): a window with no commands of
 // its own (emotes, commands, the chat rooms, the popup list, macros; 3.0.27-beta.86: the pet, the whisper settings) -
 // the D-pad walks its controls (a gold ring), A clicks the one ringed, B closes the window
 bool walkPad(int kind, const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::uisheet::NavCommand;
-    const std::pair<uint16_t, NavCommand> keys[] = {{kPadUp, NavCommand::Up},     {kPadDown, NavCommand::Down},
-                                                    {kPadLeft, NavCommand::Left}, {kPadRight, NavCommand::Right},
-                                                    {kPadA, NavCommand::Press}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::uisheet::padNav(kind, command);
+    using C = uagfx::win::uisheet::NavCommand;
+    const uint16_t down = wentDown(pad, now);
+    send<C>(down, [&](C c) { uagfx::win::uisheet::padNav(kind, c); },
+            {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Press}});
     if (down & kPadB) uagfx::win::windowstack::key(WM_KEYDOWN, VK_ESCAPE, 0);
     return true;
 }
@@ -965,82 +801,44 @@ bool walkPad(int kind, const PadState& pad, DWORD now) {
 // 3.0.11-beta.163: the friends and the party - up and down a person, left and right a button, A presses it, LB / RB
 // the tabs, B closes
 bool socialPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::socialcardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},  {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Press},    {kPadLB, PadCommand::TabBack},
-        {kPadRB, PadCommand::TabOn},    {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::socialcardwin::padCommand(command);
-    return true;
+    using C = uagfx::win::socialcardwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::socialcardwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right},
+                    {kPadA, C::Press}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn}, {kPadB, C::Close}});
 }
 
 // 3.0.11-beta.164: the server select - up and down a server, A «Далі», B «Назад»
 bool serversPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::servercardwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {{kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down},
-                                                    {kPadA, PadCommand::Ok},  {kPadB, PadCommand::Back}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::servercardwin::padCommand(command);
-    return true;
+    using C = uagfx::win::servercardwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::servercardwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Ok}, {kPadB, C::Back}});
 }
 
 // 3.0.11-beta.165: the guild - up and down scroll its members, LB / RB the tabs, B closes
 bool guildPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::guildcardwin::PadCommand;
+    using C = uagfx::win::guildcardwin::PadCommand;
     // 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): the D-pad chooses, A uses (writes), Y
     // raises, X carries to the hotbar
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down}, {kPadLB, PadCommand::TabBack},
-        {kPadRB, PadCommand::TabOn},  {kPadB, PadCommand::Close},   {kPadA, PadCommand::Use},
-        {kPadY, PadCommand::Raise},   {kPadX, PadCommand::Assign}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::guildcardwin::padCommand(command);
-    return true;
+    return send<C>(pad, now, uagfx::win::guildcardwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn}, {kPadB, C::Close},
+                    {kPadA, C::Use}, {kPadY, C::Raise}, {kPadX, C::Assign}});
 }
 
 // 3.0.11-beta.166: one's own open shop - up and down scroll, Y «Закрити лавку» (not B: the shop stays by chance)
 bool myShopPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::myshopwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up}, {kPadDown, PadCommand::Down}, {kPadY, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::myshopwin::padCommand(command);
-    return true;
+    using C = uagfx::win::myshopwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::myshopwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadY, C::Close}});
 }
 
 // 3.0.11-beta.92: «Характеристики» open - the D-pad (or the left stick) chooses a stat, A adds a point, B or Start
 // close it
 bool statsPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::statswin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},  {kPadA, PadCommand::Raise},
-        {kPadB, PadCommand::Close},     {kPadStart, PadCommand::Close}, {kPadLeft, PadCommand::Left},  // .296
-        {kPadRight, PadCommand::Right}, {kPadLB, PadCommand::TabBack}, {kPadRB, PadCommand::TabOn},
-        {kPadY, PadCommand::Reset}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::statswin::padCommand(command);
-    return true;
+    using C = uagfx::win::statswin::PadCommand;
+    return send<C>(pad, now, uagfx::win::statswin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadA, C::Raise}, {kPadB, C::Close}, {kPadStart, C::Close},
+                    {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn},
+                    {kPadY, C::Reset}});
 }
 
 // 3.0.11-beta.96: «Навички» open - the D-pad (or the left stick) moves its frame up and down, left and right the level
@@ -1048,39 +846,21 @@ bool statsPad(const PadState& pad, DWORD now) {
 // «Дерево» the D-pad goes the way it points, LT «План» on or off - in it Y plans a level, X takes one off, Start
 // «Застосувати»; 3.0.11-beta.230: RT «Список» or «Дерево»
 bool skillsPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons =
-        pad.connected ? uint16_t(pad.buttons | (pad.lt > 0.5f ? kPadLT : 0) | (pad.rt > 0.5f ? kPadRT : 0)) : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::skillswin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},       {kPadDown, PadCommand::Down},     {kPadLeft, PadCommand::Less},
-        {kPadRight, PadCommand::More},  {kPadLB, PadCommand::TabBack},    {kPadRB, PadCommand::TabOn},
-        {kPadA, PadCommand::Use},       {kPadY, PadCommand::Raise},       {kPadX, PadCommand::Assign},
-        {kPadB, PadCommand::Close},     {kPadStart, PadCommand::Start},   {kPadLT, PadCommand::Plan},
-        {kPadRT, PadCommand::View}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::skillswin::padCommand(command);
-    return true;
+    using C = uagfx::win::skillswin::PadCommand;
+    return send<C>(pad, now, uagfx::win::skillswin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Less}, {kPadRight, C::More},
+                    {kPadLB, C::TabBack}, {kPadRB, C::TabOn}, {kPadA, C::Use}, {kPadY, C::Raise}, {kPadX, C::Assign},
+                    {kPadB, C::Close}, {kPadStart, C::Start}, {kPadLT, C::Plan}, {kPadRT, C::View}});
 }
 
 // 3.0.11-beta.97: «Спорядження» open - the D-pad (or the left stick) goes round its slots (its list of what fits while
 // it shows), A takes off or puts on, X lists what fits a full slot, Y its card, B back from the list or closes, Start
 // closes
 bool equipPad(const PadState& pad, DWORD now) {
-    State& s = S();
-    const uint16_t buttons = pad.connected ? pad.buttons : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::equipwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},     {kPadDown, PadCommand::Down}, {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right}, {kPadA, PadCommand::Put},   {kPadX, PadCommand::Change},
-        {kPadY, PadCommand::Card},    {kPadB, PadCommand::Back},    {kPadStart, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::equipwin::padCommand(command);
-    return true;
+    using C = uagfx::win::equipwin::PadCommand;
+    return send<C>(pad, now, uagfx::win::equipwin::padCommand,
+                   {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadA, C::Put},
+                    {kPadX, C::Change}, {kPadY, C::Card}, {kPadB, C::Back}, {kPadStart, C::Close}});
 }
 
 // 3.0.11-beta.100: the shop open - the D-pad (or the left stick) up and down its list or its cart, left and right
@@ -1088,25 +868,19 @@ bool equipPad(const PadState& pad, DWORD now) {
 // (core/shop_window HoldRepeat), LT takes the row back, Y its description, Start buys or sells, LB / RB the tabs, B
 // closes the typing, the item card or the deal
 bool shopPad(const PadState& pad, DWORD now) {
-    State& s = S();
     static uagfx::shopwin::HoldRepeat plus, minus;
-    // the left trigger as a button (the controller makes its bit from the trigger's travel only for itself)
-    const uint16_t buttons = pad.connected ? uint16_t(pad.buttons | (pad.lt > 0.5f ? kPadLT : 0)) : 0;
-    const uint16_t down = uint16_t((buttons & ~s.prevPadButtons) | stickSteps(pad, now));
-    s.prevPadButtons = buttons;
-    using uagfx::win::shopwin::PadCommand;
-    const std::pair<uint16_t, PadCommand> keys[] = {
-        {kPadUp, PadCommand::Up},           {kPadDown, PadCommand::Down},   {kPadLeft, PadCommand::Left},
-        {kPadRight, PadCommand::Right},     {kPadLT, PadCommand::TakeBack}, {kPadY, PadCommand::Info},
-        {kPadStart, PadCommand::Confirm},   {kPadLB, PadCommand::TabBack},  {kPadRB, PadCommand::TabOn},
-        {kPadB, PadCommand::Close}};
-    for (const auto& [button, command] : keys)
-        if (down & button) uagfx::win::shopwin::padCommand(command);
-    if (const int n = plus.step((buttons & kPadA) != 0, now)) uagfx::win::shopwin::padCommand(PadCommand::Plus, n);
-    if (const int n = minus.step((buttons & kPadX) != 0, now)) uagfx::win::shopwin::padCommand(PadCommand::Minus, n);
+    using C = uagfx::win::shopwin::PadCommand;
+    send<C>(pad, now, [](C c) { uagfx::win::shopwin::padCommand(c); },
+            {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLeft, C::Left}, {kPadRight, C::Right}, {kPadLT, C::TakeBack},
+             {kPadY, C::Info}, {kPadStart, C::Confirm}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn}, {kPadB, C::Close}});
+    const uint16_t held = heldNow(pad);
+    if (const int n = plus.step((held & kPadA) != 0, now)) uagfx::win::shopwin::padCommand(C::Plus, n);
+    if (const int n = minus.step((held & kPadX) != 0, now)) uagfx::win::shopwin::padCommand(C::Minus, n);
     return true;
 }
 
+// The settings menu behind Start. True while the menu had the pad this tick (the tick it closes included,
+// so the button that closed it does not reach the game as a new press).
 bool runMenu(const PadState& pad, const ViewInfo& view, DWORD now) {
     State& s = S();
     const uint16_t buttons = pad.connected ? pad.buttons : 0;
@@ -1467,11 +1241,11 @@ void tick() {
                   : drive && *top == Win::Storage ? thingsPad(uagfx::win::storagewin::window(), winPad, now)  // .115
                   : drive && *top == Win::Trade                    ? tradePad(winPad, now)    // .116
                   : drive && *top == Win::Menu                     ? menuPad(winPad, now)     // .140
-                  : drive && *top == Win::ItemCard                 ? cardPad(true, pad, now)   // .149
-                  : drive && *top == Win::SkillCard                ? cardPad(false, pad, now)
-                  : drive && *top == Win::SlotCard                 ? slotCardPad(winPad, now)  // 3.0.18-beta.139
-                  : drive && *top == Win::Ask                      ? askPad(winPad)  // .150: an input's - the game's
-                  : drive && *top == Win::Message                  ? messagePad(winPad)  // .151
+                  : drive && *top == Win::ItemCard                 ? cardPad(CardKind::Item, pad, now)   // .149
+                  : drive && *top == Win::SkillCard                ? cardPad(CardKind::Skill, pad, now)
+                  : drive && *top == Win::SlotCard                 ? cardPad(CardKind::Card, winPad, now)
+                  : drive && *top == Win::Ask                      ? askPad(winPad, now)         // .150
+                  : drive && *top == Win::Message                  ? messagePad(winPad, now)  // .151
                   : drive && *top == Win::Login                    ? loginPad(winPad, now)       // .179
                   : drive && *top == Win::CharSelect               ? charSelectPad(winPad, now)  // .152
                   : drive && *top == Win::CharMake                 ? charMakePad(winPad, now)    // .153
@@ -1479,8 +1253,8 @@ void tick() {
                   : drive && *top == Win::Vending                  ? vendPad(winPad, now)        // .156
                   : drive && *top == Win::Pick                     ? pickPad(winPad, now)        // .157
                   : drive && *top == Win::PartySetup               ? partySetupPad(winPad, now)  // .158
-                  : drive && *top == Win::Homun                    ? homunPad(winPad, now)       // .160
-                  : drive && *top == Win::Merc                     ? mercPad(winPad, now)        // .161
+                  : drive && *top == Win::Homun   ? companionPad(uagfx::win::homunwin::padCommand, winPad, now)
+                  : drive && *top == Win::Merc    ? companionPad(uagfx::win::mercwin::padCommand, winPad, now)
                   : drive && *top == Win::Social                   ? socialPad(winPad, now)      // .163
                   : drive && *top == Win::Servers                  ? serversPad(winPad, now)     // .164
                   : drive && *top == Win::Guild                    ? guildPad(winPad, now)       // .165

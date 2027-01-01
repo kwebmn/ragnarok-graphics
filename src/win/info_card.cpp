@@ -20,6 +20,7 @@
 #include "core/hotbar_panel.hpp"
 #include "core/info_card.hpp"
 #include "core/item_desc.hpp"
+#include "core/item_info.hpp"
 #include "core/item_words.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
@@ -105,10 +106,6 @@ struct One {
     int cardIds[4] = {};
     std::string thing;  // the thing the card shows (its viewing aside)
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::string bigOf;  // the big picture's file and size as fitted
     panel::Picture big;
 };
@@ -362,8 +359,7 @@ void itemCard(State& s, One& o, uint32_t window) {
     const int slotCount = known && slots != s.tables.slots.end() ? std::clamp(slots->second, 0, 4) : 0;
     // 3.0.18-beta.112: its cards' words in its name as the game names it («Saharic Jur», «Clip of Counter»)
     const std::string base = itemName(s, number, known != 0);
-    c.title = (known && refine > 0 ? "+" + std::to_string(refine) + " " : "") +
-              (known ? cardnames::named(base, cards, clienttables::cardWords()) : base) +
+    c.title = (known ? iteminfo::refined(refine, cardnames::named(base, cards, clienttables::cardWords())) : base) +
               (slotCount > 0 ? " [" + std::to_string(slotCount) + "]" : "");
     c.note = count > 1 ? "\xC3\x97" + std::to_string(count) : known ? "" : say(settings::Text::CardUnknown);
     if (known && cardnames::forged(cards) && c.note.empty()) c.note = forgedLine(cards, s.codePage);  // .142
@@ -428,12 +424,7 @@ void itemCard(State& s, One& o, uint32_t window) {
     // 3.0.18-beta.109: each slot's card picture (its item icon)
     const int cardSide = int(std::lround(26 * s.scale));
     for (size_t i = 0; i < c.cards.size(); ++i) {
-        const panel::Picture* pic = nullptr;
-        if (cards[i] > 0) {
-            const auto cf = clienttables::itemFiles().find(std::to_string(cards[i]));
-            if (cf != clienttables::itemFiles().end()) pic = clienttables::icon(cf->second, cardSide, 2 * s.scale);
-        }
-        c.cardIcons.push_back(pic);
+        c.cardIcons.push_back(cards[i] > 0 ? clienttables::itemIcon(cards[i], cardSide, 2 * s.scale) : nullptr);
     }
     o.card = c;
     if (s.told++ < 40)
@@ -454,13 +445,12 @@ void cardCard(State& s, One& o, int id) {
     ic::Card v;
     v.title = itemName(s, card, true);
     itemLines(s, card, v.lines);
-    const auto cf = clienttables::itemFiles().find(card);
-    if (cf != clienttables::itemFiles().end())
-        v.icon = clienttables::icon(cf->second, ic::iconSide(s.scale), 4 * s.scale);
+    v.icon = clienttables::itemIcon(id, ic::iconSide(s.scale), 4 * s.scale);
     const auto art = s.tables.cardArt.find(card);
     if (art != s.tables.cardArt.end()) v.picture = cardArt(s, o, art->second);
     v.art = v.picture != nullptr;
-    if (!v.picture && cf != clienttables::itemFiles().end()) v.picture = bigPicture(s, o, cf->second);
+    const auto file = clienttables::itemFiles().find(card);
+    if (!v.picture && file != clienttables::itemFiles().end()) v.picture = bigPicture(s, o, file->second);
     o.card = v;
     LOG_INFO("cards: a slot's card shows %s (#%d) in its own window", v.title.c_str(), id);
 }
@@ -558,16 +548,12 @@ Blocker blockerOf(Kind k) {
 }
 
 void block(const State& s, const One& o, HWND game, Kind kind) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     const panel::Box& b = o.layout.glass;
-    const float x0 = float(o.layout.x) + b.x, y0 = float(o.layout.y) + b.y;
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(blockerOf(kind), game, &r, false);
+    keepMouse(blockerOf(kind), game, s.targetW, s.targetH, float(o.layout.x) + b.x, float(o.layout.y) + b.y, b.w, b.h);
 }
 
 void hide(One& o, Kind kind) {
-    if (o.shown) uapad::gamewindow::setBlocked(blockerOf(kind), nullptr, nullptr, false);
+    if (o.shown) freeMouse(blockerOf(kind));
     o.shown = false;
     o.what.clear();
 }
@@ -722,18 +708,13 @@ void draw(Kind kind, FrameRecord& record, gpu::Renderer& renderer) {
     State& s = state();
     One& o = one(kind);
     o.sheet.raise();  // 3.0.18-beta.43: at its place in the windows' stack
-    if (!o.shown || s.k <= 0 || ((o.picture.width <= 0 || o.picture.height <= 0) && !o.sheetShown)) return;
+    if (!o.shown || s.k <= 0 || !o.sheetShown) return;
     int cursor = -1, cx = 0, cy = 0;
     if (readGameCursor(cx, cy)) cursor = panel::cursorDraw(record, float(cx), float(cy));
     const panel::Box& g = o.layout.glass;
     // 3.0.18-beta.43: the shadow the driver's, under uaUI's card too
     o.shadow.draw(record, renderer, o.layout.x + int(g.x), o.layout.y + int(g.y), int(g.w), int(g.h), 12 * s.scale,
                   s.scale, s.k);
-    if (o.sheetShown) {
-        if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
-        return;
-    }
-    drawPart(record, renderer, o.picture, o.texture, o.texW, o.texH, o.upload, o.layout.x, o.layout.y, s.k);
     if (cursor >= 0) record.moveLastBefore(record.commands().size() - size_t(cursor) - 1, size_t(cursor));
 }
 

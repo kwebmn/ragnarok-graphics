@@ -35,7 +35,7 @@
 #include "uikit/map_square.hpp"
 #include "core/game_camera.hpp"
 #include "win/game_camera.hpp"
-#include "win/guild_card.hpp"
+#include "win/guild_facts.hpp"
 #include "win/game_files.hpp"
 #include "win/ground_way.hpp"
 #include "win/head_picture.hpp"
@@ -938,29 +938,18 @@ void renderBig(State& s) {
     s.bigDirty = s.bigTurned = false;
 }
 
-RECT clientRect(const State& s, HWND game, int x, int y, int w, int h) {
-    RECT client{};
-    GetClientRect(game, &client);
-    return RECT{LONG(int64_t(x) * client.right / s.targetW), LONG(int64_t(y) * client.bottom / s.targetH),
-                LONG(int64_t(x + w) * client.right / s.targetW + 1),
-                LONG(int64_t(y + h) * client.bottom / s.targetH + 1)};
-}
-
 void block(const State& s, HWND game) {  // the mouse's clicks there are the panel's, not the game's
-    if (s.targetW <= 0 || s.targetH <= 0) return;
-    const RECT r = clientRect(s, game, s.layout.x, s.layout.y, s.layout.w, s.layout.h);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Minimap, game, &r, false);
-    if (s.big) {
-        const RECT b = clientRect(s, game, s.bigLayout.x, s.bigLayout.y, s.bigLayout.w, s.bigLayout.h);
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::BigMap, game, &b, false);
-    } else {
-        uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::BigMap, nullptr, nullptr, false);
-    }
+    const auto keep = [&](uapad::gamewindow::Blocker who, const auto& L) {
+        keepMouse(who, game, s.targetW, s.targetH, L.x, L.y, L.w, L.h);
+    };
+    keep(uapad::gamewindow::Blocker::Minimap, s.layout);
+    if (s.big) keep(uapad::gamewindow::Blocker::BigMap, s.bigLayout);
+    else freeMouse(uapad::gamewindow::Blocker::BigMap);
 }
 
 void unblock() {
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Minimap, nullptr, nullptr, false);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::BigMap, nullptr, nullptr, false);
+    freeMouse(uapad::gamewindow::Blocker::Minimap);
+    freeMouse(uapad::gamewindow::Blocker::BigMap);
 }
 
 void setBig(State& s, bool open) {
@@ -1161,7 +1150,7 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
                 ++it;
                 continue;
             }
-            const std::string name = guildcardwin::mateName(it->first);  // 3.0.11-beta.219: its name
+            const std::string name = guildfacts::mateName(it->first);  // 3.0.11-beta.219: its name
             others.push_back(minimap::Mark{minimap::Cell{it->second.x, it->second.y}, 0, minimap::Glyph::Guild,
                                            name.empty() ? say(settings::Text::MinimapGuildMate) : name});
             key += 'g' + std::to_string(it->second.x) + ',' + std::to_string(it->second.y) + ';';

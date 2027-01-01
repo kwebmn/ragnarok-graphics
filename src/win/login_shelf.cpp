@@ -34,12 +34,10 @@ constexpr size_t kLabelMost = 24;  // a label's letters at most (the search's to
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.41: «Полиця» drawn by uaUI (before the world)
     int sheetGen = 0;
-    bool sheetShown = false;
     sheet::Model model;
     bool classic = false;
     float k = 0, scale = 1;
     float below = 0;  // 3.0.22-beta.34: the login's strip kept clear (pixels)
-    int targetW = 0, targetH = 0;
     unsigned codePage = 0;
     int first = 0;
     std::vector<shelfmerge::Row> rows;  // 3.0.11-beta.181: this computer's and the site's
@@ -70,10 +68,6 @@ struct State {
     ls::CharShow charShow;
     int picX = 0, picY = 0, picW = 0, picH = 0;  // the picture's place (the cards' or «Персонажі»'s)
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
 };
 
 State& state() {
@@ -392,8 +386,6 @@ static void frameInner(double k, int targetWidth, int targetHeight, unsigned cod
     State& s = state();
     s.k = float(k);
     s.scale = uistyle::readingScale(k);
-    s.targetW = targetWidth;
-    s.targetH = targetHeight;
     s.codePage = codePage;
     const accounts::Shelf& shelf = accountsstore::shelf();
     const bool site = !sitekey::token().empty();
@@ -499,8 +491,8 @@ void frame(double k, int targetWidth, int targetHeight, unsigned codePage) {
     frameInner(k, targetWidth, targetHeight, codePage);
     State& s = state();
     s.sheet.anywhere = true;
-    s.sheetShown = s.sheet.frame("shelf", uaui::readyAnywhere() && s.k > 0 && s.sheetGen > 0, true, s.picX, s.picY,
-                                 s.sheetGen, [&](uisheet::Content& c) { uisheet::fromModel(c, s.model, s.sheet); });
+    s.sheet.frame("shelf", uaui::readyAnywhere() && s.k > 0 && s.sheetGen > 0, true, s.picX, s.picY, s.sheetGen,
+                  [&](uisheet::Content& c) { uisheet::fromModel(c, s.model, s.sheet); });
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

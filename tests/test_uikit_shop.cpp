@@ -101,8 +101,8 @@ struct Window {
         const auto found = uikit::shownOf(*doc, selector);
         return found.empty() ? std::string() : found[0]->GetInnerRML();
     }
-    panel::Box box(Part part, int index = -1) const { return sw::boxOf(L, {part, index}); }
-    Hit at(const panel::Box& b) const { return sw::hitTest(L, b.x + b.w / 2, b.y + b.h / 2); }
+    panel::Box box(Part part, int index = -1) const { return panel::spotOf(L, Hit{part, index}); }
+    Hit at(const panel::Box& b) const { return panel::hitAt(L, b.x + b.w / 2, b.y + b.h / 2, sw::kGround); }
 
 private:
     float scale;
@@ -129,15 +129,15 @@ TEST(uikit_shop_each_part_is_found_where_it_is_drawn) {
                           Hit{Part::Less, 4}, Hit{Part::Amount, 4}, Hit{Part::More, 3}, Hit{Part::TakeBack, 3},
                           Hit{Part::Confirm}, Hit{Part::Clear}, Hit{Part::Close}, Hit{Part::ListBar},
                           Hit{Part::Title}})
-        CHECK(w.at(sw::boxOf(w.L, hit)) == hit);
+        CHECK(w.at(panel::spotOf(w.L, hit)) == hit);
     const panel::Box line = w.box(Part::Line, 3), less = w.box(Part::Less, 3);
-    CHECK((sw::hitTest(w.L, line.x + 60, line.y + 10) == Hit{Part::Line, 3}));
+    CHECK((panel::hitAt(w.L, line.x + 60, line.y + 10, sw::kGround) == Hit{Part::Line, 3}));
     CHECK(near(right(line) - less.x, 240, 4));
     CHECK(w.box(Part::Etc).w == 0 && w.box(Part::CartBar).w == 0);
     CHECK(w.box(Part::Cart).x > right(w.box(Part::List)));
     const panel::Box cart = w.box(Part::Cart);
-    CHECK((sw::hitTest(w.L, cart.x + 50, bottom(cart) - 5) == Hit{Part::Cart, -1}));  // under its rows
-    CHECK((sw::hitTest(w.L, 5, bottom(cart)) == Hit{Part::Body, -1}));
+    CHECK((panel::hitAt(w.L, cart.x + 50, bottom(cart) - 5, sw::kGround) == Hit{Part::Cart, -1}));  // under its rows
+    CHECK((panel::hitAt(w.L, 5, bottom(cart), sw::kGround) == Hit{Part::Body, -1}));
 }
 
 // Its zoom: the same places, larger
@@ -146,6 +146,26 @@ TEST(uikit_shop_of_another_size) {
     for (Window* w : {&one, &two}) w->d.cart = {{3, 5}}, w->lay();
     CHECK(near(float(two.L.w), 1.5f * float(one.L.w), 3) && near(float(two.L.h), 1.5f * float(one.L.h), 6));
     CHECK(near(two.box(Part::More, 3).x, 1.5f * one.box(Part::More, 3).x, 3));
+}
+
+// 3.0.29-beta.58: the corner takes rows from both sides, or adds them to both: the window is as much lower or higher -
+// of a shorter list alone it kept its height (ten rows to four: 11 px lower of 210, an empty band under the list)
+TEST(uikit_shop_both_sides_grow_and_shrink_with_the_corner) {
+    Window w(stock(30));
+    for (int i = 0; i < 20; ++i) w.d.cart.push_back({i, 1});
+    w.lay();
+    const int ten = w.L.h;
+    CHECK(w.boxes(".wr").size() == 10 && w.boxes(".line").size() == 6);
+    for (const int rows : {6, 8, 12, 16}) {
+        w.sh.rows = rows;
+        w.lay();
+        CHECK(near(float(w.L.h - ten), float(rows - 10) * sw::rowStep(1), 1.5f));
+        CHECK(w.boxes(".wr").size() == size_t(rows) && w.boxes(".line").size() == size_t(rows - 4));
+        CHECK(near(bottom(w.box(Part::Cart)), bottom(w.boxes(".line").back()), 1.5f));
+    }
+    w.sh.rows = 16, w.sh.cartScroll = 99;  // the cart's last row at its foot, however many rows it shows
+    sw::follow(w.d, w.sh);
+    CHECK_EQ(w.sh.cartScroll, 20 - 12);
 }
 
 // The frame, the mark of what is in the cart: neither moves its row's icon nor its name (each did, by 2 px)

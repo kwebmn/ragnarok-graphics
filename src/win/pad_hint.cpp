@@ -24,14 +24,10 @@ namespace ph = uagfx::padhint;
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.35: the hint drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false, sheetSony = false;
+    bool sheetSony = false;
     bool shown = false;
     std::vector<ph::Part> parts;
     ph::Layout layout;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     std::string key;
     float k = 0;
     int told = 0;
@@ -104,8 +100,8 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
     s.sheet.top = true;  // 3.0.18-beta.69: over the game's own windows, as its picture was
     s.sheet.anywhere = true;  // 3.0.18-beta.78: the controller's hint on the login's screens too
-    s.sheetShown = s.sheet.frame("pad hint", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("pad hint", s.shown, false, s.layout.x, s.layout.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 bool shown() { return state().shown; }

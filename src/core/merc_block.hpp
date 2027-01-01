@@ -3,18 +3,18 @@
 #include <string>
 #include <vector>
 
-#include "core/merc_card.hpp"
+#include "core/companion_card.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::mercblock {
 
 // 3.0.11-beta.216 (the owner: «в интерфейсе нету управления наемниками»): the hired mercenary's block on the screen -
 // under the party's panel, or the character block - its kind and level, its name, HP and SP bars, the contract's time
-// left (warm in its last five minutes) and its loyalty; a click opens or closes its card (the game's Ctrl+R window, the
-// new «Найманець» card: its skills, dismiss). The server leads it alone (uAthena takes no orders for it). The parts
-// that need no Windows; the words by GDI (win/merc_card).
+// left (warm in its last five minutes) and its loyalty; a click opens or closes its window (the game's Ctrl+R
+// window, our «Найманець»: its skills, dismiss). The server leads it alone (uAthena takes no orders for it). The parts
+// that need no Windows (win/merc_block).
 struct Info {
-    merccard::Kind kind = merccard::Kind::Swordsman;
+    companion::Kind kind = companion::Kind::Swordsman;
     std::string name;  // UTF-8
     int level = 0, hp = 0, maxHp = 0, sp = 0, maxSp = 0, loyalty = 0;
     int secondsLeft = 0;  // the contract's

@@ -307,10 +307,11 @@ void fill(State& s, uint32_t window) {
     uikit::put(s.live.doc, "menu", v.menu, std::move(menu));
     const int chosen = int32_t(read32(window + kChosen));
     uikit::put(s.live.doc, "selected", v.selected, chosen < int(s.entries.size()) ? chosen : -1);
-    const Rml::String count = s.entries.empty() || (party && !inParty)
+    const Rml::String count = s.rowEntry.empty() || (party && !inParty)
                                   ? ""
-                                  : settings::fmt(say(Text::SocialOnline), {std::to_string(sc::onlineCount(s.entries)),
-                                                                            std::to_string(s.entries.size())});
+                                  : settings::fmt(say(Text::SocialOnline),
+                                                  {std::to_string(sc::onlineCount(s.entries, s.tab)),
+                                                   std::to_string(s.rowEntry.size())});
     const int share = party && inParty ? partywin::expShare() : -1;
     const Rml::String hint =
         !padNow ? say(Text::SocialMouseHint)

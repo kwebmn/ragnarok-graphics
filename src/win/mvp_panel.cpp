@@ -36,13 +36,11 @@ namespace uagfx::win::mvpwin {
 namespace {
 
 using uapad::gamewindow::Blocker;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kText = 0xEEF2F8, kMuted = 0x9AA3B5, kGold = 0xE6CB8A;
-constexpr uint32_t kBack = 0x8FD19E;
 constexpr float kW = 280, kLineH = 19, kPad = 9, kTitleH = 22;
 constexpr int kRows = 6, kLeastRespawnMs = 600000;
 
 struct State {
-    bool on = false, loaded = false, shown = false, upload = false;
+    bool on = false, loaded = false, shown = false;
     mvptimers::Timers timers;
     std::vector<mvptimers::Timer> rows;
     float k = 0;
@@ -51,11 +49,7 @@ struct State {
     bool hoverClose = false;
     float scale = 1;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
     int told = 0;
-    bool uiShown = false;  // 3.0.18-beta.25: drawn by uaUI
     std::string viewKey;
     std::vector<std::pair<std::string, std::string>> lines;
     std::vector<bool> back;
@@ -140,11 +134,11 @@ Ui& ui() {
     return u;
 }
 
-bool uiFrame(State& s) {
+void uiFrame(State& s) {
     Ui& u = ui();
     if (!uaui::ready() || !s.shown || s.lines.empty()) {
         u.doc.show(false);
-        return false;
+        return;
     }
     if (!u.doc.made()) {
         u.doc.passive = true;
@@ -164,7 +158,7 @@ bool uiFrame(State& s) {
                 m.Bind("ground", &u.ground);
                 m.Bind("rows", &u.rows);
             }))
-            return false;
+            return;
     }
     if (s.viewKey != u.key) {
         u.key = s.viewKey;
@@ -181,7 +175,6 @@ bool uiFrame(State& s) {
     }
     u.doc.place(s.x, s.y);
     u.doc.show(true);
-    return true;
 }
 
 }  // namespace
@@ -219,9 +212,9 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
         LOG_INFO("mvp: [interface] mvp_timers = %d", on ? 1 : 0);
     }
     const auto hide = [&] {
-        if (s.shown) uapad::gamewindow::setBlocked(Blocker::Mvp, nullptr, nullptr, false);
+        if (s.shown) freeMouse(Blocker::Mvp);
         s.shown = false;
-        s.uiShown = uiFrame(s);
+        uiFrame(s);
     };
     if (!on || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !inGameWorld()) return hide();
     if (ownwin::closed(closedwin::Window::Mvp)) return hide();  // 3.0.18-beta.120: ✕
@@ -266,11 +259,8 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     for (const mvptimers::Timer& t : s.rows) s.back.push_back(t.back() <= now);
     s.viewKey = key;
     s.shown = true;
-    s.uiShown = uiFrame(s);
-    RECT client{};
-    if (!GetClientRect(game, &client)) return;
-    const RECT r = clientBox(client, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
-    uapad::gamewindow::setBlocked(Blocker::Mvp, game, &r, false);
+    uiFrame(s);
+    keepMouse(Blocker::Mvp, game, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
 }
 
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

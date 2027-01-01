@@ -30,14 +30,13 @@ struct State {
     bool on = false, shown = false;
     float k = 0;
     int targetW = 0, targetH = 0;
-    int tipX = 0, tipY = 0;
+    int tipX = 0;
     bool tipShown = false;
     ULONGLONG hoverSince = 0;
     bool hovered = false;
     // 3.0.11-beta.237: the last gain's label over the bars' right end (win/exp_gain), fading
     float gainAlpha = 0;
     // 3.0.18-beta.23: what uaUI's strip shows (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4)
-    bool uiShown = false;
     float scale = 1;
     int stripPx = 0, tipWpx = 0;
     std::array<uagfx::charblock::StripBar, 2> bars{};
@@ -103,12 +102,11 @@ static void frameInner(State& s, bool on, double k, int targetWidth, int targetH
     if (lines.empty()) return;
     float w = 0;
     for (const std::string& l : lines) w = std::max(w, panel::wordsWidth(l, 13 * scale, true));
-    const int tw = int(std::ceil(w + 20 * scale)), th = int(std::ceil((8 + 17 * float(lines.size())) * scale));
+    const int tw = int(std::ceil(w + 20 * scale));
     s.tipLines = lines;
     s.tipWpx = tw;
     s.tipX = std::clamp(int(float(cx) * float(k)) - tw / 2, 0, std::max(0, targetWidth - tw));
     s.tipShown = true;
-    s.tipY = targetHeight - h - th - int(6 * scale);  // .158: uaUI's tip alone (no picture)
 }
 
 namespace {
@@ -163,12 +161,12 @@ Ui& ui() {
     return u;
 }
 
-bool uiFrame(State& s) {
+void uiFrame(State& s) {
     Ui& u = ui();
     if (!uaui::ready() || !s.shown) {
         u.doc.show(false);
         u.tip.show(false);
-        return false;
+        return;
     }
     if (!u.doc.made()) {
         u.doc.passive = true;
@@ -190,7 +188,7 @@ bool uiFrame(State& s) {
                 m.Bind("gain_on", &u.gainOn);
                 m.Bind("gain_op", &u.gainOp);
             }))
-            return false;
+            return;
     }
     if (!u.tip.made() && !u.tipFailed) {
         u.tip.passive = true;
@@ -241,7 +239,6 @@ bool uiFrame(State& s) {
         u.tip.place(0, 0);
     }
     u.tip.show(u.tipOn);
-    return true;
 }
 
 }  // namespace
@@ -249,7 +246,7 @@ bool uiFrame(State& s) {
 void frame(bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
     frameInner(s, on, k, targetWidth, targetHeight);
-    s.uiShown = uiFrame(s);
+    uiFrame(s);
 }
 
 }  // namespace uagfx::win::expbars

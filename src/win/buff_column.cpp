@@ -131,10 +131,6 @@ struct State {
     uint64_t hoverSince = 0;
     std::string shape, fill;  // what the picture shows: its parts, its times
     ULONGLONG paintedAt = 0;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int iconsLogged = 0, clicksLogged = 0;
     std::set<uint16_t> eatenTold;  // 3.0.29-beta.1: told the log
     size_t linesTold = 0;  // 3.0.11-beta.63: the further columns logged
@@ -227,9 +223,7 @@ std::string itemName(uint16_t item, unsigned codePage) {
 }
 
 const panel::Picture* itemPicture(uint16_t item, int side, float scale) {
-    const auto& files = clienttables::itemFiles();
-    const auto at = files.find(std::to_string(item));
-    return at == files.end() ? nullptr : clienttables::icon(at->second, side, 5 * scale);
+    return clienttables::itemIcon(item, side, 5 * scale);
 }
 
 bool readFile(State& s, const std::string& entry, std::string& out) {
@@ -328,25 +322,18 @@ bp::Texts texts() {
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own, not the game's
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const auto rect = [&](const panel::Box& h) {
-        const float x0 = float(s.layout.x) + h.x, y0 = float(s.layout.y) + h.y;
-        return RECT{LONG(int64_t(x0) * client.right / s.targetW), LONG(int64_t(y0) * client.bottom / s.targetH),
-                    LONG(int64_t(x0 + h.w) * client.right / s.targetW + 1),
-                    LONG(int64_t(y0 + h.h) * client.bottom / s.targetH + 1)};
+    const auto keep = [&](uapad::gamewindow::Blocker who, const panel::Box& b) {
+        keepMouse(who, game, s.targetW, s.targetH, float(s.layout.x) + b.x, float(s.layout.y) + b.y, b.w, b.h);
     };
-    const RECT r = rect(s.layout.hit);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Buffs, game, &r, false);
+    keep(uapad::gamewindow::Blocker::Buffs, s.layout.hit);
     // 3.0.11-beta.63: the further columns' (rows') own box - the world under the empty corner by them stays the game's
-    const RECT lines = rect(s.layout.linesHit);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::BuffsLines, game,
-                                  s.layout.linesHit.w > 0 ? &lines : nullptr, false);
+    if (s.layout.linesHit.w > 0) keep(uapad::gamewindow::Blocker::BuffsLines, s.layout.linesHit);
+    else freeMouse(uapad::gamewindow::Blocker::BuffsLines);
 }
 
 void unblock() {
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Buffs, nullptr, nullptr, false);
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::BuffsLines, nullptr, nullptr, false);
+    freeMouse(uapad::gamewindow::Blocker::Buffs);
+    freeMouse(uapad::gamewindow::Blocker::BuffsLines);
 }
 
 void hide(State& s) {
@@ -445,7 +432,7 @@ struct Ui {
     BoxView toggle, more, tip;
     Rml::String moreText, tipA, tipB;
     std::vector<SlotView> slots;
-    std::map<const panel::Picture*, std::string> sources;
+    uaui::Pictures pictures;
     std::string key;
 };
 
@@ -535,7 +522,7 @@ bool uiFrame(State& s) {
             v.tx = slot.time.x, v.ty = slot.time.y, v.tw = slot.time.w, v.th = slot.time.h;
             v.nx = slot.name.x, v.ny = slot.name.y, v.nw = slot.name.w, v.nh = slot.name.h;
             v.left = e.left >= 0 ? std::clamp(e.left, 0.0f, 1.0f) : -1;
-            v.pic = e.picture ? uaui::picture(e.picture, uaui::stamp(e.picture), u.sources[e.picture]) : "";
+            v.pic = u.pictures.of(e.picture);
             v.time = e.time;
             v.name = bp::nameShown(e, u.names && int(u.slots.size()) == s.hover);
             v.warn = e.warn;

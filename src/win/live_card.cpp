@@ -62,17 +62,12 @@ void LiveCard::draw(FrameRecord& record, gpu::Renderer& renderer) {
 void LiveCard::keepMouse(bool here) {
     const uapad::Blocker blocker = windowstable::of(win).blocker;
     int x = 0, y = 0, w = 0, h = 0;
-    RECT client{};
-    if (!here || !live.box(x, y, w, h) || !GetClientRect(game_, &client)) {
-        uapad::gamewindow::setBlocked(blocker, nullptr, nullptr, false);
-        return;
-    }
+    if (!here || !live.box(x, y, w, h)) return freeMouse(blocker);
     if (int x2 = 0, y2 = 0, w2 = 0, h2 = 0; beside && beside->box(x2, y2, w2, h2)) {
         const int right = std::max(x + w, x2 + w2), foot = std::max(y + h, y2 + h2);
         x = std::min(x, x2), y = std::min(y, y2), w = right - x, h = foot - y;
     }
-    const RECT r = clientBox(client, targetW, targetH, float(x), float(y), float(w), float(h));
-    uapad::gamewindow::setBlocked(blocker, game_, &r, false);
+    uagfx::win::keepMouse(blocker, game_, targetW, targetH, x, y, w, h);
 }
 
 bool LiveCard::mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {

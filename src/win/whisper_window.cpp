@@ -147,7 +147,6 @@ void act(int slot, int what) {
 
 // The cards' boxes as the game's mouse sees them (the topmost one's: the part takes the world's clicks under it)
 void block(State& s, HWND game) {
-    RECT client{};
     int x0 = 1 << 30, y0 = 1 << 30, x1 = 0, y1 = 0;
     for (const One& o : s.cards) {
         int x = 0, y = 0, w = 0, h = 0;
@@ -155,12 +154,8 @@ void block(State& s, HWND game) {
         if (!p || !p->live.box(x, y, w, h)) continue;
         x0 = std::min(x0, x), y0 = std::min(y0, y), x1 = std::max(x1, x + w), y1 = std::max(y1, y + h);
     }
-    if (x1 <= x0 || s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) {
-        uapad::gamewindow::setBlocked(Blocker::Whispers, nullptr, nullptr, false);
-        return;
-    }
-    const RECT r = clientBox(client, s.targetW, s.targetH, float(x0), float(y0), float(x1 - x0), float(y1 - y0));
-    uapad::gamewindow::setBlocked(Blocker::Whispers, game, &r, false);
+    if (x1 <= x0) return freeMouse(Blocker::Whispers);
+    keepMouse(Blocker::Whispers, game, s.targetW, s.targetH, x0, y0, x1 - x0, y1 - y0);
 }
 
 void bindTo(Pane& p, int slot, Rml::DataModelConstructor& m) {
@@ -236,7 +231,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         pane->window = 0;
     }
     if (!shown) {
-        uapad::gamewindow::setBlocked(Blocker::Whispers, nullptr, nullptr, false);
+        freeMouse(Blocker::Whispers);
         return;
     }
     s.k = float(k);

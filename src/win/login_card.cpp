@@ -134,10 +134,6 @@ struct State {
     loginchrome::Layout chrome;
     loginchrome::Show chromeShow;
     std::string chromeKey;
-    panel::Picture chromePicture;
-    uint32_t chromeTexture = 0;
-    int chromeTexW = 0, chromeTexH = 0;
-    bool chromeUpload = false;
     bool news = true;     // 3.0.11-beta.174: [interface] login_news
     std::string newsUrl;  // the item's page on the site (empty: its click does nothing)
     // 3.0.11-beta.175: the shelf - the login the card sent waits for the character select (accepted: on the shelf),
@@ -162,10 +158,6 @@ struct State {
     int dropHover = -1;
     std::vector<lc::DropRow> dropRows;
     std::string dropKey;
-    panel::Picture dropPicture;
-    uint32_t dropTexture = 0;
-    int dropTexW = 0, dropTexH = 0;
-    bool dropUpload = false;
     std::string toast, toastLogin;  // «kweb додано на полицю», the login «Скасувати» takes off
     ULONGLONG toastUntil = 0;
     float toastK = 0, toastScale = 1;
@@ -252,8 +244,6 @@ void render(State& s) {
 }
 
 void block(const State& s, HWND game) {
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
     panel::Box b = s.layout.glass;
     float x0 = float(s.layout.x) + b.x, y0 = float(s.layout.y) + b.y;
     int sx = 0, sy = 0, sw = 0, sh = 0;
@@ -266,16 +256,14 @@ void block(const State& s, HWND game) {
         x0 = float(sx);
         y0 = float(sy);
     }
-    const RECT r = clientBox(client, s.targetW, s.targetH, x0, y0, b.w, b.h);
-    uapad::gamewindow::setBlocked(Blocker::Login, game, &r, false);
+    keepMouse(Blocker::Login, game, s.targetW, s.targetH, x0, y0, b.w, b.h);
 }
 
 // 3.0.11-beta.174: the strip kept from the game's mouse - from its news pill (else its switches) to the screen's foot
 void blockBar(const State& s, HWND game) {
     RECT client{};
     if (s.chrome.w <= 0 || s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) {
-        uapad::gamewindow::setBlocked(Blocker::LoginBar, nullptr, nullptr, false);
-        return;
+        return freeMouse(Blocker::LoginBar);
     }
     const float top = float(s.chrome.y) + (s.chrome.news.w > 0 ? s.chrome.news.y : s.chrome.langSeg[0].y);
     const RECT r{0, LONG(int64_t(top) * client.bottom / s.targetH), client.right, client.bottom};
@@ -284,8 +272,8 @@ void blockBar(const State& s, HWND game) {
 
 void hide(State& s) {
     if (s.shown) {
-        uapad::gamewindow::setBlocked(Blocker::Login, nullptr, nullptr, false);
-        uapad::gamewindow::setBlocked(Blocker::LoginBar, nullptr, nullptr, false);
+        freeMouse(Blocker::Login);
+        freeMouse(Blocker::LoginBar);
     }
     s.shown = false;
 }
@@ -746,16 +734,14 @@ void shelfFrame(State& s, HWND game, double k, int targetWidth, int targetHeight
     s.toastW = targetWidth;
     s.toastH = targetHeight;
     const bool showing = !s.toast.empty() && GetTickCount64() < s.toastUntil && k > 0 && targetWidth > 0;
-    RECT client{};
-    if (showing && game && GetClientRect(game, &client)) {
+    if (showing && game) {
         s.toastLayout =
             shelftoast::layout(targetWidth, targetHeight, s.toastScale, s.toast, say(settings::Text::ShelfUndo));
         const shelftoast::Layout& L = s.toastLayout;
-        const RECT r = clientBox(client, targetWidth, targetHeight, L.x, L.y, L.w, L.h);
-        uapad::gamewindow::setBlocked(Blocker::ShelfToast, game, &r, false);
+        keepMouse(Blocker::ShelfToast, game, targetWidth, targetHeight, L.x, L.y, L.w, L.h);
         s.toastBlocked = true;
     } else if (s.toastBlocked) {
-        uapad::gamewindow::setBlocked(Blocker::ShelfToast, nullptr, nullptr, false);
+        freeMouse(Blocker::ShelfToast);
         s.toastBlocked = false;
     }
     // 3.0.18-beta.69 (the big six, B): the veil - the screen shaded, its card with the dots lit by the phase - and

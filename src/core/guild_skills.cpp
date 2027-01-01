@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/hash64.hpp"
 #include "core/settings/strings.hpp"
 
 namespace uagfx::guildskills {
@@ -89,6 +90,12 @@ std::string clock(int ms) {
     const int s = std::max(0, (ms + 999) / 1000);
     const int sec = s % 60;
     return std::to_string(s / 60) + (sec < 10 ? ":0" : ":") + std::to_string(sec);
+}
+
+uint64_t keyOf(const std::vector<Row>& rows) {
+    Key64 key;
+    for (const Row& r : rows) key.all(r.id, r.level, r.locked, r.plus, r.usable, clock(r.coolMs));
+    return key.value();
 }
 
 int places(int extension) { return 16 + 6 * std::clamp(extension, 0, 10); }

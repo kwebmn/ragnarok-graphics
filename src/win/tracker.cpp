@@ -52,12 +52,7 @@ struct State {
     tk::Layout layout;
     tk::Hit hover;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
-    bool upload = false;
     int clicksLogged = 0;
-    bool uiShown = false;  // 3.0.18-beta.25: drawn by uaUI
     // 3.0.18-beta.145 (the tester did not see what it is for): shown by its icon with nothing pinned - what to
     // pin, for 8 s
     ULONGLONG emptyHintUntil = 0;
@@ -98,20 +93,14 @@ void keepState(const State& s) {
 }
 
 void block(const State& s, HWND game) {  // the mouse's clicks over it are its own
-    RECT client{};
-    if (s.targetW <= 0 || s.targetH <= 0 || !GetClientRect(game, &client)) return;
-    const float x0 = float(s.layout.x), y0 = float(s.layout.y);
-    const RECT r{LONG(int64_t(x0) * client.right / s.targetW), LONG(int64_t(y0) * client.bottom / s.targetH),
-                 LONG(int64_t(x0 + float(s.layout.w)) * client.right / s.targetW + 1),
-                 LONG(int64_t(y0 + float(s.layout.h)) * client.bottom / s.targetH + 1)};
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Tracker, game, &r, false);
+    keepMouse(uapad::gamewindow::Blocker::Tracker, game, s.targetW, s.targetH, s.layout.x, s.layout.y, s.layout.w,
+              s.layout.h);
 }
 
 void hide(State& s) {
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Tracker, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Tracker);
     s.shown = false;
     s.hover = tk::Hit{};
-    s.uiShown = false;
 }
 
 // Its entries: the pinned quests, the way the minimap leads, the pinned items
@@ -211,11 +200,11 @@ Ui& ui() {
     return u;
 }
 
-bool uiFrame(State& s) {
+void uiFrame(State& s) {
     Ui& u = ui();
     if (!uaui::ready() || !s.shown) {
         u.doc.show(false);
-        return false;
+        return;
     }
     if (!u.doc.made()) {
         u.doc.passive = true;
@@ -248,7 +237,7 @@ bool uiFrame(State& s) {
                 m.Bind("boxes", &u.boxes);
                 m.Bind("words", &u.words);
             }))
-            return false;
+            return;
     }
     if (s.viewKey != u.key) {
         u.key = s.viewKey;
@@ -293,7 +282,6 @@ bool uiFrame(State& s) {
     u.doc.place(s.layout.x, s.layout.y);
     u.doc.raise(4);  // 3.0.22-beta.41: over the minimap where they meet (the panels' 3, the windows' from 5)
     u.doc.show(true);
-    return true;
 }
 
 }  // namespace
@@ -355,7 +343,7 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
         s.key = key;
     }
     s.shown = true;
-    s.uiShown = uiFrame(s);
+    uiFrame(s);
     block(s, game);
 }
 

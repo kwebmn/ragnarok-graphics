@@ -27,7 +27,7 @@
 #include "win/recap_window.hpp"
 #include "win/collection_window.hpp"
 #include "win/mvp_panel.hpp"
-#include "win/merc_card.hpp"
+#include "win/merc_block.hpp"
 #include "win/party_frames.hpp"
 #include "win/party_panel.hpp"
 #include "win/smart_cast.hpp"
@@ -120,7 +120,7 @@ bool partsMouse(HWND w, UINT m, WPARAM wp, LPARAM lp, LRESULT& answer) {
            mvpwin::mouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.280: the bosses' timers
            recapwin::mouse(w, m, wp, lp, answer) ||  // 3.0.18-beta.120
            collectionwin::mouse(w, m, wp, lp, answer) ||  // 3.0.25-beta.22: «Колекція»
-           merccardwin::blockMouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.216: the mercenary's block's
+           mercblockwin::mouse(w, m, wp, lp, answer) ||  // 3.0.11-beta.216: the mercenary's block's
            hotbarwin::mouse(w, m, wp, lp, answer) ||     // 3.0.11-beta.40: the hotbar's
            chatwin::mouse(w, m, wp, lp, answer) ||       // 3.0.11-beta.41: the chat's
            partymarkswin::mouse(w, m, wp, lp, answer) ||  // 3.0.27-beta.10 (#292): the middle button's mark

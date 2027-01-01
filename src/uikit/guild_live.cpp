@@ -4,15 +4,28 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <string>
 
 #include "uikit/hits.hpp"
+#include "uikit/model.hpp"
 
 namespace uagfx::uikit::guild {
 namespace {
 
 namespace gc = uagfx::guildcard;
+
+constexpr Named<gc::Part> kParts[] = {  // those that lie over others first
+    {gc::Part::Close, "close"},         {gc::Part::Plus, "plus"},           {gc::Part::MembersBar, "mbar"},
+    {gc::Part::Tab, "tab"},             {gc::Part::Skill, "skill"},         {gc::Part::Use, "use"},
+    {gc::Part::Raise, "raise"},         {gc::Part::Member, "member"},       {gc::Part::Head, "head"},
+    {gc::Part::Search, "search"},       {gc::Part::Action, "action"},       {gc::Part::Position, "position"},
+    {gc::Part::Edit, "edit"},           {gc::Part::Expelled, "expelled"},   {gc::Part::Field, "field"},
+    {gc::Part::Save, "save"},           {gc::Part::Cancel, "cancel"},       {gc::Part::AllMembers, "allmembers"},
+    {gc::Part::PickBox, "pickbox"},     {gc::Part::Pick, "pick"},           {gc::Part::AskField, "askfield"},
+    {gc::Part::AskYes, "askyes"},       {gc::Part::AskNo, "askno"},         {gc::Part::Toggle, "toggle"},
+    {gc::Part::Step, "step"},           {gc::Part::Unfold, "unfold"},       {gc::Part::Ally, "ally"},
+    {gc::Part::Enemy, "enemy"},         {gc::Part::Emblem, "emblem"},       {gc::Part::EmblemFile, "emblemfile"},
+    {gc::Part::EmblemDir, "emblemdir"}, {gc::Part::Title, "title"}};
 
 const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="lw gdw" data-style-font-size="base + 'px'" data-style-background-color="ground"
@@ -80,7 +93,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-style-height="g.iconH + 'px'"/><span class="gwgw">{{g.what}}</span><span
   class="gwgo">{{g.from}}</span></div></div></div></div></div>
 <div data-if="tab == 1"><div class="gwtl"><ua-field class="gwse" data-hit="search"
-  data-class-typing="members.typing" data-class-full="members.searched"
+  data-attr-anchor="members.typing ? chosen : -1" data-class-typing="members.typing" data-class-full="members.searched"
   data-class-hot="members.searchHot">{{members.shownSearch}}<span class="gwcaret" data-if="members.typing"
   data-class-off="!members.caret"></span></ua-field><span class="gwcn">{{members.count}}</span></div><div
   class="gwmh"><span class="gwc0"></span><span class="gwhc gwc1" data-hit="head" data-index="0"
@@ -96,8 +109,8 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-class-gwdf="!r.online"></span></span><span class="gwc1 gwmn">{{r.name}}</span><span
   class="gwc2">{{r.job}}</span><span class="gwc3">{{r.level}}</span><span class="gwc4">{{r.position}}</span><span
   class="gwc5">{{r.given}}</span></div></div><div class="gwsc" data-hit="mbar"
-  data-if="members.scroll"><div class="gwsct" data-style-top="members.thumbTop + '%'"
-  data-style-height="members.thumbH + '%'"></div></div></div>
+  data-if="members.bar.size > 0"><div class="gwsck"></div><div class="gwsct"
+  data-style-top="members.bar.at + '%'" data-style-height="members.bar.size + '%'"></div></div></div>
 <div data-if="tab == 2"><div class="gwmh"><span class="gwq1">{{positions.heads[0].a}}</span><span
   class="gwq2"><span>{{positions.heads[1].a}}</span></span><span class="gwq3">{{positions.heads[2].a}}</span><span
   class="gwq4">{{positions.heads[3].a}}</span></div><div data-for="r : positions.rows"><div class="gwpr"
@@ -114,10 +127,12 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-if="expelled.rows.size == 0">{{expelled.none}}</div></div>
 <div data-if="tab == 5"><div data-if="notice.editing"><div
   class="gwfb"><span>{{notice.fieldTitle}}</span><span>{{notice.subjectCount}}</span></div><ua-field
-  class="gwfd" data-hit="field" data-index="0" data-class-typing="notice.field == 0">{{notice.subject}}<span
+  class="gwfd" data-hit="field" data-index="0" data-attr-anchor="notice.field == 0 ? chosen : -1"
+  data-class-typing="notice.field == 0">{{notice.subject}}<span
   class="gwcaret" data-if="notice.field == 0" data-class-off="!notice.caret"></span></ua-field><div
   class="gwfb gwt8"><span>{{notice.fieldBody}}</span><span>{{notice.bodyCount}}</span></div><div
-  class="gwfd gwtall" data-hit="field" data-index="1" data-class-typing="notice.field == 1">{{notice.body}}<span
+  class="gwfd gwtall" data-hit="field" data-index="1" data-class-typing="notice.field == 1"
+  data-class-gwchosen="notice.field == 1 && chosen == 0">{{notice.body}}<span
   class="gwcaret" data-if="notice.field == 1" data-class-off="!notice.caret"></span></div><div
   class="gwfh2">{{notice.hint}}</div></div><div
   data-if="!notice.editing"><div class="gwnt"><span class="gwntl">{{notice.label}}</span><span
@@ -169,8 +184,9 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   class="gwbn gwmain" data-hit="edit" data-class-hot="positions.editHot">{{positions.editWord}}</div></div></div>
 <div data-if="tab == 2 && positions.editing"><div class="gwfb"><span>{{positions.nameLabel}}</span><span
   >{{positions.nameCount}}</span></div><ua-field class="gwfd" data-hit="field" data-index="0"
-  data-class-typing="positions.field == 0">{{positions.editName}}<span class="gwcaret"
-  data-if="positions.field == 0" data-class-off="!positions.caret"></span></ua-field><div
+  data-attr-anchor="positions.field == 0 ? chosen : -1" data-class-typing="positions.field == 0"
+  >{{positions.editName}}<span class="gwcaret" data-if="positions.field == 0"
+  data-class-off="!positions.caret"></span></ua-field><div
   class="gwl">{{positions.rightsLabel}}</div><div class="gwacs" data-if="!positions.rightsFixed"><div
   class="gwai"><div class="gwac gwtg" data-hit="toggle" data-index="0" data-class-gwblue="positions.invite"
   data-class-hot="positions.inviteHot"><span><span
@@ -209,7 +225,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-style-height="p.h + 'px'"/><span>{{p.words}}</span></div></div></div></div>
 <div class="gwf gwask" data-if="ask.shown"><span class="gwat">{{ask.title}}</span><span class="gwasp"
   data-if="!ask.field"></span><ua-field class="gwafd" data-if="ask.field"
-  data-hit="askfield" data-class-hot="ask.fieldHot">{{ask.reason}}<span class="gwcaret"
+  data-hit="askfield" data-attr-anchor="chosen" data-class-hot="ask.fieldHot">{{ask.reason}}<span class="gwcaret"
   data-class-off="!ask.caret"></span><span class="gwaph"
   data-if="ask.reason == ''">{{ask.placeholder}}</span></ua-field><div class="gwbn gwyes" data-hit="askyes"
   data-class-hot="ask.yesHot">{{ask.yes}}</div><div class="gwbn gwno" data-hit="askno"
@@ -223,306 +239,103 @@ const char* rml() { return kRml; }
 void bind(Rml::DataModelConstructor& c, Model& m) {
     c.RegisterArray<std::vector<int>>();
     c.RegisterArray<std::vector<Rml::String>>();
-    if (auto e = c.RegisterStruct<TabV>()) {
-        e.RegisterMember("name", &TabV::name);
-        e.RegisterMember("count", &TabV::count);
-        e.RegisterMember("badge", &TabV::badge);
-        e.RegisterMember("on", &TabV::on);
-        e.RegisterMember("hot", &TabV::hot);
-        e.RegisterMember("off", &TabV::off);
-    }
-    c.RegisterArray<std::vector<TabV>>();
-    if (auto e = c.RegisterStruct<PairV>()) {
-        e.RegisterMember("a", &PairV::a);
-        e.RegisterMember("b", &PairV::b);
-        e.RegisterMember("on", &PairV::on);
-        e.RegisterMember("hot", &PairV::hot);
-    }
-    c.RegisterArray<std::vector<PairV>>();
-    if (auto e = c.RegisterStruct<SkillRowV>()) {
-        e.RegisterMember("id", &SkillRowV::id);
-        e.RegisterMember("group", &SkillRowV::group);
-        e.RegisterMember("groupMore", &SkillRowV::groupMore);
-        e.RegisterMember("icon", &SkillRowV::icon);
-        e.RegisterMember("name", &SkillRowV::name);
-        e.RegisterMember("kind", &SkillRowV::kind);
-        e.RegisterMember("info", &SkillRowV::info);
-        e.RegisterMember("level", &SkillRowV::level);
-        e.RegisterMember("iconW", &SkillRowV::iconW);
-        e.RegisterMember("iconH", &SkillRowV::iconH);
-        e.RegisterMember("op", &SkillRowV::op);
-        e.RegisterMember("active", &SkillRowV::active);
-        e.RegisterMember("locked", &SkillRowV::locked);
-        e.RegisterMember("learned", &SkillRowV::learned);
-        e.RegisterMember("focus", &SkillRowV::focus);
-        e.RegisterMember("hot", &SkillRowV::hot);
-        e.RegisterMember("plus", &SkillRowV::plus);
-        e.RegisterMember("plusHot", &SkillRowV::plusHot);
-        e.RegisterMember("dots", &SkillRowV::dots);
-    }
-    c.RegisterArray<std::vector<SkillRowV>>();
-    if (auto e = c.RegisterStruct<SideV>()) {
-        e.RegisterMember("id", &SideV::id);
-        e.RegisterMember("icon", &SideV::icon);
-        e.RegisterMember("name", &SideV::name);
-        e.RegisterMember("kind", &SideV::kind);
-        e.RegisterMember("about", &SideV::about);
-        e.RegisterMember("you", &SideV::you);
-        e.RegisterMember("where", &SideV::where);
-        e.RegisterMember("cool", &SideV::cool);
-        e.RegisterMember("wait", &SideV::wait);
-        e.RegisterMember("raiseWord", &SideV::raiseWord);
-        e.RegisterMember("useWord", &SideV::useWord);
-        e.RegisterMember("who", &SideV::who);
-        e.RegisterMember("youLabel", &SideV::youLabel);
-        e.RegisterMember("levelsLabel", &SideV::levelsLabel);
-        e.RegisterMember("whereLabel", &SideV::whereLabel);
-        e.RegisterMember("coolLabel", &SideV::coolLabel);
-        e.RegisterMember("needsLabel", &SideV::needsLabel);
-        e.RegisterMember("whoLabel", &SideV::whoLabel);
-        e.RegisterMember("iconW", &SideV::iconW);
-        e.RegisterMember("iconH", &SideV::iconH);
-        e.RegisterMember("active", &SideV::active);
-        e.RegisterMember("ready", &SideV::ready);
-        e.RegisterMember("use", &SideV::use);
-        e.RegisterMember("useOff", &SideV::useOff);
-        e.RegisterMember("raise", &SideV::raise);
-        e.RegisterMember("useHot", &SideV::useHot);
-        e.RegisterMember("raiseHot", &SideV::raiseHot);
-        e.RegisterMember("levels", &SideV::levels);
-        e.RegisterMember("needs", &SideV::needs);
-    }
-    if (auto e = c.RegisterStruct<GiftV>()) {
-        e.RegisterMember("icon", &GiftV::icon);
-        e.RegisterMember("what", &GiftV::what);
-        e.RegisterMember("from", &GiftV::from);
-        e.RegisterMember("iconW", &GiftV::iconW);
-        e.RegisterMember("iconH", &GiftV::iconH);
-    }
-    c.RegisterArray<std::vector<GiftV>>();
-    if (auto e = c.RegisterStruct<RelationV>()) {  // 3.0.27-beta.4
-        e.RegisterMember("id", &RelationV::id);
-        e.RegisterMember("name", &RelationV::name);
-        e.RegisterMember("hot", &RelationV::hot);
-    }
-    c.RegisterArray<std::vector<RelationV>>();
-    if (auto e = c.RegisterStruct<EmblemV>()) {  // 3.0.27-beta.4
-        e.RegisterMember("id", &EmblemV::id);
-        e.RegisterMember("name", &EmblemV::name);
-        e.RegisterMember("line", &EmblemV::line);
-        e.RegisterMember("picture", &EmblemV::picture);
-        e.RegisterMember("side", &EmblemV::side);
-        e.RegisterMember("fits", &EmblemV::fits);
-        e.RegisterMember("hot", &EmblemV::hot);
-    }
-    c.RegisterArray<std::vector<EmblemV>>();
-    if (auto e = c.RegisterStruct<InfoV>()) {
-        e.RegisterMember("emblem", &InfoV::emblem);
-        e.RegisterMember("name", &InfoV::name);
-        e.RegisterMember("sub", &InfoV::sub);
-        e.RegisterMember("expLine", &InfoV::expLine);
-        e.RegisterMember("alliesLabel", &InfoV::alliesLabel);
-        e.RegisterMember("enemiesLabel", &InfoV::enemiesLabel);
-        e.RegisterMember("noticeLabel", &InfoV::noticeLabel);
-        e.RegisterMember("giftsLabel", &InfoV::giftsLabel);
-        e.RegisterMember("allWord", &InfoV::allWord);
-        e.RegisterMember("none", &InfoV::none);
-        e.RegisterMember("subject", &InfoV::subject);
-        e.RegisterMember("body", &InfoV::body);
-        e.RegisterMember("onlineHead", &InfoV::onlineHead);
-        e.RegisterMember("offline", &InfoV::offline);
-        e.RegisterMember("emblemW", &InfoV::emblemW);
-        e.RegisterMember("expShare", &InfoV::expShare);
-        e.RegisterMember("alliances", &InfoV::alliances);
-        e.RegisterMember("allHot", &InfoV::allHot);
-        e.RegisterMember("facts", &InfoV::facts);
-        e.RegisterMember("online", &InfoV::online);
-        e.RegisterMember("allies", &InfoV::allies);
-        e.RegisterMember("enemies", &InfoV::enemies);
-        e.RegisterMember("canBreak", &InfoV::canBreak);  // 3.0.27-beta.4
-        e.RegisterMember("relationHint", &InfoV::relationHint);
-        e.RegisterMember("canEmblem", &InfoV::canEmblem);
-        e.RegisterMember("emblemHot", &InfoV::emblemHot);
-        e.RegisterMember("picking", &InfoV::picking);
-        e.RegisterMember("dirHot", &InfoV::dirHot);
-        e.RegisterMember("emblemWord", &InfoV::emblemWord);
-        e.RegisterMember("emblemNone", &InfoV::emblemNone);
-        e.RegisterMember("emblemDir", &InfoV::emblemDir);
-        e.RegisterMember("emblemMore", &InfoV::emblemMore);
-        e.RegisterMember("emblems", &InfoV::emblems);
-        e.RegisterMember("gifts", &InfoV::gifts);
-    }
-    if (auto e = c.RegisterStruct<MemberRowV>()) {
-        e.RegisterMember("ch", &MemberRowV::ch);
-        e.RegisterMember("name", &MemberRowV::name);
-        e.RegisterMember("job", &MemberRowV::job);
-        e.RegisterMember("level", &MemberRowV::level);
-        e.RegisterMember("position", &MemberRowV::position);
-        e.RegisterMember("given", &MemberRowV::given);
-        e.RegisterMember("online", &MemberRowV::online);
-        e.RegisterMember("focus", &MemberRowV::focus);
-        e.RegisterMember("hot", &MemberRowV::hot);
-        e.RegisterMember("me", &MemberRowV::me);
-    }
-    c.RegisterArray<std::vector<MemberRowV>>();
-    if (auto e = c.RegisterStruct<ActionV>()) {
-        e.RegisterMember("i", &ActionV::i);
-        e.RegisterMember("name", &ActionV::name);
-        e.RegisterMember("hot", &ActionV::hot);
-        e.RegisterMember("danger", &ActionV::danger);
-        e.RegisterMember("icon", &ActionV::icon);  // 3.0.27-beta.3: the chat's buttons - a picture, the blue ones
-        e.RegisterMember("iconW", &ActionV::iconW);
-        e.RegisterMember("blue", &ActionV::blue);
-    }
-    c.RegisterArray<std::vector<ActionV>>();
-    if (auto e = c.RegisterStruct<PickV>()) {  // 3.0.27-beta.4
-        e.RegisterMember("id", &PickV::id);
-        e.RegisterMember("name", &PickV::name);
-        e.RegisterMember("line", &PickV::line);
-        e.RegisterMember("on", &PickV::on);
-        e.RegisterMember("hot", &PickV::hot);
-    }
-    c.RegisterArray<std::vector<PickV>>();
-    if (auto e = c.RegisterStruct<MembersV>()) {
-        e.RegisterMember("count", &MembersV::count);
-        e.RegisterMember("shownSearch", &MembersV::shownSearch);
-        e.RegisterMember("cardName", &MembersV::cardName);
-        e.RegisterMember("cardSub", &MembersV::cardSub);
-        e.RegisterMember("cardPosition", &MembersV::cardPosition);
-        e.RegisterMember("cardGiven", &MembersV::cardGiven);
-        e.RegisterMember("positionLabel", &MembersV::positionLabel);
-        e.RegisterMember("givenLabel", &MembersV::givenLabel);
-        e.RegisterMember("canPick", &MembersV::canPick);
-        e.RegisterMember("picking", &MembersV::picking);
-        e.RegisterMember("pickHot", &MembersV::pickHot);
-        e.RegisterMember("picks", &MembersV::picks);
-        e.RegisterMember("typing", &MembersV::typing);
-        e.RegisterMember("caret", &MembersV::caret);
-        e.RegisterMember("searchHot", &MembersV::searchHot);
-        e.RegisterMember("searched", &MembersV::searched);
-        e.RegisterMember("card", &MembersV::card);
-        e.RegisterMember("scroll", &MembersV::scroll);
-        e.RegisterMember("thumbTop", &MembersV::thumbTop);
-        e.RegisterMember("thumbH", &MembersV::thumbH);
-        e.RegisterMember("heads", &MembersV::heads);
-        e.RegisterMember("rows", &MembersV::rows);
-        e.RegisterMember("actions", &MembersV::actions);
-    }
-    if (auto e = c.RegisterStruct<PositionRowV>()) {
-        e.RegisterMember("id", &PositionRowV::id);
-        e.RegisterMember("name", &PositionRowV::name);
-        e.RegisterMember("tax", &PositionRowV::tax);
-        e.RegisterMember("people", &PositionRowV::people);
-        e.RegisterMember("r1", &PositionRowV::r1);
-        e.RegisterMember("r2", &PositionRowV::r2);
-        e.RegisterMember("focus", &PositionRowV::focus);
-        e.RegisterMember("hot", &PositionRowV::hot);
-    }
-    c.RegisterArray<std::vector<PositionRowV>>();
-    if (auto e = c.RegisterStruct<PositionsV>()) {
-        e.RegisterMember("folded", &PositionsV::folded);
-        e.RegisterMember("sideName", &PositionsV::sideName);
-        e.RegisterMember("sideRights", &PositionsV::sideRights);
-        e.RegisterMember("sideTax", &PositionsV::sideTax);
-        e.RegisterMember("sidePeople", &PositionsV::sidePeople);
-        e.RegisterMember("editWord", &PositionsV::editWord);
-        e.RegisterMember("foldHot", &PositionsV::foldHot);  // 3.0.27-beta.4: the master's editor
-        e.RegisterMember("editing", &PositionsV::editing);
-        e.RegisterMember("rightsFixed", &PositionsV::rightsFixed);
-        e.RegisterMember("invite", &PositionsV::invite);
-        e.RegisterMember("expel", &PositionsV::expel);
-        e.RegisterMember("caret", &PositionsV::caret);
-        e.RegisterMember("inviteHot", &PositionsV::inviteHot);
-        e.RegisterMember("expelHot", &PositionsV::expelHot);
-        e.RegisterMember("minusHot", &PositionsV::minusHot);
-        e.RegisterMember("plusHot", &PositionsV::plusHot);
-        e.RegisterMember("saveHot", &PositionsV::saveHot);
-        e.RegisterMember("cancelHot", &PositionsV::cancelHot);
-        e.RegisterMember("field", &PositionsV::field);
-        e.RegisterMember("editName", &PositionsV::editName);
-        e.RegisterMember("editTax", &PositionsV::editTax);
-        e.RegisterMember("nameCount", &PositionsV::nameCount);
-        e.RegisterMember("nameLabel", &PositionsV::nameLabel);
-        e.RegisterMember("inviteWord", &PositionsV::inviteWord);
-        e.RegisterMember("expelWord", &PositionsV::expelWord);
-        e.RegisterMember("saveWord", &PositionsV::saveWord);
-        e.RegisterMember("cancelWord", &PositionsV::cancelWord);
-        e.RegisterMember("hint", &PositionsV::hint);
-        e.RegisterMember("taxHint", &PositionsV::taxHint);
-        e.RegisterMember("fixedNote", &PositionsV::fixedNote);
-        e.RegisterMember("noRights", &PositionsV::noRights);
-        e.RegisterMember("rightsLabel", &PositionsV::rightsLabel);
-        e.RegisterMember("taxLabel", &PositionsV::taxLabel);
-        e.RegisterMember("canEdit", &PositionsV::canEdit);
-        e.RegisterMember("editHot", &PositionsV::editHot);
-        e.RegisterMember("heads", &PositionsV::heads);
-        e.RegisterMember("rows", &PositionsV::rows);
-    }
-    if (auto e = c.RegisterStruct<ExpelledRowV>()) {
-        e.RegisterMember("i", &ExpelledRowV::i);
-        e.RegisterMember("name", &ExpelledRowV::name);
-        e.RegisterMember("reason", &ExpelledRowV::reason);
-        e.RegisterMember("focus", &ExpelledRowV::focus);
-        e.RegisterMember("hot", &ExpelledRowV::hot);
-    }
-    c.RegisterArray<std::vector<ExpelledRowV>>();
-    if (auto e = c.RegisterStruct<ExpelledV>()) {
-        e.RegisterMember("head", &ExpelledV::head);
-        e.RegisterMember("nameLabel", &ExpelledV::nameLabel);
-        e.RegisterMember("accountLabel", &ExpelledV::accountLabel);
-        e.RegisterMember("reasonLabel", &ExpelledV::reasonLabel);
-        e.RegisterMember("sideName", &ExpelledV::sideName);
-        e.RegisterMember("sideAccount", &ExpelledV::sideAccount);
-        e.RegisterMember("sideReason", &ExpelledV::sideReason);
-        e.RegisterMember("none", &ExpelledV::none);
-        e.RegisterMember("rows", &ExpelledV::rows);
-    }
-    if (auto e = c.RegisterStruct<NoticeV>()) {
-        e.RegisterMember("subject", &NoticeV::subject);
-        e.RegisterMember("body", &NoticeV::body);
-        e.RegisterMember("preSubject", &NoticeV::preSubject);
-        e.RegisterMember("preBody", &NoticeV::preBody);
-        e.RegisterMember("subjectCount", &NoticeV::subjectCount);
-        e.RegisterMember("bodyCount", &NoticeV::bodyCount);
-        e.RegisterMember("fieldTitle", &NoticeV::fieldTitle);
-        e.RegisterMember("fieldBody", &NoticeV::fieldBody);
-        e.RegisterMember("hint", &NoticeV::hint);
-        e.RegisterMember("previewLabel", &NoticeV::previewLabel);
-        e.RegisterMember("previewNote", &NoticeV::previewNote);
-        e.RegisterMember("saveWord", &NoticeV::saveWord);
-        e.RegisterMember("cancelWord", &NoticeV::cancelWord);
-        e.RegisterMember("editWord", &NoticeV::editWord);
-        e.RegisterMember("label", &NoticeV::label);
-        e.RegisterMember("none", &NoticeV::none);
-        e.RegisterMember("editing", &NoticeV::editing);
-        e.RegisterMember("canEdit", &NoticeV::canEdit);
-        e.RegisterMember("empty", &NoticeV::empty);
-        e.RegisterMember("caret", &NoticeV::caret);
-        e.RegisterMember("saveHot", &NoticeV::saveHot);
-        e.RegisterMember("cancelHot", &NoticeV::cancelHot);
-        e.RegisterMember("editHot", &NoticeV::editHot);
-        e.RegisterMember("field", &NoticeV::field);
-    }
-    if (auto e = c.RegisterStruct<PadV>()) {
-        e.RegisterMember("glyph", &PadV::glyph);
-        e.RegisterMember("words", &PadV::words);
-        e.RegisterMember("w", &PadV::w);
-        e.RegisterMember("h", &PadV::h);
-    }
-    c.RegisterArray<std::vector<PadV>>();
-    if (auto e = c.RegisterStruct<AskV>()) {  // 3.0.27-beta.4
-        e.RegisterMember("shown", &AskV::shown);
-        e.RegisterMember("caret", &AskV::caret);
-        e.RegisterMember("fieldHot", &AskV::fieldHot);
-        e.RegisterMember("yesHot", &AskV::yesHot);
-        e.RegisterMember("noHot", &AskV::noHot);
-        e.RegisterMember("field", &AskV::field);
-        e.RegisterMember("title", &AskV::title);
-        e.RegisterMember("reason", &AskV::reason);
-        e.RegisterMember("placeholder", &AskV::placeholder);
-        e.RegisterMember("yes", &AskV::yes);
-        e.RegisterMember("no", &AskV::no);
-    }
+    bits(c);
+    rows<TabV>(c, "name", &TabV::name, "count", &TabV::count, "badge", &TabV::badge, "on", &TabV::on,
+                  "hot", &TabV::hot, "off", &TabV::off);
+    rows<PairV>(c, "a", &PairV::a, "b", &PairV::b, "on", &PairV::on, "hot", &PairV::hot);
+    rows<SkillRowV>(c, "id", &SkillRowV::id, "group", &SkillRowV::group, "groupMore", &SkillRowV::groupMore,
+                       "icon", &SkillRowV::icon, "name", &SkillRowV::name, "kind", &SkillRowV::kind,
+                       "info", &SkillRowV::info, "level", &SkillRowV::level, "iconW", &SkillRowV::iconW,
+                       "iconH", &SkillRowV::iconH, "op", &SkillRowV::op, "active", &SkillRowV::active,
+                       "locked", &SkillRowV::locked, "learned", &SkillRowV::learned, "focus", &SkillRowV::focus,
+                       "hot", &SkillRowV::hot, "plus", &SkillRowV::plus, "plusHot", &SkillRowV::plusHot, "dots",
+                       &SkillRowV::dots);
+    if (auto e = c.RegisterStruct<SideV>())
+        members(e, "id", &SideV::id, "icon", &SideV::icon, "name", &SideV::name, "kind", &SideV::kind,
+                   "about", &SideV::about, "you", &SideV::you, "where", &SideV::where, "cool", &SideV::cool,
+                   "wait", &SideV::wait, "raiseWord", &SideV::raiseWord, "useWord", &SideV::useWord,
+                   "who", &SideV::who, "youLabel", &SideV::youLabel, "levelsLabel", &SideV::levelsLabel,
+                   "whereLabel", &SideV::whereLabel, "coolLabel", &SideV::coolLabel, "needsLabel", &SideV::needsLabel,
+                   "whoLabel", &SideV::whoLabel, "iconW", &SideV::iconW, "iconH", &SideV::iconH,
+                   "active", &SideV::active, "ready", &SideV::ready, "use", &SideV::use, "useOff", &SideV::useOff,
+                   "raise", &SideV::raise, "useHot", &SideV::useHot, "raiseHot", &SideV::raiseHot,
+                   "levels", &SideV::levels, "needs", &SideV::needs);
+    rows<GiftV>(c, "icon", &GiftV::icon, "what", &GiftV::what, "from", &GiftV::from, "iconW", &GiftV::iconW,
+                   "iconH", &GiftV::iconH);
+    rows<RelationV>(c, "id", &RelationV::id, "name", &RelationV::name, "hot", &RelationV::hot);
+    rows<EmblemV>(c, "id", &EmblemV::id, "name", &EmblemV::name, "line", &EmblemV::line, "picture", &EmblemV::picture,
+                     "side", &EmblemV::side, "fits", &EmblemV::fits, "hot", &EmblemV::hot);
+    if (auto e = c.RegisterStruct<InfoV>())
+        members(e, "emblem", &InfoV::emblem, "name", &InfoV::name, "sub", &InfoV::sub, "expLine", &InfoV::expLine,
+                   "alliesLabel", &InfoV::alliesLabel, "enemiesLabel", &InfoV::enemiesLabel,
+                   "noticeLabel", &InfoV::noticeLabel, "giftsLabel", &InfoV::giftsLabel, "allWord", &InfoV::allWord,
+                   "none", &InfoV::none, "subject", &InfoV::subject, "body", &InfoV::body,
+                   "onlineHead", &InfoV::onlineHead, "offline", &InfoV::offline, "emblemW", &InfoV::emblemW,
+                   "expShare", &InfoV::expShare, "alliances", &InfoV::alliances, "allHot", &InfoV::allHot,
+                   "facts", &InfoV::facts, "online", &InfoV::online, "allies", &InfoV::allies,
+                   "enemies", &InfoV::enemies, "canBreak", &InfoV::canBreak, "relationHint", &InfoV::relationHint,
+                   "canEmblem", &InfoV::canEmblem, "emblemHot", &InfoV::emblemHot, "picking", &InfoV::picking,
+                   "dirHot", &InfoV::dirHot, "emblemWord", &InfoV::emblemWord, "emblemNone", &InfoV::emblemNone,
+                   "emblemDir", &InfoV::emblemDir, "emblemMore", &InfoV::emblemMore, "emblems", &InfoV::emblems,
+                   "gifts", &InfoV::gifts);
+    rows<MemberRowV>(c, "ch", &MemberRowV::ch, "name", &MemberRowV::name, "job", &MemberRowV::job,
+                        "level", &MemberRowV::level, "position", &MemberRowV::position, "given", &MemberRowV::given,
+                        "online", &MemberRowV::online, "focus", &MemberRowV::focus, "hot", &MemberRowV::hot,
+                        "me", &MemberRowV::me);
+    rows<ActionV>(c, "i", &ActionV::i, "name", &ActionV::name, "hot", &ActionV::hot, "danger", &ActionV::danger,
+                     "icon", &ActionV::icon, "iconW", &ActionV::iconW, "blue", &ActionV::blue);
+    rows<PickV>(c, "id", &PickV::id, "name", &PickV::name, "line", &PickV::line, "on", &PickV::on, "hot", &PickV::hot);
+    if (auto e = c.RegisterStruct<MembersV>())
+        members(e, "count", &MembersV::count, "shownSearch", &MembersV::shownSearch, "cardName", &MembersV::cardName,
+                   "cardSub", &MembersV::cardSub, "cardPosition", &MembersV::cardPosition,
+                   "cardGiven", &MembersV::cardGiven, "positionLabel", &MembersV::positionLabel,
+                   "givenLabel", &MembersV::givenLabel, "canPick", &MembersV::canPick, "picking", &MembersV::picking,
+                   "pickHot", &MembersV::pickHot, "picks", &MembersV::picks, "typing", &MembersV::typing,
+                   "caret", &MembersV::caret, "searchHot", &MembersV::searchHot, "searched", &MembersV::searched,
+                   "card", &MembersV::card, "heads", &MembersV::heads, "rows", &MembersV::rows,
+                   "actions", &MembersV::actions, "bar", &MembersV::bar);
+    rows<PositionRowV>(c, "id", &PositionRowV::id, "name", &PositionRowV::name, "tax", &PositionRowV::tax,
+                          "people", &PositionRowV::people, "r1", &PositionRowV::r1, "r2", &PositionRowV::r2,
+                          "focus", &PositionRowV::focus, "hot", &PositionRowV::hot);
+    if (auto e = c.RegisterStruct<PositionsV>())
+        members(e, "folded", &PositionsV::folded, "sideName", &PositionsV::sideName,
+                   "sideRights", &PositionsV::sideRights, "sideTax", &PositionsV::sideTax,
+                   "sidePeople", &PositionsV::sidePeople, "editWord", &PositionsV::editWord,
+                   "foldHot", &PositionsV::foldHot, "editing", &PositionsV::editing,
+                   "rightsFixed", &PositionsV::rightsFixed, "invite", &PositionsV::invite,
+                   "expel", &PositionsV::expel, "caret", &PositionsV::caret, "inviteHot", &PositionsV::inviteHot,
+                   "expelHot", &PositionsV::expelHot, "minusHot", &PositionsV::minusHot,
+                   "plusHot", &PositionsV::plusHot, "saveHot", &PositionsV::saveHot,
+                   "cancelHot", &PositionsV::cancelHot, "field", &PositionsV::field,
+                   "editName", &PositionsV::editName, "editTax", &PositionsV::editTax,
+                   "nameCount", &PositionsV::nameCount, "nameLabel", &PositionsV::nameLabel,
+                   "inviteWord", &PositionsV::inviteWord, "expelWord", &PositionsV::expelWord,
+                   "saveWord", &PositionsV::saveWord, "cancelWord", &PositionsV::cancelWord,
+                   "hint", &PositionsV::hint, "taxHint", &PositionsV::taxHint, "fixedNote", &PositionsV::fixedNote,
+                   "noRights", &PositionsV::noRights, "rightsLabel", &PositionsV::rightsLabel,
+                   "taxLabel", &PositionsV::taxLabel, "canEdit", &PositionsV::canEdit,
+                   "editHot", &PositionsV::editHot, "heads", &PositionsV::heads, "rows", &PositionsV::rows);
+    rows<ExpelledRowV>(c, "i", &ExpelledRowV::i, "name", &ExpelledRowV::name, "reason", &ExpelledRowV::reason,
+                          "focus", &ExpelledRowV::focus, "hot", &ExpelledRowV::hot);
+    if (auto e = c.RegisterStruct<ExpelledV>())
+        members(e, "head", &ExpelledV::head, "nameLabel", &ExpelledV::nameLabel,
+                   "accountLabel", &ExpelledV::accountLabel, "reasonLabel", &ExpelledV::reasonLabel,
+                   "sideName", &ExpelledV::sideName, "sideAccount", &ExpelledV::sideAccount,
+                   "sideReason", &ExpelledV::sideReason, "none", &ExpelledV::none, "rows", &ExpelledV::rows);
+    if (auto e = c.RegisterStruct<NoticeV>())
+        members(e, "subject", &NoticeV::subject, "body", &NoticeV::body, "preSubject", &NoticeV::preSubject,
+                   "preBody", &NoticeV::preBody, "subjectCount", &NoticeV::subjectCount,
+                   "bodyCount", &NoticeV::bodyCount, "fieldTitle", &NoticeV::fieldTitle,
+                   "fieldBody", &NoticeV::fieldBody, "hint", &NoticeV::hint, "previewLabel", &NoticeV::previewLabel,
+                   "previewNote", &NoticeV::previewNote, "saveWord", &NoticeV::saveWord,
+                   "cancelWord", &NoticeV::cancelWord, "editWord", &NoticeV::editWord, "label", &NoticeV::label,
+                   "none", &NoticeV::none, "editing", &NoticeV::editing, "canEdit", &NoticeV::canEdit,
+                   "empty", &NoticeV::empty, "caret", &NoticeV::caret, "saveHot", &NoticeV::saveHot,
+                   "cancelHot", &NoticeV::cancelHot, "editHot", &NoticeV::editHot, "field", &NoticeV::field);
+    if (auto e = c.RegisterStruct<AskV>())
+        members(e, "shown", &AskV::shown, "caret", &AskV::caret, "fieldHot", &AskV::fieldHot, "yesHot", &AskV::yesHot,
+                   "noHot", &AskV::noHot, "field", &AskV::field, "title", &AskV::title, "reason", &AskV::reason,
+                   "placeholder", &AskV::placeholder, "yes", &AskV::yes, "no", &AskV::no);
     c.Bind("base", &m.base);
     c.Bind("emblemW", &m.emblemW);
     c.Bind("ground", &m.ground);
@@ -545,6 +358,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
     c.Bind("hints", &m.hints);
     c.Bind("pad", &m.pad);
     c.Bind("ask", &m.ask);
+    c.Bind("chosen", &m.chosen);
     c.Bind("noGuild", &m.noGuild);
     c.Bind("ngHead", &m.ngHead);
     c.Bind("ngSub", &m.ngSub);
@@ -567,6 +381,7 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     m.closeHot = f.closeHot;
     m.tab = int(f.tab);
     m.tabs = f.tabs;
+    m.chosen = f.all ? 0 : -1;
     m.noGuild = f.noGuild;
     m.ngHead = f.ngHead;
     m.ngSub = f.ngSub;
@@ -707,11 +522,7 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
         v.me = r.me;
         ms.rows.push_back(std::move(v));
     }
-    ms.scroll = mv.total > gc::kMemberRows;
-    if (ms.scroll) {
-        ms.thumbH = std::max(100.0f * float(gc::kMemberRows) / float(mv.total), 8.0f);
-        ms.thumbTop = gc::thumbTop(mv.first, mv.total, gc::kMemberRows, ms.thumbH);  // 3.0.23-beta.15: was 0
-    }
+    ms.bar = bar(scrollbar::thumb(float(mv.first), float(gc::kMemberRows), float(mv.total)));
     ms.card = mv.card.shown;
     ms.cardName = mv.card.name;
     ms.cardSub = mv.card.sub;
@@ -836,7 +647,7 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     m.pad.clear();
     const float h = std::round(17 * s);
     for (const auto& [button, words] : f.foot.pad) {
-        PadV v;
+        ButtonV v;
         v.h = h;
         v.glyph = glyph ? glyph(button, h, v.w) : "";
         v.words = words;
@@ -844,30 +655,8 @@ void fill(Model& m, const Frame& f, const Icon& icon, const Emblem& emblem, cons
     }
 }
 
-bool refit(Rml::ElementDocument* doc, gc::Layout& L) {
-    if (!doc || !doc->IsVisible()) return false;
-    const Places at(doc);  // 3.0.28-beta.34: one walk for them all
-    const Rml::Vector2f size = doc->GetBox().GetSize(Rml::BoxArea::Border);
-    if (size.x <= 0 || size.y <= 0) return false;
-    static const std::pair<const char*, gc::Part> kParts[] = {
-        {"title", gc::Part::Title},       {"close", gc::Part::Close},   {"tab", gc::Part::Tab},
-        {"skill", gc::Part::Skill},       {"plus", gc::Part::Plus},     {"use", gc::Part::Use},
-        {"raise", gc::Part::Raise},       {"member", gc::Part::Member}, {"head", gc::Part::Head},
-        {"search", gc::Part::Search},     {"action", gc::Part::Action}, {"position", gc::Part::Position},
-        {"edit", gc::Part::Edit},         {"expelled", gc::Part::Expelled}, {"field", gc::Part::Field},
-        {"save", gc::Part::Save},         {"cancel", gc::Part::Cancel}, {"allmembers", gc::Part::AllMembers},
-        {"mbar", gc::Part::MembersBar},   {"pickbox", gc::Part::PickBox}, {"pick", gc::Part::Pick},
-        {"askfield", gc::Part::AskField}, {"askyes", gc::Part::AskYes}, {"askno", gc::Part::AskNo},
-        {"toggle", gc::Part::Toggle},     {"step", gc::Part::Step},     {"unfold", gc::Part::Unfold},
-        {"ally", gc::Part::Ally},         {"enemy", gc::Part::Enemy},   {"emblem", gc::Part::Emblem},
-        {"emblemfile", gc::Part::EmblemFile}, {"emblemdir", gc::Part::EmblemDir}};
-    L.hits.clear();
-    for (const auto& [name, part] : kParts)
-        for (const Placed& p : at.of(name)) L.hits.push_back(gc::HitBox{part, p.index, p.box});
-    L.glass = panel::Box{0, 0, size.x, size.y};
-    L.w = int(std::ceil(size.x));
-    L.h = int(std::ceil(size.y));
-    return true;
-}
+bool refit(Rml::ElementDocument* doc, gc::Layout& L) { return spotted(doc, kParts, L); }
+
+const char* wordOf(gc::Part part) { return uikit::wordOf(kParts, part); }
 
 }  // namespace uagfx::uikit::guild

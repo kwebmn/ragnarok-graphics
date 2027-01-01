@@ -25,6 +25,7 @@
 #include "core/settings/strings.hpp"
 #include "core/skill_info.hpp"
 #include "core/sprite_file.hpp"
+#include "core/text_field.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 #include "core/walk_grid.hpp"
@@ -1199,7 +1200,7 @@ void close(State& s) {
     if (Rml::Element* c = s.win.doc.byId("rcross")) c->SetProperty("display", "none");
     if (s.oskOurs && oskwin::isOpen()) oskwin::close();
     s.oskOurs = false;
-    if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Reference, nullptr, nullptr, false);
+    if (s.shown) freeMouse(uapad::gamewindow::Blocker::Reference);
     s.shown = false;
 }
 
@@ -1356,11 +1357,9 @@ bool mapBox(State& s, float& x, float& y, float& w, float& h) {
 }
 
 void block(State& s, HWND game) {
-    RECT client{};
-    int bx = 0, by = 0, bw = 0, bh = 0;
-    if (!GetClientRect(game, &client) || s.targetW <= 0 || s.targetH <= 0 || !s.win.box(bx, by, bw, bh)) return;
-    const RECT r = clientBox(client, s.targetW, s.targetH, float(bx), float(by), float(bw), float(bh));
-    uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Reference, game, &r, false);
+    int x = 0, y = 0, w = 0, h = 0;
+    if (s.win.box(x, y, w, h))
+        keepMouse(uapad::gamewindow::Blocker::Reference, game, s.targetW, s.targetH, x, y, w, h);
 }
 
 // The window's box from the screen and its corner (win/window_stack's size for «reference»); narrow below 900 dp
@@ -1857,7 +1856,7 @@ void frame(HWND game, bool enabled, double k, int targetWidth, int targetHeight)
         LOG_INFO("reference: off ([interface] reference = 0) - the window closed");
     }
     if (!s.open || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0 || !make(s)) {
-        if (s.shown) uapad::gamewindow::setBlocked(uapad::gamewindow::Blocker::Reference, nullptr, nullptr, false);
+        if (s.shown) freeMouse(uapad::gamewindow::Blocker::Reference);
         s.shown = false;
         s.win.frame(false, 0, 0, -1, nullptr);
         return;
@@ -2155,7 +2154,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
         if (wp >= VK_F1 && wp <= VK_F24) return false;  // the hotbar's
         return !ctrl;  // a letter's key: its character comes as WM_CHAR into the field
     }
-    if (m == WM_CHAR && !ctrl && !alt && wp >= 32 && wp != 127) {  // type anywhere: into the field
+    if (m == WM_CHAR && textfield::letter(unsigned(wp), ctrl, alt)) {  // type anywhere: into the field
         if (wp == ' ' && (s.query.empty() || s.query.back() == ' ')) return true;
         if (Rml::Element* f = field(s)) f->Focus();
         return uaui::key(m, wp, lp) || true;

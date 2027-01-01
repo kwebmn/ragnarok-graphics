@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "core/item_elements.hpp"
+#include "core/item_info.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_theme.hpp"
 #include "uikit/hits.hpp"
@@ -83,7 +84,7 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 
 template <class Thing>
 std::string named(const Thing& t) {
-    return t.refine > 0 ? "+" + std::to_string(t.refine) + " " + t.name : t.name;
+    return iteminfo::refined(t.refine, t.name);
 }
 
 }  // namespace

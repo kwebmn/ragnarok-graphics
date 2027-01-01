@@ -35,18 +35,14 @@ constexpr uint64_t kShowAfter = 200;
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.37: the card drawn by uaUI
     int sheetGen = 0;
-    bool sheetShown = false;
     std::vector<Words> words;
     float scale = 1;
-    bool on = false, shown = false, upload = false;
+    bool on = false, shown = false;
     uint32_t id = 0;
     uint64_t since = 0;
     float k = 0;
     int x = 0, y = 0, w = 0, h = 0;
     std::string key;
-    panel::Picture picture;
-    uint32_t texture = 0;
-    int texW = 0, texH = 0;
     int told = 0;
 };
 
@@ -159,8 +155,8 @@ static void fillSheet(State& s, uisheet::Content& c) {
 void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     frameInner(game, on, k, targetWidth, targetHeight);
     State& s = state();
-    s.sheetShown = s.sheet.frame("mob card", s.shown, true, s.x, s.y, s.sheetGen,
-                                 [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.sheet.frame("mob card", s.shown, true, s.x, s.y, s.sheetGen,
+                  [&](uisheet::Content& c) { fillSheet(s, c); });
 }
 
 }  // namespace uagfx::win::mobcardwin

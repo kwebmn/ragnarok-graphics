@@ -135,6 +135,13 @@ Place placeOf(const Box& b, float k, int targetW, int targetH, float size) {
     return p;
 }
 
+Box solidIn(const Box& b, const Box& picture, float k) {
+    const auto edge = [within = int(std::ceil(k))](int of, int its) { return std::abs(of - its) <= within ? its : of; };
+    const int x = edge(b.x, picture.x), y = edge(b.y, picture.y);
+    return Box{x, y, std::max(1, edge(b.x + b.w, picture.x + picture.w) - x),
+               std::max(1, edge(b.y + b.h, picture.y + picture.h) - y)};
+}
+
 Snapped snap(const Box& m, const std::vector<Box>& others, int targetW, int targetH, int within) {
     Best bx{0, -1, within}, by{0, -1, within};
     bx.take(m.x, 0);
