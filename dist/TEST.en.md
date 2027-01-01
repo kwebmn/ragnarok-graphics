@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.63 — what's new · 2027-01-01
+
+- In the 3D view the rooms and the dungeons have walls and ceilings of their own, made anew: every room is closed with its own pictures - its walls with their cornice and plinth go on all round, planks with beams or plaster lie overhead -, a cave gets a roof of its own rock that comes down at the walls and spreads at its pillars. All of it is in the light of the place, in the usual look and in the anime world alike. Before, the walls we added wore the map's commonest picture - in Prontera Castle the floor's tile - and the ceiling was one even tone.
+- From outside these walls are seen through, so a camera behind a room's wall still sees the room; of the other rooms of the map nothing is shown, on every map with such walls.
+- On Direct3D 11 the same walls and ceilings are drawn now, with their pictures; until now they were flat, in one colour (a card of Direct3D 11's own level is needed).
+- The switch is called «Walls, ceilings and cave roofs we add» now and stands first: Alt+O → «3D view» → «Rooms and caves»; «Ceiling indoors» and «Vault in the caves» take away the one or the other alone.
+- The experience over a killed monster starts a third of a second later: the number of the last blow no longer lies under it.
+
 # uaRO Graphics 3.0.29-beta.62 — what's new · 2027-01-01
 
 - The HP bar under your character is drawn anew, in the old one's colours: every hit is seen, even the weakest - the part it took lights up white and goes out, what was healed lights up too. Before, the game moved the bar in whole steps, so a hit under about 1.7% of the HP often left it where it was. Your party's, your homunculus' and your mercenary's bars are the same. Alt+O → «Interface» → «HP bars» → «How they look»: «As before, but clean», «A gold frame», «Two smooth strips», «As in the game».
