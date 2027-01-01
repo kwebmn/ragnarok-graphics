@@ -80,10 +80,15 @@ TEST(social_card_party_made_by_its_name) {
     CHECK(socialcard::nameCreate(Tab::Party, false));
     CHECK(!socialcard::nameCreate(Tab::Party, true));    // in a party: the invite field instead
     CHECK(!socialcard::nameCreate(Tab::Friends, false));
-    CHECK(socialcard::organizeLine("  Wolves ") == "/organize Wolves");
+    CHECK(socialcard::organizeLine("  Wolves ") == "/organize \"Wolves\"");
+    // 3.0.29-beta.59 (the live check of beta.58: «Invalid Command» for a name of two words): the game takes the words
+    // after /organize apart at the spaces - a name in quotes is one
+    CHECK(socialcard::organizeLine("Grey Wolves") == "/organize \"Grey Wolves\"");
+    CHECK(socialcard::organizeLine("The \"best\"") == "/organize \"The best\"");
+    CHECK(socialcard::organizeLine("\"\"").empty());
     CHECK(socialcard::organizeLine("   ").empty());
     CHECK(socialcard::organizeLine(std::string(24, 'a')).empty());  // longer than the server's 23
-    CHECK(socialcard::organizeLine(std::string(23, 'a')) == "/organize " + std::string(23, 'a'));
+    CHECK(socialcard::organizeLine(std::string(23, 'a')) == "/organize \"" + std::string(23, 'a') + '"');
 }
 
 // 3.0.24-beta.55 (the audit 28.11, C6: Alt+H opens «Друзі / Група», a second Alt+H does not close it): the card hides

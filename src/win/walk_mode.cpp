@@ -151,12 +151,17 @@ void setOn(bool on) {
 
 bool typing() { return state().mode.typing(); }
 
-bool typeNow() {  // 3.0.26-beta.12
+bool typeNow(bool click) {  // 3.0.26-beta.12
     State& s = state();
-    if (!s.mode.type()) return false;
+    if (!s.mode.type(click)) return false;
     tellDirs(s);
-    LOG_INFO("keys: the walk mode's typing opened - words put into the chat's line");
+    LOG_INFO("keys: the walk mode's typing opened - %s", click ? "a click into the chat's line"
+                                                               : "words put into the chat's line");
     return true;
+}
+
+void clickAway(bool lineEmpty) {  // 3.0.29-beta.59
+    if (state().mode.clickAway(lineEmpty)) LOG_INFO("keys: the walk mode walks again - the line left empty by a click");
 }
 
 }  // namespace uagfx::win::walkmodewin

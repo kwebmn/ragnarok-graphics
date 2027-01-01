@@ -47,6 +47,7 @@ std::string skillName(int id);  // a homunculus' (8001-8016) as the server's ski
 // The level a skill is used at: the game's stored one while it is 1..level, else the skill's own
 int useOf(int stored, int level);
 int stepped(int use, int level, int by);           // a step down or up, within 1..level
+bool usable(const Info& i, int row);               // learned, and in the game's own list (3.0.29-beta.59)
 bool rises(const Info& i, int row);                // its «+» is there
 bool stepsUse(const Info& i, int row);             // ... the ‹ and › of its use level
 std::string levelWords(const Skill& k);            // «3», «1/3» - used at 1 of its 3

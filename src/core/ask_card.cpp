@@ -30,6 +30,25 @@ int gameButton(Button b) {
     }
 }
 
+size_t enterButton(Kind k, int gameAnswer) {
+    const std::vector<Button> bs = buttons(k);
+    for (size_t i = 0; i < bs.size(); ++i)
+        if (gameButton(bs[i]) == gameAnswer) return i;
+    return 0;
+}
+
+size_t refusing(Kind k) {
+    const std::vector<Button> bs = buttons(k);
+    for (size_t i = 0; i < bs.size(); ++i)
+        if (refuses(bs[i])) return i;
+    return 0;
+}
+
+const char* keyOn(Kind k, size_t i, size_t chosen) {
+    if (i == chosen) return "Enter";
+    return i == refusing(k) ? "Esc" : "";
+}
+
 std::string boxWords(const std::string& now, const std::string& words, bool boxUp, bool adds) {
     if (!boxUp) return words;
     return adds && !words.empty() ? now + "\n" + words : now;

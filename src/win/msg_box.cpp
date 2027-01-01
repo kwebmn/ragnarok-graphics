@@ -34,12 +34,12 @@ using settings::Text;
 
 // uaRO.exe's: ErrorMsg (thiscall, the manager; the words, the kind: 0 OK, 2 Yes and No, 4 OK and Cancel; three more)
 // and the wait (the manager; the words, one more) - their first instructions, whole; the box at the manager's + 0x70,
-// the error's class and the wait's (message 6 with a button's id: the game's + 0x224 set, its wait ends); its Esc's
-// answer + 0x58, its Enter's + 0x5C
+// the error's class and the wait's (message 6 with a button's id: the game's + 0x224 set, its wait ends); what its
+// Enter answers + 0x58 (FUN_00454f00; 3.0.29-beta.59: it was taken for its Esc's, and + 0x5C for its Enter's)
 constexpr uint32_t kErrorMsg = 0x4CEDF0, kWaitMsg = 0x4CEFA0, kBoxAt = gamewnd::kManager + 0x70;
 const uint8_t kErrorCode[] = {0x55, 0x8B, 0xEC, 0x64, 0xA1, 0x00, 0x00, 0x00, 0x00};
 const uint8_t kWaitCode[] = {0x55, 0x8B, 0xEC, 0x6A, 0xFF};
-constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kEscAnswer = 0x58, kEnterAnswer = 0x5C;
+constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kEnterAnswer = 0x58;
 // 3.0.11-beta.172: the words the game asks with to open ragnarok.co.kr (FUN_005A40C0); the answers ErrorMsg returns
 constexpr uintptr_t kKoreanSiteAsk = 0x6D8258, kKoreanSiteAsk2 = 0x6D8210;
 constexpr int kOkAnswer = 0x76, kNoAnswer = 0x77;
@@ -81,6 +81,8 @@ struct State : LiveCard {
     bool ownWords = false;                 // 3.0.11-beta.172: `text` is the card's own (UTF-8), not the game's
     ac::Kind kind = ac::Kind::Message;     // the box's
     ac::Kind showing = ac::Kind::Message;  // the card's now: the box's, or a wait
+    size_t chosen = 0;                     // 3.0.29-beta.59: the button Enter presses, lit gold
+    bool boxCame = false;                  // ... a new box since the last frame: its own to begin with
     int told = 0;
     int toldWaits = 0;       // 3.0.27-beta.80: the waits' own count (they left none for the boxes' words)
     bool toldAgain = false;  // a call while its box is up logged (once a box)
@@ -143,6 +145,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
         s.ownWords = true;
         s.kind = ac::Kind::Message;
         s.toldAgain = false;
+        s.boxCame = true;
         if (s.told++ < 30) LOG_INFO("messages: the server's refusal (code %d) - the box in the card's words", refusal);
         return reinterpret_cast<ErrorFn>(g_error)(manager, text, kind, a, b, c);
     }
@@ -155,6 +158,7 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
     if (!up) {
         s.kind = kind == 2 ? ac::Kind::Question : kind == 4 ? ac::Kind::Choice : ac::Kind::Message;
         s.toldAgain = false;
+        s.boxCame = true;
         if (s.told++ < 30) LOG_INFO("messages: the game's box (kind %d) - «%s»", kind, words.c_str());
         // 3.0.22-beta.3 (idea 1): a box right after a drop says its cause; (idea 2) a network's drop on a map counts
         // down to a re-login
@@ -233,12 +237,13 @@ void pressId(State& s, int id, const char* why) {
 
 void press(State& s, ac::Button b) { pressId(s, ac::gameButton(b), "its button"); }
 
-// The box's own answer to a key (kEnterAnswer, kEscAnswer); false: no box up that waits for one
-bool answer(State& s, uint32_t at, const char* why) {
+// The card's button pressed by a key; false: no box up that waits for one
+bool answer(State& s, size_t button, const char* why) {
+    const std::vector<ac::Button> bs = ac::buttons(s.showing);  // none of a wait's
     bool wait = false;
-    const uint32_t b = s.shown && s.showing != ac::Kind::Wait ? gameBox(wait) : 0;
+    const uint32_t b = s.shown && button < bs.size() ? gameBox(wait) : 0;
     if (!b || wait) return false;
-    pressId(s, int(read32(b + at)), why);
+    pressId(s, ac::gameButton(bs[button]), why);
     return true;
 }
 
@@ -266,7 +271,8 @@ void fill(State& s) {
     const std::string words = s.ownWords       ? s.text
                               : !known.empty() ? known
                                                : utf8(s, gamewords::withoutColours(s.text));
-    uikit::put(s.live.doc, "buttons", s.buttons, askButtons(s.showing, uapad::runtime::navLook().shown));
+    const bool pad = uapad::runtime::navLook().shown && !padglyph::keyCaps();  // the arrows' ring: the keys' words
+    uikit::put(s.live.doc, "buttons", s.buttons, askButtons(s.showing, pad, s.chosen));
     uikit::Values(s.live.doc)(s.title, say(s.showing == ac::Kind::Wait ? Text::MsgWaitTitle : Text::MsgTitle))(
         s.message, words);
 }
@@ -320,22 +326,37 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     }
     if (!s.open(on && box && !s.text.empty(), game, k, targetWidth, targetHeight)) return;
     s.showing = wait ? ac::Kind::Wait : s.kind;
+    if (s.boxCame && !wait) {
+        s.boxCame = false;
+        s.chosen = ac::enterButton(s.kind, int(read32(box + kEnterAnswer)));
+    }
     fill(s);
     s.put([&s](int w, int h) { return cardplace::box(w, h, s.targetW, s.targetH); }, ".btn");
 }
 
 void setRelogin(bool on) { state().relogin = on; }
 
-bool key(UINT m, WPARAM wp, LPARAM) {
+bool key(UINT m, WPARAM wp, LPARAM lp) {
     State& s = state();
-    if (!s.shown || m != WM_KEYDOWN || (wp != VK_RETURN && wp != VK_ESCAPE)) return false;
+    if (!s.shown || m != WM_KEYDOWN) return false;
+    // 3.0.29-beta.59: the key that opened the box held on - its repeats answer nothing (the menu's Enter and «quit?»)
+    const bool held = (lp & (1 << 30)) != 0;
+    if (held && (wp == VK_RETURN || wp == VK_ESCAPE)) return asking();
     if (s.reloginAt && wp == VK_ESCAPE) {  // 3.0.22-beta.3: the re-login cancelled
         s.reloginAt = 0;
         s.text = s.dropWords;
         LOG_INFO("messages: the re-login cancelled (Esc) - the box as it was");
         return true;
     }
-    return wp == VK_RETURN ? answer(s, kEnterAnswer, "Enter") : answer(s, kEscAnswer, "Esc");
+    if (wp == VK_RETURN) return answer(s, s.chosen, "Enter");
+    if (wp == VK_ESCAPE) return close();
+    // 3.0.29-beta.59: two of them - any way is the other one; a held arrow (one walks by it) a step at most, ↑ ↓ none:
+    // the ring of win/key_nav would stand on one button, the gold on the other
+    const size_t n = ac::buttons(s.showing).size();
+    const bool across = wp == VK_LEFT || wp == VK_RIGHT || wp == VK_TAB;
+    if (n < 2 || (!across && wp != VK_UP && wp != VK_DOWN)) return false;
+    if (across && !held) s.chosen = (s.chosen + 1) % n;
+    return true;
 }
 
 bool asking() {  // 3.0.11-beta.203: a box that asks or tells (not the wait's card)
@@ -343,7 +364,7 @@ bool asking() {  // 3.0.11-beta.203: a box that asks or tells (not the wait's ca
     return s.shown && s.showing != ac::Kind::Wait;
 }
 
-bool close() { return answer(state(), kEscAnswer, "Esc"); }
+bool close() { return answer(state(), ac::refusing(state().showing), "Esc"); }
 
 void beforeGameDraw() {
     State& s = state();

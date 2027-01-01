@@ -329,7 +329,7 @@ struct Window final : PlacedPart<gl::Model, gc::Layout, gl::rml, gl::bind, gl::r
         f.expelled = gc::expelledView(words_, show, t);
         f.notice = gc::noticeView(words_, show, t, game(show.editing ? show.subject : words_.subject).size(),
                                   game(show.editing ? show.body : words_.body).size());
-        f.foot = gc::footOf(show, t, points_, master());
+        f.foot = gc::footOf(show, t, points_, master(), canWrite());
         f.ask = gc::askOf(info_, members_, words_, show, t, folder_.files);
         gl::fill(
             m, f,
@@ -459,6 +459,11 @@ struct Window final : PlacedPart<gl::Model, gc::Layout, gl::rml, gl::bind, gl::r
         for (const size_t i : rows)
             if (show.member && members_[i].character == show.member) return &members_[i];
         return rows.empty() ? nullptr : &members_[rows.front()];
+    }
+
+    bool canWrite() const {  // ... its card's «Написати» is there: in the game, and someone else
+        const gc::Member* m = chosen();
+        return m && m->online && m->name != show.me;
     }
 
     // 3.0.22-beta.26: what a member's card does (core guildcard doesFor)
@@ -858,7 +863,7 @@ struct Window final : PlacedPart<gl::Model, gc::Layout, gl::rml, gl::bind, gl::r
             case PadCommand::TabOn: return nextTab(1);
             case PadCommand::Use:
                 if (skills) return use(show.skill, "the controller's A");
-                if (show.tab == gc::Tab::Members) act(int(gc::Act::Whisper));
+                if (show.tab == gc::Tab::Members && canWrite()) act(int(gc::Act::Whisper));
                 return;
             case PadCommand::Raise: return skills ? raise(show.skill, "the controller's Y") : void();
             case PadCommand::Assign: return skills ? carry() : void();

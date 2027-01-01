@@ -30,6 +30,30 @@ TEST(ask_card_the_button_that_refuses) {
     for (const B b : {B::Accept, B::Ok, B::Yes}) CHECK(!askcard::refuses(b));
 }
 
+// 3.0.29-beta.59: the game's message box by its keys - Enter's button at first the one the game's own Enter answers
+// (yes of «quit?», no of «delete the homunculus?»), Esc always the refusing one; each button told the key it has
+TEST(ask_card_the_keys_of_a_question) {
+    using K = askcard::Kind;
+    CHECK_EQ(askcard::enterButton(K::Question, 0x79), size_t(0));  // yes
+    CHECK_EQ(askcard::enterButton(K::Question, 0x7A), size_t(1));  // no
+    CHECK_EQ(askcard::enterButton(K::Question, 0x75), size_t(0));  // none of its own
+    CHECK_EQ(askcard::enterButton(K::Choice, 0x77), size_t(1));
+    CHECK_EQ(askcard::enterButton(K::Message, 0x76), size_t(0));
+    CHECK_EQ(askcard::refusing(K::Question), size_t(1));
+    CHECK_EQ(askcard::refusing(K::Choice), size_t(1));
+    CHECK_EQ(askcard::refusing(K::Message), size_t(0));  // the only one: Esc closes a message too
+    const auto keys = [](K k, size_t chosen) {
+        std::string out;
+        for (size_t i = 0; i < askcard::buttons(k).size(); ++i) out += std::string(askcard::keyOn(k, i, chosen)) + "|";
+        return out;
+    };
+    CHECK_EQ(keys(K::Question, 0), std::string("Enter|Esc|"));
+    CHECK_EQ(keys(K::Question, 1), std::string("|Enter|"));  // Esc is «no» as well, one word is enough
+    CHECK_EQ(keys(K::Choice, 1), std::string("|Enter|"));
+    CHECK_EQ(keys(K::Message, 0), std::string("Enter|"));
+    CHECK_EQ(keys(K::Wait, 0), std::string());
+}
+
 // 3.0.11-beta.170 (R-KD2UQQ: «Failed to Connect to Server.» 29 times over half a second - the game's login asks for its
 // box again each turn while one is up; the game answers such a call at once and adds its line only when the call asks
 // for that, its fourth argument): the box's words after a call - a new box its own; another call while one is up: the

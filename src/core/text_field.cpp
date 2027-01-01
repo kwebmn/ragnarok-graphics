@@ -37,6 +37,8 @@ bool clear(Field& f) {
     return had;
 }
 
+void selectAll(Field& f) { f.all = !f.text.empty(); }
+
 std::string oneLine(const std::string& utf8) {
     std::string out;
     for (const char ch : utf8) {

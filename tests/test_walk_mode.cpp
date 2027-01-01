@@ -256,3 +256,24 @@ TEST(walk_mode_words_put_open_the_typing) {
     walkmode::Mode off;
     CHECK(!off.type() && !off.typing());                        // the mode off: the line has the keys anyway
 }
+
+// 3.0.29-beta.59 (the live check of beta.58: a click into the chat's line in the walk mode left the letters walking):
+// a press into the line opens its typing as Enter does; a press back on the ground with nothing typed ends it, with
+// words in it not, and never the typing Enter opened
+TEST(walk_mode_a_click_into_the_line_opens_the_typing) {
+    walkmode::Mode m;
+    CHECK(!m.type(true) && !m.clickAway(true));  // the mode off
+    m.set(true);
+    CHECK(!m.clickAway(true));                   // no typing to end
+    CHECK(m.type(true) && m.typing());
+    CHECK(!m.clickAway(false) && m.typing());    // words in the line: it goes on
+    CHECK(m.clickAway(true) && !m.typing() && m.on());
+    CHECK(m.key(down(0x0D, 0x1C)) == Act::OpenChat);
+    CHECK(!m.type(true));                        // a click into it while Enter's typing is on changes nothing
+    CHECK(!m.clickAway(true) && m.typing());
+    CHECK(m.key(down(0x1B, 0x01)) == Act::CancelChat);
+    CHECK(m.type(true));
+    CHECK(m.key(down(0x1B, 0x01)) == Act::CancelChat);
+    CHECK(m.key(down(0x0D, 0x1C)) == Act::OpenChat);
+    CHECK(!m.clickAway(true));                   // the click's typing was over: this one is Enter's
+}

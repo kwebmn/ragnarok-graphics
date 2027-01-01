@@ -53,6 +53,11 @@ int useOf(int stored, int level) { return stored >= 1 && stored <= level ? store
 
 int stepped(int use, int level, int by) { return level < 1 ? use : std::clamp(use + by, 1, level); }
 
+bool usable(const Info& i, int row) {
+    const Skill* k = at(i, row);
+    return k && k->usable && k->level > 0;
+}
+
 bool rises(const Info& i, int row) {
     const Skill* k = at(i, row);
     return k && k->up && i.points > 0;

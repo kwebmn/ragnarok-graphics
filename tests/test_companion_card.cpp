@@ -70,6 +70,8 @@ TEST(companion_skills_rise_and_step) {
     i.points = 1;
     CHECK(cp::rises(i, 0) && !cp::rises(i, 1) && !cp::rises(i, 3) && !cp::rises(i, -1));
     CHECK(cp::stepsUse(i, 0) && !cp::stepsUse(i, 1) && !cp::stepsUse(i, 2) && !cp::stepsUse(i, -1));
+    i.skills.push_back(skill("d", 0, 0, true));  // not learned yet: nothing to use (3.0.29-beta.59)
+    CHECK(cp::usable(i, 0) && cp::usable(i, 1) && !cp::usable(i, 2) && !cp::usable(i, 3) && !cp::usable(i, -1));
 }
 
 // The controller: a homunculus' meal above its skills' rows; a mercenary has its usable rows alone

@@ -87,22 +87,6 @@ bool sendLine(const std::string& gameText, bool command, cw::Channel channel) {
     return true;
 }
 
-// Windows' voice typing into the chat's line (Win+H while the game's window is in front)
-void voice(State& s) {
-    const uint32_t chat = gamewnd::kChat.now();
-    if (chat) gamewnd::focus(read32(chat + gamewnd::kChatLineAt));
-    INPUT in[4] = {};
-    for (INPUT& i : in) i.type = INPUT_KEYBOARD;
-    in[0].ki.wVk = VK_LWIN;
-    in[1].ki.wVk = 'H';
-    in[2].ki.wVk = 'H';
-    in[2].ki.dwFlags = KEYEVENTF_KEYUP;
-    in[3].ki.wVk = VK_LWIN;
-    in[3].ki.dwFlags = KEYEVENTF_KEYUP;
-    const UINT sent = SendInput(4, in, sizeof(INPUT));
-    if (s.told++ < 30) LOG_INFO("chat wheel: the voice typing asked (Win+H, %u of 4 keys)", sent);
-}
-
 const std::vector<std::string>& items(const State& s) {
     return s.page == cw::Page::Phrases ? s.phrases : s.emotes;
 }
@@ -115,7 +99,6 @@ cw::Texts texts() {
     t.channels[1] = say(settings::Text::WheelParty);
     t.channels[2] = say(settings::Text::WheelGuild);
     t.keyboard = fmt(say(settings::Text::WheelKeyboard), {uapad::buttonLabel(0)});  // A
-    t.voice = fmt(say(settings::Text::WheelVoice), {uapad::buttonLabel(3)});        // Y
     t.hint = fmt(say(settings::Text::WheelHint), {uapad::buttonLabel(4), uapad::buttonLabel(5),
                                                    uapad::buttonLabel(6), uapad::buttonLabel(7)});
     return t;
@@ -191,11 +174,6 @@ void pad(const Pad& p) {
         close();
         return;
     }
-    if (p.voice) {
-        close();
-        voice(s);
-        return;
-    }
     if (p.keyboard) {  // the on-screen keyboard (win/osk_window) over the chat's line
         close();
         oskwin::open();
@@ -241,8 +219,8 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
 
 // 3.0.18-beta.32 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the chat wheel in RmlUi's
 // markup, as core chatwheel paints it - the ring (<ua-ring>s: its ground, the sector pointed at gold, the sectors'
-// borders, the outer line), the middle's disc, the pages' and channels' chips (the chosen gold), the keyboard's and
-// the voice's, an emotion's picture over each label; the words where core chatwheel places them
+// borders, the outer line), the middle's disc, the pages' and channels' chips (the chosen gold), the keyboard's, an
+// emotion's picture over each label; the words where core chatwheel places them
 static void fillSheet(State& s, uisheet::Content& c) {
     const cw::Layout& L = s.layout;
     const float sc = L.s, dp = std::max(0.01f, uaui::dp());
@@ -276,7 +254,6 @@ static void fillSheet(State& s, uisheet::Content& c) {
     for (int i = 0; i < 2; ++i) chip(L.pages[i], int(s.page) == i);
     for (int i = 0; i < cw::kChannels; ++i) chip(L.channels[i], int(s.channel) == i && s.page == cw::Page::Phrases);
     chip(L.keyboard, false);
-    chip(L.voice, false);
     if (s.page == cw::Page::Emotes)
         for (size_t i = 0; i < L.labels.size() && i < s.icons.size(); ++i) {
             const panel::Picture& ic = s.icons[i];

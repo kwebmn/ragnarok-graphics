@@ -211,6 +211,9 @@ TEST(uikit_companion_controllers_buttons) {
         w.sh.row = 1;  // cannot rise
         w.lay();
         CHECK_EQ(w.words(".pb span").size(), size_t(2));
+        w.i.skills[1].level = 0;  // 3.0.29-beta.59: not learned - nothing to use, only the way out
+        w.lay();
+        CHECK((w.words(".pb span") == std::vector<std::string>{w.t.shut}));
         w.sh.row = -1;
         w.lay();
         CHECK_EQ(w.words(".pb span").front(), w.t.feed);

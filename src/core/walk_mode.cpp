@@ -56,10 +56,17 @@ void Mode::set(bool on) {
     held_.clear();
 }
 
-bool Mode::type() {  // 3.0.26-beta.12
+bool Mode::type(bool click) {  // 3.0.26-beta.12
     if (!on_ || typing_) return false;
     typing_ = true;
+    clicked_ = click;
     held_.clear();
+    return true;
+}
+
+bool Mode::clickAway(bool lineEmpty) {
+    if (!typing_ || !clicked_ || !lineEmpty) return false;
+    typing_ = false;
     return true;
 }
 
@@ -114,6 +121,7 @@ Act Mode::key(const Key& k) {
         // 3.0.26-beta.7 (R-B3F24Y): an NPC's or a new map's Enter, a held one's repeats - no line opened
         if (k.chatEmpty && (k.enterKept || k.repeat)) return Act::Swallow;
         typing_ = true;
+        clicked_ = false;
         held_.clear();
         return Act::OpenChat;
     }

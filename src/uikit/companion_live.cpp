@@ -130,8 +130,8 @@ void fill(Model& m, const cp::Info& i, const cp::Show& sh, const cp::Texts& t, f
     const auto press = [&](Button which, const std::string& words) {
         m.buttons.push_back(button(from, which, words, scale));
     };
-    if (sh.row >= 0) press(Button::A, t.use);
-    else if (homun) press(Button::A, t.feed);
+    if (cp::usable(i, sh.row)) press(Button::A, t.use);
+    else if (homun && sh.row < 0) press(Button::A, t.feed);
     if (homun && cp::rises(i, sh.row)) press(Button::X, t.raise);
     press(Button::B, t.shut);
 }

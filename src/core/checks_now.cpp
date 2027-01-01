@@ -8,6 +8,74 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.59 (win/msg_box, core/ask_card enterButton)
+        {"question_keys_29b59", "3.0.29-beta.59", "interface.messages",
+         {"The game's questions by Enter and Esc", "Запитання гри: Enter і Esc", "Вопросы игры: Enter и Esc"},
+         {"On the login screen press Esc: «Are you sure that you want to quit?». Esc answers «No» and the game "
+          "stays. Open it again: ← → move the gold between «Yes» and «No», and Enter presses the golden one. The "
+          "same in the game: leaving the party, feeding the pet, dismissing the mercenary. A problem - a key answers "
+          "with the other button.",
+          "На екрані входу натисніть Esc: «Are you sure that you want to quit?». Esc відповідає «Ні», і гра "
+          "лишається. Відкрийте запитання знову: ← → переводять золото між «Так» і «Ні», а Enter натискає золоту "
+          "кнопку. Так само у грі: вихід із групи, годування улюбленця, звільнення найманця. Проблема - клавіша "
+          "відповідає іншою кнопкою.",
+          "На экране входа нажмите Esc: «Are you sure that you want to quit?». Esc отвечает «Нет», и игра остаётся. "
+          "Откройте вопрос снова: ← → переводят золото между «Да» и «Нет», а Enter нажимает золотую кнопку. Так же в "
+          "игре: выход из группы, кормление питомца, увольнение наёмника. Проблема - клавиша отвечает другой "
+          "кнопкой."}},
+        // 3.0.29-beta.59 (win/chat_window escToWindows, core/walk_mode type by a click)
+        {"chat_keys_29b59", "3.0.29-beta.59", "interface.chat",
+         {"The chat's line: a click into it and Esc",
+          "Рядок чату: клік у нього й Esc",
+          "Строка чата: щелчок в неё и Esc"},
+         {"With walking by the keyboard on, click into the chat's line: the letters type there. Erase them and "
+          "click the ground: W A S D walk again. With that mode off, leave a word in the line, click the ground, "
+          "open a window and press Esc: the window closes, the game's menu does not come. A problem - letters walk "
+          "while the cursor is in the line, or the character stands still after the click on the ground.",
+          "З увімкненою ходьбою з клавіатури клацніть у рядок чату: букви йдуть у нього. Зітріть їх і клацніть на "
+          "землю: W A S D знову ведуть персонажа. Без цього режиму лишіть слово в рядку, клацніть на землю, "
+          "відкрийте вікно й натисніть Esc: закриється вікно, а меню гри не з'явиться. Проблема - букви ведуть "
+          "персонажа, коли курсор у рядку, або він стоїть після кліку на землю.",
+          "С включённой ходьбой с клавиатуры щёлкните в строку чата: буквы идут в неё. Сотрите их и щёлкните на "
+          "землю: W A S D снова ведут персонажа. Без этого режима оставьте слово в строке, щёлкните на землю, "
+          "откройте окно и нажмите Esc: закроется окно, а меню игры не появится. Проблема - буквы ведут персонажа, "
+          "когда курсор в строке, или он стоит после щелчка на землю."}},
+        // 3.0.29-beta.59 (win/emote_window useByOwnLine)
+        {"emotes_29b59", "3.0.29-beta.59", "interface.emotes",
+         {"«Emotions»: one click and two", "«Емоції»: один клік і два", "«Эмоции»: один щелчок и два"},
+         {"Open «Emotions» (Alt+L). A click puts the command into the chat's line with the cursor after it: Enter "
+          "sends it. A double click shows the emotion at once, and the line stays as it was before. With the "
+          "controller A shows it at once. A problem - the command stays in the line after a double click, or nothing "
+          "is shown.",
+          "Відкрийте «Емоції» (Alt+L). Клік ставить команду в рядок чату, курсор за нею: Enter надсилає. Подвійний "
+          "клік показує емоцію одразу, а рядок лишається таким, як був. З контролером A показує її одразу. Проблема "
+          "- команда лишається в рядку після подвійного кліку або нічого не показано.",
+          "Откройте «Эмоции» (Alt+L). Щелчок ставит команду в строку чата, курсор за ней: Enter отправляет. Двойной "
+          "щелчок показывает эмоцию сразу, а строка остаётся такой, как была. С контроллером A показывает её сразу. "
+          "Проблема - команда остаётся в строке после двойного щелчка или ничего не показано."}},
+        // 3.0.29-beta.59 (core/social_card organizeLine)
+        {"party_name_29b59", "3.0.29-beta.59", "interface.social",
+         {"A party's name of several words", "Назва групи з кількох слів", "Название группы из нескольких слов"},
+         {"Without a party open «Friends and party» (Alt+H), type a name of two words and press «Create a party»: "
+          "its settings open. Before, the game answered «Invalid Command». A problem - the party has another name.",
+          "Без групи відкрийте «Друзі й група» (Alt+H), наберіть назву з двох слів і натисніть «Створити групу»: "
+          "відкриваються її налаштування. Раніше гра відповідала «Invalid Command». Проблема - група має іншу назву.",
+          "Без группы откройте «Друзья и группа» (Alt+H), наберите название из двух слов и нажмите «Создать "
+          "группу»: открываются её настройки. Раньше игра отвечала «Invalid Command». Проблема - у группы другое "
+          "название."}},
+        // 3.0.29-beta.59 (core/merc_block layout, uikit/companion_live, core/guild_card footOf, core/chat_wheel)
+        {"merc_block_29b59", "3.0.29-beta.59", "interface.merc",
+         {"The mercenary's block under a folded one", "Блок найманця під згорнутим", "Блок наёмника под свёрнутым"},
+         {"With a mercenary hired click your character's block to fold it to its icon: the mercenary's block under "
+          "it keeps its full width, and its words stand side by side. With the controller its window and the "
+          "homunculus' name «Use» only for a learned skill. A problem - words over each other, or the block off the "
+          "screen.",
+          "З найнятим найманцем клацніть блок свого персонажа, щоб згорнути його до значка: блок найманця під ним "
+          "зберігає повну ширину, слова стоять поруч. З контролером його вікно й вікно гомункула пишуть "
+          "«Застосувати» лише для вивченої навички. Проблема - слова одне на одному або блок за краєм екрана.",
+          "С нанятым наёмником щёлкните блок своего персонажа, чтобы свернуть его до значка: блок наёмника под ним "
+          "сохраняет полную ширину, слова стоят рядом. С контроллером его окно и окно гомункула пишут «Применить» "
+          "только для изученного навыка. Проблема - слова друг на друге или блок за краем экрана."}},
         // 3.0.29-beta.58 (win/guild_card on win/placed_part, win/guild_facts)
         {"guild_window_29b58", "3.0.29-beta.58", "interface.guild",
          {"«Guild» keeps its place and its corner",

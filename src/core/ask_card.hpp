@@ -24,6 +24,14 @@ std::vector<Button> buttons(Kind k);
 bool refuses(Button b);  // decline, no, cancel - what Esc and the controller's B press
 int gameButton(Button b);  // the game's window's own: 0x76 accept and OK, 0x77 decline and cancel, 0x79 yes, 0x7a no
 
+// 3.0.29-beta.59: the keys of the game's message box (its Enter and its Esc were the wrong way round from
+// 3.0.11-beta.151 on: «Ні Esc» of «quit?» closed the game). Enter presses the button lit gold - at first the one the
+// game's own Enter would (its answer + 0x58: yes, or no where the game is careful), then the one the arrows move to;
+// Esc always refuses. The places are buttons()' own.
+size_t enterButton(Kind k, int gameAnswer);  // the first one when the game's answer is none of the card's
+size_t refusing(Kind k);                     // the one that refuses, else the only one
+const char* keyOn(Kind k, size_t i, size_t chosen);  // «Enter», «Esc» or ""
+
 // 3.0.11-beta.170 (R-KD2UQQ): the game's box's words after an ErrorMsg call - a new box the call's words; a call while
 // one is up adds its line only when it asks for that (the game answers it at once), else the words stay
 std::string boxWords(const std::string& now, const std::string& words, bool boxUp, bool adds);

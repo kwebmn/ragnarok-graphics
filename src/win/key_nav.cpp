@@ -17,7 +17,6 @@ struct State {
     uint16_t held = 0;      // the pad bits the keys hold
     uint16_t taken = 0;     // pressed keys of ours not let go yet (their let go swallowed)
     uint16_t gap = 0;       // a held arrow's auto repeat: let go for one read, so the window steps again
-    int skipChars = 0;      // Enter's, Space's, Esc's letters not given to the game
 };
 
 State& state() {
@@ -41,11 +40,6 @@ void release(State& s, const char* why) {
 
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
-    if (m == WM_CHAR) {
-        if (s.skipChars <= 0 || (wp != '\r' && wp != 0x1B)) return false;
-        --s.skipChars;
-        return true;
-    }
     if (m != WM_KEYDOWN && m != WM_KEYUP && m != WM_SYSKEYDOWN) return false;
     const uint16_t bit = bitOf(wp);
     if (!bit) return false;
@@ -70,7 +64,6 @@ bool key(UINT m, WPARAM wp, LPARAM) {
     if ((s.held & bit) && arrow(wp)) s.gap = uint16_t(s.gap | bit);  // held: a step each repeat
     s.held = uint16_t(s.held | bit);
     s.taken = uint16_t(s.taken | bit);
-    if (wp == VK_RETURN || wp == VK_ESCAPE) ++s.skipChars;
     return true;
 }
 

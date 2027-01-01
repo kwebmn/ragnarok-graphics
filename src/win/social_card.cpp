@@ -374,7 +374,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
             const std::string line = sc::organizeLine(narrowed(widened(s.mv.partyName, CP_UTF8), s.codePage));
             if (!line.empty() && chatwheelwin::sendCommand(line))
                 LOG_INFO("social: «Створити групу» - the game's /organize sent (a name of %zu bytes)",
-                         line.size() - 10);
+                         line.size() - std::strlen("/organize \"\""));
             uikit::put(s.live.doc, "party_name", s.mv.partyName, "");
         });
         uikit::on(m, "so_close", [&s] { send(s, sc::Action::Close, "close"); });

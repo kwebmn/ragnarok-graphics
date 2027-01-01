@@ -1,5 +1,9 @@
 #include "core/social_card.hpp"
 
+#include <algorithm>
+
+#include "core/text.hpp"
+
 namespace uagfx::socialcard {
 
 int tabParam(Tab t) { return t == Tab::Friends ? 1 : 2; }
@@ -68,10 +72,9 @@ bool keyAgain(bool hiddenByUs, bool shownAgain, int tabNow, int tabHidden) {
 }
 
 std::string organizeLine(const std::string& name) {
-    const size_t from = name.find_first_not_of(' '), to = name.find_last_not_of(' ');
-    if (from == std::string::npos) return "";
-    const std::string bare = name.substr(from, to - from + 1);
-    return bare.size() > 23 ? "" : "/organize " + bare;
+    std::string bare = text::trim(name);
+    bare.erase(std::remove(bare.begin(), bare.end(), '"'), bare.end());
+    return bare.empty() || bare.size() > 23 ? "" : "/organize \"" + bare + '"';
 }
 
 }  // namespace uagfx::socialcard

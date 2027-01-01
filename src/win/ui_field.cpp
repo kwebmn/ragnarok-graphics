@@ -52,7 +52,7 @@ bool key(textfield::Field& f, UINT m, WPARAM wp, size_t most, Result& result) {
                 return true;
             default: break;
         }
-        if (ctrl && wp == 'A') f.all = true;
+        if (ctrl && wp == 'A') textfield::selectAll(f);
         if (ctrl && (wp == 'C' || wp == 'X') && !f.text.empty()) {
             setClipboard(f.text);
             if (wp == 'X' && textfield::clear(f)) result = Result::Changed;

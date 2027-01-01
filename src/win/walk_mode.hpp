@@ -22,7 +22,9 @@ bool on();
 void setOn(bool on);
 bool typing();  // the chat line opened by Enter
 // 3.0.26-beta.12: words put into the chat's line (a thing's «[Name]», a name to whisper) - its typing as by Enter, the
-// walk stopped; false: the mode off, or typing already
-bool typeNow();
+// walk stopped; false: the mode off, or typing already. 3.0.29-beta.59: `click` - by a press into the line; clickAway:
+// a press back on the ground ends that one while the line is empty
+bool typeNow(bool click = false);
+void clickAway(bool lineEmpty);
 
 }  // namespace uagfx::win::walkmodewin

@@ -66,8 +66,7 @@ Layout layout(int count, int targetW, int targetH, float scale) {
     for (int i = 0; i < kChannels; ++i)
         L.channels[i] = panel::Box{L.cx - 1.5f * cw - kGap * s + float(i) * (cw + kGap * s), y, cw, kChipH * s};
     y += kChipH * s + kGap * s;
-    L.keyboard = panel::Box{kPad * s, y, w / 2 - kPad * s - kGap * s / 2, kChipH * s};
-    L.voice = panel::Box{w / 2 + kGap * s / 2, y, w / 2 - kPad * s - kGap * s / 2, kChipH * s};
+    L.keyboard = panel::Box{L.cx - 1.5f * cw - kGap * s, y, 3 * cw + 2 * kGap * s, kChipH * s};  // under all three
     y += kChipH * s + 6 * s;
     L.hint = panel::Box{kPad * s, y, w - 2 * kPad * s, kHintH * s};
     y += kHintH * s + kPad * s;
@@ -105,7 +104,6 @@ std::vector<Words> words(const Layout& L, const std::vector<std::string>& items,
         out.push_back(Words{L.channels[i], t.channels[i], on ? kGold2 : kMuted, 12 * s, on, Align::Center});
     }
     out.push_back(Words{L.keyboard, t.keyboard, kText, 12 * s, false, Align::Center});
-    out.push_back(Words{L.voice, t.voice, kText, 12 * s, false, Align::Center});
     out.push_back(Words{L.hint, t.hint, kMuted, 11.5f * s, false, Align::Center});
     return out;
 }

@@ -37,7 +37,7 @@ struct Layout {
     int x = 0, y = 0, w = 0, h = 0;
     panel::Box glass, icon, kind, level, name, hpText, hp, sp, left, loyalty;
 };
-// `width` the character block's (0: its own); its top left at (left, top)
+// `width` the character block's (never narrower than its own); its top left at (left, top)
 Layout layout(int left, int top, int width, float scale);
 bool hit(const Layout& L, float x, float y);
 

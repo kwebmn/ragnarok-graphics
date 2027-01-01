@@ -148,7 +148,7 @@ gl::Frame frameOf(gc::Tab tab, float scale, int members, bool master = true, int
     f.expelled = gc::expelledView(d, sh, t);
     sh.editing = tab == gc::Tab::Notice;
     f.notice = gc::noticeView(d, sh, t, 10, 20);
-    f.foot = gc::footOf(sh, t, 2, master);
+    f.foot = gc::footOf(sh, t, 2, master, true);
     f.ask = gc::askOf(g, ms, d, sh, t);
     return f;
 }

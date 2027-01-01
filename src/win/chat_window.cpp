@@ -113,6 +113,9 @@ struct State {
     bool overRows = false;  // 3.0.26-beta.10: over its rows (the key hints' drag line)
     cp::LineHistory history;  // 3.0.24-beta.46: the lines sent this game - ↑ ↓ in the taken-up line (as the original)
     bool engaged = false;   // 3.0.23-beta.14: taken up (cp::engagedAfter) - only then ↑ ↓ are its
+    // 3.0.29-beta.59: an emotion's command put into the line, and the line before it (commandIntoLine, takeCommandBack)
+    std::string command, beforeCommand;
+    bool beforeEngaged = false;
     int heightBefore = 0, rowsBefore = 0;  // 3.0.22-beta.48: «—»'s way back
     int backTold = 0, backLen = -1;        // 3.0.22-beta.48: Backspace watched (the owner's «выпадает с чата»)
     bool backFocus = false;
@@ -675,6 +678,12 @@ bool engaged() {
 bool escForLine() {
     const State& s = state();
     return ownLine(s) && chatkeys::escForLine(facts(s));  // the old way (the game's field): its Esc as before
+}
+
+bool escToWindows() {
+    const State& s = state();
+    const bool gameTypes = gameBattle() && gameBattleTyping();  // its own switch: as before
+    return ownLine(s) && !gameTypes ? !chatkeys::escForLine(facts(s)) : inputEmpty();
 }
 
 bool arrowsFree() {
@@ -1963,6 +1972,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                                                                          : cp::EngageEvent::ClickOnChat,
                                      inputEmpty());
         if (was != s.engaged) LOG_INFO("chat: %s by a click", s.engaged ? "taken up" : "let go");
+        if (h.part == cp::Part::None) walkmodewin::clickAway(inputEmpty());  // 3.0.29-beta.59
     }
     if (h.part == cp::Part::None) {
         if (m == WM_LBUTTONDOWN && (s.show.menuLine >= 0 || s.show.popup)) {  // .242: a press away closes a menu
@@ -2154,6 +2164,7 @@ bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result) {
                 s.fieldDrag = true;  // 3.0.26-beta.7: dragged on - the words chosen to the pointer
                 clearChosen(s);      // (one choice at a time: the rows' gone)
             }
+            walkmodewin::typeNow(true);  // 3.0.29-beta.59: the walk mode's letters type there, not walk
             did = "the words' field given the keys";
             break;
         case cp::Part::Newer:
@@ -2708,6 +2719,29 @@ bool putIntoLine(const std::string& utf8) {
     ++s.put;
     walkmodewin::typeNow();  // 3.0.26-beta.12
     return true;
+}
+
+bool commandIntoLine(const std::string& utf8) {  // 3.0.29-beta.59
+    State& s = state();
+    if (!ownLineOn() || utf8.empty()) return false;
+    s.beforeCommand = s.line.text(), s.beforeEngaged = s.engaged, s.command = utf8;
+    s.line.set(utf8);
+    s.history.typed();
+    giveKeys(wordsEdit());
+    s.engaged = true;
+    s.key.clear();
+    walkmodewin::typeNow(true);
+    return true;
+}
+
+void takeCommandBack() {
+    State& s = state();
+    if (s.command.empty() || s.line.text() != s.command) return;
+    s.line.set(s.beforeCommand);
+    s.engaged = s.beforeEngaged;
+    s.command.clear();
+    s.key.clear();
+    walkmodewin::clickAway(inputEmpty());
 }
 
 bool wordsChosen() { return cp::hasSelection(state().show); }  // 3.0.26-beta.7: for the key hints

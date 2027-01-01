@@ -27,6 +27,12 @@ TEST(merc_block_layout_and_hit) {
     CHECK(mercblock::hit(L, L.glass.x + 5, L.glass.y + 5) && !mercblock::hit(L, -1, 5));
     const mercblock::Layout big = mercblock::layout(10, 200, 0, 1.5f);  // no width given: its own
     CHECK(big.w > 200 && big.h > L.h);
+    // 3.0.29-beta.59: under a narrow block (the character's folded to its icon) its own width, the words side by side
+    const mercblock::Layout folded = mercblock::layout(0, 168, 149, 1.6f);
+    CHECK_EQ(folded.w, 352);
+    CHECK(folded.kind.w > 150 && folded.kind.x + folded.kind.w <= folded.level.x + 0.5f);
+    CHECK(folded.name.w > 120 && folded.name.x + folded.name.w <= folded.hpText.x + 0.5f);
+    CHECK_EQ(mercblock::layout(0, 168, 400, 1.6f).w, 400);  // a wider one: as wide
 }
 
 TEST(merc_block_picture_and_words) {

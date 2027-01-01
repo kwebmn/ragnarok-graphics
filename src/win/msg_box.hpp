@@ -19,7 +19,7 @@ void setRelogin(bool on);
 // them, their buttons pressing its own; on the login's screens too. On the game's thread.
 void install();  // the two calls' words caught (their first instructions to a copy, as the chat's)
 void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int targetHeight);
-bool key(UINT m, WPARAM wp, LPARAM lp);  // Enter and Esc: the box's own answers to them
+bool key(UINT m, WPARAM wp, LPARAM lp);  // Enter presses the button lit gold, the arrows and Tab move it, Esc refuses
 bool asking();  // 3.0.11-beta.203: its card shown asking or telling - not «Please wait» (win/login_card's veil)
 bool close();  // Esc from the windows' stack
 void beforeGameDraw();

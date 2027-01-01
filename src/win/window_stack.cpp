@@ -429,8 +429,7 @@ bool key(UINT m, WPARAM wp, LPARAM lp) {
     const auto taken = [&](Win w) { return of(w).key && of(w).key(m, wp, lp); };
     if (t && taken(*t)) return true;  // the top's own keys first
     // 3.0.26-beta.34 (the owner 15.12 «да»): not the Esc that lets the chat's line go - the top one with the next
-    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && !chatwin::escForLine() && chatwin::inputEmpty() &&
-        of(*t).close && of(*t).close()) {
+    if (t && m == WM_KEYDOWN && wp == VK_ESCAPE && chatwin::escToWindows() && of(*t).close && of(*t).close()) {
         tell(s, "closed by Esc (the top one)", *t);
         return true;
     }

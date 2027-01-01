@@ -5,16 +5,22 @@
 #include <cstdint>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/settings/strings.hpp"
 #include "core/sprite_file.hpp"
+#include "pad/win/runtime.hpp"
+#include "win/ask_buttons.hpp"
+#include "win/chat_wheel.hpp"
+#include "win/chat_window.hpp"
 #include "win/code_page.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_wnd.hpp"
 #include "win/head_picture.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
+#include "win/picture_draw.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::emotewin {
@@ -42,7 +48,8 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <body class="lw ew" data-style-background-color="ground">
 <div class="head"><span class="title">{{title}}</span></div>
 <span class="x ctl" data-event-click="shut()"><span class="cxa"></span><span class="cxb"></span></span>
-<div class="grid"><div class="cell ctl" data-for="e, i : emotes" data-event-click="pick(i)"
+<div class="grid"><div class="cell ctl" data-for="e, i : emotes"
+  data-event-mousedown="down()" data-event-click="pick(i)"
   data-event-dblclick="send(i)"><img data-if="e.icon != ''" data-attr-src="e.icon"/><span>{{e.cmd}}</span></div></div>
 <div class="hint">{{hint}}</div>
 <div id="ring" class="ring"></div>
@@ -60,6 +67,8 @@ struct State : LiveCard {
     std::vector<EmoteView> views;
     Rml::String title, hint;
     std::vector<std::string> commands;
+    unsigned codePage = 0;
+    enum class Press : uint8_t { None, Down, Sent } press = Press::None;  // 3.0.29-beta.59: the mouse's on a cell
     int told = 0;
 };
 
@@ -117,10 +126,28 @@ void readCommands(State& s, uint32_t window, unsigned codePage) {
     }
 }
 
+// 3.0.29-beta.59: the emotion with the chat's own line on - its command the line's words, the caret after it; `send`:
+// past the line, which is as it was before the double click's first press. (The game's list wrote it into the game's
+// field: it came to the own line without the caret - in the walk mode the next letters walked -, and the double click
+// left its command there.)
+bool useByOwnLine(State& s, const std::string& command, bool send) {
+    if (read32(kMacrosAt) || !chatwin::ownLineOn()) return false;
+    if (send) {
+        chatwin::takeCommandBack();
+        const bool sent = chatwheelwin::sendCommand(narrowed(utf8Wide(command), s.codePage));
+        if (s.told++ < 30)
+            LOG_INFO("emotions: %s %s", command.c_str(), sent ? "sent at once" : "not sent - no chat line");
+    } else if (chatwin::commandIntoLine(command) && s.told++ < 30) {
+        LOG_INFO("emotions: %s into the chat's own line (a click)", command.c_str());
+    }
+    return true;
+}
+
 // The emotion `i` as the game's list uses it; `send`: the chat's line sent after it, as Enter does
 void use(State& s, int i, bool send) {
     const uint32_t w = gameEmotes();
     if (!w || i < 0 || i >= int(s.commands.size())) return;
+    if (useByOwnLine(s, s.commands[size_t(i)], send)) return;
     write32(w + kChosen, uint32_t(i));
     reinterpret_cast<UseFn>(uintptr_t(kEmoteUse))(w, 0, kPastTitle);
     const char* what = s.commands[size_t(i)].c_str();
@@ -151,21 +178,32 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         m.Bind("emotes", &s.views);
         m.Bind("title", &s.title);
         m.Bind("hint", &s.hint);
-        uikit::on(m, "pick", [&s](int i) { use(s, i, false); });
-        uikit::on(m, "send", [&s](int i) { use(s, i, true); });
+        // 3.0.29-beta.59: a double click's let-go is a click as well - sent already; a click without the mouse (the
+        // controller's A, Enter by the arrows) has no double one - sent at once
+        uikit::on(m, "down", [&s] { s.press = State::Press::Down; });
+        uikit::on(m, "send", [&s](int i) { s.press = State::Press::Sent, use(s, i, true); });
+        uikit::on(m, "pick", [&s](int i) {
+            const State::Press was = std::exchange(s.press, State::Press::None);
+            if (was != State::Press::Sent) use(s, i, was == State::Press::None);
+        });
         uikit::on(m, "shut", [] { close(); });
     });
     const uint32_t window = gameEmotes();
     s.game.hold(window, on, kEmotesWindow);
     if (!s.open(on && window && inGameWorld(), game, k, targetWidth, targetHeight)) return;
     if (s.fresh) LOG_INFO("emotions: the game's emotion list (Alt+L) - the new card shows it");
+    s.codePage = codePage;
     readCommands(s, window, codePage);
     const std::vector<panel::Picture>& pictures = picturesAt(int(std::lround(kIconSide * s.scale)));
     std::vector<EmoteView> views;
     for (size_t i = 0; i < s.commands.size(); ++i)
         views.push_back({s.pictures.of(i < pictures.size() ? &pictures[i] : nullptr), s.commands[i]});
     uikit::put(s.live.doc, "emotes", s.views, std::move(views));
-    uikit::Values(s.live.doc)(s.title, say(Text::EmoteTitle))(s.hint, say(Text::EmoteHint));
+    const bool pad = uapad::runtime::navLook().shown;
+    uikit::Values(s.live.doc)(s.title, say(Text::EmoteTitle))(
+        s.hint, pad ? settings::fmt(say(Text::EmotePadHint),
+                                    {pressedBy(padglyph::Button::A), pressedBy(padglyph::Button::B)})
+                    : say(Text::EmoteHint));
     s.put([&s](int w, int h) {
         return cardplace::inside((s.targetW - w) / 2, s.targetH * 3 / 10 - h / 2, w, h, s.targetW, s.targetH);
     }, ".cell, .x");

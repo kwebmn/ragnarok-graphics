@@ -360,7 +360,8 @@ struct NoticeView {
 };
 NoticeView noticeView(const guildtabs::Data& d, const Show& sh, const Texts& t, size_t subjectBytes, size_t bodyBytes);
 
-FootV footOf(const Show& sh, const Texts& t, int points, bool master);
+// `write`: the chosen member is in the game and not the player - the controller's A writes to them (3.0.29-beta.59)
+FootV footOf(const Show& sh, const Texts& t, int points, bool master, bool write);
 std::string fmt(const std::string& pattern, const std::vector<std::string>& values);  // {1}, {2}... filled
 
 // 3.0.19-beta.1 (the testers: «не видно значок ГІ твоеї»): the guild's emblem from the game's own file

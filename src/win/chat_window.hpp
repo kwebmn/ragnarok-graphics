@@ -74,6 +74,9 @@ bool engaged();
 // 3.0.26-beta.34 (the owner 15.12 «да»): Esc is the own line's now - its caret in it (core/chat_keys escForLine): the
 // windows' Esc, the NPC picture's and the game's menu wait for the next one
 bool escForLine();
+// 3.0.29-beta.59: Esc may close a window - no caret in the own line (words waiting in it without one do not hold it:
+// the windows stayed open and the game's menu came over them); the old way: the game's field is empty
+bool escToWindows();
 // 3.0.26-beta.3 (the owner 13.12: «стрелки работают в чате когда там курсор»): the arrows are not the chat's - no
 // caret in its own line (the old way: its line empty and not taken up)
 bool arrowsFree();
@@ -88,6 +91,11 @@ bool whisperTo(const std::string& utf8Name);
 // 3.0.18-beta.242 (the reference's Shift+click on a name): `utf8` («[Poring]») after the chat line's words (a space
 // between), the line given the keys; false: no chat line, or the line would be longer than it takes
 bool putIntoLine(const std::string& utf8);
+// 3.0.29-beta.59 (win/emote_window): a command as the own line's only words - as the game's list does with its field -,
+// the caret after it; false: no own line. takeCommandBack: it went by another way at once (a double click) - the line,
+// its caret and the walk mode's typing as they were before it
+bool commandIntoLine(const std::string& utf8);
+void takeCommandBack();
 void padScroll(int by);
 // Its box in the target while it shows (the hotbar keeps clear of it); false: not shown
 bool panelBox(int& x, int& y, int& w, int& h);

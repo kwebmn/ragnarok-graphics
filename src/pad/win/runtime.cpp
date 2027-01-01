@@ -575,7 +575,7 @@ bool panelsPad(const PadState& pad, DWORD now) {
 }
 
 // 3.0.11-beta.214: the chat wheel open - the right stick points, the Talk button let go sends, LB/RB the page, LT/RT
-// the channel, Y the voice, B closes; the character waits meanwhile
+// the channel, A the on-screen keyboard, B closes; the character waits meanwhile
 bool wheelPad(const PadState& pad, bool talkHeld) {
     State& s = S();
     const uint16_t down = wentDown(pad);
@@ -590,7 +590,6 @@ bool wheelPad(const PadState& pad, bool talkHeld) {
     p.channelOn = rt && !s.wheelRt;
     s.wheelLt = lt;
     s.wheelRt = rt;
-    p.voice = (down & kPadY) != 0;
     p.cancel = (down & kPadB) != 0;
     p.keyboard = (down & kPadA) != 0;
     uagfx::win::chatwheelwin::pad(p);

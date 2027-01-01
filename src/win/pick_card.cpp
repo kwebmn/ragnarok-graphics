@@ -31,6 +31,7 @@
 #include "win/live_card.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/ui_field.hpp"
 #include "win/updates_hook.hpp"
 #include "win/words.hpp"
 
@@ -95,7 +96,8 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <body class="lw pkw" data-style-background-color="ground">
 <div class="head"><span class="title">{{title}}</span></div>
 <div class="msg" data-if="message != ''">{{message}}</div>
-<ua-field class="field ctl" data-if="searchable" data-class-typing="typing" data-event-click="pk_search()"><span
+<ua-field class="field ctl" data-if="searchable" data-class-typing="typing" data-attr-anchor="chosen"
+  data-event-click="pk_search()"><span
   class="ph" data-if="search == '' && !typing">{{searchWord}}</span>{{search}}<span class="caret"
   data-if="typing" data-class-off="!caretOn"></span></ua-field>
 <div class="list"><div class="row ctl" data-for="e : entries" data-class-on="e.index == selected"
@@ -128,7 +130,7 @@ struct State : LiveCard {
     // 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): a list of more than 6 rows has a search field
     Rml::String search, searchWord;
     bool searchable = false, typing = false, caretOn = false;
-    WPARAM skipChar = 0;  // the character a key that stopped the typing brings, not the game's
+    int searchChosen = -1;  // 3.0.29-beta.59: 0 - all its words (Ctrl+A), as the game's other fields here
     unsigned codePage = 0;
     Kind kind = Kind::Identify;
     uint32_t window = 0;  // the game's window shown now
@@ -141,7 +143,10 @@ State& state() {
     return s;
 }
 
-void setTyping(State& s, bool on) { uikit::put(s.live.doc, "typing", s.typing, on); }
+void setTyping(State& s, bool on) {
+    uikit::put(s.live.doc, "typing", s.typing, on);
+    if (!on) uikit::put(s.live.doc, "chosen", s.searchChosen, -1);
+}
 void setSearch(State& s, const std::string& text) { uikit::put(s.live.doc, "search", s.search, text); }
 
 // Where the game keeps the chosen row (0: nowhere)
@@ -375,6 +380,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         m.Bind("searchable", &s.searchable);  // 3.0.24-beta.24: the search
         m.Bind("typing", &s.typing);
         m.Bind("caretOn", &s.caretOn);
+        m.Bind("chosen", &s.searchChosen);
         m.Bind("search", &s.search);
         m.Bind("searchWord", &s.searchWord);
         uikit::on(m, "pk_search", [&s] { setTyping(s, true); });
@@ -413,16 +419,11 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.live.follow(".row", row, s.search);
 }
 
-// 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): the search's keys while it types - letters in any
-// language, Backspace, Delete clears; Enter, Esc, Tab, ↓ stop the typing (Esc then does not close the window); Alt+...
-// the game's. 3.0.29-beta.52: past it Enter is the list's OK - of a row in sight (a search may hide the chosen one)
+// 3.0.24-beta.24 (the spec's «Вибір речі»: «поиск по названию»): the search's keys while it types (win/ui_field);
+// Enter, Esc, Tab, ↓ stop the typing (Esc then does not close the window). 3.0.29-beta.52: past it Enter is the list's
+// OK - of a row in sight (a search may hide the chosen one)
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();
-    if (s.skipChar && m == WM_CHAR) {
-        const bool skip = wp == s.skipChar;
-        s.skipChar = 0;
-        if (skip) return true;
-    }
     if (!s.shown) return false;
     if (!s.typing) {
         const bool seen = std::any_of(s.views.begin(), s.views.end(),
@@ -432,33 +433,14 @@ bool key(UINT m, WPARAM wp, LPARAM) {
         press(s, gamewnd::kOk);
         return true;
     }
-    if (m == WM_KEYDOWN || m == WM_SYSKEYDOWN) {
-        if (GetKeyState(VK_MENU) < 0) return false;
-        switch (wp) {
-            case VK_ESCAPE:
-            case VK_RETURN:
-            case VK_TAB:
-            case VK_DOWN:
-                setTyping(s, false);
-                s.skipChar = wp == VK_ESCAPE ? 27 : wp == VK_RETURN ? 13 : wp == VK_TAB ? 9 : 0;
-                return true;
-            case VK_BACK: {
-                textfield::Field f{s.search, false};
-                textfield::backspace(f);
-                setSearch(s, f.text);
-                s.skipChar = 8;
-                return true;
-            }
-            case VK_DELETE: setSearch(s, ""); return true;
-            default: return true;  // every key the search's while it types
-        }
-    }
-    if (m == WM_CHAR && wp >= 32 && wp != 127 && GetKeyState(VK_CONTROL) >= 0) {
-        textfield::Field f{s.search, false};
-        if (textfield::type(f, typedUtf8(unsigned(wp)), kMostTyped)) setSearch(s, f.text);
-        return true;
-    }
-    return m == WM_KEYUP || m == WM_CHAR || m == WM_DEADCHAR;
+    textfield::Field f{s.search, s.searchChosen == 0};
+    uifield::Result result = uifield::Result::None;
+    const bool leaves = m == WM_KEYDOWN && (wp == VK_TAB || wp == VK_DOWN);
+    if (!leaves && !uifield::key(f, m, wp, kMostTyped, result)) return false;
+    if (result == uifield::Result::Changed) setSearch(s, f.text);
+    uikit::put(s.live.doc, "chosen", s.searchChosen, f.all ? 0 : -1);
+    if (leaves || result == uifield::Result::Done) setTyping(s, false);
+    return true;
 }
 
 bool close() {

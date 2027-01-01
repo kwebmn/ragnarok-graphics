@@ -302,11 +302,16 @@ TEST(guild_card_notice_view_and_the_foot) {
     n = gc::noticeView(d, sh, t, 3, 0);
     CHECK(n.editing && n.subject == "New");
     sh.tab = gc::Tab::Skills;
-    gc::FootV f = gc::footOf(sh, t, 2, true);
+    gc::FootV f = gc::footOf(sh, t, 2, true, false);
     CHECK(f.left == "Вільних очок навичок: 2" && f.gold && f.hints.size() == 2 && f.pad.empty());
     sh.pad = true;
-    f = gc::footOf(sh, t, 0, false);
+    f = gc::footOf(sh, t, 0, false, false);
     CHECK(f.left == "Піднімає майстер гільдії" && !f.gold && f.hints.empty() && f.pad.size() == 3);
+    // 3.0.29-beta.59: «A Написати» only of a member in the game (the server answered «not online» to the others')
+    sh.tab = gc::Tab::Members;
+    CHECK_EQ(gc::footOf(sh, t, 0, false, false).pad.size(), size_t(3));
+    f = gc::footOf(sh, t, 0, false, true);
+    CHECK(f.pad.size() == 4 && f.pad[2].second == t.padActions);
 }
 
 

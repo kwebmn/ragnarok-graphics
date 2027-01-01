@@ -115,7 +115,8 @@ TEST(strings_counted_words_take_their_numbers_form) {
                                   Text::NotifyFriendText, Text::NotifyBuffEndingText, Text::AskTrade,
                                   Text::AskFriend,        Text::AskAlliance,         Text::ErrReadFile,
                                   Text::ErrPartialFile,   Text::StatsCost,           Text::StatsHowAspdGoal,
-                                  Text::StatsHowAspdNever, Text::RefPadKeys,         Text::StudioInfoAtlas};
+                                  Text::StatsHowAspdNever, Text::RefPadKeys,         Text::StudioInfoAtlas,
+                                  Text::EmotePadHint};
     // the word after «{N} »: its letters, «» when another sign follows
     const auto wordAfter = [](const std::string& s, char n) {
         const std::string mark = std::string("{") + n + "} ";

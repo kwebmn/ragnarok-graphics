@@ -67,7 +67,10 @@ public:
     // 3.0.26-beta.12 (the MCP check 13.12: a thing's «[Name]» put into the chat's line by Shift+click - the next
     // letters walked): words put into the line (a thing, a name to whisper) open its typing as Enter does, the walk
     // stopped; true when it opened now (false: the mode off, or typing already)
-    bool type();
+    // 3.0.29-beta.59: by a press of the mouse into the line too (`click`) - a press back on the ground with nothing
+    // typed ends that one (clickAway: true when it did); Enter's own goes on through the clicks that walk
+    bool type(bool click = false);
+    bool clickAway(bool lineEmpty);
     void lost() { held_.clear(); }          // the window lost the keys
     // 3.0.18-beta.215 (R-8KPDY9): the walking keys Windows no longer holds let go (their let go taken elsewhere);
     // true when one did
@@ -84,7 +87,7 @@ private:
         bool extended = false;
         uint8_t dir = 0;
     };
-    bool on_ = false, typing_ = false;
+    bool on_ = false, typing_ = false, clicked_ = false;  // clicked_: the typing opened by a press into the line
     std::vector<Held> held_;  // 3.0.18-beta.215: the walking keys held (two keys one way: either keeps it)
     Do action_ = Do::None;
     int slot_ = 0;

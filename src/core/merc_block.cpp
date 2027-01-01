@@ -33,7 +33,9 @@ Layout layout(int left, int top, int width, float scale) {
     Layout L;
     const float s = scale > 0 ? scale : 1.0f;
     L.s = s;
-    const float w = width > 0 ? float(width) : kWidth * s;
+    // 3.0.29-beta.59: as wide as the block above it, but its words' room at least - under the character's block folded
+    // to its icon (149 px at 1.6) the boxes came out negative and the words lay over each other
+    const float w = std::max(float(width), kWidth * s);
     L.glass = panel::Box{0, 0, w, kHeight * s};
     const float in = w - 2 * kPad * s;
     L.icon = panel::Box{kPad * s, 8 * s, 24 * s, 24 * s};

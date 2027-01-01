@@ -670,7 +670,7 @@ NoticeView noticeView(const guildtabs::Data& d, const Show& sh, const Texts& t, 
     return v;
 }
 
-FootV footOf(const Show& sh, const Texts& t, int points, bool master) {
+FootV footOf(const Show& sh, const Texts& t, int points, bool master, bool write) {
     FootV f;
     const auto hints = [](const std::string& words) {  // «a|b|c»
         std::vector<std::string> out;
@@ -698,7 +698,8 @@ FootV footOf(const Show& sh, const Texts& t, int points, bool master) {
         }
     } else if (sh.tab == Tab::Members) {
         f.hints = hints(t.membersHints);
-        f.pad = {{kLB, t.padTabs}, {kUp, t.padPick}, {kA, t.padActions}};
+        f.pad = {{kLB, t.padTabs}, {kUp, t.padPick}};
+        if (write) f.pad.push_back({kA, t.padActions});
     } else {
         f.pad = {{kLB, t.padTabs}, {kUp, t.padPick}};
     }

@@ -168,7 +168,7 @@ public:
 
     void use(int row) {
         const int id = idOf(row);
-        if (!id || info.skills[size_t(row)].level <= 0) return;
+        if (!id || !cp::usable(info, row)) return;
         const int level = info.skills[size_t(row)].use;
         const bool sent = companionwin::use(info.who, id, level);
         if (tell())

@@ -57,6 +57,9 @@ TEST(chat_wheel_layout) {
     CHECK(L.labels[2].x + L.labels[2].w / 2 > L.cx && L.labels[6].x + L.labels[6].w / 2 < L.cx);  // right, left
     CHECK(L.pages[0].y + L.pages[0].h <= L.cy - L.outer + 1 && L.channels[0].y >= L.cy + L.outer - 1);
     CHECK(L.inner > 0 && L.outer > L.inner);
+    const panel::Box &first = L.channels[0], &last = L.channels[chatwheel::kChannels - 1];
+    CHECK(std::abs(L.keyboard.x - first.x) < 0.5f && std::abs(L.keyboard.w - (last.x + last.w - first.x)) < 0.5f);
+    CHECK(L.keyboard.y >= first.y + first.h && L.hint.y >= L.keyboard.y + L.keyboard.h);
     const chatwheel::Layout ten = chatwheel::layout(10, 1280, 720, 1.0f);
     CHECK_EQ(int(ten.labels.size()), 10);
     CHECK(ten.y >= 0 && ten.y + ten.h <= 720);
@@ -72,7 +75,6 @@ TEST(chat_wheel_words) {
     t.channels[1] = "Групі";
     t.channels[2] = "Гільдії";
     t.keyboard = "Клавіатура";
-    t.voice = "Голос";
     t.hint = "Відпустіть — надіслати";
     std::vector<std::string> items;
     for (int i = 0; i < 8; ++i) items.push_back("p" + std::to_string(i));
@@ -85,5 +87,5 @@ TEST(chat_wheel_words) {
     CHECK(find("p3")->rgb != find("p2")->rgb);  // the one pointed at
     CHECK(find("Групі")->rgb != find("Усім")->rgb);
     CHECK(find("Фрази")->rgb != find("Емоції")->rgb);
-    CHECK(find("Клавіатура") != w.end() && find("Голос") != w.end() && find("Відпустіть — надіслати") != w.end());
+    CHECK(find("Клавіатура") != w.end() && find("Відпустіть — надіслати") != w.end());
 }

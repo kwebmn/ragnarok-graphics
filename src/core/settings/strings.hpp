@@ -754,7 +754,7 @@ enum class Text : uint16_t {
     InterfaceWhispers, InterfaceWhispersHint, WhisperCardWith, WhisperCardSend,
     // 3.0.11-beta.214: the chat wheel (the controller's Talk held) - its pages, channels, buttons, the default phrases,
     // the Gamepad page's rows
-    WheelPhrases, WheelEmotes, WheelNear, WheelParty, WheelGuild, WheelKeyboard, WheelVoice, WheelHint,
+    WheelPhrases, WheelEmotes, WheelNear, WheelParty, WheelGuild, WheelKeyboard, WheelHint,
     WheelPhrase1, WheelPhrase2, WheelPhrase3, WheelPhrase4, WheelPhrase5, WheelPhrase6, WheelPhrase7, WheelPhrase8,
     PadChatHeading, PadChatWheel, PadChatWheelHint, PadChatPhrase, PadChatEmotes, PadChatEmotesHint,
     OskSpace, OskSend, OskHint,  // the controller's on-screen keyboard
@@ -1347,6 +1347,7 @@ enum class Text : uint16_t {
     TradeZenyRefused,  // 3.0.29-beta.54
     SkillsPadLower,  // 3.0.29-beta.56
     ShopNothingToSell,  // 3.0.29-beta.57
+    EmotePadHint,       // 3.0.29-beta.59: the emotions with the controller or by the arrows
     Count
 };
 

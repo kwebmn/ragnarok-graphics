@@ -50,4 +50,13 @@ inline std::vector<AskButton> askButtons(askcard::Kind kind, bool pad) {
     return out;
 }
 
+// 3.0.29-beta.59: the game's message box - gold is what Enter presses, the arrows move it (core askcard keyOn); with
+// the controller its A and B as on every card
+inline std::vector<AskButton> askButtons(askcard::Kind kind, bool pad, size_t chosen) {
+    std::vector<AskButton> out = askButtons(kind, pad);
+    for (size_t i = 0; !pad && i < out.size(); ++i)
+        out[i].key = askcard::keyOn(kind, i, chosen), out[i].main = i == chosen;
+    return out;
+}
+
 }  // namespace uagfx::win

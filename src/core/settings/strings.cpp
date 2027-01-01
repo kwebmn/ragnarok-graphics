@@ -7427,7 +7427,6 @@ constexpr Entry kTexts[] = {
     {Text::WheelParty, "Party", "Групі", "Группе"},
     {Text::WheelGuild, "Guild", "Гільдії", "Гильдии"},
     {Text::WheelKeyboard, "{1} keyboard", "{1} клавіатура", "{1} клавиатура"},
-    {Text::WheelVoice, "{1} voice", "{1} голос", "{1} голос"},
     {Text::WheelHint, "Stick: choose · let go: send · {1}/{2}: page · {3}/{4}: channel",
      "Стик: вибір · відпустіть: надіслати · {1}/{2}: сторінка · {3}/{4}: канал",
      "Стик: выбор · отпустите: отправить · {1}/{2}: страница · {3}/{4}: канал"},
@@ -7444,14 +7443,14 @@ constexpr Entry kTexts[] = {
      "Колесо чата (удерживать кнопку разговора)"},
     {Text::PadChatWheelHint,
      "The talk button (the D-pad down) held opens a wheel: the right stick points at a phrase or an emotion, letting "
-     "the button go sends it; LB and RB the page, LT and RT everyone, the party or the guild; Y the Windows voice "
-     "typing into the chat's line. A tap still talks to the nearest NPC.",
+     "the button go sends it; LB and RB the page, LT and RT everyone, the party or the guild; A the on-screen "
+     "keyboard. A tap still talks to the nearest NPC.",
      "Утримана кнопка розмови (хрестовина вниз) відкриває колесо: правий стик вказує на фразу чи емоцію, відпущена "
-     "кнопка надсилає її; LB і RB — сторінка, LT і RT — усім, групі чи гільдії; Y — голосове введення Windows у "
-     "рядок чату. Коротке натискання, як і раніше, — розмова з найближчим NPC.",
+     "кнопка надсилає її; LB і RB — сторінка, LT і RT — усім, групі чи гільдії; A — екранна клавіатура. Коротке "
+     "натискання, як і раніше, — розмова з найближчим NPC.",
      "Удержанная кнопка разговора (крестовина вниз) открывает колесо: правый стик указывает на фразу или эмоцию, "
-     "отпущенная кнопка отправляет её; LB и RB — страница, LT и RT — всем, группе или гильдии; Y — голосовой ввод "
-     "Windows в строку чата. Короткое нажатие, как и раньше, — разговор с ближайшим NPC."},
+     "отпущенная кнопка отправляет её; LB и RB — страница, LT и RT — всем, группе или гильдии; A — экранная "
+     "клавиатура. Короткое нажатие, как и раньше, — разговор с ближайшим NPC."},
     {Text::PadChatPhrase, "Phrase {1}", "Фраза {1}", "Фраза {1}"},
     {Text::PadChatEmotes, "The wheel's emotions", "Емоції колеса", "Эмоции колеса"},
     {Text::PadChatEmotesHint,
@@ -12329,6 +12328,8 @@ constexpr Entry kTexts[] = {
     {Text::ShopNothingToSell, "Nothing to sell. What is worn or starred is not listed here.",
      "Продавати нічого. Вдягнуте й «Обране» сюди не потрапляють.",
      "Продавать нечего. Надетое и «Избранное» сюда не попадают."},
+    {Text::EmotePadHint, "{1} shows it at once · {2} closes", "{1} — показати одразу · {2} — закрити",
+     "{1} — показать сразу · {2} — закрыть"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 
