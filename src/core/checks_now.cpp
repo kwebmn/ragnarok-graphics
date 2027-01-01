@@ -8,6 +8,22 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.64 (own_ground_card beamDrawn, shaders nearDark and lightOnScreen)
+        {"rooms_29b64", "3.0.29-beta.64", "view3d.room_walls",
+         {"Looking down into a room", "Погляд на кімнату зверху", "Взгляд на комнату сверху"},
+         {"In the 3D view stand in a house (Prontera's, Geffen's) and tilt the camera slowly from straight ahead to "
+          "right from above: no beam hangs across the room any more, the ceiling goes dark by the camera without "
+          "dots. In Payon Cave look at a torch standing at the picture's side: its light ends softly, not in a "
+          "straight line. A problem - a dark bar over the room, a ceiling that jumps, dots, or a straight edge of "
+          "light.",
+          "У 3D-режимі станьте в будинку (у Пронтері, у Геффені) і повільно нахиляйте камеру від погляду прямо до "
+          "погляду згори: балка більше не висить упоперек кімнати, а стеля біля камери темнішає без крапок. У печері "
+          "Пайона гляньте на смолоскип скраю картинки: його світло згасає м'яко, без прямої лінії. Проблема - темна "
+          "смуга над кімнатою, стеля стрибає, крапки або пряма межа світла.",
+          "В 3D-режиме встаньте в доме (в Пронтере, в Геффене) и медленно наклоняйте камеру от взгляда прямо до "
+          "взгляда сверху: балка больше не висит поперёк комнаты, а потолок у камеры темнеет без точек. В пещере "
+          "Пайона посмотрите на факел у края картинки: его свет гаснет мягко, без прямой линии. Проблема - тёмная "
+          "полоса над комнатой, потолок прыгает, точки или прямая граница света."}},
         // 3.0.29-beta.63 (core/shells, win/gpu/map_reading_shell)
         {"rooms_29b63", "3.0.29-beta.63", "view3d.room_walls",
          {"Walls and ceilings in the rooms and the caves",

@@ -16,22 +16,39 @@ float upOf(const gnd::Cell& c) { return -(c.h[0] + c.h[1] + c.h[2] + c.h[3]) / 4
 
 // ---- what a picture is like
 
+namespace {
+
+constexpr std::array<float, 256> sharesOf() {
+    std::array<float, 256> shares{};
+    for (size_t i = 0; i < shares.size(); ++i) shares[i] = float(i) / 255.0f;
+    return shares;
+}
+constexpr std::array<float, 256> kShares = sharesOf();
+
+}  // namespace
+
 std::vector<float> smallOf(const Pixels& p, float u0, float v0, float u1, float v1) {
     std::vector<float> out(size_t(kSmall) * kSmall * 3, 0.5f);
     if (!p.argb || p.width <= 0 || p.height <= 0) return out;
-    for (int y = 0; y < kSmall; ++y)
-        for (int x = 0; x < kSmall; ++x) {
-            float sum[3] = {0, 0, 0};
-            for (int k = 0; k < 4; ++k) {
-                const float u = u0 + (u1 - u0) * (float(x) + 0.25f + 0.5f * float(k & 1)) / float(kSmall);
-                const float v = v0 + (v1 - v0) * (float(y) + 0.25f + 0.5f * float(k >> 1)) / float(kSmall);
-                const int px = std::clamp(int((u - std::floor(u)) * float(p.width)), 0, p.width - 1);
-                const int py = std::clamp(int((v - std::floor(v)) * float(p.height)), 0, p.height - 1);
-                const uint32_t c = p.argb[size_t(py) * size_t(p.width) + size_t(px)];
-                for (int q = 0; q < 3; ++q) sum[q] += float((c >> (16 - 8 * q)) & 255u) / 255.0f;
-            }
-            for (int q = 0; q < 3; ++q) out[(size_t(y) * kSmall + size_t(x)) * 3 + size_t(q)] = sum[q] / 4.0f;
+    // two texels each way for one of its own: whose columns, whose rows
+    std::array<size_t, kSmall * 2> columns, rows;
+    const auto tell = [](float from, float to, int size, std::array<size_t, kSmall * 2>& at) {
+        for (size_t i = 0; i < at.size(); ++i) {
+            const float t = from + (to - from) * (float(i >> 1) + 0.25f + 0.5f * float(i & 1)) / float(kSmall);
+            at[i] = size_t(std::clamp(int((t - std::floor(t)) * float(size)), 0, size - 1));
         }
+    };
+    tell(u0, u1, p.width, columns), tell(v0, v1, p.height, rows);
+    float* to = out.data();
+    for (size_t y = 0; y < rows.size(); y += 2) {
+        const uint32_t *upper = p.argb + rows[y] * size_t(p.width), *lower = p.argb + rows[y + 1] * size_t(p.width);
+        for (size_t x = 0; x < columns.size(); x += 2) {
+            const uint32_t c[4] = {upper[columns[x]], upper[columns[x + 1]], lower[columns[x]], lower[columns[x + 1]]};
+            for (int shift = 16; shift >= 0; shift -= 8)
+                *to++ = (kShares[(c[0] >> shift) & 255u] + kShares[(c[1] >> shift) & 255u] +
+                         kShares[(c[2] >> shift) & 255u] + kShares[(c[3] >> shift) & 255u]) / 4.0f;
+        }
+    }
     return out;
 }
 Like likeOf(const std::vector<float>& s, int x0, int y0, int x1, int y1) {
@@ -60,18 +77,36 @@ Like likeOf(const std::vector<float>& s, int x0, int y0, int x1, int y1) {
 }
 float lumaOf(const float c[3]) { return 0.3f * c[0] + 0.59f * c[1] + 0.11f * c[2]; }
 float drawnOn(const std::vector<float>& s, int y0, int y1) {
-    constexpr int kBlock = 6;
-    double sum[3] = {}, square[3] = {};
+    constexpr int kBlock = 6, kAcross = kSmall / kBlock;
+    double means[3] = {}, meanSquares[3] = {}, sum[3] = {}, square[3] = {};  // of its parts; of its texels
     int n = 0;
-    for (int y = y0; y + kBlock <= y1; y += kBlock)
-        for (int x = 0; x + kBlock <= kSmall; x += kBlock, ++n) {
-            const Like like = likeOf(s, x, y, x + kBlock, y + kBlock);
-            for (int q = 0; q < 3; ++q) sum[q] += like.mean[q], square[q] += like.mean[q] * like.mean[q];
-        }
+    double parts[kAcross][3] = {};
+    for (int y = y0; y < y1; ++y) {
+        const float* row = &s[size_t(y) * kSmall * 3];
+        for (int x = 0; x < kSmall; ++x)
+            for (int q = 0; q < 3; ++q) {
+                const float c = row[x * 3 + q];
+                sum[q] += c, square[q] += c * c;
+                parts[x / kBlock][q] += c;
+            }
+        if ((y - y0 + 1) % kBlock) continue;
+        for (auto& part : parts)
+            for (int q = 0; q < 3; ++q) {
+                const float mean = float(part[q] / (kBlock * kBlock));
+                means[q] += mean, meanSquares[q] += mean * mean;
+                part[q] = 0;
+            }
+        n += kAcross;
+    }
     if (!n) return 1.0f;
-    double parts = 0;
-    for (int q = 0; q < 3; ++q) parts += std::sqrt(std::max(0.0, square[q] / n - (sum[q] / n) * (sum[q] / n)));
-    return float(parts / 3) + likeOf(s, 0, y0, kSmall, y1).spread;
+    const double texels = double(kSmall) * (y1 - y0);
+    double apart = 0, spread = 0;
+    for (int q = 0; q < 3; ++q) {
+        apart += std::sqrt(std::max(0.0, meanSquares[q] / n - (means[q] / n) * (means[q] / n)));
+        const float mean = float(sum[q] / texels);
+        spread += std::sqrt(std::max(0.0, square[q] / texels - double(mean) * mean));
+    }
+    return float(apart / 3) + float(spread / 3);
 }
 
 // ---- the light
@@ -258,7 +293,7 @@ Maker::Part& Maker::partOf(int room, int x, int y, int texture) {
 }
 
 void Maker::face(int texture, int x, int y, Way way, const float pos[4][3], const float uv[4][2], const float rgb[4][3],
-                 const int corner[4][2]) {
+                 const int corner[4][2], const float* drawnTo) {
     Part& part = partOf(cells_.at(x, y), x, y, texture);
     const uint32_t first = uint32_t(part.vertices.size());
     const float n[3] = {way == East ? 1.0f : way == West ? -1.0f : 0.0f, way == Down ? 1.0f : 0.0f,
@@ -274,7 +309,7 @@ void Maker::face(int texture, int x, int y, Way way, const float pos[4][3], cons
                               rgb[e][1] * float((sun >> 8) & 255u) / 255.0f,
                               rgb[e][2] * float(sun & 255u) / 255.0f};
         v.color = packedOf(lit);
-        v.plain = v.pos[1];
+        v.plain = drawnTo ? drawnTo[e] : v.pos[1];
         part.vertices.push_back(v);
     }
     const bool right = along(pos[0], pos[1], pos[2], n) + along(pos[1], pos[3], pos[2], n) >= 0.0f;

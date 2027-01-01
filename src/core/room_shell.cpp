@@ -279,32 +279,50 @@ void tellBody(const std::vector<float>& small, Wall& wall) {
     wall.joins = ends < beside * 1.7 + 0.01 * kSmall * 3;
 }
 
-Wall wallOf(const std::map<BandKey, Laid>& laid, const PictureOf& pictureOf) {
+// a house's rooms have their walls' pictures in common: a piece of one is measured once
+class Pieces {
+public:
+    explicit Pieces(const PictureOf& pictureOf) : pictureOf_(pictureOf) {}
+    static constexpr int kTop = 12, kFoot = 42;  // of kSmall: between its cornice and its plinth
+    struct Piece {
+        bool known = false;  // there is such a picture
+        float luma = 0.0f, drawn = 0.0f;
+    };
+    const Piece& of(const BandKey& k, int u) {
+        const auto [it, fresh] = pieces_.try_emplace({k, u});
+        Piece& piece = it->second;
+        Pixels p;
+        if (!fresh || !pictureOf_(k[0], p)) return piece;
+        const std::vector<float> small =
+            smallOf(p, float(u) / 256.0f, float(k[1]) / 256.0f, float(u + k[3]) / 256.0f, float(k[2]) / 256.0f);
+        piece = {true, lumaOf(likeOf(small, 0, kTop, kSmall, kFoot).mean), drawnOn(small, kTop, kFoot)};
+        return piece;
+    }
+
+private:
+    const PictureOf& pictureOf_;
+    std::map<std::pair<BandKey, int>, Piece> pieces_;
+};
+
+Wall wallOf(const std::map<BandKey, Laid>& laid, const PictureOf& pictureOf, Pieces& pieces) {
     Wall wall;
     if (laid.empty()) return wall;
     // of the bands most of the wall is laid with, the plainest piece as light as they are
-    constexpr int kTop = 12, kFoot = 42;  // of kSmall: between its cornice and its plinth
     float plainest = 1e9f, usual = 0.5f;
     const BandKey* best = nullptr;
     const Laid* of = nullptr;
     int at = 0;
-    Pixels p;
-    const auto pieceOf = [&](const BandKey& k, int u) {
-        return smallOf(p, float(u) / 256.0f, float(k[1]) / 256.0f, float(u + k[3]) / 256.0f, float(k[2]) / 256.0f);
-    };
     const auto drawnAt = [&](const BandKey& k, int u) {
-        if (!pictureOf(k[0], p)) return 1.0f;
-        const std::vector<float> small = pieceOf(k, u);
-        const float luma = lumaOf(likeOf(small, 0, kTop, kSmall, kFoot).mean);
-        if (luma < 0.1f) return 1.0f;  // a picture's black part is no wall
-        return drawnOn(small, kTop, kFoot) + 0.3f * std::max(0.0f, std::fabs(luma - usual) - 0.05f);
+        const Pieces::Piece& piece = pieces.of(k, u);
+        if (!piece.known || piece.luma < 0.1f) return 1.0f;  // a picture's black part is no wall
+        return piece.drawn + 0.3f * std::max(0.0f, std::fabs(piece.luma - usual) - 0.05f);
     };
     std::vector<std::pair<float, double>> lumas;
     double all = 0;
     for (const auto& [key, l] : laid)
         for (const auto& [u, n] : l.starts)
-            if (n * 12 >= l.count && pictureOf(key[0], p)) {
-                lumas.emplace_back(lumaOf(likeOf(pieceOf(key, u), 0, kTop, kSmall, kFoot).mean), l.faces / l.count * n);
+            if (n * 12 >= l.count && pieces.of(key, u).known) {
+                lumas.emplace_back(pieces.of(key, u).luma, l.faces / l.count * n);
                 all += lumas.back().second;
             }
     std::sort(lumas.begin(), lumas.end());
@@ -330,6 +348,7 @@ Wall wallOf(const std::map<BandKey, Laid>& laid, const PictureOf& pictureOf) {
     // nothing but pictures on its walls (the toy factory's Santas), and plain plates the floors are laid with too:
     // those
     if (plainest > 0.25f) pick(&Laid::whole, plainest * 0.5f);
+    Pixels p;
     if (!best || (plainest >= 1.0f && pictureOf((*best)[0], p))) return wall;
     const BandKey& k = *best;
     wall.texture = k[0], wall.top = float(k[1]) / 256.0f, wall.foot = float(k[2]) / 256.0f;
@@ -392,10 +411,11 @@ void findWalls(const gnd::Ground& g, const PictureOf& pictureOf, Plan& p) {
     int tall = 30, most = 0;
     for (const auto& [h, n] : usual)
         if (n > most) most = n, tall = h;
-    const Wall common = wallOf(all, pictureOf);
+    Pieces pieces(pictureOf);
+    const Wall common = wallOf(all, pictureOf, pieces);
     for (size_t n = 1; n < p.rooms.size(); ++n) {
         Room& r = p.rooms[n];
-        r.wall = wallOf(by[n], pictureOf);
+        r.wall = wallOf(by[n], pictureOf, pieces);
         if (r.wall.texture < 0) r.wall = common;
         if (wallLight[n][1] > 0 && floorLight[n][1] > 0 && floorLight[n][0] > 0)
             r.wall.bright = std::clamp(float(wallLight[n][0] / wallLight[n][1] * floorLight[n][1] / floorLight[n][0]),
@@ -528,6 +548,10 @@ bool floorPanel(const gnd::Ground& g, const Plan& p, int room, const PictureOf& 
             out.beam[edge][end][1] = like.linesDown ? v0 + (v1 - v0) * along : v0 + (v1 - v0) * over;
         }
     return true;
+}
+
+bool sameFace(const Wall& a, const Wall& b) {  // whatever the light on them
+    return a.texture == b.texture && a.top == b.top && a.foot == b.foot && a.tall == b.tall && a.run == b.run;
 }
 
 // plaster: the calmest small piece of its wall's middle, mirrored from cell to cell
@@ -735,6 +759,9 @@ size_t layBeams(Maker& m, const Plan& p, int room) {
         for (int f = 0; f < 3; ++f) {
             float pos[4][3], uv[4][2], rgb[4][3];
             int corners[4][2];
+            // drawn up as the eye comes to the ceiling: its sides to nothing, its foot behind the ceiling's planks
+            const float flush = -r.top - (way[f] == Down ? 0.2f : 0.0f);
+            const float drawnTo[4] = {flush, flush, flush, flush};
             for (int e = 0; e < 4; ++e) {
                 const int edge = e >> 1, end = e & 1;
                 const float a = float(at), c = float(cell + end);
@@ -746,7 +773,7 @@ size_t layBeams(Maker& m, const Plan& p, int room) {
                 corners[e][0] = corner[end][0], corners[e][1] = corner[end][1];
                 for (int q = 0; q < 3; ++q) rgb[e][q] = ends[end][q] * shade * tone[f];
             }
-            m.face(r.panel.texture, z ? at : cell, z ? cell : at, way[f], pos, uv, rgb, corners);
+            m.face(r.panel.texture, z ? at : cell, z ? cell : at, way[f], pos, uv, rgb, corners, drawnTo);
             ++count;
         }
     };
@@ -787,12 +814,21 @@ Plan plan(const gnd::Ground& g, const std::vector<uint8_t>& walk, const std::vec
     enum : uint8_t { kBuilt, kCave, kNone };
     std::vector<uint8_t> kinds(p.rooms.size(), kBuilt);
     bool caves = false, built = false;
+    std::vector<size_t> plastered;  // the rooms whose ceiling is of a wall's picture
+    const auto plasterOf = [&](size_t n, Panel& out) {  // as another's of the same wall, else found
+        const Wall& wall = p.rooms[n].wall;
+        for (const size_t other : plastered)
+            if (sameFace(p.rooms[other].wall, wall)) return out = p.rooms[other].panel, true;
+        if (!wallPanel(wall, pictureOf, out)) return false;
+        plastered.push_back(n);
+        return true;
+    };
     for (size_t n = 1; n < p.rooms.size(); ++n) {
         Room& r = p.rooms[n];
         Panel floor, plaster;
         const bool laid = floorPanel(g, p, int(n), pictureOf, floor);
         if (laid && floor.planks) r.panel = floor;
-        else if (wallPanel(r.wall, pictureOf, plaster)) r.panel = plaster;
+        else if (plasterOf(n, plaster)) r.panel = plaster;
         else if (laid) r.panel = floor;
         // its floor models one walks on, high over the ground: nothing of its walls is known here
         if (r.decks > 0.5f) kinds[n] = kNone;
@@ -816,19 +852,22 @@ Plan plan(const gnd::Ground& g, const std::vector<uint8_t>& walk, const std::vec
     return p;
 }
 
+void leaveOpen(Plan& p, const std::vector<uint8_t>& courts) {
+    for (uint16_t& room : p.of)
+        if (room && room < courts.size() && courts[room]) p.rooms[room].cells = 0, room = 0, ++p.bare;
+}
+
 void rise(Plan& p, float zoom, const std::vector<shellmesh::Thing>& things) {
     std::vector<std::vector<float>> tops(p.rooms.size());
-    std::vector<uint8_t> courts(p.rooms.size(), 0);
+    std::vector<uint8_t> outer(p.rooms.size(), 0);
     for (const shellmesh::Thing& t : things) {
         const int x = int(std::floor(t.x / zoom + 0.5f * float(p.width)));
         const int y = int(std::floor(t.z / zoom + 0.5f * float(p.height)));
         const int room = p.at(x, y);
         if (room && t.top > p.rooms[size_t(room)].top + 4.0f) tops[size_t(room)].push_back(t.top);
-        if (t.outer) courts[size_t(room)] = 1;
+        if (t.outer) outer[size_t(room)] = 1;
     }
-    courts[0] = 0;
-    for (uint16_t& room : p.of)
-        if (courts[room]) p.rooms[room].cells = 0, room = 0, ++p.bare;
+    leaveOpen(p, outer);
     for (size_t n = 1; n < p.rooms.size(); ++n) {
         Room& r = p.rooms[n];
         const size_t least = size_t(r.cells) / 1500;  // a great hall is not raised for one thing of it

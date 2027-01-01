@@ -69,12 +69,19 @@ struct Putting {
 constexpr float kLift[terrain::kLayers] = {0.0f, 0.12f, 0.05f, 0.0f, 0.0f, 0.0f};
 // a draw's bits for ground_vs: its layer in two of them (3.0.27-beta.53: the ground's rim over the land put as the
 // soft pictures are; 3.0.29-beta.63: a room's shell as the ground), past the squeeze 4, the map's axes turned 8 x,
-// 16 y, 32 z
+// 16 y, 32 z, a room's shell
+constexpr uint32_t kShellBit = 256u;
 constexpr uint32_t drawBits(uint8_t layer, bool past, const map::Axes& axes) {
     const uint8_t put = layer == terrain::kRim ? terrain::kSoft : layer == terrain::kShell ? terrain::kGround : layer;
     return uint32_t(put) | (past ? 4u : 0u) | (axes.x < 0 ? 8u : 0u) | (axes.y < 0 ? 16u : 0u) |
-           (axes.z < 0 ? 32u : 0u);
+           (axes.z < 0 ? 32u : 0u) | (layer == terrain::kShell ? kShellBit : 0u);
 }
+// 3.0.29-beta.64: a beam is drawn up into its ceiling as the eye comes up to that - whole from kBeamWhole units under
+// it on, nothing of it left from kBeamGone on. From over a room, where the ceiling itself is not drawn, its beams hung
+// across it as dark bars (from a camera tilted 20 degrees and more down). Its corner's height and the one it goes to,
+// the eye's, all the file's (down)
+constexpr float kBeamGone = 4.0f, kBeamWhole = 12.0f;
+float beamDrawn(float height, float to, float eye);
 // The processor's way (ownChunk, 3.0.4-beta.10 on): where the game would put it on the screen, the smooth ground
 // (3.0.4-beta.29) eased onto the plain one as it nears the change, a strip's depth lifted, the fog's alpha by the line
 // (a strip's specular the blend's colour; the land's soft pictures the fog's), both texture coordinates - its diffuse

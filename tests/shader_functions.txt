@@ -20,6 +20,8 @@ sunInside sunTopAt sunLaid raysShare small_lift_ps
 # the painted horizon
 hzRowOfRise hzLightAt hzLightFor hzRelief hzShown hzSeaShown hzAir skyLightWay seaPart litPart
 # a vertex on the screen, the own ground on the card, its depth back, the sea past it, what is by the eye
-draw_vs ground_vs bedDepth meetsSea seaLevelAt nearFade
+draw_vs ground_vs bedDepth meetsSea seaLevelAt nearFade nearDark
+# a torch's light on the screen
+lightOnScreen
 # the interface's pixels, the picture's sharpening
 uiTaps cas

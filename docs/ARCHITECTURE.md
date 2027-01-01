@@ -71,9 +71,11 @@ refresh.
 - **Rooms and caves** (`core/shells`: `shell_mesh`, `room_shell`, `cave_shell`; `gpu/map_reading_shell.cpp`), in the
   3D view: the game leaves a room's near sides and everything overhead open. A built room gets walls, a ceiling and
   beams of its own pictures, a cave a roof of its slopes' rock, both lit by the floor beside them. A court, a ship's
-  deck and a hall made of models get nothing. Each face is seen from inside alone; only the shell of the room the
-  player stands in is drawn, and the map's other rooms are painted over (`gpu/room_seen`, for both renderers). Where
-  a map has no shell, the sky's pass lays a plain ceiling or a vault (`core/cave_vault`).
+  deck and a hall made of models get nothing. Each face is seen from inside alone, and the beams are drawn up into
+  their ceiling as the eye comes up to it (`core/own_ground_card` `beamDrawn`), so a room can be looked into from
+  behind and from above. Only the shell of the room the player stands in is drawn, and the map's other rooms are
+  painted over (`gpu/room_seen`, for both renderers). Where a map has no shell, the sky's pass lays a plain ceiling
+  or a vault (`core/cave_vault`).
 - **Models**: the census of the game's still models (`win/model_census`) lets the card draw them itself
   (`core/game_models_card`, `gpu/game_models.cpp`).
 - **Seasons, weather, night** (`core/seasons`, `core/climate`, `core/snow_*`, `core/trodden_paths`, `core/night*`):

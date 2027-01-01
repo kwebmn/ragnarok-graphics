@@ -214,3 +214,49 @@ TEST(shell_mesh_what_a_picture_is_like) {
     }));
     CHECK(window > stones * 3.0f);
 }
+
+// 3.0.29-beta.64: a house's plan took 100-250 ms, nearly all of it in these two - each is told here the long way: four
+// texels for one of the small picture's; how far apart its parts' colours lie, and its texels'
+TEST(shell_mesh_a_picture_measured_the_long_way) {
+    std::vector<uint32_t> argb(70 * 41);
+    uint32_t seed = 5;
+    for (uint32_t& c : argb) c = seed = seed * 1664525u + 1013904223u;
+    const Pixels p{70, 41, argb.data()};
+    for (const std::array<float, 4>& part : {std::array<float, 4>{0, 0, 1, 1}, {0.13f, -0.4f, 0.38f, 1.7f},
+                                            {0.9f, 0.5f, 0.2f, 0.1f}}) {
+        const std::vector<float> small = smallOf(p, part[0], part[1], part[2], part[3]);
+        CHECK_EQ(small.size(), size_t(kSmall) * kSmall * 3);
+        float off = 0.0f;
+        for (int y = 0; y < kSmall; ++y)
+            for (int x = 0; x < kSmall; ++x)
+                for (int q = 0; q < 3; ++q) {
+                    float sum = 0.0f;
+                    for (int k = 0; k < 4; ++k) {
+                        const float right = (float(x) + 0.25f + 0.5f * float(k & 1)) / kSmall;
+                        const float down = (float(y) + 0.25f + 0.5f * float(k >> 1)) / kSmall;
+                        const float u = part[0] + (part[2] - part[0]) * right;
+                        const float v = part[1] + (part[3] - part[1]) * down;
+                        const int px = std::min(int((u - std::floor(u)) * 70.0f), 69);
+                        const int py = std::min(int((v - std::floor(v)) * 41.0f), 40);
+                        sum += float((argb[size_t(py) * 70 + size_t(px)] >> (16 - 8 * q)) & 255u) / 255.0f;
+                    }
+                    off = std::max(off, std::fabs(small[(size_t(y) * kSmall + size_t(x)) * 3 + size_t(q)] - sum / 4));
+                }
+        CHECK(off < 1e-6f);
+        for (const std::array<int, 2>& rows : {std::array<int, 2>{0, kSmall}, {12, 42}}) {
+            double apart = 0.0;
+            for (int q = 0; q < 3; ++q) {
+                double sum = 0.0, square = 0.0;
+                int n = 0;
+                for (int y = rows[0]; y + 6 <= rows[1]; y += 6)
+                    for (int x = 0; x + 6 <= kSmall; x += 6, ++n) {
+                        const double mean = likeOf(small, x, y, x + 6, y + 6).mean[q];
+                        sum += mean, square += mean * mean;
+                    }
+                apart += std::sqrt(square / n - sum / n * (sum / n)) / 3.0;
+            }
+            const float whole = float(apart) + likeOf(small, 0, rows[0], kSmall, rows[1]).spread;
+            CHECK(std::fabs(drawnOn(small, rows[0], rows[1]) - whole) < 1e-5f);
+        }
+    }
+}

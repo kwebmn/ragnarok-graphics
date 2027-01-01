@@ -106,9 +106,10 @@ public:
     void lightAt(int x, int y, int room, float out[3], bool byWalls = true) const;
     void sunAt(float x, float y, float out[3]) const;  // the ground's own colour there, between its lit corners
     // four corners: 0 and 1 its one edge, 2 and 3 the other; (x, y) the cell it is over, `corner` the grid's corners
-    // its light is taken at - rgb on the ground's colour there
+    // its light is taken at - rgb on the ground's colour there; `drawnTo`: the heights (the file's) its corners go to
+    // as the eye comes up to them (own_ground::card::beamDrawn), none: it stays where it is
     void face(int texture, int x, int y, Way way, const float pos[4][3], const float uv[4][2], const float rgb[4][3],
-              const int corner[4][2]);
+              const int corner[4][2], const float* drawnTo = nullptr);
     // ---- a bent sheet's: its corners shared within a chunk
     int chunkOf(int x, int y) const { return (y / terrain::kChunk) * chunksWide_ + x / terrain::kChunk; }
     // between the cells' middles: the light on the floor there, the makers' added one by itself

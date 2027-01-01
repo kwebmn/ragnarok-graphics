@@ -158,6 +158,32 @@ TEST(room_shell_a_ceiling_as_the_floor_is) {
     CHECK(std::fabs(low + 27.0f) < 0.01f);  // three under the ceiling
 }
 
+// 3.0.29-beta.64: with the eye at the ceiling and over it a beam is gone (own_ground::card::beamDrawn puts its corners
+// where they say here): its sides of no height, its foot behind the planks. The walls and the ceiling stay
+TEST(room_shell_where_its_beams_are_drawn_to) {
+    for (const bool planks : {true, false}) {
+        const Room1 r = openRoom(planks);
+        const Plan p = r.plan();
+        const Built b = r.build(p);
+        const float top = p.rooms[1].top;
+        for (const terrain::Vertex& v : b.walls.vertices) CHECK(v.plain == v.pos[1]);
+        int ceiling = 0, sides = 0, feet = 0;
+        for (const terrain::Vertex& v : b.ceilings.vertices) {
+            if (v.normal[1] < 0.5f) {
+                CHECK(v.plain == -top);
+                ++sides;
+            } else if (v.pos[1] > -top + 0.5f) {  // hangs under the ceiling
+                CHECK(v.plain < -top && v.plain > -top - 0.5f);
+                ++feet;
+            } else {
+                CHECK(v.plain == v.pos[1]);
+                ++ceiling;
+            }
+        }
+        CHECK(ceiling == 30 * 4 && sides == 5 * 8 && feet == 5 * 4);
+    }
+}
+
 // a wall with signs on it reads the same way on all four sides of a room
 TEST(room_shell_its_pictures_read_from_left_to_right) {
     Room1 r(12, 10, false, true);

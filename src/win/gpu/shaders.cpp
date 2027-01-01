@@ -331,7 +331,8 @@ PsIn leaf_vs(ModelIn i) { return modelCorner(i, true); }
 // the projection in r0-r11 and f0-farZ; the fog's line in holeX, holeY, its colour's bits in holeH (holeZ 0: no
 // silhouette); holeG the vertices on the card, holeUy the smooth mesh's (as uint), eased from holeUz to holeF; sharpen
 // the draw's bits (as uint - the hills' light alone reads it, never on the own ground; twin is the materials' sun):
-// its layer, past the squeeze 4, the map's axes turned 8 x, 16 y, 32 z, 64 the near ring alone (3.0.24-beta.62)
+// its layer, past the squeeze 4, the map's axes turned 8 x, 16 y, 32 z, 64 the near ring alone (3.0.24-beta.62), 256
+// a room's shell
 struct GroundOut {
     float4 pos : SV_Position;
     float4 diffuse : COLOR0;
@@ -344,6 +345,12 @@ float3 groundView(float3 f, uint bits) {
     float3 turn = float3((bits & 8u) != 0u ? -1.0 : 1.0, (bits & 16u) != 0u ? -1.0 : 1.0,
                          (bits & 32u) != 0u ? -1.0 : 1.0);
     return modelView(f * turn);
+}
+// 3.0.29-beta.64 (own_ground_card beamDrawn): a beam drawn up into its ceiling - its corner's plain height - as the eye
+// comes up to that: from over a room it hung across it as a dark bar
+static const float kBeamGone = 4.0, kBeamWhole = 12.0;
+float beamDrawn(float height, float to, float eye) {
+    return to + (height - to) * smoothstep(kBeamGone, kBeamWhole, eye - to);
 }
 GroundOut ground_vs(uint id : SV_VertexID) {
     GroundOut o;
@@ -369,6 +376,7 @@ GroundOut ground_vs(uint id : SV_VertexID) {
         f.y += drop;
         plain += drop;
     }
+    if ((bits & 256u) != 0u) f.y = beamDrawn(f.y, plain, (bits & 16u) != 0u ? -r10 : r10);
     float3 v = groundView(f, bits);
     if (id < asuint(holeUy) && v.z > holeUz) {  // the smooth ground eased onto the plain one as it nears the change
         float e = min((v.z - holeUz) / (holeF - holeUz), 1.0);
@@ -1073,6 +1081,9 @@ void nearFade(float4 pos) {
     float bar = (kNearPattern[at.y * 4u + at.x] + 0.5) / 16.0;
     if (whole < 1.0 && whole <= bar) discard;
 }
+// 3.0.29-beta.64: a room's wall or ceiling of ours goes dark there instead (bit 31) - nothing but the dark is behind it
+static const float kNearLit = 16.0;
+float nearDark(float depth) { return smoothstep(kNearGone, kNearLit, depth); }
 
 #if !defined(UAGFX_SAFE) && !defined(UAGFX_LEAN)
 // 3.0.29-beta.21 (a player's GeForce GTX 1060: the anime world's ground 67-89 ms of a 4K picture, 4-5 as the game's):
@@ -1643,6 +1654,7 @@ float4 shade(PsIn i) {
     if (fogEnable == 2) c.rgb = lerp(c.rgb, fogColor.rgb, fogColor.a);  // 2.3: uaRO Studio's X-ray, the state's colour
     // 3.0.29-beta.18: fogColor.a how much of the game's fog (core outdoors gameFogShare)
     else if (fogEnable != 0) c.rgb = lerp(c.rgb, fogColor.rgb, (1.0 - i.specular.a) * fogColor.a);
+    if (((alphaTest >> 31) & 1) != 0) c.rgb *= nearDark(i.pos.w);
     float alphaStep = fwidth(c.a);  // outside any branch
     if (((alphaTest >> 17) & 1) != 0) {
         // Stage 4, alpha to coverage: the test's edge (alpha >= ref) as coverage over about one pixel, so the edge
@@ -3771,15 +3783,26 @@ struct TorchIn {
     nointerpolation uint light : TEXCOORD1;
 };
 
+// the cube about a light (its place in the view and its reach) on the screen: its left, top, right and foot in the
+// buffer's pixels. 3.0.29-beta.64: each by the cube's near face or by its far one, whichever lies farther out - a cube
+// wholly to one side of the view's middle has its inner edge where its far face ends; taken by the near one the light
+// of a torch beside the picture ended in a straight line
+float4 lightOnScreen(float4 light) {
+    float2 from = light.xy - light.w, to = light.xy + light.w;
+    float nearer = light.z - light.w, farther = light.z + light.w;
+    from = min(from / nearer, from / farther);
+    to = max(to / nearer, to / farther);
+    return float4(from.x * f0 + cx, from.y * f1 + cy, to.x * f0 + cx, to.y * f1 + cy) * scale +
+           float4(jitterX, jitterY, jitterX, jitterY);
+}
+
 TorchIn torch_light_vs(uint id : SV_VertexID, uint inst : SV_InstanceID) {
     float4 t = tex1.Load(int3(2 * int(inst), 0, 0));  // its place in the view and its reach
     float2 lo = float2(0.0, 0.0), hi = uiPixels.xy;    // the whole buffer: the camera within its reach
-    if (t.z - t.w > nearZ) {  // the cube about it: its near face's corners projected bound the rest of it
-        float z = t.z - t.w;
-        float2 a = float2((t.x - t.w) / z * f0 + cx, (t.y - t.w) / z * f1 + cy) * scale + float2(jitterX, jitterY);
-        float2 b = float2((t.x + t.w) / z * f0 + cx, (t.y + t.w) / z * f1 + cy) * scale + float2(jitterX, jitterY);
-        lo = clamp(min(a, b) - 1.0, float2(0.0, 0.0), uiPixels.xy);
-        hi = clamp(max(a, b) + 1.0, float2(0.0, 0.0), uiPixels.xy);
+    if (t.z - t.w > nearZ) {
+        float4 box = lightOnScreen(t);
+        lo = clamp(box.xy - 1.0, float2(0.0, 0.0), uiPixels.xy);
+        hi = clamp(box.zw + 1.0, float2(0.0, 0.0), uiPixels.xy);
     }
     uint corner = id == 3 ? 2 : id == 4 ? 1 : id == 5 ? 3 : id;  // two triangles: 0 1 2, 2 1 3
     float2 p = float2((corner & 1) != 0 ? hi.x : lo.x, (corner & 2) != 0 ? hi.y : lo.y);

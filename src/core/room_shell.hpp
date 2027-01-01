@@ -64,6 +64,8 @@ bool natural(const Room& room, Site site);
 // deck gets no shell: its floor is none of the ground's)
 Plan plan(const gnd::Ground& g, const std::vector<uint8_t>& walk, const std::vector<uint8_t>& decks,
           const shellmesh::PictureOf& pictureOf, Site site);
+// the rooms told (by their numbers) are courts under the open sky: nothing of ours round them
+void leaveOpen(Plan& p, const std::vector<uint8_t>& courts);
 // the ceilings over the models that reach above the walls; a room a castle's building stands in is a court
 void rise(Plan& p, float zoom, const std::vector<shellmesh::Thing>& things);
 

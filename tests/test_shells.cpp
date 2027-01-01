@@ -178,6 +178,25 @@ TEST(shells_a_court_leaves_the_map_open) {
     CHECK(!none.parts.closed && none.mesh.chunks.empty());
 }
 
+// 3.0.29-beta.64: a court no rule tells - a lawn with trees in a Payon castle, its buildings models of another folder -
+// is known by its place; the halls about it keep theirs, and the map is not closed all over
+TEST(shells_a_court_known_by_its_place) {
+    shellsite::Site site(40, 140);
+    const int wall = site.picture("wall", shellsite::stoneWall()), floor = site.picture("floor", shellsite::planks);
+    for (const int y0 : {20, 130}) {
+        site.floor(18, y0, 30, y0 + 8, 0.0f, floor);
+        for (int x = 18; x < 30; ++x) site.wall(x, y0 + 7, 2, 30.0f, wall, x & 3);
+    }
+    for (const char* map : {"payg_cas02", "PayG_Cas02", "payg_cas01"}) {
+        Shells s = shells::plan(site.g, map, site.gat(), site.pictures());
+        raise(s, 10.0f, {});
+        const bool court = std::string(map) != "payg_cas01";
+        CHECK(s.rooms.at(24, 24) != 0);
+        CHECK((s.rooms.at(24, 135) == 0) == court);
+        CHECK(s.open == court);
+    }
+}
+
 // a model as it stands: by its faces' own places, its file's folder telling the castles' buildings from their railings
 TEST(shells_what_stands_in_a_room) {
     rsw::Model at;

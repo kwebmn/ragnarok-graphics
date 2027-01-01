@@ -13,6 +13,14 @@ namespace {
 
 constexpr size_t kBareMost = 32;  // cells with nothing over them that open no map: a step behind a door, an alcove
 
+// courts no rule tells from a hall, by a cell of their ground (the census of 363 maps by the grass and the trees in
+// their rooms, 1.01.2027: the one that is no winter garden)
+struct Court {
+    const char* map;
+    int x, y;
+};
+constexpr Court kCourts[] = {{"payg_cas02", 24, 135}};  // a lawn with trees before a gate under tiled roofs
+
 }  // namespace
 
 Kind kindOf(const std::string& map) {
@@ -51,6 +59,12 @@ Shells plan(const gnd::Ground& g, const std::string& map, const std::vector<uint
                                  : cave_vault::ceilingFor(map, false) ? roomshell::Site::Houses
                                                                       : roomshell::Site::Dungeon;
     s.rooms = roomshell::plan(g, walk, decks, pictureOf, site);
+    for (const Court& c : kCourts)
+        if (text::lower(map) == c.map) {
+            std::vector<uint8_t> courts(s.rooms.rooms.size(), 0);
+            if (const int room = s.rooms.at(c.x, c.y)) courts[size_t(room)] = 1;
+            roomshell::leaveOpen(s.rooms, courts);
+        }
     if (s.rooms.caves.empty()) return s;
     if (whole) {
         s.cave = caveshell::plan(g, s.rooms.caves, pictureOf);

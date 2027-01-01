@@ -1655,6 +1655,7 @@ bool Renderer::Impl::drawOwnGround() {
                 seamPass = o.drawLayer[k] == terrain::kOwnBand || o.drawLayer[k] == terrain::kNeighbour;
                 seamOwnBand = o.drawLayer[k] == terrain::kOwnBand;
                 softLand = terrain::soft(o.drawLayer[k]);  // 3.0.27-beta.46
+                shellPass = o.drawLayer[k] == terrain::kShell;
                 const bool card = k < o.drawCard.size() && o.drawCard[k] != 0;
                 const bool ofModels = card && k < o.drawBits.size() && (o.drawBits[k] & 128u) != 0;  // .24-b77
                 if (card && !(ofModels ? modelsCard : groundCard)) continue;  // its buffer let go: nothing to read
@@ -1670,7 +1671,7 @@ bool Renderer::Impl::drawOwnGround() {
             cardGroundDraw = false;
             cardGroundCount = cardGroundBits = 0;
             if (fromCard) cardFog = nullptr;
-            seamPass = seamOwnBand = softLand = false;
+            seamPass = seamOwnBand = softLand = shellPass = false;
             ownPass = false;
             // 3.0.20-beta.4: the game's still models drawn here when it leaves them
             if (gameModelsHere) gameModelsNow.drawn(o.modelLikeKnown);

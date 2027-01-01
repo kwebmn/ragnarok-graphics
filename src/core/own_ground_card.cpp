@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/ease.hpp"
+
 namespace uagfx::own_ground::card {
 
 namespace {
@@ -29,9 +31,16 @@ float liftOf(uint8_t layer) { return layer < terrain::kLayers ? kLift[layer] : 0
 
 }  // namespace
 
+float beamDrawn(float height, float to, float eye) {
+    return to + (height - to) * ease::smooth(kBeamGone, kBeamWhole, eye - to);
+}
+
 bool putVertex(const Putting& pu, const terrain::Vertex& tv, bool smooth, uint8_t layer, Tl2& t) {
     const float drop = bendDrop(pu.bend, tv.pos[0], tv.pos[2]);  // 3.0.24-beta.78: the far land bent
-    const float at[3] = {tv.pos[0], tv.pos[1] + drop, tv.pos[2]};
+    const float height = layer == terrain::kShell && tv.plain != tv.pos[1]
+                             ? beamDrawn(tv.pos[1], tv.plain, pu.view.eye[1] * float(pu.axes.y))
+                             : tv.pos[1];
+    const float at[3] = {tv.pos[0], height + drop, tv.pos[2]};
     if (!place(pu.view, pu.p, pu.axes, at, t)) return false;
     float zd = 1.0f / t.rhw;
     // 3.0.4-beta.29: the smooth ground eased onto the plain one as it nears the change (fineDepth) - a chunk changes
@@ -39,7 +48,7 @@ bool putVertex(const Putting& pu, const terrain::Vertex& tv, bool smooth, uint8_
     if (smooth && zd > pu.morphFrom && tv.plain != tv.pos[1]) {
         const float f = std::min((zd - pu.morphFrom) / (pu.fineDepth - pu.morphFrom), 1.0f);
         const float mm = f * f * (3.0f - 2.0f * f);
-        const float eased[3] = {tv.pos[0], tv.pos[1] + (tv.plain - tv.pos[1]) * mm + drop, tv.pos[2]};
+        const float eased[3] = {tv.pos[0], height + (tv.plain - height) * mm + drop, tv.pos[2]};
         place(pu.view, pu.p, pu.axes, eased, t);
         zd = 1.0f / t.rhw;
     }

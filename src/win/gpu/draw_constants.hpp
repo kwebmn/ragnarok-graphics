@@ -80,6 +80,10 @@ inline void tellGround(const GroundOnCard& g, Constants& c) {
     c.sourceClamp[3] = g.ownFrom;
 }
 
+// What is by the eye in the 3D view ([view3d] near_fade, view3d::nearFades), as shade() reads it in alphaTest: it goes
+// by the screen's dots (nearFade); 3.0.29-beta.64: a room's wall or ceiling of ours darkens (nearDark)
+constexpr uint32_t nearBit(bool shell) { return shell ? 1u << 31 : 1u << 29; }
+
 // The game pixels an interface quad covers (stage 3, review C1): Direct3D 7 draws pixel x when x0 <= x < x1.
 inline void uiPixels(const FrameRecord& rec, const DrawCmd& d, float out[4]) {
     const std::vector<uint8_t>& v = rec.vertexBytes();

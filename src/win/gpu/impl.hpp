@@ -2287,6 +2287,7 @@ struct Renderer::Impl {
     uint32_t nextOwnTexture = 0xF0000000u;  // the driver's own textures, far above the game's (counted from 1)
     bool ownPass = false;
     bool softLand = false;  // 3.0.27-beta.46: draw() draws the land's soft pictures (terrain::kSoft)
+    bool shellPass = false;  // 3.0.29-beta.64: ... the walls and ceilings we give a map's rooms (terrain::kShell)
     uint8_t ownWater = 0;  // 3.0.4-beta.20: the own far water's draws - 1 water, 2 lava - drawn as the game's own are
     ULONGLONG ownOffSince = 0;  // when it was turned off (GetTickCount64); 0 on
     // 3.0.27-beta.71 (F176): wanted by the settings and the view (Set) - drawn (Wanted) in a picture whose camera is

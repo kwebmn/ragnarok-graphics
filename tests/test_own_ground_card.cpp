@@ -263,7 +263,7 @@ TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
     const card::Putting pu = puttingOf();
     const float from = own_ground::ownFrom(pu.p);
     uint32_t s = 7;
-    int checked = 0, past = 0;
+    int checked = 0, past = 0, drawn = 0;
     for (int n = 0; n < 4000; ++n) {
         terrain::Vertex v = vertexOf(0.0f, 0.0f, lcg(s) & 0xFFFFFFu);
         v.pos[0] = unit(s) * 2400.0f - 1200.0f;
@@ -272,6 +272,11 @@ TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
         v.plain = v.pos[1] + unit(s) * 8.0f - 4.0f;
         const bool smooth = (n & 1) != 0;
         const uint8_t layer = uint8_t(n % terrain::kLayers);
+        if (layer == terrain::kShell) {  // a beam, its ceiling from 50 units over the eye (at 300) to some under it
+            v.pos[1] += 285.0f, v.plain += 285.0f;
+            const float under = 300.0f - v.plain;
+            drawn += under > card::kBeamGone && under < card::kBeamWhole ? 1 : 0;
+        }
         own_ground::Tl2 t{};
         if (!card::putVertex(pu, v, smooth, layer, t)) continue;
         const float zd = 1.0f / t.rhw;
@@ -289,7 +294,7 @@ TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
         ++checked;
         past += beyond ? 1 : 0;
     }
-    CHECK(checked > 1500 && past > 300);
+    CHECK(checked > 1500 && past > 300 && drawn > 50);
     terrain::Vertex behind = vertexOf(0.0f, 0.0f, 0u);
     behind.pos[2] = -500.0f;
     CHECK(cardPuts(pu, behind, true, terrain::kGround, false).cut[1] < 0.0f);
@@ -434,16 +439,58 @@ TEST(own_ground_card_puts_and_clips_the_far_land_bent) {
     CHECK(a.x == b.x && a.y == b.y && a.z == b.z);
 }
 
+// 3.0.29-beta.64: a room's beam, its corner's plain height its ceiling's: whole from well under that, drawn up into it
+// as the eye comes there, no more than a line on it from just under it and from above - the shader's sum and the
+// processor's the same. What keeps its own height for the plain one - a wall, a roof of rock - never moves
+TEST(own_ground_card_draws_a_beam_up_as_the_eye_comes_to_the_ceiling) {
+    const hlsl::Shader s;
+    const float ceiling = -30.0f, foot = -27.0f;  // the file's heights go down
+    float before = ceiling;
+    for (float eye = -60.0f; eye <= 0.0f; eye += 0.25f) {
+        const float at = card::beamDrawn(foot, ceiling, eye);
+        CHECK(std::fabs(at - s.beamDrawn(foot, ceiling, eye)) < 1e-5f);
+        CHECK(at >= before && at <= foot);
+        CHECK(card::beamDrawn(foot, foot, eye) == foot);
+        if (eye - ceiling <= card::kBeamGone) CHECK(at == ceiling);
+        if (eye - ceiling >= card::kBeamWhole) CHECK(at == foot);
+        before = at;
+    }
+    CHECK(before == foot);
+    // on the card: seen from over the ceiling its corner lies where the ceiling's does
+    const card::Putting pu = puttingOf();
+    terrain::Vertex beam = vertexOf(0.0f, 0.0f, 0u);
+    beam.pos[0] = 20.0f, beam.pos[1] = 313.0f, beam.pos[2] = 90.0f, beam.plain = 310.0f;  // the eye at 300: 10 over it
+    terrain::Vertex planks = beam;
+    planks.pos[1] = 310.0f;
+    const OnCard::Put drawn = cardPuts(pu, beam, false, terrain::kShell, false);
+    const OnCard::Put flush = cardPuts(pu, planks, false, terrain::kShell, false);
+    CHECK(std::fabs(drawn.x - flush.x) < 1e-3f && std::fabs(drawn.y - flush.y) < 1e-3f);
+    const OnCard::Put ground = cardPuts(pu, beam, false, terrain::kGround, false);
+    CHECK(std::fabs(ground.y - flush.y) > 1.0f);  // the ground's own plain height is for another thing
+}
+
+// 3.0.29-beta.64: a wall by the eye darkens to nothing where the picture cuts it off, whole from some way on
+TEST(own_ground_card_a_rooms_wall_by_the_eye_goes_dark) {
+    const hlsl::Shader s;
+    CHECK(s.nearDark(10.0f) == 0.0f && s.nearDark(5.0f) == 0.0f && s.nearDark(16.0f) == 1.0f);
+    float before = 0.0f;
+    for (float d = 10.0f; d <= 24.0f; d += 0.5f) {
+        CHECK(s.nearDark(d) >= before);
+        before = s.nearDark(d);
+    }
+    CHECK(gpu::nearBit(true) != gpu::nearBit(false));
+}
+
 // 3.0.27-beta.53 (F107): a draw's bits for ground_vs - its layer in two of them (the ground's rim over the land as the
-// soft pictures), past the squeeze, the map's axes turned: none in another's place
+// soft pictures), past the squeeze, the map's axes turned, a room's shell: none in another's place
 TEST(own_ground_card_a_draws_bits) {
     const map::Axes as{1, 1, 1}, turned{-1, 1, -1}, across{1, -1, 1};
     for (uint8_t layer = 0; layer < terrain::kLayers; ++layer) {
-        const uint32_t bits = card::drawBits(layer, false, as);
-        CHECK_EQ(bits, bits & 3u);
+        const uint32_t bits = card::drawBits(layer, false, as), put = bits & 3u;
+        CHECK_EQ(bits, layer == terrain::kShell ? put | card::kShellBit : put);
         CHECK_EQ(card::drawBits(layer, true, turned), bits | 4u | 8u | 32u);
         CHECK_EQ(card::drawBits(layer, false, across), bits | 16u);
-        CHECK_EQ(bits == 2u ? 0.05f : bits == 1u ? 0.12f : 0.0f, card::kLift[layer]);  // the shader's lift by them
+        CHECK_EQ(put == 2u ? 0.05f : put == 1u ? 0.12f : 0.0f, card::kLift[layer]);  // the shader's lift by them
     }
     CHECK_EQ(card::drawBits(terrain::kRim, false, as), uint32_t(terrain::kSoft));
 }

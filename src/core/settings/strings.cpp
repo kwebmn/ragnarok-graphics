@@ -9567,12 +9567,12 @@ constexpr Entry kTexts[] = {
     {Text::View3dNearFade, "Dissolve what is right at the camera", "Розчиняти те, що впритул до камери",
      "Растворять то, что вплотную к камере"},
     {Text::View3dNearFadeHint,
-     "In the 3D view a wall, a tree or a monster nearer than 12 units to the camera dissolves into dots towards it. "
-     "Off: it is cut off sharply at 10 units, as before.",
-     "У 3D-режимі стіна, дерево чи монстр ближче ніж за 12 одиниць до камери розчиняється крапками в її бік. "
-     "Вимкнено — різко обрізається на 10 одиницях, як раніше.",
-     "В 3D-режиме стена, дерево или монстр ближе 12 единиц к камере растворяется точками в её сторону. Выключено "
-     "— резко обрезается на 10 единицах, как раньше."},
+     "In the 3D view a wall, a tree or a monster nearer than 12 units to the camera dissolves into dots towards it; "
+     "the walls and ceilings we add darken there instead. Off: all of it is cut off sharply at 10 units, as before.",
+     "У 3D-режимі стіна, дерево чи монстр ближче ніж за 12 одиниць до камери розчиняється крапками в її бік, а "
+     "домальовані нами стіни й стелі там темнішають. Вимкнено — усе різко обрізається на 10 одиницях, як раніше.",
+     "В 3D-режиме стена, дерево или монстр ближе 12 единиц к камере растворяется точками в её сторону, а "
+     "дорисованные нами стены и потолки там темнеют. Выключено — всё резко обрезается на 10 единицах, как раньше."},
     // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options, «ок, а»)
     {Text::View3dRoomWalls, "Walls, ceilings and cave roofs we add", "Домальовані стіни, стелі та склепіння",
      "Дорисованные стены, потолки и своды"},
