@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.29-beta.68 — what's new · 2027-01-01
+
+- The 3D view no longer changes the usual camera: after it the tilt, the zoom and the turn are as you left them. It used to stay at 45° until the next map, and the wheel in the 3D view zoomed it too.
+- The look in the 3D view no longer rises from map to map. It did for everyone who had tilted the usual camera their own way.
+- In houses the 3D camera stands nearer to your character, so you see the room with its ceiling; outdoors it stands farther off. The wheel sets the distance for houses and for the open air apart, and the usual camera's zoom no longer matters to it.
+- Ctrl+Home brings back the first look and distance in the 3D view too. In the usual view the camera it sets now stays on the next map as well.
+- The left mouse button held through a portal does not walk you back in until you let it go: in beta.67 this could fail.
+- Houses and walls beyond the map's edge now have exactly the light the game gives them. The sun used to darken them even where the game draws them fully lit: on Direct3D 11 Prontera's east gate was three times too dark from the field.
+
 # uaRO Graphics 3.0.29-beta.67 — what's new · 2027-01-01
 
 - Out of a portal your character stands with its back to it, and in the 3D view you look ahead. The game itself turns everyone north on every map: with the portal right there, a step forward led back in. A key, a stick or the mouse button held through the portal does not walk you back either, until you let it go. To turn it off: Alt+O → "Controls" → "Camera" → "Back to the portal you came out of".
