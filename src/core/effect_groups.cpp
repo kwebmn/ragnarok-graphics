@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/config.hpp"
+#include "core/settings/field_of.hpp"
 #include "core/settings/schema.hpp"
 
 namespace uagfx::effect_groups {

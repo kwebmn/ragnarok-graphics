@@ -1,5 +1,7 @@
 #include "core/net_reconnect.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::reconnect {
 
 Cause causeOf(const nettrail::Drop& d) {

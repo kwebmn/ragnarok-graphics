@@ -6,6 +6,7 @@
 #include "app/setting_ids.hpp"
 #include "app/status_info.hpp"
 #include "app/update.hpp"
+#include "core/settings/strings.hpp"
 #include "core/update_words.hpp"
 #include "core/key_binds.hpp"
 #include "core/settings/game_settings.hpp"

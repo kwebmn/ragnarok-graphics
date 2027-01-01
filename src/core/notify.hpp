@@ -2,8 +2,8 @@
 #include <cstdint>
 #include <string>
 
-#include "core/config.hpp"
-#include "core/settings/strings.hpp"
+#include "core/config_choices.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::notify {
 

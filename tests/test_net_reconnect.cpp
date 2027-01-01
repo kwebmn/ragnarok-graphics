@@ -5,7 +5,7 @@
 
 #include "core/net_reconnect.hpp"
 #include "core/net_trail.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

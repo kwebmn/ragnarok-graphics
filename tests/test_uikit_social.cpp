@@ -162,3 +162,37 @@ TEST(uikit_social_no_party_has_a_name_field_and_a_button) {
     CHECK(button);
     rmlhost::close(d);
 }
+
+// 3.0.29-beta.60 (the live check of beta.59: a party's name of 26 letters, and the button only emptied the field): each
+// name field takes 23 letters, as the server does - Cyrillic ones too
+TEST(uikit_social_names_of_23_letters_at_most) {
+    const std::string word = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя";  // 33 letters
+    size_t most = 0;
+    for (int i = 0; i < 23; ++i) most += (uint8_t(word[most]) & 0x80) ? 2 : 1;
+    for (const int which : {0, 1, 2}) {  // a friend's, an invited one's, the party's own
+        static ul::Model m;
+        m = {};
+        m.tab = which == 0 ? 0 : 1;
+        m.tabs = {"Друзі", "Група"};
+        m.inviteOn = which == 1;
+        m.createOn = which == 2;
+        std::string error;
+        Rml::ElementDocument* d = rmlhost::load(ul::rml(), [&](Rml::DataModelConstructor& c) { bindAll(c, m); }, 200,
+                                                100, &error);
+        CHECK_EQ(error, std::string());
+        rmlhost::update();
+        const Rml::ElementList fields = byClass(d, "addf");
+        CHECK_EQ(fields.size(), size_t(1));
+        Rml::ElementList inputs;
+        if (!fields.empty()) fields[0]->GetElementsByTagName(inputs, "input");
+        CHECK_EQ(inputs.size(), size_t(1));
+        if (!inputs.empty()) {
+            inputs[0]->Focus();
+            rmlhost::context()->ProcessTextInput(word);
+            rmlhost::update();
+            const Rml::String& got = which == 0 ? m.addName : which == 1 ? m.inviteName : m.partyName;
+            CHECK_EQ(std::string(got), word.substr(0, most));
+        }
+        rmlhost::close(d);
+    }
+}

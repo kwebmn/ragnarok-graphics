@@ -8,7 +8,7 @@
 
 #include "core/item_elements.hpp"
 #include "core/item_info.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/ui_theme.hpp"
 #include "uikit/hits.hpp"
 

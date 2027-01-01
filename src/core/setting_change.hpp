@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/ini_edit.hpp"
 
 // 3.0.24-beta.37 (the laptop's run, AMD Radeon 610M): effects.ao = 1 through the MCP's «setting» did nothing - written

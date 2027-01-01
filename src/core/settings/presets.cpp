@@ -1,5 +1,7 @@
 #include "core/settings/presets.hpp"
 
+#include "core/config.hpp"
+
 namespace uagfx::settings {
 namespace {
 

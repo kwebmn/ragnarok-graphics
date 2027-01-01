@@ -1,5 +1,7 @@
 #include "core/renderer_choice.hpp"
 
+#include "core/config.hpp"
+
 namespace uagfx {
 
 RendererChoice chooseRenderer(const Config& config, const SystemFacts& facts, bool uaroBuilt) {

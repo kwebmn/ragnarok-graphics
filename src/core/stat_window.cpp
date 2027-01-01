@@ -10,7 +10,7 @@
 #include "core/hash64.hpp"
 #include "core/mob_battle.hpp"
 #include "core/settings/search.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/stat_math.hpp"
 #include "core/ui_style.hpp"
 #include "core/weapon_look.hpp"

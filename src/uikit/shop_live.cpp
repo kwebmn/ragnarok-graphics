@@ -7,7 +7,7 @@
 
 #include "core/char_block.hpp"
 #include "core/item_info.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "uikit/hits.hpp"
 
 namespace uagfx::uikit::shop {

@@ -32,6 +32,7 @@
 #include "win/qpc.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/sleigh_key.hpp"
+#include "win/startup.hpp"
 #include "win/time_lapse.hpp"
 #include "win/uaui.hpp"
 #include "win/view3d.hpp"

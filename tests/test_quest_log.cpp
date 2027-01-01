@@ -4,6 +4,7 @@
 
 #include "core/quest_log.hpp"
 #include "core/quest_towns.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

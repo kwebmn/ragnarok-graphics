@@ -4,7 +4,6 @@
 
 #include <string>
 
-#include "core/settings/strings.hpp"
 #include "core/tk_mission.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"

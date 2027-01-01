@@ -3,7 +3,7 @@
 // pass (night_ps) lays it over what is drawn, the sky's pass over the land painted on the horizon (skyPanorama): one
 // light on both sides of the drawn land's end. No Windows here.
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/region_look.hpp"
 #include "core/seasons.hpp"
 

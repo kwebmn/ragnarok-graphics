@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "uikit/hits.hpp"
 
 namespace uagfx::uikit::companion {

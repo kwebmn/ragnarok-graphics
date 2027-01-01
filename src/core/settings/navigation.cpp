@@ -6,6 +6,7 @@
 
 #include "core/live_config.hpp"
 #include "core/settings/catalogue.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::settings {
 namespace {

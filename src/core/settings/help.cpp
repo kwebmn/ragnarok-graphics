@@ -4,6 +4,7 @@
 
 #include "core/settings/game_settings.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::settings {
 namespace {

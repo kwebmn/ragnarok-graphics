@@ -4,11 +4,11 @@
 #include <vector>
 
 #include "core/char_block.hpp"
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/chat_panel.hpp"
 #include "core/item_state.hpp"
 #include "core/json.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 5): the MCP's game tool - what an action
 // did, seen from outside: the character's numbers, the things, the chat's last lines (the server's answers among them)

@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <sstream>
 
+#include "core/config.hpp"
+
 namespace uagfx::effect_costs {
 namespace {
 

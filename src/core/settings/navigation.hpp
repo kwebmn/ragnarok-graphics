@@ -7,7 +7,7 @@
 
 #include "core/settings/auto_setup.hpp"
 #include "core/settings/schema.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::settings {
 

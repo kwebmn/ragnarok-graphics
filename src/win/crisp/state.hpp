@@ -10,7 +10,7 @@
 #include <unordered_set>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/crisp_exe.hpp"
 #include "core/glyph_cache.hpp"
 #include "core/guarded.hpp"

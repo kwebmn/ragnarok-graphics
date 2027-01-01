@@ -25,6 +25,7 @@
 #include "app/update.hpp"
 #include "app/update_run.hpp"
 #include "app/update_window.hpp"
+#include "core/settings/strings.hpp"
 #include "core/update_words.hpp"
 #include "core/graphics_test.hpp"
 #include "core/layout.hpp"

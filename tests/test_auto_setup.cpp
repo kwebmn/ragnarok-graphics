@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/settings/auto_setup.hpp"
 #include "test.hpp"
 

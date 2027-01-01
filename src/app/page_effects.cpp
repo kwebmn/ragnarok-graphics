@@ -11,6 +11,7 @@
 #include "core/effect_groups.hpp"
 #include "core/live_config.hpp"
 #include "core/settings/effects_layout.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::app {
 namespace {

@@ -17,7 +17,7 @@
 #include "core/settings/presets.hpp"
 #include "core/settings/schema.hpp"
 #include "core/settings/screen.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/settings/game_screen.hpp"
 #include "core/settings/window_place.hpp"
 #include "core/update_check.hpp"

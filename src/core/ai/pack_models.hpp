@@ -6,7 +6,7 @@
 
 #include "core/ai/file_groups.hpp"
 #include "core/ai/groups.hpp"
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/pack_build.hpp"
 #include "core/texture_pack.hpp"
 

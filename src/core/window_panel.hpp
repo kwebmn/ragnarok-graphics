@@ -1,13 +1,16 @@
 #pragma once
-#include "core/ui_scene.hpp"
 #include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
-#include "core/frame.hpp"
-#include "core/settings/strings.hpp"
+#include "core/config_choices.hpp"
+#include "core/settings/lang.hpp"
+#include "core/ui_scene.hpp"
+
+namespace uagfx {
+class FrameRecord;
+}
 
 namespace uagfx::panel {
 

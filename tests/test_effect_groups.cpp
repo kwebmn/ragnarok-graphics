@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/effect_groups.hpp"
 #include "core/settings/auto_setup.hpp"
 #include "core/settings/effects_layout.hpp"

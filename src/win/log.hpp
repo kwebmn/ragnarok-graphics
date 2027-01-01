@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "win/log_slot.hpp"
 
 namespace uagfx::wlog {

@@ -1,5 +1,6 @@
 #include "uikit/party_setup_live.hpp"
 
+#include "core/settings/strings.hpp"
 #include "uikit/model.hpp"
 
 namespace uagfx::uikit::partysetup {

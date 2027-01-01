@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/buff_timers.hpp"
+#include "core/config.hpp"
 #include "core/notify.hpp"
 #include "core/party_watch.hpp"
 #include "win/buff_overlay.hpp"

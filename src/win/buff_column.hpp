@@ -3,7 +3,7 @@
 
 #include <cstdint>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/frame.hpp"
 #include "core/window_panel.hpp"
 

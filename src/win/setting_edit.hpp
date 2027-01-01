@@ -2,7 +2,7 @@
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/choice_presets.hpp"
 
 namespace uagfx::win::settingedit {

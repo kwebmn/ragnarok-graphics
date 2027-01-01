@@ -5,7 +5,7 @@
 #include <iterator>
 
 #include "core/hash64.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/skill_plan.hpp"
 
 namespace uagfx::skillwin {

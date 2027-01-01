@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/window_panel.hpp"
 #include "core/window_stack.hpp"
 

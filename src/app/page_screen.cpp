@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "app/page.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::app {
 namespace {

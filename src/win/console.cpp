@@ -23,6 +23,7 @@
 #include "core/settings/navigation.hpp"
 #include "core/settings/schema.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 #include "win/context.hpp"  // 3.0.4-beta.35: the card's level now (judged by its speed)
 #include "win/log.hpp"
 #include "win/options_card.hpp"

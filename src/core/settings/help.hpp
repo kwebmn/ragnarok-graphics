@@ -5,7 +5,7 @@
 #include "core/settings/auto_setup.hpp"
 #include "core/settings/catalogue.hpp"
 #include "core/settings/navigation.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::settings {
 

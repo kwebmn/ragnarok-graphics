@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "core/reference_index.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/tk_mission.hpp"
 #include "test.hpp"
 

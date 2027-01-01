@@ -1,7 +1,7 @@
 #pragma once
 #include <windows.h>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/char_block.hpp"
 #include "core/game_packets.hpp"
 

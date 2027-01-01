@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 
 namespace uagfx::sitesignin {

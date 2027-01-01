@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstring>
 
+#include "core/config.hpp"
 #include "core/d3d7.hpp"
 #include "core/effect_exe.hpp"
 #include "core/glint.hpp"

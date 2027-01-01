@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include "core/config.hpp"
 #include "core/layout.hpp"
 #include "core/settings/ini_edit.hpp"
 #include "core/theme_colours.hpp"

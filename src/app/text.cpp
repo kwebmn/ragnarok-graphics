@@ -2,6 +2,8 @@
 
 #include <cstdio>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::app {
 
 std::wstring wtr(settings::Lang l, settings::Text t) { return wide(settings::tr(l, t)); }

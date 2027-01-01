@@ -1,5 +1,7 @@
 #include "core/update_words.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::update {
 namespace {
 

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/settings/strings.hpp"
 #include "uikit/model.hpp"
 
 namespace uagfx::uikit::menu {

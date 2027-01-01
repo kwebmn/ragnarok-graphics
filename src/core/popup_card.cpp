@@ -1,5 +1,7 @@
 #include "core/popup_card.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::popupcard {
 
 std::vector<Item> items(const std::vector<std::string>& raw, const std::string& separator) {

@@ -16,6 +16,7 @@
 #include "core/login_hints.hpp"
 #include "core/reference_route.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 #include "core/skill_costs.hpp"
 #include "core/skill_info.hpp"
 #include "core/skill_tree.hpp"

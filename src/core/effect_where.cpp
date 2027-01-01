@@ -1,5 +1,6 @@
 #include "core/effect_where.hpp"
 
+#include "core/config.hpp"
 #include "core/living.hpp"
 #include "core/outdoors.hpp"
 #include "core/region_look.hpp"

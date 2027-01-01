@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "core/reference_pages.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::barhint {
 namespace {

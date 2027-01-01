@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/click_twice.hpp"
 #include "core/settings/strings.hpp"
 #include "core/sprite_file.hpp"
 #include "pad/win/runtime.hpp"
@@ -68,7 +69,7 @@ struct State : LiveCard {
     Rml::String title, hint;
     std::vector<std::string> commands;
     unsigned codePage = 0;
-    enum class Press : uint8_t { None, Down, Sent } press = Press::None;  // 3.0.29-beta.59: the mouse's on a cell
+    panel::ClickTwice clicks;  // 3.0.29-beta.60: one click or two, and the controller's A
     int told = 0;
 };
 
@@ -178,13 +179,12 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         m.Bind("emotes", &s.views);
         m.Bind("title", &s.title);
         m.Bind("hint", &s.hint);
-        // 3.0.29-beta.59: a double click's let-go is a click as well - sent already; a click without the mouse (the
-        // controller's A, Enter by the arrows) has no double one - sent at once
-        uikit::on(m, "down", [&s] { s.press = State::Press::Down; });
-        uikit::on(m, "send", [&s](int i) { s.press = State::Press::Sent, use(s, i, true); });
+        // 3.0.29-beta.60: a click into the chat's line, two (or the controller's A, Enter by the arrows) at once
+        using Does = panel::ClickTwice::Does;
+        uikit::on(m, "down", [&s] { s.clicks.down(madePress()); });
+        uikit::on(m, "send", [&s](int i) { use(s, i, s.clicks.twice() == Does::Twice); });
         uikit::on(m, "pick", [&s](int i) {
-            const State::Press was = std::exchange(s.press, State::Press::None);
-            if (was != State::Press::Sent) use(s, i, was == State::Press::None);
+            if (const Does d = s.clicks.click(); d != Does::Nothing) use(s, i, d == Does::Twice);
         });
         uikit::on(m, "shut", [] { close(); });
     });

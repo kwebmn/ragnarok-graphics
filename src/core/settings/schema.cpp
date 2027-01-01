@@ -8,8 +8,11 @@
 
 #include "core/ai/groups.hpp"
 #include "core/closed_windows.hpp"
+#include "core/config.hpp"
 #include "core/effect_groups.hpp"
 #include "core/key_binds.hpp"
+#include "core/settings/field_of.hpp"
+#include "core/settings/strings.hpp"
 #include "core/ui_theme.hpp"
 
 namespace uagfx::settings {

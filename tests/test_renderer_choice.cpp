@@ -1,6 +1,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/renderer_choice.hpp"
 #include "test.hpp"
 

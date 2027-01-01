@@ -1,9 +1,11 @@
 #include "win/real_ddraw.hpp"
 
+#include "core/config.hpp"
 #include "core/layout_migration.hpp"
 #include "win/disk.hpp"
 #include "win/pad_mount.hpp"
 #include "win/roext.hpp"
+#include "win/startup.hpp"
 #include "win/updates_hook.hpp"
 
 #include <algorithm>

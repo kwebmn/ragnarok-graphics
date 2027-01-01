@@ -28,6 +28,7 @@
 #include "core/settings/recommended.hpp"
 #include "core/settings/reg_file.hpp"
 #include "core/settings/report.hpp"
+#include "core/settings/strings.hpp"
 #include "core/theme_choice.hpp"
 
 namespace uagfx::app {

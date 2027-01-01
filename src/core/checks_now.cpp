@@ -8,6 +8,30 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.60 (core/click_twice, win/game_camera madePress)
+        {"emotes_pad_29b60", "3.0.29-beta.60", "interface.emotes",
+         {"«Emotions» with the controller", "«Емоції» з контролером", "«Эмоции» с контроллером"},
+         {"Open «Emotions» (Alt+L), choose one with the D-pad and press A: the character shows it at once, and the "
+          "chat's line stays as it was. With the mouse as before: a click puts the command into the chat's line, two "
+          "show the emotion at once. A problem - after A the command stands in the chat's line.",
+          "Відкрийте «Емоції» (Alt+L), виберіть емоцію хрестовиною і натисніть A: персонаж показує її одразу, а "
+          "рядок чату лишається таким, як був. Мишею - як раніше: клік ставить команду в рядок чату, подвійний "
+          "показує емоцію одразу. Проблема - після A команда стоїть у рядку чату.",
+          "Откройте «Эмоции» (Alt+L), выберите эмоцию крестовиной и нажмите A: персонаж показывает её сразу, а "
+          "строка чата остаётся такой, как была. Мышью - как раньше: щелчок ставит команду в строку чата, двойной "
+          "показывает эмоцию сразу. Проблема - после A команда стоит в строке чата."}},
+        // 3.0.29-beta.60 (uikit/social_live maxlength, win/social_card)
+        {"names_29b60", "3.0.29-beta.60", "interface.social",
+         {"Names in «Friends and party»", "Імена у вікні «Друзі й група»", "Имена в окне «Друзья и группа»"},
+         {"In «Friends and party» (Alt+H) each name's field takes 23 letters, as the server does: of a longer one "
+          "the rest is not typed. Before, the button only emptied the field. A name that could not be sent stays in "
+          "the field. A problem - the field takes more, or the words go though nothing was sent.",
+          "У вікні «Друзі й група» (Alt+H) поле імені бере 23 літери, як і сервер: решта довшого імені не "
+          "набирається. Раніше кнопка лише очищала поле. Ім'я, яке не вдалося надіслати, лишається в полі. Проблема "
+          "- поле бере більше, або слова зникають, хоча нічого не надіслано.",
+          "В окне «Друзья и группа» (Alt+H) поле имени принимает 23 буквы, как и сервер: остаток более длинного "
+          "имени не набирается. Раньше кнопка только очищала поле. Имя, которое не удалось отправить, остаётся в "
+          "поле. Проблема - поле принимает больше, или слова исчезают, хотя ничего не отправлено."}},
         // 3.0.29-beta.59 (win/msg_box, core/ask_card enterButton)
         {"question_keys_29b59", "3.0.29-beta.59", "interface.messages",
          {"The game's questions by Enter and Esc", "Запитання гри: Enter і Esc", "Вопросы игры: Enter и Esc"},

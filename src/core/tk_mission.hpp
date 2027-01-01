@@ -4,7 +4,7 @@
 #include <string>
 
 #include "core/reference_index.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.22-beta.4 (the owner's «ок» to idea 3; R-JGEFVM: «в тейквон місію назначило реневал моба, якого немає на
 // сервері - Solid Antique Book (C2_ANTIQUE_BOOK) Mob-ID#2898»): the Taekwon mission's monster - the server's 0x020E

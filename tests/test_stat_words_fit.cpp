@@ -1,4 +1,4 @@
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/stat_window.hpp"
 #include "test.hpp"
 

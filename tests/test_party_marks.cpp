@@ -9,7 +9,7 @@
 #include "core/live_config.hpp"
 #include "core/party_marks.hpp"
 #include "core/settings/schema.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/social_card.hpp"
 #include "test.hpp"
 

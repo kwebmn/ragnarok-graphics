@@ -3,7 +3,9 @@
 #include <sstream>
 
 #include "core/live_config.hpp"
+#include "core/settings/field_of.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "core/config.hpp"
 #include "core/effect_groups.hpp"
 
 namespace uagfx::usage {

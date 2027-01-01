@@ -9,6 +9,7 @@
 #include "app/setting_ids.hpp"
 #include "app/update.hpp"
 #include "app/update_run.hpp"
+#include "core/settings/strings.hpp"
 #include "core/update_words.hpp"
 #include "core/graphics_test.hpp"
 #include "core/settings/presets.hpp"

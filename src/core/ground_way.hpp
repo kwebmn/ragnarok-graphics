@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/game_camera.hpp"
 #include "core/own_ground.hpp"
 

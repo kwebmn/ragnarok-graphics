@@ -1,5 +1,5 @@
 #pragma once
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/image.hpp"
 
 namespace uagfx {

@@ -1,6 +1,7 @@
 #include "win/several_windows.hpp"
 
 #include "core/client_patch.hpp"
+#include "core/config.hpp"
 #include "core/layout.hpp"
 #include "core/window_places.hpp"
 #include "core/window_title.hpp"

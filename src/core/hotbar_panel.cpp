@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/pad_glyphs.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"

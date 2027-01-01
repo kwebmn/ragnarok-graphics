@@ -13,6 +13,7 @@
 #include "app/text.hpp"
 #include "app/ui.hpp"
 #include "core/login_snow.hpp"
+#include "core/settings/strings.hpp"
 #include "core/version.hpp"
 
 namespace uagfx::app {

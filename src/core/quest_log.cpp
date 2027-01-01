@@ -4,6 +4,7 @@
 
 #include "core/item_window.hpp"
 #include "core/quest_towns.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::questlog {
 namespace {

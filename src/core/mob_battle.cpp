@@ -5,7 +5,7 @@
 #include <cstdio>
 #include <iterator>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::mobbattle {
 namespace {

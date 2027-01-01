@@ -3,6 +3,7 @@
 #include "app/ai_cache.hpp"
 #include "app/page.hpp"
 #include "app/update_window.hpp"
+#include "core/settings/strings.hpp"
 #include "core/update_words.hpp"
 
 namespace uagfx::app {

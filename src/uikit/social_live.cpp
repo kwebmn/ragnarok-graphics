@@ -28,14 +28,14 @@ const char* rml() {
 <div class="pmenu" data-if="i == menu_row"><span class="mi ctl" data-for="m, j : menu" data-class-on="j == menu_focus"
   data-event-click="so_item(j)">{{m}}</span></div></div>
 <div class="hint" data-if="rows.size == 0">{{empty}}</div></div>
-<div class="addf" data-if="tab == 0"><div class="fld"><input class="ctl" type="text" data-value="add_name"/><span
-  class="ph" data-if="add_name == ''">{{name_hint}}</span></div><div class="btn ctl"
+<div class="addf" data-if="tab == 0"><div class="fld"><input class="ctl" type="text" maxlength="23"
+  data-value="add_name"/><span class="ph" data-if="add_name == ''">{{name_hint}}</span></div><div class="btn ctl"
   data-event-click="so_add()">{{add}}</div></div>
 <div class="addf" data-if="tab == 1 && invite_on"><div class="fld"><input class="ctl" type="text"
-  data-value="invite_name"/><span class="ph" data-if="invite_name == ''">{{name_hint}}</span></div><div
+  maxlength="23" data-value="invite_name"/><span class="ph" data-if="invite_name == ''">{{name_hint}}</span></div><div
   class="btn ctl" data-event-click="so_invite()">{{invite}}</div></div>
 <div class="addf" data-if="tab == 1 && create_on"><div class="fld"><input class="ctl" type="text"
-  data-value="party_name"/><span class="ph" data-if="party_name == ''">{{party_hint}}</span></div><div
+  maxlength="23" data-value="party_name"/><span class="ph" data-if="party_name == ''">{{party_hint}}</span></div><div
   class="btn ctl" data-event-click="so_create()">{{create}}</div></div>
 <div class="sfoot">{{hint}}</div>
 <div id="ring" class="ring"></div>

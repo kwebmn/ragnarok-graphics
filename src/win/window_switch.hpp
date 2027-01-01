@@ -5,7 +5,7 @@
 #include <functional>
 #include <string>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/game_windows.hpp"
 #include "win/game_windows.hpp"
 #include "win/window_panel.hpp"

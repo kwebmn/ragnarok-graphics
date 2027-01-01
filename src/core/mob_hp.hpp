@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 namespace uagfx::mobhp {
 

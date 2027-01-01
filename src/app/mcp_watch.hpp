@@ -3,7 +3,7 @@
 
 #include <string>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.24-beta.35 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 8; the owner 27.11: «давай все через
 // mcp»): the settings app's own MCP server - the watchdog beside the game (core/mcp_watch its tools), on 127.0.0.1 at

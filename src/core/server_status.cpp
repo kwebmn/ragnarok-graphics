@@ -1,5 +1,7 @@
 #include "core/server_status.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::srvstatus {
 namespace {
 

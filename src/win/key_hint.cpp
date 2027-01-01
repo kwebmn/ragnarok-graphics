@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/key_hints.hpp"
 #include "core/layout.hpp"
 #include "core/ui_style.hpp"

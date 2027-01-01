@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/ui_icons.hpp"
 #include "core/ui_style.hpp"
 

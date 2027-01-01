@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/game_camera.hpp"
 #include "core/settings/strings.hpp"
 #include "core/view3d.hpp"

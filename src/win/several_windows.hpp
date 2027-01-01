@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/window_places.hpp"
 
 namespace uagfx::win {

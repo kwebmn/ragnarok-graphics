@@ -1,4 +1,5 @@
 #include "core/effect_groups.hpp"
+#include "core/config.hpp"
 #include "core/effect_where.hpp"
 #include "core/weather.hpp"
 #include "test.hpp"

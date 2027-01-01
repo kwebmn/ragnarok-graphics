@@ -5,7 +5,7 @@
 
 #include "core/launcher_layout.hpp"
 #include "core/settings/changelog.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::launcherlog {
 

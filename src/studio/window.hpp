@@ -5,7 +5,7 @@
 #include <memory>
 #include <string>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/studio_state.hpp"
 #include "studio/catalog_work.hpp"
 #include "studio/inspector.hpp"

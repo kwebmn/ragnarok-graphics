@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "core/config.hpp"
+
 namespace uagfx {
 
 WindowAction windowAction(const Config& config, bool gameFullscreen) {

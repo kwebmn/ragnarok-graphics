@@ -1,5 +1,6 @@
 #include <cmath>
 
+#include "core/config.hpp"
 #include "core/small_world.hpp"
 #include "test.hpp"
 

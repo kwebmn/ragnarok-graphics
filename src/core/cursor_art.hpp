@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/spr.hpp"
 #include "core/window_panel.hpp"
 

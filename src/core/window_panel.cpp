@@ -7,7 +7,10 @@
 #include <iterator>
 #include <sstream>
 
+#include "core/config.hpp"
 #include "core/d3d7.hpp"
+#include "core/frame.hpp"
+#include "core/settings/strings.hpp"
 #include "core/states.hpp"
 
 namespace uagfx::panel {

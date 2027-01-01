@@ -3,6 +3,7 @@
 
 #include "core/settings/catalogue.hpp"
 #include "core/settings/navigation.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx::settings;

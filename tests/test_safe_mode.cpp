@@ -1,6 +1,7 @@
 // 2.12: the safe mode - a game that failed to start twice in a row starts on Direct3D 11 without the risky parts.
 #include <string>
 
+#include "core/config.hpp"
 #include "core/renderer_choice.hpp"
 #include "core/safe_mode.hpp"
 #include "test.hpp"

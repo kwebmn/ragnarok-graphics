@@ -1,4 +1,5 @@
 #include "win/key_nav.hpp"
+#include "core/config.hpp"
 #include "win/game_wnd.hpp"
 #include "win/key_walk.hpp"
 #include "win/sleigh_key.hpp"

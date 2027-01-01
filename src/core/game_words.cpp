@@ -3,6 +3,8 @@
 #include <cctype>
 #include <cstring>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::gamewords {
 namespace {
 

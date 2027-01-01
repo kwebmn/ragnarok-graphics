@@ -10,6 +10,7 @@
 #include "core/settings/navigation.hpp"
 #include "core/settings/old_names.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

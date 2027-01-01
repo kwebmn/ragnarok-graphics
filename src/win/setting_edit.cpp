@@ -12,6 +12,7 @@
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/startup.hpp"
 
 namespace uagfx::win::settingedit {
 

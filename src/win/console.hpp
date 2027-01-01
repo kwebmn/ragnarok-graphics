@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/gpu_timing.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::win {
 

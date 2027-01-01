@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 // 3.0.22-beta.5 (idea 4, core/laptop_set): a laptop's frames measured on the maps - with the set «Для ноутбука» and
 // without it - plugged in, the game in front, no limit under 60; uaro-graphics\cache\laptop-frames.txt each minute

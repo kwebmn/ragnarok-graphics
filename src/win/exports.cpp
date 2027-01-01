@@ -19,6 +19,7 @@
 #include "win/roext.hpp"
 #include "win/stall_watch.hpp"
 #include "win/start_watch.hpp"
+#include "win/startup.hpp"
 #include "win/updates_hook.hpp"
 #include "win/real_ddraw.hpp"
 #include "win/window_mode.hpp"

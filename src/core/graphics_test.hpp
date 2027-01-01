@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.5-beta.6 (the user: «есть также идея сделать некий режим теста в игре ... чтобы не стоять кучу времени»; «делай
 // без снимков»): «Тест графіки» in the game's console - the driver shows each effects set in turn with the camera on

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include "core/settings/catalogue.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx::settings;

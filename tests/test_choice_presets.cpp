@@ -8,6 +8,7 @@
 #include "core/setting_change.hpp"
 #include "core/settings/choice_presets.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

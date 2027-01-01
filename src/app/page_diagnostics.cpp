@@ -8,6 +8,7 @@
 #include "core/live_config.hpp"
 #include "core/settings/compat_flags.hpp"
 #include "core/settings/report.hpp"
+#include "core/settings/strings.hpp"
 #include "core/version.hpp"
 
 namespace uagfx::app {

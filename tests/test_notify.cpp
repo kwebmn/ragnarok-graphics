@@ -4,7 +4,7 @@
 #include "core/live_config.hpp"
 #include "core/notify.hpp"
 #include "core/settings/schema.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

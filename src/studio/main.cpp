@@ -9,6 +9,7 @@
 
 #include "app/text.hpp"
 #include "core/settings/ini_edit.hpp"
+#include "core/settings/strings.hpp"
 #include "studio/places.hpp"
 #include "studio/window.hpp"
 #include "win/paths.hpp"

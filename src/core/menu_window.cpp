@@ -2,6 +2,8 @@
 
 #include <string>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::menuwin {
 
 settings::Text textOf(Action a) {

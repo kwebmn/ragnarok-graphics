@@ -1,6 +1,7 @@
 #include "core/graphics_test.hpp"
 
 #include "core/effect_costs.hpp"
+#include "core/settings/strings.hpp"
 
 #include <algorithm>
 #include <cmath>

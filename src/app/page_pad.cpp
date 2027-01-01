@@ -11,6 +11,7 @@
 #include "core/settings/game_settings.hpp"
 #include "core/settings/ini_edit.hpp"
 #include "core/settings/pad_files.hpp"
+#include "core/settings/strings.hpp"
 #include "core/version.hpp"
 #include "pad/core/config/bindings.hpp"
 #include "pad/core/config/config.hpp"

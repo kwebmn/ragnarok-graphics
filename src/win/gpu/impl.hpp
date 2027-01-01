@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/drawn_picture.hpp"
 #include "core/airships.hpp"
 #include "core/sleigh.hpp"

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <sstream>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::keyhint {
 namespace {
 

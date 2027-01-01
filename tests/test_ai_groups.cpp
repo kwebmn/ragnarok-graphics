@@ -1,7 +1,6 @@
 #include <string>
 
 #include "core/ai/groups.hpp"
-#include "core/config.hpp"
 #include "core/sprite_exe.hpp"
 #include "test.hpp"
 

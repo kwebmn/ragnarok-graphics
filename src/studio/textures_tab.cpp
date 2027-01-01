@@ -6,6 +6,7 @@
 
 #include "app/text.hpp"
 #include "core/ai/picture_metrics.hpp"
+#include "core/settings/strings.hpp"
 #include "core/studio_link.hpp"
 #include "studio/catalog_work.hpp"
 #include "studio/messages.hpp"

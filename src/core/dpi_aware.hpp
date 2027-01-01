@@ -1,5 +1,5 @@
 #pragma once
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 // 3.0.22-beta.6 (the owner's «ок» to idea 10 - «убрать рывки 72/48 кадров на 4K при 175 %»). The facts: uaRO.exe is
 // not DPI aware, so its window's client is whole points - 3840 / 1.75 = 2194 points come back as 3839 pixels, short of

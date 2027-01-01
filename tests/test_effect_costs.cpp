@@ -4,6 +4,7 @@
 #include <set>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/effect_costs.hpp"
 #include "core/settings/schema.hpp"
 #include "test.hpp"

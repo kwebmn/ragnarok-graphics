@@ -5,6 +5,7 @@
 #include <algorithm>
 
 #include "app/text.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::studio {
 namespace {

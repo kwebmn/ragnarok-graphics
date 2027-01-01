@@ -6,6 +6,7 @@
 
 #include "core/settings/game_settings.hpp"
 #include "core/settings/old_names.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::settings {
 namespace {

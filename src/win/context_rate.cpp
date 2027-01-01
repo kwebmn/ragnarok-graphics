@@ -21,6 +21,7 @@
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
+#include "win/startup.hpp"
 #include "win/view3d.hpp"
 
 // The frame rate: held by turning effects off (keep_fps), the card judged by it, its idle time spent on the picture

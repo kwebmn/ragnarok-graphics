@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "core/config.hpp"
 #include "core/daylight.hpp"
 
 namespace uagfx::night_look {

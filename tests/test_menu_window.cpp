@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/menu_window.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

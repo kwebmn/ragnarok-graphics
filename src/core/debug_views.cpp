@@ -1,5 +1,8 @@
 #include "core/debug_views.hpp"
 
+#include "core/config.hpp"
+#include "core/settings/strings.hpp"
+
 namespace uagfx::debugviews {
 
 std::string note(const Config& c, settings::Lang lang) {

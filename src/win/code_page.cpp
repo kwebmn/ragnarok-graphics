@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include "core/config.hpp"
+
 namespace uagfx::win {
 
 // 3.0.17-beta.25 (R-VDZY6F: «в «Совете дня» русский текст отображается кракозябрами» on an English Windows, its code

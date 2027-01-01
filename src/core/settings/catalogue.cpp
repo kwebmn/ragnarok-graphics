@@ -12,6 +12,7 @@
 #include "core/outdoors.hpp"
 #include "core/settings/effects_layout.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::settings::catalogue {
 namespace {

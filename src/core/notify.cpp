@@ -3,6 +3,9 @@
 #include <initializer_list>
 #include <string>
 
+#include "core/config.hpp"
+#include "core/settings/strings.hpp"
+
 namespace uagfx::notify {
 
 bool wanted(const NotifySettings& s, Kind k, bool inFront, bool main) {

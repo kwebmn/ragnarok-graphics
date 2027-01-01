@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/studio_view.hpp"
 #include "core/texture_catalog.hpp"
 

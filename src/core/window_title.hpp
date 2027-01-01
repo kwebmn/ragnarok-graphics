@@ -2,7 +2,7 @@
 #include <string>
 
 #include "core/char_status.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::window_title {
 

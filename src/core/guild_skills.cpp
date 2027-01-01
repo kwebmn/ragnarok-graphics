@@ -3,7 +3,7 @@
 #include <algorithm>
 
 #include "core/hash64.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::guildskills {
 namespace {

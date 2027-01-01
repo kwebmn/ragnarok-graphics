@@ -139,25 +139,27 @@ const partywin::Person* memberOf(const std::vector<partywin::Person>& people, co
     return nullptr;
 }
 
-void askFriend(const State& s, const std::string& utf8) {
+bool askFriend(const State& s, const std::string& utf8) {  // false: no such name
     std::string name = narrowed(widened(utf8, CP_UTF8), s.codePage);
     while (!name.empty() && name.back() == ' ') name.pop_back();
     while (!name.empty() && name.front() == ' ') name.erase(0, 1);
-    if (name.empty() || name.size() > 23) return;
+    if (name.empty() || name.size() > 23) return false;
     char buf[24] = {};
     std::memcpy(buf, name.data(), name.size());
     reinterpret_cast<AddFriendFn>(uintptr_t(kAddFriend))(buf);
     LOG_INFO("social: a friend request to %s (the game's 0x0202)", utf8.c_str());
+    return true;
 }
 
 // 3.0.24-beta.32 (the server's 0x02c4 handler of 27.11): a player asked into the party by name - our own packet; the
 // server's answers the game's (0x00fd) or its own line («Character '…' is not online.», the chat's words)
-void inviteByName(const State& s, const std::string& utf8) {
+bool inviteByName(const State& s, const std::string& utf8) {
     const itempackets::Bytes b = itempackets::partyInviteByName(narrowed(widened(utf8, CP_UTF8), s.codePage));
-    if (b.empty()) return;
+    if (b.empty()) return false;
     const bool sent = itemnet::sendOwn(b);
     LOG_INFO("social: %s asked into the party by name (our own packet 0x02c4) - %s", utf8.c_str(),
              sent ? "sent" : "not sent (no connection)");
+    return sent;
 }
 
 // 3.0.24-beta.27 (built in 3.0.26-beta.31; the spec's «Група»: «Запросити»): the friends'
@@ -362,19 +364,18 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         });
         uikit::on(m, "so_settings", [&s] { send(s, sc::Action::Settings, "settings (the header)"); });
         uikit::on(m, "so_add", [&s] {
-            askFriend(s, s.mv.addName);
-            uikit::put(s.live.doc, "add_name", s.mv.addName, "");
+            if (askFriend(s, s.mv.addName)) uikit::put(s.live.doc, "add_name", s.mv.addName, "");
         });
         uikit::on(m, "so_invite", [&s] {  // 3.0.24-beta.32: «Група»'s invite by name
-            inviteByName(s, s.mv.inviteName);
-            uikit::put(s.live.doc, "invite_name", s.mv.inviteName, "");
+            if (inviteByName(s, s.mv.inviteName)) uikit::put(s.live.doc, "invite_name", s.mv.inviteName, "");
         });
         // 3.0.24-beta.51 (the audit 28.11, C6): «Створити групу» - the game's own /organize with the field's name
         uikit::on(m, "so_create", [&s] {
             const std::string line = sc::organizeLine(narrowed(widened(s.mv.partyName, CP_UTF8), s.codePage));
-            if (!line.empty() && chatwheelwin::sendCommand(line))
-                LOG_INFO("social: «Створити групу» - the game's /organize sent (a name of %zu bytes)",
-                         line.size() - std::strlen("/organize \"\""));
+            // 3.0.29-beta.60: a name that did not go stays in the field (the field takes 23 letters, as the server)
+            if (line.empty() || !chatwheelwin::sendCommand(line)) return;
+            LOG_INFO("social: «Створити групу» - the game's /organize sent (a name of %zu bytes)",
+                     line.size() - std::strlen("/organize \"\""));
             uikit::put(s.live.doc, "party_name", s.mv.partyName, "");
         });
         uikit::on(m, "so_close", [&s] { send(s, sc::Action::Close, "close"); });

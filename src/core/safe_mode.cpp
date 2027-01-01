@@ -2,6 +2,7 @@
 
 #include <string>
 
+#include "core/config.hpp"
 #include "core/log_files.hpp"
 #include "core/report_upload.hpp"
 

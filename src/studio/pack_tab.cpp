@@ -5,6 +5,7 @@
 
 #include "app/text.hpp"
 #include "core/pack_overview.hpp"
+#include "core/settings/strings.hpp"
 #include "studio/catalog_work.hpp"
 #include "studio/jobs.hpp"
 #include "studio/messages.hpp"

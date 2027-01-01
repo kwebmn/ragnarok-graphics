@@ -3,6 +3,7 @@
 
 #include "core/settings/help.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 #include "test.hpp"
 
 using namespace uagfx::settings;

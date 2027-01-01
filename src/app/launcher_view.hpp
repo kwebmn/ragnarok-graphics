@@ -14,7 +14,7 @@
 #include "core/launcher_picker.hpp"
 #include "core/settings/changelog.hpp"
 #include "core/settings/choice_presets.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::app {

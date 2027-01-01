@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/bridge_outbox.hpp"
+#include "core/config.hpp"
 #include "core/game_models.hpp"
 #include "core/frame.hpp"
 #include "core/image.hpp"
@@ -14,6 +15,7 @@
 #include "core/scene_record.hpp"
 #include "win/bridge/channel.hpp"
 #include "win/bridge/composition.hpp"
+#include "win/gpu/bridge_options.hpp"
 #include "win/gpu/renderer.hpp"
 
 namespace uagfx::gpu {

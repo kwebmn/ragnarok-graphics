@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 
+#include "core/settings/strings.hpp"
 #include "core/site_signin.hpp"
 #include "test.hpp"
 

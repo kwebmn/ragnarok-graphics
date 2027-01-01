@@ -3,7 +3,7 @@
 #include <string>
 
 #include "core/item_ui.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "test.hpp"
 
 using namespace uagfx;

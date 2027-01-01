@@ -11,6 +11,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "core/config.hpp"
 #include "core/drawn_picture.hpp"
 #include "core/small_world.hpp"
 #include "core/breath.hpp"

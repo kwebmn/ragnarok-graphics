@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::window_title {
 namespace {
 

@@ -6,7 +6,7 @@
 #include <cmath>
 #include <set>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/skill_plan.hpp"
 #include "uikit/hits.hpp"
 

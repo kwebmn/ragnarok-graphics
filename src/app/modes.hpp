@@ -4,7 +4,7 @@
 #include <string>
 
 #include "app/args.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::app {
 

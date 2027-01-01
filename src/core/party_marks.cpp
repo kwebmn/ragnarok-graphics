@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::partymarks {
 namespace {
 

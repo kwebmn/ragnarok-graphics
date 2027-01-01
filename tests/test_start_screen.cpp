@@ -1,6 +1,6 @@
 #include <string>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/start_screen.hpp"
 #include "test.hpp"
 

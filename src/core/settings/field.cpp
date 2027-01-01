@@ -3,6 +3,8 @@
 #include <cctype>
 #include <cstring>
 
+#include "core/settings/field_of.hpp"
+
 namespace uagfx::settings {
 
 int Field::valueAt(const char* p) const {
@@ -26,6 +28,16 @@ void Field::setAt(char* p, int v) const {
         std::memcpy(p, &v, 4);
     }
 }
+
+bool Field::ofEffects() const {
+    return kind_ != Kind::Own && at_ >= effectsAt() && at_ < effectsAt() + sizeof(EffectSettings);
+}
+
+int Field::value(const EffectSettings& e) const {
+    return valueAt(reinterpret_cast<const char*>(&e) + (at_ - effectsAt()));
+}
+
+void Field::set(EffectSettings& e, int v) const { setAt(reinterpret_cast<char*>(&e) + (at_ - effectsAt()), v); }
 
 bool Field::same(const Config& a, const Config& b) const {
     switch (kind_) {

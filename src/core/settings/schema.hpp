@@ -2,10 +2,10 @@
 #include <string>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/field.hpp"
 #include "core/settings/ini_edit.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::settings {
 

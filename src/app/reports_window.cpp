@@ -20,6 +20,7 @@
 #include "core/layout.hpp"
 #include "core/report_talk.hpp"
 #include "core/report_texts.hpp"
+#include "core/settings/strings.hpp"
 #include "core/version.hpp"
 #include "win/threads.hpp"
 

@@ -3,7 +3,7 @@
 
 #include <string>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/frame.hpp"
 
 namespace uagfx::gpu {

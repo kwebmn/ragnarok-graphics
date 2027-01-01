@@ -4,7 +4,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 // 3.0.22-beta.5 (the owner's «ок» to idea 4: 9 of 16 computers are laptops, the Radeon R7 M370 gave 39 frames a
 // second): the set «Для ноутбука» - «Картинка» «Авто», «Текстури» «HD економно» and [frames] battery_saver (on the

@@ -3,7 +3,7 @@
 #include <string>
 
 #include "core/net_trail.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.24-beta.31 (R-S2JJXG, R-V7SV57, R-XQ93QH, R-P4HVX6, R-MWNRVM: five «drops» of one laptop - each the map
 // server's notice 1 some 41 s after the map): the server's daily play-time limit (uaRO's map server,

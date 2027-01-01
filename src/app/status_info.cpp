@@ -5,6 +5,7 @@
 #include "app/app_disk.hpp"
 #include "app/files.hpp"
 #include "app/text.hpp"
+#include "core/settings/strings.hpp"
 #include "core/settings/whats_new.hpp"
 #include "core/texture_pack.hpp"
 #include "core/version.hpp"

@@ -6,7 +6,7 @@
 
 #include "core/heal_pick.hpp"
 #include "core/party_panel.hpp"
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/frame.hpp"
 #include "core/game_packets.hpp"
 #include "core/window_panel.hpp"

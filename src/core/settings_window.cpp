@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "core/config.hpp"
 #include "core/effect_groups.hpp"
 #include "core/settings/catalogue.hpp"
 #include "core/settings/choice_presets.hpp"

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cstdlib>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::playlimit {
 namespace {
 

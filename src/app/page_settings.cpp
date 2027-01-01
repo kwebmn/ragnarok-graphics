@@ -19,6 +19,7 @@
 #include "core/audio_output.hpp"
 #include "core/settings/auto_setup.hpp"
 #include "core/settings/report.hpp"
+#include "core/settings/strings.hpp"
 #include "core/theme_choice.hpp"
 #include "core/theme_colours.hpp"
 #include "win/audio_devices.hpp"

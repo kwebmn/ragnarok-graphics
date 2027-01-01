@@ -1,7 +1,7 @@
 #pragma once
 #include <string>
 
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "win/real_ddraw.hpp"
 
 namespace uagfx::win {

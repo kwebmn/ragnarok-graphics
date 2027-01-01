@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "core/chat_panel.hpp"
+#include "core/settings/strings.hpp"
 #include "win/code_page.hpp"
 #include "win/game_memory.hpp"
 #include "win/words.hpp"

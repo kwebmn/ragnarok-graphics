@@ -4,6 +4,7 @@
 #include "app/page.hpp"
 #include "core/key_binds.hpp"
 #include "core/settings/help.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::app {
 namespace {

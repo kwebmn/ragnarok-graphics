@@ -5,7 +5,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/frame.hpp"
 #include "core/game_packets.hpp"
 

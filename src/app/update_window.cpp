@@ -7,6 +7,7 @@
 
 #include "app/text.hpp"
 #include "app/ui.hpp"
+#include "core/settings/strings.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::app {

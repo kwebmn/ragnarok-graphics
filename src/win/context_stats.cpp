@@ -28,6 +28,7 @@
 #include "win/safe_read.hpp"
 #include "win/sharp_frames.hpp"
 #include "win/sharp_specks.hpp"
+#include "win/startup.hpp"
 #include "win/text_sizes_hook.hpp"
 #include "win/texture_hook.hpp"
 #include "win/thread_time.hpp"

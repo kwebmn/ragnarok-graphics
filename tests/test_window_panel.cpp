@@ -9,7 +9,7 @@
 #include "core/config.hpp"
 #include "core/d3d7.hpp"
 #include "core/frame.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 #include "core/states.hpp"
 #include "core/window_panel.hpp"
 #include "test.hpp"

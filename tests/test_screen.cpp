@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "core/config.hpp"
 #include "core/settings/screen.hpp"
 #include "test.hpp"
 

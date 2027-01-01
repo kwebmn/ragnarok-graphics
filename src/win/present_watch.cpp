@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/gpu_timing.hpp"
 #include "core/present_watch.hpp"
 #include "core/settings/strings.hpp"

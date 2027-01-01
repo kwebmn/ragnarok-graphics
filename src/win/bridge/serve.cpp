@@ -6,6 +6,7 @@
 
 #include "core/bridge_outbox.hpp"
 #include "core/bridge_wire.hpp"
+#include "core/config.hpp"
 #include "core/game_camera.hpp"
 #include "core/gpu_timing.hpp"
 #include "win/log.hpp"

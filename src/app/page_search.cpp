@@ -8,6 +8,7 @@
 #include "core/settings/effects_layout.hpp"
 #include "core/settings/game_settings.hpp"
 #include "core/settings/search.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::app {
 namespace {

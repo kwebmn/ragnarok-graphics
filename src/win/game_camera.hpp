@@ -86,6 +86,7 @@ struct PressPlace {
     PressPlace(const PressPlace&) = delete;
     PressPlace& operator=(const PressPlace&) = delete;
 };
+bool madePress();  // 3.0.29-beta.60: one is made right now (on this thread) - not the mouse's own press
 // 3.0.18-beta.130 (the owner: «в окне статов наводка на статах не двигается с
 // джойстика только с мышки, посмотри остальные моменты»): the cursor the
 // parts' hover follows - none while the controller plays (the cursor hidden: its last place kept a row lit over the

@@ -10,6 +10,7 @@
 #include "app/text.hpp"
 #include "core/ai/chain.hpp"
 #include "core/ai/groups.hpp"
+#include "core/settings/strings.hpp"
 #include "core/studio_link.hpp"
 #include "core/webp_image.hpp"
 #include "studio/catalog_work.hpp"

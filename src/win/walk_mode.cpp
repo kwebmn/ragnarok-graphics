@@ -1,5 +1,6 @@
 #include "win/walk_mode.hpp"
 
+#include "core/config.hpp"
 #include "core/walk_mode.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/chat_window.hpp"

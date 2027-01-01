@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 
+#include "core/config.hpp"
 #include "core/sprite_exe.hpp"
 
 namespace uagfx::ai {

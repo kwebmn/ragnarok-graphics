@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 
+#include "core/config.hpp"
 #include "core/layout.hpp"
 #include "core/enter_veil.hpp"
 #include "core/login_exe.hpp"

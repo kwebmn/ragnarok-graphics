@@ -2,7 +2,7 @@
 #include <map>
 #include <string>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/auto_setup.hpp"
 
 namespace uagfx::settings {

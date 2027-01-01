@@ -4,7 +4,7 @@
 #include <vector>
 
 #include "core/net_trail.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 // 3.0.22-beta.3 (the owner's «ок» to ideas 1 and 2): the game's «Disconnected from Server.» says what happened - the
 // trail's drop (core/net_trail) in the player's words; after a drop of the network's on a map the game logs in again

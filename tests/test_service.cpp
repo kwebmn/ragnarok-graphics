@@ -1,4 +1,5 @@
 #include "core/effect_groups.hpp"
+#include "core/config.hpp"
 #include "core/settings/log_digest.hpp"
 #include "core/settings/presets.hpp"
 #include "core/settings/report.hpp"

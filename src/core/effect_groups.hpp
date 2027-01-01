@@ -3,7 +3,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/ini_edit.hpp"
 
 // 2.2: the Effects page made simple - a set for the card (weak, medium, strong) picks which effects are on, and nine

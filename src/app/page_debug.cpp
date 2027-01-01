@@ -1,6 +1,7 @@
 #include "app/files.hpp"
 #include "app/page.hpp"
 #include "app/setting_ids.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::app {
 namespace {

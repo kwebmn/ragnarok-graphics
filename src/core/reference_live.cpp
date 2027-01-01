@@ -5,7 +5,7 @@
 
 #include "core/item_window.hpp"
 #include "core/json.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::reflive {
 namespace {

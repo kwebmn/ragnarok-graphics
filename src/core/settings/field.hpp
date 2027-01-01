@@ -3,9 +3,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <type_traits>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
+
+namespace uagfx::roext {
+struct Settings;
+}
+namespace uagfx::gamewindow {
+struct Settings;
+}
 
 namespace uagfx::settings {
 
@@ -25,28 +31,19 @@ public:
     using Give = std::string (*)(const Config& c, int which);
 
     Field() = default;
+    // From a member of Config or of a part of it (core/settings/field_of.hpp: the settings' list makes them)
     template <class Part, class T>
-    Field(T Part::*member) {
-        place(part(static_cast<Part*>(nullptr)).*member);
-    }
+    Field(T Part::*member);
     template <class Part, class T, size_t N>
-    Field(T (Part::*member)[N], int which) {
-        place((part(static_cast<Part*>(nullptr)).*member)[which]);
-    }
+    Field(T (Part::*member)[N], int which);
     template <class Part, class T, size_t N>
-    Field(std::array<T, N> Part::*member, int which) {
-        place((part(static_cast<Part*>(nullptr)).*member)[size_t(which)]);
-    }
+    Field(std::array<T, N> Part::*member, int which);
     Field(Take take, Give give, int which = 0) : kind_(Kind::Own), at_(uint32_t(which)), take_(take), give_(give) {}
 
     Kind kind() const { return kind_; }
     // Which of a row of values it is; -1: none of them
     template <class Part, class T, size_t N>
-    int placeIn(std::array<T, N> Part::*row) const {
-        const uint32_t first = placeOf(&(part(static_cast<Part*>(nullptr)).*row));
-        const bool in = kind_ != Kind::Own && at_ >= first && at_ < first + N * sizeof(T);
-        return in ? int((at_ - first) / sizeof(T)) : -1;
-    }
+    int placeIn(std::array<T, N> Part::*row) const;
     bool operator==(const Field& o) const { return kind_ == o.kind_ && at_ == o.at_ && take_ == o.take_; }
 
     // A flag, a number, a letter or a choice, as a number; a word
@@ -64,51 +61,24 @@ public:
     void copy(Config& to, const Config& from) const;
 
     // Whether it is one of the effects' ([effects] and a part of [view3d]): these alone in an EffectSettings
-    bool ofEffects() const {
-        return kind_ != Kind::Own && at_ >= effectsAt() && at_ < effectsAt() + sizeof(EffectSettings);
-    }
-    int value(const EffectSettings& e) const {
-        return valueAt(reinterpret_cast<const char*>(&e) + (at_ - effectsAt()));
-    }
-    void set(EffectSettings& e, int v) const { setAt(reinterpret_cast<char*>(&e) + (at_ - effectsAt()), v); }
+    bool ofEffects() const;
+    int value(const EffectSettings& e) const;
+    void set(EffectSettings& e, int v) const;
 
 private:
-    // A Config never made, only measured: where its members lie
-    static Config& whole() {
-        alignas(Config) static char room[sizeof(Config)];
-        return *reinterpret_cast<Config*>(room);
-    }
-    static uint32_t effectsAt() { return placeOf(&whole().effects); }
-    static uint32_t placeOf(const void* member) {
-        return uint32_t(static_cast<const char*>(member) - reinterpret_cast<const char*>(&whole()));
-    }
-    // The part of Config a member's class is
-    static Config& part(Config*) { return whole(); }
-    static EffectSettings& part(EffectSettings*) { return whole().effects; }
-    static AiSettings& part(AiSettings*) { return whole().ai; }
-    static SoundSettings& part(SoundSettings*) { return whole().sound; }
-    static NotifySettings& part(NotifySettings*) { return whole().notify; }
-    static ConnectionSettings& part(ConnectionSettings*) { return whole().connection; }
-    static roext::Settings& part(roext::Settings*) { return whole().roext; }
-    static gamewindow::Settings& part(gamewindow::Settings*) { return whole().gameWindow; }
-
+    static Config& whole();
+    static uint32_t effectsAt();
+    static uint32_t placeOf(const void* member);
+    static Config& part(Config*);
+    static EffectSettings& part(EffectSettings*);
+    static AiSettings& part(AiSettings*);
+    static SoundSettings& part(SoundSettings*);
+    static NotifySettings& part(NotifySettings*);
+    static ConnectionSettings& part(ConnectionSettings*);
+    static roext::Settings& part(roext::Settings*);
+    static gamewindow::Settings& part(gamewindow::Settings*);
     template <class T>
-    void place(const T& member) {
-        at_ = placeOf(&member);
-        size_ = uint8_t(sizeof(T));
-        if constexpr (std::is_same_v<T, bool>) {
-            kind_ = Kind::Flag;
-        } else if constexpr (std::is_same_v<T, int>) {
-            kind_ = Kind::Number;
-        } else if constexpr (std::is_same_v<T, std::string>) {
-            kind_ = Kind::Word;
-        } else if constexpr (std::is_same_v<T, char>) {
-            kind_ = Kind::Letter;
-        } else {
-            static_assert(std::is_enum_v<T>, "a setting is a bool, an int, a string, a letter or an enum");
-            kind_ = Kind::Choice;
-        }
-    }
+    void place(const T& member);
     int valueAt(const char* p) const;
     void setAt(char* p, int v) const;
 

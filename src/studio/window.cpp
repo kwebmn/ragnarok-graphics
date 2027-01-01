@@ -8,6 +8,7 @@
 #include "app/text.hpp"
 #include "app/ui.hpp"
 #include "core/ai/chain.hpp"
+#include "core/settings/strings.hpp"
 #include "core/studio_link.hpp"
 #include "studio/make_dialog.hpp"
 #include "studio/making.hpp"

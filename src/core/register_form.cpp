@@ -1,5 +1,7 @@
 #include "core/register_form.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::regform {
 namespace {
 

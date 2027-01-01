@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "core/char_status.hpp"
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 namespace uagfx::gamewindows {
 

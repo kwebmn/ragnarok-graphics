@@ -5,7 +5,7 @@
 
 #include "core/quest_progress.hpp"
 #include "core/reference_quests.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::questlog {
 

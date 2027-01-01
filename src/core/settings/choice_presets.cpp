@@ -4,6 +4,7 @@
 
 #include "core/settings/ini_edit.hpp"
 #include "core/settings/schema.hpp"
+#include "core/settings/strings.hpp"
 
 namespace uagfx::settings::presets {
 namespace {

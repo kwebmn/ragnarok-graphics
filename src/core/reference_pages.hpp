@@ -13,7 +13,7 @@
 #include "core/reference_route.hpp"
 #include "core/tracker_panel.hpp"
 #include "core/world_map.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::refpages {
 

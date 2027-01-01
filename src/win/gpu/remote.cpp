@@ -4,10 +4,12 @@
 #include <cstring>
 
 #include "core/bridge_wire.hpp"
+#include "core/config.hpp"
 #include "core/game_camera.hpp"
 #include "core/layout.hpp"
 #include "core/render_place.hpp"
 #include "core/start_wait.hpp"
+#include "win/gpu/bridge_options.hpp"
 #include "win/log.hpp"
 #include "win/qpc.hpp"
 

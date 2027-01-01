@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 
 namespace uagfx::light {
 

@@ -5,7 +5,7 @@
 #include <utility>
 #include <vector>
 
-#include "core/config.hpp"
+#include "core/config_choices.hpp"
 #include "core/settings/ini_edit.hpp"
 
 namespace uagfx::settings {

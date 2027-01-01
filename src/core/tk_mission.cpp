@@ -2,6 +2,8 @@
 
 #include <cstring>
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::tkmission {
 
 bool parse(const uint8_t* p, size_t n, Mission& out) {

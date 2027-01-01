@@ -1,5 +1,7 @@
 #include "core/report_texts.hpp"
 
+#include "core/settings/strings.hpp"
+
 namespace uagfx::reporttexts {
 
 using settings::Text;

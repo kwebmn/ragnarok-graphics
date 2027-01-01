@@ -7,7 +7,7 @@
 #include "core/hash64.hpp"
 #include "core/item_window.hpp"
 #include "core/pack_source.hpp"
-#include "core/settings/strings.hpp"
+#include "core/settings/lang.hpp"
 
 namespace uagfx::guildcard {
 namespace {
