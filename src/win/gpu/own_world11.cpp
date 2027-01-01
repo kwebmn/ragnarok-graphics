@@ -4,7 +4,9 @@
 // our own ground and models past the game's sight. Direct3D 11 draws in the game's own process: the maps round are read
 // where its memory has the room (own_ground::ringRoom). The pictures, the ground's and the models' vertices are kept on
 // the card (core/own_ground_card), a picture sends their numbers; ground_vs puts them. The water by the processor
-// (own_sea.cpp, shared). Not here: «Своя земля» whole, the ships and airships, the sun's real shadows
+// (own_sea.cpp, shared). Not here: «Своя земля» whole, the ships and airships, the sun's real shadows.
+// 3.0.29-beta.63: under a roof the walls, the ceilings and the roofs of a map's rooms and caves (core/shells; its
+// wallsOnly) the same way - until now its walls alone, flat, in one colour (3.0.23-beta.8)
 #include <d3d11.h>
 
 #include <algorithm>
@@ -43,17 +45,19 @@ map::Axes axesOf(const MapWorld& w) { return w.axes().known() ? w.axes() : map::
 
 }  // namespace
 
-// By the settings, the card and the view: outdoors, the card putting the vertices ([effects] own_ground_card, Direct3D
-// 11's level 11), as Direct3D 12's nearOnlySet
+// By the settings, the card and the view: outdoors as Direct3D 12's nearOnlySet, under a roof as its ownWallsSet - the
+// card putting the vertices ([effects] own_ground_card, Direct3D 11's level 11)
 bool Renderer11::ownWorldAsked() const {
-    return groundVs_ && effects_.ownGroundCard && outdoors_ && ownFailedMap_ != map_ &&
-           nearring::aloneInView(effects_.nearMaps, effects_.edgeLand, camera::wideView(), effects_.nearMapsNormal,
+    if (!groundVs_ || !effects_.ownGroundCard || ownFailedMap_ == map_) return false;
+    if (!outdoors_) return effects_.roomWalls3d && camera::wideView();
+    return nearring::aloneInView(effects_.nearMaps, effects_.edgeLand, camera::wideView(), effects_.nearMapsNormal,
                                  true);
 }
 
 const OwnGround* Renderer11::ownShown() const {
     const OwnGround* g = mapWorld_.ownGround();
-    return g && g->nearOnly && own_.serial == g->serial && own_.groundUp && ownWorldAsked() ? g : nullptr;
+    return g && (g->nearOnly || g->wallsOnly) && own_.serial == g->serial && own_.groundUp && ownWorldAsked() ? g
+                                                                                                             : nullptr;
 }
 
 // Before mapWorld_.poll() in present(): what is wanted of the maps read, what has been read taken and put up, a few
@@ -64,8 +68,9 @@ void Renderer11::ownWorldFrame() {
     // left for a moment (a window, a look from above): kept, not read again when the view comes back
     const bool wanted = groundVs_ && effects_.ownGroundCard && ownWantedAt_ && now - ownWantedAt_ < kKeptMs &&
                         ownFailedMap_ != map_;
-    MapWorld::Settings s = mapWorld_.settings();  // flatWalls is drawFlatWalls11's
+    MapWorld::Settings s = mapWorld_.settings();
     s.roomWalls = effects_.roomWalls3d;
+    s.walls = wanted;
     s.outskirtsRelief = !effects_.skyPanorama;
     s.nearRing = wanted && effects_.nearMaps;
     s.landPast = wanted && effects_.edgeLand;
@@ -79,7 +84,7 @@ void Renderer11::ownWorldFrame() {
     mapWorld_.setSettings(s);
     mapWorld_.poll();
     const OwnGround* g = mapWorld_.ownGround();
-    if (!g || !g->nearOnly) {
+    if (!g || !(g->nearOnly || g->wallsOnly)) {
         if (own_.serial) dropOwnWorld();
     } else {
         if (own_.serial != g->serial) {
@@ -173,7 +178,7 @@ bool Renderer11::makeCardMesh(CardMesh11& m, const own_ground::card::Meshes& mes
         hr = device_->CreateShaderResourceView(m.buffer, &v, &m.srv);
     }
     if (SUCCEEDED(hr)) return true;
-    LOG_ERROR("near ring: no buffer on the card for %s's %s, %u vertices (0x%08lX, Direct3D 11)", map_.c_str(), what,
+    LOG_ERROR("own ground: no buffer on the card for %s's %s, %u vertices (0x%08lX, Direct3D 11)", map_.c_str(), what,
               m.layout.all, static_cast<unsigned long>(hr));
     drop(m.srv);
     drop(m.buffer);
@@ -213,8 +218,8 @@ void Renderer11::putUpOwnWorld(const OwnGround& g) {
     LARGE_INTEGER began, now;
     QueryPerformanceCounter(&began);
     const auto refuse = [&](const char* what) {
-        LOG_INFO("near ring: %s - %s not made on the card (its memory?): nothing past the map's edges on this map "
-                 "(Direct3D 11)", g.map.c_str(), what);
+        LOG_INFO("own ground: %s - %s not made on the card (its memory?): %s on this map (Direct3D 11)", g.map.c_str(),
+                 what, g.wallsOnly ? "no walls and ceilings round its rooms" : "nothing past the map's edges");
         dropOwnWorld();
         ownFailedMap_ = map_;  // not asked for again on it
     };
@@ -299,11 +304,14 @@ void Renderer11::putUpOwnWorld(const OwnGround& g) {
     o.ms += spent;
     o.most = std::max(o.most, spent);
     if (!o.up) return;
-    LOG_INFO("near ring: %s's world past its edges on the card %u ms after it was read - %.0f MB in %d picture(s), "
-             "%.1f ms of the processor's, %.1f at most a picture; %u ground and %u models' vertices, %s (Direct3D 11)",
-             g.map.c_str(), unsigned(GetTickCount64() - o.from), double(o.bytes) / 1048576.0, o.pictures, o.ms, o.most,
+    LOG_INFO("own ground: %s's %s on the card %u ms after it was read - %.0f MB in %d picture(s), %.1f ms of the "
+             "processor's, %.1f at most a picture; %u ground and %u models' vertices%s (Direct3D 11)", g.map.c_str(),
+             g.wallsOnly ? "walls and ceilings round its rooms" : "world past its edges",
+             unsigned(GetTickCount64() - o.from), double(o.bytes) / 1048576.0, o.pictures, o.ms, o.most,
              o.ground.layout.all, o.models.layout.all,
-             g.nearModelsFrom < g.models.chunks.size() ? "its neighbours with it" : "the land alone");
+             g.wallsOnly                                    ? ""
+             : g.nearModelsFrom < g.models.chunks.size() ? ", its neighbours with it"
+                                                          : ", the land alone");
     mapWorld_.ownPicturesUp();  // the reader's copies let go: the game's memory back
 }
 
@@ -349,12 +357,13 @@ void Renderer11::putModelColours(const OwnGround& g) {
 float Renderer11::ownMostDepth() const {
     const float base = own_ground::mostDepthOf(camera::wideView(), camera::sightNow());
     const OwnGround* g = ownShown();
-    return g ? std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f) : base;
+    if (!g || g->wallsOnly) return base;
+    return std::max(base, g->nearReach + float(std::max(g->width, g->height)) * g->zoom * 0.5f);
 }
 
 own_ground::Bend Renderer11::farBendNow() const {
     const OwnGround* g = ownShown();
-    if (!g || !effects_.worldBend || !camera::wideView() || !cameraValid_ || view3d::hungMap(map_) ||
+    if (!g || g->wallsOnly || !effects_.worldBend || !camera::wideView() || !cameraValid_ || view3d::hungMap(map_) ||
         g->outskirts.chunks.empty())
         return {};
     const map::Axes axes = axesOf(mapWorld_);
@@ -412,7 +421,7 @@ const std::vector<uint8_t>& Renderer11::withoutBand(const FrameRecord& rec) {
 void Renderer11::drawOwnWorld11() {
     namespace card = own_ground::card;
     OwnWorld11& o = own_;
-    o.drawn = o.ringDrawn = false;
+    o.drawn = o.ringDrawn = o.roofed = false;
     const OwnGround* g = ownShown();
     own_ground::View view;
     if (!g || !cameraValid_ || !o.likeKnown || !own_ground::viewOf(viewToWorld_, view)) return;
@@ -435,7 +444,12 @@ void Renderer11::drawOwnWorld11() {
         o.shading.setFactors(now);
         stale = moved < kFactorsJump ? 2 : 0;
     }
-    o.shading.setLandShown(!g->pitWalls);
+    o.shading.setLandShown(!g->shell);
+    // of a room's walls and ceilings its own alone while the other rooms are left out ([view3d] one_room)
+    const int standsIn = g->shell && effects_.oneRoom3d
+                             ? rooms::roomSeen(g->shellRooms, viewToWorld_, cameraTargetZ_, axes.x, axes.z)
+                             : 0;
+    o.roofed = g->shell && g->shellParts.roofed(standsIn, effects_.ceiling3d, effects_.caveVault);
     ownsea::Light light;
     light.on = hillsWanted() && !g->cornerNormals.empty();
     if (light.on) {
@@ -483,9 +497,10 @@ void Renderer11::drawOwnWorld11() {
     };
     int relit = 0;
     const size_t ours = g->mesh.chunks.size();
-    for (size_t n = 0; n < ours + g->outskirts.chunks.size(); ++n) {
+    for (size_t n = g->wallsOnly ? ours : 0; n < ours + g->outskirts.chunks.size(); ++n) {
         const bool past = n >= ours;
         const size_t k = past ? n - ours : n;
+        if (past && g->shell && !g->shellParts.shown(k, standsIn, effects_.ceiling3d, effects_.caveVault)) continue;
         if (past && (effects_.hidePart == 1 ? k < g->ringChunks
                                             : effects_.hidePart == 2 && k >= g->ringChunks && k < g->stepsFrom))
             continue;
@@ -502,7 +517,8 @@ void Renderer11::drawOwnWorld11() {
     parallelChunks(seen.size(), [&](size_t n) {
         if (seen[n].colours) ownsea::colours(*g, seen[n].which, seen[n].chunk, light, o.colours[seen[n].which]);
     });
-    const std::vector<uint8_t>* leftOut = !g->fillerTextures.empty() ? &g->fillerTextures : nullptr;
+    const std::vector<uint8_t>* leftOut =
+        !g->shell && !g->fillerTextures.empty() ? &g->fillerTextures : nullptr;
     o.groundLists.begin(o.ids.size(), seamsWanted(), leftOut);
     for (const Seen& s : seen) {
         const terrain::Mesh& mesh = ownsea::meshOf(*g, s.which);
@@ -539,6 +555,7 @@ void Renderer11::drawOwnWorld11() {
     o.draws.clear();
     o.layers.clear();
     static const uint8_t kNone[3 * 40] = {};  // the record's draw: three vertices of nothing (ground_vs reads its own)
+    const uint8_t behind = own_ground::behindOf(view, axes);  // the walls and ceilings are not seen from without
     uint32_t room = 0;
     const auto put = [&](const DrawCmd& cmd, uint8_t layer, const card::Draw& dr, uint32_t bits, bool models) {
         o.rec.draw(cmd, kNone, 3, nullptr, 0);
@@ -557,7 +574,7 @@ void Renderer11::drawOwnWorld11() {
                                                        land      ? own_ground::Edges::Repeat
                                                        : clamped ? own_ground::Edges::Clamp
                                                                  : own_ground::Edges::Game,
-                                                       0));
+                                                       0, behind));
         cmd.texture[0] = t < o.ids.size() ? o.ids[t] : 0;
         cmd.texture[1] = o.atlas;
         cmd.primitive = d3d7::PT_TRIANGLELIST;
@@ -600,11 +617,13 @@ void Renderer11::drawOwnWorld11() {
     flushBatch();
     groundDraw_ = GroundDraw11{};
     seamPass_ = ownSoft_ = ownPass_ = false;
-    o.drawn = o.ringDrawn = true;
+    o.drawn = true;
+    o.ringDrawn = !g->wallsOnly;
     o.triangles += room / 3;
     if (++o.frames == 600)
-        LOG_INFO("near ring: %s - 600 pictures of the world past its edges: %.0f triangles, %.1f chunks' colours a "
-                 "picture (Direct3D 11)", g->map.c_str(), double(o.triangles) / 600.0, double(o.sentChunks) / 600.0);
+        LOG_INFO("own ground: %s - 600 pictures of the %s: %.0f triangles, %.1f chunks' colours a picture (Direct3D "
+                 "11)", g->map.c_str(), g->wallsOnly ? "walls and ceilings round its rooms" : "world past its edges",
+                 double(o.triangles) / 600.0, double(o.sentChunks) / 600.0);
 }
 
 // ground_vs's constants: the map's own ground and models cut where the game draws nearer than that itself

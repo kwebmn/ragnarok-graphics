@@ -560,11 +560,6 @@ uint32_t Shading::diffuseAt(float x, float z) const {
     return out;
 }
 
-uint32_t Shading::landColour(uint32_t corner) const {
-    if (corner < corners_.size() && corners_[corner]) return drawn_[corner];
-    return corner < land_.size() ? byFactors(land_[corner], factors_) : mean();
-}
-
 int channelsApart(uint32_t a, uint32_t b) {
     int most = 0;
     for (int shift = 0; shift <= 16; shift += 8)

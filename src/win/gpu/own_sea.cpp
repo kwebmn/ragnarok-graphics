@@ -307,22 +307,12 @@ void colours(const OwnGround& g, int which, size_t chunk, const Light& light, st
             // neighbours' ground and the land past the edges - the game's own light on them worked out as the map was
             // read (core/ring_colour, core/outskirts; before: the edge's colour times their slope's against the flat's,
             // the light laid twice), in the factors of the moment; a soft picture's alpha its own. In the smooth hills'
-            // light as ours beside them, by the normals in their vertices
-            if (which == 2 && !g.pitWalls) {
+            // light as ours beside them, by the normals in their vertices - 3.0.29-beta.63: but for the walls and the
+            // ceilings of a map under a roof, whose light is all in them (core/shells)
+            if (which == 2) {
                 const uint32_t game = own_ground::byFactors(tv.color, light.factors);
-                const bool hill = light.on && !terrain::isWall(tv);
+                const bool hill = light.on && !terrain::isWall(tv) && bt.layer != terrain::kShell;
                 colours[v] = hill ? own_ground::lighted(game, relief.at(tv.normal)) : game;
-                continue;
-            }
-            if (which == 2) {  // 3.0.22-beta.22: a pit's wall - its floor's corner's times its own light
-                const uint32_t floor = shading.landColour(tv.blend & 0xFFFFFFu);
-                uint32_t c = floor & 0xFF000000u;
-                for (int part = 0; part < 3; ++part) {
-                    const float slope = float((tv.color >> (part * 8)) & 0xFFu) / 127.5f;
-                    const float channel = float((floor >> (part * 8)) & 0xFF) * slope;
-                    c |= uint32_t(std::clamp(int(channel + 0.5f), 0, 255)) << (part * 8);
-                }
-                colours[v] = c;
                 continue;
             }
             // 3.0.7-beta.3 (R-YXZM7Y): a wall in the game's light on it (terrain::wallLight), not the ground's

@@ -4,13 +4,11 @@
 #include <cmath>
 #include <cstdio>
 
-#include "core/cave_vault.hpp"
 #include "core/ground_cells.hpp"
 #include "core/ground_holes.hpp"
 #include "core/ground_steps.hpp"
 #include "core/outdoors.hpp"
 #include "core/ring_light.hpp"
-#include "core/room_blocks.hpp"
 #include "core/snow_hold.hpp"
 #include "core/text.hpp"
 #include "core/vessels.hpp"
@@ -26,24 +24,30 @@ MapWorld::OwnMaking::OwnMaking(Reading& of, gnd::Ground&& its)
     : reading(of), name(of.name), w(of.w), set(of.wished.settings), run(of.run), own(of.own), full(std::move(its)),
       landBranch(of.run != nullptr), lightBranch(of.run != nullptr), middlesBranch(of.run != nullptr),
       tintsBranch(of.run != nullptr), castersBranch(of.run != nullptr), cellsBranch(of.run != nullptr),
-      topsBranch(of.run != nullptr), vesselsBranch(of.run != nullptr) {
+      topsBranch(of.run != nullptr), vesselsBranch(of.run != nullptr), shellBranch(of.run != nullptr) {
     landAlone = own->nearOnly && set.landPast && !view3d::hungMap(name);
     for (const char c : name) seed = (seed ^ uint8_t(c)) * 16777619u;
 }
 
 void MapWorld::OwnMaking::make() {
-    dressRooms();
+    const bool open = outdoors(name);
+    askShells();
+    if (own->wallsOnly && !shell.wanted) return own.reset();  // nothing to draw there
     mendGround();
     splitFiller();
     nearFrom = GetTickCount64();
     readOurModels();
     readRound();
     readTextures();
-    tellLand();
+    // past its edges the land; 3.0.29-beta.63: under a roof the rooms' walls and ceilings, the caves' roofs - no land,
+    // which was made there too till then and never drawn
+    if (open) tellLand();
+    else planShells();
     reading.goOn();
+    if (own->wallsOnly) return makeShellsAlone();
     // 3.0.27-beta.70 (F167): the next maps' ground and the land's plan on a thread of their own, the lights on another
     // while the pictures are read and the models placed
-    landBranch.begin([this] { planLand(); });
+    if (open) landBranch.begin([this] { planLand(); });
     lightBranch.begin([this] { easeLights(); });
     shadeGround();
     addPictures();
@@ -58,15 +62,16 @@ void MapWorld::OwnMaking::make() {
     if (merged) tintsBranch.begin([this] { tintRing(); });  // 3.0.29-beta.46: the ring's own colours meanwhile
     buildGround();
     // 3.0.29-beta.46: what the sun's shadows are cast from meanwhile (sunCastersOf)
-    sunHere = !own->wallsOnly && !own->nearOnly && set.sunShadows && outdoors(name);
+    sunHere = !own->nearOnly && set.sunShadows && open;
     if (run && sunHere) castersBranch.begin([this] { casters = sunCastersOf(*own); });
-    buildLand();
+    if (open) buildLand();
+    else buildShells();
     reading.goOn();
     // 3.0.27-beta.70 (F167): on another while its waters are made and what follows; the sun's shadows told of our tops
     // (sunTopsOf) beside them, 3.0.29-beta.46: the ships' waters too
     if (run && sunHere) topsBranch.begin([this] { own->sunTops = sunTopsOf(*own); });
     cellsBranch.begin([this] { countCells(); });
-    if (w.waterKnown && w.waterType != 4) vesselsBranch.begin([this] { sailWaters(); });
+    if (open && w.waterKnown && w.waterType != 4) vesselsBranch.begin([this] { sailWaters(); });
     layWaters();
     layFarWaters();
     layLidWaters();
@@ -80,26 +85,6 @@ void MapWorld::OwnMaking::make() {
     const own_ground::Room room = fitMemory();
     if (own && sunHere) castSun(room);
     leaveTheRest();
-}
-
-// 3.0.20-beta.71 (the owner's check list, 18 «есть стены чёрные», his pick (a) of the interiors' options): in a house
-// the makers' black blocks beside the rooms given the room's own wall picture - for the 3D view (core/room_blocks);
-// before the filler's own textures and the pictures
-void MapWorld::OwnMaking::dressRooms() {
-    if (!set.roomWalls || !cave_vault::ceilingFor(name, outdoors(name))) return;
-    const rooms::Map houseRooms = rooms::build(full);
-    roomblocks::Done dressed = roomblocks::dress(full, houseRooms);
-    if (dressed.tops || dressed.sides || dressed.made) {
-        own->fromAbove = std::move(dressed.fromAbove);
-        own->madeTextures.assign(own->fromAbove.size(), 0);
-        for (size_t t = 0; t < own->fromAbove.size(); ++t)
-            own->madeTextures[t] = own->fromAbove[t] == roomblocks::kNotDrawn ? 1 : 0;
-        LOG_INFO("own ground: %s - the black blocks beside %zu of its %d room(s) given the "
-                 "room's wall picture for the 3D view: %zu tops, %zu black sides, %zu sides made "
-                 "where the makers left none ([view3d] room_walls); from above as they were",
-                 name.c_str(), dressed.rooms, houseRooms.count, dressed.tops, dressed.sides,
-                 dressed.made);
-    }
 }
 
 void MapWorld::OwnMaking::mendGround() {
@@ -139,6 +124,10 @@ void MapWorld::OwnMaking::splitFiller() {
     own->fillerCells = outskirts::fillerCellsOf(full, filler, &wetFrame);
     size_t cells = 0;
     for (const uint8_t f : own->fillerCells) cells += f == 1 ? 1 : 0;  // not kNoGround
+    // 3.0.27-beta.47: no land past a room's edges - the void round it a hole of its own: its corners' dark the floor's
+    // and the walls' over them, as in the game
+    if (set.roomWalls && !outdoors(name))
+        std::replace(own->fillerCells.begin(), own->fillerCells.end(), outskirts::kNoGround, outskirts::kHole);
     if (cells)
         LOG_INFO("own ground: %s - %zu cells of the makers' filler round its ground (a black "
                  "ring): the 3D view's land takes them", name.c_str(), cells);
@@ -255,6 +244,7 @@ void MapWorld::OwnMaking::addPictures() {
     // day): the land's own names for the ground's pictures - the same ones, drawn again and again
     // (outskirts::Options::landTextures, OwnGround::Picture::of); the next maps' after them
     // 3.0.27-beta.62 (F152): the neighbours' as well - the land past them in those
+    if (!outdoors(name)) return;  // (under a roof none)
     landTextures = int(own->textures.size());
     for (size_t t = 0; t < size_t(landTextures); ++t) {
         OwnGround::Picture named;
@@ -443,7 +433,7 @@ void MapWorld::OwnMaking::holdSnow() {
 // wall): walls for the steps of our own ground the makers left without one - the third mesh's last chunks, drawn in the
 // 3D view alone; behind what the models show there
 void MapWorld::OwnMaking::closeSteps() {
-    if (own->pitWalls || own->outskirts.chunks.empty()) return;
+    if (own->shell || own->outskirts.chunks.empty()) return;  // (a room's are its walls': core/room_shell)
     LARGE_INTEGER from, to, hz;
     QueryPerformanceCounter(&from);
     const auto clearOf = [](const std::vector<OwnGround::Picture>& pictures) {
@@ -535,7 +525,7 @@ own_ground::Room MapWorld::OwnMaking::fitMemory() {
         // 3.0.20-beta.42: and the sea with it - without the land the sea lay round the dry sides too
         std::vector<float>().swap(own->seaFrame);
         own->sea = vessels::SeaGrid();  // 3.0.24-beta.131: no ships on a sea not drawn
-        std::vector<uint8_t>().swap(own->edgeCorners);
+        own->shell = false;
     }
     own->seaBlocks = own_ground::seaBlocksOf(own->seaFrame, float(outskirts::kSeaTile) * full.zoom);
     if (room == own_ground::Room::Coarse) {  // the plain ground near too (distant empty: mesh all)
@@ -550,19 +540,14 @@ own_ground::Room MapWorld::OwnMaking::fitMemory() {
                  : room == own_ground::Room::None   ? ": none of it - the game's own ground"
                                                     : "");
     if (room == own_ground::Room::None) own.reset();
-    if (whiteRisk) own.reset();  // 3.0.18-beta.204
-    // 3.0.23-beta.6: for its walls alone - the far models and the water not wanted (the game's own, as with «Своя
-    // земля» off); none of its walls built: nothing to draw
+    if (whiteRisk && own && !own->wallsOnly) own.reset();  // 3.0.18-beta.204
     // 3.0.24-beta.62: for the near ring alone and none of it built (no neighbour read): nothing to draw
     if (own && own->nearOnly && !own->nearRing) own.reset();
+    // 3.0.23-beta.6: for its walls and ceilings alone - none of them: nothing to draw
     if (own && own->wallsOnly) {
-        own->models = terrain::Mesh();
-        std::vector<OwnGround::Picture>().swap(own->modelTextures);
-        std::vector<OwnGround::Picture>().swap(own->waterPictures);
-        own->water = decltype(own->water)();
-        if (!own->pitWalls) own.reset();
+        if (!own->shell) own.reset();
         else
-            LOG_INFO("own ground: %s - read for the 3D view's room walls alone («Своя земля» off): "
+            LOG_INFO("own ground: %s - read for the 3D view's room walls and ceilings alone («Своя земля» off): "
                      "the game's ground stays its own", name.c_str());
     }
     return room;

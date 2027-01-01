@@ -311,24 +311,6 @@ TEST(own_ground_fog_summed_in_parts_is_the_fog_one_by_one) {
     CHECK(!clear.fogged() && clear.specularAt(500.0f) == (0xFF000000u | 0x445566u));
 }
 
-// 3.0.22-beta.22 (the pits' walls, core/pit_walls): a wall's colour by its floor's corner - as the game draws it once
-// seen; not yet: the file's (3.0.27-beta.47), none known: the map's mean
-TEST(own_ground_a_pits_walls_colour_by_the_floors_corner) {
-    own_ground::Shading s;
-    s.reset(4, 4, 10.0f);
-    for (int j = 0; j <= 4; ++j)
-        for (int i = 0; i <= 4; ++i)
-            if (!(i == 4 && j == 4))
-                s.note(float(i - 2) * 10.0f, float(j - 2) * 10.0f, i == 1 && j == 1 ? 0xFF404040u : 0xFFE0E0E0u, true);
-    CHECK_EQ(s.landColour(1 * 5 + 1), 0xFF404040u);
-    CHECK_EQ(s.landColour(4 * 5 + 4), s.meanColour());  // not drawn yet
-    CHECK_EQ(s.landColour(999999u), s.meanColour());    // none such
-    own_ground::Shading filed;
-    filed.reset(4, 4, 10.0f);
-    filed.setFile(std::vector<uint32_t>(25, 0xFF000000u), std::vector<uint32_t>(25, 0xFF808080u));
-    CHECK_EQ(filed.landColour(4 * 5 + 4), 0xFF808080u);
-}
-
 // 3.0.20-beta.42 (the audit of the horizon): a triangle cut at view depths into the pieces between them - for what
 // must run straight across a piece: the fog's line, flat nearer than where it begins and past where it ends, and the
 // depth squeezed past the far plane. Beta.31's sea, eight triangles from the eye to the horizon, took the fog between
@@ -829,7 +811,6 @@ TEST(own_ground_the_filler_keeps_the_games_dark_where_no_land_is_drawn) {
     // no land past the edges: the last cell of the room from white down to the dark, as the game draws it
     CHECK(std::abs(channel(s.diffuseAt(-5.0f, 0.0f)) - 0x88) <= 2);
     CHECK(channel(s.diffuseAt(-10.0f, 0.0f)) == 0xFF && channel(s.diffuseAt(-0.01f, 0.0f)) <= 0x11);
-    CHECK(channel(s.landColour(4)) == 0xFF);  // the land's by it, were it drawn
     s.takeChanged(changed, meanMoved, dark);
     CHECK(changed.empty() && !meanMoved);
     CHECK(dark == (std::vector<uint32_t>{4u, 13u}));  // our own cells round them made again

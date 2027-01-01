@@ -168,9 +168,9 @@ struct EffectSettings {
     // it was cut as by a knife
     bool cameraWalls3d = true;
     bool nearFade3d = true;
-    // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options, «ок, а»): [view3d] room_walls - in a house's
-    // map the makers' black blocks beside the rooms given the room's own wall picture in the 3D view
-    // (core/room_blocks; where the driver draws the ground itself); 3.0.27-beta.77: a change shows at once
+    // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options, «ок, а»): [view3d] room_walls - on a map under a
+    // roof the 3D view's walls and ceilings round its rooms, the rock over its caves (3.0.29-beta.63: core/shells; till
+    // then the map's own pictures on the makers' black); 3.0.27-beta.77: a change shows at once
     bool roomWalls3d = true;
     // 3.0.20-beta.72 (the owner: «горизонт ... сделать бы его красивее», «да, нужны подробности»): [view3d] ranges -
     // far ranges along the 3D view's horizon (view3d::Ranges, skyAlong)

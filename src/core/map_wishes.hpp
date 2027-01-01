@@ -9,11 +9,10 @@ namespace uagfx::mapwishes {
 
 struct Settings {
     bool ownGround = false;  // 3.0.4-beta.10: [effects] own_ground, «Своя земля»
-    // 3.0.20-beta.71: [view3d] room_walls - a house's black blocks beside its rooms in the rooms' wall pictures
-    // (core/room_blocks), its open sides closed (core/pit_walls)
+    // 3.0.20-beta.71: [view3d] room_walls - 3.0.29-beta.63: the walls and the ceilings round a map's rooms, the roofs
+    // over its caves (core/shells)
     bool roomWalls = true;
-    bool walls = false;      // 3.0.23-beta.6: under a roof those walls wanted even with «Своя земля» off
-    bool flatWalls = false;  // 3.0.23-beta.8: and their mesh alone, for Direct3D 11's 3D view
+    bool walls = false;  // 3.0.23-beta.6: under a roof those walls wanted even with «Своя земля» off
     // 3.0.22-beta.16 (the owner's R-D675ZA «склейка не очень», R-PTSZNW «горы в небе»): the hills and mountains of the
     // land past the edges - off under the horizon panorama: they hid its own mountains' feet, a second land before it
     bool outskirtsRelief = true;

@@ -33,7 +33,10 @@ struct Moment {
 };
 Moment at(ExpGainLook look, bool job, bool alone, float ms);  // `alone`: the other one gave nothing
 float restHigh(bool job, bool alone);  // its digits' height where it stands
-constexpr uint64_t kLifeMs = 1950;  // all of them gone by then
+// 3.0.29-beta.63: not at once - the number of the blow that killed starts from the same place (live 1.01.2027: one lay
+// in the other)
+constexpr uint64_t kWaitMs = 300;
+constexpr uint64_t kLifeMs = kWaitMs + 1950;  // all of them gone by then
 
 // The glyphs of «+1234 EXP»: each one's box in whole pixels, the number's middle at (x, y), its digits `high`; five
 // figures and more by threes. `dots`: the glyphs' sizes in the file

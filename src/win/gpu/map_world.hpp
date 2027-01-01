@@ -112,10 +112,6 @@ public:
     void setSettings(const Settings& now);
     void sunUp();
     const OwnGround* ownGround() const { return read_.own && read_.own->map == shown_ ? read_.own.get() : nullptr; }
-    // 3.0.23-beta.8 (the owner: «стены комнат на Direct3D 11»): the room walls' mesh alone read with a map under a roof
-    // (core/pit_walls, raised to the ceiling) - Direct3D 11's 3D view draws them flat (core/flat_walls); empty: none
-    void setFlatWalls(bool wanted);
-    const terrain::Mesh& flatWalls() const { return read_.flatWalls; }
     // 3.0.25-beta.6 (the seasons page's 21; [effects] holiday_garlands): a town's garlands' bulbs along its roofs'
     // eaves (core/garlands), the file's places - read with the map while wanted; turned on in a town read without
     // them, it is read again. None: not wanted, not a town, not read yet. 3.0.25-beta.13 ([effects] season_icicles):
@@ -174,7 +170,6 @@ private:
         bool wallsColourKnown = false;
         VaultRock rock;                  // 3.0.20-beta.54: a dungeon's own rock for its vault
         rooms::Map rooms;                // 3.0.20-beta.57: a house's rooms
-        terrain::Mesh flatWalls;         // 3.0.23-beta.8: the room walls' mesh alone (Direct3D 11)
         std::unique_ptr<OwnGround> own;  // 3.0.4-beta.10
     };
     // the thread's (map_reading.hpp): what it shares with the rest, what it keeps, one map read, its own ground made

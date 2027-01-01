@@ -24,8 +24,16 @@ struct Map {
 };
 constexpr int kWiden = 2, kLeastCells = 12, kMost = 254;
 Map build(const gnd::Ground& g);
+// 3.0.29-beta.63: the same of floors found elsewhere (roomshell::Plan::regions - those one walks over, from 1 on; the
+// ones past kMost are all kMost). Here every cell is widened to the nearest's: whatever stands between two rooms -
+// their walls' backs, a pit, a house seen from without - goes with the one it is nearer to. No heights
+Map of(int width, int height, float zoom, const std::vector<uint16_t>& regions);
+inline uint8_t numberOf(int region) { return uint8_t(region < kMost ? region : kMost); }
 // the room at a place of the map's file (its middle at 0, 0), a room's widened cells its own; 0: none
 int roomAt(const Map& m, float x, float z);
+// the room the player stands in: at the place the view looks at, `targetZ` before its eye (0, not known: at the eye) -
+// viewToWorld's rows, the map's axes as in roomOfDraw
+int roomSeen(const Map& m, const float viewToWorld[12], float targetZ, int axisX, int axisZ);
 // 3.0.20-beta.59 (R-4Q8PHP «просматриваются порталы через стены»): the room a draw of the game's stands in - its first
 // corners (four at most; each x, y on the game's screen, z, 1 / depth first; `stride` bytes apart) put back into the
 // world by the view (viewToWorld's rows: the view's right, down and forward in the world, the eye; f0, f1, cx, cy

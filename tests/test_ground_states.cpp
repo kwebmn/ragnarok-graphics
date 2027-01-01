@@ -62,6 +62,72 @@ TEST(ground_states_the_lands_pictures_repeated_the_chunks_own_clamped) {
     }
 }
 
+// 3.0.29-beta.63: a room's walls and ceilings as its ground, but for the side they are seen from behind
+TEST(ground_states_a_rooms_shell_as_its_ground_but_not_from_behind) {
+    const DrawSetup like = gamesGround();
+    for (const Edges edges : {Edges::Game, Edges::Repeat})
+        for (const bool keyed : {false, true})
+            for (const uint32_t behind : {d3d7::CULL_CW, d3d7::CULL_CCW}) {
+                const DrawSetup s = own_ground::stateOf(like, terrain::kShell, keyed, edges, 2, uint8_t(behind));
+                DrawSetup want = own_ground::stateOf(like, terrain::kGround, keyed, edges, 2, uint8_t(behind));
+                CHECK(want.cull == d3d7::CULL_NONE);  // the ground itself from both sides, whatever is told
+                want.cull = uint8_t(behind);
+                CHECK(s == want);
+            }
+    CHECK(own_ground::stateOf(like, terrain::kShell, false, Edges::Game, 0).cull == d3d7::CULL_NONE);
+}
+
+namespace {
+
+// how a triangle of the map's file runs on the screen: above 0 clockwise (x to the right, y down)
+float turnOnScreen(const own_ground::View& view, const map::Axes& axes, const float at[3][3]) {
+    const camera::Projection p = camera::projectionFor(800, 600);
+    own_ground::Tl2 on[3]{};
+    for (int k = 0; k < 3; ++k) CHECK(own_ground::place(view, p, axes, at[k], on[k]));
+    return (on[1].x - on[0].x) * (on[2].y - on[0].y) - (on[1].y - on[0].y) * (on[2].x - on[0].x);
+}
+
+}  // namespace
+
+// A wall and a ceiling seen from before and from behind, the map's axes turned every way, the view itself mirrored or
+// not: behindOf names the way round they run when seen from behind
+TEST(ground_states_the_side_a_shell_is_seen_from_behind_by) {
+    // both wound so that (b - a) x (c - a) points to the side they are seen from: the wall's +z, the ceiling's +y
+    // (down)
+    const float wall[3][3] = {{-10, -10, 0}, {10, -10, 0}, {-10, 10, 0}};
+    const float ceiling[3][3] = {{-10, 0, -10}, {-10, 0, 10}, {10, 0, -10}};
+    int seen = 0;
+    for (const int mirrored : {0, 1})
+        for (int turned = 0; turned < 8; ++turned) {
+            const map::Axes axes{int8_t(turned & 1 ? -1 : 1), int8_t(turned & 2 ? -1 : 1), int8_t(turned & 4 ? -1 : 1)};
+            for (const int from : {1, -1})        // its seen side, its back
+                for (const bool above : {false, true}) {
+                    // the eye 100 before the face along its own way in the world, looking back at it, a little aside
+                    const float way[3] = {0.0f, above ? float(from * axes.y) : 0.0f,
+                                          above ? 0.0f : float(from * axes.z)};
+                    own_ground::View v{};
+                    // forward = -way; right and down across it: r[0 3 6] the right, r[1 4 7] the down, r[2 5 8] on
+                    const float on[3] = {-way[0], -way[1], -way[2]};
+                    const float down[3] = {0.0f, above ? 0.0f : 1.0f, above ? 1.0f : 0.0f};
+                    // right = down x on (x right, y down, z on: right-handed), mirrored: the other way
+                    float right[3] = {down[1] * on[2] - down[2] * on[1], down[2] * on[0] - down[0] * on[2],
+                                      down[0] * on[1] - down[1] * on[0]};
+                    for (float& r : right) r *= mirrored ? -1.0f : 1.0f;
+                    for (int k = 0; k < 3; ++k)
+                        v.r[k * 3] = right[k], v.r[k * 3 + 1] = down[k], v.r[k * 3 + 2] = on[k],
+                                    v.eye[k] = way[k] * 100.0f + right[k] * 3.0f + down[k] * 2.0f;
+                    const float turn = turnOnScreen(v, axes, above ? ceiling : wall);
+                    CHECK(turn != 0.0f);
+                    const bool clockwise = turn > 0.0f;
+                    const uint8_t behind = own_ground::behindOf(v, axes);
+                    // left out exactly when seen from behind
+                    CHECK_EQ(behind == d3d7::CULL_CW ? clockwise : !clockwise, from < 0);
+                    ++seen;
+                }
+        }
+    CHECK_EQ(seen, 64);
+}
+
 TEST(ground_states_a_keyed_picture_cut_whatever_its_edges) {
     const DrawSetup like = gamesGround();
     for (const Edges edges : {Edges::Game, Edges::Clamp, Edges::Repeat}) {

@@ -4597,7 +4597,9 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
     [branch] if (holeUz > 0.5) {
         float3 eye = float3(r9, r10, r11);
         float3 world = eye + seen.x * float3(r0, r1, r2) + seen.y * float3(r3, r4, r5) + seen.z * float3(r6, r7, r8);
-        if (otherRoom(world.xz)) return float4(underVault(normalize(world - eye), sourceRect.rgb), 1.0);
+        // 3.0.29-beta.63: asked a little nearer to the eye - a wall of ours stands on its room's very border
+        float3 way = normalize(world - eye);
+        if (otherRoom(world.xz - way.xz * 0.5)) return float4(underVault(way, sourceRect.rgb), 1.0);
     }
     float dist = length(seen);
     float reach = max(sourceRect.w, 1.0);

@@ -41,12 +41,12 @@ TEST(map_reads_a_wish_told_in_time) {
     CHECK(!r.inTime("ra_fild03", Look::Eaves));
     r.look(Look::Ground);
     CHECK(!r.inTime("rachel", Look::Ground));  // too late for the own ground's, in time for those after it
-    CHECK(r.inTime("rachel", Look::FlatWalls) && r.inTime("rachel", Look::Eaves));
-    CHECK(r.inTime("rachel", Look::Snow));  // 3.0.27-beta.51: the snow's, while the neighbours' ground is made
+    CHECK(r.inTime("rachel", Look::Snow) && r.inTime("rachel", Look::Eaves));
+    // 3.0.27-beta.51: the snow's, while the neighbours' ground is made
     r.look(Look::Snow);
-    CHECK(!r.inTime("rachel", Look::Snow) && r.inTime("rachel", Look::FlatWalls));
+    CHECK(!r.inTime("rachel", Look::Snow) && r.inTime("rachel", Look::Eaves));
     r.look(Look::Eaves);
-    CHECK(!r.inTime("rachel", Look::FlatWalls) && !r.inTime("rachel", Look::Eaves));
+    CHECK(!r.inTime("rachel", Look::Eaves));
     r.done(serial);
     CHECK(!r.inTime("rachel", Look::Ground) && !r.inTime("rachel", Look::Eaves));
 }

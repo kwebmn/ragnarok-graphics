@@ -572,10 +572,11 @@ bool Renderer::Impl::putUpWorld(const OwnGround& g, bool pause, int inList) {
             o.groundUp = true;  // 3.0.4-beta.27: before the models' and the water's pictures
             unsigned made = 0, own = 0;
             for (uint32_t id : o.ids) made += id != 0;
-            for (const OwnGround::Picture& pic : g.textures) own += pic.of < 0 ? 1 : 0;  // .27-beta.46: not the land's
+            for (const OwnGround::Picture& pic : g.textures)  // .27-beta.46: not the land's; .29-beta.63: nor those of
+                own += pic.of < 0 && (!g.wallsOnly || !pic.levels.empty()) ? 1 : 0;  // the game's ground alone
             LOG_INFO("own ground: %s's pictures up - %u of %u textures, lightmaps %dx%d; %s", g.map.c_str(), made,
                      own, g.atlas.width, g.atlas.height,
-                     g.wallsOnly ? "its room walls drawn in the 3D view, the ground the game's"
+                     g.wallsOnly ? "its rooms' walls and ceilings drawn in the 3D view, the ground the game's"
                                  : "the game's ground left out from now");
         }
         if (what == What::Nothing) {
@@ -1244,14 +1245,20 @@ bool Renderer::Impl::drawOwnGround() {
     o.shading.fit();
     // 3.0.20-beta.30 (the owner's «6,7,8,9», 6): in the 3D view on a map under the sky the land past its edges too
     // (core/outskirts.hpp) - its chunks after the map's, the third mesh
-    // 3.0.22-beta.22 (R-GK3ZCT): indoors the walls raised over the pits there (core/pit_walls)
+    // 3.0.29-beta.63: indoors the walls, the ceilings and the roofs of its rooms and caves there (core/shells)
     // 3.0.27-beta.16 (RO Classic+ idea 21): in the game's own view the ring's while it is drawn
     const bool outskirts =
-        nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->pitWalls, nearRingDrawn()) &&
+        nearring::outskirtsInView(camera::wideView(), mapOutdoors, g->shell, nearRingDrawn()) &&
         !g->outskirts.chunks.empty();
+    // of a room's shells its own alone while the other rooms are left out ([view3d] one_room)
+    const bool shell = outskirts && g->shell;
+    const int room = shell && effects.oneRoom3d
+                         ? rooms::roomSeen(g->shellRooms, viewToWorld, cameraTargetZ, axes.x, axes.z)
+                         : 0;
+    o.roofed = shell && g->shellParts.roofed(room, effects.ceiling3d, effects.caveVault);
     // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: the rooms' edges cut hard): the game's own dark at the filler's corners
     // while no land lies past them
-    o.shading.setLandShown(outskirts && !g->pitWalls);
+    o.shading.setLandShown(outskirts && !shell);
     tellOwnTops();
     // the corners the game gave another colour: the chunks round them made again
     bool meanMoved = false;
@@ -1270,12 +1277,6 @@ bool Renderer::Impl::drawOwnGround() {
     if (meanMoved) {
         for (std::vector<uint8_t>& f : o.fresh) std::fill(f.begin(), f.end(), uint8_t(0));
     } else {
-        // a corner of the floor a pit's wall takes its colour from - the walls' chunks made again, a few a picture (as
-        // in a moved light)
-        bool edgeChanged = false;
-        for (uint32_t c : o.changed) edgeChanged = edgeChanged || (c < g->edgeCorners.size() && g->edgeCorners[c]);
-        if (edgeChanged)
-            for (uint8_t& f : o.fresh[2]) f = f ? uint8_t(2) : uint8_t(0);
         for (const std::vector<uint32_t>* corners : {&o.changed, &o.changedDark})
             for (uint32_t c : *corners) {
                 const int i = int(c % uint32_t(g->width + 1)), j = int(c / uint32_t(g->width + 1));
@@ -1349,6 +1350,8 @@ bool Renderer::Impl::drawOwnGround() {
     now.outskirts = outskirts;        // 3.0.27-beta.17: the ring's switches likewise
     now.modelsByGame = o.modelLikeKnown;  // 3.0.27-beta.69
     now.wide = camera::wideView();    // 3.0.27-beta.58: the steps' walls are the 3D view's
+    now.room = room;                  // 3.0.29-beta.63: whose shells, and their switches
+    now.shells = uint8_t((effects.ceiling3d ? 1 : 0) | (effects.caveVault ? 2 : 0));
     now.valid = true;
     // 3.0.4-beta.32 (R-Q3W727): the models' colours learnt anew at most every kModelsColoursEvery pictures
     const bool same = o.made.valid && !meanMoved && !lightMoved && !o.factorsMoved && !o.lightPending &&
@@ -1362,7 +1365,7 @@ bool Renderer::Impl::drawOwnGround() {
                       o.made.gameModels == now.gameModels && o.made.onCard == now.onCard &&
                       o.made.sunless == now.sunless && o.made.hidePart == now.hidePart &&
                       o.made.outskirts == now.outskirts && o.made.modelsByGame == now.modelsByGame &&
-                      o.made.wide == now.wide;
+                      o.made.wide == now.wide && o.made.room == now.room && o.made.shells == now.shells;
     size_t chunks = o.madeChunks, vertices = o.madeVertices, triangles = o.madeTriangles;
     if (same) ++o.reused, ++o.minuteReused, o.sinceMade = std::min(o.sinceMade + 1, 1 << 20);
     if (!same && o.made.valid) {  // 3.0.4-beta.27: the first reason found
@@ -1392,15 +1395,14 @@ bool Renderer::Impl::drawOwnGround() {
         uint32_t states[terrain::kLayers][2][3];
         for (auto& layer : states)
             for (auto& keyed : layer) std::fill(std::begin(keyed), std::end(keyed), ~0u);
+        const uint8_t behind = own_ground::behindOf(view, axes);  // the shells are not seen from without
         const auto stateIn = [&](uint8_t layer, bool keyed, own_ground::Edges edges) {
             uint32_t& kept = states[std::min<int>(layer, terrain::kLayers - 1)][keyed ? 1 : 0][size_t(edges)];
-            if (kept == ~0u) kept = o.rec.addState(own_ground::stateOf(o.like, layer, keyed, edges, seamsView));
+            if (kept == ~0u)
+                kept = o.rec.addState(own_ground::stateOf(o.like, layer, keyed, edges, seamsView, behind));
             return kept;
         };
         // 3.0.20-beta.20: a layer's texture's draw - its state, its pictures (the record's room made by place below)
-        // 3.0.20-beta.71 (core/room_blocks): a house's blocks dressed in their rooms' wall pictures show them in
-        // the 3D view alone - from above their faces take the makers' black they had
-        const bool dressedShown = camera::wideView();
         const auto drawOf = [&](uint8_t layer, size_t t) {
             DrawCmd cmd;
             const auto pictureAt = [g](size_t k) { return k < g->textures.size() ? &g->textures[k] : nullptr; };
@@ -1413,10 +1415,7 @@ bool Renderer::Impl::drawOwnGround() {
                                 land      ? own_ground::Edges::Repeat
                                 : clamped ? own_ground::Edges::Clamp
                                           : own_ground::Edges::Game);
-            const size_t shown = !dressedShown && t < g->fromAbove.size() && g->fromAbove[t] >= 0
-                                     ? size_t(g->fromAbove[t])
-                                     : t;
-            cmd.texture[0] = shown < o.ids.size() ? o.ids[shown] : 0;
+            cmd.texture[0] = t < o.ids.size() ? o.ids[t] : 0;
             cmd.keyed[0] = keyed;
             cmd.texture[1] = sunless ? o.atlasSunless : o.atlas;  // 3.0.20-beta.50: no painted shadows under ours
             cmd.primitive = d3d7::PT_TRIANGLELIST;
@@ -1438,12 +1437,9 @@ bool Renderer::Impl::drawOwnGround() {
         jobs.clear();
         // 3.0.20-beta.48 (the audit's question 3): where the land is drawn the makers' filler round the ground is
         // left out - the land lies there (a black ring between the ground and it until now)
-        // 3.0.20-beta.71: and from above the sides made for a house's dressed blocks - the makers left none there
-        const std::vector<uint8_t>* leftOut = outskirts && !g->pitWalls && !g->fillerTextures.empty()
-                                                  ? &g->fillerTextures
-                                              : !dressedShown && !g->madeTextures.empty() ? &g->madeTextures
-                                                                                           : nullptr;
-        o.fillerLeftOut = leftOut && leftOut == &g->fillerTextures;  // 3.0.27-beta.24: the sun's casters likewise
+        const std::vector<uint8_t>* leftOut =
+            outskirts && !shell && !g->fillerTextures.empty() ? &g->fillerTextures : nullptr;
+        o.fillerLeftOut = leftOut != nullptr;  // 3.0.27-beta.24: the sun's casters likewise
         const size_t mapChunks = g->mesh.chunks.size();
         // 3.0.23-beta.6: for the room walls alone - the third mesh's chunks only (the ground the game's)
         for (size_t n = g->wallsOnly ? mapChunks : 0; n < mapChunks + (outskirts ? g->outskirts.chunks.size() : 0);
@@ -1457,6 +1453,7 @@ bool Renderer::Impl::drawOwnGround() {
             // 3.0.27-beta.58 (F121): the walls of our ground's steps the makers left open - the 3D view's alone, the
             // game's own view (the ring in it: near_maps_normal) stays the game's
             if (past && k >= g->stepsFrom && !camera::wideView()) continue;
+            if (past && shell && !g->shellParts.shown(k, room, effects.ceiling3d, effects.caveVault)) continue;
             const terrain::Chunk& box = past ? g->outskirts.chunks[k] : g->mesh.chunks[k];
             float flo[3] = {box.lo[0], box.lo[1], box.lo[2]}, fhi[3] = {box.hi[0], box.hi[1], box.hi[2]};
             own_ground::bendBox(farBend, flo, fhi);  // 3.0.24-beta.78: grown down by the bend

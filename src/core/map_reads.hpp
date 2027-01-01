@@ -10,7 +10,7 @@ namespace uagfx::mapreads {
 // garlands - needs that map read again only when the thread has looked at the wish already: it looks at them at these
 // places, in this order. Kept under the caller's lock.
 // 3.0.27-beta.51: Snow - the ground's own hold of the snow (core/snow_hold), once the neighbours' ground is made
-enum class Look : uint8_t { None, Ground, Snow, FlatWalls, Eaves };
+enum class Look : uint8_t { None, Ground, Snow, Eaves };
 
 // 3.0.27-beta.69 (F168; the owner's PC 25.12: the world past a map's edges 3-6 s after the map, players on a map 29 s
 // at the median, 63 % of the ways off it a portal): one map more, the one the player walks to (core/next_map), read

@@ -5,6 +5,7 @@
 
 #include "core/ground_cells.hpp"
 #include "core/own_models.hpp"
+#include "core/shells.hpp"
 #include "core/sprite_file.hpp"
 #include "core/sun_shadows.hpp"
 #include "core/terrain.hpp"
@@ -47,17 +48,17 @@ struct OwnGround {
     // painted copy of the town beside it in the ring (nearring::backdropOf); each its .rsw's pos, rot, scale (9 floats,
     // as the game's actor holds them from +0): the driver hides the game's own of them while the ring is drawn
     std::vector<float> leftOutOwn;
-    // 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): indoors (no land past a house's edges) the
-    // third mesh holds the walls raised over its pits instead (core/pit_walls) - the 3D view's alone too
-    bool pitWalls = false;
+    // 3.0.29-beta.63 (core/shells; since 3.0.22-beta.22 walls alone - the owner's R-GK3ZCT «тут тоже походу стен
+    // нету»): under a roof (no land past a house's edges) the third mesh is the walls and the ceilings of its rooms and
+    // the roofs of its caves instead - the 3D view's alone too -, and which of its chunks are which
+    bool shell = false;
+    shells::Parts shellParts;
+    rooms::Map shellRooms;  // its floors, every one of them and all that is nearer to it than to another
     // 3.0.23-beta.6 (the owner: «1, делай стены» - the room walls for everyone, «Своя земля» off as it comes): read for
-    // the 3D view's room walls alone - the game's ground stays the game's, only the walls (the third mesh) drawn
+    // those alone - the game's ground stays the game's, only the third mesh drawn
     bool wallsOnly = false;
     std::vector<float> seaFrame;  // 3.0.20-beta.31: the sea past its wet edges (outskirts::seaFrame), x y z a corner
     std::vector<own_ground::SeaBlock> seaBlocks;  // 3.0.27-beta.58: its triangles by squares, as they are drawn
-    // 1 a corner of the ground (row by row of width + 1) some vertex of a pit's wall (pitWalls) takes its colour from
-    // (its blend) - the walls' chunks are coloured again when the game gives one of them another colour; empty: none
-    std::vector<uint8_t> edgeCorners;
     // 3.0.27-beta.47: the ground's corners in the light the game gives them, worked out from the map's file (core/
     // ground_colours Corners::game and ::land) - for the shading (own_ground::Shading::setFile)
     std::vector<uint32_t> cornersGame, cornersLand;
@@ -75,12 +76,6 @@ struct OwnGround {
     // ours (width x height) the near ring draws healed at the ground's own height (our filler and blackened edge,
     // nearring::healFiller); the game's faces over them left out of its draws in the 3D view (Renderer::dropBand)
     std::vector<uint8_t> bandCells;
-    // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options; core/room_blocks): a house's black blocks
-    // beside its rooms given the rooms' wall pictures - for the 3D view alone: what a texture's faces show in the
-    // view from above (roomblocks::Done::fromAbove: the makers' black, or kNotDrawn for the sides made), and 1 a
-    // texture of faces left out there; empty: none dressed
-    std::vector<int> fromAbove;
-    std::vector<uint8_t> madeTextures;
     terrain::Atlas atlas;
     // 3.0.20-beta.50 (the trial of real shadows in the 3D view): what the ground's light without its painted shadows
     // is made of (sun_shadows::sunlessRows of the atlas) and how dark the map paints its shadows

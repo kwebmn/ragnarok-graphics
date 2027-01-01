@@ -9495,41 +9495,45 @@ constexpr Entry kTexts[] = {
      "всё скрывает дымка."},
     {Text::View3dVault, "Vault in the caves", "Склепіння в печерах", "Свод в пещерах"},  // 3.0.19-beta.32
     {Text::View3dVaultHint,
-     "In the 3D view a dungeon gets a stone vault over its passages: its own relief mirrored up, down to the walls "
-     "over them, a dome over the ways, sinking into the haze far off. Off: the dark sky as before.",
-     "У 3D-режимі над проходами підземелля кам'яне склепіння: його власний рельєф, відбитий угору, — над стінами "
-     "опускається до них, над проходами піднімається куполом, удалині тоне в серпанку. Вимкнено — темне небо, як було.",
-     "В 3D-режиме над проходами подземелья каменный свод: его собственный рельеф, отражённый вверх, — над стенами "
-     "опускается к ним, над проходами поднимается куполом, вдали тонет в дымке. Выключено — тёмное небо, как было."},
+     "In the 3D view a cave has a stone vault over its ways: down at the walls, high in the middle, sinking into the "
+     "haze far off. It is of the cave's own rock; a plain one where «Walls, ceilings and cave roofs we add» is off. "
+     "Off: the dark sky as before.",
+     "У 3D-режимі над проходами печери кам'яне склепіння: біля стін низьке, посередині високе, удалині тоне в "
+     "серпанку. Воно з каменю самої печери; просте — коли вимкнено «Домальовані стіни, стелі та склепіння». Вимкнено "
+     "— темне небо, як було.",
+     "В 3D-режиме над проходами пещеры каменный свод: у стен низкий, посередине высокий, вдали тонет в дымке. Он из "
+     "камня самой пещеры; простой — когда выключены «Дорисованные стены, потолки и своды». Выключено — тёмное небо, "
+     "как было."},
     {Text::View3dCeiling, "Ceiling indoors", "Стеля в приміщеннях", "Потолок в помещениях"},  // 3.0.20-beta.52
     {Text::View3dCeilingHint,
-     "In the 3D view the houses and the castles' halls have a ceiling - flat, at the height of their walls, a "
-     "little darker by the walls. Off: a dark nothing over the walls, as before.",
-     "У 3D-режимі в будинках і залах замків є стеля — рівна, на висоті стін, трохи темніша біля стін. Вимкнено — "
-     "темна порожнеча над стінами, як раніше.",
-     "В 3D-режиме в домах и залах замков есть потолок — ровный, на высоте стен, чуть темнее у стен. Выключено — "
-     "тёмная пустота над стенами, как раньше."},
+     "In the 3D view the rooms have a ceiling at the height of their walls: planks with beams or plaster by the "
+     "room's own pictures; a plain one where «Walls, ceilings and cave roofs we add» is off. Off: a dark nothing over "
+     "the walls.",
+     "У 3D-режимі в кімнат є стеля на висоті стін: дошки з балками або штукатурка з малюнків самої кімнати; проста — "
+     "коли вимкнено «Домальовані стіни, стелі та склепіння». Вимкнено — темна порожнеча над стінами.",
+     "В 3D-режиме у комнат есть потолок на высоте стен: доски с балками или штукатурка из рисунков самой комнаты; "
+     "простой — когда выключены «Дорисованные стены, потолки и своды». Выключено — тёмная пустота над стенами."},
     {Text::View3dOneRoom, "Only the room you are in", "Лише кімната, де ви стоїте",  // 3.0.20-beta.57
      "Только комната, где вы стоите"},
     {Text::View3dOneRoomHint,
-     "A house's map keeps many rooms side by side with nothing between them; from the eyes' level the others stood "
-     "lit in the dark behind the room's open sides. In the 3D view only the room your character stands in is "
-     "drawn. Needs «Ceiling indoors».",
-     "Карта будинку тримає багато кімнат поруч, між ними нічого немає; з рівня очей інші кімнати світилися в "
-     "темряві за відкритими сторонами. У 3D-режимі малюється лише кімната, де стоїть персонаж. Потрібна «Стеля в "
-     "приміщеннях».",
-     "Карта дома держит много комнат рядом, между ними ничего нет; с уровня глаз другие комнаты светились в "
-     "темноте за открытыми сторонами. В 3D-режиме рисуется только комната, где стоит персонаж. Нужен «Потолок в "
-     "помещениях»."},
+     "One map holds many rooms side by side. In the 3D view only the room your character stands in is drawn; the "
+     "others are hidden, also when the camera looks in from outside. Off: all of them are drawn.",
+     "Одна карта тримає багато кімнат поруч. У 3D-режимі малюється лише кімната, де стоїть персонаж; інші сховані, "
+     "навіть коли камера дивиться ззовні. Вимкнено — малюються всі.",
+     "Одна карта держит много комнат рядом. В 3D-режиме рисуется только комната, где стоит персонаж; другие скрыты, "
+     "даже когда камера смотрит снаружи. Выключено — рисуются все."},
     {Text::View3dVaultRock, "The map's own rock on the vault", "Скеля карти на склепінні",  // 3.0.20-beta.54
      "Скала карты на своде"},
     {Text::View3dVaultRockHint,
-     "A cave's vault wears the picture of the rock its own walls and ledges are made of, in the map's light. Off: "
-     "the plain stone it had before. Needs «Vault in the caves».",
-     "Склепіння печери вкрите малюнком тієї скелі, з якої зроблено її власні стіни й уступи, у світлі карти. "
-     "Вимкнено — рівний камінь, як раніше. Потрібне «Склепіння в печерах».",
-     "Свод пещеры покрыт рисунком той скалы, из которой сделаны её собственные стены и уступы, в свете карты. "
-     "Выключено — ровный камень, как раньше. Нужен «Свод в пещерах»."},
+     "The plain vault wears the picture of the rock the cave's own walls and ledges are made of, in the map's light: "
+     "in Comodo's cave and wherever «Walls, ceilings and cave roofs we add» is off. Off: plain stone. Needs «Vault in "
+     "the caves».",
+     "Просте склепіння вкрите малюнком тієї скелі, з якої зроблено стіни й уступи печери, у світлі карти: у печері "
+     "Комодо і всюди, де вимкнено «Домальовані стіни, стелі та склепіння». Вимкнено — рівний камінь. Потрібне "
+     "«Склепіння в печерах».",
+     "Простой свод покрыт рисунком той скалы, из которой сделаны стены и уступы пещеры, в свете карты: в пещере "
+     "Комодо и везде, где выключены «Дорисованные стены, потолки и своды». Выключено — ровный камень. Нужен «Свод в "
+     "пещерах»."},
     {Text::View3dCloseGaps, "Close the gaps in models", "Закривати щілини в моделях",  // 3.0.20-beta.56
      "Закрывать щели в моделях"},
     {Text::View3dCloseGapsHint,
@@ -9570,18 +9574,21 @@ constexpr Entry kTexts[] = {
      "В 3D-режиме стена, дерево или монстр ближе 12 единиц к камере растворяется точками в её сторону. Выключено "
      "— резко обрезается на 10 единицах, как раньше."},
     // 3.0.20-beta.71 (the owner's pick (a) of the interiors' options, «ок, а»)
-    {Text::View3dRoomWalls, "Walls in place of a house's black blocks", "Стіни замість чорних блоків у будинках",
-     "Стены вместо чёрных блоков в домах"},
-    {Text::View3dRoomWallsHint,  // 3.0.23-beta.6: the walls without «Own ground» too
-     "In the 3D view the rooms' sides the game's makers left open (not seen from above) closed by a wall up to the "
-     "ceiling - the rooms next door no longer show through. With «Own ground» on, the black blocks beside the rooms "
-     "take the room's wall picture too (Direct3D 12).",
-     "У 3D-режимі боки кімнат, які автори гри лишили відкритими (згори їх не видно), закриває стіна до стелі — сусідні "
-     "кімнати крізь неї не видно. Зі «Своєю землею» чорні блоки біля кімнат ще й отримують малюнок стіни кімнати "
-     "(Direct3D 12).",
-     "В 3D-режиме бока комнат, которые авторы игры оставили открытыми (сверху их не видно), закрывает стена до потолка "
-     "— соседние комнаты сквозь неё не видно. Со «Своей землёй» чёрные блоки возле комнат ещё и получают рисунок "
-     "стены комнаты (Direct3D 12)."},
+    {Text::View3dRoomWalls, "Walls, ceilings and cave roofs we add", "Домальовані стіни, стелі та склепіння",
+     "Дорисованные стены, потолки и своды"},
+    {Text::View3dRoomWallsHint,  // 3.0.29-beta.63: core/shells
+     "The makers of the game drew no ceilings, and no walls on the sides you look in from. In the 3D view every room "
+     "is closed with its own pictures: walls all round, planks with beams or plaster overhead; a cave gets a roof of "
+     "its own rock. All of it is in the light of the place, and from outside it is seen through. Off: black open "
+     "sides, a plain ceiling and vault.",
+     "Автори гри не малювали стель і стін із того боку, звідки дивиться камера. У 3D-режимі кожна кімната замикається "
+     "власними малюнками: стіни довкола, над головою дошки з балками або штукатурка; печера отримує склепіння зі "
+     "своєї ж скелі. Усе це у світлі цього місця, а ззовні прозоре. Вимкнено — чорні відкриті боки, прості стеля і "
+     "склепіння.",
+     "Авторы игры не рисовали потолков и стен с той стороны, откуда смотрит камера. В 3D-режиме каждая комната "
+     "замыкается своими же рисунками: стены вокруг, над головой доски с балками или штукатурка; пещера получает свод "
+     "из своей же скалы. Всё это в свете этого места, а снаружи прозрачно. Выключено — чёрные открытые бока, простые "
+     "потолок и свод."},
     {Text::View3dRanges, "Far mountains on the horizon", "Далекі гори на обрії", "Далёкие горы на горизонте"},
     {Text::View3dRangesHint,
      "In the 3D view far ranges stand along the horizon in three layers, each paler into the haze: mountains over the "
@@ -10846,9 +10853,9 @@ constexpr Entry kTexts[] = {
     {Text::SimplePanorama, "Round the horizon: the region's mountains, hills, desert, sea",
      "Довкола обрію — гори, пагорби, пустеля, море регіону",
      "Вокруг горизонта — горы, холмы, пустыня, море региона"},
-    {Text::SimpleRoomWalls, "The rooms' open sides closed by a wall up to the ceiling",
-     "Відкриті боки кімнат закриті стіною до стелі",
-     "Открытые бока комнат закрыты стеной до потолка"},
+    {Text::SimpleRoomWalls, "Rooms with walls and a ceiling all round, caves with a roof of rock",
+     "Кімнати зі стінами й стелею довкола, печери зі склепінням",
+     "Комнаты со стенами и потолком вокруг, пещеры со сводом"},
     {Text::SimpleWeather3d, "Snow and rain fall in the world around you",
      "Сніг і дощ падають у світі навколо вас",
      "Снег и дождь падают в мире вокруг вас"},
@@ -12377,6 +12384,7 @@ constexpr Entry kTexts[] = {
     {Text::MapTitleLevel, "{1} · monsters of level {2}", "{1} · монстри {2} рівня", "{1} · монстры {2} уровня"},
     {Text::MapTitleLevels, "{1} · monsters of levels {2}–{3}", "{1} · монстри {2}–{3} рівня",
      "{1} · монстры {2}–{3} уровня"},
+    {Text::NeedEither, "{1} or {2}", "{1} або {2}", "{1} или {2}"},  // 3.0.29-beta.63
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -3,7 +3,7 @@
 namespace uagfx::mapwishes {
 
 bool Settings::same(const Settings& o) const {
-    return ownGround == o.ownGround && roomWalls == o.roomWalls && walls == o.walls && flatWalls == o.flatWalls &&
+    return ownGround == o.ownGround && roomWalls == o.roomWalls && walls == o.walls &&
            outskirtsRelief == o.outskirtsRelief && nearRing == o.nearRing && easeSeams == o.easeSeams &&
            realTowns == o.realTowns && seamsByPortals == o.seamsByPortals && farMaps == o.farMaps &&
            worldSea == o.worldSea && farTextures == o.farTextures && landPast == o.landPast &&

@@ -294,7 +294,7 @@ public:
     // 3.0.27-beta.45 (prt_maze01, TestHD 22.12: a labyrinth's rooms fade into the black round them in the game, on our
     // own ground they stood lit up to a hard edge): the game's own colour at a corner the filler's cell owns (or one
     // past the last row that no cell does), kept apart - our cells take it while no land is drawn past the edges
-    // (setLandShown false, as a map begins), the file's `land` while it is. landColour, the mean and seen() never
+    // (setLandShown false, as a map begins), the file's `land` while it is. The mean and seen() never
     void noteFiller(float x, float z, uint32_t diffuse, bool own);
     void setLandShown(bool shown);
     // 3.0.24-beta.77: the corner at (x, z) noted already, or none there - another cell's note of it changes nothing
@@ -313,8 +313,6 @@ public:
     float fogB() const { return fogB_; }
     uint32_t specularRgb() const { return specularRgb_; }
     uint32_t meanColour() const { return mean(); }  // 3.0.17-beta.19: the corners seen, for the log (none: white)
-    // 3.0.22-beta.22: the colour of a pit's wall (core/pit_walls) by its floor's corner (row by row of width + 1)
-    uint32_t landColour(uint32_t corner) const;
     // 3.0.27-beta.47: the proof on the players' maps, for the log - the land's corners the game has drawn, each told
     // once, how many of them alike with the file's, and the first apart: "x,y: the game's ..., the file's ..."
     unsigned fileSeen() const { return fileSeen_; }

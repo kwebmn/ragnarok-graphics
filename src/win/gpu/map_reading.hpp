@@ -25,6 +25,7 @@
 #include "core/ring_water.hpp"
 #include "core/rsm.hpp"
 #include "core/seam_lifts.hpp"
+#include "core/shells.hpp"
 #include "core/world_map.hpp"
 #include "core/world_place.hpp"
 #include "win/gpu/helpers.hpp"
@@ -36,7 +37,7 @@
 // steps share stands in the structures here, each step is a function by its name, their order is in Reading::make and
 // OwnMaking::make: what runs beside what is to be seen there. map_reading.cpp - the map's own files; _own - its own
 // ground; _ring - the maps round it, placed and merged; _models - their models; _land - the land and the waters past
-// them
+// them; _shell - under a roof the walls and ceilings round its rooms, the roofs of its caves
 namespace uagfx::gpu {
 
 // what the thread shares with the rest of MapWorld, under the lock
@@ -144,7 +145,6 @@ struct MapWorld::Reading {
     bool nearRing = false;  // 3.0.24-beta.61
     VaultRock rock;                  // 3.0.20-beta.54
     rooms::Map roomsOfMap;           // 3.0.20-beta.57
-    terrain::Mesh flatWallsMesh;     // 3.0.23-beta.8: Direct3D 11's room walls
     std::unique_ptr<OwnGround> own;  // 3.0.4-beta.10
     // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), from the ground as it is drawn - the
     // neighbours' with ours where they were read
@@ -179,7 +179,6 @@ private:
     void readPosts();
     void readEaves();
     void readWalls();
-    void raiseWalls();
     void give();
     const rsm::Model& modelOf(const std::string& file);  // each file read once
     std::map<std::string, rsm::Model> readModels;
@@ -344,12 +343,20 @@ struct MapWorld::OwnMaking {
         size_t farGrown = 0, farCut = 0, farRun = 0;
     } waters;
 
+    struct {  // 3.0.29-beta.63: under a roof the walls and ceilings round its rooms, the roofs of its caves
+        bool wanted = false;
+        int white = 0;  // the lightmap they wear
+        std::vector<shellmesh::Pixels> pictures;  // the ground's own, as they were read
+        shells::Shells plan;
+        double planMs = 0.0;
+    } shell;
+
     // (after all they read)
-    Branch landBranch, lightBranch, middlesBranch, tintsBranch, castersBranch, cellsBranch, topsBranch, vesselsBranch;
+    Branch landBranch, lightBranch, middlesBranch, tintsBranch, castersBranch, cellsBranch, topsBranch, vesselsBranch,
+        shellBranch;
 
 private:
     // map_reading_own.cpp: the ground
-    void dressRooms();
     void mendGround();
     void splitFiller();
     void readOurModels();
@@ -459,11 +466,16 @@ private:
     void buildRing(LandPast& past);
     void buildOutskirts(LandPast& past);
     void joinRing(LandPast& past);
-    void raisePits();
     void tellOutskirts(const outskirts::BedStats& bed) const;
     void layWaters();
     void layFarWaters();
     void layLidWaters();
+
+    // map_reading_shell.cpp: under a roof the walls and the ceilings in its place
+    void askShells();
+    void planShells();
+    void buildShells();
+    void makeShellsAlone();
 };
 
 // what the settings mean on a map (core/map_wishes) - its neighbours read by the 64-bit renderer alone
@@ -473,5 +485,7 @@ mapwishes::Kind kindOf(const std::string& map);
 bool mayCover(const OwnGround::Picture& p);
 // a picture at most nearring::kNearTexels a side (a neighbour's: its larger levels let go)
 OwnGround::Picture smallPicture(OwnGround::Picture p);
+// its mipmaps after its first level, each half of the one before
+void addLevels(OwnGround::Picture& p);
 
 }  // namespace uagfx::gpu

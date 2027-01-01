@@ -79,6 +79,34 @@ TEST(rooms_are_the_floors_joined_side_to_side) {
     CHECK(rooms::build(gnd::Ground{}).count == 0);
 }
 
+// 3.0.29-beta.63: of floors found elsewhere - every cell the nearest one's, however far
+TEST(rooms_each_place_goes_with_the_nearest_floor) {
+    const int w = 12, h = 4;
+    std::vector<uint16_t> regions(size_t(w) * size_t(h), 0);
+    const auto put = [&](int x, int y, uint16_t n) { regions[size_t(y) * size_t(w) + size_t(x)] = n; };
+    put(1, 1, 2), put(2, 1, 2), put(10, 2, 1);
+    const rooms::Map m = rooms::of(w, h, 10.0f, regions);
+    const auto wide = [&](int x, int y) { return int(m.widened[size_t(y) * size_t(w) + size_t(x)]); };
+    CHECK(m.width == w && m.height == h && m.count == 2);
+    CHECK(int(m.room[size_t(w) + 1]) == 2 && int(m.room[0]) == 0);
+    CHECK(wide(0, 3) == 2 && wide(5, 1) == 2 && wide(11, 0) == 1 && wide(7, 2) == 1);
+    CHECK(wide(6, 1) == 2 && wide(6, 2) == 1);  // four cells from either and five: the nearer's
+    CHECK(wide(4, 3) == 2 && wide(8, 0) == 1);
+    for (const uint8_t n : m.widened) CHECK(n != 0);
+    // as far from two: the lower number's
+    std::vector<uint16_t> even(5, 0);
+    even[0] = 9, even[4] = 4;
+    CHECK(rooms::of(5, 1, 10.0f, even).widened == (std::vector<uint8_t>{9, 9, 4, 4, 4}));
+    // the place asked for in the map's file
+    CHECK(rooms::roomAt(m, (5.5f - 6.0f) * 10.0f, (1.5f - 2.0f) * 10.0f) == 2);
+    // more floors than numbers: the last ones together; none of them, a wrong size: none
+    even[1] = 700, even[2] = 254;
+    CHECK(rooms::of(5, 1, 10.0f, even).room == (std::vector<uint8_t>{9, 254, 254, 0, 4}));
+    CHECK(rooms::of(5, 1, 10.0f, {}).count == 0);
+    const rooms::Map none = rooms::of(5, 1, 10.0f, std::vector<uint16_t>(5, 0));
+    CHECK(none.count == 0 && rooms::roomAt(none, 0.0f, 0.0f) == 0);
+}
+
 // beta.52's ceiling stood over the map's lowest floors - in payon_in01 the black base at 0, its rooms' floors 6 to
 // 17 up: a ceiling at 32 hung 22 over a room's floor, under the 3D view's camera (25 over the feet). Each room's
 // ceiling over its own floor
@@ -142,6 +170,11 @@ TEST(rooms_a_draws_room_by_its_corners_in_the_world) {
         CHECK(rooms::roomOfDraw(m, reinterpret_cast<const uint8_t*>(v.data()), 24, 4, view, 100.0f, 100.0f, 0.0f, 0.0f,
                                 -1, 1) == 1);
     }
+    // where the view looks: 80 before an eye that looks along the world's x and down; not known: the eye's own place
+    const float ahead[12] = {0, 0, 1, 0, 1, 0, 0.8f, 0.6f, 0.0f, -4.0f, -50.0f, 20.0f};
+    CHECK(rooms::roomSeen(m, ahead, 80.0f, 1, 1) == 1);
+    CHECK(rooms::roomSeen(m, ahead, 0.0f, 1, 1) == 0 && rooms::roomSeen(m, ahead, -1.0f, 1, 1) == 0);
+    CHECK(rooms::roomSeen(m, ahead, 80.0f, -1, 1) == 0);
     // nothing to tell by: no corners, a corner of no depth
     CHECK(rooms::roomOfDraw(m, nullptr, 24, 0, view, 100.0f, 100.0f, 0.0f, 0.0f, 1, 1) == 0);
     std::vector<float> flat = corners(60.0f, 20.0f);

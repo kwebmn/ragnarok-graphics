@@ -395,7 +395,6 @@ Renderer11::~Renderer11() {
     drop(modelFaces_);
     drop(modelInstances_);
     drop(leafVertices_);  // 3.0.20-beta.13
-    drop(wallVertices_);  // 3.0.23-beta.8
     for (CardMesh11* m : {&own_.ground, &own_.models}) {  // 3.0.29-beta.27
         drop(m->srv);
         drop(m->buffer);
@@ -1563,8 +1562,7 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (!innerPass && !modelsDone_ && (s.ui || s.blend)) {
         flushBatch();
         drawGameModels11();
-        drawFlatWalls11();  // 3.0.23-beta.8: the 3D view's room walls, with the world's opaque draws
-        drawOwnWorld11();   // 3.0.29-beta.27: and what lies past the map's edges
+        drawOwnWorld11();  // 3.0.29-beta.27: and what lies past the map's edges; .63: a room's walls and ceilings
     }
     // 3.0.29-beta.27: its water with no blended draw of the world's before the interface - over the sky, which goes
     // where nothing has a depth
@@ -3165,7 +3163,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     gaitsNoted_ = false;   // 3.0.25-beta.42
     skyFillDone_ = false;  // 3.0.20-beta.48
     frameFogSeen_ = false;  // 3.0.22-beta.19
-    frameRoom_ = -1;       // 3.0.20-beta.59
+    frameRoom_.number = -1;  // 3.0.20-beta.59
     bloomDone_ = stepsDone_ = false;  // 2.5.2
     heatDone_ = floorDone_ = false;  // 2.5.3
     heatSpots_.clear();
@@ -3197,6 +3195,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     hillsUp_ = hillsTried_ = seamsDone_ = false;
     modelsDone_ = modelLikeTaken_ = false;  // 3.0.20-beta.10: the next picture's
     own_.drawn = own_.ringDrawn = own_.waterDrawn = own_.oneSea = own_.seaPast = false;  // 3.0.29-beta.27
+    own_.roofed = false;
     own_.bend = {};
     modelFog_.beginFrame();
     modelFogVertices_ = 0;
@@ -5255,18 +5254,27 @@ void Renderer11::skyPass(bool fill) {
                         : 0.0f;
     c.sharpen = waterTime();
     // 3.0.19-beta.32: as Direct3D 12's
-    const int room = vault ? roomNow() : 0;  // 3.0.20-beta.57 (R-J3GKD9; as Direct3D 12's)
-    ID3D11ShaderResourceView* vaultT = vault && (fill || room) ? vaultTexture() : nullptr;
-    ID3D11ShaderResourceView* rockT = nullptr;  // 3.0.20-beta.54
-    if (vaultT) {
+    const SeenRoom room = vault && !fill ? roomNow() : SeenRoom{};  // 3.0.20-beta.57 (R-J3GKD9; as Direct3D 12's)
+    ID3D11ShaderResourceView* roomsT = room.number ? roomsTexture(room) : nullptr;
+    ID3D11ShaderResourceView* vaultT = vault && (fill || roomsT) ? vaultTexture() : nullptr;
+    const auto placesOf = [&](float zoom, int width, int height) {  // the map's cells for the shader
         const map::Axes axes = mapWorld_.axes();
-        c.footprint = 1.0f;
-        c.fogColor[0] = vaultMap_.zoom;
-        c.fogColor[1] = float(vaultMap_.width);
-        c.fogColor[2] = float(vaultMap_.height);
+        c.fogColor[0] = zoom;
+        c.fogColor[1] = float(width);
+        c.fogColor[2] = float(height);
         c.fogColor[3] = float(axes.y);
         c.twin[2] = float(axes.x);
         c.twin[3] = float(axes.z);
+    };
+    if (roomsT) {  // the rooms a cell (t0), the player's
+        const rooms::Map& rooms = *roomsOf(mapWorld_, room);
+        placesOf(rooms.zoom, rooms.width, rooms.height);
+        c.hole[6] = float(room.number);
+    }
+    ID3D11ShaderResourceView* rockT = nullptr;  // 3.0.20-beta.54
+    if (vaultT) {
+        placesOf(vaultMap_.zoom, vaultMap_.width, vaultMap_.height);
+        c.footprint = 1.0f;
         // 3.0.19-beta.38 (R-S3NQBF): its rock by the map's own light (sourceClamp - no sun under a vault)
         const rsw::World* rw = mapWorld_.world();
         const float none[3] = {0, 0, 0};
@@ -5292,12 +5300,6 @@ void Renderer11::skyPass(bool fill) {
                          map_.c_str(), unsigned(look.parts));
             }
         }
-        if (room && vaultMap_.ceiling > 0.0f) {  // 3.0.20-beta.57: the rooms a cell (t0), the player's
-            if (ID3D11ShaderResourceView* roomsT = roomsTexture()) {
-                rockT = roomsT;
-                c.hole[6] = float(room);
-            }
-        }
         // 3.0.20-beta.54 (as Direct3D 12's): a ceiling in its walls' colour; a vault in the map's own rock
         if (vaultMap_.ceiling > 0.0f) {
             float walls[3];
@@ -5307,7 +5309,7 @@ void Renderer11::skyPass(bool fill) {
             const MapWorld::VaultRock& rock = mapWorld_.vaultRock();
             float light[3];
             cave_vault::rockLight(lit, ambient, diffuse, light);
-            rockT = vaultRockTexture();
+            rockT = roomsT ? nullptr : vaultRockTexture();  // t0 is the rooms' while they are told
             if (rockT) {
                 std::copy(rock.mean, rock.mean + 3, c.hole);
                 c.hole[3] = float(rock.patch.width);
@@ -5324,7 +5326,7 @@ void Renderer11::skyPass(bool fill) {
         LOG_INFO("3D sky: on %s - %s, the night %.2f (Direct3D 11, field of view %.0f)", map_.c_str(),
                  vault ? "a dark vault" : "the open sky", night, camera::fovNow());
     }
-    ID3D11ShaderResourceView* t0 = rockT;
+    ID3D11ShaderResourceView* t0 = roomsT ? roomsT : rockT;
     ID3D11ShaderResourceView* t1 = vaultT;
     // 3.0.22-beta.11 (core/horizon): the region's land drawn by the card - under the open sky t0 and t1 are free
     if (!vault && horizonShown_) {
@@ -5396,39 +5398,22 @@ void Renderer11::horizonFrame() {
     horizonShown_ = horizonFade_ > 0.0f;
 }
 
-// 3.0.20-beta.57 (R-J3GKD9; haze.cpp's): the room the player stands in, 0 none; the rooms a cell on the card
-int Renderer11::roomNow() const {
-    const rooms::Map* rooms = mapWorld_.rooms();
-    if (!rooms || rooms->count < 2 || !effects_.oneRoom3d || !effects_.ceiling3d || !cameraValid_ ||
-        !mapWorld_.axes().known() || !cave_vault::ceilingFor(map_, outdoors_))
-        return 0;
-    const float* m = viewToWorld_;
-    const float tz = cameraTargetZ_ > 0.0f ? cameraTargetZ_ : 0.0f;
-    const map::Axes axes = mapWorld_.axes();
-    return rooms::roomAt(*rooms, (tz * m[6] + m[9]) * float(axes.x), (tz * m[8] + m[11]) * float(axes.z));
+// 3.0.20-beta.57 (R-J3GKD9; haze.cpp's): the room the player stands in; the rooms a cell on the card
+SeenRoom Renderer11::roomNow() const {
+    if (outdoors_ || !cameraValid_ || !camera::wideView()) return {};
+    return roomSeen(mapWorld_, ownShown(), effects_, map_, viewToWorld_, cameraTargetZ_);
 }
 
 bool Renderer11::inAnotherRoom(const FrameRecord& rec, const DrawCmd& d) {
-    if (frameRoom_ < 0) frameRoom_ = camera::wideView() && !outdoors_ ? roomNow() : 0;
-    const rooms::Map* rooms = mapWorld_.rooms();
-    if (frameRoom_ <= 0 || !rooms) return false;
-    const std::vector<uint8_t>& v = rec.vertexBytes();
-    const size_t stride = FrameRecord::stride(d.fvf);
-    const size_t looked = size_t(std::min<uint32_t>(d.vertexCount, 4)) * stride;
-    if (!d.vertexCount || stride < 16 || d.vertexOffset + looked > v.size()) return false;
-    const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
-    const map::Axes axes = mapWorld_.axes();
-    const int room = rooms::roomOfDraw(*rooms, v.data() + d.vertexOffset, stride, d.vertexCount, viewToWorld_, p.f0,
-                                       p.f1, p.cx, p.cy, axes.x, axes.z);
-    return room != 0 && room != frameRoom_;
+    if (frameRoom_.number < 0) frameRoom_ = roomNow();
+    return gpu::inAnotherRoom(mapWorld_, frameRoom_, rec, d, camera::projectionFor(gameWidth_, gameHeight_),
+                              viewToWorld_);
 }
 
-ID3D11ShaderResourceView* Renderer11::roomsTexture() {
-    const rooms::Map* rooms = mapWorld_.rooms();
-    const uint64_t key = mapWorld_.laidKey();
-    if (roomsFailed_ || !key || !rooms || rooms->width <= 0 || rooms->height <= 0 ||
-        rooms->widened.size() < size_t(rooms->width) * size_t(rooms->height))
-        return nullptr;
+ID3D11ShaderResourceView* Renderer11::roomsTexture(const SeenRoom& room) {
+    const rooms::Map* rooms = roomsOf(mapWorld_, room);
+    const uint64_t key = roomsKey(mapWorld_, room);
+    if (roomsFailed_ || !key) return nullptr;
     if (key == roomsKey_ && roomsSrv_) return roomsSrv_;
     drop(roomsSrv_);
     drop(roomsMap_);
@@ -5453,8 +5438,9 @@ ID3D11ShaderResourceView* Renderer11::roomsTexture() {
         return nullptr;
     }
     roomsKey_ = key;
-    LOG_INFO("3D sky: on %s the room the player stands in drawn alone - %d rooms on the map ([view3d] one_room, "
-             "Direct3D 11)", map_.c_str(), rooms->count);
+    LOG_INFO("3D sky: on %s the room the player stands in (%d of %d%s) drawn alone - the others as if nothing were "
+             "there ([view3d] one_room, Direct3D 11)", map_.c_str(), room.number, rooms->count,
+             room.ours ? ", by the walls we give them" : "");
     return roomsSrv_;
 }
 
@@ -5508,7 +5494,7 @@ ID3D11ShaderResourceView* Renderer11::vaultTexture() {
     const bool dungeon = cave_vault::forMap(map_);
     const bool wanted = dungeon ? effects_.caveVault
                                 : effects_.ceiling3d && cave_vault::ceilingFor(map_, outdoors_);
-    if (vaultFailed_ || !wanted) return nullptr;
+    if (vaultFailed_ || !wanted || own_.roofed) return nullptr;
     const uint64_t key = mapWorld_.laidKey();
     if (!key || !mapWorld_.ground()) return nullptr;
     if (key != vaultKey_) {

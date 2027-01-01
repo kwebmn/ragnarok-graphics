@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 
+#include "core/map_axes.hpp"
+#include "core/own_ground.hpp"
 #include "core/states.hpp"
 
 namespace uagfx::own_ground {
@@ -21,8 +23,18 @@ enum class Edges : uint8_t {
 // the state of a draw of the own ground's - `like` the game's ground's (learnt from its draws) - by its layer
 // (terrain::kGround ...), its picture with see-through texels (`keyed`) or not, its edges; seamsView [debug] seams_view
 // (2: the strips over everything). The map's axes may turn its cells over: no culling; its pictures have their mipmaps,
-// its lightmaps one level. A soft picture (terrain::kSoft) over another: its corners' alpha times its own
-DrawSetup stateOf(const DrawSetup& like, uint8_t layer, bool keyed, Edges edges, int seamsView);
+// its lightmaps one level. A soft picture (terrain::kSoft) over another: its corners' alpha times its own.
+// 3.0.29-beta.63: `behind` - the way round the faces of a room's shell (terrain::kShell) run on the screen when they
+// are seen from behind (behindOf): left out
+DrawSetup stateOf(const DrawSetup& like, uint8_t layer, bool keyed, Edges edges, int seamsView,
+                  uint8_t behind = uint8_t(d3d7::CULL_NONE));
+
+// 3.0.29-beta.63 (the owner 31.12 on the walls and ceilings we draw: «в помещениях и данжах не нравится потолок и
+// стены которые дорисуются»; by the open side of a small room the camera stands past the wall given it, and that
+// wall's back was all one saw): the shell's triangles run so that (b - a) x (c - a) points to the side they are seen
+// from, in the places of the map's file. Seen from there they run counterclockwise on the screen, clockwise from
+// behind - the other way round where the map's axes or the view mirror them. d3d7::CULL_CW or CULL_CCW
+uint8_t behindOf(const View& view, const map::Axes& axes);
 
 // 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 looking north: the next map's trees, its bridge and its water not
 // there until the camera had turned to a tree of the map's own): the state of the game's models on a map it has drawn

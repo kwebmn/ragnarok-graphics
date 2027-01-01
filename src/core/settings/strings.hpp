@@ -1338,6 +1338,7 @@ enum class Text : uint16_t {
     InterfaceMapTitle, InterfaceMapTitleHint, InterfaceMapTitleOff, InterfaceMapTitleRibbon, InterfaceMapTitleLetters,
     InterfaceMapTitlePlate, MapTitleTown, MapTitleField, MapTitleDungeon, MapTitleCastle, MapTitleArena, MapTitleLevel,
     MapTitleLevels,
+    NeedEither,  // 3.0.29-beta.63
     Count
 };
 

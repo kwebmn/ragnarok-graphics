@@ -14,7 +14,6 @@
 #include "core/jpeg_image.hpp"
 #include "core/outdoors.hpp"
 #include "core/pack_source.hpp"
-#include "core/pit_walls.hpp"
 #include "core/sleigh.hpp"
 #include "core/snow_hold.hpp"
 #include "core/text.hpp"
@@ -25,9 +24,6 @@ namespace uagfx::gpu {
 
 using text::lower;
 
-namespace {
-
-// its mipmaps after its first level, each half of the one before
 void addLevels(OwnGround::Picture& p) {
     for (int w = p.width, h = p.height; !p.levels.empty() && (w > 1 || h > 1);) {
         std::vector<uint32_t> half;
@@ -38,6 +34,8 @@ void addLevels(OwnGround::Picture& p) {
         w = hw, h = hh;
     }
 }
+
+namespace {
 
 unsigned readOf(const std::vector<OwnGround::Picture>& pictures) {
     unsigned n = 0;
@@ -63,7 +61,6 @@ void MapWorld::Reading::make() {
     }
     readEaves();
     readWalls();
-    raiseWalls();
     give();
 }
 
@@ -433,22 +430,11 @@ void MapWorld::Reading::readRooms() {
     const bool wantRock = cave_vault::forMap(name);
     // 3.0.20-beta.57 (R-J3GKD9): a house's rooms - its floors joined side to side
     const bool wantRooms = cave_vault::ceilingFor(name, outdoors(name));
-    // 3.0.23-beta.8: Direct3D 11's room walls - their mesh alone (no own ground there)
-    wished.settings.flatWalls = lookAt(mapreads::Look::FlatWalls).settings.flatWalls;
-    const bool wantFlat = wished.settings.flatWalls && wished.settings.roomWalls && pitwalls::wallsFor(name);
-    if (gfrom.empty() || !(wantBare || wantRock || wantRooms || wantFlat)) return;
+    if (gfrom.empty() || !(wantBare || wantRock || wantRooms)) return;
     try {
         gnd::Ground lite;
         std::string why;
         if (!gnd::parse(gb.data(), gb.size(), lite, why)) return;
-        if (wantFlat) {
-            flatWallsMesh = pitwalls::build(lite, terrain::lightmapAtlas(lite), terrain::Sun{},
-                                            cave_vault::kCeilingFlat);
-            if (!flatWallsMesh.indices.empty())
-                LOG_INFO("map objects: %s - its room walls for the 3D view, %u faces (Direct3D 11's, flat in "
-                         "the walls' colour; [view3d] room_walls)", name.c_str(),
-                         unsigned(flatWallsMesh.indices.size() / 6));
-        }
         if (wantRooms) {
             roomsOfMap = rooms::build(lite);
             float lowest = 0.0f, highest = 0.0f;
@@ -626,17 +612,6 @@ void MapWorld::Reading::readWalls() {
     }
 }
 
-// 3.0.22-beta.22 (R-GK3ZCT): the pits' walls up to the room's ceiling - its walls' height by the models, as the 3D
-// view's ceiling over the room's floor (cave_vault::buildCeiling)
-void MapWorld::Reading::raiseWalls() {
-    const float tall = walls > 0.0f ? walls + cave_vault::kCeilingOver : cave_vault::kCeilingFlat;
-    if (!flatWallsMesh.indices.empty()) pitwalls::raise(flatWallsMesh, tall);  // 3.0.23-beta.8: Direct3D 11's likewise
-    if (own && own->pitWalls) {
-        pitwalls::raise(own->outskirts, tall);
-        LOG_INFO("own ground: %s - its pits' walls %.0f high (the ceiling's)", name.c_str(), double(tall));
-    }
-}
-
 // the read given to the frame's next poll (MapWorld::poll), or kept for the player's coming there
 void MapWorld::Reading::give() {
     if (own) try {  // 3.0.27-beta.73: here, where there is time
@@ -663,7 +638,6 @@ void MapWorld::Reading::give() {
     read->wallsColourKnown = wallsColourKnown;
     read->rock = std::move(rock);
     read->rooms = std::move(roomsOfMap);
-    read->flatWalls = std::move(flatWallsMesh);  // 3.0.23-beta.8
     read->own = std::move(own);
     mapreads::Given given = mapreads::Given::None;
     {

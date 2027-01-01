@@ -91,6 +91,37 @@ Map build(const gnd::Ground& g) {
     return m;
 }
 
+Map of(int width, int height, float zoom, const std::vector<uint16_t>& regions) {
+    Map m;
+    const size_t cells = size_t(std::max(width, 0)) * size_t(std::max(height, 0));
+    if (cells == 0 || regions.size() != cells) return m;
+    m.width = width, m.height = height;
+    m.zoom = zoom;
+    m.room.resize(cells);
+    for (size_t i = 0; i < cells; ++i) m.room[i] = numberOf(regions[i]);
+    // all of them outwards at once, a cell a round, the lower number first: as far from two it is the lower one's
+    std::vector<std::vector<uint32_t>> byNumber(size_t(kMost) + 1);
+    for (size_t i = 0; i < cells; ++i)
+        if (m.room[i]) byNumber[m.room[i]].push_back(uint32_t(i)), m.count = std::max(m.count, int(m.room[i]));
+    std::vector<uint32_t> out;
+    out.reserve(cells);
+    for (const std::vector<uint32_t>& mine : byNumber) out.insert(out.end(), mine.begin(), mine.end());
+    m.widened = m.room;
+    for (size_t at = 0; at < out.size(); ++at) {
+        const int x = int(out[at] % uint32_t(width)), y = int(out[at] / uint32_t(width));
+        const int beside[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (const auto& d : beside) {
+            const int nx = x + d[0], ny = y + d[1];
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const size_t j = size_t(ny) * size_t(width) + size_t(nx);
+            if (m.widened[j]) continue;
+            m.widened[j] = m.widened[out[at]];
+            out.push_back(uint32_t(j));
+        }
+    }
+    return m;
+}
+
 int roomAt(const Map& m, float x, float z) {
     if (m.width <= 0 || m.height <= 0 || !(m.zoom > 0.0f) || m.widened.size() < size_t(m.width) * size_t(m.height))
         return 0;
@@ -98,6 +129,12 @@ int roomAt(const Map& m, float x, float z) {
     const float cz = std::floor(z / m.zoom + float(m.height) * 0.5f);
     if (!(cx >= 0.0f && cz >= 0.0f && cx < float(m.width) && cz < float(m.height))) return 0;
     return m.widened[size_t(cz) * size_t(m.width) + size_t(cx)];
+}
+
+int roomSeen(const Map& m, const float viewToWorld[12], float targetZ, int axisX, int axisZ) {
+    const float z = targetZ > 0.0f ? targetZ : 0.0f;
+    return roomAt(m, (z * viewToWorld[6] + viewToWorld[9]) * float(axisX),
+                  (z * viewToWorld[8] + viewToWorld[11]) * float(axisZ));
 }
 
 int roomOfDraw(const Map& m, const uint8_t* vertices, size_t stride, uint32_t count, const float viewToWorld[12],

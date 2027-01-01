@@ -85,6 +85,7 @@
 #include "win/gpu/shaders.hpp"
 #include "win/gpu/map_world.hpp"
 #include "win/gpu/own_sea.hpp"
+#include "win/gpu/room_seen.hpp"
 #include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
 #include "win/gpu/upscaler.hpp"
@@ -1472,12 +1473,13 @@ struct Renderer::Impl {
     bool vaultRockFailed = false;
     // 3.0.20-beta.57 (R-J3GKD9 «тут другие комнаты видны»): a house's rooms a cell on the card (core/rooms, their
     // widened numbers; sky3d_haze_ps's t0) and the room the player stands in this picture (0: none - all drawn)
-    UINT roomsTexture();
-    int roomNow() const;
+    UINT roomsTexture(const SeenRoom& room);
+    SeenRoom roomNow() const;             // room_seen.hpp
+    const OwnGround* shellsHere() const;  // the own ground whose walls and ceilings are drawn in this view
     // 3.0.20-beta.59 (R-4Q8PHP «просматриваются порталы через стены»): a blended draw of the game's that stands in
-    // another room (core rooms::roomOfDraw) - left out; this picture's room of the player asked once (-1: not yet)
+    // another room - left out; this picture's room of the player asked once (-1: not yet)
     bool inAnotherRoom(const FrameRecord& rec, const DrawCmd& d);
-    int frameRoom = -1;
+    SeenRoom frameRoom{-1, false};
     // 3.0.20-beta.61 (R-HBPQ54 «зникли частини мосту», R-3W4TYM «теж моста немає», the owner's «дырка, которая
     // пробивает его насквозь»: faces of ours the frame lists and the processor counts as shown, not in the picture):
     // the models' dump looks at the picture itself (models_probe.cpp, core/model_probe) - the depth read back where
@@ -1715,6 +1717,7 @@ struct Renderer::Impl {
     void newPicture() {
         ownShownLast = ownState.frame && !ownState.wallsOnly && !ownState.nearOnly;  // .23-b6; .24-b62 the ring
         ownState.decided = ownState.frame = ownState.drawn = ownState.likeTaken = false;  // 3.0.4-beta.10
+        ownState.roofed = false;  // 3.0.29-beta.63
         smallMay = smallOpen = false;  // 3.0.27-beta.72
         ownState.waterDrawn = ownState.waterGame = false;  // 3.0.4-beta.20
         ownState.oneSea = false;  // 3.0.24-beta.129
@@ -1779,7 +1782,7 @@ struct Renderer::Impl {
         skyFillDone = false;  // 3.0.20-beta.48
         frameFogSeen = false;  // 3.0.22-beta.19
         sunShadowsDone = sunlessDrawn = false;  // 3.0.20-beta.50
-        frameRoom = -1;  // 3.0.20-beta.59
+        frameRoom.number = -1;  // 3.0.20-beta.59
         modelProbe.done = false;  // 3.0.20-beta.61
         floorReflectDone = false;  // 0.72
         bloomDone = false;  // 0.78
@@ -2083,6 +2086,7 @@ struct Renderer::Impl {
         bool decided = false, frame = false, drawn = false;  // this picture's: drawn in place of the game's
         bool wallsOnly = false;  // 3.0.23-beta.6: this picture's own ground the room walls alone (OwnGround)
         bool nearOnly = false;   // 3.0.24-beta.62: the near ring alone (OwnGround::nearOnly)
+        bool roofed = false;     // 3.0.29-beta.63: nothing open overhead in it (shells::Parts): no ceiling of the sky's
         bool likeKnown = false;     // 3.0.4-beta.16: kept over the pictures (the camera far out: none of the game's)
         bool likeTaken = false;     // this picture's taken
         DrawSetup like;             // the game's ground draw's state this picture
@@ -2215,6 +2219,8 @@ struct Renderer::Impl {
             bool outskirts = false;
             bool modelsByGame = false;  // 3.0.27-beta.69: its models in the game's own state, not in one made for them
             bool wide = false;  // 3.0.27-beta.58: in the 3D view - the steps' walls (OwnGround::stepsFrom) with it
+            int room = 0;        // 3.0.29-beta.63: the room whose shells they are, 0 all; which of them
+            uint8_t shells = 0;
             bool valid = false;
         } made;
         size_t gameTriangles = 0;  // 3.0.20-beta.4: the game's still models' in the record (drawGameModels)

@@ -58,20 +58,27 @@ refresh.
 
 - **Reading.** `gpu::MapWorld` (`map_world.cpp`) reads each map the player enters from the client's own files on a
   thread of its own, in steps that are functions in the order of `Reading::make` (`map_reading*.cpp`): the map's files
-  (`map_files`), its own ground, the maps round it, their models, the land and the waters past them. The map the
-  player is walking to is read ahead. What the settings ask of a read is `core/map_wishes`; which wish must still be
-  looked at, and when, is `core/map_reads`.
+  (`map_files`), its own ground, the maps round it, their models, the land and the waters past them; under a roof, in
+  place of those, the walls, ceilings and roofs of its rooms and caves. The map the player is walking to is read
+  ahead. What the settings ask of a read is `core/map_wishes`; which wish must still be looked at, and when, is
+  `core/map_reads`.
 - **Own ground** (`core/own_ground`, `core/terrain`; `gpu/own_ground.cpp`, `own_world11.cpp`): the ground drawn by the
   card in place of the game's cells, on past the game's far plane. Both renderers tell its shader by one function
-  (`gpu/draw_constants.hpp` `tellGround`).
+  (`gpu/draw_constants.hpp` `tellGround`). Its third mesh is what the map itself has not: the land past the edges
+  outdoors, the rooms' shells under a roof. Direct3D 11 draws that mesh alone.
 - **Neighbouring maps** (`core/near_ring`): up to eight of them merged into one ground round ours, for the 3D view
   and, by choice, for the usual one; past them the real horizon (`core/real_horizon*`, baked once and kept on disk).
+- **Rooms and caves** (`core/shells`: `shell_mesh`, `room_shell`, `cave_shell`; `gpu/map_reading_shell.cpp`), in the
+  3D view: the game leaves a room's near sides and everything overhead open. A built room gets walls, a ceiling and
+  beams of its own pictures, a cave a roof of its slopes' rock, both lit by the floor beside them. A court, a ship's
+  deck and a hall made of models get nothing. Each face is seen from inside alone; only the shell of the room the
+  player stands in is drawn, and the map's other rooms are painted over (`gpu/room_seen`, for both renderers). Where
+  a map has no shell, the sky's pass lays a plain ceiling or a vault (`core/cave_vault`).
 - **Models**: the census of the game's still models (`win/model_census`) lets the card draw them itself
   (`core/game_models_card`, `gpu/game_models.cpp`).
 - **Seasons, weather, night** (`core/seasons`, `core/climate`, `core/snow_*`, `core/trodden_paths`, `core/night*`):
   what a place has is worked out here, how it looks in the shaders.
-- **3D view** (`win/view3d.cpp`, `core/view3d`): the same world from behind the character or from its eyes; rooms get
-  walls and ceilings (`core/rooms`, `core/cave_vault`).
+- **3D view** (`win/view3d.cpp`, `core/view3d`): the same world from behind the character or from its eyes.
 - **The anime world** (`[effects] anime*`): passes over the drawn picture (`anime_light_ps`, `anime_ps`) and the
   ground, the water and the leaves drawn by hand in their own shaders; no texture is replaced.
 
@@ -216,6 +223,7 @@ of the interface with a switch of its own. Before writing one's own, look here:
 | a scroll bar, buttons' hints, a document's pictures | `core/scroll_bar.hpp`, `uikit/window_bits.hpp` |
 | a data model's lists and events | `uikit/model.hpp` |
 | the game's code page | `win/code_page.hpp` |
+| what both renderers decide alike | a module of its own in `win/gpu`, as `own_sea` and `room_seen` |
 | COM objects, times, files | `win/com_drop.hpp`, `win/qpc.hpp`, `win/paths.hpp`, `win/game_files.hpp` |
 
 ## Checks before a release

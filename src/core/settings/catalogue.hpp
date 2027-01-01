@@ -34,7 +34,8 @@ enum class Home : uint8_t { Game, Start, Lab, File };
 enum class NeedKind : uint8_t { Row, Direct3D12, View3d, Direct3D11, Remaster };
 struct Need {
     NeedKind kind;
-    const char* key = nullptr;  // Row: "effects.grass"
+    const char* key = nullptr;    // Row: "effects.grass"
+    const char* orKey = nullptr;  // Row: and this one does as well (3.0.29-beta.63)
 };
 
 struct Row {

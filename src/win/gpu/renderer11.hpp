@@ -46,6 +46,7 @@
 #include "win/gpu/draw_constants.hpp"
 #include "win/gpu/map_world.hpp"
 #include "win/gpu/own_sea.hpp"
+#include "win/gpu/room_seen.hpp"
 #include "core/own_ground_card.hpp"
 #include "win/gpu/trodden_worker.hpp"
 #include "win/gpu/horizon_baker.hpp"
@@ -707,17 +708,12 @@ private:
     gamemodels::Leaves leaves11_;  // 3.0.20-beta.16: placed a node each on the own ground's threads
     ID3D11Buffer* leafVertices_ = nullptr;
     UINT leafVertexBytes_ = 0;
-    // 3.0.23-beta.8 (the owner: «стены комнат на Direct3D 11»): the 3D view's room walls, flat (core/flat_walls)
-    void drawFlatWalls11();
-    FrameRecord wallRec_;
-    std::vector<own_ground::Tl1> wallTl_;
-    ID3D11Buffer* wallVertices_ = nullptr;
-    UINT wallVertexBytes_ = 0;
-    std::string wallsTold_;
     // 3.0.29-beta.27 (own_world11.cpp; the owner: «переноси»): what lies past the map's edges in the 3D view, as
     // Direct3D 12 draws it, «Своя земля» off - the neighbours' ground, models, the land and the sea past them, our own
-    // ground past the game's sight. Read in the game's own process where it has the room (own_ground::ringRoom); its
-    // pictures and its two meshes kept on the card (own_ground_card), a picture sends its chunks' vertices' numbers
+    // ground past the game's sight; 3.0.29-beta.63: under a roof the walls and the ceilings of the map's rooms (the
+    // owner: «стены комнат на Direct3D 11»). Read in the game's own process where it has the room
+    // (own_ground::ringRoom); its pictures and its two meshes kept on the card (own_ground_card), a picture sends its
+    // chunks' vertices' numbers
     struct GroundDraw11 {  // a draw of the ground's or the models' buffer: its indices, ground_vs's bits
         uint32_t first = 0, count = 0, bits = 0;
         bool models = false;
@@ -752,6 +748,7 @@ private:
         // this picture's
         own_ground::Bend bend;
         bool drawn = false, ringDrawn = false, waterDrawn = false, oneSea = false, seaPast = false;
+        bool roofed = false;  // 3.0.29-beta.63: nothing open overhead in it (shells::Parts) - no ceiling of the sky's
         float morph[2] = {0.0f, 0.0f}, modelsFrom = 0.0f;
         uint32_t modelsOurs = 0;
         FrameRecord rec, waterRec;
@@ -1261,10 +1258,10 @@ private:
     int vaultRockLevels_ = 0;
     bool vaultRockFailed_ = false;
     // 3.0.20-beta.57 (R-J3GKD9; as Direct3D 12's roomsTexture, roomNow): a house's rooms a cell, the player's room
-    ID3D11ShaderResourceView* roomsTexture();
-    int roomNow() const;
+    ID3D11ShaderResourceView* roomsTexture(const SeenRoom& room);
+    SeenRoom roomNow() const;
     bool inAnotherRoom(const FrameRecord& rec, const DrawCmd& d);  // 3.0.20-beta.59 (as Direct3D 12's)
-    int frameRoom_ = -1;
+    SeenRoom frameRoom_{-1, false};
     ID3D11Texture2D* roomsMap_ = nullptr;
     ID3D11ShaderResourceView* roomsSrv_ = nullptr;
     uint64_t roomsKey_ = 0;

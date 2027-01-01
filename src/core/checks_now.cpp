@@ -8,6 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.63 (core/shells, win/gpu/map_reading_shell)
+        {"rooms_29b63", "3.0.29-beta.63", "view3d.room_walls",
+         {"Walls and ceilings in the rooms and the caves",
+          "Стіни й стелі в кімнатах і печерах",
+          "Стены и потолки в комнатах и пещерах"},
+         {"In the 3D view go into a house, a castle's hall and a dungeon (Prontera's houses and its castle, Payon "
+          "Cave, Byalan) and look round and up: walls, a ceiling or a roof of rock on every side, in the place's own "
+          "pictures and light. Turn the camera so that it looks from behind a wall - the room is still seen, the "
+          "other rooms are not. Look at it in the anime world too. A problem - blackness where a wall should be, a "
+          "wall before your character, another room seen, or a picture that does not belong there.",
+          "У 3D-режимі зайдіть у будинок, у зал замку і в підземелля (будинки й замок Пронтери, печера Пайона, "
+          "Байлан) і подивіться довкола та вгору: з усіх боків стіни, стеля або склепіння зі скелі, у малюнках і "
+          "світлі самого місця. Поверніть камеру так, щоб вона дивилася з-за стіни - кімнату однаково видно, інших "
+          "кімнат не видно. Гляньте й в аніме-світі. Проблема - чорнота там, де має бути стіна, стіна перед "
+          "персонажем, видно іншу кімнату, або малюнок не звідти.",
+          "В 3D-режиме зайдите в дом, в зал замка и в подземелье (дома и замок Пронтеры, пещера Пайона, Байлан) и "
+          "посмотрите вокруг и вверх: со всех сторон стены, потолок или свод из скалы, в рисунках и свете самого "
+          "места. Поверните камеру так, чтобы она смотрела из-за стены - комнату всё равно видно, других комнат не "
+          "видно. Посмотрите и в аниме-мире. Проблема - чернота там, где должна быть стена, стена перед персонажем, "
+          "видна другая комната, или рисунок не отсюда."}},
         // 3.0.29-beta.62 (win/hp_bars, core/hp_bar)
         {"hp_bars_29b62", "3.0.29-beta.62", "interface.hp_bars",
          {"The HP bar: every hit is seen", "Смужка HP: видно кожен удар", "Полоска HP: виден каждый удар"},

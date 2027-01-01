@@ -31,11 +31,11 @@ constexpr int kStitch = 8;  // cells past this map's edge its heights ease over
 
 // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring drawn in the view now -
 // the 3D view's always, the game's own view's with [view3d] near_maps_normal (the renderer's ringView); the land past
-// the map's edge (the third mesh) - the 3D view's over a map under the sky or a map with its pits' walls, the game's
-// own view's while its ring is drawn
+// the map's edge (the third mesh) - the 3D view's over a map under the sky, the game's own view's while its ring is
+// drawn; the shells of a map's rooms and caves, which are that mesh under a roof (core/shells) - the 3D view's alone
 inline bool ringInView(bool wideView, bool normalToo) { return wideView || normalToo; }
-inline bool outskirtsInView(bool wideView, bool outdoors, bool pitWalls, bool ringDrawn) {
-    return wideView ? outdoors || pitWalls : ringDrawn;
+inline bool outskirtsInView(bool wideView, bool outdoors, bool shell, bool ringDrawn) {
+    return wideView ? outdoors || shell : ringDrawn;
 }
 // 3.0.27-beta.96 (F223): with «Своя земля» off, outdoors, the own ground read for what lies past the edges - `near`
 // the neighbours wanted ([view3d] near_maps), `land` the plain land without them ([view3d] edge_land), `onCard` the

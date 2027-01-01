@@ -137,7 +137,7 @@ TEST(catalogue_a_row_says_what_it_needs) {
     CHECK(!has("view3d.own_models", catalogue::NeedKind::View3d));  // the top view's too
     CHECK(has("view3d.dense_crowns", catalogue::NeedKind::Row, "view3d.own_models"));
     CHECK(has("view3d.dense_crowns", catalogue::NeedKind::Row, "effects.leaves_card"));
-    CHECK(has("view3d.one_room", catalogue::NeedKind::Row, "view3d.ceiling"));
+    CHECK(has("view3d.one_room", catalogue::NeedKind::Row, "view3d.room_walls"));
     CHECK(has("effects.dew", catalogue::NeedKind::Row, "effects.grass"));
     CHECK(has("frames.frame_generation", catalogue::NeedKind::Row, "quality.dlss"));
     const catalogue::Row* gaps = catalogue::find("view3d.close_gaps");
@@ -333,8 +333,13 @@ TEST(catalogue_a_row_says_why_it_does_nothing) {
     CHECK_EQ(why("view3d.vault", on, true, false), std::string());
     CHECK_EQ(why("view3d.fast_ground", on, true, false), std::string("Працює лише у 3D-режимі"));
     CHECK_EQ(why("view3d.fast_ground", on, true, true), std::string());
-    CHECK_EQ(why("view3d.one_room", parseConfig("[view3d]\nceiling = 0\n"), true, true),
-             std::string("Щоб працювало, увімкніть: «Стеля в приміщеннях»"));
+    // 3.0.29-beta.63: one of two will do
+    CHECK_EQ(why("view3d.one_room", parseConfig("[view3d]\nceiling = 0\n"), true, true), std::string());
+    CHECK_EQ(why("view3d.one_room", parseConfig("[view3d]\nroom_walls = 0\n"), true, true), std::string());
+    CHECK_EQ(why("view3d.one_room", parseConfig("[view3d]\nceiling = 0\nroom_walls = 0\n"), true, true),
+             std::string("Щоб працювало, увімкніть: «Домальовані стіни, стелі та склепіння» або «Стеля в "
+                         "приміщеннях»"));
+    CHECK_EQ(why("view3d.room_walls", on, false, true), std::string());  // on Direct3D 11 too
     // when a change shows
     CHECK_EQ(why("view3d.close_gaps", on, true, true), std::string("Зміна діє з наступної карти"));
 }

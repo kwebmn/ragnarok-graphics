@@ -5,7 +5,6 @@
 #include <new>
 
 #include "core/outdoors.hpp"
-#include "core/pit_walls.hpp"
 #include "win/game_files.hpp"
 #include "win/gpu/map_reading.hpp"
 #include "win/log.hpp"
@@ -204,15 +203,6 @@ void MapWorld::sunUp() {
     std::swap(gone->own->sunTops, read_.own->sunTops);
     std::swap(gone->own->sunCasters, read_.own->sunCasters);
     letGo(std::move(gone));
-}
-
-void MapWorld::setFlatWalls(bool wanted) {
-    if (wanted == wishes_.settings.flatWalls) return;
-    wishes_.settings.flatWalls = wanted;
-    tell();
-    // 3.0.29-beta.28: a room's alone - outdoors there are none, and each turn to the 3D view read the map again
-    if (wanted && read_.flatWalls.indices.empty() && pitwalls::wallsFor(shown_))
-        askFor(mapreads::Look::FlatWalls);  // read again for them
 }
 
 void MapWorld::ownPicturesUp() {

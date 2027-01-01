@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "core/cave_vault.hpp"
-#include "core/pit_walls.hpp"
 #include "core/seam_rim.hpp"
 #include "core/snow_hold.hpp"
 #include "core/text.hpp"
@@ -188,7 +186,6 @@ void MapWorld::OwnMaking::buildLand() {
     if (merged) buildRing(past);
     buildOutskirts(past);
     if (merged) joinRing(past);
-    raisePits();
     own->cornersGame = std::move(corners.game);
     own->cornersLand = std::move(corners.land);
     tellOutskirts(past.bed);
@@ -470,48 +467,19 @@ void MapWorld::OwnMaking::joinRing(LandPast& past) {
              static_cast<unsigned long long>(GetTickCount64() - nearFrom));
 }
 
-// 3.0.22-beta.22 (the owner's R-GK3ZCT «тут тоже походу стен нету»): in a house or a hall the makers' pits standing for
-// walls (the Pyramids' mazes) given upright walls for the 3D view, in the third mesh (no land past a house's edges is
-// drawn) - their height the ceiling's, set once the models tell it (Reading::raiseWalls)
-// 3.0.22-beta.47 (the owner: «да, для всех»): every map under a roof (pitwalls::wallsFor)
-void MapWorld::OwnMaking::raisePits() {
-    if (!set.roomWalls || !pitwalls::wallsFor(name)) return;
-    terrain::Mesh raised = pitwalls::build(full, own->atlas, sun, cave_vault::kCeilingFlat, own->fromAbove);
-    if (raised.chunks.empty()) return;
-    own->outskirts = std::move(raised);
-    own->seaFrame.clear();
-    own->pitWalls = true;
-    own->edgeCorners.assign(size_t(full.width + 1) * size_t(full.height + 1), 0);
-    for (const terrain::Vertex& v : own->outskirts.vertices) {
-        const uint32_t corner = v.blend & 0xFFFFFFu;
-        if (corner < own->edgeCorners.size()) own->edgeCorners[corner] = 1;
-    }
-    // 3.0.27-beta.47: no land past a room's edges - the void round it a hole of its own: its corners' dark the floor's
-    // and the walls' over them, as in the game
-    for (uint8_t& kind : own->fillerCells)
-        if (kind == outskirts::kNoGround) kind = outskirts::kHole;
-    corners = groundcolours::cornersOf(full, sun, own->fillerCells, ourLevel);
-}
-
 void MapWorld::OwnMaking::tellOutskirts(const outskirts::BedStats& bed) const {
-    if (own->pitWalls)
-        LOG_INFO("own ground: %s - its pits standing for walls (a maze from above) given upright "
-                 "walls for the 3D view: %u faces in %u chunks ([view3d] room_walls)",
-                 name.c_str(), unsigned(own->outskirts.indices.size() / 6),
-                 unsigned(own->outskirts.chunks.size()));
-    else
-        LOG_INFO("own ground: %s's outskirts - %u chunks, %u vertices, %u triangles past its "
-                 "edges, %d cells off (the 3D view's horizon)%s%s; under the water %zu of their "
-                 "vertices, %zu of them lit as the map's own bed by its edge (their mean %.2f; "
-                 "beta.83's dark by the depth for the rest); covered in the %zu plain pictures of "
-                 "the ground's %zu",
-                 name.c_str(), unsigned(own->outskirts.chunks.size()),
-                 unsigned(own->outskirts.vertices.size()),
-                 unsigned(own->outskirts.indices.size() / 3), ring.ring,
-                 own->seaFrame.empty() ? "" : "; the sea past its wet edges",
-                 ring.relief ? "" : "; no hills of its own (the horizon panorama's)", bed.under,
-                 bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0, plain,
-                 ring.plain.size());
+    LOG_INFO("own ground: %s's outskirts - %u chunks, %u vertices, %u triangles past its "
+             "edges, %d cells off (the 3D view's horizon)%s%s; under the water %zu of their "
+             "vertices, %zu of them lit as the map's own bed by its edge (their mean %.2f; "
+             "beta.83's dark by the depth for the rest); covered in the %zu plain pictures of "
+             "the ground's %zu",
+             name.c_str(), unsigned(own->outskirts.chunks.size()),
+             unsigned(own->outskirts.vertices.size()),
+             unsigned(own->outskirts.indices.size() / 3), ring.ring,
+             own->seaFrame.empty() ? "" : "; the sea past its wet edges",
+             ring.relief ? "" : "; no hills of its own (the horizon panorama's)", bed.under,
+             bed.raised, bed.raised ? bed.light / double(bed.raised) : 0.0, plain,
+             ring.plain.size());
 }
 
 // 3.0.4-beta.20: its water (460 of the client's 921 maps have some; lava on 3)

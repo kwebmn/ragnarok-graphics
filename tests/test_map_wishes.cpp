@@ -121,10 +121,10 @@ TEST(map_wishes_the_land_past_the_edges_and_the_rooms) {
 
 TEST(map_wishes_the_same_but_for_the_shadows) {
     bool Settings::*const kAll[] = {
-        &Settings::ownGround,       &Settings::roomWalls, &Settings::walls,          &Settings::flatWalls,
-        &Settings::outskirtsRelief, &Settings::nearRing,  &Settings::easeSeams,      &Settings::realTowns,
-        &Settings::seamsByPortals,  &Settings::farMaps,   &Settings::worldSea,       &Settings::farTextures,
-        &Settings::landPast,        &Settings::inGame};
+        &Settings::ownGround, &Settings::roomWalls, &Settings::walls,     &Settings::outskirtsRelief,
+        &Settings::nearRing,  &Settings::easeSeams, &Settings::realTowns, &Settings::seamsByPortals,
+        &Settings::farMaps,   &Settings::worldSea,  &Settings::farTextures, &Settings::landPast,
+        &Settings::inGame};
     for (bool Settings::*const f : kAll) {
         Settings s = whole();
         s.*f = !(s.*f);

@@ -21,8 +21,8 @@ namespace {
 // trial - with the version it came with, diag - a diagnostic; need - another row on; next - from the next map;
 // start - read before the game starts
 struct Said : Row {
-    Said need(const char* key) && {
-        needs.push_back(Need{NeedKind::Row, key});
+    Said need(const char* key, const char* orKey = nullptr) && {
+        needs.push_back(Need{NeedKind::Row, key, orKey});
         return std::move(*this);
     }
     Said next() && {
@@ -191,12 +191,13 @@ std::vector<Group> build() {
                          D("view3d.threat"), D("view3d.camera_walls"), D("view3d.near_fade"), B("view3d.free_speed"),
                          B("view3d.free_smooth"), D("view3d.mouse_smooth")}));  // 3.0.22-beta.24: the cinema camera
     out.push_back(group(Area::View3d, Text::CatView3dRooms,
-                        {B("view3d.ceiling"), D("view3d.one_room", "view3d.ceiling").need("view3d.ceiling"),
+                        {B("view3d.room_walls"),  // 3.0.29-beta.63: core/shells - on both renderers
+                         D("view3d.one_room", "view3d.room_walls").need("view3d.room_walls", "view3d.ceiling"),
+                         B("view3d.ceiling"),
                          B("view3d.vault"), D("view3d.vault_rock", "view3d.vault").need("view3d.vault"),
                          D("view3d.cave_rift", "view3d.vault").need("view3d.vault"),  // 3.0.24-beta.11
                          D("view3d.cave_crystals", "view3d.vault").need("view3d.vault"),
                          D("view3d.cave_grotto", "view3d.vault").need("view3d.vault"),
-                         D("view3d.room_walls"),  // 3.0.23-beta.6: «Своя земля» no longer needed
                          D("view3d.close_gaps").need("view3d.own_models").next()}));
     out.push_back(group(Area::View3d, Text::CatView3dSky,
                         {B("view3d.panorama"),
@@ -512,7 +513,7 @@ std::vector<Group> build() {
     }
     // Direct3D 12 alone draws these; the 3D view's rows do nothing in the top view («Моделі нашим рендером» does)
     static const char* const kDirect3D12[] = {
-        "view3d.room_walls",        "view3d.shadows",        "renderer.cross_present",
+        "view3d.shadows",         "renderer.cross_present",
         "frames.third_list",  // 3.0.28-beta.23
         "renderer.remix",         "display.hdr",              "display.ui_native",     "quality.taa",
         "display.hdr_highlights",  // 3.0.26-beta.20
@@ -606,14 +607,27 @@ Home homeOf(const Row& r) {
     return appliesNow(r.key) && !r.atStart ? Home::Game : Home::Start;
 }
 
+static bool rowOn(const char* key, const Config& shown) {
+    const IniSetting* s = key ? findSetting(key) : nullptr;
+    if (!s || s->tokens.empty()) return true;
+    return tokenOf(*s, shown) != s->tokens[0];  // a check on, a list off its first word
+}
+
+// A needed row's name, its stand-in's after it, each between `open` and `close`; "" none such
+static std::string neededName(const Need& n, Lang l, const char* open, const char* close) {
+    const IniSetting* s = n.key ? findSetting(n.key) : nullptr;
+    if (!s) return {};
+    const std::string name = open + std::string(tr(l, s->label)) + close;
+    const IniSetting* other = n.orKey ? findSetting(n.orKey) : nullptr;
+    return other ? fmt(tr(l, Text::NeedEither), {name, open + std::string(tr(l, other->label)) + close}) : name;
+}
+
 bool met(const Need& n, const Config& shown, bool direct3d12, bool view3d) {
     if (n.kind == NeedKind::Direct3D12) return direct3d12;
     if (n.kind == NeedKind::Direct3D11) return !direct3d12;
     if (n.kind == NeedKind::View3d) return view3d;
     if (n.kind == NeedKind::Remaster) return shown.effects.tier != 1;  // 3.0.24-beta.41: not «Класика»
-    const IniSetting* s = n.key ? findSetting(n.key) : nullptr;
-    if (!s || s->tokens.empty()) return true;
-    return tokenOf(*s, shown) != s->tokens[0];  // a check on, a list off its first word
+    return rowOn(n.key, shown) || (n.orKey && rowOn(n.orKey, shown));
 }
 
 std::vector<LabSection> trials() {
@@ -656,9 +670,8 @@ About about(const Row& r, const Config& shown, bool direct3d12, bool view3d, Lan
         } else if (n.kind == NeedKind::Remaster) {
             w.name = tr(l, Text::FxTierRemaster);
         } else {
-            const IniSetting* s = n.key ? findSetting(n.key) : nullptr;
-            if (!s) continue;
-            w.name = tr(l, s->label);
+            w.name = neededName(n, l, "", "");
+            if (w.name.empty()) continue;
         }
         a.needs.push_back(std::move(w));
     }
@@ -720,8 +733,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
             view = !now.ownEntry || !g || g->area != Area::View3d;
         } else if (n.kind == NeedKind::Remaster) {
             remaster = true;
-        } else if (const IniSetting* s = n.key ? findSetting(n.key) : nullptr) {
-            rows += (rows.empty() ? "" : ", ") + std::string("\xC2\xAB") + tr(l, s->label) + "\xC2\xBB";
+        } else if (const std::string name = neededName(n, l, "\xC2\xAB", "\xC2\xBB"); !name.empty()) {
+            rows += (rows.empty() ? "" : ", ") + name;
         }
     }
     if (card12) parts.push_back(tr(l, Text::WhyDirect3D12));

@@ -36,7 +36,10 @@ std::string spelt(const std::vector<Placed>& all) {
     return out;
 }
 
-Moment heal(bool job, float ms, bool alone = false) { return expdigits::at(ExpGainLook::Heal, job, alone, ms); }
+constexpr float kWait = float(expdigits::kWaitMs), kGone = float(expdigits::kLifeMs - expdigits::kWaitMs);
+Moment heal(bool job, float ms, bool alone = false) {  // `ms` from where they begin
+    return expdigits::at(ExpGainLook::Heal, job, alone, kWait + ms);
+}
 
 }  // namespace
 
@@ -104,7 +107,7 @@ TEST(exp_digits_a_row_goes_up_as_one) {
 }
 
 TEST(exp_digits_fall_into_their_place_and_rise) {
-    CHECK(heal(false, 0).opacity == 0);
+    CHECK(heal(false, 0).opacity == 0 && heal(false, -kWait).opacity == 0 && heal(true, -40, true).opacity == 0);
     const Moment first = heal(false, 30), stands = heal(false, 400);
     const Moment rises = heal(false, 1000), last = heal(false, 1750);
     CHECK(first.high > 2 * stands.high && first.opacity > 0.5f);  // large, falling
@@ -117,7 +120,7 @@ TEST(exp_digits_fall_into_their_place_and_rise) {
     CHECK(heal(true, 100).opacity == 0 && heal(true, 200).opacity == 1);
     CHECK(heal(true, 600).high < heal(false, 600).high && heal(true, 600).y > heal(false, 600).y + 12);
     CHECK(std::fabs((heal(true, 1500).y - heal(true, 700).y) - (heal(false, 1500).y - heal(false, 700).y)) < 0.01f);
-    CHECK(heal(true, float(expdigits::kLifeMs)).opacity == 0);
+    CHECK(heal(true, kGone).opacity == 0);
     // alone: in the first one's place, at once, as large
     CHECK(heal(true, 400, true).y == stands.y && heal(true, 400, true).high == stands.high);
     CHECK(heal(true, 30, true).opacity == first.opacity);
@@ -125,14 +128,14 @@ TEST(exp_digits_fall_into_their_place_and_rise) {
 }
 
 TEST(exp_digits_fly_off_as_damage) {
-    const auto fly = [](bool job, float ms) { return expdigits::at(ExpGainLook::Damage, job, false, ms); };
+    const auto fly = [](bool job, float ms) { return expdigits::at(ExpGainLook::Damage, job, false, kWait + ms); };
     CHECK(fly(false, 400).x > 15 && fly(true, 600).x < -15);          // apart
     CHECK(fly(false, 700).y < fly(false, 100).y);                     // up
     CHECK(fly(false, 1500).y > fly(false, 700).y);                    // and down
     CHECK(fly(false, 40).high > 1.8f * fly(false, 900).high);         // smaller as they go
     CHECK(fly(false, 900).opacity == 1 && fly(false, 1750).opacity == 0);
-    CHECK(fly(true, 150).opacity == 0);
-    CHECK(fly(true, float(expdigits::kLifeMs)).opacity == 0);
+    CHECK(fly(true, 150).opacity == 0 && fly(false, -40).opacity == 0);
+    CHECK(fly(true, kGone).opacity == 0);
     CHECK(expdigits::at(ExpGainLook::Words, false, false, 300).opacity == 0);  // the line's own way: core/exp_gain
 }
 

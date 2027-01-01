@@ -3099,17 +3099,17 @@ TEST(near_ring_stitch_a_held_bed_the_ease_between_two_raised) {
 
 // 3.0.27-beta.16 (RO Classic+ idea 21: «соседние карты за краем и в обычном виде»): the ring in the 3D view always,
 // in the game's own view by [view3d] near_maps_normal; the third mesh there - the ring's - only while the ring is drawn
-// (a map indoors keeps its pits' walls to the 3D view)
+// (a map indoors keeps its rooms' walls and ceilings to the 3D view)
 TEST(near_ring_in_the_game_view_by_its_switch) {
     CHECK(nearring::ringInView(true, false));
     CHECK(nearring::ringInView(false, true));
     CHECK(!nearring::ringInView(false, false));
     CHECK(nearring::outskirtsInView(true, true, false, false));   // the 3D view outdoors: as before
-    CHECK(nearring::outskirtsInView(true, false, true, false));   // indoors, the pits' walls
+    CHECK(nearring::outskirtsInView(true, false, true, false));   // indoors, its rooms' walls and ceilings
     CHECK(!nearring::outskirtsInView(true, false, false, true));  // indoors, none
     CHECK(nearring::outskirtsInView(false, true, false, true));   // the game's view: with the ring drawn
     CHECK(!nearring::outskirtsInView(false, true, false, false));
-    CHECK(!nearring::outskirtsInView(false, false, true, false));  // never the pits' walls there
+    CHECK(!nearring::outskirtsInView(false, false, true, false));  // never those there
     // 3.0.27-beta.96 (F223): «Своя земля» off - read for the ring while the neighbours are wanted, in the ring's
     // views; without them for the land alone, in the 3D view, where the card draws it
     CHECK(nearring::aloneInView(true, true, true, false, true));

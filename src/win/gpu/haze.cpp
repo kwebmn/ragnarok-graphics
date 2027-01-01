@@ -185,19 +185,34 @@ bool Renderer::Impl::skyPass(bool fill) {
     // 3.0.19-beta.32: a dungeon's vault (t1: its heights a cell; fogColor its cell's units, its cells, the up axis's
     // sign; twinW/twinH the ground's x and z signs)
     // 3.0.20-beta.57 (R-J3GKD9): in a house the room the player stands in - the haze's pass paints the others out, so
-    // it takes the ceiling too
-    const int room = vault ? roomNow() : 0;
-    const UINT vaultT = vault && (fill || room) ? vaultTexture() : kNoSrv;
-    UINT rockT = kNoSrv;  // 3.0.20-beta.54
-    if (vaultT != kNoSrv) {
+    // it takes the ceiling too, where one of the sky's is drawn
+    const SeenRoom room = vault && !fill ? roomNow() : SeenRoom{};
+    const UINT roomsT = room.number ? roomsTexture(room) : kNoSrv;
+    const UINT vaultT = vault && (fill || roomsT != kNoSrv) ? vaultTexture() : kNoSrv;
+    const auto placesOf = [&](float zoom, int width, int height) {  // the map's cells for the shader
         const map::Axes axes = mapWorld.axes();
-        c.footprint = 1.0f;
-        c.fogColor[0] = vaultMap.zoom;
-        c.fogColor[1] = float(vaultMap.width);
-        c.fogColor[2] = float(vaultMap.height);
+        c.fogColor[0] = zoom;
+        c.fogColor[1] = float(width);
+        c.fogColor[2] = float(height);
         c.fogColor[3] = float(axes.y);
         c.twin[2] = float(axes.x);
         c.twin[3] = float(axes.z);
+    };
+    if (roomsT != kNoSrv) {  // 3.0.20-beta.57: the rooms a cell (t0), the player's
+        const rooms::Map& rooms = *roomsOf(mapWorld, room);
+        placesOf(rooms.zoom, rooms.width, rooms.height);
+        c.hole[6] = float(room.number);
+        if (roomsLogged != mapName) {
+            roomsLogged = mapName;
+            LOG_INFO("3D sky: on %s the room the player stands in (%d of %d%s) drawn alone - the others as if nothing "
+                     "were there ([view3d] one_room)", mapName.c_str(), room.number, rooms.count,
+                     room.ours ? ", by the walls we give them" : "");
+        }
+    }
+    UINT rockT = kNoSrv;  // 3.0.20-beta.54
+    if (vaultT != kNoSrv) {
+        placesOf(vaultMap.zoom, vaultMap.width, vaultMap.height);
+        c.footprint = 1.0f;
         // 3.0.19-beta.38 (R-S3NQBF): its rock by the map's own light (sourceClamp - no sun under a vault)
         const rsw::World* rw = mapWorld.world();
         const float none[3] = {0, 0, 0};
@@ -229,19 +244,6 @@ bool Renderer::Impl::skyPass(bool fill) {
                          (look.parts & cave_look::kGrotto) ? "the grotto's water light and stalactites" : "");
             }
         }
-        if (room && vaultMap.ceiling > 0.0f) {  // 3.0.20-beta.57: the rooms a cell (t0), the player's
-            const UINT roomsT = roomsTexture();
-            if (roomsT != kNoSrv) {
-                rockT = roomsT;
-                c.hole[6] = float(room);
-                if (roomsLogged != mapName) {
-                    roomsLogged = mapName;
-                    LOG_INFO("3D sky: on %s the room the player stands in (%d of %d) drawn alone - the others as "
-                             "if nothing were there ([view3d] one_room)", mapName.c_str(), room,
-                             mapWorld.rooms() ? mapWorld.rooms()->count : 0);
-                }
-            }
-        }
         // 3.0.20-beta.54 (the owner's «делай 1-9», 5, part 2): a ceiling in its walls' upper part's colour; a
         // dungeon's vault in the map's own rock - a patch of it laid as a mosaic (t0, hole: its mean colour, its
         // side, its levels, its texels a unit), or its colour alone on the vault's stone ([view3d] vault_rock)
@@ -253,7 +255,7 @@ bool Renderer::Impl::skyPass(bool fill) {
             const MapWorld::VaultRock& rock = mapWorld.vaultRock();
             float light[3];
             cave_vault::rockLight(lit, ambient, diffuse, light);
-            rockT = vaultRockTexture();
+            rockT = roomsT == kNoSrv ? vaultRockTexture() : kNoSrv;  // t0 is the rooms' while they are told
             if (rockT != kNoSrv) {
                 std::copy(rock.mean, rock.mean + 3, c.hole);
                 c.hole[3] = float(rock.patch.width);
@@ -273,7 +275,7 @@ bool Renderer::Impl::skyPass(bool fill) {
                                                                                                     : "none",
                  camera::fovNow());
     }
-    UINT t0 = rockT != kNoSrv ? rockT : sceneDepthSrv, t1 = vaultT;
+    UINT t0 = roomsT != kNoSrv ? roomsT : rockT != kNoSrv ? rockT : sceneDepthSrv, t1 = vaultT;
     // 3.0.22-beta.11 (core/horizon): the region's land drawn by the card - under the open sky t0 and t1 are free
     if (!vault && horizonShown) {
         for (int k = 0; k < 2; ++k)
@@ -291,48 +293,37 @@ bool Renderer::Impl::skyPass(bool fill) {
     return worldPass(pso, w, h, c, t0, true, t1);
 }
 
-// 3.0.20-beta.57 (R-J3GKD9): the room the player stands in - by the place the game's camera looks at (the eye where
-// that is not known), in the map's file's places; 0: no rooms on this map, the switch off, or no room there
-int Renderer::Impl::roomNow() const {
-    const rooms::Map* rooms = mapWorld.rooms();
-    if (!rooms || rooms->count < 2 || !effects.oneRoom3d || !effects.ceiling3d || !viewToWorldValid ||
-        !mapWorld.axes().known() || !cave_vault::ceilingFor(mapName, mapOutdoors))
-        return 0;
-    const float* m = viewToWorld;
-    const float tz = cameraTargetZ > 0.0f ? cameraTargetZ : 0.0f;
-    const map::Axes axes = mapWorld.axes();
-    return rooms::roomAt(*rooms, (tz * m[6] + m[9]) * float(axes.x), (tz * m[8] + m[11]) * float(axes.z));
+// 3.0.20-beta.57 (R-J3GKD9): the room the player stands in (room_seen.hpp) - by the place the game's camera looks at,
+// the eye where that is not known
+SeenRoom Renderer::Impl::roomNow() const {
+    if (mapOutdoors || !viewToWorldValid || !camera::wideView()) return {};
+    return roomSeen(mapWorld, shellsHere(), effects, mapName, viewToWorld, cameraTargetZ);
 }
 
-// 3.0.20-beta.59 (R-4Q8PHP): whether a blended draw of the game's stands in another room than the player's - a
-// portal's rings and sparks, an effect, a sprite there: left out (they lay lit over the dark, with no depth of their
-// own for the haze's pass to tell them by)
+const OwnGround* Renderer::Impl::shellsHere() const {
+    const OwnGround* g = mapWorld.ownGround();
+    return g && g->shell && camera::wideView() && ownState.serial == g->serial && ownState.groundUp && ownSet(*g)
+               ? g
+               : nullptr;
+}
+
+// 3.0.20-beta.59 (R-4Q8PHP): whether a blended draw of the game's stands in another room than the player's
 bool Renderer::Impl::inAnotherRoom(const FrameRecord& rec, const DrawCmd& d) {
-    if (frameRoom < 0) frameRoom = camera::wideView() && !mapOutdoors ? roomNow() : 0;
-    const rooms::Map* rooms = mapWorld.rooms();
-    if (frameRoom <= 0 || !rooms) return false;
-    const std::vector<uint8_t>& v = rec.vertexBytes();
-    const size_t stride = FrameRecord::stride(d.fvf);
-    const size_t looked = size_t(std::min<uint32_t>(d.vertexCount, 4)) * stride;
-    if (!d.vertexCount || stride < 16 || d.vertexOffset + looked > v.size()) return false;
-    const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes();
-    const int room = rooms::roomOfDraw(*rooms, v.data() + d.vertexOffset, stride, d.vertexCount, viewToWorld, p.f0,
-                                       p.f1, p.cx, p.cy, axes.x, axes.z);
-    if (room == 0 || room == frameRoom) return false;
+    if (frameRoom.number < 0) frameRoom = roomNow();
+    if (!gpu::inAnotherRoom(mapWorld, frameRoom, rec, d, camera::projectionFor(gameWidth, gameHeight), viewToWorld))
+        return false;
     if (roomDrawsLeft++ == 0)
         LOG_INFO("3D sky: on %s the game's blended draws in the other rooms are left out too - a portal's rings and "
                  "sparks, an effect, a sprite there ([view3d] one_room)", mapName.c_str());
     return true;
 }
 
-// the rooms a cell on the card - once a map
-UINT Renderer::Impl::roomsTexture() {
-    const rooms::Map* rooms = mapWorld.rooms();
-    const uint64_t key = mapWorld.laidKey();
-    if (roomsFailed || !key || !rooms || rooms->width <= 0 || rooms->height <= 0 ||
-        rooms->widened.size() < size_t(rooms->width) * size_t(rooms->height))
-        return kNoSrv;
+// the rooms a cell on the card - once a map, and again when the player goes from a room with walls of ours into one
+// without or back
+UINT Renderer::Impl::roomsTexture(const SeenRoom& room) {
+    const rooms::Map* rooms = roomsOf(mapWorld, room);
+    const uint64_t key = gpu::roomsKey(mapWorld, room);
+    if (roomsFailed || !key) return kNoSrv;
     if (key == roomsKey && roomsMap) return roomsSrv;
     if (roomsMap) discard(roomsMap);
     roomsMap = nullptr;
@@ -445,7 +436,8 @@ UINT Renderer::Impl::vaultTexture() {
     const bool dungeon = cave_vault::forMap(mapName);
     const bool wanted = dungeon ? effects.caveVault
                                 : effects.ceiling3d && cave_vault::ceilingFor(mapName, mapOutdoors);
-    if (vaultFailed || !wanted) return kNoSrv;
+    // 3.0.29-beta.63: none where the walls and ceilings of our own close all that is seen (core/shells)
+    if (vaultFailed || !wanted || ownState.roofed) return kNoSrv;
     const uint64_t key = mapWorld.laidKey();  // the ground read and its axes known
     if (!key || !mapWorld.ground()) return kNoSrv;
     if (key != vaultKey) {

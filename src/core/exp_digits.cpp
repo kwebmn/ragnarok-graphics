@@ -86,6 +86,7 @@ float restHigh(bool job, bool alone) { return job && !alone ? kJobHigh : kBaseHi
 
 Moment at(ExpGainLook look, bool job, bool alone, float ms) {
     Moment m;
+    ms -= float(kWaitMs);
     const float late = alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : 120.0f;  // the job's after it
     const float s = (ms - late) / 1000;
     if (s < 0 || look == ExpGainLook::Words) return m;
