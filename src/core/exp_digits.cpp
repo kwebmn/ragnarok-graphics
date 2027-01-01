@@ -1,0 +1,142 @@
+#include "core/exp_digits.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <iterator>
+#include <string>
+
+#include "core/sharp_frames.hpp"
+
+namespace uagfx::expdigits {
+namespace {
+
+constexpr const char* kPlusRows[] = {"...##...", "...##...", "...##...", "########",
+                                     "########", "...##...", "...##...", "...##..."};
+constexpr const char* kExpRows[] = {"####.#..#.###.", "#....#..#.#..#", "###...##..###.",  //
+                                    "#....#..#.#...", "####.#..#.#..."};
+constexpr const char* kJobRows[] = {"..##..##..###.", "...#.#..#.#..#", "...#.#..#.###.",  //
+                                    "#..#.#..#.#..#", ".##...##..###."};
+
+// the ink's shade down the sign, as the digits' frames have it
+constexpr uint32_t kTop = 0xFFFFFFFF, kMiddle = 0xFFEDEDFF, kFoot = 0xFFCECCE0, kRim = 0xFF000000;
+
+template <size_t N>
+spritefile::Image drawn(const char* const (&rows)[N]) {
+    const int w = int(std::strlen(rows[0])), h = int(N);
+    spritefile::Image out;
+    out.w = w + 2, out.h = h + 2;
+    out.argb.assign(size_t(out.w) * size_t(out.h), 0);
+    const auto ink = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && rows[y][x] == '#'; };
+    for (int y = -1; y <= h; ++y)
+        for (int x = -1; x <= w; ++x) {
+            uint32_t& to = out.argb[size_t(y + 1) * size_t(out.w) + size_t(x + 1)];
+            if (ink(x, y))
+                to = float(y) < float(h) * 0.45f ? kTop : float(y) < float(h) * 0.75f ? kMiddle : kFoot;
+            else if (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1))
+                to = kRim;
+        }
+    return out;
+}
+
+float mix(float a, float b, float t) { return a + (b - a) * std::clamp(t, 0.0f, 1.0f); }
+float clamped(float v) { return std::clamp(v, 0.0f, 1.0f); }
+
+// falls into its place a little too deep, then is its size
+float falls(float s) {
+    if (s < 0.24f) return mix(2.5f, 0.9f, (s / 0.24f) * (s / 0.24f));
+    return s < 0.36f ? mix(0.9f, 1.0f, (s - 0.24f) / 0.12f) : 1.0f;
+}
+
+// the sizes at rest in the game's pixels; the job's line under the character's
+constexpr float kBaseHigh = 18.3f, kJobHigh = 13.1f, kBaseUp = 14.9f, kJobUp = -1.1f;
+
+}  // namespace
+
+spritefile::Image sign(int glyph) {
+    return glyph == kPlus ? drawn(kPlusRows) : glyph == kExp ? drawn(kExpRows) : glyph == kJob ? drawn(kJobRows)
+                                                                                                : spritefile::Image{};
+}
+
+spritefile::Image enlarged(const spritefile::Image& dots) {
+    spritefile::Image out;
+    if (dots.w <= 0 || dots.h <= 0 || dots.argb.size() < size_t(dots.w) * size_t(dots.h)) return out;
+    const sharpframes::Copy copy = sharpframes::makeCopy(dots.argb.data(), dots.w, dots.h);
+    int w = copy.width, h = copy.height;
+    for (const std::vector<uint32_t>& level : copy.levels) {  // 16 times, 8, ...: as large as they are ever shown
+        if (w <= dots.w * 8 && level.size() == size_t(w) * size_t(h)) {
+            out.w = w, out.h = h, out.argb = level;
+            return out;
+        }
+        w /= 2, h /= 2;
+    }
+    return out;
+}
+
+spritefile::Image coloured(const spritefile::Image& big, uint32_t tint, int w, int h) {
+    spritefile::Image out = spritefile::filled(big, w, h);
+    const uint32_t r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
+    for (uint32_t& c : out.argb)
+        c = (c & 0xFF000000u) | ((c >> 16 & 255) * r / 255) << 16 | ((c >> 8 & 255) * g / 255) << 8 |
+            (c & 255) * b / 255;
+    return out;
+}
+
+float restHigh(bool job, bool alone) { return job && !alone ? kJobHigh : kBaseHigh; }
+
+Moment at(ExpGainLook look, bool job, bool alone, float ms) {
+    Moment m;
+    const float late = alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : 120.0f;  // the job's after it
+    const float s = (ms - late) / 1000;
+    if (s < 0 || look == ExpGainLook::Words) return m;
+    const float high = restHigh(job, alone);
+    if (look == ExpGainLook::Damage) {  // the game's own steps of 24 ms and its own arc (uaRO.exe FUN_006510b0)
+        const float n = s * 1000 / 24;
+        if (n > 70) return m;
+        m.x = (job ? -1.0f : 1.0f) * (5.7f + 0.857f * n);
+        m.y = -4.6f - 1.275f * (2 - n / 30) * n;
+        m.high = high * std::max(1.0f, (5 - 0.24f * n) / 2.2f);
+        m.opacity = 1 - clamped((n - 40) / 30);
+        return m;
+    }
+    const float stood = ms / 1000 - 0.5f, rises = stood > 0 ? 26.3f * stood / 1.3f : 0;  // the two as one
+    m.y = -(job && !alone ? kJobUp : kBaseUp) - rises;
+    m.high = high * falls(s);
+    m.opacity = std::min(clamped(s / 0.05f), clamped((1.8f - s) / 0.55f));
+    return m;
+}
+
+std::vector<Placed> row(long long value, bool job, float x, float y, float high, const Dots& dots) {
+    std::vector<Placed> out;
+    if (value <= 0 || high <= 0) return out;
+    const std::string figures = std::to_string(value);
+    const float dot = high / float(kDigitDots), lap = -0.75f * dot, thousands = figures.size() > 4 ? 2.5f * dot : 0;
+    struct One {
+        int glyph;
+        float scale, gap;  // the gap before it
+    };
+    std::vector<One> all{{kPlus, 1, 0}};
+    for (size_t i = 0; i < figures.size(); ++i)
+        all.push_back({figures[i] - '0', 1, lap + (i && (figures.size() - i) % 3 == 0 ? thousands : 0)});
+    all.push_back({job ? kJob : kExp, 0.8f, 0.4f * dot});
+    float wide = 0;
+    for (const One& o : all) wide += o.gap + float(dots[size_t(o.glyph)][0]) * o.scale * dot;
+    // whole pixels, each by itself from the number's own corner: it goes up as one
+    const float left = std::round(x - wide / 2), top = std::round(y - high / 2);
+    float at = 0;
+    for (const One& o : all) {
+        const float w = float(dots[size_t(o.glyph)][0]) * o.scale * dot;
+        const float h = float(dots[size_t(o.glyph)][1]) * o.scale * dot;
+        at += o.gap;
+        const float down = o.scale < 1 ? high - h - 0.4f * dot : (high - h) / 2;  // the word at the digits' foot
+        Placed p;
+        p.glyph = o.glyph;
+        p.x = int(left + std::round(at)), p.y = int(top + std::round(down));
+        p.w = std::max(1, int(std::lround(w))), p.h = std::max(1, int(std::lround(h)));
+        out.push_back(p);
+        at += w;
+    }
+    return out;
+}
+
+}  // namespace uagfx::expdigits

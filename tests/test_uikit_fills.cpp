@@ -47,6 +47,35 @@ TEST(uikit_fills_their_string_and_back) {
     CHECK(uikit::fillsOf("one two").empty());
 }
 
+// 3.0.29-beta.62: a box shaded from its top to its foot (the HP bars under the characters)
+TEST(uikit_fills_shaded_ones) {
+    const Rml::String text = uikit::fillsText({{1, 2, 30, 7, 0xA6FFACFFu, 0x0F9A20FFu, true},
+                                               {1, 2, 30, 7, 0x112233FFu, 0x112233FFu, true},
+                                               {4, 5, 6, 7, 0x112233FFu, 0x99999999u},  // not shaded: one colour
+                                               {4, 5, 6, 7, 0x00000000u, 0x000000FFu, true}});
+    const std::vector<uikit::Rect> r = uikit::fillsOf(text);
+    CHECK_EQ(r.size(), size_t(4));
+    if (r.size() != 4) return;
+    CHECK(r[0].rgba == 0xA6FFACFFu && r[0].foot == 0x0F9A20FFu && r[0].w == 30);
+    CHECK(r[1].foot == r[1].rgba && r[2].foot == 0x112233FFu);
+    CHECK(r[3].rgba == 0 && r[3].foot == 0xFFu);
+    CHECK_EQ(uikit::fillsOf("1 2 3 4 ff:aa;1 2 3 4 ff:").size(), size_t(1));  // cut short
+    std::string error;
+    Rml::String fills = text;
+    Rml::ElementDocument* d =
+        rmlhost::load(kOne, [&](Rml::DataModelConstructor& m) { m.Bind("fills", &fills); }, 0, 0, &error);
+    CHECK_EQ(error, std::string());
+    if (!d) return;
+    rmlhost::frame();
+    const std::vector<rmlhost::Quad>& q = rmlhost::quads();
+    CHECK_EQ(q.size(), size_t(4));
+    if (q.size() == 4) {
+        CHECK(q[0].rgba == 0xA6FFACFFu && q[0].foot == 0x0F9A20FFu);
+        CHECK(q[2].rgba == 0x112233FFu && q[2].foot == 0x112233FFu);
+    }
+    rmlhost::close(d);
+}
+
 // R-YEHSBF: each bar was two elements of a data-for - evaluated, laid out and made into geometries of their own a frame
 TEST(uikit_fills_drawn_as_the_rows_were) {
     std::vector<Row> rows;

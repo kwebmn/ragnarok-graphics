@@ -199,7 +199,7 @@ elseif(WIN32)
     # (3.0.18-beta.94: uagfx_rmlui and uagfx_uikit are made with the core, above - the host tests use them too)
     add_library(ddraw SHARED ${UAGFX_WIN_SOURCES} ${UAGFX_PAD_WIN_SOURCES} src/win/ddraw.def src/win/ui_font.rc
                 src/win/class_art.rc)
-    target_include_directories(ddraw PRIVATE third_party/plex third_party/class_art)  # the .rc's files
+    target_include_directories(ddraw PRIVATE third_party/plex third_party/launcher_fonts third_party/class_art)  # .rc
     set_target_properties(ddraw PROPERTIES PREFIX "" OUTPUT_NAME "ddraw")
     target_compile_definitions(ddraw PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX WIDL_EXPLICIT_AGGREGATE_RETURNS
                                DIRECTINPUT_VERSION=0x0700)

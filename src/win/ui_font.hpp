@@ -16,5 +16,8 @@ struct Face {
 };
 // The face for a word: Plex Regular, its SemiBold for the bold (GDI names it «IBM Plex Sans SmBld»), else Segoe UI
 Face faceFor(const std::wstring& text, bool bold);
+// 3.0.29-beta.62: the face of a place's name (win/map_title) - Cinzel Bold, in ddraw.dll too (third_party/
+// launcher_fonts, SIL OFL), added at the first ask; nullptr when it could not be
+const wchar_t* titleFace();
 
 }  // namespace uagfx::win::uifont

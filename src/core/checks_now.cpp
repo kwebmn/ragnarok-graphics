@@ -8,6 +8,46 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.62 (win/hp_bars, core/hp_bar)
+        {"hp_bars_29b62", "3.0.29-beta.62", "interface.hp_bars",
+         {"The HP bar: every hit is seen", "Смужка HP: видно кожен удар", "Полоска HP: виден каждый удар"},
+         {"Let a monster hit you: under your character the part of the bar each hit took lights up white and goes "
+          "out, a weak hit at full HP too. Heal yourself: the bar fills and lights up. Look at the party's, the "
+          "homunculus' and the mercenary's too. A problem - a hit moves the HP at the top left but not the bar, or "
+          "the bar stands beside the character.",
+          "Дайте монстрові вдарити вас: під персонажем частина смужки, яку забрав удар, спалахує білим і згасає, "
+          "навіть від слабкого удару при повному HP. Полікуйтеся: смужка заповнюється й підсвічується. Гляньте й на "
+          "смужки групи, гомункула та найманця. Проблема - від удару HP вгорі зліва змінюється, а смужка ні, або "
+          "вона стоїть збоку від персонажа.",
+          "Дайте монстру ударить вас: под персонажем часть полоски, которую забрал удар, вспыхивает белым и гаснет, "
+          "даже от слабого удара при полном HP. Полечитесь: полоска заполняется и подсвечивается. Посмотрите и на "
+          "полоски группы, гомункула и наёмника. Проблема - от удара HP вверху слева меняется, а полоска нет, или "
+          "она стоит сбоку от персонажа."}},
+        // 3.0.29-beta.62 (win/exp_gain, core/exp_digits)
+        {"exp_look_29b62", "3.0.29-beta.62", "interface.exp_gain_look",
+         {"Experience in the game's digits", "Досвід цифрами гри", "Опыт цифрами игры"},
+         {"Kill a monster: over it two numbers fall into place, rise and fade, gold for your experience and blue "
+          "for your job's. Try the other looks of this setting. A problem - no numbers, letters of another kind, or "
+          "the numbers go along with the camera instead of staying over the place.",
+          "Убийте монстра: над ним два числа падають на місце, спливають і згасають, золоте - ваш досвід, блакитне "
+          "- досвід професії. Спробуйте й інші вигляди цього налаштування. Проблема - чисел немає, цифри іншого "
+          "вигляду, або числа їдуть разом із камерою, а не лишаються над тим місцем.",
+          "Убейте монстра: над ним два числа падают на место, всплывают и гаснут, золотое - ваш опыт, голубое - "
+          "опыт профессии. Попробуйте и другие виды этой настройки. Проблема - чисел нет, цифры другого вида, или "
+          "числа едут вместе с камерой, а не остаются над тем местом."}},
+        // 3.0.29-beta.62 (win/map_title, core/map_title)
+        {"map_title_29b62", "3.0.29-beta.62", "interface.map_title",
+         {"The place's name on entering it", "Назва місця при вході", "Название места при входе"},
+         {"Go through a portal into a field, a dungeon or a town: at the top of the screen, under your panels, its "
+          "name comes on a ribbon for four seconds, with its sign and the levels of its monsters. Into a house and "
+          "out of it nothing comes. A problem - the ribbon lies over your panels, catches the mouse, or the levels "
+          "are wrong.",
+          "Перейдіть порталом у поле, підземелля чи місто: угорі екрана, під вашими панелями, на чотири секунди "
+          "з'являється стрічка з назвою, знаком і рівнями монстрів. При вході в будинок і виході з нього нічого не "
+          "з'являється. Проблема - стрічка закриває панелі, заважає мишці, або рівні неправильні.",
+          "Перейдите порталом в поле, подземелье или город: вверху экрана, под вашими панелями, на четыре секунды "
+          "появляется лента с названием, знаком и уровнями монстров. При входе в дом и выходе из него ничего не "
+          "появляется. Проблема - лента закрывает панели, мешает мыши, или уровни неправильные."}},
         // 3.0.29-beta.60 (core/click_twice, win/game_camera madePress)
         {"emotes_pad_29b60", "3.0.29-beta.60", "interface.emotes",
          {"«Emotions» with the controller", "«Емоції» з контролером", "«Эмоции» с контроллером"},

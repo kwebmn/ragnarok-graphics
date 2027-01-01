@@ -35,7 +35,7 @@ int unseenChanges(bool meant = false);
 // they came on the target; the colour as drawn, premultiplied, #rrggbbaa
 struct Quad {
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    unsigned rgba = 0;
+    unsigned rgba = 0, foot = 0;  // its first corner's colour, its lowest one's
     bool operator==(const Quad& o) const {
         return x0 == o.x0 && y0 == o.y0 && x1 == o.x1 && y1 == o.y1 && rgba == o.rgba;
     }

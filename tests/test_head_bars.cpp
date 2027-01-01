@@ -7,6 +7,7 @@
 #include "core/config.hpp"
 #include "core/head_bars.hpp"
 #include "core/live_config.hpp"
+#include "core/settings/catalogue.hpp"
 #include "core/settings/schema.hpp"
 #include "test.hpp"
 
@@ -111,4 +112,28 @@ TEST(head_bars_switches_off_by_default_at_once) {
     const Config classic = classicLook(on);
     CHECK(!classic.headBarSelf && !classic.headBarsParty && !classic.headBarNumbers && !classic.headBarTicks &&
           !classic.headBarHideFull);
+}
+
+// 3.0.29-beta.62: their look, under the feet and over the heads
+TEST(head_bars_their_look_is_a_choice) {
+    const Config d = parseConfig("");
+    CHECK(d.hpBars == HpBars::Clean);
+    for (const HpBars v : {HpBars::Game, HpBars::Clean, HpBars::Gold, HpBars::Smooth}) {
+        const Config c = parseConfig(std::string("[interface]\nhp_bars = ") + hpBarsToken(v) + "\n");
+        CHECK(c.hpBars == v);
+        CHECK(classicLook(c).hpBars == HpBars::Game);
+        CHECK_EQ(liveUpdate(d, c).applied.size(), size_t(v == HpBars::Clean ? 0 : 1));
+    }
+    CHECK(parseConfig("[interface]\nhp_bars = big\n").hpBars == HpBars::Clean);
+    // what belongs to them has nothing to stand on while the game draws them all itself
+    using namespace settings;
+    const auto why = [](const char* key, const char* ini) {
+        const catalogue::Row* r = catalogue::find(key);
+        return r ? catalogue::whyNot(*r, parseConfig(ini), catalogue::Now{}, Lang::En) : std::string("?");
+    };
+    const char* game = "[interface]\nhp_bars = game\n";
+    CHECK(why("interface.head_bar_ticks", game).find("As in the game") != std::string::npos);
+    CHECK(why("interface.head_bar_ticks", "").empty());
+    CHECK(why("interface.head_bar_ticks", "[interface]\nhp_bars = game\nhead_bars_party = 1\n").empty());
+    CHECK(why("interface.head_bar_self", game).find("under the feet") != std::string::npos);
 }

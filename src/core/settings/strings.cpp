@@ -11333,24 +11333,21 @@ constexpr Entry kTexts[] = {
     {Text::KeysFriend, "Your side: you, the party, the players near (with Shift back)",
      "Свої: ви, група, гравці поруч (із Shift — назад)", "Свои: вы, группа, игроки рядом (с Shift — назад)"},
     // 3.0.27-beta.12 (RO Classic+ idea 8)
-    {Text::InterfaceSecHeadBars, "Bars over the heads", "Смужки над головами", "Полоски над головами"},
-    {Text::InterfaceHeadBarSelf, "Yours: HP and SP", "Ваша: HP і SP", "Ваша: HP и SP"},
+    {Text::InterfaceSecHeadBars, "HP bars", "Смужки HP", "Полоски HP"},
+    {Text::InterfaceHeadBarSelf, "Yours over your head", "Ваша над головою", "Ваша над головой"},
     {Text::InterfaceHeadBarSelfHint,
-     "Your bar over your character's head instead of the game's under the feet: HP, SP under it. In the 3D view the "
-     "game's stays",
-     "Ваша смужка над головою персонажа замість смужки гри під ногами: HP, під ним SP. У 3D-режимі лишається смужка "
-     "гри",
-     "Ваша полоска над головой персонажа вместо полоски игры под ногами: HP, под ним SP. В 3D-режиме остаётся полоска "
-     "игры"},
-    {Text::InterfaceHeadBarsParty, "The party's: HP", "Групи: HP", "Группы: HP"},
+     "Your bar over your character's head, not under the feet: HP, SP under it. In the 3D view it stays under the feet",
+     "Ваша смужка над головою персонажа, а не під ногами: HP, під ним SP. У 3D-режимі вона лишається під ногами",
+     "Ваша полоска над головой персонажа, а не под ногами: HP, под ним SP. В 3D-режиме она остаётся под ногами"},
+    {Text::InterfaceHeadBarsParty, "The party's over their heads", "Смужки групи над головами",
+     "Полоски группы над головами"},
     {Text::InterfaceHeadBarsPartyHint,
-     "Over each party member on the screen their HP (the server sends it to the party anyway) instead of the game's "
-     "bar under the feet",
-     "Над кожним членом групи на екрані — його HP (сервер і так надсилає його групі) замість смужки гри під ногами",
-     "Над каждым членом группы на экране — его HP (сервер и так присылает его группе) вместо полоски игры под ногами"},
+     "Over each party member on the screen their HP (the server sends it to the party anyway), not under the feet",
+     "Над кожним членом групи на екрані — його HP (сервер і так надсилає його групі), а не під ногами",
+     "Над каждым членом группы на экране — его HP (сервер и так присылает его группе), а не под ногами"},
     {Text::InterfaceHeadBarNumbers, "The numbers on them", "Цифри на них", "Цифры на них"},
-    {Text::InterfaceHeadBarNumbersHint, "Over the bars their HP as numbers: 3412 / 5120",
-     "Над смужками — HP числами: 3412 / 5120", "Над полосками — HP числами: 3412 / 5120"},
+    {Text::InterfaceHeadBarNumbersHint, "By the bars their HP as numbers: 3412 / 5120",
+     "Біля смужок — HP числами: 3412 / 5120", "Рядом с полосками — HP числами: 3412 / 5120"},
     {Text::InterfaceHeadBarTicks, "A tick each 10 %", "Поділка кожні 10 %", "Деление каждые 10 %"},
     {Text::InterfaceHeadBarTicksHint,
      "Thin dark marks across the bars at each tenth - easier to see how much is left",
@@ -11361,9 +11358,9 @@ constexpr Entry kTexts[] = {
      "A bar at full HP is hidden (yours: at full HP and SP) - the screen stays clean until someone is hurt",
      "Смужку з повним HP сховано (вашу — з повними HP і SP): екран чистий, доки когось не поранено",
      "Полоску с полным HP прячем (вашу — с полными HP и SP): экран чистый, пока кого-то не ранили"},
-    {Text::WhyHeadBars, "Off until you choose: the game shows its own bars under the feet",
-     "Вимкнено, доки не оберете: гра показує свої смужки під ногами",
-     "Выключено, пока не выберете: игра показывает свои полоски под ногами"},
+    {Text::WhyHeadBars, "Off until you choose: the bars stand under the feet, as in the game",
+     "Вимкнено, доки не оберете: смужки стоять під ногами, як у грі",
+     "Выключено, пока не выберете: полоски стоят под ногами, как в игре"},
     // 3.0.27-beta.12 (RO Classic+ idea 17)
     {Text::InterfaceTargetOfTarget, "Whom your target hits", "Кого б'є ваша ціль", "Кого бьёт ваша цель"},
     {Text::InterfaceTargetOfTargetHint,
@@ -11388,7 +11385,8 @@ constexpr Entry kTexts[] = {
     {Text::TargetWhomYou, "you", "вас", "вас"},
     {Text::TargetCells, "{1} {1|cell|cells} away", "за {1} кл.", "в {1} кл."},
     // 3.0.27-beta.12 (RO Classic+ idea 15)
-    {Text::InterfaceSecDamageNumbers, "Damage numbers", "Цифри урону", "Цифры урона"},
+    {Text::InterfaceSecDamageNumbers, "Damage and experience numbers", "Цифри урону й досвіду",
+     "Цифры урона и опыта"},
     {Text::InterfaceShortNumbers, "Big numbers short: 12K", "Великі числа коротко: 12K",
      "Большие числа коротко: 12K"},
     {Text::InterfaceShortNumbersHint,
@@ -12330,6 +12328,55 @@ constexpr Entry kTexts[] = {
      "Продавать нечего. Надетое и «Избранное» сюда не попадают."},
     {Text::EmotePadHint, "{1} shows it at once · {2} closes", "{1} — показати одразу · {2} — закрити",
      "{1} — показать сразу · {2} — закрыть"},
+    // 3.0.29-beta.62: the HP bars' look
+    {Text::InterfaceHpBars, "How they look", "Вигляд смужок", "Вид полосок"},
+    {Text::InterfaceHpBarsHint,
+     "The HP bars under the characters: yours, the party's, your homunculus' and your mercenary's. Every hit is seen, "
+     "the weakest too: the part it took lights up white and goes out; what was healed lights up too",
+     "Смужки HP під персонажами: ваша, групи, вашого гомункула й найманця. Видно кожен удар, навіть найслабший: "
+     "втрачена частина спалахує білим і згасає; вилікуване теж підсвічується",
+     "Полоски HP под персонажами: ваша, группы, вашего гомункула и наёмника. Виден каждый удар, даже самый слабый: "
+     "потерянная часть вспыхивает белым и гаснет; вылеченное тоже подсвечивается"},
+    {Text::InterfaceHpBarsGame, "As in the game", "Як у грі", "Как в игре"},
+    {Text::InterfaceHpBarsClean, "As before, but clean", "Як раніше, але чисті", "Как раньше, но чистые"},
+    {Text::InterfaceHpBarsGold, "A gold frame", "Золота рамка", "Золотая рамка"},
+    {Text::InterfaceHpBarsSmooth, "Two smooth strips", "Дві гладкі смужки", "Две гладкие полоски"},
+    {Text::WhyHpBarsGame, "«{1}» is «{2}» and no bar is over the heads: the game draws them itself, without this",
+     "«{1}» — «{2}», і над головами смужок немає: їх малює сама гра, без цього",
+     "«{1}» — «{2}», и над головами полосок нет: их рисует сама игра, без этого"},
+    // 3.0.29-beta.62: a kill's experience in the game's digits
+    {Text::InterfaceExpLook, "How that experience looks", "Вигляд цього досвіду", "Вид этого опыта"},
+    {Text::InterfaceExpLookHint,
+     "In the game's own digits: gold is your experience, blue is your job's. As a heal: they fall into their place, "
+     "then rise and fade. As damage: they fly off in an arc",
+     "Цифрами самої гри: золоті — ваш досвід, блакитні — досвід професії. Як лікування: падають на місце, потім "
+     "спливають і згасають. Як урон: вилітають дугою",
+     "Цифрами самой игры: золотые — ваш опыт, голубые — опыт профессии. Как лечение: падают на место, потом всплывают "
+     "и гаснут. Как урон: вылетают дугой"},
+    {Text::InterfaceExpLookWords, "A line, as before", "Рядком, як раніше", "Строкой, как раньше"},
+    {Text::InterfaceExpLookHeal, "As a heal", "Як лікування", "Как лечение"},
+    {Text::InterfaceExpLookDamage, "As damage", "Як урон", "Как урон"},
+    // 3.0.29-beta.62: the place's name on entering it
+    {Text::InterfaceMapTitle, "The place's name on entering it", "Назва місця при вході", "Название места при входе"},
+    {Text::InterfaceMapTitleHint,
+     "At the top of the screen for four seconds: where you have come, whether it is a town, a field or a dungeon, and "
+     "the levels of its monsters. Not in houses, and not again on coming out of one. It lets the mouse through",
+     "Угорі екрана на чотири секунди: куди ви прийшли, чи це місто, поле або підземелля, і якого рівня там монстри. "
+     "У будинках не показується, при виході з них теж. Мишці не заважає",
+     "Вверху экрана на четыре секунды: куда вы пришли, город это, поле или подземелье, и какого уровня там монстры. В "
+     "домах не показывается, при выходе из них тоже. Мыши не мешает"},
+    {Text::InterfaceMapTitleOff, "Not shown", "Не показувати", "Не показывать"},
+    {Text::InterfaceMapTitleRibbon, "A ribbon with a sign", "Стрічка зі знаком", "Лента со знаком"},
+    {Text::InterfaceMapTitleLetters, "Golden letters", "Золотий напис", "Золотая надпись"},
+    {Text::InterfaceMapTitlePlate, "A small plate", "Табличка", "Табличка"},
+    {Text::MapTitleTown, "Town", "Місто", "Город"},
+    {Text::MapTitleField, "Field", "Поле", "Поле"},
+    {Text::MapTitleDungeon, "Dungeon", "Підземелля", "Подземелье"},
+    {Text::MapTitleCastle, "Guild castle", "Замок гільдій", "Замок гильдий"},
+    {Text::MapTitleArena, "PvP arena", "PvP-арена", "PvP-арена"},
+    {Text::MapTitleLevel, "{1} · monsters of level {2}", "{1} · монстри {2} рівня", "{1} · монстры {2} уровня"},
+    {Text::MapTitleLevels, "{1} · monsters of levels {2}–{3}", "{1} · монстри {2}–{3} рівня",
+     "{1} · монстры {2}–{3} уровня"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

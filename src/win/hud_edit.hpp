@@ -25,6 +25,9 @@ namespace uagfx::win::hudedit {
 float sizeOf(hudlayout::Part part);
 void place(hudlayout::Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y);
 bool movedOf(hudlayout::Part part);  // 3.0.11-beta.79: put elsewhere by the player
+// 3.0.29-beta.62 (win/map_title): the lowest edge of the parts shown now that stand at the screen's top between x0 and
+// x1 (the target's pixels) - one reaching further down than `deepest` is no part of the top's; 0 none
+int topEdge(int x0, int x1, int deepest);
 void setLocked(bool locked);  // [interface] lock_layout, each frame
 
 void open(HWND game, const char* by);

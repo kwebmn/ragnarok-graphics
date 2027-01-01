@@ -1,5 +1,7 @@
 #include "win/head_bars.hpp"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -10,6 +12,7 @@
 
 #include "core/char_status.hpp"
 #include "core/game_camera.hpp"
+#include "core/hp_bar.hpp"
 #include "core/mob_hp.hpp"
 #include "core/own_ground.hpp"
 #include "core/ui_style.hpp"
@@ -29,10 +32,15 @@ constexpr uint32_t kOwnAccount = 0x771F7C;  // the character's own id (as mob_hp
 struct Shown {
     headbars::Bars bars;
     bool self = false;
+    uint32_t id = 0;
+    headbars::Vitals vitals;
 };
 
 struct State {
     headbars::Switches on;
+    HpBars look = HpBars::Game;
+    hpbar::Motions motions;
+    std::vector<hpbar::Piece> pieces;  // the bars in the look of [interface] hp_bars; the game's: none
     bool wasOn = false;
     uisheet::Sheet sheet;
     int gen = 0;
@@ -53,21 +61,43 @@ State& state() {
     return s;
 }
 
+// ... in the look of [interface] hp_bars (3.0.29-beta.62): at the plain one's width, its foot where that one's is
+hpbar::Bar barIn(State& s, const Shown& one, uint64_t ms) {
+    const headbars::Bars& b = one.bars;
+    hpbar::Bar bar;
+    bar.unit = b.hp.w / 60 * s.kk;
+    bar.middle = (b.frame.x + b.frame.w / 2) * s.kk;
+    bar.top = hpbar::topOver(s.look, (b.frame.y + b.frame.h) * s.kk, bar.unit, one.self);
+    bar.hp = s.motions.step(one.id, one.vitals.hp, one.vitals.hpMost, ms).now(ms);
+    if (one.self) bar.sp = hpbar::share(one.vitals.sp, one.vitals.spMost);
+    bar.low = hpbar::low(one.vitals.hp, one.vitals.hpMost);
+    bar.ticks = s.on.ticks;
+    return bar;
+}
+
 void fill(State& s, uisheet::Content& c) {
     c.w = s.targetW, c.h = s.targetH;
     const float kk = s.kk;
     const auto box = [kk](const headbars::Box& b) { return panel::Box{b.x * kk, b.y * kk, b.w * kk, b.h * kk}; };
+    for (const hpbar::Piece& p : s.pieces)
+        c.fills.push_back(
+            uikit::Fill{float(p.x), float(p.y), float(p.w), float(p.h), p.top, p.bottom, p.top != p.bottom});
     for (const Shown& one : s.shown) {
         const headbars::Bars& b = one.bars;
-        c.fill(box(b.frame), 0x000000, 0.72f);  // 3.0.27-beta.57: one element for them all (uikit/fills)
-        c.fill(box(b.hpFill), b.hpRgb, 1);
-        if (b.sp.w > 0) c.fill(box(b.spFill), headbars::kBlue, 1);
-        const float tw = std::max(1.0f, kk * 0.75f);
-        const float top = b.hp.y * kk, bottom = (b.sp.w > 0 ? b.sp.y + b.sp.h : b.hp.y + b.hp.h) * kk;
-        for (const float x : b.ticks) c.fill(panel::Box{x * kk - tw / 2, top, tw, bottom - top}, 0, 0.55f);
+        float up = 0;  // the numbers stand over the bar as it is drawn
+        if (s.look == HpBars::Game) {
+            c.fill(box(b.frame), 0x000000, 0.72f);  // 3.0.27-beta.57: one element for them all (uikit/fills)
+            c.fill(box(b.hpFill), b.hpRgb, 1);
+            if (b.sp.w > 0) c.fill(box(b.spFill), headbars::kBlue, 1);
+            const float tw = std::max(1.0f, kk * 0.75f);
+            const float top = b.hp.y * kk, bottom = (b.sp.w > 0 ? b.sp.y + b.sp.h : b.hp.y + b.hp.h) * kk;
+            for (const float x : b.ticks) c.fill(panel::Box{x * kk - tw / 2, top, tw, bottom - top}, 0, 0.55f);
+        } else {
+            up = float(hpbar::height(s.look, b.hp.w / 60 * kk, one.self)) - b.frame.h * kk;
+        }
         if (!b.words.empty()) {
             const panel::Box w = box(b.wordsBox);
-            c.words.push_back(uisheet::Word{w.x, w.y, w.w, w.h, 11 * s.scale, w.h, b.words, "#ffffff",
+            c.words.push_back(uisheet::Word{w.x, w.y - up, w.w, w.h, 11 * s.scale, w.h, b.words, "#ffffff",
                                             "word outline centre"});
         }
     }
@@ -127,21 +157,21 @@ void collect(State& s, double k, int targetWidth, int targetHeight) {
     headbars::Bars b;
     if (headbars::shown(mine, true, s.on) &&
         barOf(s, own, placeOf(own), camera, view, p, gameH, scale, mine, true, nowMs, b))
-        s.shown.push_back(Shown{b, true});
+        s.shown.push_back(Shown{b, true, own, mine});
     for (const partywin::MemberHp& m : party) {
         const headbars::Vitals v{m.hp, m.most};
         if (headbars::shown(v, false, s.on) &&
             barOf(s, m.id, placeOf(m.id), camera, view, p, gameH, scale, v, false, nowMs, b))
-            s.shown.push_back(Shown{b, false});
+            s.shown.push_back(Shown{b, false, m.id, v});
     }
 }
 
 }  // namespace
 
-void frame(HWND game, const headbars::Switches& on, double k, int targetWidth, int targetHeight) {
-    (void)game;
+void frame(HpBars look, const headbars::Switches& on, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    s.on = on;
+    const bool another = look != s.look;
+    s.on = on, s.look = look;
     if (on.any() != s.wasOn) {
         s.wasOn = on.any();
         LOG_INFO("head bars: [interface] head_bar_self %d, head_bars_party %d, head_bar_numbers %d, head_bar_ticks %d, "
@@ -171,8 +201,15 @@ void frame(HWND game, const headbars::Switches& on, double k, int targetWidth, i
               (size_t(std::lround(b.frame.y * 4)) << 19) ^ size_t(std::lround(b.hpFill.w * 8)) ^
               (size_t(std::lround(b.spFill.w * 8)) << 11) ^ b.ticks.size();
     }
-    if (key != s.lastKey) {
+    std::vector<hpbar::Piece> pieces;
+    if (look != HpBars::Game) {
+        const uint64_t ms = GetTickCount64();
+        for (const Shown& one : s.shown) hpbar::paint(pieces, look, barIn(s, one, ms));
+        s.motions.sweep(ms);
+    }
+    if (key != s.lastKey || another || pieces != s.pieces) {
         s.lastKey = key;
+        s.pieces.swap(pieces);
         ++s.gen;
     }
     s.sheet.world = true;

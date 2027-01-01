@@ -2,3 +2,5 @@
 // (third_party/plex, SIL OFL 1.1), added for the game's process by win/ui_font
 PLEX_REGULAR RCDATA "IBMPlexSans-Regular.ttf"
 PLEX_SEMIBOLD RCDATA "IBMPlexSans-SemiBold.ttf"
+// 3.0.29-beta.62: the places' names (win/map_title; third_party/launcher_fonts, SIL OFL 1.1), added at the first one
+CINZEL_BOLD RCDATA "Cinzel-Bold.ttf"

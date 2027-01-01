@@ -270,7 +270,7 @@ std::vector<Group> build() {
                          D("buffs.eaten", "interface.buffs"),  // 3.0.29-beta.1
                          B("interface.tracker"),
                          B("interface.cast"), B("interface.exp_bars"),
-                         D("interface.exp_gain"), D("interface.item_toast"), D("interface.hunt_panel"),
+                         D("interface.item_toast"), D("interface.hunt_panel"),
                          D("interface.mvp_timers"), D("interface.collection"), D("interface.broken_gear"),
                          D("interface.pet_hunger")}));
     out.push_back(group(Area::Interface, Text::InterfaceHotbar,
@@ -319,14 +319,19 @@ std::vector<Group> build() {
     // 3.0.27-beta.11 (RO Classic+ idea 9): every actor's name on the screen, each kind its own
     out.push_back(group(Area::Interface, Text::InterfaceSecNames,
                         {B("interface.names_monsters"), B("interface.names_npcs"), B("interface.names_players"),
-                         B("interface.names_pets")}));
-    // 3.0.27-beta.12 (RO Classic+ idea 8): the bars over the heads - yours, the party's, and their parts
+                         B("interface.names_pets"),
+                         B("interface.map_title")}));  // 3.0.29-beta.62: and the place's
+    // 3.0.29-beta.62: the HP bars' look; 3.0.27-beta.12 (RO Classic+ idea 8): over the heads - yours, the party's -
+    // and their parts
     out.push_back(group(Area::Interface, Text::InterfaceSecHeadBars,
-                        {B("interface.head_bar_self"), B("interface.head_bars_party"), B("interface.head_bar_numbers"),
-                         B("interface.head_bar_ticks"), B("interface.head_bar_hide_full")}));
+                        {B("interface.hp_bars"), B("interface.head_bar_self"), B("interface.head_bars_party"),
+                         B("interface.head_bar_numbers"), B("interface.head_bar_ticks"),
+                         B("interface.head_bar_hide_full")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecDamageNumbers,  // 3.0.27-beta.12 (idea 15)
                         {B("interface.short_numbers"), B("interface.miss_hidden"), B("interface.number_opacity"),
-                         B("interface.number_motion")}));
+                         B("interface.number_motion"),
+                         B("interface.exp_gain"),  // 3.0.29-beta.62: with the other numbers that fly over a fight
+                         D("interface.exp_gain_look", "interface.exp_gain")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecLogin,
@@ -779,7 +784,12 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.heal_lowest") parts.push_back(tr(l, Text::WhyHealLowest));          // 3.0.27-beta.10
     if (r.key == "interface.party_marks") parts.push_back(tr(l, Text::WhyPartyMarks));          // 3.0.27-beta.10
     if (r.key.rfind("interface.names_", 0) == 0) parts.push_back(tr(l, Text::WhyNames));        // 3.0.27-beta.11
-    if (r.key.rfind("interface.head_bar", 0) == 0) parts.push_back(tr(l, Text::WhyHeadBars));   // 3.0.27-beta.12
+    if (r.key == "interface.head_bar_self" || r.key == "interface.head_bars_party")
+        parts.push_back(tr(l, Text::WhyHeadBars));  // 3.0.27-beta.12
+    else if (r.key.rfind("interface.head_bar_", 0) == 0 && shown.hpBars == HpBars::Game && !shown.headBarSelf &&
+             !shown.headBarsParty)
+        parts.push_back(fmt(tr(l, Text::WhyHpBarsGame),  // 3.0.29-beta.62: nothing of ours to show them on
+                            {tr(l, Text::InterfaceHpBars), tr(l, Text::InterfaceHpBarsGame)}));
     if (r.key == "interface.short_numbers" || r.key == "interface.miss_hidden" ||
         r.key == "interface.number_opacity" || r.key == "interface.number_motion")
         parts.push_back(tr(l, Text::WhyDamageNumbers));  // 3.0.27-beta.12 (idea 15)

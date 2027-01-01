@@ -311,6 +311,9 @@ const char* targetRingToken(TargetRing v) { return settings::choiceToken("interf
 const char* partyBuffsToken(PartyBuffs v) { return settings::choiceToken("interface.party_buffs", int(v)); }
 const char* numberStyleToken(NumberStyle v) { return settings::choiceToken("display.number_style", int(v)); }
 const char* numberMotionToken(NumberMotion v) { return settings::choiceToken("interface.number_motion", int(v)); }
+const char* hpBarsToken(HpBars v) { return settings::choiceToken("interface.hp_bars", int(v)); }
+const char* expGainLookToken(ExpGainLook v) { return settings::choiceToken("interface.exp_gain_look", int(v)); }
+const char* mapTitleToken(MapTitleLook v) { return settings::choiceToken("interface.map_title", int(v)); }
 const char* mobHpToken(MobHp v) { return settings::choiceToken("interface.mob_hp", int(v)); }
 const char* wayOnGroundToken(WayOnGround v) { return settings::choiceToken("interface.minimap_way", int(v)); }
 const char* buffsLookToken(BuffsLook v) { return settings::choiceToken("interface.buffs", int(v)); }

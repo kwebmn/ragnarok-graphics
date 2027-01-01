@@ -892,8 +892,12 @@ struct Config {
     // exp_bars - the base's and the job's experience as thin bars along the screen's bottom (win/exp_bars)
     bool expBars = true;
     // 3.0.11-beta.237 (the owner: «над мобом было типа + столько то опыта»): [interface] exp_gain - a kill's experience
-    // rising over the monster, and its label by the bars (win/exp_gain)
+    // rising over the monster, and its label by the bars (win/exp_gain); 3.0.29-beta.62: exp_gain_look
     bool expGain = true;
+    ExpGainLook expGainLook = ExpGainLook::Heal;
+    // 3.0.29-beta.62 (the owner: «когда заходишь на карту там по центру вверху пишется на какую карту ты зашел»):
+    // [interface] map_title - the place's name for four seconds on entering it (win/map_title)
+    MapTitleLook mapTitle = MapTitleLook::Ribbon;
     // 3.0.11-beta.240 (the chat concept, stage 1): [interface] chat_fade - idle seconds before the chat's ground fades
     // (12, 30; 0 never)
     int chatFade = 12;
@@ -1291,6 +1295,7 @@ struct Config {
     // 3.0.27-beta.12 (RO Classic+ idea 8, core/head_bars): [interface] head_bar_self, head_bars_party - HP bars over
     // the heads instead of the game's under the feet (yours with SP); head_bar_numbers, head_bar_ticks,
     // head_bar_hide_full - the numbers on them, a tick each 10 %, none at full HP
+    HpBars hpBars = HpBars::Clean;  // 3.0.29-beta.62: [interface] hp_bars - their look (core/hp_bar)
     bool headBarSelf = false, headBarsParty = false, headBarNumbers = false, headBarTicks = false,
          headBarHideFull = false;
     // 3.0.27-beta.12 (RO Classic+ idea 17, core/target_card): [interface] target_of_target - the target's card says

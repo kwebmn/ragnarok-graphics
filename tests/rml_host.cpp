@@ -98,10 +98,12 @@ public:
         placed_[g] = Placed{t.x, t.y, cut_, by_};
         const std::vector<Rml::Vertex>& v = made_[g];
         for (size_t i = 0; i + 4 <= v.size(); i += 4) {
-            const Rml::ColourbPremultiplied c = v[i].colour;
-            Quad q{1e9f, 1e9f, -1e9f, -1e9f,
-                   unsigned(c.red) << 24 | unsigned(c.green) << 16 | unsigned(c.blue) << 8 | unsigned(c.alpha)};
+            const auto word = [](const Rml::ColourbPremultiplied& c) {
+                return unsigned(c.red) << 24 | unsigned(c.green) << 16 | unsigned(c.blue) << 8 | unsigned(c.alpha);
+            };
+            Quad q{1e9f, 1e9f, -1e9f, -1e9f, word(v[i].colour), word(v[i].colour)};
             for (size_t k = i; k < i + 4; ++k) {
+                if (v[k].position.y > v[i].position.y) q.foot = word(v[k].colour);
                 q.x0 = std::min(q.x0, v[k].position.x + t.x), q.x1 = std::max(q.x1, v[k].position.x + t.x);
                 q.y0 = std::min(q.y0, v[k].position.y + t.y), q.y1 = std::max(q.y1, v[k].position.y + t.y);
             }

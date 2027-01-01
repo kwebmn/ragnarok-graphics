@@ -101,4 +101,19 @@ Face faceFor(const std::wstring& text, bool bold) {
     return Face{L"Segoe UI", bold ? FW_SEMIBOLD : FW_NORMAL};
 }
 
+const wchar_t* titleFace() {
+    static const wchar_t* const face = [] {
+        constexpr const wchar_t* kCinzel = L"Cinzel";
+        HMODULE module = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&titleFace), &module);
+        HDC dc = module && added(module, L"CINZEL_BOLD") ? CreateCompatibleDC(nullptr) : nullptr;
+        const bool ok = dc && facesAs(dc, kCinzel);
+        if (dc) DeleteDC(dc);
+        if (!ok) LOG_INFO("interface: Cinzel could not be added - the places' names in Plex");
+        return ok ? kCinzel : nullptr;
+    }();
+    return face;
+}
+
 }  // namespace uagfx::win::uifont

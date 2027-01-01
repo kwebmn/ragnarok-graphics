@@ -340,6 +340,18 @@ float sizeOf(Part part) {
     return int(part) < kParts ? s.layout[size_t(part)].size : 1.0f;
 }
 
+int topEdge(int x0, int x1, int deepest) {
+    const State& s = state();
+    int lowest = 0;
+    for (int i = 0; i < kParts; ++i) {
+        if (!shownNow(s, i)) continue;
+        const hudlayout::Box b = solidOf(s, i);
+        if (b.w > 0 && b.h > 0 && b.x < x1 && b.x + b.w > x0 && b.y + b.h <= deepest)
+            lowest = std::max(lowest, b.y + b.h);
+    }
+    return lowest;
+}
+
 void place(Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y) {
     State& s = state();
     readLayout(s);

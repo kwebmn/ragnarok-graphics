@@ -1,0 +1,172 @@
+// 3.0.29-beta.62 (the owner 31.12 «когда показывается опыт от мома, надо в какойто стилизации как например урон
+// проходит или как хил, а не просто желтые цифры, чтобы красиво было»): core/exp_digits - a kill's experience in the
+// game's damage digits, its signs, its ways over the monster; core/exp_gain's place in the world
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+#include "core/config.hpp"
+#include "core/exp_digits.hpp"
+#include "core/exp_gain.hpp"
+#include "core/live_config.hpp"
+#include "test.hpp"
+
+using namespace uagfx;
+using expdigits::Moment;
+using expdigits::Placed;
+
+namespace {
+
+// the client's file's sizes (이팩트\숫자.spr), then the signs' own
+expdigits::Dots dots() {
+    expdigits::Dots d{{{8, 11}, {6, 11}, {8, 11}}};
+    for (size_t g = 3; g < 10; ++g) d[g] = {10, 13};
+    for (int g = expdigits::kPlus; g < expdigits::kGlyphs; ++g) {
+        const spritefile::Image s = expdigits::sign(g);
+        d[size_t(g)] = {s.w, s.h};
+    }
+    return d;
+}
+
+std::string spelt(const std::vector<Placed>& all) {
+    std::string out;
+    for (const Placed& p : all)
+        out += p.glyph < 10 ? char('0' + p.glyph) : p.glyph == expdigits::kPlus ? '+'
+                                                  : p.glyph == expdigits::kExp ? 'E' : 'J';
+    return out;
+}
+
+Moment heal(bool job, float ms, bool alone = false) { return expdigits::at(ExpGainLook::Heal, job, alone, ms); }
+
+}  // namespace
+
+TEST(exp_digits_the_signs_are_drawn_as_the_digits) {
+    for (const int g : {expdigits::kPlus, expdigits::kExp, expdigits::kJob}) {
+        const spritefile::Image s = expdigits::sign(g);
+        CHECK(s.w > 0 && s.h > 0 && s.argb.size() == size_t(s.w) * size_t(s.h));
+        int ink = 0, rim = 0;
+        for (int y = 0; y < s.h; ++y)
+            for (int x = 0; x < s.w; ++x) {
+                const uint32_t c = s.argb[size_t(y) * size_t(s.w) + size_t(x)];
+                if (c == 0xFF000000u) {
+                    ++rim;
+                } else if (c) {
+                    ++ink;
+                    CHECK(x > 0 && y > 0 && x < s.w - 1 && y < s.h - 1);  // the rim goes all round
+                }
+            }
+        CHECK(ink > 20 && rim > 20);
+    }
+    CHECK(expdigits::sign(3).w == 0);  // a digit is the file's
+}
+
+TEST(exp_digits_made_as_large_as_shown) {
+    const spritefile::Image big = expdigits::enlarged(expdigits::sign(expdigits::kPlus));
+    CHECK(big.w == 80 && big.h == 80);
+    const spritefile::Image gold = expdigits::coloured(big, expdigits::kGold, 25, 25);
+    CHECK(gold.w == 25 && gold.h == 25);
+    const uint32_t middle = gold.argb[12 * 25 + 12];
+    CHECK(middle >> 24 == 255 && (middle >> 16 & 255) > 220 && (middle & 255) < 90);  // gold, not white
+    CHECK(gold.argb[0] >> 24 == 0);
+    for (const uint32_t c : gold.argb) CHECK((c >> 16 & 255) <= (c >> 24) && (c & 255) <= (c >> 24));  // premultiplied
+    CHECK(expdigits::enlarged(spritefile::Image{}).w == 0);
+}
+
+TEST(exp_digits_a_row_of_them) {
+    const std::vector<Placed> row = expdigits::row(1234, false, 500, 200, 32, dots());
+    CHECK_EQ(spelt(row), std::string("+1234E"));
+    const int left = row.front().x, right = row.back().x + row.back().w;
+    CHECK(std::abs((left + right) / 2 - 500) <= 1);  // in the middle of its place
+    for (size_t i = 1; i < row.size(); ++i) {
+        const int gap = row[i].x - (row[i - 1].x + row[i - 1].w);
+        CHECK(gap >= -3 && gap <= 2);  // their rims over each other, as the game's digits stand
+    }
+    for (const Placed& p : row) CHECK(p.y >= 200 - 17 && p.y + p.h <= 200 + 17);
+    CHECK(row.back().y + row.back().h > 200 + 12);  // the word at the digits' foot
+    CHECK_EQ(spelt(expdigits::row(7, true, 0, 0, 20, dots())), std::string("+7J"));
+    CHECK(expdigits::row(0, false, 0, 0, 20, dots()).empty());
+    // from five figures on by threes: a wider gap before the third from the end
+    const std::vector<Placed> many = expdigits::row(1234567, false, 500, 200, 32, dots());
+    CHECK_EQ(spelt(many), std::string("+1234567E"));
+    const auto gap = [&](size_t i) { return many[i].x - (many[i - 1].x + many[i - 1].w); };
+    CHECK(gap(2) >= 3 && gap(5) >= 3 && gap(3) <= 0 && gap(4) <= 0 && gap(6) <= 0);
+}
+
+// it goes up as one: whatever part of a pixel its place falls on
+TEST(exp_digits_a_row_goes_up_as_one) {
+    const std::vector<Placed> was = expdigits::row(980, true, 300, 200, 23, dots());
+    for (float y = 199.9f; y > 190; y -= 0.37f) {
+        const std::vector<Placed> now = expdigits::row(980, true, 300, y, 23, dots());
+        CHECK_EQ(now.size(), was.size());
+        for (size_t i = 0; i < now.size() && i < was.size(); ++i)
+            CHECK(now[i].x == was[i].x && now[i].y - was[i].y == now[0].y - was[0].y);
+    }
+}
+
+TEST(exp_digits_fall_into_their_place_and_rise) {
+    CHECK(heal(false, 0).opacity == 0);
+    const Moment first = heal(false, 30), stands = heal(false, 400);
+    const Moment rises = heal(false, 1000), last = heal(false, 1750);
+    CHECK(first.high > 2 * stands.high && first.opacity > 0.5f);  // large, falling
+    CHECK(heal(false, 240).high < stands.high);                   // a little too deep
+    CHECK(stands.opacity == 1 && stands.y == heal(false, 490).y && stands.y < -10);
+    CHECK(rises.y < stands.y && rises.high == stands.high && rises.opacity == 1);
+    CHECK(last.y < rises.y && last.opacity > 0 && last.opacity < 0.2f);
+    CHECK(heal(false, 1810).opacity == 0);
+    // the job's: after it, smaller, under it; the two rise as one
+    CHECK(heal(true, 100).opacity == 0 && heal(true, 200).opacity == 1);
+    CHECK(heal(true, 600).high < heal(false, 600).high && heal(true, 600).y > heal(false, 600).y + 12);
+    CHECK(std::fabs((heal(true, 1500).y - heal(true, 700).y) - (heal(false, 1500).y - heal(false, 700).y)) < 0.01f);
+    CHECK(heal(true, float(expdigits::kLifeMs)).opacity == 0);
+    // alone: in the first one's place, at once, as large
+    CHECK(heal(true, 400, true).y == stands.y && heal(true, 400, true).high == stands.high);
+    CHECK(heal(true, 30, true).opacity == first.opacity);
+    CHECK(expdigits::kLifeMs <= expgain::kKeptMs);
+}
+
+TEST(exp_digits_fly_off_as_damage) {
+    const auto fly = [](bool job, float ms) { return expdigits::at(ExpGainLook::Damage, job, false, ms); };
+    CHECK(fly(false, 400).x > 15 && fly(true, 600).x < -15);          // apart
+    CHECK(fly(false, 700).y < fly(false, 100).y);                     // up
+    CHECK(fly(false, 1500).y > fly(false, 700).y);                    // and down
+    CHECK(fly(false, 40).high > 1.8f * fly(false, 900).high);         // smaller as they go
+    CHECK(fly(false, 900).opacity == 1 && fly(false, 1750).opacity == 0);
+    CHECK(fly(true, 150).opacity == 0);
+    CHECK(fly(true, float(expdigits::kLifeMs)).opacity == 0);
+    CHECK(expdigits::at(ExpGainLook::Words, false, false, 300).opacity == 0);  // the line's own way: core/exp_gain
+}
+
+// the number stays by the place as the camera goes on
+TEST(exp_gain_a_place_in_the_world) {
+    const camera::Projection p = camera::projectionFor(1097, 617);
+    float view[12] = {1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 400};  // straight on, 400 away
+    const float feet[3] = {10, -4, 0};
+    float x = 0, y = 0;
+    const expgain::Place at = expgain::placeOf(feet, 600, 250, view, p);
+    CHECK(at.world && expgain::seenAt(at, view, p, x, y));
+    CHECK(std::fabs(x - 600) < 0.01f && std::fabs(y - 250) < 0.01f);
+    view[9] += 5;  // the camera goes on
+    float moved = 0, same = 0;
+    CHECK(expgain::seenAt(at, view, p, moved, same));
+    CHECK(std::fabs(moved - 600) > 5 && std::fabs(same - 250) < 0.01f);
+    view[9] -= 5, view[11] = 200;  // twice as near: twice as far over the feet
+    const expgain::Place again = expgain::placeOf(feet, 0, 0, view, p);
+    CHECK(expgain::seenAt(at, view, p, x, y));
+    CHECK(std::fabs((y + again.dy) - 2 * at.dy) < 0.5f);
+    view[11] = -50;  // behind the eye
+    CHECK(!expgain::seenAt(at, view, p, x, y));
+    expgain::Place screen;  // its feet not known: where it was
+    screen.x = 33, screen.y = 44;
+    CHECK(expgain::seenAt(screen, view, p, x, y) && x == 33 && y == 44);
+}
+
+TEST(exp_gain_look_is_a_choice) {
+    const Config d = parseConfig("");
+    CHECK(d.expGainLook == ExpGainLook::Heal);
+    for (const ExpGainLook v : {ExpGainLook::Words, ExpGainLook::Heal, ExpGainLook::Damage}) {
+        const Config c = parseConfig(std::string("[interface]\nexp_gain_look = ") + expGainLookToken(v) + "\n");
+        CHECK(c.expGainLook == v);
+        CHECK(classicLook(c).expGainLook == ExpGainLook::Words);
+        CHECK_EQ(liveUpdate(d, c).applied.size(), size_t(v == ExpGainLook::Heal ? 0 : 1));
+    }
+}

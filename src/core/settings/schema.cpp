@@ -296,6 +296,13 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.237: a kill's experience over the monster
         {"interface", "exp_gain", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceExpGain,
          Text::InterfaceExpGainHint, "", &C::expGain, kNotInClassic},
+        {"interface", "exp_gain_look", Page::Interface, Control::Choice, 0, 0, 0, {"words", "heal", "damage"},
+         {Text::InterfaceExpLookWords, Text::InterfaceExpLookHeal, Text::InterfaceExpLookDamage},
+         Text::InterfaceExpLook, Text::InterfaceExpLookHint, "", &C::expGainLook, kNotInClassic},  // 3.0.29-beta.62
+        {"interface", "map_title", Page::Interface, Control::Choice, 0, 0, 0, {"off", "ribbon", "letters", "plate"},
+         {Text::InterfaceMapTitleOff, Text::InterfaceMapTitleRibbon, Text::InterfaceMapTitleLetters,
+          Text::InterfaceMapTitlePlate},
+         Text::InterfaceMapTitle, Text::InterfaceMapTitleHint, "", &C::mapTitle, kNotInClassic},  // 3.0.29-beta.62
         {"interface", "minimap_mobs", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceMinimapMobs, Text::InterfaceMinimapMobsHint, "", &C::minimapMobs},
         // 3.0.11-beta.72: the maps' pictures four times bigger when the game has them
@@ -645,6 +652,10 @@ const std::vector<IniSetting>& iniSettings() {
         {"interface", "target_after_kill", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceTargetAfterKill, Text::InterfaceTargetAfterKillHint, "",
          &C::targetAfterKill, kNotInClassic},  // 3.0.27-beta.11 (idea 10)
+        {"interface", "hp_bars", Page::Interface, Control::Choice, 0, 0, 0, {"game", "clean", "gold", "smooth"},
+         {Text::InterfaceHpBarsGame, Text::InterfaceHpBarsClean, Text::InterfaceHpBarsGold,
+          Text::InterfaceHpBarsSmooth},
+         Text::InterfaceHpBars, Text::InterfaceHpBarsHint, "", &C::hpBars, kNotInClassic},  // 3.0.29-beta.62
         {"interface", "head_bar_self", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceHeadBarSelf, Text::InterfaceHeadBarSelfHint, "",
          &C::headBarSelf, kNotInClassic},  // 3.0.27-beta.12 (idea 8)

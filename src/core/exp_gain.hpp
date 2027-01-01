@@ -4,6 +4,8 @@
 #include <string>
 #include <vector>
 
+#include "core/game_camera.hpp"
+
 namespace uagfx::expgain {
 
 // 3.0.11-beta.237 (the owner: «когда убиваешь моба там где полоски временно показывалось на сколько добавилось опыта и
@@ -14,12 +16,26 @@ namespace uagfx::expgain {
 constexpr uint64_t kPairMs = 1500;   // a kill and a gain this close are one
 constexpr uint64_t kGainWaitMs = 400;  // a gain waits for its kill this long before it shows alone
 constexpr uint64_t kFloatMs = 1600, kFadeMs = 600;  // over the monster: rising this long, fading its last part
+constexpr uint64_t kKeptMs = 1950;  // 3.0.29-beta.62: known this long (core/exp_digits' way is the longer)
 constexpr uint64_t kLabelMs = 3000;  // by the bars
 constexpr uint64_t kSwingMostMs = 2000;  // 3.0.11-beta.246: a hit's swing taken at most this long
 constexpr float kRise = 36;          // game pixels risen over kFloatMs
 
+// Where the monster died: over its head as the screen had it, the game's pixels. 3.0.29-beta.62: and its feet in the
+// world (`rhw` theirs on the screen then), the head's way from them - the number stays by the place as the camera
+// goes on, as the game's own damage does
+struct Place {
+    float x = 0, y = 0;
+    bool world = false;  // the rest is known
+    float feet[3] = {};
+    float dx = 0, dy = 0, rhw = 0;
+};
+Place placeOf(const float feet[3], float x, float y, const float view[12], const camera::Projection& p);
+// ... on the screen of this view; false: behind the eye
+bool seenAt(const Place& at, const float view[12], const camera::Projection& p, float& x, float& y);
+
 struct Floater {
-    float x = 0, y = 0;  // where it started: over the monster's head, the game's pixels
+    Place at;
     long long base = 0, job = 0;
     uint64_t ms = 0;
 };
@@ -34,7 +50,7 @@ public:
     // the game shows it after the swing - `shownAt` when the game shows this hit; a gain from the kill waits for it
     void hit(uint32_t target, uint64_t shownAt = 0);  // the character hit it
     bool died(uint32_t id, uint64_t* shownAt = nullptr);  // true: one it hit (its place next, by killedAt)
-    void killedAt(uint32_t id, float x, float y, uint64_t ms, uint64_t shownAt = 0);  // the game's pixels
+    void killedAt(const Place& at, uint64_t ms, uint64_t shownAt = 0);
     void experience(int type, uint32_t value, uint64_t ms);    // 0x00b1 1 base, 2 job: the whole, as sent
     void step(uint64_t ms);  // pairs the gains with the kills; the floaters and the label from them
     const std::vector<Floater>& floaters() const { return floaters_; }
@@ -43,7 +59,7 @@ public:
 
 private:
     struct Kill {
-        float x = 0, y = 0;
+        Place place;
         uint64_t ms = 0, at = 0;  // the packet's; when the game shows the death
     };
     struct Gain {

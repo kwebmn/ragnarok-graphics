@@ -35,11 +35,15 @@ private:
         Rml::RenderManager* rm = GetRenderManager();
         if (!rm) return;
         Rml::Mesh mesh = geometry_.Release(Rml::Geometry::ReleaseMode::ClearMesh);
+        const auto colour = [opacity](uint32_t c) {
+            return Rml::Colourb(Rml::byte(c >> 24), Rml::byte(c >> 16), Rml::byte(c >> 8), Rml::byte(c))
+                .ToPremultiplied(opacity);
+        };
         for (const Rect& r : fillsOf(GetAttribute<Rml::String>("boxes", ""))) {
-            const Rml::Colourb c(Rml::byte(r.rgba >> 24), Rml::byte(r.rgba >> 16), Rml::byte(r.rgba >> 8),
-                                 Rml::byte(r.rgba));
-            Rml::MeshUtilities::GenerateQuad(mesh, {float(r.x), float(r.y)}, {float(r.w), float(r.h)},
-                                             c.ToPremultiplied(opacity));
+            Rml::MeshUtilities::GenerateQuad(mesh, {float(r.x), float(r.y)}, {float(r.w), float(r.h)}, colour(r.rgba));
+            if (r.foot == r.rgba) continue;
+            for (size_t i = mesh.vertices.size() - 4; i < mesh.vertices.size(); ++i)
+                if (mesh.vertices[i].position.y > float(r.y)) mesh.vertices[i].colour = colour(r.foot);
         }
         if (mesh) geometry_ = rm->MakeGeometry(std::move(mesh));
     }
@@ -54,15 +58,18 @@ Rml::ElementInstancerGeneric<ElementFills> g_fills;
 std::string fillsText(const std::vector<Fill>& fills) {
     std::string out;
     out.reserve(fills.size() * 28);
-    char b[64];
+    const auto put = [&out](auto v, int base, char after) {
+        char b[16];
+        out.append(b, std::to_chars(b, b + sizeof b, v, base).ptr);
+        out += after;
+    };
     for (const Fill& f : fills) {
         const int x = whole(f.x), y = whole(f.y), w = whole(f.x + f.w) - x, h = whole(f.y + f.h) - y;
-        if (w <= 0 || h <= 0 || !(f.rgba & 0xFF)) continue;
-        char* p = b;
-        for (const int v : {x, y, w, h}) p = std::to_chars(p, b + sizeof b, v).ptr, *p++ = ' ';
-        p = std::to_chars(p, b + sizeof b, f.rgba, 16).ptr;
-        *p++ = ';';
-        out.append(b, p);
+        const uint32_t foot = f.shaded ? f.foot : f.rgba;
+        if (w <= 0 || h <= 0 || !((f.rgba | foot) & 0xFF)) continue;
+        for (const int v : {x, y, w, h}) put(v, 10, ' ');
+        put(f.rgba, 16, foot != f.rgba ? ':' : ';');
+        if (foot != f.rgba) put(foot, 16, ';');
     }
     return out;
 }
@@ -77,9 +84,9 @@ std::vector<Rect> fillsOf(std::string_view text) {
         return true;
     };
     for (Rect r; p < end;) {
-        if (!next(r.x, 10, ' ') || !next(r.y, 10, ' ') || !next(r.w, 10, ' ') || !next(r.h, 10, ' ') ||
-            !next(r.rgba, 16, ';'))
-            break;
+        if (!next(r.x, 10, ' ') || !next(r.y, 10, ' ') || !next(r.w, 10, ' ') || !next(r.h, 10, ' ')) break;
+        if (next(r.rgba, 16, ';')) r.foot = r.rgba;
+        else if (!next(r.rgba, 16, ':') || !next(r.foot, 16, ';')) break;
         out.push_back(r);
     }
     return out;

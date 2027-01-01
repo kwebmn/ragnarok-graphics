@@ -1332,6 +1332,12 @@ enum class Text : uint16_t {
     SkillsPadLower,  // 3.0.29-beta.56
     ShopNothingToSell,  // 3.0.29-beta.57
     EmotePadHint,       // 3.0.29-beta.59: the emotions with the controller or by the arrows
+    InterfaceHpBars, InterfaceHpBarsHint, InterfaceHpBarsGame, InterfaceHpBarsClean, InterfaceHpBarsGold,
+    InterfaceHpBarsSmooth, WhyHpBarsGame,  // 3.0.29-beta.62
+    InterfaceExpLook, InterfaceExpLookHint, InterfaceExpLookWords, InterfaceExpLookHeal, InterfaceExpLookDamage,
+    InterfaceMapTitle, InterfaceMapTitleHint, InterfaceMapTitleOff, InterfaceMapTitleRibbon, InterfaceMapTitleLetters,
+    InterfaceMapTitlePlate, MapTitleTown, MapTitleField, MapTitleDungeon, MapTitleCastle, MapTitleArena, MapTitleLevel,
+    MapTitleLevels,
     Count
 };
 

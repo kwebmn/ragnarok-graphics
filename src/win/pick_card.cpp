@@ -22,7 +22,6 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
-#include "win/game_files.hpp"
 #include "win/game_item.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
@@ -30,9 +29,8 @@
 #include "win/info_card.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
-#include "win/paths.hpp"
+#include "win/map_names.hpp"
 #include "win/ui_field.hpp"
-#include "win/updates_hook.hpp"
 #include "win/words.hpp"
 
 namespace uagfx::win::pickcardwin {
@@ -170,26 +168,6 @@ const GamePick* gamePick(uint32_t& window) {
     return nullptr;
 }
 
-// 3.0.19-beta.1 (the testers: «тут код карти прописує, а встарому назви»): the client's names of maps
-// (data\mapnametable.txt) as the game finds the file, else our reader of its archives; looked for again in 10 s while
-// none read (the game's files busy while a map loads)
-const std::map<std::string, std::string>& clientMapNames() {
-    static std::map<std::string, std::string> names;
-    static ULONGLONG at = 0;
-    if (!names.empty() || (at && GetTickCount64() - at < 10000)) return names;
-    at = GetTickCount64();
-    std::string text;
-    if (!readGameFile("data\\mapnametable.txt", text)) {
-        gamefiles::Reader files(gameDir());
-        std::vector<uint8_t> bytes;
-        if (files.read("data\\mapnametable.txt", bytes, nullptr)) text.assign(bytes.begin(), bytes.end());
-    }
-    names = refindex::mapNames(text);
-    LOG_INFO("picks: %zu names of maps from the client's mapnametable.txt (Warp Portal's and Teleport's rows)",
-             names.size());
-    return names;
-}
-
 std::vector<pc::Entry> readMenu(uint32_t window, unsigned codePage, bool box) {
     std::vector<pc::Entry> out;
     const uint32_t list = box ? read32(window + kMenuBox) : window;  // .263: the list box's own words
@@ -208,7 +186,7 @@ std::vector<pc::Entry> readMenu(uint32_t window, unsigned codePage, bool box) {
         pc::Entry e;
         e.name = name.empty() ? "-" : utf8Of(widened(name, codePage));
         if (!box) {  // 3.0.19-beta.1: Teleport's and Warp Portal's maps by the client's names, the code under each
-            const pc::Place p = pc::placeOf(clientMapNames(), name);
+            const pc::Place p = pc::placeOf(mapNames(), name);
             if (!p.code.empty()) e.name = p.name, e.inside = p.code;
         }
         out.push_back(std::move(e));

@@ -9,23 +9,31 @@
 
 using namespace uagfx;
 
+namespace {
+expgain::Place over(float x, float y) {
+    expgain::Place p;
+    p.x = x, p.y = y;
+    return p;
+}
+}  // namespace
+
 TEST(exp_gain_a_kill_and_its_experience) {
     expgain::Tracker t;
     t.experience(1, 1000, 0);  // the first: the whole as it was
     t.experience(2, 500, 0);
     t.hit(77);
     CHECK(t.died(77) && !t.died(78));  // 78 not the character's
-    t.killedAt(77, 400, 300, 1000);
+    t.killedAt(over(400, 300), 1000);
     t.experience(1, 1250, 1050);  // base +250, job +40 - two packets
     t.experience(2, 540, 1060);
     t.step(1100);
     CHECK(t.floaters().size() == 1 && t.floaters()[0].base == 250 && t.floaters()[0].job == 40);
-    CHECK(t.floaters()[0].x == 400 && t.label().base == 250 && t.label().ms == 1050);
+    CHECK(t.floaters()[0].at.x == 400 && t.label().base == 250 && t.label().ms == 1050);
     // the experience first, its kill after
     t.experience(1, 1300, 2000);
     t.hit(80);
     t.died(80);
-    t.killedAt(80, 100, 100, 2200);
+    t.killedAt(over(100, 100), 2200);
     t.step(2250);
     CHECK(t.floaters().size() == 2 && t.floaters()[1].base == 50);
     // a gain with no kill (the party's share): the label alone after a short wait
@@ -43,7 +51,7 @@ TEST(exp_gain_a_kill_and_its_experience) {
 }
 
 TEST(exp_gain_rising_fading_and_words) {
-    const expgain::Floater f{0, 0, 10, 0, 1000};
+    const expgain::Floater f{{}, 10, 0, 1000};
     CHECK(expgain::rise(f, 1000) == 0 && expgain::rise(f, 1000 + expgain::kFloatMs) == expgain::kRise);
     CHECK(expgain::rise(f, 1400) > expgain::kRise * 0.25f);  // quick first
     CHECK(expgain::opacity(1000, 1500, expgain::kFloatMs, expgain::kFadeMs) == 1);
@@ -62,7 +70,7 @@ TEST(exp_gain_waits_for_the_swing) {
     t.hit(90, 1000 + 600);  // the packet at 1000, the swing 600 ms
     uint64_t at = 0;
     CHECK(t.died(90, &at) && at == 1600);
-    t.killedAt(90, 50, 60, 1010, at);
+    t.killedAt(over(50, 60), 1010, at);
     t.experience(1, 130, 1020);
     t.step(1030);
     CHECK(t.floaters().empty() && t.label().ms == 0);  // the game has not shown it yet
@@ -74,7 +82,7 @@ TEST(exp_gain_waits_for_the_swing) {
     // a swing past reason taken at most kSwingMostMs
     t.hit(91, 5000 + 60000);
     CHECK(t.died(91, &at));
-    t.killedAt(91, 0, 0, 5000, at);
+    t.killedAt(over(0, 0), 5000, at);
     t.experience(1, 140, 5000);
     t.step(5000 + expgain::kSwingMostMs);
     CHECK(t.floaters().size() == 1 && t.floaters().back().ms == 5000 + expgain::kSwingMostMs);

@@ -42,6 +42,7 @@
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/map_hd.hpp"
+#include "win/map_names.hpp"
 #include "win/net_watch.hpp"
 #include "win/next_step.hpp"
 #include "win/party_panel.hpp"
@@ -157,8 +158,6 @@ struct State {
     std::vector<Line> lines;
     int hover = -1;                              // the mark under the pointer
     minimap::Part part = minimap::Part::None;    // 3.0.11-beta.31: the panel's part under it
-    std::map<std::string, std::string> mapNames;  // the client's data\mapnametable.txt
-    bool namesRead = false;
     // 3.0.11-beta.12: the players' public MVP timers - the bosses' lines say when, made again each minute
     std::shared_ptr<const reflive::Live> live;
     ULONGLONG hintsAt = 0;
@@ -249,22 +248,10 @@ void loadPicture(State& s) {
     LOG_INFO("minimap: %s has no picture of its own - «Схема» in its place where its cells are known", s.map.c_str());
 }
 
-// 3.0.11-beta.6: the client's names of maps (data\mapnametable.txt) for the warps' words, read once
-void readNames(State& s) {
-    if (s.namesRead) return;
-    s.namesRead = true;
-    if (!s.files) s.files = std::make_unique<gamefiles::Reader>(gameDir());
-    std::vector<uint8_t> bytes;
-    if (s.files->read("data\\mapnametable.txt", bytes, nullptr))
-        s.mapNames = refindex::mapNames(std::string(bytes.begin(), bytes.end()));
-    LOG_INFO("minimap: %zu names of maps from the client's mapnametable.txt", s.mapNames.size());
-}
-
 // 3.0.11-beta.9: a map's short name: the client's, else its code
-std::string shortTitle(State& s, const std::string& code) {
-    readNames(s);
-    const auto name = s.mapNames.find(code);
-    const std::string short_ = name == s.mapNames.end() ? "" : refindex::shortName(name->second);
+std::string shortTitle(const std::string& code) {
+    const auto name = mapNames().find(code);
+    const std::string short_ = name == mapNames().end() ? "" : refindex::shortName(name->second);
     return short_.empty() ? code : short_;
 }
 
@@ -323,7 +310,6 @@ void buildHints(State& s) {
         }
     }
     if (h && s.show.warps) {
-        readNames(s);
         for (const refindex::Warp& w : h->warps) {
             bool twin = false;  // the same warp's second cell beside it (the server's warps are 2 cells wide)
             for (const minimap::Mark& m : s.marks)
@@ -331,7 +317,7 @@ void buildHints(State& s) {
                                 std::abs(m.cell.y - w.y) <= 2);
             if (twin) continue;
             s.marks.push_back(minimap::Mark{minimap::Cell{w.x, w.y}, 0, minimap::Glyph::Warp,
-                                            "\xE2\x86\x92 " + shortTitle(s, w.dest)});  // «→ Prontera Field»
+                                            "\xE2\x86\x92 " + shortTitle(w.dest)});  // «→ Prontera Field»
             s.marks.back().exit = w.dest.find("_in") == std::string::npos;  // 3.0.18-beta.240: its words always
         }
     }
@@ -380,7 +366,7 @@ void buildHints(State& s) {
 void buildRoute(State& s) {
     s.routeLines.clear();
     if (!s.follow.active) return;
-    const std::string to = shortTitle(s, s.follow.target);
+    const std::string to = shortTitle(s.follow.target);
     if (s.map == s.follow.target) {
         s.routeLines.push_back(minimap::Line{say(settings::Text::MinimapRouteThere), ""});
         s.routeLines.push_back(minimap::Line{to, ""});
@@ -394,7 +380,7 @@ void buildRoute(State& s) {
     }
     const std::string left =
         settings::fmt(say(settings::Text::MinimapRouteLeft), {std::to_string(s.follow.route.steps.size())});
-    s.routeLines.push_back(minimap::Line{"\xE2\x86\x92 " + shortTitle(s, step->move.to), left});
+    s.routeLines.push_back(minimap::Line{"\xE2\x86\x92 " + shortTitle(step->move.to), left});
     s.routeLines.push_back(minimap::Line{refpages::stepNote(*step, language()), ""});
 }
 
@@ -874,7 +860,7 @@ bool foundHere(const State& s) {
 
 void render(State& s) {
     minimap::Texts t;
-    t.name = shortTitle(s, s.map);
+    t.name = shortTitle(s.map);
     if (s.cellKnown) t.cell = std::to_string(s.cell.x) + ", " + std::to_string(s.cell.y);
     t.folded = s.folded;
     for (int i = 0; i < minimap::kLayers; ++i) t.layers[i] = layerName(i);  // 3.0.11-beta.119
@@ -932,7 +918,7 @@ void renderBig(State& s) {
     const std::string cell = s.cellKnown ? std::to_string(s.cell.x) + ", " + std::to_string(s.cell.y) : "";
     s.bigDrawn.stretched = partStretch() > 1;
     minimap::drawBig(s.bigDrawn, s.bigLayout, sc);
-    s.bigUiWords = minimap::bigWords(s.bigLayout, sc, shortTitle(s, s.map) + " \xC2\xB7 " + s.map, cell, names,
+    s.bigUiWords = minimap::bigWords(s.bigLayout, sc, shortTitle(s.map) + " \xC2\xB7 " + s.map, cell, names,
                                      styleName);
     ++s.bigGen;
     s.bigDirty = s.bigTurned = false;

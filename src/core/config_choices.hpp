@@ -44,6 +44,10 @@ enum class PartyBuffs : uint8_t { All, Mine, Off };
 enum class NumberStyle : uint8_t { Game, Bold, Gold };
 // 3.0.27-beta.12 (RO Classic+ idea 15): [interface] number_motion - the damage numbers' way (core/damage_numbers.hpp)
 enum class NumberMotion : uint8_t { Game, Up, Side, Scatter };
+// 3.0.29-beta.62 (the owner 31.12 «сделать эту полоску более красивее но под стиль старой»): [interface] hp_bars - the
+// HP bars under the characters as the game draws them, its colours drawn clean, in a gold frame, two smooth strips
+// (core/hp_bar)
+enum class HpBars : uint8_t { Game, Clean, Gold, Smooth };
 // 3.0.24-beta.116 (the 3D combat concept, the owner: «уголки или кольцо… выбор в настройках»): [view3d] crosshair
 enum class CrosshairStyle : uint8_t { Corners, Ring };
 // 3.0.11-beta.88 (stage 4): how the controller's left stick walks - holding the game's cursor out (as before), or the
@@ -98,6 +102,14 @@ const char* targetRingToken(TargetRing v);
 const char* partyBuffsToken(PartyBuffs v);
 const char* numberStyleToken(NumberStyle v);
 const char* numberMotionToken(NumberMotion v);
+const char* hpBarsToken(HpBars v);
+// 3.0.29-beta.62: [interface] exp_gain_look - a kill's experience over the monster (core/exp_digits): a line of words
+// as before, the game's digits as a heal's or as a hit's
+enum class ExpGainLook : uint8_t { Words, Heal, Damage };
+const char* expGainLookToken(ExpGainLook v);
+// 3.0.29-beta.62: [interface] map_title - the place's name on entering it (core/map_title)
+enum class MapTitleLook : uint8_t { Off, Ribbon, Letters, Plate };
+const char* mapTitleToken(MapTitleLook v);
 const char* mobHpToken(MobHp v);
 const char* wayOnGroundToken(WayOnGround v);
 const char* buffsLookToken(BuffsLook v);

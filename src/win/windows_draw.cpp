@@ -41,6 +41,7 @@
 #include "win/far_bars.hpp"
 #include "win/actor_names.hpp"
 #include "win/head_bars.hpp"
+#include "win/hp_bars.hpp"
 #include "win/target_card.hpp"
 
 namespace uagfx::win {
@@ -202,10 +203,10 @@ bool interfaceList(uint32_t list[2]) {
            list[1] >= list[0] && (list[1] - list[0]) % 8 == 0 && (list[1] - list[0]) / 8 <= 100000;
 }
 
-void shrinkGauges(uint32_t manager, size_t from) {
+// `boxes`: those held out of that pass (win/hp_bars) - a cast's gauge under one stands by it all the same
+void shrinkGauges(uint32_t manager, size_t from, std::vector<std::array<int, 4>> boxes) {
     const float scale = farbars::scaleNow();
     if (!(scale < 1.0f)) return;
-    std::vector<std::array<int, 4>> boxes;
     eachWindow(manager, [&](uint32_t w) {
         std::array<int, 4> box{};
         if (word(w + kWindowShown) && gaugescale::gaugeClass(word(w)) &&
@@ -507,6 +508,7 @@ void __attribute__((thiscall)) windowsDraw(uint32_t manager) {
     else if (headbarswin::ownBarOurs())
         holdOwnGauge(ownHeld, "the bar over the head is the character's ([interface] head_bar_self)");
     headbarswin::holdPartyGauges(ownHeld);  // 3.0.27-beta.12 (idea 8): the party's over their heads
+    const std::vector<std::array<int, 4>> ourBars = hpbarswin::take(ownHeld);  // 3.0.29-beta.62: drawn anew
     std::vector<std::pair<uint32_t, int32_t>> held, signs, words;
     placeShopSigns(manager);    // 3.0.23-beta.12 (R-BC2QMP): the 3D view's
     holdSigns(manager, signs);  // 3.0.16-beta.7
@@ -515,7 +517,7 @@ void __attribute__((thiscall)) windowsDraw(uint32_t manager) {
     uint32_t filed[2] = {};  // 3.0.20-beta.84: the interface's faces before that pass
     const bool listed = gauges > 0 && interfaceList(filed);
     if (gauges > 0) reinterpret_cast<DrawFn>(uintptr_t(kDraw))(manager);
-    if (listed) shrinkGauges(manager, (filed[1] - filed[0]) / 8);
+    if (listed) shrinkGauges(manager, (filed[1] - filed[0]) / 8, ourBars);
     putBack(held);
     Context::get().markGameWindows(interfaceFaces());  // 3.0.11-beta.109: its own windows from here on - over ours
     if (g_told < 1) {

@@ -237,5 +237,9 @@ struct Found {
 Found search(const Index& ix, const std::string& query, size_t most);
 // A map's name to show: the client's short one with the code («Prontera Field (prt_fild07)»), else the code
 std::string mapTitle(const Index& ix, const std::string& code);
+// 3.0.11-beta.29: a town - the server's «town» flag, else (uAthena has none) a Kafra there and ten monsters at the
+// most; 3.0.11-beta.32: not a guild's castle (its Kafra), a house or an arena, nor a passage between two places
+// («izlu2dun»)
+bool isTown(const Index& ix, const std::string& code);
 
 }  // namespace uagfx::refindex

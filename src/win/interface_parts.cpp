@@ -51,6 +51,7 @@
 #include "win/ground_thin.hpp"
 #include "win/guild_card.hpp"
 #include "win/head_bars.hpp"
+#include "win/hp_bars.hpp"
 #include "win/hotbar.hpp"
 #include "win/hud_edit.hpp"
 #include "win/hunt_panel.hpp"
@@ -62,6 +63,7 @@
 #include "win/login_card.hpp"
 #include "win/low_hp_edge.hpp"
 #include "win/macro_card.hpp"
+#include "win/map_title.hpp"
 #include "win/menu_window.hpp"
 #include "win/merc_block.hpp"
 #include "win/minimap_proto.hpp"
@@ -227,7 +229,7 @@ void character(const Frame& f) {
 void diary(const Frame& f) { chardiarywin::frame(f.codePage); }
 
 void gain(const Frame& f) {
-    expgainwin::frame(f.ui.expGain, f.k, f.width, f.height);
+    expgainwin::frame(f.ui.expGain, f.ui.expGainLook, f.k, f.width, f.height);
     threatarcwin::labels(f.k, f.width, f.height);  // 3.0.19-beta.37: the threat's arcs' distances
 }
 
@@ -311,6 +313,7 @@ void mobHp(const Frame& f) {
 }
 
 void signs(const Frame& f) { worldsigns::frame(f.ui.worldSigns, f.codePage, f.k, f.width, f.height); }
+void mapTitle(const Frame& f) { maptitlewin::frame(f.ui.mapTitle, f.ui.animations, f.k, f.width, f.height); }
 
 void drops(const Frame& f) {
     groundwin::frame(f.window, f.ui.dropNames, f.ui.dropHighlight, f.codePage, f.k, f.width, f.height);
@@ -322,11 +325,11 @@ void names(const Frame& f) {
                          f.codePage, f.k, f.width, f.height);
 }
 
-void headBars(const Frame& f) {  // yours and the party's
-    headbarswin::frame(f.window,
-                       headbars::Switches{f.ui.headBarSelf, f.ui.headBarsParty, f.ui.headBarNumbers,
-                                          f.ui.headBarTicks, f.ui.headBarHideFull},
-                       f.k, f.width, f.height);
+void hpBars(const Frame& f) {  // over the heads, yours and the party's, and under the characters
+    const headbars::Switches on{f.ui.headBarSelf, f.ui.headBarsParty, f.ui.headBarNumbers, f.ui.headBarTicks,
+                                f.ui.headBarHideFull};
+    headbarswin::frame(f.ui.hpBars, on, f.k, f.width, f.height);
+    hpbarswin::frame(f.ui.hpBars, on, f.k, f.width, f.height);
 }
 
 void cast(const Frame& f) {
@@ -465,7 +468,8 @@ constexpr Part kParts[] = {
     {"groundwin", drops},
     {"npctagwin", words<npctagwin::frame>},
     {"actornames", names},
-    {"headbars", headBars},
+    {"hpbars", hpBars},
+    {"maptitle", mapTitle},
     {"castwin", cast},
     {"mobcastwin", window<mobcastwin::frame, &Config::monsterCasts>},
     {"hotbarwin", hotbar},

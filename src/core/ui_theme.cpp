@@ -370,12 +370,13 @@ Group groupOf(const std::string& docName) {
     // the names uaUI's documents are made with (uaui::Doc::make, uisheet::Sheet::frame, itemgridui::Ui::frame)
     static const std::unordered_map<std::string, Group> groups = [] {
         std::unordered_map<std::string, Group> m;
-        for (const char* n : {"buffs", "charblock", "exp bars", "exp gain", "hotbar", "hunt", "item toast",
-                              "low hp edge", "minimap", "mvp", "recap", "target", "threat", "tracker", "cursor",
+        for (const char* n : {"buffs", "charblock", "exp bars", "exp gain", "exp digits", "hotbar", "hunt",
+                              "item toast", "low hp edge", "minimap", "mvp", "recap", "target", "threat", "tracker",
+                              "cursor",
                               "big map", "big map cross", "skill wheel", "pad panel ring", "window size grip", "cast",
                               "ground items", "hud edit", "key hint", "loading bar", "mob card", "mob hp", "npc dots",
                               "npc tag", "pad carry", "pad hint", "pad tiles", "signs", "merc block", "enter veil",
-                              "showcase", "party", "nextstep"})
+                              "showcase", "party", "nextstep", "hp bars", "map title"})
             m[n] = Group::Hud;
         for (const char* n : {"chat", "chat wheel", "emote", "emotes", "commands", "whisper setup", "chat room setup",
                               "room", "answer", "macro", "whisper"})

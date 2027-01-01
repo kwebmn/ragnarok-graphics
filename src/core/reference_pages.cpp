@@ -424,26 +424,6 @@ bool byNatural(const std::pair<std::string, int>& a, const std::pair<std::string
     return naturalLess(a.first, b.first) || (!naturalLess(b.first, a.first) && a.second < b.second);
 }
 
-// 3.0.11-beta.29: a town - the server's «town» flag, else (uAthena has none) a Kafra there and ten monsters at the
-// most; 3.0.11-beta.32: not a guild's castle (its Kafra), a house or an arena, nor a passage between two places
-// («izlu2dun»)
-bool isTown(const refindex::Index& ix, const std::string& code) {
-    const auto it = ix.maps.find(code);
-    if (it == ix.maps.end()) return false;
-    const refindex::MapHints& m = it->second;
-    const auto flag = [&](const char* f) { return std::find(m.flags.begin(), m.flags.end(), f) != m.flags.end(); };
-    if (flag("town")) return true;
-    if (flag("gvg_castle") || flag("gvg") || flag("gvg_dungeon") || flag("indoors") || flag("pvp")) return false;
-    const auto letter = [](char ch) { return std::isalpha(static_cast<unsigned char>(ch)) != 0; };
-    for (size_t i = 1; i + 1 < code.size(); ++i)
-        if (code[i] == '2' && letter(code[i - 1]) && letter(code[i + 1])) return false;
-    int mobs = 0;
-    for (const refindex::MobOnMap& o : m.mobs) mobs += o.count;
-    return mobs <= 10 && std::any_of(m.npcs.begin(), m.npcs.end(), [](const refindex::Npc& n) {
-               return n.kind == refindex::NpcKind::Kafra;
-           });
-}
-
 std::string mapNote(const refindex::Index& ix, Lang l, const std::string& code) {
     const auto m = ix.maps.find(code);
     if (m == ix.maps.end() || m->second.mobs.empty()) return "";

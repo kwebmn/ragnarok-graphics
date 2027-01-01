@@ -32,12 +32,12 @@
 #include "win/client_tables.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
-#include "win/game_files.hpp"
 #include "win/ground_marks.hpp"
 #include "win/guild_facts.hpp"
 #include "win/head_picture.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
+#include "win/map_names.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/party_frames.hpp"
 #include "win/paths.hpp"
@@ -114,8 +114,6 @@ struct State {
     int facesTold = 0;
     std::vector<uint32_t> rowsOf;  // 3.0.11-beta.82: each row's account (a click's member)
     unsigned codePage = 0;         // 3.0.11-beta.83: the names' (the minimap's members)
-    std::map<std::string, std::string> mapNames;  // 3.0.11-beta.200: the client's data\mapnametable.txt, read once
-    bool namesRead = false;
     refindex::MapWords mapWords;  // 3.0.19-beta.44: their words for the list, made once
     bool mapWordsMade = false;
     bool on = false, shown = false;
@@ -204,24 +202,12 @@ void keepState(const State& s) {
     writeFileAtomic(layout::join(gameDir(), layout::kPartyState), text);
 }
 
-// 3.0.11-beta.200: the client's names of the maps (the members elsewhere: «Payon Cave 3», not «pay_dun03.rsw»)
-const std::map<std::string, std::string>& mapNames(State& s) {
-    if (!s.namesRead) {
-        s.namesRead = true;
-        gamefiles::Reader files(gameDir());
-        std::vector<uint8_t> bytes;
-        if (files.read("data\\mapnametable.txt", bytes, nullptr))
-            s.mapNames = refindex::mapNames(std::string(bytes.begin(), bytes.end()));
-    }
-    return s.mapNames;
-}
-
 // 3.0.19-beta.44 (R-XHRKGN: the panel 2.5 ms a frame on a laptop - refindex::mapWords went through the client's
 // ~1000 maps' names for each member elsewhere, each frame): its words with the names' counts made once
 const refindex::MapWords& mapWordsOf(State& s) {
     if (!s.mapWordsMade) {
-        s.mapWordsMade = true;
-        s.mapWords = refindex::MapWords(mapNames(s));
+        s.mapWordsMade = !mapNames().empty();  // the game's files may be busy while a map loads: then once more
+        s.mapWords = refindex::MapWords(mapNames());
     }
     return s.mapWords;
 }

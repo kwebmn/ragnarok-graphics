@@ -1,11 +1,45 @@
 #include "core/exp_gain.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include "core/char_block.hpp"
+#include "core/own_ground.hpp"
 
 namespace uagfx::expgain {
+namespace {
+
+// The feet on the screen of this view; false: behind the eye
+bool onScreen(const float feet[3], const float view[12], const camera::Projection& p, own_ground::Tl2& out) {
+    const float c[3] = {feet[0] * view[0] + feet[1] * view[3] + feet[2] * view[6] + view[9],
+                        feet[0] * view[1] + feet[1] * view[4] + feet[2] * view[7] + view[10],
+                        feet[0] * view[2] + feet[1] * view[5] + feet[2] * view[8] + view[11]};
+    return own_ground::placeView(p, c, out) && out.rhw > 0 && std::isfinite(out.x) && std::isfinite(out.y);
+}
+
+}  // namespace
+
+Place placeOf(const float feet[3], float x, float y, const float view[12], const camera::Projection& p) {
+    Place at;
+    at.x = x, at.y = y;
+    own_ground::Tl2 on{};
+    if (!onScreen(feet, view, p, on)) return at;
+    at.world = true;
+    std::copy(feet, feet + 3, at.feet);
+    at.dx = x - on.x, at.dy = y - on.y, at.rhw = on.rhw;
+    return at;
+}
+
+bool seenAt(const Place& at, const float view[12], const camera::Projection& p, float& x, float& y) {
+    x = at.x, y = at.y;
+    if (!at.world) return true;
+    own_ground::Tl2 on{};
+    if (!onScreen(at.feet, view, p, on)) return false;
+    const float nearer = std::clamp(on.rhw / at.rhw, 0.2f, 5.0f);
+    x = on.x + at.dx * nearer, y = on.y + at.dy * nearer;
+    return true;
+}
 
 void Tracker::hit(uint32_t target, uint64_t shownAt) {
     if (hit_.size() > 256) hit_.clear();
@@ -21,8 +55,8 @@ bool Tracker::died(uint32_t id, uint64_t* shownAt) {
     return true;
 }
 
-void Tracker::killedAt(uint32_t, float x, float y, uint64_t ms, uint64_t shownAt) {
-    kills_.push_back(Kill{x, y, ms, std::clamp(shownAt, ms, ms + kSwingMostMs)});
+void Tracker::killedAt(const Place& at, uint64_t ms, uint64_t shownAt) {
+    kills_.push_back(Kill{at, ms, std::clamp(shownAt, ms, ms + kSwingMostMs)});
     if (kills_.size() > 16) kills_.erase(kills_.begin());
 }
 
@@ -42,7 +76,7 @@ void Tracker::experience(int type, uint32_t value, uint64_t ms) {
 
 void Tracker::show(const Gain& g, const Kill* k) {
     if (k) {
-        floaters_.push_back(Floater{k->x, k->y, g.base, g.job, g.ms});  // g.ms: when it shows
+        floaters_.push_back(Floater{k->place, g.base, g.job, g.ms});  // g.ms: when it shows
         if (floaters_.size() > 8) floaters_.erase(floaters_.begin());
     }
     if (label_.ms && g.ms - label_.ms < 600) {  // one more right after: added up
@@ -88,7 +122,7 @@ void Tracker::step(uint64_t ms) {
     kills_.erase(std::remove_if(kills_.begin(), kills_.end(), [&](const Kill& k) { return ms - k.ms > kPairMs; }),
                  kills_.end());
     floaters_.erase(std::remove_if(floaters_.begin(), floaters_.end(),
-                                   [&](const Floater& f) { return ms - f.ms >= kFloatMs; }),
+                                   [&](const Floater& f) { return ms - f.ms >= kKeptMs; }),
                     floaters_.end());
     if (label_.ms && ms - label_.ms >= kLabelMs) label_ = Label{};
 }
