@@ -227,12 +227,14 @@ bool ownBarOurs() { return state().ownOurs; }
 void holdPartyGauges(std::vector<std::pair<uint32_t, int32_t>>& held) {
     State& s = state();
     if (s.partyOurs.empty()) return;
-    // the actor's gauges (win/windows_draw): its HP/SP one at + 0x360 (class 0x696D4C), its other at + 0x364
-    // (0x696CB4) - each window's shown flag at + 0x38
+    // the actor's gauges (win/windows_draw): its HP/SP one at + 0x360 (class 0x696D4C), its other (0x696CB4) at the
+    // place its own class keeps it - 3.0.29-beta.65: + 0x364 alone was looked at, other players have it at + 0x394 or
+    // + 0x3A4 (FUN_005b46c0, FUN_005ad550: made by the server's 0x0106) and had two bars, over the head and under the
+    // feet. Each is told by its class; the window's shown flag at + 0x38
     struct Gauge {
         uint32_t at, table;
     };
-    constexpr Gauge kGauges[] = {{0x360, 0x696D4C}, {0x364, 0x696CB4}};
+    constexpr Gauge kGauges[] = {{0x360, 0x696D4C}, {0x364, 0x696CB4}, {0x394, 0x696CB4}, {0x3A4, 0x696CB4}};
     int found = 0, shownNow = 0;
     for (const uint32_t id : s.partyOurs) {
         const uint32_t actor = actorAddress(id);

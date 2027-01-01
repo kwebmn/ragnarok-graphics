@@ -22,6 +22,12 @@ TEST(tables_server_to_client_lengths) {
     CHECK_EQ(s2cLength(0x01ee), -1);
     CHECK_EQ(s2cLength(0x022c), 64);
     CHECK_EQ(s2cLength(0x02b9), 191);
+    // 3.0.29-beta.65: the mercenary's, longer than the client's own table has them (the whole stream was lost on them),
+    // and the quest journal's
+    CHECK_EQ(s2cLength(0x029b), 80);
+    CHECK_EQ(s2cLength(0x029d), -1);
+    CHECK_EQ(s2cLength(0x02a2), 8);
+    CHECK_EQ(s2cLength(0x02b3), 107);
 }
 
 TEST(tables_client_to_server_lengths) {
@@ -33,6 +39,8 @@ TEST(tables_client_to_server_lengths) {
     CHECK_EQ(c2sLength(0x00f5), 8);
     CHECK_EQ(c2sLength(0x009f), 14);
     CHECK_EQ(c2sLength(0x02ba), 11);
+    CHECK_EQ(c2sLength(0x0288), 6);  // the cash shop's as the client sends them (3.0.29-beta.65), not as the server's
+    CHECK_EQ(c2sLength(0x0289), 8);  // tables have them
 }
 
 TEST(tables_unknown_ids_are_zero) {

@@ -382,6 +382,7 @@ LeafLook Renderer11::leafLookNow() const {
     // the map, the snow on the pines' tiers
     l.season = crownsShown();  // 3.0.25-beta.7: the blossom, the bright autumn
     l.snowCaps = effects_.seasons && effects_.seasonTreeSnow ? trees::snowCapsOf(year_.snow) : 0.0f;
+    l.snowTone = snowToneNow();  // 3.0.29-beta.65
     l.viewToWorld = cameraValid_ ? viewToWorld_ : nullptr;
     l.projection = camera::projectionFor(gameWidth_, gameHeight_);
     return l;

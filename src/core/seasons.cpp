@@ -121,6 +121,12 @@ living::Place withTrees(living::Place place, trees::Season shown) {
     return place;
 }
 
+uint32_t snowTone(int choice, bool anime) {
+    if (choice <= kToneByLook || choice > kToneWhite) choice = anime ? kToneWarm : kToneSoft;
+    if (choice == kToneWhite) return 0;
+    return uint32_t(choice) + (anime ? kToneForAnime : 0u);
+}
+
 bool pollenIn(const Look& year, bool snowShown) { return !snowShown || year.snow <= 0.0f; }
 
 int monthFor(int choice, int localMonth) {

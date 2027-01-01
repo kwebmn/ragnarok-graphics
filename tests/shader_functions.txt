@@ -8,6 +8,7 @@ waveKeep waterTakes bedShows tileMix reflectedFar seaMirror
 kSkyMapW skyMapUv skyMapWay
 # the winter's snow
 haloOnSnow snowOver roofShare roofHold leafFrost turfSnow unbentY
+snowTone snowColour snowWaves snowRelief snowInSun winterGreen rimeAndCaps
 standOf snowLine snowHeld waysAt roadSoftAt driftsAt driftNear driftOver
 # the 3D grass
 bladeGreen bladeGrow bladeTall bladeWide bladeChance bladeEdge bladeTrodden bladeFlat bladeTaper bladeAlive
@@ -23,5 +24,7 @@ hzRowOfRise hzLightAt hzLightFor hzRelief hzShown hzSeaShown hzAir skyLightWay s
 draw_vs ground_vs bedDepth meetsSea seaLevelAt nearFade nearDark
 # a torch's light on the screen
 lightOnScreen
+# the anime world's light
+animeLab animeRgb animeKind animeShown
 # the interface's pixels, the picture's sharpening
 uiTaps cas

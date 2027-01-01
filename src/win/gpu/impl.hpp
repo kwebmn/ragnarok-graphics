@@ -2951,7 +2951,7 @@ struct Renderer::Impl {
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
-               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs || driftCells());
+               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs || driftCells() || snowToneNow());
     }
     // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the drifts' parts that need the map's cells (core
     // snowdrifts: by the walls, round the posts, the roads' kind); the posts' feet read with an outdoor map in winter
@@ -2975,13 +2975,14 @@ struct Renderer::Impl {
     bool troddenMade() const { return trodden.made() && !trodden.made()->texels.empty() && !troddenFailed; }
     bool troddenShown() const { return effects.troddenPaths && mapGrass && troddenMade(); }
     // ground_life_ps's twinY: 1 the paths' earth on the grass, 2 the winter's roads, 4 the winter's paths, 8 (3.0.25-
-    // beta.6) the roofs white; 0 none
+    // beta.6) the roofs white, 32 (3.0.29-beta.65) the snow's waves (on the ground alone: by its height); 0 none
     int groundWays() const {
         if (!troddenMade()) return 0;
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects.seasonRoads ? 2 : 0) +
                (winter && effects.seasonPaths ? 4 : 0) + (winter && effects.seasonRoofs ? 8 : 0) +
-               (winter && driftCells() ? 16 : 0);  // 3.0.25-beta.35: 16 the drifts
+               (winter && driftCells() ? 16 : 0) +  // 3.0.25-beta.35: 16 the drifts
+               (winter && snowToneNow() ? 32 : 0);
     }
     bool uploadTrodden();  // into the frame's list once made; false: not on the card
     // 3.0.25-beta.4: the crowns' season (tree_seasons; the winter's rime beyond Lutie's with the seasons on the map,
@@ -3045,6 +3046,11 @@ struct Renderer::Impl {
         return seasonsShown() && effects.seasonSnow && groundLifeWanted() && yearShown().snow > 0.0f;
     }
     std::string haloToldMap;  // 3.0.26-beta.19: the gold halo told once a map
+    // 3.0.29-beta.65 ([effects] season_snow_tone): the snow's tone as the shaders take it (snowColour) - as the anime
+    // world's light has to get it while that light falls on the picture after
+    uint32_t snowToneNow() const {
+        return seasons::snowTone(effects.seasonSnowTone, effects.anime && animeFlatPs && animePs);
+    }
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; weather.cpp): the winter's air,
     // water and day
     int monthShown() const;           // the month of the season shown (effects.season)

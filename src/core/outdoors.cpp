@@ -28,7 +28,10 @@ bool outdoors(const std::string& map) {
         "pvp_y_3-3", "pvp_y_4-3", "pvp_y_5-3", "pvp_y_6-3", "pvp_y_7-3", "pvp_y_8-3", "pvp_flo", "poring_w01",
         "poring_w02", "p_track01", "p_track02",
         // 3.0.27-beta.48 (TestHD 22.12: a black sky over Rachel's temple garden in the 3D view): the world map's others
-        "ra_temple", "moc_ruins", "tur_dun01", "aru_gld", "nameless_n", "nameless_i", "dicastes01", "dicastes02"};
+        "ra_temple", "moc_ruins", "tur_dun01", "aru_gld", "nameless_n", "nameless_i", "dicastes01", "dicastes02",
+        // 3.0.29-beta.65 (every map under a roof looked at for its walls and vaults): the dungeons' first maps with no
+        // roof at all - Louyang's tomb from without by its river, Kunlun's Arcadia, the volcano's island at Dewata
+        "lou_dun01", "gon_dun03", "dew_dun01"};
     for (const char* o : kOpen)
         if (map == o) return true;
     static const char* const kIndoors[] = {"_in", "dun", "@", "cas", "gld", "tower", "pvp", "arena", "que_", "job",

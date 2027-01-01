@@ -2547,7 +2547,8 @@ float Renderer11::waterLife() const {
                  (effects_.waterGlints ? 16 : 0) + (effects_.caustics ? 32 : 0) +
                  (effects_.lean ? 64 : 0) +  // 3.0.24-beta.43: a weak card's reflections in fewer steps
                  (ice << 7) + (sea << 11) +
-                 (effects_.anime && effects_.animeWater ? 1 << 15 : 0) + (outdoors_ ? 1 << 16 : 0));  // .29-beta.10
+                 (effects_.anime && effects_.animeWater ? 1 << 15 : 0) + (outdoors_ ? 1 << 16 : 0) +  // .29-beta.10
+                 (ice || sea ? int(snowToneNow()) << 17 : 0));  // 3.0.29-beta.65
 }
 
 // 3.0.25-beta.5 (the owner 9.12 «делай все, все нравится» - the seasons page, items 5, 12-19): as Direct3D 12's
@@ -3985,6 +3986,7 @@ void Renderer11::applyGroundLife() {
     // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), t0
     const bool hold = snowHoldWanted() && uploadSnowHold();
     if (hold) tellSnowHold(*mapWorld_.snowHold(), c);
+    if (c.sourceRect[0] > 0.0f) tellSnowTone(snowToneNow(), c);  // 3.0.29-beta.65
     // 3.0.25-beta.15 (as ao.cpp's): the roads, the roofs and the paths eased in from their cells' coming
     c.sourceClamp[3] = waysClock_.at(paths != nullptr, wallSeconds());
     // 3.0.25-beta.35 (as ao.cpp's): the winter's drifts (core snowdrifts) - holeX, holeY, holeH, holeZ, holeF, the
@@ -5070,6 +5072,7 @@ void Renderer11::applyAnime() {
     c.twin[1] = outdoors_ ? 1.0f : 0.0f;
     c.hole[2] = overcastNow();  // 3.0.29-beta.18
     c.fogColor[3] = windowPics_.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.40 (ao.cpp)
+    if (snowGroundShown()) tellSnowTone(snowToneNow(), c);      // 3.0.29-beta.65 (ao.cpp)
     if (!animeLogged_) LOG_INFO("the anime world: %dx%d (Direct3D 11)", w, h);
     animeLogged_ = true;
     worldPass(animePs_, c, 2, 0, depthSrv_, anime_[0].srv);
@@ -5334,6 +5337,7 @@ void Renderer11::skyPass(bool fill) {
         t1 = horizon_[0].srv;
         t0 = horizon_[1].srv;
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
+        tellSnowTone(snowToneNow(), c);  // 3.0.29-beta.65: its land under the winter's snow (skyParts' winter)
         c.hole[0] = horizonFade_;
         c.hole[1] = own_ground::bendDip(own_.bend);  // 3.0.29-beta.27: its feet on the bent land
         c.hole[7] = float(effects_.waterReflections) / 100.0f;  // 3.0.27-beta.59: its sea's mirror (haze.cpp)

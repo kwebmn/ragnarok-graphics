@@ -27,10 +27,13 @@ void put16(uint8_t* p, size_t at, int32_t v) {
 }  // namespace
 
 bool laidOut(uint8_t* p, size_t size) {
-    if (!p || size < kInitSize || uint16_t(get16(p, 0)) != kInit) return false;
+    if (!p || size < kGameInit || uint16_t(get16(p, 0)) != kInit) return false;
     if (get32(p, 64) < kSomeTime || get32(p, 56) >= kSomeTime) return false;  // the game's layout already
     const int32_t hp = get32(p, 48), hpMost = get32(p, 52), sp = get32(p, 56), spMost = get32(p, 60);
-    const int32_t ends = get32(p, 64), loyalty = get16(p, 68), summons = uint16_t(get16(p, 70));
+    const int32_t ends = get32(p, 64), loyalty = get16(p, 68);
+    const bool whole = size >= kServerInit;  // 3.0.29-beta.65: 72 bytes end in the middle of the summons
+    const int32_t summons = whole ? get32(p, 70) : uint16_t(get16(p, 70));
+    const int32_t kills = whole ? get32(p, 74) : 0, range = whole ? get16(p, 78) : 0;
     put16(p, 48, hp);
     put16(p, 50, hpMost);
     put16(p, 52, sp);
@@ -38,8 +41,8 @@ bool laidOut(uint8_t* p, size_t size) {
     put32(p, 56, ends);
     put16(p, 60, loyalty);
     put32(p, 62, summons);
-    put32(p, 66, 0);  // kills: past the 72 bytes
-    put16(p, 70, 0);  // range: past them too
+    put32(p, 66, kills);
+    put16(p, 70, range);  // the game's answer to the mercenary's AI (V_ATTACKRANGE: -1 for a 0)
     return true;
 }
 

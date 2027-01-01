@@ -170,3 +170,22 @@ TEST(field_maps) {
     for (const char* m : {"prontera", "glast_01", "prt_gld", "alb2trea", "nameless_n", "mjo_dun01", ""})
         CHECK(!uagfx::fieldMap(m));
 }
+
+// 3.0.29-beta.65 (the maps under a roof looked at one by one for beta.64's walls and vaults): three dungeons' first
+// maps have no roof - Louyang's tomb from without with its river and houses, Kunlun's Arcadia, the volcano's island in
+// the sea at Dewata. They had a vault of rock over them and no sky. Their own deeper levels are caves as before
+TEST(outdoors_the_dungeons_first_maps_under_the_sky) {
+    for (const char* m : {"lou_dun01", "gon_dun03", "dew_dun01"}) {
+        CHECK(uagfx::outdoors(m));
+        CHECK(!cave_vault::ceilingFor(m, uagfx::outdoors(m)));
+        CHECK(uagfx::sound::roomOf(m) == uagfx::sound::Room::Open);
+        CHECK(floorShine(m) == 0.0f);
+    }
+    for (const char* m : {"lou_dun02", "lou_dun03", "gon_dun01", "gon_dun02", "dew_dun02"}) CHECK(!uagfx::outdoors(m));
+    CHECK(climate::of("lou_dun01") == climate::of("louyang") && climate::of("gon_dun03") == climate::of("gonryun"));
+    CHECK(climate::of("dew_dun01") == climate::Winter::None);
+    // the volcano: no bubbles (they rose in its dry cave, taken for the sea's floor), no butterflies over its rock
+    CHECK(!living::placeOf("dew_dun02", false, false).underwater && !living::placeOf("dew_dun02", false, false).cave);
+    CHECK(!living::placeOf("dew_dun01", true, false).wildlife && living::placeOf("dew_dun01", true, false).flowers < 0);
+    CHECK(living::placeOf("gon_dun03", true, false).wildlife && living::placeOf("lou_dun01", true, false).wildlife);
+}

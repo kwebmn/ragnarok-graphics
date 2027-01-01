@@ -130,9 +130,9 @@ float snowCapsOf(float snow) {
     return t * t * (3.0f - 2.0f * t);
 }
 
-float packRimeAndCaps(float rime, float caps) {
+float packRimeAndCaps(float rime, float caps, uint32_t tone) {
     const float steps = std::round(std::clamp(caps, 0.0f, 1.0f) * float(kCapsSteps));
-    return std::clamp(rime, 0.0f, 0.99f) + 2.0f * steps;
+    return std::clamp(rime, 0.0f, 0.99f) + 2.0f * steps + (steps > 0.0f ? 128.0f * float(tone) : 0.0f);
 }
 
 bool crownPlace(const uint8_t* vertices, size_t stride, uint32_t count, const float viewToWorld[12],

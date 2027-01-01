@@ -50,9 +50,10 @@ const char* word(Season s);
 // frost, a light winter's first patches), whole from 0.6
 float snowCapsOf(float snow);
 // leafLight's r5: the rime (0-1, kept under 1 - its fraction) and the tiers' snow in kCapsSteps steps, twice their
-// count (the shader: steps = floor(r5 / 2), rime = r5 - 2 steps)
+// count (the shader: steps = floor(r5 / 2), rime = r5 - 2 steps); 3.0.29-beta.65: with such a snow its tone in 128s
+// (seasons::snowTone)
 constexpr int kCapsSteps = 32;
-float packRimeAndCaps(float rime, float caps);
+float packRimeAndCaps(float rime, float caps, uint32_t tone = 0);
 
 // 3.0.4-beta.18 (the user: «когда кручу камеру деревья меняют текст[уру]»): where a draw of leaves lies in the world -
 // its vertices (x, y, z, rhw first, `stride` bytes apart) turned back by the camera (view -> world, row vectors) and

@@ -70,7 +70,7 @@ constexpr int kLevelButton = 0x7E;
 constexpr uint32_t kJob = 0x771F8C, kSex = 0x772DEC, kHead = 0x7718F4, kHairColour = 0x771910;
 // 3.0.11-beta.235 (the concept «Блок персонажа»): the guild's name (a std::string's text and length, as the guild
 // window reads it - win/guild_card), the party's name (char*), the character's account (its hits and its death)
-constexpr uint32_t kGuildName = 0x74B654, kPartyName = 0x772D88, kOwnAccount = 0x771F7C;
+constexpr uint32_t kGuildName = 0x74B654, kOwnAccount = 0x771F7C;
 // the server's natural regen periods (uAthena conf/battle/player.conf natural_healhp_interval / sp)
 constexpr int kHpEverySec = 6, kSpEverySec = 8;
 // 3.0.11-beta.238: the regen skills' ids (uAthena skill_db); the last fight's cost shown this long, its last second
@@ -1011,10 +1011,7 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     };
     d.guild = text(read32(kGuildName), read32(kGuildName + 4));
     {
-        char party[25] = {};
-        const uint32_t at = read32(kPartyName);
-        d.party =
-            at && readGame(at, party, 24) ? utf8Of(widened(std::string(party, strnlen(party, 24)), codePage)) : "";
+        d.party = utf8Of(widened(partywin::ownParty(), codePage));
         d.partyOnline = d.partyTotal = 0;
         if (!d.party.empty()) partywin::counts(d.partyOnline, d.partyTotal);
     }

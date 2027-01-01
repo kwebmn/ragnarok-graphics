@@ -36,11 +36,11 @@ namespace ul = uagfx::uikit::social;
 using settings::Text;
 
 // uaRO.exe's: the friends and party window - its tab, its list (a node: next +0, valid +8, the name's words +0x18 /
-// +0x1C, the map's +0x28 / +0x2C, the role +0x34 - 0 the leader -, offline +0x38) and the chosen row; the party's name
-// the game keeps (a char*); its friend request by a name (FUN_004cec50, stdcall: the name's 24 bytes - the packet
-// 0x0202, as its own menu over a player sends it: 3.0.18-beta.141)
+// +0x1C, the map's +0x28 / +0x2C, the role +0x34 - 0 the leader -, offline +0x38) and the chosen row; its friend
+// request by a name (FUN_004cec50, stdcall: the name's 24 bytes - the packet 0x0202, as its own menu over a player
+// sends it: 3.0.18-beta.141)
 constexpr gamewnd::Known kSocial{gamewnd::kManager + 0x11C, 0x69BBB4, 0x4C2250};
-constexpr uint32_t kTab = 0xC0, kList = 0xA4, kChosen = 0xAC, kPartyName = 0x772D88, kAddFriend = 0x4CEC50;
+constexpr uint32_t kTab = 0xC0, kList = 0xA4, kChosen = 0xAC, kAddFriend = 0x4CEC50;
 constexpr size_t kMostNodes = 100;
 using AddFriendFn = void(__attribute__((stdcall)) *)(const char* name24);
 
@@ -395,9 +395,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     }
     s.tab = read32(window + kTab) ? sc::Tab::Party : sc::Tab::Friends;
     s.entries = readList(s, window);
-    const uint32_t partyName = read32(kPartyName);
-    char name[25] = {};
-    s.partyName = partyName && readGame(partyName, name, 24) ? utf8Of(widened(name, s.codePage)) : "";
+    s.partyName = utf8Of(widened(partywin::ownParty(), s.codePage));
     fill(s, window);
     s.put([&s](int w, int h) {
         return cardplace::inside(int(s.targetW * 0.66f), int(s.targetH * 0.20f), w, h, s.targetW, s.targetH);

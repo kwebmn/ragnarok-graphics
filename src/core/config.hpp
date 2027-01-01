@@ -471,6 +471,7 @@ struct EffectSettings {
     // season_road_snow - the roads' snow as now (0), sunk (1), with banks (2) (snowdrifts::RoadSnow)
     int seasonDriftHeight = 100;
     int seasonRoadSnow = 0;
+    int seasonSnowTone = 0;  // 3.0.29-beta.65: [effects] season_snow_tone - the snow's colour (seasons::SnowTone)
     // 0.78: bloom - the bright parts of the picture (sunlit tiles, snow, windows, fire) glow softly. 0.84: off by
     // default. (2.6.11: the filmic curve with it gone at the player's word.)
     bool bloom = false;

@@ -22,6 +22,7 @@
 #include "win/companion_facts.hpp"
 #include "win/net_predict.hpp"
 #include "win/net_smooth.hpp"
+#include "win/packet_lengths.hpp"
 
 namespace uagfx::win::netwatchwin {
 namespace {
@@ -324,7 +325,7 @@ void packet(void* connection, uint16_t id, const uint8_t* data) {
     s.connection = connection;
     // 3.0.11-beta.218 (core/merc_packet): the mercenary's ZC_MER_INIT laid out as this build of the game reads it
     if (id == mercpacket::kInit && data &&
-        mercpacket::laidOut(const_cast<uint8_t*>(data), mercpacket::kInitSize) && s.mercTold++ < 3)
+        mercpacket::laidOut(const_cast<uint8_t*>(data), size_t(packetlengthswin::of(id))) && s.mercTold++ < 3)
         LOG_INFO("merc: its 0x029b laid out for the game (HP, SP, the contract's end, loyalty as uaRO.exe reads them)");
     // .220; 3.0.22-beta.26: the alliances and the members too; 3.0.27-beta.4: the server's answers to the card's own
     // packets (positions changed, one left or expelled, a position's rights, an alliance gone) - the fixed ones'

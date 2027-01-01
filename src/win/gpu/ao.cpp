@@ -326,6 +326,7 @@ bool Renderer::Impl::applyAnime() {
     c.twin[1] = mapOutdoors ? 1.0f : 0.0f;
     c.hole[2] = overcastNow();  // 3.0.29-beta.18
     c.fogColor[3] = windowPics.empty() ? 0.0f : windowsLit();  // 3.0.29-beta.40: the lit glass stays as it is
+    if (snowGroundShown()) tellSnowTone(snowToneNow(), c);     // 3.0.29-beta.65: the ground's snow drawn for it
     return worldPass(animePipelines[code], sceneWidth, sceneHeight, c, animeSrv[0], true);
 }
 
@@ -1188,6 +1189,7 @@ bool Renderer::Impl::applyGroundLife() {
     // 3.0.27-beta.51 (F87): the ground's own hold of the snow (core/snow_hold), t0
     const bool hold = snowHoldWanted() && uploadSnowHold();
     if (hold) tellSnowHold(*mapWorld.snowHold(), c);
+    if (c.sourceRect[0] > 0.0f) tellSnowTone(snowToneNow(), c);  // 3.0.29-beta.65
     // 3.0.25-beta.15 (the owner 10.12 «при загрузке кстати более белее и потом становится серее»): the map's cells
     // come 2-3.5 s after it shows (MapWorld's bare cells first) - its roads, roofs and paths were none until then,
     // all at once after; now eased in from their coming (sourceClamp.w, core trodden::WaysClock)

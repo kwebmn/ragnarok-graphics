@@ -8,6 +8,65 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.65 (core/seasons snowTone, shaders snowColour)
+        {"snow_tone_29b65", "3.0.29-beta.65", "effects.season_snow_tone",
+         {"The snow no longer glares", "Сніг більше не сліпить", "Снег больше не слепит"},
+         {"On a winter map (Prontera, the fields round it) look at the snow in the usual look and in the anime "
+          "world: it is a little darker than before, with broad waves of light and hollows, and keeps to the same "
+          "colour on the ground, the roofs and the trees. Try the other colours of this setting. A problem - grey or "
+          "dirty snow, violet spots, stripes that move with the camera, or trees and roofs of another white than the "
+          "ground.",
+          "На зимовій карті (Пронтера, поля довкола) подивіться на сніг у звичайному вигляді й в аніме-світі: він "
+          "трохи темніший, ніж раніше, на ньому широкі хвилі світла й западини, і він того самого кольору на землі, "
+          "дахах і деревах. Спробуйте й інші кольори цього налаштування. Проблема - сніг сірий чи брудний, фіолетові "
+          "плями, смуги їдуть разом із камерою, або дерева й дахи іншої білизни, ніж земля.",
+          "На зимней карте (Пронтера, поля вокруг) посмотрите на снег в обычном виде и в аниме-мире: он чуть "
+          "темнее, чем раньше, на нём широкие волны света и ложбины, и он того же цвета на земле, крышах и деревьях. "
+          "Попробуйте и другие цвета этой настройки. Проблема - снег серый или грязный, фиолетовые пятна, полосы "
+          "едут вместе с камерой, или деревья и крыши другой белизны, чем земля."}},
+        // 3.0.29-beta.65 (core/packet_lengths, pad/core/proto/framer)
+        {"merc_29b65", "3.0.29-beta.65", "interface.merc",
+         {"Our windows with a mercenary called",
+          "Наші вікна з викликаним найманцем",
+          "Наши окна с вызванным наёмником"},
+         {"Call a mercenary and go to another map. Put a thing on, take it off, use one from the bag: everything "
+          "works, and so does the controller. Let the mercenary kill a few monsters and change the map again - its "
+          "card keeps the count. A problem - \"no connection to the map server\", a dead controller, or a "
+          "disconnect.",
+          "Викличте найманця й перейдіть на іншу карту. Надягніть річ, зніміть її, використайте щось із сумки: усе "
+          "працює, і контролер теж. Дайте найманцеві вбити кількох монстрів і знову змініть карту - у його картці "
+          "число вбитих лишається. Проблема - «Немає з'єднання з сервером карти», контролер не діє, або гра "
+          "відключається.",
+          "Вызовите наёмника и перейдите на другую карту. Наденьте вещь, снимите её, используйте что-нибудь из "
+          "сумки: всё работает, и контроллер тоже. Дайте наёмнику убить нескольких монстров и снова смените карту - "
+          "в его карточке число убитых остаётся. Проблема - «Нет соединения с сервером карты», контроллер не "
+          "действует, или игра отключается."}},
+        // 3.0.29-beta.65 (core/outdoors, core/living)
+        {"open_maps_29b65", "3.0.29-beta.65", "",
+         {"Three dungeon maps under the open sky",
+          "Три карти підземель просто неба",
+          "Три карты подземелий под открытым небом"},
+         {"The Royal Tomb by Louyang (lou_dun01), Arcadia by Gonryun (gon_dun03) and the volcano's island by Dewata "
+          "(dew_dun01): in the 3D view there is a sky and daylight over them, no roof of rock. A problem - a dark "
+          "vault, a hole past the map's edge, or land standing in the air.",
+          "«Королівська гробниця» біля Лоуяна (lou_dun01), «Аркадія» біля Гонрюна (gon_dun03) і вулканічний острів "
+          "біля Девати (dew_dun01): у 3D-режимі над ними небо й денне світло, склепіння зі скелі немає. Проблема - "
+          "темне склепіння, діра за краєм карти або земля, що висить у повітрі.",
+          "«Королевская гробница» у Лоуяна (lou_dun01), «Аркадия» у Гонрюна (gon_dun03) и вулканический остров у "
+          "Деваты (dew_dun01): в 3D-режиме над ними небо и дневной свет, свода из скалы нет. Проблема - тёмный свод, "
+          "дыра за краем карты или земля, висящая в воздухе."}},
+        // 3.0.29-beta.65 (win/head_bars, win/party_panel)
+        {"party_29b65", "3.0.29-beta.65", "interface.head_bars_party",
+         {"One HP bar for a party member", "Одна смужка HP у соратника", "Одна полоска HP у соратника"},
+         {"Switch the party's bars over the heads on and let a party member lose some HP: one bar over the head, "
+          "none under the feet. Then ask a player with no party to join yours: until they answer, their Friends and "
+          "party window shows no party. A problem - two bars at once, or none.",
+          "Увімкніть «Смужки групи над головами» і дайте соратникові втратити трохи HP: одна смужка над головою, "
+          "під ногами немає. Потім запросіть гравця без групи: доки він не відповів, його вікно «Друзі й група» не "
+          "показує жодної групи. Проблема - дві смужки одразу або жодної.",
+          "Включите «Полоски группы над головами» и дайте соратнику потерять немного HP: одна полоска над головой, "
+          "под ногами нет. Потом пригласите игрока без группы: пока он не ответил, его окно «Друзья и группа» не "
+          "показывает никакой группы. Проблема - две полоски сразу или ни одной."}},
         // 3.0.29-beta.64 (own_ground_card beamDrawn, shaders nearDark and lightOnScreen)
         {"rooms_29b64", "3.0.29-beta.64", "view3d.room_walls",
          {"Looking down into a room", "Погляд на кімнату зверху", "Взгляд на комнату сверху"},

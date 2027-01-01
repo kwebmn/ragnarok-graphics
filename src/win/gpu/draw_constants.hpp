@@ -42,9 +42,13 @@ inline void tellSnowHold(const snowhold::Map& m, Constants& c) {
     c.fogEnable = uint32_t(m.originY * 2.0f + 0.5f);
     c.footprint = 1.0f / m.side;
     // 3.0.27-beta.58 (F125): our own map's cells across and down, past them the snow stops at the water of the place
-    // (snowLine); 0: none told
-    c.uiMode = uint32_t(m.ownWidth) | uint32_t(m.ownHeight) << 16;
+    // (snowLine); 0: none told. 3.0.29-beta.65: twelve bits each, over them the snow's tone (tellSnowTone)
+    c.uiMode = (c.uiMode & 0xFF000000u) | (uint32_t(m.ownWidth) & 0xFFFu) | (uint32_t(m.ownHeight) & 0xFFFu) << 12;
 }
+
+// 3.0.29-beta.65: the snow's tone (core seasons::snowTone) for the passes that lay it or light it as an anime's: the
+// living ground, the sky with the land painted on the horizon, the anime world (the shaders' snowTone)
+inline void tellSnowTone(uint32_t tone, Constants& c) { c.uiMode = (c.uiMode & 0xFFFFFFu) | tone << 24; }
 
 // 3.0.20-beta.23: the own ground and the far models from the card (ground_vs), both renderers' and the tests': how a
 // picture puts its vertices (core/own_ground_card.hpp)
@@ -253,6 +257,7 @@ struct LeafLook {
     float throughLight = 0.0f;  // trees::throughLight
     trees::Season season = trees::Season::Green;
     float snowCaps = 0.0f;  // 3.0.25-beta.4: the snow on the pines' tiers (trees::snowCapsOf), 0-1
+    uint32_t snowTone = 0;  // 3.0.29-beta.65: its tone (seasons::snowTone)
     const float* viewToWorld = nullptr;  // null: no camera, no shade of its own
     camera::Projection projection;
 };
@@ -276,7 +281,8 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
     c.reproject[4] = look.through ? look.throughLight : 0.0f;
     c.sourceClamp[0] = c.sourceClamp[1] = c.sourceClamp[2] = 1.0f;
     c.sourceClamp[3] = look.patches ? 1.0f : 0.0f;
-    c.reproject[5] = trees::packRimeAndCaps(0.0f, look.snowCaps);  // 3.0.25-beta.4: r5 - the tiers' snow, the rime
+    // 3.0.25-beta.4: r5 - the tiers' snow, the rime
+    c.reproject[5] = trees::packRimeAndCaps(0.0f, look.snowCaps, look.snowTone);
     if (!look.tints || !crown) return;
     const trees::Shade sh = trees::shadeAt(crown[0], crown[1], look.season);
     for (int k = 0; k < 3; ++k) {
@@ -284,7 +290,7 @@ inline void leafShadingOf(float x0, float y0, float x1, float y1, const float* c
         c.reproject[k] = sh.autumn[k];
     }
     c.reproject[3] = trees::packTurn(sh);  // 3.0.25-beta.7: a whole crown's, the blossom's over the patches'
-    c.reproject[5] = trees::packRimeAndCaps(sh.rime, look.snowCaps);
+    c.reproject[5] = trees::packRimeAndCaps(sh.rime, look.snowCaps, look.snowTone);
 }
 
 // 3.0.20-beta.34: a tree of the card's leaves (Direct3D 12's drawGameLeavesCard, Direct3D 11's drawGameLeaves11) - its

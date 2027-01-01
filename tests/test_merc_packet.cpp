@@ -32,8 +32,8 @@ int32_t r32(const std::vector<uint8_t>& p, size_t at) {
     return x;
 }
 
-std::vector<uint8_t> serverInit() {  // as uAthena's clif_mercenary_info fills it, cut at 72
-    std::vector<uint8_t> p(72, 0);
+std::vector<uint8_t> serverInit(size_t size = 72) {  // as uAthena's clif_mercenary_info fills it, cut at 72
+    std::vector<uint8_t> p(size, 0);
     w16(p, 0, 0x29b);
     w32(p, 2, 110000123);
     w16(p, 6, 250);  // ATK ... the stats as both layouts have them
@@ -66,6 +66,21 @@ TEST(merc_packet_server_layout_laid_out_for_the_game) {
     CHECK_EQ(r16(p, 6), 250);
     CHECK(std::memcmp(p.data() + 22, "Mina", 4) == 0);
     CHECK(!mercpacket::laidOut(p.data(), p.size()));  // the game's layout now: left alone
+}
+
+// 3.0.29-beta.65: all the 80 bytes (the game's table of lengths put right): the kills and the range too - before, the
+// window said «Убито 0» after each change of map, and the mercenary's AI was told a range of -1
+TEST(merc_packet_whole_kills_and_range) {
+    std::vector<uint8_t> p = serverInit(80);
+    w32(p, 70, 70000);  // summons
+    w32(p, 74, 129);    // kills
+    w16(p, 78, 10);     // range
+    CHECK(mercpacket::laidOut(p.data(), p.size()));
+    CHECK_EQ(r32(p, 62), 70000);
+    CHECK_EQ(r32(p, 66), 129);
+    CHECK_EQ(r16(p, 70), 10);
+    CHECK_EQ(r32(p, 56), 1762255200);
+    CHECK_EQ(r16(p, 48), 2256);
 }
 
 TEST(merc_packet_game_layout_and_others_left_alone) {

@@ -60,6 +60,33 @@ Texture2DMS<float> depthMs : register(t4);
 Texture2D mirrorTex : register(t5);
 SamplerState samp0 : register(s0);
 SamplerState samp1 : register(s1);
+
+// 3.0.29-beta.65 (the owner 1.01 «мне кажется что снег слишком белый»; of the page's three tones «В для аниме-мира и А
+// для обычного вида»; [effects] season_snow_tone): the snow's tone in the passes that lay it (core seasons::snowTone) -
+// 0 the white of before, 1 soft, 2 bluish, 3 in a warm light; + 4 as the anime world's light has to get them: it
+// lifts all that is light (animeShown)
+uint snowTone() { return uiMode >> 24; }
+// its colour: `wave` 0 the even snow, to 1 the crests of the waves the wind laid in it, to -1 their hollows; `lit` 1
+// in the map's light, 0 in its shade
+float3 snowColour(uint tone, float wave, float lit) {
+    static const float3 kEven[8] = {
+        float3(0.930, 0.945, 0.958), float3(0.873, 0.898, 0.929), float3(0.826, 0.861, 0.913),
+        float3(0.877, 0.882, 0.890), float3(0.930, 0.945, 0.958), float3(0.790, 0.809, 0.832),
+        float3(0.740, 0.767, 0.805), float3(0.785, 0.792, 0.804)};
+    static const float3 kHollow[8] = {
+        float3(0.930, 0.945, 0.958), float3(0.820, 0.854, 0.911), float3(0.729, 0.781, 0.878),
+        float3(0.761, 0.806, 0.899), float3(0.930, 0.945, 0.958), float3(0.732, 0.759, 0.802),
+        float3(0.636, 0.678, 0.752), float3(0.670, 0.706, 0.776)};
+    static const float3 kCrest[8] = {
+        float3(0.930, 0.945, 0.958), float3(0.924, 0.945, 0.962), float3(0.931, 0.952, 0.968),
+        float3(0.972, 0.962, 0.925), float3(0.930, 0.945, 0.958), float3(0.845, 0.863, 0.878),
+        float3(0.854, 0.871, 0.886), float3(0.885, 0.885, 0.870)};
+    static const float kShade[4] = {1.0, 0.96, 0.91, 0.94};
+    float3 even = kEven[tone & 7u];
+    float3 light = even + (kCrest[tone & 7u] - even) * saturate(wave) + (kHollow[tone & 7u] - even) * saturate(-wave);
+    return lerp(float3(0.60, 0.62, 0.68) * kShade[tone & 3u], light, lit);
+}
+
 // The distance from the camera of a depth the game's projection gave (water, the effects).
 float viewDepth(float d) { return farZ * nearZ / (farZ - d * (farZ - nearZ)); }
 // 3.0.4-beta.20: a depth of the own world past the game's far plane as own_ground::depthOf squeezes it (the game's own
@@ -732,6 +759,12 @@ float3 leafPatches(float2 uv, float2 du, float2 dv, float3 c, float2 q, float2 s
     return made * clamp((dot(c, lw) + 0.08) / (dot(raw, lw) + 0.08), 0.0, 2.0);
 }
 
+// leafLight's r5 (core trees::packRimeAndCaps): x the rime, y the steps of snow on the tiers, z its tone
+float3 rimeAndCaps(float packed) {
+    float tone = floor(packed / 128.0), rest = packed - tone * 128.0, steps = floor(rest * 0.5);
+    return float3(rest - steps * 2.0, steps, tone);
+}
+
 // cover: how full of leaves the place is, the drawn crown's outline by it (none: under 0)
 float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out float cover) {
     bool patches = sourceClamp.w > 0.5;
@@ -765,9 +798,10 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out floa
         c = lerp(c, to, turned);
     }
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 7): r5 the rime (its fraction) and the snow on
-    // the tiers (twice core trees kCapsSteps' steps; trees::packRimeAndCaps)
-    float capSteps = floor(r5 * 0.5);
-    float rime = r5 - capSteps * 2.0;
+    // the tiers, in the snow's tone (3.0.29-beta.65)
+    float3 crowned = rimeAndCaps(r5);
+    float rime = crowned.x, capSteps = crowned.y;
+    uint capTone = uint(crowned.z);
     if (rime > 0.0) c = lerp(c, float3(0.86, 0.92, 1.0) * (0.55 + luma), rime * saturate(0.35 - q.y * 0.65));
     if (capSteps > 0.0) {
         // a leaf whose texel a few pixels up the screen is open lies on a tier's or a clump's top: snow on it, in
@@ -781,10 +815,13 @@ float3 leafLight(float2 pos, float2 uv, float2 du, float2 dv, float3 c, out floa
             float cap = leafNoise(onLeaf * 4.5 + seed * 1.3 + 2.7) * 0.7 + leafNoise(onLeaf * 10.0 + seed) * 0.3;
             lying = smoothstep(0.50, 0.57, cap + 0.04 - q.y * 0.32) * min(capSteps / 16.0, 1.0);
         }
-        float3 snowLit = lerp(float3(0.62, 0.64, 0.67), float3(0.93, 0.945, 0.958), saturate(luma * 2.4));
+        // 3.0.29-beta.65: in the snow's tone, what stands up to the light a little nearer its crests
+        float3 capLight = snowColour(capTone, 0.3, 1.0);
+        float3 capShade = snowColour(capTone, 0.0, 0.0) / float3(0.60, 0.62, 0.68);
+        float3 snowLit = lerp(float3(0.62, 0.64, 0.67) * capShade, capLight, saturate(luma * 2.4));
         // 3.0.29-beta.12: the snow in the leaves' own three tones, its shade a clear blue
         if (patches)
-            snowLit = lerp(float3(0.60, 0.68, 0.84), float3(0.93, 0.945, 0.958), smoothstep(0.7, 1.05, tone));
+            snowLit = lerp(float3(0.60, 0.68, 0.84) * capShade, capLight, smoothstep(0.7, 1.05, tone));
         c = lerp(c, snowLit, lying * 0.9);
     }
     if (uiPixels.z > 0.0) {
@@ -2350,8 +2387,9 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     float lit = litPart(detail.b);
     // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the drawn
     // land's own (3.0.27-beta.52: ground_life_ps's in the light, linear), the steep rock as it is: no green land past
-    // a white map's edge
-    albedo = lerp(albedo, float3(0.8525, 0.8830, 0.9099), winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
+    // a white map's edge. 3.0.29-beta.65: in the snow's tone - the anime world's light leaves the sky as it is
+    albedo = lerp(albedo, pow(max(snowColour(snowTone() & 3u, 0.0, 1.0), 0.0), 2.2),
+                  winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
     bool sunKnown = dot(toSun, toSun) > 0.25;
     float3 light = skyLightWay(toSun, sunMoves);
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
@@ -3039,13 +3077,14 @@ float4 water(WaterIn i) {
         }
     }
     c = waterLife(c, life, i.world.xz, t, light);
-    // 3.0.25-beta.5: the winter's sea greyer, slush along its shore
+    // 3.0.25-beta.5: the winter's sea greyer, slush along its shore. 3.0.29-beta.65: the snow in it in its tone
     float lit = 0.7 + 0.3 * light;  // the ice and the slush light of their own: a dark bed under them no darker
+    float3 banked = snowColour((life >> 17) & 7u, 0.0, 1.0);
     [branch] if (wintry > 0.0) {
         float grey = dot(c, float3(0.299, 0.587, 0.114));
         c = lerp(c, grey * float3(0.92, 0.96, 1.0), 0.45 * wintry);
         float lumps = smoothstep(0.35, 0.65, valueNoise(fp * 0.35) * 0.6 + valueNoise(fp * 1.1) * 0.4);
-        c = lerp(c, float3(0.82, 0.86, 0.88) * lit, saturate(1.0 - thick / 2.2) * lumps * 0.7 * wintry);
+        c = lerp(c, banked * float3(0.882, 0.910, 0.919) * lit, saturate(1.0 - thick / 2.2) * lumps * 0.7 * wintry);
     }
     // the ice: light and matte with a little of the sky in it, cracked, the snow on it by the banks and in drifts
     float shown = saturate(thick / (drawn ? 0.55 : 0.8));  // the shore line fades in, no hard edge
@@ -3053,7 +3092,7 @@ float4 water(WaterIn i) {
         float3 iceColour = lerp(float3(0.70, 0.79, 0.85), float3(0.86, 0.91, 0.95), valueNoise(fp * 0.03)) * lit;
         iceColour = lerp(iceColour, reflection, 0.12) * (1.0 - 0.22 * iceCracks(fp * 0.035, fw * 0.05));
         float banks = saturate(1.0 - thick / 1.6) + smoothstep(0.62, 0.8, valueNoise(fp * 0.04 + 3.7)) * 0.6;
-        c = lerp(c, lerp(iceColour, float3(0.93, 0.945, 0.958) * lit, saturate(banks)), ice);
+        c = lerp(c, lerp(iceColour, banked * lit, saturate(banks)), ice);
         shown = max(shown, ice * saturate(thick / 0.25));
     }
     return float4(c, shown);
@@ -3251,6 +3290,32 @@ float litGlass(float3 c) {
            (1.0 - smoothstep(0.90, 0.94, k.x));
 }
 
+// 3.0.29-beta.65: how surely a colour looking up at the sky (its L, how full it is) is the snow in the map's light, a
+// wave's hollow too - not its shade (snowColour's + 4)
+float snowInSun(float l, float full) { return smoothstep(0.63, 0.69, l) * (1.0 - smoothstep(0.18, 0.26, full)); }
+
+// A colour's light and hue (lab, kind: animeLab, animeKind) as an anime's: `dark` 0 in the sun - 1, `green` how much of
+// the place is leaves, `held` how much of a white's light is kept back in the sun
+float3 animeShown(float3 lab, float2 kind, float green, float dark, float held) {
+    float l = saturate(lab.x);
+    float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), dark);
+    // 3.0.29-beta.19 (17: Aldebaran's tower burnt white): a white wall in the sun keeps a tone for its drawing
+    l2 *= 1.0 - held * smoothstep(0.80, 1.0, l) * (1.0 - dark);
+    // 3.0.29-beta.22 (24: the church's windows and floor burnt): under a roof what is light gets no lighter
+    if (twinY < 0.5) l2 = lerp(l2, l * 0.97, 0.9 * smoothstep(0.45, 0.80, l));
+    // 3.0.29-beta.22 (the survey 30.12, 26: past a dungeon's floor not black but nearly): what is black stays so
+    float some_ = smoothstep(0.02, 0.24, l);
+    l2 = lerp(l, l2, some_);
+    // 3.0.29-beta.9: wood and tiles stay warm - the violet of the shade over them came out pink
+    float warm = smoothstep(12.0, 26.0, length(lab.yz)) * smoothstep(0.0, 6.0, lab.y) * smoothstep(0.0, 8.0, lab.z);
+    float2 lit = float2(lab.y * lerp(1.34, 1.12, warm) - 7.0 * kind.x,
+                        lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
+    float2 dim = float2(lab.y * 1.05 + 6.5 * (1.0 - 0.85 * warm) - 5.0 * green - 5.0 * kind.x,
+                        lab.z * lerp(0.76, 0.92, warm) - 15.0 * (1.0 - 0.75 * warm) + 5.0 * green);
+    lit.y -= 3.0 * twinY * smoothstep(1.0, -4.0, lab.z);  // a blue cloth in the sun stays blue
+    return float3(l2, lerp(lab.yz, lerp(lit, dim, dark), some_));
+}
+
 // Then the light itself: t0 what anime_light_ps found, t2 the picture, t3 the depth; sharpen how dark the outlines are
 // (0-1), twinX the picture's height by the 1264 lines it was tuned at, twinY 1 outdoors, twinW 1 in the 3D view;
 // sourceClamp the way to the sun (.w 1: known, and the view's turn in r0-r11), holeX the time.
@@ -3277,7 +3342,7 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float wood = smoothstep(0.30, 0.5, kind.y) * (1.0 - kind.x) * smoothstep(0.5, 0.2, lab.x);
     sun = max(sun, wood * 0.8);
     float3 facing = float3(0.0, 0.0, -1.0), world = float3(0.0, 0.0, 0.0);
-    float flatHere = 0.0;
+    float flatHere = 0.0, toSky = 0.0;
 
     // the outlines by the depth: the near side of a jump, and a wall's corners; in a crown or a bush, where the depth
     // jumps every way at once, only its own edge against what is far behind
@@ -3317,6 +3382,7 @@ float4 anime_ps(PresentOut i) : SV_Target {
         // 3.0.29-beta.10: no line along a meadow's own crest - the green ground looking up on this side of the jump
         float3 low = -animeFacing(q, n0, (side[0] - side[2]) / float(2 * w), (side[1] - n0) / float(w));
         float up = dot(low, float3(r1, r4, r7));
+        toSky = up;
         edge *= 1.0 - 0.9 * kind.x * (1.0 - crowd) * smoothstep(-0.45, -0.7, up) * step(0.5, sourceClamp.w);
         ink = max(edge, corner) * lerp(1.0, 0.35, smoothstep(500.0, 2200.0, 1.0 / n0));
         [branch] if (sourceClamp.w > 0.5) {
@@ -3339,6 +3405,11 @@ float4 anime_ps(PresentOut i) : SV_Target {
         rim = smoothstep(0.25, 0.5, 1.0 - behind / n0) * lerp(0.30, 0.55, twinW) * twinY * lerp(0.4, 1.0, sun);
         rim *= smoothstep(-0.55, -0.35, facing.y);  // the ground's own crests have none: a line across a meadow
     }
+    // 3.0.29-beta.65: the snow on the ground in a tone of its own was laid for this light: the hollows of its waves are
+    // no shade, their crests need no holding back
+    float snowLit = snowTone() != 0u && sourceClamp.w > 0.5
+                        ? snowInSun(lab.x, kind.y) * smoothstep(-0.78, -0.90, min(facing.y, toSky)) : 0.0;
+    sun = max(sun, snowLit);
     // 3.0.29-beta.18: under a rain's clouds (holeH how much) no sun - the light even, no rim
     sun = lerp(sun, 0.62, 0.75 * holeH);
     rim *= 1.0 - holeH;
@@ -3346,23 +3417,10 @@ float4 anime_ps(PresentOut i) : SV_Target {
     float snowy = smoothstep(0.20, 0.10, kind.y) * smoothstep(0.4, 0.55, lab.x);
     ink *= 1.0 - 0.9 * holeY * twinY * saturate(crowd * 2.0) * max(smoothstep(0.1, 0.5, kind.x), snowy);
     float shade = (1.0 - sun) * (twinY > 0.5 ? 1.0 : 0.15) * (1.0 - 0.45 * wood);
-    float green = found.z * kind.x, l = saturate(lab.x);
-    float l2 = lerp(saturate(pow(l, 0.80 - 0.08 * green) * 1.02 + 0.02), saturate(pow(l, 0.86) * 0.92 + 0.035), shade);
-    // 3.0.29-beta.19 (17: Aldebaran's tower burnt white): a white wall in the sun keeps a tone for its drawing
-    if (n0 > 0.0 && 1.0 / n0 < 6000.0) l2 *= 1.0 - 0.08 * smoothstep(0.80, 1.0, l) * (1.0 - shade);
-    // 3.0.29-beta.22 (24: the church's windows and floor burnt): under a roof what is light gets no lighter
-    if (twinY < 0.5) l2 = lerp(l2, l * 0.97, 0.9 * smoothstep(0.45, 0.80, l));
-    // 3.0.29-beta.22 (the survey 30.12, 26: past a dungeon's floor not black but nearly): what is black stays so
-    float some_ = smoothstep(0.02, 0.24, l);
-    l2 = lerp(l, l2, some_);
-    // 3.0.29-beta.9: wood and tiles stay warm - the violet of the shade over them came out pink
-    float warm = smoothstep(12.0, 26.0, length(lab.yz)) * smoothstep(0.0, 6.0, lab.y) * smoothstep(0.0, 8.0, lab.z);
-    float2 lit = float2(lab.y * lerp(1.34, 1.12, warm) - 7.0 * kind.x,
-                        lab.z * 1.22 + 3.5 * twinY * (1.0 - 0.2 * kind.x));
-    float2 dim = float2(lab.y * 1.05 + 6.5 * (1.0 - 0.85 * warm) - 5.0 * green - 5.0 * kind.x,
-                        lab.z * lerp(0.76, 0.92, warm) - 15.0 * (1.0 - 0.75 * warm) + 5.0 * green);
-    lit.y -= 3.0 * twinY * smoothstep(1.0, -4.0, lab.z);  // a blue cloth in the sun stays blue
-    float2 ab = lerp(lab.yz, lerp(lit, dim, shade), some_);
+    float3 shown = animeShown(lab, kind, found.z * kind.x, shade,
+                              n0 > 0.0 && 1.0 / n0 < 6000.0 ? 0.08 * (1.0 - snowLit) : 0.0);
+    float l2 = shown.x;
+    float2 ab = shown.yz;
     // the wind over the grass: light waves going across the meadow
     [branch] if (twinY > 0.5 && sourceClamp.w > 0.5 && kind.x > 0.05) {
         float waves = sin(world.x * 0.075 + world.z * 0.045 + valueNoise(world.xz * 0.02) * 7.0 - holeX * 1.1);
@@ -5117,10 +5175,12 @@ float3 unpackBytes(float packed) {
 // a further ring's root the same root nearer, the finer ones growing in round it (bladePresence)
 // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): under the winter's snow the picture is white - a
 // root's ground told grassy by the map's cells (`cellGrass`: no road the map's makers painted there) where the snow
-// lies on it (bright and grey: Lutie's colours, lit or in the shade)
+// lies on it (bright and grey: Lutie's colours, lit or in the shade). 3.0.29-beta.65: a hollow's blue (snowColour) is
+// snow as well, a sand's warmth is not
 float winterGreen(float3 c, float cellGrass) {
     float lo = min(c.r, min(c.g, c.b)), hi = max(c.r, max(c.g, c.b));
-    return cellGrass * smoothstep(0.4, 0.6, lo) * saturate(1.0 - (hi - lo) * 5.0);
+    float coloured = hi - lo - max(c.b - c.r, 0.0) * 0.6;
+    return cellGrass * smoothstep(0.4, 0.6, lo) * 0.92 * saturate(1.0 - coloured * 5.0);
 }
 // 3.0.25-beta.17: a cell's texel (core trodden texels) past its painted road's soft edge (each 4 of it): its tread,
 // plus 2 on a road the map's makers painted (as waysAt reads it)
@@ -5858,12 +5918,13 @@ float4 snowHeld(float2 xz, float y, float z) {
 // beds under their higher waters white): the height the snow stops at at the world's xz (up is -y) - on our own map
 // its water's one line (sourceRect.y, the grass's), past it the water's that lies there, 1e9 where none does (core
 // snowhold::addWaters): under the land's cells two of them a texel across and down, eased between the cells
-// with water (their waters let down to each other's levels). uiMode our own map's cells across | down << 16; 0: none
-// told (Direct3D 11, no land drawn past the map) - the one line everywhere
+// with water (their waters let down to each other's levels). uiMode our own map's cells across | down << 12; 0: none
+// told (Direct3D 11, no land drawn past the map) - the one line everywhere (over them the snow's tone: snowTone)
 float snowLine(float2 xz) {
-    float2 own = float2(uiMode & 0xFFFFu, uiMode >> 16);
+    uint cells = uiMode & 0xFFFFFFu;
+    float2 own = float2(cells & 0xFFFu, cells >> 12);
     float2 at = xz * footprint;
-    if (uiMode == 0u || all(abs(at) * 2.0 <= own)) return sourceRect.y;
+    if (cells == 0u || all(abs(at) * 2.0 <= own)) return sourceRect.y;
     int down = int(colorKey >> 16);
     float4 land = tex0.Load(int3(0, down, 0));
     at = (at + float2(alphaTest, fogEnable) * 0.5) * 0.5 + land.zw - 0.5;
@@ -5955,6 +6016,26 @@ float snowNoise(float2 p) {
     float2 i = floor(p), f = p - i, u = f * f * (3.0 - 2.0 * f);
     i -= floor(i / (size - 1.0)) * (size - 1.0);
     return mirrorTex.SampleLevel(samp0, (i + 0.5 + u) / size, 0).z;
+}
+
+// 3.0.29-beta.65: how high the broad waves the wind laid in the snow stand at the world's xz (the approved page's) -
+// some nine cells from one to the next, twice as long across the wind, wandering
+float snowWaves(float2 xz) {
+    float2 at = float2(xz.x * 0.87 + xz.y * 0.5, xz.y * 0.87 - xz.x * 0.5) * 0.2;  // along the wind, across it: cells
+    float aside = (snowNoise(xz / 45.0 + float2(4.4, 6.1)) - 0.5) * 5.0;
+    return snowNoise(float2((at.x + aside) / 8.5 + 3.1, at.y / 17.0 + 8.2)) +
+           0.2 * snowNoise(float2((at.x + aside * 0.6) / 4.2 + 11.7, at.y / 9.0 + 1.4));
+}
+// and how they take the light (snowColour's wave; its spread 0.4): by their slope over a cell toward the sun (toSun,
+// up is -y), its way leant across them - a light along the waves would show none; in the anime world in broad tones
+float snowRelief(float2 xz, float3 toSun, bool drawn) {
+    const float2 kWind = float2(0.867, 0.498);
+    float level = length(toSun.xz);
+    float2 way = level > 1e-3 ? toSun.xz / level : kWind;
+    way = normalize(way + (dot(way, kWind) < 0.0 ? -1.2 : 1.2) * kWind);
+    float r = clamp((snowWaves(xz) - snowWaves(xz + way * 5.0)) * 8.5, -1.0, 1.0);
+    if (drawn) r = 0.45 * r + 0.55 * (smoothstep(0.10, 0.55, r) - smoothstep(0.10, 0.55, -r));
+    return r;
 }
 
 float snowRag(float3 w, float often, float pixel) {
@@ -6297,7 +6378,10 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 lip *= saturate(sourceClamp.w);
                 cover = max(cover, max(driftCover * snowUp, climb));
             }
-            cover *= 1.0 - smoothstep(0.93, 1.0, soft);  // already white (was from 0.7: the pale stones left bare)
+            // already white (was from 0.7: the pale stones left bare); 3.0.29-beta.65: on the ground in the snow's
+            // tone as all of it - white patches stood out of the soft snow
+            uint toned = snowTone();
+            cover *= 1.0 - smoothstep(0.93, 1.0, soft) * (toned != 0u ? 1.0 - onGround : 1.0);
             // 3.0.27-beta.51 (F87: El Mes Gorge, Od Canyon's black plain a grey-violet snow field): the makers' black
             // depths stay black, snow there only where they are lit
             cover *= lerp(1.0, smoothstep(0.05, 0.3, soft), inPit);
@@ -6312,11 +6396,22 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             float crown = treeCrown(w);
             cover *= 1.0 - crown;
             lip *= 1.0 - crown;
-            float3 snow = lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), lit);
+            // 3.0.29-beta.65: in its tone, the broad waves the wind laid in it on the ground - none far off, where a
+            // pixel spans one - and a roof's sides a little by their turn to the sun
+            float wave = 0.0;
+            [branch] if (toned != 0u) {
+                float3 toSun = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
+                float across = 0.5 * max(length(r - l), length(d - u)) / float(apart);
+                wave = snowRelief(w.xz, toSun, (toned & 4u) != 0u) * (1.0 - smoothstep(5.0, 14.0, across)) *
+                       onGround * saturate(sourceClamp.w);
+                float turned = (dot(nw.y > 0.0 ? -nw : nw, toSun) + toSun.y) / max(-toSun.y, 0.25);
+                wave += clamp(turned * 1.2, -0.4, 0.4) * roof * (1.0 - onGround);
+            }
+            float3 snow = snowColour(toned, wave, lit);
             snow += (luma - soft) * 0.25;
             snow *= 0.965 + 0.035 * snowNoise(w.xz * 0.12 + 2.2);
             // 3.0.25-beta.36: the snow up a wall's foot as the ground's snow under it, not grey by the wall's dark
-            snow = lerp(snow, lerp(float3(0.60, 0.62, 0.68), float3(0.93, 0.945, 0.958), litBelow) * 1.02, climb);
+            snow = lerp(snow, snowColour(toned, 0.0, litBelow) * 1.02, climb);
             // the roads packed (bit 2: the painted road's own pixels - its ground not green - on its cells), the paths
             // between the warps trodden in it (bit 4). 3.0.25-beta.15 (the winter page's 2, 4): trodden snow a little
             // greyer than the snow round it, the stone or the earth through in spots alone (some 5-15 % of it, were

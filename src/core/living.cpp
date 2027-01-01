@@ -29,9 +29,9 @@ Place placeOf(const std::string& map, bool outdoors, bool autumn) {
     if (map.empty()) return p;
     static const char* const kSand[] = {"moc_fild", "morocc", "moc_ruins", "ve_fild", "veins", "cmd_fild07"};
     static const char* const kSnow[] = {"xmas", "ice_dun", "ra_fild12"};
-    static const char* const kUnder[] = {"iz_dun", "iz_ac2", "dew_dun"};
+    static const char* const kUnder[] = {"iz_dun", "iz_ac2"};  // 3.0.29-beta.65: the volcano's dry caves (dew_dun) off
     static const char* const kDry[] = {"moc_pryd", "alde_dun", "c_tower", "lhz_dun", "thor_v", "mag_dun", "ice_dun",
-                                       "moc_", "tha_", "kh_", "jupe"};
+                                       "moc_", "tha_", "kh_", "jupe", "dew_dun"};
     static const char* const kSwamp[] = {"um_fild", "bra_fild", "bra_dun", "dew_fild", "ma_fild"};
     p.sand = startsWithAny(map, kSand);
     p.snow = startsWithAny(map, kSnow);
@@ -49,7 +49,8 @@ Place placeOf(const std::string& map, bool outdoors, bool autumn) {
                     : startsWithAny(map, kAmatsu)  ? 2
                     : startsWithAny(map, kTropics) ? 3
                                                    : 0;
-        static const char* const kBare[] = {"nif", "niflheim", "gl_", "glast", "ein", "lhz", "lighthalzen"};
+        static const char* const kBare[] = {"nif", "niflheim", "gl_",         "glast",
+                                            "ein", "lhz",      "lighthalzen", "dew_dun"};
         if (startsWithAny(map, kBare)) p.flowers = -1;
         p.wildlife = p.flowers >= 0;
         p.insects = p.wildlife;  // 2.7.5: seasons::withYear keeps them away in winter

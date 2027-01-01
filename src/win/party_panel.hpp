@@ -61,6 +61,12 @@ void pick(uint32_t account);
 bool targeting();
 // The pointer over a member's row or cell (the key hint of the right click)
 bool pointerOverRows();
+// 3.0.29-beta.65 (an invitation waiting: «Друзі й група» named the asking party, its settings and the invite field
+// over «Групи немає»): how many members the character's party has as the game keeps them, the character one of them
+// (0 - in none), and the party's name in the game's code page, "" in none - the game writes the name at an invitation
+// already, before the answer, its members with the party alone. Of the friends' window, the chat and the block
+int membersKept();
+std::string ownParty();
 // 3.0.16-beta.38 (R-GF8Z5A): this account is in the character's party - the minimap shows a guild mate who is so
 // only as the party's member (one mark, not a triangle and a face by turns)
 bool inParty(uint32_t account);

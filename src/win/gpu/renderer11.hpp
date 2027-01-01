@@ -399,6 +399,8 @@ private:
         return seasonsShown() && effects_.seasonSnow && groundLifeWanted() && yearShown().snow > 0.0f;
     }
     std::string haloToldMap_;  // 3.0.26-beta.19: the gold halo told once a map
+    // 3.0.29-beta.65 ([effects] season_snow_tone): the snow's tone as the shaders take it (as Direct3D 12's)
+    uint32_t snowToneNow() const { return seasons::snowTone(effects_.seasonSnowTone, animeWanted()); }
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; renderer11.cpp, as Direct3D 12's):
     // the winter's air, water and day
     int monthShown() const;
@@ -894,7 +896,7 @@ private:
     // 3.0.25-beta.4: and the winter's roads and paths under its snow (as Direct3D 12's winterWays, groundWays)
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
         return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
-               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs || driftCells());
+               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs || driftCells() || snowToneNow());
     }
     // 3.0.25-beta.35: the drifts' parts that need the map's cells; the posts' feet (as Direct3D 12's)
     bool driftCells() const {
@@ -926,7 +928,8 @@ private:
         const bool winter = winterWays();
         return (troddenShown() ? 1 : 0) + (winter && effects_.seasonRoads ? 2 : 0) +
                (winter && effects_.seasonPaths ? 4 : 0) + (winter && effects_.seasonRoofs ? 8 : 0) +
-               (winter && driftCells() ? 16 : 0);  // 3.0.25-beta.35: 16 the drifts
+               (winter && driftCells() ? 16 : 0) +  // 3.0.25-beta.35: 16 the drifts
+               (winter && snowToneNow() ? 32 : 0);  // 3.0.29-beta.65: 32 the snow's waves
     }
     bool uploadTrodden();
     // 3.0.27-beta.51 (F87, as Direct3D 12's; core/snow_hold): how much of the snow the ground holds by its own slope

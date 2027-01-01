@@ -12385,6 +12385,21 @@ constexpr Entry kTexts[] = {
     {Text::MapTitleLevels, "{1} · monsters of levels {2}–{3}", "{1} · монстри {2}–{3} рівня",
      "{1} · монстры {2}–{3} уровня"},
     {Text::NeedEither, "{1} or {2}", "{1} або {2}", "{1} или {2}"},  // 3.0.29-beta.63
+    // 3.0.29-beta.65
+    {Text::FxSeasonSnowTone, "The snow's colour", "Колір снігу", "Цвет снега"},
+    {Text::FxSeasonSnowToneHint,
+     "The colour of the winter's snow on the ground, the roofs and the crowns. By the world's look: in warm light in "
+     "the anime world, soft in the usual one. In every tone but the white the snow does not glare, and the broad "
+     "waves the wind laid in it show.",
+     "Колір зимового снігу на землі, дахах і кронах. «За виглядом світу» — тепле світло в аніме-світі, м'який у "
+     "звичайному. В усіх тонах, крім білого, сніг не сліпить, і на ньому видно широкі хвилі, які намів вітер.",
+     "Цвет зимнего снега на земле, крышах и кронах. «По виду мира» — тёплый свет в аниме-мире, мягкий в обычном. Во "
+     "всех тонах, кроме белого, снег не слепит, и на нём видны широкие волны, которые намёл ветер."},
+    {Text::FxSnowToneByLook, "By the world's look", "За виглядом світу", "По виду мира"},
+    {Text::FxSnowToneSoft, "Soft", "М'який", "Мягкий"},
+    {Text::FxSnowToneBluish, "Bluish", "Блакитний", "Голубоватый"},
+    {Text::FxSnowToneWarm, "In warm light", "У теплому світлі", "В тёплом свете"},
+    {Text::FxSnowToneWhite, "White, as before", "Білий, як раніше", "Белый, как раньше"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

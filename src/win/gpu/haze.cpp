@@ -283,6 +283,7 @@ bool Renderer::Impl::skyPass(bool fill) {
         t1 = horizonSrv[0];
         t0 = horizonSrv[1];
         c.uiPixels[2] = float(skyPartsNow() | view3d::kPanoramaPart);
+        tellSnowTone(snowToneNow(), c);  // 3.0.29-beta.65: its land under the winter's snow (skyParts' winter)
         c.hole[0] = horizonFade;
         // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the strip floated over a band of sky): the
         // strip down by how far under the eye's level the bent land's horizon lies, its feet on it

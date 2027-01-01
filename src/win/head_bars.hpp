@@ -18,7 +18,7 @@ void frame(HpBars look, const headbars::Switches& on, double k, int targetWidth,
 // The character's own bar is ours now - the game's under the feet held out of its draw (win/windows_draw)
 bool ownBarOurs();
 // The party's members whose bars are ours now - their own bars under the feet (the actor's gauges at + 0x360 and
-// + 0x364, of their classes, shown) held at 0 through the game's draw, kept in `held` to put back
+// + 0x364, + 0x394 or + 0x3A4, of their classes, shown) held at 0 through the game's draw, kept in `held` to put back
 void holdPartyGauges(std::vector<std::pair<uint32_t, int32_t>>& held);
 
 }  // namespace uagfx::win::headbarswin

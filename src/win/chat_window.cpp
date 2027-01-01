@@ -46,6 +46,7 @@
 #include "win/map_start.hpp"
 #include "win/minimap_proto.hpp"
 #include "win/npc_talk.hpp"
+#include "win/party_panel.hpp"
 #include "win/paths.hpp"
 #include "win/picture_draw.hpp"
 #include "win/real_ddraw.hpp"
@@ -814,14 +815,10 @@ bool setName(const State& s, const std::string& utf8Name) {
 // The channel round: near, the party, the guild, a whisper (its name's field takes the keys); a whisper's name set
 // - back near
 // 3.0.24-beta.47 (the laptop: «Група» chosen with no party - «hi» said to everyone near): the game sends its party or
-// guild mode as near words when the character has none - the party's name (0x772D88, as the character block reads
-// it), the guild's id (0x74B6D4, as the guild card)
-constexpr uint32_t kPartyNameAt = 0x772D88, kGuildIdAt = 0x74B6D4;
-bool inParty() {
-    const uint32_t at = read32(kPartyNameAt);
-    char first = 0;
-    return at && readGame(at, &first, 1) && first != 0;
-}
+// guild mode as near words when the character has none - the party's members, the guild's id (0x74B6D4, as the guild
+// card)
+constexpr uint32_t kGuildIdAt = 0x74B6D4;
+bool inParty() { return partywin::membersKept() > 0; }
 bool inGuild() { return read32(kGuildIdAt) != 0; }
 
 void nextChannel(State& s) {

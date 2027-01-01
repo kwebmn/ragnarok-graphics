@@ -146,9 +146,17 @@ void effectGroups(std::vector<Group>& out) {
             grp.rows.push_back((hidden ? X(box) : detailBox(m.key) ? D(box) : B(box)).need(keep(switchKey)));
             for (int e = 0; e < effectLayoutCount(); ++e) {
                 if (box != fx[e].box) continue;
-                for (int k = 0; k < kLayoutChecks && fx[e].checks[k]; ++k)
-                    if (findSetting(fx[e].checks[k]))
-                        grp.rows.push_back(D(fx[e].checks[k], box).need(keep(switchKey)).need(keep(box)));
+                for (int k = 0; k < kLayoutChecks && fx[e].checks[k]; ++k) {
+                    if (!findSetting(fx[e].checks[k])) continue;
+                    grp.rows.push_back(D(fx[e].checks[k], box).need(keep(switchKey)).need(keep(box)));
+                    // 3.0.29-beta.65: the snow's colour right under the snow
+                    if (std::strcmp(fx[e].checks[k], "effects.season_snow") == 0 &&
+                        findSetting("effects.season_snow_tone"))
+                        grp.rows.push_back(D("effects.season_snow_tone", box)
+                                               .need(keep(switchKey))
+                                               .need(keep(box))
+                                               .need("effects.season_snow"));
+                }
                 for (int k = 0; k < settings::kLayoutSliders && fx[e].sliders[k]; ++k) {
                     if (!findSetting(fx[e].sliders[k])) continue;
                     Said s = D(fx[e].sliders[k], box).need(keep(switchKey)).need(keep(box));

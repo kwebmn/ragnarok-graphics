@@ -79,7 +79,8 @@ refresh.
 - **Models**: the census of the game's still models (`win/model_census`) lets the card draw them itself
   (`core/game_models_card`, `gpu/game_models.cpp`).
 - **Seasons, weather, night** (`core/seasons`, `core/climate`, `core/snow_*`, `core/trodden_paths`, `core/night*`):
-  what a place has is worked out here, how it looks in the shaders.
+  what a place has is worked out here, how it looks in the shaders. The snow has one colour for the ground, the roofs,
+  the crowns, the ice and the land on the horizon: the shaders' `snowColour` by `seasons::snowTone`.
 - **3D view** (`win/view3d.cpp`, `core/view3d`): the same world from behind the character or from its eyes.
 - **The anime world** (`[effects] anime*`): passes over the drawn picture (`anime_light_ps`, `anime_ps`) and the
   ground, the water and the leaves drawn by hand in their own shaders; no texture is replaced.
@@ -114,6 +115,11 @@ refresh.
 - **Keys and the controller.** `win/window_switch.cpp` `gameProc` gives a key to the field being typed in, then to the
   stack, the chat, and last to the game. The controller (`src/pad`) walks the top window by its own table of buttons
   (`src/pad/win/runtime.cpp`); the keyboard's arrows use the same walk (`win/key_nav`).
+- **The connection** (`src/pad/core/session`). Everything the driver sends - the controller's requests and the windows'
+  packets - goes out between two packets of the client's own stream, which is therefore cut into packets too. The
+  server's is cut for the controller's sake and looked for anew when its thread is lost (`proto/framer`). The lengths
+  come from the server's sources: `tools/gen_packet_tables.py`, to be run again when it gets new packets. The game has
+  a table of its own; where the server sends another number of bytes it is put right (`win/packet_lengths`).
 - **The minimap and the map's window** (`win/minimap_proto`), **the reference** (`win/reference_window`,
   `core/reference_index`): the site's pack of NPCs, monsters and items kept fresh by the watcher.
 

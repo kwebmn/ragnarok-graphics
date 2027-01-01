@@ -55,6 +55,8 @@ namespace {
 namespace pp = uagfx::partypanel;
 
 constexpr uint32_t kOwnAccount = 0x771F7C;
+constexpr uint32_t kMembersKept = 0x771148 + 0xFB0;  // the session's list of the party: how many (FUN_0062c580)
+constexpr uint32_t kPartyName = 0x772D88;            // the party's name (a char*)
 constexpr int kLow = 30;  // per cent: red under it (as [notify] party_hp's default)
 // 3.0.11-beta.82 (the owner's 2): the game mode waiting for a skill's target (its class's vtable; FUN_00561c20 - a
 // click on a character): its state +0x3C4 (1 a place, 2 an enemy, 4 a friend), the skill +0x3C8, its range +0x3CC, its
@@ -1048,6 +1050,10 @@ std::vector<MemberHp> membersHp() {  // 3.0.27-beta.12 (idea 8)
     }
     return out;
 }
+
+int membersKept() { return int(read32(kMembersKept)); }
+
+std::string ownParty() { return membersKept() > 0 ? readWords(read32(kPartyName), 24) : ""; }
 
 bool inParty(uint32_t account) {
     State& s = state();

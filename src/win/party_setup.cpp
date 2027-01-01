@@ -9,6 +9,7 @@
 #include "win/game_wnd.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
+#include "win/party_panel.hpp"
 #include "win/words.hpp"
 #include "uikit/party_setup_live.hpp"
 
@@ -18,10 +19,9 @@ namespace {
 namespace ps = uagfx::partysetup;
 namespace pl = uagfx::uikit::partysetup;
 
-// uaRO.exe's: the window; the session's party (+0xFB0: 0 while one is being made) and the leader's flag (the
-// 0x0101/0x00fb the game keeps)
+// uaRO.exe's: the window; the leader's flag (the 0x0101/0x00fb the game keeps)
 constexpr gamewnd::Known kSetup{gamewnd::kManager + 0x158, 0x699B30, 0x485650};
-constexpr uint32_t kParty = 0x771148 + 0xFB0, kLeader = 0x772D34;
+constexpr uint32_t kLeader = 0x772D34;
 
 struct State : LiveCard {
     State() : LiveCard(winstack::Win::PartySetup) {}
@@ -88,8 +88,9 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         s.show.values[r] = read32(window + ps::kRows[r].value) ? 1 : 0;
         s.show.present[r] = radio(window, r, 0) && radio(window, r, 1);  // 3.0.24-beta.155: made ones alone
     }
-    s.show.canChange = read32(kParty) == 0 || read32(kLeader) != 0;
-    s.show.thingsFixed = read32(kParty) != 0;  // 3.0.11-beta.200: a party already - its experience alone sent
+    const bool made = partywin::membersKept() > 0;  // none while the party is being made
+    s.show.canChange = !made || read32(kLeader) != 0;
+    s.show.thingsFixed = made;  // 3.0.11-beta.200: a party already - its experience alone sent
     const bool pad = uapad::runtime::navLook().shown;
     if (!pad) s.show.focus = -1;
     uikit::whole(s.live.doc, s.model,

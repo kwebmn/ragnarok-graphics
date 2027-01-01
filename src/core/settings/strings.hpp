@@ -1339,6 +1339,8 @@ enum class Text : uint16_t {
     InterfaceMapTitlePlate, MapTitleTown, MapTitleField, MapTitleDungeon, MapTitleCastle, MapTitleArena, MapTitleLevel,
     MapTitleLevels,
     NeedEither,  // 3.0.29-beta.63
+    FxSeasonSnowTone, FxSeasonSnowToneHint, FxSnowToneByLook, FxSnowToneSoft, FxSnowToneBluish, FxSnowToneWarm,
+    FxSnowToneWhite,  // 3.0.29-beta.65
     Count
 };
 

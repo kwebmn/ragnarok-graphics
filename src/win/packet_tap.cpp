@@ -47,6 +47,7 @@
 #include "win/target_card.hpp"
 #include "win/ground_units.hpp"
 #include "win/notifier.hpp"
+#include "win/packet_lengths.hpp"
 #include "win/play_limit.hpp"
 #include "win/threat_arc.hpp"
 #include "win/party_marks.hpp"
@@ -146,6 +147,7 @@ bool redirect(uint32_t at, const uint8_t* call, uint32_t fn, const uint8_t* code
 }
 
 uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* packet) {
+    packetlengthswin::right();  // 3.0.29-beta.65: the game's table of lengths, before the map server's first packet
     const uint16_t id = g_take(connection, packet);
     // 3.0.25-beta.46 (core/holiday_hats): the own characters' list - the loop's buffer [ebp-0x808] holds it whole
     holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
@@ -171,7 +173,9 @@ uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* pa
 }
 
 uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet) {
+    packetlengthswin::right();
     const uint16_t id = g_take(connection, packet);
+    packetlengthswin::seen(id);  // 3.0.29-beta.65: the game's place in the stream lost, told with what came before
     // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats put on the looks before the game reads them
     holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
     nettrailwin::packet(nettrail::Mode::Game, id, packet, 4);  // 3.0.20-beta.60: the connections' trail

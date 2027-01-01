@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
 #include "core/living.hpp"
@@ -71,5 +72,14 @@ float winterLightOf(float snowLying, float room = 1.0f);
 // winter's cool look and its lilac light one over another): how much of the winter's colours a region's own look (its
 // tint, region_look::Look) leaves room for - 1 in a warm or plain region, none from a tenth bluer than red (Lutie)
 float winterRoomOf(const float tint[3]);
+
+// 3.0.29-beta.65 (the owner 1.01 «мне кажется что снег слишком белый»; of the page's three tones «В для аниме-мира и А
+// для обычного вида»), [effects] season_snow_tone: the snow's colour - by the world's look (in warm light in the anime
+// world, soft in the usual one), one of the three, or the white of before
+enum SnowTone { kToneByLook = 0, kToneSoft = 1, kToneBluish = 2, kToneWarm = 3, kToneWhite = 4 };
+// as the shaders take it (snowColour): 0 the white, 1-3 the tones; + kToneForAnime where the anime world's light falls
+// on it after - its colours then such as come out of it right
+constexpr uint32_t kToneForAnime = 4;
+uint32_t snowTone(int choice, bool anime);
 
 }  // namespace uagfx::seasons

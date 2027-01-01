@@ -1697,6 +1697,12 @@ const std::vector<IniSetting>& iniSettings() {
         {"effects", "season_road_snow", Page::Effects, Control::Choice, 0, 0, 0, {"as_now", "sunk", "banks"},
          {Text::FxRoadSnowAsNow, Text::FxRoadSnowSunk, Text::FxRoadSnowBanks}, Text::FxSeasonRoadSnow,
          Text::FxSeasonRoadSnowHint, "", &E::seasonRoadSnow},
+        // 3.0.29-beta.65 (the owner 1.01, /docs/snow-tone/)
+        {"effects", "season_snow_tone", Page::Effects, Control::Choice, 0, 0, 0,
+         {"by_look", "soft", "bluish", "warm", "white"},
+         {Text::FxSnowToneByLook, Text::FxSnowToneSoft, Text::FxSnowToneBluish, Text::FxSnowToneWarm,
+          Text::FxSnowToneWhite},
+         Text::FxSeasonSnowTone, Text::FxSeasonSnowToneHint, "", &E::seasonSnowTone},
         {"effects", "pollen", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxPollen,
          Text::FxPollenHint, "", &E::pollen},
         {"effects", "indoor_dust", Page::Effects, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::FxIndoorDust,

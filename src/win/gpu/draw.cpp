@@ -1101,6 +1101,7 @@ LeafLook Renderer::Impl::leafLook() const {
     l.throughLight = trees::throughLight(daylight::at(effects.dayCycle ? effects.dayNow : -1).length, night);
     l.season = treeSeasonShown();  // 2.4: autumn's and Lutie's a box of their own; 3.0.25-beta.4: the winter's rime
     l.snowCaps = treeSnowCaps();
+    l.snowTone = snowToneNow();  // 3.0.29-beta.65
     l.viewToWorld = viewToWorldValid ? viewToWorld : nullptr;
     l.projection = camera::projectionFor(gameWidth, gameHeight);
     return l;
@@ -1114,11 +1115,13 @@ float Renderer::Impl::waterLife() const {
     // light on the bed
     // 3.0.24-beta.43: 64 a weak card's - the reflections in fewer, longer steps (EffectSettings::lean)
     // 3.0.25-beta.5 (the seasons page's 12, 14): bits 7-10 the lakes' and rivers' ice, 11-14 the sea's winter (15
-    // steps each). 3.0.29-beta.10: 15 the anime world's drawn water, 16 outdoors
+    // steps each). 3.0.29-beta.10: 15 the anime world's drawn water, 16 outdoors; 3.0.29-beta.65: 17-19 the tone of the
+    // snow on the ice and in the slush
     const int ice = int(std::lround(iceNow() * 15.0f)), sea = int(std::lround(winterSeaNow() * 15.0f));
     return float((effects.swamp && mapPlace.swamp ? 2 : 0) + (effects.waterFoam ? 8 : 0) +
                  (effects.waterGlints ? 16 : 0) + (effects.caustics ? 32 : 0) + (effects.lean ? 64 : 0) + (ice << 7) +
-                 (sea << 11) + (effects.anime && effects.animeWater ? 1 << 15 : 0) + (mapOutdoors ? 1 << 16 : 0));
+                 (sea << 11) + (effects.anime && effects.animeWater ? 1 << 15 : 0) + (mapOutdoors ? 1 << 16 : 0) +
+                 (ice || sea ? int(snowToneNow()) << 17 : 0));
 }
 
 // 1.7: the water's level in the world (its first corner) - the mirror's plane, the creatures' water. 2.7.3: and the

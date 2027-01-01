@@ -146,20 +146,51 @@ TEST(session_reused_socket_handle_after_close) {
     CHECK_EQ(s.mapSocket(), kLogin);
 }
 
-TEST(session_server_desync_stops_requests_but_not_walking) {
+// 3.0.29-beta.65 (a mercenary hired: «Немає з'єднання з сервером карти» at a bow taken off in «Спорядження», the
+// controller dead till the next login): what we send stands on the client's own stream - the server's one lost stops
+// none of it, and it is found again by what comes next
+TEST(session_server_stream_lost_stops_no_request) {
     Session s{Config{}};
     connect(s);
+    s.takeLog();
     Bytes junk = {0x01, 0x00, 0xaa, 0xbb};  // 0x0001 is not a server packet
     s.onServerData(kMap, junk.data(), junk.size(), 10);
-    CHECK(!s.canInject());
-    PadState walk;
-    walk.connected = true;
-    walk.lx = 1.0f;
-    TickOutput o = s.tick(walk, kView, 20);
-    CHECK(o.mouse.active);
-    s.tick(pressA(), kView, 40);  // stick released + A: a stop and an attack, both dropped
-    CHECK(s.takeInjectable(40).empty());
-    CHECK(!s.takeLog().empty());
+    bool told = false;
+    for (const std::string& line : s.takeLog()) told = told || line.find("out of sync at 0x0001") != std::string::npos;
+    CHECK(told);
+    CHECK(s.canInject());
+    CHECK(s.request(Bytes{0xAB, 0x00, 0x04, 0x00}, 15));  // a window of ours: the bow taken off
+    CHECK_EQ(s.takeInjectable(15).size(), 1u);
+    s.tick(pressA(), kView, 40);
+    const std::vector<Bytes> ready = s.takeInjectable(40);
+    CHECK(!ready.empty() && rd16(ready[0].data(), 0) == 0x0190);  // the controller's attack too
+}
+
+TEST(session_server_stream_found_again) {
+    Session s{Config{}};
+    connect(s);
+    Bytes merc(90, 0xEE);  // a packet our table does not have yet
+    wr16(merc, 0, 0x0302);
+    s.onServerData(kMap, merc.data(), merc.size(), 10);
+    CHECK_EQ(s.world().actors().size(), 1u);
+    Bytes mob(54, 0);
+    wr16(mob, 0, 0x0078);
+    wr32(mob, 2, 110000002);
+    wr16(mob, 14, 1002);
+    encodePos3(mob, 46, Cell{103, 100}, 0);
+    s.takeLog();
+    s.onServerData(kMap, mob.data(), mob.size(), 20);
+    CHECK_EQ(s.world().actors().size(), 2u);
+    bool told = false;
+    for (const std::string& line : s.takeLog())
+        told = told || (line.find("found again") != std::string::npos && line.find("90 bytes") != std::string::npos);
+    CHECK(told);
+    Bytes both = merc;  // and in one read with what came after it
+    both.insert(both.end(), mob.begin(), mob.end());
+    wr32(mob, 2, 110000003);
+    both.insert(both.end(), mob.begin(), mob.end());
+    s.onServerData(kMap, both.data(), both.size(), 30);
+    CHECK_EQ(s.world().actors().size(), 3u);
 }
 
 TEST(session_map_close_resets_connection) {
@@ -197,18 +228,18 @@ TEST(session_unobserved_client_send_stops_injection) {
     CHECK(!s.takeLog().empty());
 }
 
-TEST(session_unobserved_server_data_stops_parsing) {
+TEST(session_unobserved_server_data_is_looked_past) {
     Session s{Config{}};
     connect(s);
     s.onUnobserved(kMap, Direction::ServerToClient);
-    CHECK(!s.canInject());
+    CHECK(s.canInject());  // ours stand on the client's own stream
     Bytes mob(54, 0);
     wr16(mob, 0, 0x0078);
     wr32(mob, 2, 110000002);
     wr16(mob, 14, 1002);
     encodePos3(mob, 46, Cell{103, 100}, 0);
     s.onServerData(kMap, mob.data(), mob.size(), 20);
-    CHECK_EQ(s.world().actors().size(), 1u);  // the stream is no longer trusted: nothing new is parsed
+    CHECK_EQ(s.world().actors().size(), 2u);  // 3.0.29-beta.65: found again with the next read
 }
 
 TEST(session_mark_rides_along_with_the_server_reply) {

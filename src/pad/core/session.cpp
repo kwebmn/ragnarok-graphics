@@ -24,6 +24,7 @@ constexpr uint16_t kOpt2DeadlyPoison = 0x0080;
 constexpr uint32_t kOptionSight = 0x0001;
 constexpr uint32_t kOptionRuwach = 0x2000;
 constexpr uint32_t kAfterStopLogMs = 1500;
+constexpr int kStreamLines = 40;  // of a game: the server's stream lost and found again
 
 std::string hotkeyText(const Hotkey& k) {
     if (k.id == 0) return "empty";
@@ -137,15 +138,29 @@ void Session::noteSkillAnswer(const Bytes& p, uint32_t nowMs) {
     if (line) log_.push_back(*line);
 }
 
+// 3.0.29-beta.65 (17 of 758 players' reports: a mercenary's 0x029b, a quest's 0x02b3, ids in the middle of something -
+// then nothing of ours went out till the next login): where the server's stream was lost and how far on it was found
+void Session::noteServerStream(const StreamFramer& down, bool lostNow, bool was) {
+    if ((!lostNow && was == downOk_) || ++streamTold_ > kStreamLines) return;
+    const std::string passed = std::to_string(down.passedOver()) + " bytes";
+    std::string line = "server stream ";
+    if (lostNow) line += "out of sync at " + hex16(down.badId()) + " (no packet of our table, or no length of it)";
+    if (lostNow && downOk_) line += ", found again " + passed + " on";
+    if (lostNow && !downOk_) line += "; looked for in what comes next";
+    if (!lostNow) line += "found again, " + passed + " passed over";
+    log_.push_back(line);
+}
+
 void Session::onServerData(SocketId s, const uint8_t* data, size_t n, uint32_t nowMs) {
-    if (n == 0 || s != mapSocket_ || !downOk_) return;
+    if (n == 0 || s != mapSocket_) return;
     auto it = conns_.find(s);
     if (it == conns_.end() || !it->second.down) return;
     std::vector<Bytes> packets;
-    if (!it->second.down->feed(data, n, packets)) {
-        downOk_ = false;
-        log_.push_back("server stream out of sync at " + hex16(it->second.down->badId()) + "; pad requests are off");
-    }
+    StreamFramer& down = *it->second.down;
+    const unsigned losses = down.losses();
+    const bool was = downOk_;
+    downOk_ = down.feed(data, n, packets);
+    noteServerStream(down, down.losses() != losses, was);
     for (const Bytes& p : packets) {
         noteSkillAnswer(p, nowMs);  // 3.0.19-beta.19
         auto ev = parseS2C(p);
@@ -212,8 +227,10 @@ void Session::onUnobserved(SocketId s, Direction dir) {
         queue_.clear();
     } else {
         if (downOk_)
-            log_.push_back("the client received data the pad could not see; pad requests are off until reconnect");
+            log_.push_back("the client received data the pad could not see; the server stream is looked for anew");
         downOk_ = false;
+        const auto it = conns_.find(s);
+        if (it != conns_.end() && it->second.down) it->second.down->lose();
     }
 }
 
@@ -236,7 +253,7 @@ TickOutput Session::tick(const PadState& pad, const ViewInfo& view, uint32_t now
     updatePersistentMark(nowMs);
 
     if (requests.empty()) return out;
-    if (mapSocket_ != 0 && downOk_ && injectOk_) {
+    if (mapSocket_ != 0 && injectOk_) {
         for (Bytes& p : requests) queue_.emplace_back(nowMs, std::move(p));
     } else {
         log_.push_back("dropped " + std::to_string(requests.size()) + " request(s): no healthy map server connection");
@@ -245,13 +262,13 @@ TickOutput Session::tick(const PadState& pad, const ViewInfo& view, uint32_t now
 }
 
 bool Session::request(Bytes p, uint32_t nowMs) {
-    if (mapSocket_ == 0 || !downOk_ || !injectOk_) return false;
+    if (mapSocket_ == 0 || !injectOk_) return false;
     queue_.emplace_back(nowMs, std::move(p));
     return true;
 }
 
 bool Session::canInject() const {
-    if (mapSocket_ == 0 || !downOk_ || !injectOk_) return false;
+    if (mapSocket_ == 0 || !injectOk_) return false;
     auto it = conns_.find(mapSocket_);
     return it != conns_.end() && it->second.up && it->second.up->atBoundary();
 }
@@ -354,7 +371,7 @@ void Session::setClientBar(const std::array<ClientBarSlot, kClientBarSlots>& bar
 }
 
 void Session::askOwnName(uint32_t nowMs) {
-    if (nameAsked_ || !world_.inGame() || mapSocket_ == 0 || !downOk_ || !injectOk_) return;
+    if (nameAsked_ || !world_.inGame() || mapSocket_ == 0 || !injectOk_) return;
     nameAsked_ = true;
     queue_.emplace_back(nowMs, buildNameRequest(world_.selfId()));
 }
