@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.62 — what's new · 2027-01-01
+
+- The HP bar under your character is drawn anew, in the old one's colours: every hit is seen, even the weakest - the part it took lights up white and goes out, what was healed lights up too. Before, the game moved the bar in whole steps, so a hit under about 1.7% of the HP often left it where it was. Your party's, your homunculus' and your mercenary's bars are the same. Alt+O → «Interface» → «HP bars» → «How they look»: «As before, but clean», «A gold frame», «Two smooth strips», «As in the game».
+- Experience over a killed monster in the game's own digits: they fall into place and rise as a heal does; gold is the character's, blue is the job's. «Interface» → «Damage and experience numbers» → «How that experience looks»: «As a heal», «As damage», «A line, as before».
+- Entering a place shows its name at the top of the screen for four seconds: on a ribbon with its sign - a town, a field, a dungeon - and with the levels of its monsters. It stands under your panels at the top and lets the mouse through; houses have none. «Interface» → «Names on the screen» → «The place's name on entering it»: «A ribbon with a sign», «Golden letters», «A small plate», «Not shown».
+
 # uaRO Graphics 3.0.29-beta.61 — what's new · 2027-01-01
 
 - Nothing changes on the screen in this beta: it puts the program's own house in order.
