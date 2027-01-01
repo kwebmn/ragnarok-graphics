@@ -51,12 +51,12 @@ struct Texts {
     std::string weak;   // «Слабкий до: {1}»
     std::string heals;  // «Лікують: {1}»
     std::string book;   // the book's tip: «Картка в довіднику»
-    std::string bar;    // 3.0.11-beta.68: «Ваша панель: {1}»
-    std::string attack, next;  // 3.0.11-beta.86: «Атака», «Інша ціль»
-    std::string kills;         // 3.0.25-beta.22: «вбито {1}» ("" not said)
-    std::string taming;        // 3.0.25-beta.23: «приручення {1}» ("" not said)
-    std::string cells;         // 3.0.27-beta.12 (idea 17): «за {1} кл.» ("" not said)
-    std::string whom;          // «б'є {1}» ("" not said)
+    std::string bar{};  // 3.0.11-beta.68: «Ваша панель: {1}»
+    std::string attack{}, next{};  // 3.0.11-beta.86: «Атака», «Інша ціль»
+    std::string kills{};           // 3.0.25-beta.22: «вбито {1}» ("" not said)
+    std::string taming{};          // 3.0.25-beta.23: «приручення {1}» ("" not said)
+    std::string cells{};           // 3.0.27-beta.12 (idea 17): «за {1} кл.» ("" not said)
+    std::string whom{};            // «б'є {1}» ("" not said)
 };
 // «Lv 12», the kills after it («Lv 12 · вбито 1 234») while they are shown
 std::string levelText(const Data& d, const Texts& t);

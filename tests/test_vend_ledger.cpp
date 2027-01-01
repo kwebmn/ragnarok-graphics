@@ -1,4 +1,4 @@
-// 3.0.24-beta.23 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Відкрити лавку», «Моя лавка»;
+// 3.0.24-beta.23 (the design 2026-11-27-item-windows-redesign, «Відкрити лавку», «Моя лавка»;
 // the plan's task 9): earned as the server pays it (uAthena vending.c: z * (1 - vending_tax / 10000) - an integer
 // division, so vending_tax 200 takes nothing: the whole price reaches the merchant), the last buyer by the server's
 // line («%s has bought your item(s).», msg 265, buyer_name yes), the prices kept for the next shop, our own packet

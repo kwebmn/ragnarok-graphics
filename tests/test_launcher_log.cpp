@@ -1,4 +1,4 @@
-// 3.0.18-beta.195 (docs/superpowers/plans/2026-11-12-launcher.md Task 8): the launcher's «Журнал змін» - the versions
+// 3.0.18-beta.195 (the plan 2026-11-12-launcher Task 8): the launcher's «Журнал змін» - the versions
 // by day on the left («Сьогодні», «Вчора», dates), the filters, the chosen version's points on the right
 #include <string>
 #include <vector>

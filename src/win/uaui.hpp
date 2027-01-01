@@ -31,8 +31,8 @@ namespace uagfx::win::uaui {
 // uaRO Graphics»): RmlUi 6.3 (third_party/rmlui, MIT) in the driver - its geometry as the game's own vertices through
 // the bridge (core/uaui_mesh), its words from a GDI glyph atlas in IBM Plex Sans (win/ui_font), its clock, files and
 // log ours, one theme (built in, or uaro-graphics\ui\theme.rcss read again within a second of a change).
-// 3.0.18-beta.11 (the owner: «реализовывай полностью всю концепцию»; docs/superpowers/plans/2026-11-09-uaui-
-// migration.md): the runtime the parts draw by. Each frame: begin() before the parts' frames,
+// 3.0.18-beta.11 (the owner: «реализовывай полностью всю концепцию»; the plan
+// 2026-11-09-uaui-migration): the runtime the parts draw by. Each frame: begin() before the parts' frames,
 // the parts fill their documents' models, end() lays out and renders; draw() puts it into the frame. On the game's
 // thread.
 // 3.0.24-beta.19: `look` - [interface] theme, theme_*, accent (core/config lookOf): a theme a group of windows
@@ -77,7 +77,7 @@ HWND gameWindow();  // 3.0.18-beta.60
 double targetScale();  // the target's pixels a game pixel
 void targetSize(int& w, int& h);  // 3.0.18-beta.92: the target's pixels
 bool key(UINT m, WPARAM wp, LPARAM lp);  // 3.0.18-beta.59: true - a field of uaUI's took it  // the one drawn now has the stack's gold edge (the top of two or more)
-// 3.0.18-beta.12 (the ruling of docs/superpowers/plans/2026-11-09-uaui-migration.md): the parts' recorded pictures
+// 3.0.18-beta.12 (the ruling of the plan 2026-11-09-uaui-migration): the parts' recorded pictures
 // (panel::Picture::scene, core/ui_scene) drawn on the card - [interface] uaui on and started (in the world or not)
 bool sceneReady();
 // Whether a recorded picture has pixels painted by hand as well (a glow, a mask) - kept by its scene's generation

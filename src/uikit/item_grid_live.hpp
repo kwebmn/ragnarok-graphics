@@ -14,8 +14,8 @@ class ElementDocument;
 
 namespace uagfx::uikit::itemgrid {
 
-// 3.0.18-beta.94 (the owner: «начинай нонстоп» - the windows with drag and drop live, docs/superpowers/plans/
-// 2026-11-10-uaui-live-drag.md): the things' grid («Речі», «Склад», «Візок») laid out by RmlUi - the head, the tabs
+// 3.0.18-beta.94 (the owner: «начинай нонстоп» - the windows with drag and drop live, the plan
+// 2026-11-10-uaui-live-drag): the things' grid («Речі», «Склад», «Візок») laid out by RmlUi - the head, the tabs
 // as a flex row, the search field, the cells wrapped eight a row, the footer - its words and looks from the model.
 // After the layout refit() puts RmlUi's boxes into the window's core layout (glass, title, ×, tabs, search, grid,
 // cells, footer, bar): its hit test, drops, flashes and the pad's places then fall where the cells are drawn.

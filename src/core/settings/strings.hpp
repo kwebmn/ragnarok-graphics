@@ -1140,7 +1140,7 @@ enum class Text : uint16_t {
     // 3.0.22-beta.6 (idea 10): [display] dpi_aware back - the window in the screen's real pixels where it is needed
     QualityDpiAware, QualityDpiAwareHint, DpiAwareAuto, DpiAwareOn, DpiAwareOff,
     KeyRightClick, KeyHintMove,  // 3.0.22-beta.7: Alt+right click moves a thing whole (the storage's key hint)
-    // 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): the guild window as «Навички»
+    // 3.0.22-beta.26 (the plan 2026-11-19-guild-window): the guild window as «Навички»
     GuildWSub, GuildWInfoSub, GuildWExpLine, GuildWCastles, GuildWYourTax, GuildWYourTaxValue, GuildWAllies,
     GuildWEnemies, GuildWGifts, GuildWNearMaster, GuildWWarOnly, GuildWOnline, GuildWOffline, GuildWAllMembers,
     GuildWSearch, GuildWCount, GuildWColName, GuildWColJob, GuildWColLevel, GuildWColPosition, GuildWColGiven,

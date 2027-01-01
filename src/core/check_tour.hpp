@@ -1,6 +1,6 @@
 #pragma once
-// 3.0.24-beta.57 (the owner 28.11: «также проверку работы интерфейсов»; docs/superpowers/plans/
-// 2026-11-28-full-check-probe-tour.md): the full check's windows' tour - each window opened by the game's own keys
+// 3.0.24-beta.57 (the owner 28.11: «также проверку работы интерфейсов»; the plan
+// 2026-11-28-full-check-probe-tour): the full check's windows' tour - each window opened by the game's own keys
 // as the player would, its new documents checked (faint or cut words, the box on the screen), its pad ring stepped,
 // Esc pressed and its closing waited for; «here» checks the windows a scene left open (an NPC's, a shop, a trade).
 // The steps here, frame by frame and without Windows; win/context_check does what each step says.

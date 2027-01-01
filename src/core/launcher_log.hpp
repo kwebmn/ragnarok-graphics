@@ -9,7 +9,7 @@
 
 namespace uagfx::launcherlog {
 
-// 3.0.18-beta.195 (docs/superpowers/specs/2026-11-12-launcher-design.md «Журнал змін»; the owner: «хотелось бы
+// 3.0.18-beta.195 (the design 2026-11-12-launcher «Журнал змін»; the owner: «хотелось бы
 // ченжлог... что там происходит»): the launcher's changelog screen over its darkened art - «← До гри», the filters
 // «Усе» / «Лише релізи» / «Нове для мене · N»; the versions by day on the left («Сьогодні», «Вчора», dates), the
 // chosen version's points on the right (the view lays them out: their words are measured).

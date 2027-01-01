@@ -4,7 +4,7 @@
 
 namespace uagfx {
 
-// Stage 3 (docs/superpowers/specs/2026-10-13-stage3-resolution-design.md): the game keeps drawing at its own size L;
+// Stage 3 (the design 2026-10-13-stage3-resolution): the game keeps drawing at its own size L;
 // the driver draws k times larger and shows the result in the window's real pixels.
 struct ScalePlan {
     double s = 1.0;       // output / game, along the axis that limits the picture

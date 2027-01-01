@@ -3,7 +3,7 @@
 
 namespace uagfx::npcmenu {
 
-// 3.0.24-beta.27 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Разговор с NPC»: «выбор —
+// 3.0.24-beta.27 (the design 2026-11-27-item-windows-redesign, «Разговор с NPC»: «выбор —
 // отдельный список»; the old game's own menu window): the choice's list beside the talk window - right of it kGap
 // apart, else left of it, else under it; always inside the screen. The parts that need no Windows (win/npc_talk).
 constexpr float kGap = 8;

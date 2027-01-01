@@ -1,4 +1,4 @@
-// 3.0.24-beta.57 (docs/superpowers/plans/2026-11-28-full-check-probe-tour.md, task 2): the full check's windows'
+// 3.0.24-beta.57 (the plan 2026-11-28-full-check-probe-tour, task 2): the full check's windows'
 // tour - each window opened by the game's own keys, checked, its pad ring stepped, closed by Esc; a stop that opens
 // nothing presses no Esc (it would open the game's menu); «here» checks what a scene left open
 #include <set>

@@ -1,4 +1,4 @@
-// 3.0.24-beta.26 (docs/superpowers/plans/2026-11-27-other-windows-old-layout.md, task 1; the spec: «каждый символ
+// 3.0.24-beta.26 (the plan 2026-11-27-other-windows-old-layout, task 1; the spec: «каждый символ
 // каждой строки окон есть в шрифте; стрелки, звёзды и треугольники — рисованные значки, не буквы»; R-WP985Q
 // «непонятные символы в карточке»): every window's markup, every text of strings.cpp and every sign the windows write
 // from their own code is a letter IBM Plex Sans has (core/item_ui fontHas) - read from the sources themselves

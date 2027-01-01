@@ -1,4 +1,4 @@
-// 3.0.26-beta.4 (the chat's way B, stage 3 - docs/superpowers/specs/2026-12-13-chat-b-design.md): the kind of each
+// 3.0.26-beta.4 (the chat's way B, stage 3 - the design 2026-12-13-chat-b): the kind of each
 // line the game pushes, from the chat packet whose words it carries (core/chat_match); the events' lines
 #include <string>
 

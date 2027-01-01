@@ -45,7 +45,7 @@ TEST(pick_card_a_warp_row_names_its_map) {
     CHECK_EQ(p.code, std::string());
 }
 
-// 3.0.24-beta.24 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Вибір речі»: «значки и поиск
+// 3.0.24-beta.24 (the design 2026-11-27-item-windows-redesign, «Вибір речі»: «значки и поиск
 // по названию»; the plan's task 11): the rows a search keeps - by the name, any case (Cyrillic too), each with its
 // place in the game's list
 TEST(pick_card_search_by_name) {

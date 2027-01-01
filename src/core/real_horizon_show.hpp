@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 6): what a renderer keeps of the real
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 6): what a renderer keeps of the real
 // horizon's baked strips (both renderers alike) - the one going up into the panorama's two textures a few rows a frame
 // (the land's rows, then the light's: no frame's upload past its budget), shown once all are up, faded in over
 // kShowFadeMs; shown only while the renderer's ask is still the one it was baked for. No Windows here.

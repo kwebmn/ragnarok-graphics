@@ -1,4 +1,4 @@
-// 3.0.18-beta.239 (docs/superpowers/plans/2026-11-13-reference-rewrite.md): «Довідник» a live window - its chrome and
+// 3.0.18-beta.239 (the plan 2026-11-13-reference-rewrite): «Довідник» a live window - its chrome and
 // the page's markup (uikit/reference_live) loaded by RmlUi on the host: no warnings, the rows' links, two columns
 // with the next block into the shorter one, a long list across in columns, one column narrow, the world map's page.
 #include <algorithm>

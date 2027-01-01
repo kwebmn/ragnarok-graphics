@@ -38,7 +38,7 @@ struct CardView {
     // 3.0.24-beta.3: «Перевіряємо зараз» - a check's card: its switch only when it names one (`toggle`), «Працює ✓» and
     // «Є проблема — звіт» (`ok`, `bad`) under its steps; `id` not shown
     bool toggle = true, check = false;
-    Rml::String ok, bad, id;
+    Rml::String ok{}, bad{}, id{};
 };
 struct RowView {
     Rml::String key, group, label, hint, vtext;  // group: the group's name over this row (its first), "" none

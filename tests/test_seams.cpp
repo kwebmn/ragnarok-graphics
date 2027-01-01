@@ -8,27 +8,6 @@ using namespace uagfx;
 
 namespace {
 
-// A cell of `side` at (ix, iz) as two triangles, its texture coordinates 0-1 over it.
-void cell(std::vector<seams::Triangle>& out, int ix, int iz, float side, uint32_t group) {
-    seams::Vertex c[4];
-    for (int k = 0; k < 4; ++k) {
-        c[k].pos[0] = (float(ix) + float(k & 1)) * side + 5.0f;
-        c[k].pos[2] = (float(iz) + float(k >> 1)) * side - 5.0f;
-        c[k].uv0[0] = float(k & 1);
-        c[k].uv0[1] = float(k >> 1);
-    }
-    seams::Triangle a, b;
-    a.v[0] = c[0], a.v[1] = c[1], a.v[2] = c[2];
-    b.v[0] = c[2], b.v[1] = c[1], b.v[2] = c[3];
-    a.group = b.group = group;
-    out.push_back(a);
-    out.push_back(b);
-}
-
-}  // namespace
-
-namespace {
-
 // A ground of n x n cells, its textures, heights, colours and second coordinates from a fixed sequence.
 void varied(std::vector<seams::Triangle>& ground, std::vector<uint32_t>& textures, int n) {
     uint32_t seed = 7;
@@ -59,52 +38,6 @@ void varied(std::vector<seams::Triangle>& ground, std::vector<uint32_t>& texture
             ground.push_back(a);
             ground.push_back(b);
         }
-}
-
-// FNV-1a over the strips: their groups, every vertex's fields and the indices.
-uint64_t hashOf(const std::vector<seams::Strip>& strips) {
-    uint64_t h = 1469598103934665603ull;
-    const auto add = [&](const void* p, size_t n) {
-        for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull;
-    };
-    for (const seams::Strip& s : strips) {
-        add(&s.inside, 4);
-        add(&s.shows, 4);
-        for (const seams::Vertex& v : s.vertices) {
-            add(v.pos, 12);
-            add(&v.diffuse, 4);
-            add(&v.specular, 4);
-            add(v.uv0, 8);
-            add(v.uv1, 8);
-        }
-        add(s.indices.data(), s.indices.size() * 2);
-    }
-    return h;
-}
-
-// 2.7.6: the strips' triangles as a set - each triangle's three vertices (in its own order) with its strip's groups,
-// summed: the same triangles in another order give the same number.
-uint64_t trianglesSetHashOf(const std::vector<seams::Strip>& strips) {
-    uint64_t sum = 0;
-    for (const seams::Strip& s : strips)
-        for (size_t k = 0; k + 2 < s.indices.size(); k += 3) {
-            uint64_t h = 1469598103934665603ull;
-            const auto add = [&](const void* p, size_t n) {
-                for (size_t i = 0; i < n; ++i) h = (h ^ static_cast<const uint8_t*>(p)[i]) * 1099511628211ull;
-            };
-            add(&s.inside, 4);
-            add(&s.shows, 4);
-            for (size_t n = 0; n < 3; ++n) {
-                const seams::Vertex& v = s.vertices[s.indices[k + n]];
-                add(v.pos, 12);
-                add(&v.diffuse, 4);
-                add(&v.specular, 4);
-                add(v.uv0, 8);
-                add(v.uv1, 8);
-            }
-            sum += h;
-        }
-    return sum;
 }
 
 }  // namespace
@@ -167,41 +100,6 @@ void numberAnew(std::vector<seams::Triangle>& view, const std::vector<uint32_t>&
         if (t % 2 == 0) textures.push_back(worldTextures[view[t].group]);
         view[t].group = uint32_t(textures.size() - 1);
     }
-}
-
-// The store's pieces in view against the strips built afresh: the same triangles of each strip, vertex by vertex -
-// the world's places within `far`, the colours, coordinates and flags the same, the fog of the cell's corners by
-// their shares within 1; every strip's triangles shown, none twice. The pieces' count.
-size_t sameAsAfresh(const seams::Store& store, const Card& card, const std::vector<seams::Strip>& strips, float far) {
-    size_t pieces = 0, bad = 0;
-    std::vector<size_t> at(strips.size(), 0);
-    for (const seams::Shown& s : store.shown()) {
-        size_t n = 0;
-        while (n < strips.size() && !(strips[n].inside == s.inside && strips[n].shows == s.shows)) ++n;
-        if (n == strips.size() || at[n] + s.indices > strips[n].indices.size()) {
-            ++bad;
-            continue;
-        }
-        for (uint32_t k = 0; k < s.indices; ++k) {
-            const seams::Vertex& v = strips[n].vertices[strips[n].indices[at[n] + k]];
-            const uint16_t local = card.indices[s.size][size_t(s.slot) * seams::kSlotIndices[s.size] + k];
-            const seams::CardVertex& c = card.vertices[s.size][size_t(s.slot) * seams::kSlotVertices[s.size] + local];
-            float fog = 0.0f;
-            for (int corner = 0; corner < 4; ++corner)
-                fog += float(c.share[corner]) / 65535.0f * float((s.fog >> (8 * corner)) & 255u);
-            const bool same = std::fabs(c.pos[0] - v.pos[0]) <= far && std::fabs(c.pos[1] - v.pos[1]) <= far &&
-                              std::fabs(c.pos[2] - v.pos[2]) <= far && c.diffuse == v.diffuse &&
-                              c.uv0[0] == v.uv0[0] && c.uv0[1] == v.uv0[1] && c.uv1[0] == v.uv1[0] &&
-                              c.uv1[1] == v.uv1[1] && c.specular == (v.specular & 0x00FFFFFFu) &&
-                              std::fabs(std::floor(fog + 0.5f) - float(v.specular >> 24)) <= 1.0f;
-            bad += same ? 0 : 1;
-        }
-        at[n] += s.indices;
-        ++pieces;
-    }
-    for (size_t n = 0; n < strips.size(); ++n) bad += at[n] == strips[n].indices.size() ? 0 : 1;
-    CHECK_EQ(bad, size_t(0));
-    return pieces;
 }
 
 const float kFarAhead[4] = {0.0f, 0.0f, 0.0f, 1000.0f};  // every place 1000 ahead of the camera

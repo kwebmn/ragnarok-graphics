@@ -1,6 +1,6 @@
 #pragma once
 // 3.0.24-beta.57 (the owner 28.11: «полную проверку всех функций ... чтобы эта проверка по мсп не занимала много
-// времени»; docs/superpowers/plans/2026-11-28-full-check-probe-tour.md): the full check's setting probe - each setting
+// времени»; the plan 2026-11-28-full-check-probe-tour): the full check's setting probe - each setting
 // set to another value the Alt+O way, the game's taking it waited for, its trace measured (the frame's change, the
 // card's passes, the windows' words, the logs' errors), the value written back and its return waited for. The steps
 // here, frame by frame and without Windows; win/context_check does what each step says.

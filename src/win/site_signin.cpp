@@ -522,7 +522,7 @@ static void frameInner(double k, int targetWidth, int targetHeight) {
     }
 }
 
-// 3.0.18-beta.40 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): this window in RmlUi's
+// 3.0.18-beta.40 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): this window in RmlUi's
 // markup, line by line as core sitesignin paints it (its boxes, icons, circles); the words where it places them
 static void fillSheet(State& s, uisheet::Content& ui) {
     using namespace uagfx::sitesignin;

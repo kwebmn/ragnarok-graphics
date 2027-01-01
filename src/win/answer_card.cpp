@@ -199,7 +199,7 @@ void render(State& s) {
     ++s.sheetGen;
 }
 
-// 3.0.18-beta.31 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the answer's card in
+// 3.0.18-beta.31 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the answer's card in
 // RmlUi's markup, line by line as core answercard paints it - its ground, the status' accent, dot and chip, «Відкрити»
 // blue, «Пізніше»; the words as the card lays them out
 void fillSheet(State& s, uisheet::Content& c) {

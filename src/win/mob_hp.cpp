@@ -347,7 +347,7 @@ static void frameInner(HWND game, MobHp mode, double k, int targetWidth, int tar
     }
 }
 
-// 3.0.18-beta.53 (docs/superpowers/plans/2026-11-09-uaui-migration.md - by hand): the target's per cent and «⚔ N» in
+// 3.0.18-beta.53 (the plan 2026-11-09-uaui-migration - by hand): the target's per cent and «⚔ N» in
 // RmlUi's markup - a dark pill with its words by the target's bar, a red one over the character; over the world, under
 // the game's own windows (uaUI's world layer). The bars stay the driver's fills
 static void fillSheet(State& s, uisheet::Content& c) {

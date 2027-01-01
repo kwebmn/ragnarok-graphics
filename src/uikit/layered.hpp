@@ -16,7 +16,7 @@ class ElementDocument;
 
 namespace uagfx::uikit::layered {
 
-// 3.0.18-beta.101 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md, group 3): a live window's body of dense
+// 3.0.18-beta.101 (the plan 2026-11-10-uaui-live-drag, group 3): a live window's body of dense
 // tables and formulas (stats' three tabs, the guild's tabs) - its words, its highlights and its pressable places kept
 // where the window's core layout puts them, in a body RmlUi places under the window's flex head; the pressable places
 // are elements of their own (data-hit, data-index), the window's refit shifts its core boxes by where the body went.

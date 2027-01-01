@@ -5,7 +5,7 @@
 
 #include <RmlUi/Core/ElementDocument.h>
 
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 4; R-8BCJAH): a window's words as RmlUi
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 4; R-8BCJAH): a window's words as RmlUi
 // lays and colours them - each one's box, its colour against the grounds under it (over the world's), whether its box
 // cuts it; the faint and the cut ones its problems. The MCP's ui tool in the game, the host tests alike
 namespace uagfx::uikit::uicheck {

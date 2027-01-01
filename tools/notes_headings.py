@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Puts the version headings back in a notes file (dist/TEST.<lang>.md) - 3.0.18-beta.191 (the launcher's «Журнал
-змін», docs/superpowers/plans/2026-11-12-launcher.md Task 1).
+змін», the plan 2026-11-12-launcher Task 1).
 
 From 3.0.18-beta.56 the ship script prepended each beta's points without «# uaRO Graphics X — що нового»: the text
 above the file's first heading is those betas' blocks (separated by blank lines), the newest first. Each gets its

@@ -6,7 +6,7 @@
 
 namespace uagfx::itempackets {
 
-// 3.0.24-beta.4 (docs/superpowers/specs/2026-11-25-items-via-packets-design.md, stage 1 «Склад»): the packets the
+// 3.0.24-beta.4 (the design 2026-11-25-items-via-packets, stage 1 «Склад»): the packets the
 // driver sends for the things itself, in kRO Sakexe 2007-05-07's numbering (PACKETVER 7: uAthena's packet_db.txt rows
 // for that client - movetokafra 0x0094 14 bytes, the index at 7, the amount at 10; movefromkafra 0x00f7 22, at 14
 // and 18; closekafra 0x0193 2), and the server's packets' lengths (−1 their own, at +2; 0 not one of these)
@@ -28,7 +28,7 @@ Bytes sellList(const Pairs& indexAmount);
 // 3.0.24-beta.18 (stage 4 «Лавка»): purchasereq 0x0134 - the length, the merchant's account, {amount.W, place.W}
 // (pairs given as {place, amount}: the place as the shop's list 0x0133 gave it, the cart's index + 2)
 Bytes vendBuy(uint32_t merchant, const Pairs& placeAmount);
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): «Речі»'s own, in our
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 2): «Речі»'s own, in our
 // client's section (packet_db.txt packet_ver 22) - useitem 0x009f 14 {index@4, account@10} (as the pad's
 // uapad::buildUseItem), dropitem 0x0116 10 {index@5, amount@8}, equipitem 0x00a9 6 {index@2, places@4}, unequipitem
 // 0x00ab 4 {index@2}; the index the bag's (place + 2, as the game's drags and lists give it)

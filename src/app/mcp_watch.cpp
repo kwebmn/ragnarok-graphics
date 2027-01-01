@@ -520,7 +520,7 @@ mcp::CallResult iniSet(const json::Value& args) {
               : said("uaro-graphics.ini could not be written whole", true);
 }
 
-// 3.0.24-beta.57 (docs/superpowers/plans/2026-11-28-full-check-probe-tour.md, task 5): the full check's copy of
+// 3.0.24-beta.57 (the plan 2026-11-28-full-check-probe-tour, task 5): the full check's copy of
 // uaro-graphics.ini - kept beside it before the check, put back after it (the game reads it again at once)
 mcp::CallResult iniCopy(bool keep) {
     const std::wstring copy = g_ini + L".check";

@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 2): a neighbour's far triangles for the real
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 2): a neighbour's far triangles for the real
 // horizon's strip - its ground a quad a cell, its models (all of a town's, a field's big ones and every 8th other), its
 // water; moved to its place, levelled to this map, its landmarks raised by distance. World units, up is -y.
 // 3.0.24-beta.59 (the owner on beta.58: «идея правильная но смотрится квадратно»; R-GARWWB, R-3G7PXB): drawn with their

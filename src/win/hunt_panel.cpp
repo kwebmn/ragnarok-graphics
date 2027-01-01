@@ -76,7 +76,7 @@ std::string monsterName(uint32_t id) {
     return m == index->mobs.end() ? std::string() : m->second.name;
 }
 
-// 3.0.18-beta.25 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the hunt's panel in
+// 3.0.18-beta.25 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the hunt's panel in
 // RmlUi's markup - its card, the title, the lines (the first bright), «↺»; drawn only (passive): «↺» and the
 // blocker stay this part's; sizes by its own scale (the interface editor's size too), not dp
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>

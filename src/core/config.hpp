@@ -904,7 +904,7 @@ struct Config {
     bool chatLog = false;
     // 3.0.13-beta.12 (the owner's pick 21): [interface] long_chat - the field takes 234 letters, sent in pieces
     bool longChat = true;
-    // 3.0.26-beta.3 (the chat's way B, stage 2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
+    // 3.0.26-beta.3 (the chat's way B, stage 2 - the design 2026-12-13-chat-b): [interface]
     // chat_own_line - the chat's own input line (core/chat_line) and one owner of the keys (core/chat_keys); 0 the
     // game's hidden field as before
     bool chatOwnLine = true;
@@ -1349,7 +1349,7 @@ struct Config {
     // 3.0.18-beta.58: [interface] uaui_motion (uaUI)
     bool uauiMotion = false;
     // 3.0.18-beta.13: [interface] theme - uaUI's parts' colours and corners (core/ui_theme), the palette's file
-    // (uaro-graphics\ui\palette.txt) over it; 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md):
+    // (uaro-graphics\ui\palette.txt) over it; 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign):
     // dark | light (the old standard, classic, contrast: dark); [interface] theme_hud, theme_chat, theme_items,
     // theme_trade, theme_windows, theme_settings = same | dark | light (uitheme::Group's order); [interface] accent =
     // auto | gold | blue | green | red | own, accent_colour = #RRGGBB (own's; written by the palette, no row)

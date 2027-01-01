@@ -160,7 +160,7 @@ void placeOf(const State& s, int& right, int& top) {
     top = int(std::lround(150 * s.k));
 }
 
-// 3.0.18-beta.25 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the tracker in RmlUi's
+// 3.0.18-beta.25 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the tracker in RmlUi's
 // markup - its glass, the header's line, the entries' plates (the one pointed at lighter), ▾/✕ lit when pointed at,
 // «ще N», the words where core tracker places them; drawn only (passive): its clicks and blocker stay this part's
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>

@@ -1,5 +1,5 @@
 // 3.0.24-beta.57 (the owner 28.11: «полную проверку всех функций ... как на ноутбуке так и на стационарном ... чтобы
-// эта проверка по мсп не занимала много времени»; docs/superpowers/plans/2026-11-28-full-check-probe-tour.md, task 4):
+// эта проверка по мсп не занимала много времени»; the plan 2026-11-28-full-check-probe-tour, task 4):
 // the full check's jobs in the game's frames - the probe's settings and the tour's windows. core/check_probe and
 // core/check_tour say each step; here they are done: a value written the Alt+O way, the renderer's raw frame asked
 // and read back (the portrait's way), the card's passes, the windows' words, the logs' new errors, a key pressed as

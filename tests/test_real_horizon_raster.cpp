@@ -1,4 +1,4 @@
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 3): the real horizon's strip drawn on the CPU
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 3): the real horizon's strip drawn on the CPU
 // in today's two layers - its rows by the rise, the seam at u 0/1, the nearer wins, the threads give the same bytes,
 // both layers premultiplied by the coverage
 #include <cmath>

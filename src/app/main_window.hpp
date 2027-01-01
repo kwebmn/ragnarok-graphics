@@ -19,7 +19,7 @@ namespace uagfx::app {
 
 // The settings app's window (stage 2 spec §6): the list of pages on the left, the page, the language at the top
 // right, the status line and the buttons at the bottom. 3.0.18-beta.193: the launcher over it first (LauncherView,
-// docs/superpowers/specs/2026-11-12-launcher-design.md) - the settings behind its gear, «← До гри» back.
+// the design 2026-11-12-launcher) - the settings behind its gear, «← До гри» back.
 class MainWindow : public PageHost, public LauncherHost {
 public:
     int run(HINSTANCE inst, int show);

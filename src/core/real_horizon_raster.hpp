@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 3): the real horizon's strip drawn on the
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 3): the real horizon's strip drawn on the
 // CPU from far triangles, in the two layers today's strip has so the sky's skyPanorama lights it as before: land =
 // the albedo (linear) and the coverage, light = the normal's x and z (x 0.5 + 0.5), the map's shadow and the haze -
 // both premultiplied by the coverage. Columns u = horizon::uOf, rows by horizon::rowOfRise. No Windows here.

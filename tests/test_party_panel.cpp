@@ -62,11 +62,7 @@ TEST(party_panel_member_buffs) {
     CHECK(L.rows[0].box.h > plain.rows[0].box.h && L.rows[1].box.h == plain.rows[1].box.h && L.h > plain.h);
     CHECK(L.rows[0].buffs.size() == 2 && inside(L.rows[0].box, L.rows[0].buffs[1]));
     CHECK(L.rows[0].buffs[0].y >= L.rows[0].bar.y + L.rows[0].bar.h);
-    const panel::Box& b = L.rows[0].buffs[0];
-    // its icon
-
     // more than fit: as many as the row holds
-
     m[0].buffs.assign(40, partypanel::Buff{&icon, 0.3f});
     const partypanel::Layout many = partypanel::layout(partypanel::rowsOf(m), 0, 0, 1.0f);
     CHECK(!many.rows[0].buffs.empty() && many.rows[0].buffs.size() < 40);

@@ -22,7 +22,7 @@ struct Skill {
     bool up = false;
     int inf = 0, sp = 0, range = 0;  // 3.0.22-beta.26: its kind (4 used on oneself), SP, range
 };
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): an alliance (0x014c: opposition 0 an ally, 1 an
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window): an alliance (0x014c: opposition 0 an ally, 1 an
 // enemy) and a member as the server lists them (0x0154, 104 bytes: the class, the level, the experience given to the
 // guild, online, the position)
 struct Alliance {

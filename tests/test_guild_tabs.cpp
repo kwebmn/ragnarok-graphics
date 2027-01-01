@@ -93,7 +93,7 @@ TEST(guild_tabs_skills_expelled_notice) {
     CHECK(!guildtabs::read(d, other.data(), other.size()));
 }
 
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 2): a skill's kind, SP and range (0x0162),
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window, task 2): a skill's kind, SP and range (0x0162),
 // the alliances (0x014c: opposition 0 an ally, 1 an enemy) and the members as the server lists them (0x0154, 104 bytes
 // each: the class, level, the experience given, online, the position)
 TEST(guild_tabs_skill_kind_alliances_and_members) {

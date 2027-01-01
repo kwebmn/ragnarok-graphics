@@ -120,7 +120,7 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
     s.shown = true;
 }
 
-// 3.0.18-beta.38 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the controller's NPC
+// 3.0.18-beta.38 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the controller's NPC
 // plate in RmlUi's markup, as core padhint paints it - its pill and its button; its words where core padhint places
 // them. Over the world, under the game's own windows (uaUI's world layer); the others' dots stay the driver's
 static void fillSheet(State& s, uisheet::Content& c) {

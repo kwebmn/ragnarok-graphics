@@ -598,7 +598,7 @@ TEST(items_key_of_the_things_changes_with_any_field) {
     CHECK(uagfx::itemwin::keyOf(swapped) != base);  // the order too
 }
 
-// 3.0.24-beta.27 (docs/superpowers/plans/2026-11-27-other-windows-old-layout.md, task 3; the spec's «Характеристики»:
+// 3.0.24-beta.27 (the plan 2026-11-27-other-windows-old-layout, task 3; the spec's «Характеристики»:
 // «Две колонки: STR…LUK «база + бонус», стрелка и цена; атака, маг. атака, влучність...»): the table's own column
 // «база + бонус» (the old game's «9 + 3»), the cost and «+» - 300 wide (410 before); the battle's column right of it
 // the wider; the window 760 as before (its title row's tabs, «Планування» and «Довідка» want it)

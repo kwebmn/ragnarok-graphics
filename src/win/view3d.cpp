@@ -33,7 +33,7 @@ namespace {
 using BuildFn = void(__attribute__((thiscall)) *)(uint32_t view);
 using HeightFn = float(__attribute__((thiscall)) *)(uint32_t ground, float x, float z);
 
-// uaRO.exe (docs/superpowers/plans/2026-11-14-view3d.md)
+// uaRO.exe (the plan 2026-11-14-view3d)
 constexpr uint32_t kBuild = 0x4FAF00;  // CView's build (fastcall, ECX the view)
 constexpr uint8_t kBuildCode[] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x34};  // push ebp; mov ebp, esp; sub esp, 0x34
 constexpr uint32_t kRenderer = 0x6EE3D8;      // CRenderer*: +0 f0, +4 f1, +8/+0xc the slopes, +0x24/+0x28 w, h

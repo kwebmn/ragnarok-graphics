@@ -34,9 +34,10 @@ calls:
    water, the lights and the walls are.
 2. **Drawing.** The frame is replayed on Direct3D 12 or 11 through one shader that does Direct3D 7's fixed
    function, at the screen's real pixels; the effects are passes over the world between the draws and after
-   them. DLSS and frame generation exist only for 64-bit programs, so for them the frame goes over shared memory
-   to `uaro-render64.exe` — a 64-bit process with the same renderer and NVIDIA Streamline — and the 32-bit game
-   stays as it is.
+   them. The frame goes over shared memory to `uaro-render64.exe`, a 64-bit process with the same renderer and
+   NVIDIA Streamline: the drawing gets a processor core and an address space of its own, DLSS and frame
+   generation exist only for 64-bit programs, and the 32-bit game stays as it is. It can be turned off — then
+   the same renderer runs inside the game.
 3. **On top.** The new interface is drawn with [RmlUi](https://github.com/mikke89/RmlUi) from the game's own state
    and packets; the 3D view draws the same map's ground and models from behind the character or from its eyes.
 
@@ -49,11 +50,11 @@ map: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 Not as it is. It is made for uaRO's own client — a hexed Sakexe of about 2007, packet version 22 — and much of it
 knows that exe from inside:
 
-- **The drawing** (`src/win/dx7`, `src/win/gpu`, `src/host`: some 55 thousand of the 325 thousand lines of C++)
+- **The drawing** (`src/win/dx7`, `src/win/gpu`, `src/host`: some 66 thousand of the 366 thousand lines of C++)
   works on the DirectDraw 7 and Direct3D 7 calls themselves; even it reads the camera and a few more things from
   the exe. It is the part closest to another client.
 - **Everything else** — what each draw is, the crisp text, the new interface, the 3D view, the seasons, the
-  windows fed by packets, the keys — hooks the client at its addresses: about 300 of the 1 900 source files name
+  windows fed by packets, the keys — hooks the client at its addresses: about 300 of the 2 300 source files name
   addresses inside our `uaRO.exe`.
 - **The site.** The updates, the reports, the in-game reference and the account sign-in talk to uaro.kiev.ua. The
   game server needs no change.
@@ -198,7 +199,7 @@ variable lives on after the loop).
 | `src/app` | `uaro-graphics.exe`, the settings app — and the installer, the updates and the removal (with the package appended it is `uaro-graphics-setup.exe`) |
 | `src/studio` | `uaro-studio.exe`, uaRO Studio; its engine is `uaro-render64.exe --studio` |
 | `dist` | What the archive carries besides the programs: the default `uaro-graphics.ini`, the notes, `install.bat` for older updaters |
-| `docs` | Research of the client and the design notes |
+| `docs` | How the program is built ([ARCHITECTURE.md](docs/ARCHITECTURE.md)), research of the client, the players' guides |
 
 ## License
 

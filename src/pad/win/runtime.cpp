@@ -785,7 +785,7 @@ bool tipPad(const PadState& pad, DWORD now) {
                     {kPadY, C::Startup}, {kPadB, C::Close}});
 }
 
-// 3.0.18-beta.60 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 4): a window with no commands of
+// 3.0.18-beta.60 (the plan 2026-11-10-uaui-possibilities, stage 4): a window with no commands of
 // its own (emotes, commands, the chat rooms, the popup list, macros; 3.0.27-beta.86: the pet, the whisper settings) -
 // the D-pad walks its controls (a gold ring), A clicks the one ringed, B closes the window
 bool walkPad(int kind, const PadState& pad, DWORD now) {
@@ -816,7 +816,7 @@ bool serversPad(const PadState& pad, DWORD now) {
 // 3.0.11-beta.165: the guild - up and down scroll its members, LB / RB the tabs, B closes
 bool guildPad(const PadState& pad, DWORD now) {
     using C = uagfx::win::guildcardwin::PadCommand;
-    // 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): the D-pad chooses, A uses (writes), Y
+    // 3.0.22-beta.26 (the plan 2026-11-19-guild-window): the D-pad chooses, A uses (writes), Y
     // raises, X carries to the hotbar
     return send<C>(pad, now, uagfx::win::guildcardwin::padCommand,
                    {{kPadUp, C::Up}, {kPadDown, C::Down}, {kPadLB, C::TabBack}, {kPadRB, C::TabOn}, {kPadB, C::Close},

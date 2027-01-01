@@ -1,4 +1,4 @@
-// 3.0.24-beta.35 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 7; the owner: «давай все через mcp»): the
+// 3.0.24-beta.35 (the plan 2026-11-27-mcp-full-test, task 7; the owner: «давай все через mcp»): the
 // settings app's own MCP - the watchdog beside the game (its port + 1): the game started, closed, killed; the
 // computer's load; the logs, the dumps, the ini
 #include <regex>

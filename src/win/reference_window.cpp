@@ -66,7 +66,7 @@
 namespace uagfx::win::referencewin {
 namespace {
 
-// 3.0.18-beta.239 (docs/superpowers/plans/2026-11-13-reference-rewrite.md, the owner: «начинай делать в инлайн
+// 3.0.18-beta.239 (the plan 2026-11-13-reference-rewrite, the owner: «начинай делать в инлайн
 // режиме, без остановки»): «Довідник» a live window of the new interface - uikit/reference_live's markup, laid out by
 // RmlUi: moved by its ground, sized by its corner (its box, not a zoom: a narrow one stacks its blocks), a real
 // scroll and a real search field. Pages: core/reference_pages; the world map's picture and words: core
@@ -1398,7 +1398,7 @@ void sizeBox(State& s) {
 
 }  // namespace
 
-// 3.0.18-beta.241 (docs/superpowers/plans/2026-11-13-reference-rewrite.md, stage 4; the concept's pad, «as in other
+// 3.0.18-beta.241 (the plan 2026-11-13-reference-rewrite, stage 4; the concept's pad, «as in other
 // windows»): the gold frame walks the body's controls (ur::padTargets) by the D-pad and the left stick, A clicks the
 // one framed (a map: the cross takes it), B back, X «Вести сюди», Y the search with the on-screen keyboard, LB / RB
 // the sections, the right stick scrolls; a press of the mouse or a key gives the window back to them

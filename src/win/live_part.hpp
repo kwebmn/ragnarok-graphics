@@ -15,7 +15,7 @@
 
 namespace uagfx::win {
 
-// 3.0.18-beta.95 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): a window with drag and drop drawn live - its
+// 3.0.18-beta.95 (the plan 2026-11-10-uaui-live-drag): a window with drag and drop drawn live - its
 // markup and model from uikit (laid out by RmlUi, tested on the host), the window's own input on RmlUi's boxes (the
 // module's refit into its core layout). Passive: the window keeps its mouse, keys, blocker and drag.
 template <class Model>

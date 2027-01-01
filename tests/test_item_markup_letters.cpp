@@ -1,4 +1,4 @@
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md; R-WP985Q «непонятные символы в
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout; R-WP985Q «непонятные символы в
 // карточке»): every letter the item windows' markup writes itself - its words and its &#x...; entities - is one the
 // interface's font has; crosses, triangles and stars are drawn (core/item_ui fontHas)
 #include <cstdlib>

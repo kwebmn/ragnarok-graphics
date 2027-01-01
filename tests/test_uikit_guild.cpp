@@ -1,4 +1,4 @@
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 5): «Гільдія» by hand in RmlUi as
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window, task 5): «Гільдія» by hand in RmlUi as
 // «Навички» - laid out on the host with the real theme: its size, every pressable part's box for core guildcard's hit
 // test, the lists inside their places, shorter lists without RmlUi's errors
 #include <algorithm>

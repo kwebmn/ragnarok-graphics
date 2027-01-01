@@ -19,13 +19,6 @@ bool hexKey(const std::string& key) {
     return key.size() == 32 && key.find_first_not_of("0123456789abcdef") == std::string::npos;
 }
 
-size_t queued() {
-    size_t n = 0;
-    for (const auto& f : fake::windows().files)
-        if (f.first.rfind(fake::path(L"uaro-graphics\\reports\\queued-"), 0) == 0) ++n;
-    return n;
-}
-
 }  // namespace
 
 TEST(the_computer_key_is_made_once) {

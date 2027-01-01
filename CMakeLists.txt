@@ -177,7 +177,7 @@ if(WIN32 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
     target_link_libraries(uaro-render64 PRIVATE uagfx_core)
     target_link_options(uaro-render64 PRIVATE -static -static-libgcc -static-libstdc++ -s)
 
-    # 2.3: uaro-studio.exe, uaRO Studio (docs/superpowers/specs/2026-10-18-texture-studio-design.md) - 64-bit, its
+    # 2.3: uaro-studio.exe, uaRO Studio (the design 2026-10-18-texture-studio) - 64-bit, its
     # engine a copy of uaro-render64.exe; the settings app's UI kit and texts.
     file(GLOB UAGFX_STUDIO_SOURCES CONFIGURE_DEPENDS src/studio/*.cpp)
     add_executable(uaro-studio WIN32 ${UAGFX_STUDIO_SOURCES} src/app/ui.cpp src/app/text.cpp src/app/utf16.cpp
@@ -210,8 +210,8 @@ elseif(WIN32)
     target_link_options(ddraw PRIVATE -static -static-libgcc -static-libstdc++ -s
                         "-Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/ddraw.map" "-Wl,--entry=_uagfxEntry@12")
 
-    # 3.0.1-beta.5: our own libraries in place of the client's old ones (docs/superpowers/specs/
-    # 2026-10-23-own-client-libraries-design.md) - uaRO Graphics puts them in the game's root, the originals aside.
+    # 3.0.1-beta.5: our own libraries in place of the client's old ones (the design
+    # 2026-10-23-own-client-libraries) - uaRO Graphics puts them in the game's root, the originals aside.
     add_library(cps SHARED src/clientlibs/cps.cpp src/clientlibs/cps.def)  # zlib's two functions over libdeflate
     set_target_properties(cps PROPERTIES PREFIX "" OUTPUT_NAME "cps")
     target_compile_options(cps PRIVATE -Wall -Wextra)
@@ -281,6 +281,7 @@ else()
                        DEPENDS shader_functions src/win/gpu/shaders.cpp tests/shader_functions.txt VERBATIM)
     target_sources(uagfx_tests PRIVATE ${UAGFX_SHADER_TEXT}/shader_functions.inc)
     target_include_directories(uagfx_tests PRIVATE tests ${UAGFX_SHADER_TEXT})
+    target_compile_options(uagfx_tests PRIVATE -Wall -Wextra)  # 3.0.29-beta.61: as the program's own sources
     target_link_libraries(uagfx_tests PRIVATE uagfx_uikit uagfx_core uagfx_pad)
     target_compile_definitions(uagfx_tests PRIVATE UAGFX_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME uagfx_tests COMMAND uagfx_tests)

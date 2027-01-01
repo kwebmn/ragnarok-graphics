@@ -14,6 +14,7 @@
 #include <iterator>
 #include <string>
 
+#include "core/effect_costs.hpp"
 #include "core/grass3d.hpp"
 #include "core/holiday_tree.hpp"
 #include "core/snow_light.hpp"
@@ -5890,12 +5891,6 @@ void Renderer11::timeFrame() {
     const ULONGLONG now = GetTickCount64();
     if (!recentSince_) recentSince_ = now;
     if (now - recentSince_ >= 500 && recentFrames_) {  // 2.2.1: twice a second, for the frame counter
-        static const char* const kPasses[kEffectTimes11] = {"actor_shadows", "lights", "night", "grade",
-                                                             "mist", "weather", "ao", "bloom",
-                                                             "steps", "heat", "shafts",
-                                                             "glow", "water", "floor", "grass", "world",
-                                                             "interface", "water_more", "ground_life",
-                                                             "anime"};
         recent_.gpuMs = recentMs_ / recentFrames_;
         recent_.presentMs = recentPresentMs_ / recentFrames_;  // 3.0.19-beta.8 (core/present_watch)
         recentPresentMs_ = 0.0;
@@ -5907,7 +5902,7 @@ void Renderer11::timeFrame() {
             // the effects' costs (keep_fps, the console) and the world's (2.5.16: keep_fps turns the world's
             // extras off when it is the world that is slow), not the interface's
             if (recentEffectMs_[e] > 0.0 && e != kTimeUi11)
-                recent_.effects[kPasses[e]] = recentEffectMs_[e] / recentFrames_;
+                recent_.effects[effect_costs::kTimedPasses11[e].key] = recentEffectMs_[e] / recentFrames_;
             recentEffectMs_[e] = 0.0;
         }
         ++recent_.serial;
@@ -6000,13 +5995,6 @@ void Renderer11::logGpu(ULONGLONG now) {
         LOG_INFO("GPU: %.2f ms of work a frame (%u frames in %.0f s)", gpuMs_ / gpuFrames_, gpuFrames_,
                  double(now - gpuSince_) / 1000.0);
         // 0.89: the effects one by one, as Direct3D 12's log has them
-        static const char* const kNames[kEffectTimes11] = {"characters' shadows", "torches' light", "night",
-                                                            "colour", "mists", "weather", "soft shadows",
-                                                            "bloom", "footprints", "heat haze",
-                                                            "light in the air",
-                                                            "glow", "water's copies",
-                                                            "floor reflections", "grass", "", "", "",
-                                                            "living ground"};
         if (effectMs_[kTimeWorld11] > 0.0 || effectMs_[kTimeUi11] > 0.0)  // 2.5.15
             LOG_INFO("GPU: the game's world %.2f ms a frame (the effects drawn amid it too), its interface %.2f ms",
                      effectMs_[kTimeWorld11] / gpuFrames_, effectMs_[kTimeUi11] / gpuFrames_);
@@ -6014,7 +6002,7 @@ void Renderer11::logGpu(ULONGLONG now) {
         for (int e = 0; e < kEffectTimes11; ++e) {
             if (effectMs_[e] <= 0.0 || drawsTimer(e)) continue;
             char part[64];
-            std::snprintf(part, sizeof part, "%s%s %.2f ms", effects.empty() ? "" : ", ", kNames[e],
+            std::snprintf(part, sizeof part, "%s%s %.2f ms", effects.empty() ? "" : ", ", effectName11(e),
                           effectMs_[e] / gpuFrames_);
             effects += part;
         }
@@ -6085,14 +6073,9 @@ void Renderer11::logGpu(ULONGLONG now) {
 }
 
 const char* Renderer11::effectName11(int e) {
-    static const char* const kNames[kEffectTimes11] = {"characters' shadows", "torches' light", "night",
-                                                        "colour", "mists", "weather", "soft shadows",
-                                                        "bloom", "footprints", "heat haze",
-                                                        "light in the air", "glow", "water's copies",
-                                                        "floor reflections", "grass", "the game's world",
-                                                        "the game's interface", "water's later draws",
-                                                        "living ground"};
-    return e >= 0 && e < kEffectTimes11 ? kNames[e] : "?";
+    static_assert(sizeof effect_costs::kTimedPasses11 / sizeof effect_costs::kTimedPasses11[0] == kEffectTimes11,
+                  "a name for each of EffectTime11");
+    return e >= 0 && e < kEffectTimes11 ? effect_costs::kTimedPasses11[e].words : "?";
 }
 
 // 3.0.5-beta.2: the gathered draws before it go to the card first, so that they fall into the span they belong to

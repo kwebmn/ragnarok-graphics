@@ -68,8 +68,8 @@ TEST(site_signin_words) {
     const sitesignin::Layout P = sitesignin::layout(1920, 1080, 1.0f, sh.way, false);
     const auto pw = sitesignin::words(P, sh, t);
     CHECK(has(pw, "me@x.ua") && has(pw, "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2"));
-    for (const auto [field, text] : {std::pair<sitesignin::Field, const char*>{sitesignin::Field::Email, "me@x.ua"},
-                                     {sitesignin::Field::Password, "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2"}}) {
+    for (const auto& [field, text] : {std::pair<sitesignin::Field, const char*>{sitesignin::Field::Email, "me@x.ua"},
+                                      {sitesignin::Field::Password, "\xE2\x80\xA2\xE2\x80\xA2\xE2\x80\xA2"}}) {
         sh.focus = field;  // 3.0.27-beta.84: the one typed into marked, its caret the window's
         for (const sitesignin::Words& x : sitesignin::words(P, sh, t)) CHECK_EQ(x.typed, x.text == text);
     }

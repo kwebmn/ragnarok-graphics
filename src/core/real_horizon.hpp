@@ -1,6 +1,6 @@
 #pragma once
 // 3.0.24-beta.58 (the owner 28.11: «сейчас горизонт немного слабый ... не то», «то что игрок описал, но для каждой
-// карты и местности отдельно»; docs/superpowers/specs/2026-11-28-real-horizon-design.md): the 3D view's real horizon -
+// карты и местности отдельно»; the design 2026-11-28-real-horizon): the 3D view's real horizon -
 // each outdoor map shows its real neighbours where the site's world sheet puts them. Here: which maps and where (cells
 // from this map's middle), which of them are landmarks (towns, castles), and how far ones are raised so they read
 // from afar («должно быть видно из далека», «K = 4, с подьемом»). No Windows here.

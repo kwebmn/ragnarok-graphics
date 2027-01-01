@@ -1,4 +1,4 @@
-// 3.0.24-beta.19 (docs/superpowers/plans/2026-11-27-interface-themes.md, task 4): Alt+O's rows of the interface's look
+// 3.0.24-beta.19 (the plan 2026-11-27-interface-themes, task 4): Alt+O's rows of the interface's look
 #include <string>
 #include <vector>
 

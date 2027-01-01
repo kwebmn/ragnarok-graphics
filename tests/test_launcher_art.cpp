@@ -1,4 +1,4 @@
-// 3.0.18-beta.193 (docs/superpowers/plans/2026-11-12-launcher.md Task 4): the launcher's art - uaRO HD's shots of the
+// 3.0.18-beta.193 (the plan 2026-11-12-launcher Task 4): the launcher's art - uaRO HD's shots of the
 // fountain in the package, read, laid over the window as a cover, the next one faded in
 #include <cstdint>
 #include <string>

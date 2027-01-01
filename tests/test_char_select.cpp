@@ -95,7 +95,6 @@ TEST(char_select_words_and_picture) {
     CHECK(has(w, "Tester") && has(w, "Wizard") && has(w, "Lv 99 / 50") && has(w, "Вільне місце"));
     CHECK(has(w, "HP 4200 / 5000") && has(w, "SP 900 / 1200") && has(w, "INT 99") && has(w, "1 / 3"));
     CHECK(has(w, "Увійти") && has(w, "Створити") && has(w, "Видалити") && has(w, "Назад"));
-    ;
 }
 
 // 3.0.18-beta.33: uaUI's characters - a card's face and its bars inside the card

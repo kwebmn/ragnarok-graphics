@@ -11,7 +11,7 @@
 
 namespace uagfx::refwin {
 
-// 3.0.18-beta.241 (docs/superpowers/plans/2026-11-13-reference-rewrite.md, stage 4): what is left of the old hand
+// 3.0.18-beta.241 (the plan 2026-11-13-reference-rewrite, stage 4): what is left of the old hand
 // layout of «Довідник» (core/reference_window, 3.0.11-beta.7 .. 3.0.18-beta.238) - the world map's painter. The live
 // window (win/reference_window, uikit/reference_live) lays out the rest; this paints the world map's picture at a box
 // (the target's pixels), says what is under a point of it and the words over it.

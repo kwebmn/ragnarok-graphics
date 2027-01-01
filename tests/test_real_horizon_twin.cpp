@@ -1,4 +1,4 @@
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 5): a map off the world sheet keeps today's
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 5): a map off the world sheet keeps today's
 // invented land - the CPU twin of the old bake shader into the same two layers (land near the horizon, none at the top)
 #include <cstdio>
 #include <vector>

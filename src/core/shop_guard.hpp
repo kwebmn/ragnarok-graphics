@@ -3,7 +3,7 @@
 
 namespace uagfx::shopguard {
 
-// 3.0.24-beta.21 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Решено владельцем 27.11»):
+// 3.0.24-beta.21 (the design 2026-11-27-item-windows-redesign, «Решено владельцем 27.11»):
 // what «Крамниця NPC» guards when selling - «обране» (the items' starred) never in the sale's list; a thing with a
 // card always asked, a refine of +5 and over asked - asked as the items' «asked twice»: the second click on the same
 // thing within kConfirmMs lets it go (the window's note says why the first did nothing)

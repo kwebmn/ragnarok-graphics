@@ -18,7 +18,7 @@
 
 namespace uagfx::win::uisheet {
 
-// 3.0.18-beta.28 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): a window or a card in
+// 3.0.18-beta.28 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): a window or a card in
 // RmlUi's markup as its own code lays it out - its glass, the boxes under the icons (cells, fields, buttons by the
 // theme's classes: .sh .cell, .sh .btn.main ...), the icons, the boxes over them (plates, pills, the tip), the words
 // where the window's core places them. Each window fills it by hand from its layout and state; drawn only (passive):

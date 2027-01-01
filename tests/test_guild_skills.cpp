@@ -1,4 +1,4 @@
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 1): uaRO's guild skills as its server has
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window, task 1): uaRO's guild skills as its server has
 // them - the table, the window's rows from what the server sent, the side panel's level lines, the shared cooldown
 #include <string>
 #include <vector>

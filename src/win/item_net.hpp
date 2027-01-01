@@ -7,7 +7,7 @@
 
 namespace uagfx::win::itemnet {
 
-// 3.0.24-beta.4 (docs/superpowers/specs/2026-11-25-items-via-packets-design.md, stage 1 «Склад»): the driver's own
+// 3.0.24-beta.4 (the design 2026-11-25-items-via-packets, stage 1 «Склад»): the driver's own
 // hold on the things - the server's packets (win/packet_tap) make the bag and the storage (core/item_state); an action
 // goes to the map server by the pad's session (uapad::runtime::sendPacket) and waits for its answer
 // (core/item_actions). On the game's thread.
@@ -24,7 +24,7 @@ void note(const std::string& words);
 itemactions::Result deal(bool buy, const itempackets::Pairs& rows);
 // 3.0.24-beta.18 (stage 4 «Лавка»): a purchase at a player's shop ({place, amount}: the place as its list gave it)
 itemactions::Result vend(uint32_t merchant, const itempackets::Pairs& rows);
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): «Речі»'s and
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 2): «Речі»'s and
 // «Спорядження»'s own - a bag thing used, worn (at `places`), taken off, dropped; the cell waits for the server
 // 3.0.24-beta.22 (the spec's «Скільки штук»: «предел по весу и месту: «у склад влізе 87»»): how many of `count` of a
 // thing (`id`) fit where it goes - the bag (its weight, 100 places), the cart (its weight and places as 0x0121 tells),

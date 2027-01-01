@@ -119,7 +119,7 @@ TEST(trade_window_the_partners_changes_after_your_ready) {
 }
 
 
-// 3.0.24-beta.24 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Обмін»: «красной рамкой — то,
+// 3.0.24-beta.24 (the design 2026-11-27-item-windows-redesign, «Обмін»: «красной рамкой — то,
 // что другой положил (и зени, что выставил) за 5 с до своего «Готово»»; the plan's task 10): each of the partner's
 // slots and their zeny keep when they last changed; at your «Готово» what changed within 5 s before it turns red
 TEST(trade_window_the_partners_changes_just_before_your_ready) {

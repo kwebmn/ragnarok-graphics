@@ -1,4 +1,4 @@
-// 3.0.24-beta.22 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Скільки штук»: «предел по весу
+// 3.0.24-beta.22 (the design 2026-11-27-item-windows-redesign, «Скільки штук»: «предел по весу
 // и месту: «у склад влізе 87»»; the plan's task 7): how many of a stack fit where it goes, and the count's quick
 // choices 1 / 10 / half / all
 #include "core/ask_card.hpp"

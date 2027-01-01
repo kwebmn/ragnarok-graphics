@@ -5,7 +5,7 @@
 #include "core/gpu_timing.hpp"
 #include "core/json.hpp"
 
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 2): the MCP's perf - the game's frames of
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 2): the MCP's perf - the game's frames of
 // the seconds asked (core/frame_stats), the card's last half second (GpuTiming, its passes), what the frames stand on
 namespace uagfx::mcpperf {
 

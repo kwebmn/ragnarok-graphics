@@ -91,7 +91,7 @@ struct Texts {
     std::string fresh;                  // 3.0.11-beta.112: «нове»
     std::string all;  // 3.0.11-beta.115: set - every thing's tip says it («Склад»: «двічі клік — у сумку»)
     std::string worn;  // 3.0.11-beta.118: «вдягнуто»
-    // 3.0.24-beta.20 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Общие детали»): the keys'
+    // 3.0.24-beta.20 (the design 2026-11-27-item-windows-redesign, «Общие детали»): the keys'
     // hint under the grid (core/item_ui hintOf), "" none
     std::string keys;
 };

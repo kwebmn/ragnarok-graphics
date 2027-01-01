@@ -462,7 +462,7 @@ std::vector<Words> menuWords(const MenuLayout& M, const std::vector<MenuItem>& i
     return out;
 }
 
-// 3.0.18-beta.41 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): «Полиця» as the markup's
+// 3.0.18-beta.41 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): «Полиця» as the markup's
 // data (core/ui_sheet_model) - paint()'s, paintCharacters()' and paintMenu()'s lines, each the same box, icon and
 // portrait into the model (the cards cut at the row while they glide)
 namespace {

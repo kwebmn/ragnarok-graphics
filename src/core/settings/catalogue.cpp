@@ -230,7 +230,7 @@ std::vector<Group> build() {
                          D("view3d.dense_crowns").need(kCrowns).need("effects.leaves_card"),
                          D("view3d.crown_volume").need(kCrowns).need("effects.leaves_card")}));
     // --- «Інтерфейс»
-    // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the theme first, the groups
+    // 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign): the theme first, the groups
     // and the accent in the full mode
     out.push_back(group(Area::Interface, Text::InterfaceSecTheme,
                         {B("interface.theme"), D("interface.accent"),

@@ -616,7 +616,7 @@ TEST(window_panel_rounds_as_lround) {
     CHECK(std::fabs(panel::length(3, 4) - 5.0f) < 1e-6f && panel::length(0, 0) == 0.0f);
 }
 
-// 3.0.18-beta.57 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 1): while uaUI draws, the words'
+// 3.0.18-beta.57 (the plan 2026-11-10-uaui-possibilities, stage 1): while uaUI draws, the words'
 // width is the drawing engine's own (a pixel over), so the plates made from it hold the letters it draws
 TEST(window_panel_words_width_asks_the_drawing_engine_when_one_is_set) {
     const float table = panel::wordsWidth("123 / 456", 12.5f, true);

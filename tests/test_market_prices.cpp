@@ -1,4 +1,4 @@
-// 3.0.24-beta.29 (docs/superpowers/plans/2026-11-27-site-market-prices.md, task 1; the spec's «Цены с рынка сайта»:
+// 3.0.24-beta.29 (the plan 2026-11-27-site-market-prices, task 1; the spec's «Цены с рынка сайта»:
 // «показывать «на ринку сайту від X z (N пропозицій)» по текущим лотам и среднюю — только при трёх сделках и
 // больше»): the site's live.json market lines carry the deals' average and their count after the lots
 // ([item, cheapest, lots, pieces, average, deals]); an old site's four fields still read

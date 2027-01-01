@@ -13,7 +13,7 @@ float lum(uint32_t c) {
 }
 }  // namespace
 
-// 3.0.18-beta.13 (the concept's themes; docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 6): the parts'
+// 3.0.18-beta.13 (the concept's themes; the plan 2026-11-09-uaui-migration, stage 6): the parts'
 // colours and corners by the theme chosen
 TEST(ui_theme_standard_keeps_everything) {
     const uitheme::Theme t = uitheme::named("standard");
@@ -21,7 +21,7 @@ TEST(ui_theme_standard_keeps_everything) {
     CHECK(t.radius == 1.0f && t.edge == 1.0f);
 }
 
-// 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): dark and light
+// 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): dark and light
 // for every window, a tone per group, the accent's colour
 TEST(ui_theme_light_turns_grounds_light_and_words_dark) {
     uitheme::Look look;

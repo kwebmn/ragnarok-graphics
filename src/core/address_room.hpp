@@ -15,7 +15,7 @@ struct Region {
     uint64_t base = 0, size = 0;
     Kind kind = Kind::Free;
     Use use = Use::Private;
-    std::string name;  // a module's or a mapped file's (its file name)
+    std::string name{};  // a module's or a mapped file's (its file name)
 };
 struct Owner {
     std::string name;

@@ -8881,7 +8881,7 @@ constexpr Entry kTexts[] = {
      "группы окон и цвет акцента. Свои цвета: uaro-graphics\\ui\\palette.txt."},
     {Text::InterfaceThemeDark, "Dark", "Темна", "Тёмная"},
     {Text::InterfaceThemeLight, "Light", "Світла", "Светлая"},
-    // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the groups and the accent
+    // 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign): the groups and the accent
     {Text::InterfaceSecTheme, "Theme and colours", "Тема й кольори", "Тема и цвета"},
     {Text::InterfaceThemeSame, "as the rest", "як усе", "как всё"},
     {Text::InterfaceThemeGroupHint,
@@ -9141,11 +9141,11 @@ constexpr Entry kTexts[] = {
     {Text::LauncherCheckFailed, "not checked", "не вдалося перевірити", "не удалось проверить"},
     {Text::LauncherCheck, "Check", "Перевірити", "Проверить"},
     {Text::LauncherChannelBeta, "Beta", "Бета", "Бета"},
-    // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the game interface's theme
+    // 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign): the game interface's theme
     {Text::LauncherUi, "Interface", "Інтерфейс", "Интерфейс"},
     {Text::LauncherUiDark, "Dark", "Темний", "Тёмный"},
     {Text::LauncherUiLight, "Light", "Світлий", "Светлый"},
-    // 3.0.24-beta.20 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): the item windows' keys
+    // 3.0.24-beta.20 (the design 2026-11-27-item-windows-redesign): the item windows' keys
     // 3.0.24-beta.50 (the audit 28.11, item 6: «ПКМ — опис» here, «ПКМ — картка» over the thing): one word - the card
     {Text::ItemHintItems, "Right click - the card · Alt+right click - move whole",
      "ПКМ — картка · Alt+ПКМ — перенести цілим", "ПКМ — карточка · Alt+ПКМ — перенести целиком"},
@@ -10952,7 +10952,7 @@ constexpr Entry kTexts[] = {
     {Text::ItemsVendTooHeavy, "Too heavy", "Заважко", "Слишком тяжело"},
     {Text::ItemsVendRefused, "The shop has not so many any more", "У лавці вже немає стільки",
      "В лавке уже нет столько"},
-    // 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2)
+    // 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 2)
     // 3.0.24-beta.31 (core/play_limit): the server's daily play-time limit - the chat's line, the box after its kick
     {Text::PlayLimitReached, "Daily play-time limit ({1} h) reached - the server disconnects you in {2} s.",
      "Денний ліміт гри ({1} год) вичерпано — сервер від'єднає вас через {2} с.",

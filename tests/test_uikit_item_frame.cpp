@@ -1,4 +1,4 @@
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 1): the item windows' common
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 1): the item windows' common
 // frame laid out by RmlUi with the built-in theme - the head (its title with the count, its key, a drawn ✕), the six
 // tabs one under another on the left, the grid beside them, the keys' hint under it, the weight and zeny at the bottom
 #include <cmath>

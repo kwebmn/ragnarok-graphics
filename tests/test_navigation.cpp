@@ -53,7 +53,7 @@ TEST(nav_detailed_lists_eight_pages) {
                                                         View::GameChat, View::Service, View::Help}));
 }
 
-// 3.0.18-beta.193 (the launcher, docs/superpowers/specs/2026-11-12-launcher-design.md): the app opens on the launcher;
+// 3.0.18-beta.193 (the launcher, the design 2026-11-12-launcher): the app opens on the launcher;
 // «Гра» leaves the settings' list (the launcher is it), the settings behind the gear open on «Головна»; its row
 // («Запускати гру одразу») is «Сервіс»'s
 TEST(views_open_on_main_the_launcher_out_of_the_list) {

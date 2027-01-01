@@ -12,7 +12,7 @@ namespace uagfx::uitheme {
 // interface's parts drawn by uaUI (core/ui_scene) in a theme - their colours through it, their corners and edges by
 // its factors; uaro-graphics\ui\palette.txt over it («#RRGGBB = #RRGGBB», «radius = 0.5», «edge = 1.5», «#» a
 // remark).
-// 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): two tones, dark
+// 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): two tones, dark
 // (the colours as drawn) and light (the greys turned over: the spec's ground #f6f8fc, cells white, words #181c26);
 // a tone per group of windows; the accent (the gold) in a colour chosen. The old classic and contrast: dark.
 enum class Greys : uint8_t { Keep, Light };

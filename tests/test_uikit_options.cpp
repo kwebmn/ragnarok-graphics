@@ -921,7 +921,7 @@ TEST(uikit_options_a_check_s_card_and_its_buttons) {
     rmlhost::close(doc);
 }
 
-// 3.0.24-beta.19 (docs/superpowers/plans/2026-11-27-interface-themes.md, task 4): the theme as two pictures of a
+// 3.0.24-beta.19 (the plan 2026-11-27-interface-themes, task 4): the theme as two pictures of a
 // window, the accent's chips with their dots, «свій колір»'s palette and field under them - each a list of its own,
 // made only in its row (a row of chips makes none of them)
 TEST(uikit_options_theme_pictures_accent_dots_and_palette) {

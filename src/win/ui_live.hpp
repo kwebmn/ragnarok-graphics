@@ -14,7 +14,7 @@
 
 namespace uagfx::win::uilive {
 
-// 3.0.18-beta.73 (docs/superpowers/plans/2026-11-10-uaui-big-six.md, F: input through the library): a window of the
+// 3.0.18-beta.73 (the plan 2026-11-10-uaui-big-six, F: input through the library): a window of the
 // driver's as a live uaUI document - its markup laid out by RmlUi (flexbox), pointed at by RCSS, clicked by its data
 // events; the part keeps its place, its drag (a press on its ground), the stack's order, its shadow and the blocker.
 // Elements of class «ctl» are its controls; the pad walks the elements the `targets` selector picks (a gold ring on

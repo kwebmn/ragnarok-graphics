@@ -1,4 +1,4 @@
-// 3.0.24-beta.57 (docs/superpowers/plans/2026-11-28-full-check-probe-tour.md, task 1): the full check's setting
+// 3.0.24-beta.57 (the plan 2026-11-28-full-check-probe-tour, task 1): the full check's setting
 // probe - what it leaves alone, the value it tries, the frame's change, the card's passes, the log's errors, and its
 // steps frame by frame (the window minimised, a shader still compiling, a value the game never takes)
 #include <string>

@@ -14,7 +14,7 @@ class ElementDocument;
 
 namespace uagfx::uikit::stats {
 
-// 3.0.18-beta.101 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md, group 3): «Характеристики» (Alt+A) live - its
+// 3.0.18-beta.101 (the plan 2026-11-10-uaui-live-drag, group 3): «Характеристики» (Alt+A) live - its
 // head laid out by RmlUi (the title, its key, the tabs «Персонаж» / «Планування» / «Довідка», the free points' chip,
 // ×), its body a layered one (uikit/layered): the tables, formulas and plans keep core statwin's places; the rows,
 // «+», the plan's − + ‹ › and chips, the class's arrows are elements of their own there.

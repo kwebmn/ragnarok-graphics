@@ -207,7 +207,7 @@ static void frameInner(HWND game, double k, int targetWidth, int targetHeight) {
     block(s, game);
 }
 
-// 3.0.18-beta.35 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the controller's tiles
+// 3.0.18-beta.35 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the controller's tiles
 // in RmlUi's markup, line by line as core padtiles paints them - its glass, the hints' line, the tiles (the focused
 // gold) with their icons, A and B; the words as the part lays them out
 static void fillSheet(State& s, uisheet::Content& c) {

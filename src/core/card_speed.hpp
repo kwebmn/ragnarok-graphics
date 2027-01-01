@@ -3,7 +3,7 @@
 
 // 3.0.4-beta.35 (the user: «у людей отключается трава на слабых видеокартах»): a card weak by its memory (Direct3D 11,
 // or under 4 GB of its own - integrated graphics show a few hundred MB: a Radeon 780M 417) judged by how it draws.
-// 3.0.11-beta.58 (the autopilot, the owner: «делай»; docs/superpowers/specs/2026-10-30-autopilot-design.md): every
+// 3.0.11-beta.58 (the autopilot, the owner: «делай»; the design 2026-10-30-autopilot): every
 // card's automatic set walks the whole ladder - 0 «Без ефектів», 1 «Низькі», 2 «Середні», 3 «Високі» - to the highest
 // one it holds at the frame limit (60): a minute on the maps with the game at its frames and the card's own work at
 // most half a frame - the next set on trial; three minutes on it without the card holding the game back - kept, else

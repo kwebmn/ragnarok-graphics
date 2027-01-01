@@ -546,7 +546,7 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     s.shown = true;
 }
 
-// 3.0.18-beta.35 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): «Розміщення інтерфейсу»
+// 3.0.18-beta.35 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): «Розміщення інтерфейсу»
 // in RmlUi's markup, as core hudlayout paints it - each part's frame (gold, brighter pointed at or dragged; a part not
 // on the screen now fainter) and its tag, the guides while dragging, the corner's grip and its dots, the bar with
 // «Скинути» and «Готово»; the words where core hudlayout places them. The world's shade stays the driver's

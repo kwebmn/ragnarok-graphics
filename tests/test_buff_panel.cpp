@@ -27,10 +27,6 @@ bool inside(const panel::Box& outer, const panel::Box& inner) {
            inner.y + inner.h <= outer.y + outer.h + 1e-3f;
 }
 
-uint32_t pixel(const panel::Picture& p, float x, float y) {
-    return p.px[size_t(int(y)) * size_t(p.width) + size_t(int(x))];
-}
-
 }  // namespace
 
 TEST(buff_panel_debuffs_and_names) {

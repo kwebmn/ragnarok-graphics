@@ -10,7 +10,7 @@
 namespace uagfx::win::view3dwin {
 
 // 3.0.19-beta.6 (the owner: «давай попробуем, сделай побольше всего ... чтобы сразу получить качественную картинку»;
-// core/view3d, plan docs/superpowers/plans/2026-11-14-view3d.md): the 3D view. Ctrl+Shift+V: the game's own camera ->
+// core/view3d, plan the plan 2026-11-14-view3d): the 3D view. Ctrl+Shift+V: the game's own camera ->
 // behind the character -> from its eyes -> back. The game's camera build (uaRO.exe 0x4faf00) sent here: the game's yaw
 // ours, its build, then the eye and the view matrix (+0x94) and its inverse (+0xc4) ours, the renderer's projection
 // (0x6EE3D8: f0, f1, the culling's slopes) for the wider field of view - the game draws its world, its sprites and its

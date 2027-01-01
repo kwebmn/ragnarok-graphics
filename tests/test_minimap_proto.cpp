@@ -88,30 +88,17 @@ TEST(minimap_proto_way_zoom_and_big_map) {
     minimap::Scene sc;
     sc.map = minimap::MapSize{100, 100};
     sc.player = minimap::Cell{50, 50};
-    sc.path = {minimap::Cell{50, 50}, minimap::Cell{50, 60}, minimap::Cell{60, 60}};
-    // up, then right
-
+    sc.path = {minimap::Cell{50, 50}, minimap::Cell{50, 60}, minimap::Cell{60, 60}};  // up, then right
     sc.pin = true;
     sc.pinCell = minimap::Cell{60, 60};
-    ;
     const minimap::View v = minimap::view(sc.map, sc.player, 100, int(L.map.w));
-    float x = 0, y = 0;
-    minimap::cellToPanel(v, sc.map, minimap::Cell{50, 56}, x, y);
-    // on the way's first leg: gold
-
-    minimap::cellToPanel(v, sc.map, minimap::Cell{56, 54}, x, y);
-    // off it: the ground
-
-    sc.cells = minimap::cellsAt(0, sc.map);
-    // nearer: the same cells further from the middle
-
-    float near = 0, farX = 0;
+    sc.cells = minimap::cellsAt(0, sc.map);  // nearer: the same cells further from the middle
+    float near = 0, farX = 0, y = 0;
     minimap::cellToPanel(minimap::view(sc.map, sc.player, sc.cells, int(L.map.w)), sc.map, minimap::Cell{60, 50}, near,
                          y);
     minimap::cellToPanel(v, sc.map, minimap::Cell{60, 50}, farX, y);
     CHECK(near > farX);
     // the big map: the whole map fitted in the screen's middle, its cross, its marks' words
-
     const minimap::Big b = minimap::bigLayout(1920, 1080, 1.0f, sc.map);
     CHECK(b.x > 0 && b.y > 0 && b.x + b.w < 1920 && b.y + b.h < 1080 && b.map.w == b.map.h);
     CHECK(minimap::bigPartAt(b, b.close.x + 2, b.close.y + 2) == minimap::BigPart::Close);
@@ -254,17 +241,11 @@ TEST(minimap_proto_party_members) {
     minimap::Mark lis{minimap::Cell{70, 30}, 0, minimap::Glyph::Member, "Lis"};
     lis.dead = true;
     sc.marks = {tor, lis};
-    ;
     const minimap::View v = minimap::view(sc.map, sc.player, 100, int(L.map.w));
     float px = 0, py = 0;
     minimap::cellToPanel(v, sc.map, minimap::Cell{30, 70}, px, py);
-    // its face
-
-    // its ring
-
+    CHECK(minimap::markAt(L, sc, px + 1, py - 1) == 0);
     minimap::cellToPanel(v, sc.map, minimap::Cell{70, 30}, px, py);
-    // the dead one's ring
-
     CHECK(minimap::markAt(L, sc, px + 1, py - 1) == 1);
 }
 

@@ -3,7 +3,7 @@
 
 using namespace uagfx;
 
-// 3.0.18-beta.36 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5): a window's markup as plain data -
+// 3.0.18-beta.36 (the plan 2026-11-09-uaui-migration, stage 5): a window's markup as plain data -
 // a box as panel::roundRect takes it, a circle a round box, a line along an axis a thin box
 TEST(ui_sheet_model_boxes_circles_lines) {
     sheet::Layer l;

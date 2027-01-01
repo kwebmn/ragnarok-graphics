@@ -270,7 +270,7 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
     }
 }
 
-// 3.0.18-beta.34 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the keyboard in RmlUi's
+// 3.0.18-beta.34 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the keyboard in RmlUi's
 // markup, line by line as core osk paints it - its glass, the line's field, the keys (the focused gold, «Надіслати»
 // and a held Shift lit); the words where core osk places them
 static void fillSheet(State& s, uisheet::Content& c) {

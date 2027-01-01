@@ -380,7 +380,7 @@ void itemCard(State& s, One& o, uint32_t window) {
     if (known && !special)
         for (int i = 0; i < std::max(slotCount, 0); ++i)
             c.cards.push_back(cards[i] > 0 ? itemName(s, std::to_string(cards[i]), true) : "");
-    // 3.0.24-beta.22 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Картка речі»: «что даёт
+    // 3.0.24-beta.22 (the design 2026-11-27-item-windows-redesign, «Картка речі»: «что даёт
     // каждая вставленная карта»): under its words, each card's name and its effect (its own description's lines)
     if (known && !special) {
         bool spaced = false;
@@ -647,7 +647,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     block(s, c, game, Kind::Card);
 }
 
-// 3.0.18-beta.31 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): a thing's or a skill's
+// 3.0.18-beta.31 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): a thing's or a skill's
 // card in RmlUi's markup, line by line as core infocard paints it - its glass, the title's band, the icon, ✕, the
 // card's own picture, the slots (gold where a card sits); the words where core infocard places them
 static void fillSheet(One& o, uisheet::Content& c) {

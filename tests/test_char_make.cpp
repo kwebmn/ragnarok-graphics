@@ -11,25 +11,6 @@
 
 using namespace uagfx;
 
-namespace {
-
-charmake::Texts texts() {
-    charmake::Texts t;
-    t.title = "Новий персонаж";
-    t.name = "Ім'я";
-    t.nameHint = "4–23 літери";
-    t.hair = "Зачіска";
-    t.colour = "Колір";
-    t.pairsHint = "Очки переходять у парі: разом завжди 10";
-    t.make = "Створити";
-    t.cancel = "Скасувати";
-    const char* const stats[6] = {"STR", "AGI", "VIT", "INT", "DEX", "LUK"};
-    for (int i = 0; i < 6; ++i) t.stats[i] = stats[i];
-    return t;
-}
-
-}  // namespace
-
 // The game's pairs (FUN_0045c5f0): a point to STR 0x8b (INT gives it), to INT 0x8e, to AGI 0x8c (from LUK), to LUK
 // 0x90, to VIT 0x8d (from DEX), to DEX 0x8f; the giving stat keeps 1 at least
 TEST(char_make_pairs_and_the_games_buttons) {

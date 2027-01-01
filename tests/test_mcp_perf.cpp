@@ -1,4 +1,4 @@
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 2): the MCP's perf - the game's frames of
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 2): the MCP's perf - the game's frames of
 // the seconds asked, the card's last half second (its passes), what the frame stands on (API, card, power, memory)
 #include <cmath>
 #include <string>

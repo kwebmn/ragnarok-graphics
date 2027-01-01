@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 5): the real horizon's bake - a map's
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 5): the real horizon's bake - a map's
 // neighbours on the world sheet read from the game's files (their ground, models and water), each set where the sheet
 // puts it at this map's level, the landmarks raised by distance, drawn into the strip from over this map's middle; the
 // land under the gaps between them in this map's own colour. The files are read on the caller's thread one at a time,

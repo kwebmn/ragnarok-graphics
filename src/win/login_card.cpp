@@ -90,7 +90,7 @@ struct Veil {
 struct State {
     // 3.0.18-beta.69 (the big six, B): the veil and the shelf's note drawn by uaUI over its windows
     uisheet::Sheet veilSheet, toastSheet;
-    // 3.0.18-beta.107 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): the card live - laid out by RmlUi, its
+    // 3.0.18-beta.107 (the plan 2026-11-10-uaui-live-drag): the card live - laid out by RmlUi, its
     // boxes into core logincard's layout by name (refit); `options` what that layout was asked for
     LivePart<uikit::login::Model> live;
     lc::Options options;
@@ -1054,7 +1054,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
     blockBar(s, game);
 }
 
-// 3.0.18-beta.44 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the strip at the login's
+// 3.0.18-beta.44 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the strip at the login's
 // foot in RmlUi's markup, line by line as core loginchrome paints it - the server's status pill and its dot, the site's
 // news pill (gold edged), the languages' and the views' segmented pills (the chosen gold); the words where core
 // loginchrome places them

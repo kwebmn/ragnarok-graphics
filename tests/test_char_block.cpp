@@ -18,13 +18,6 @@ bool inside(const panel::Box& outer, const panel::Box& inner) {
            inner.y + inner.h <= outer.y + outer.h + 1e-3f;
 }
 
-uint32_t pixel(const panel::Picture& p, float x, float y) {
-    return p.px[size_t(int(y)) * size_t(p.width) + size_t(int(x))];
-}
-int red(uint32_t c) { return int((c >> 16) & 0xFF); }
-int green(uint32_t c) { return int((c >> 8) & 0xFF); }
-int blue(uint32_t c) { return int(c & 0xFF); }
-
 charblock::Data sora() {
     charblock::Data d;
     d.name = "Sora";
@@ -61,38 +54,6 @@ charblock::Texts texts() {
     t.fold = "Alt+V \xE2\x80\x94 згорнути";
     t.unfold = "Alt+V \xE2\x80\x94 розгорнути";
     return t;
-}
-
-// 3.0.11-beta.141: Sora's experience in numbers - 1 234 567 of 2 666 000 (46,3 %), the job's 71 800 of 100 000, the
-// base's pace 4,2 % an hour
-charblock::Data soraInNumbers() {
-    charblock::Data d = sora();
-    d.baseNow = 1234567;
-    d.baseNext = 2666000;
-    d.jobNow = 71800;
-    d.jobNext = 100000;
-    d.basePerHour = 111972;  // 4,2 % of 2 666 000
-    d.baseSession = 328000;
-    d.baseLast = 3456;
-    d.skillPoints = 2;
-    return d;
-}
-
-bool hasText(const std::vector<charblock::Words>& w, const std::string& text) {
-    return std::any_of(w.begin(), w.end(), [&](const charblock::Words& x) { return x.text == text; });
-}
-
-const charblock::Words* wordsOf(const std::vector<charblock::Words>& w, const std::string& text) {
-    const auto it = std::find_if(w.begin(), w.end(), [&](const charblock::Words& x) { return x.text == text; });
-    return it == w.end() ? nullptr : &*it;
-}
-
-panel::Picture canvas(const charblock::Layout& L) {
-    panel::Picture p;
-    p.width = L.w;
-    p.height = L.h;
-    p.px.assign(size_t(L.w) * size_t(L.h), 0u);
-    return p;
 }
 
 }  // namespace
@@ -199,7 +160,6 @@ TEST(char_block_durations) {
     CHECK(charblock::duration(125, "год", "хв") == "2 год 5 хв" && charblock::duration(120, "год", "хв") == "2 год");
     CHECK(charblock::duration(768, "год", "хв") == "13 год" && charblock::duration(70000, "год", "хв") == "> 999 год");
 }
-
 
 // 3.0.24-beta.50 (the audit 28.11, item 8: «+4 очки» a word alone on its line): the free points are buttons - the
 // stats' opens «Характеристики», the skills' «Навички»; the other chips (arrows, broken things) words as before

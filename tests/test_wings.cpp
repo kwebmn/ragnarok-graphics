@@ -1,5 +1,5 @@
 // 3.0.18-beta.230 (the owner: wings on the characters - concept https://claude.ai/artifact/S1rYPnLYM9yByk6wz5FTok,
-// spec docs/superpowers/specs/2026-11-13-wings-design.md): big wings on whoever wears one of nine GM-only headgears,
+// spec the design 2026-11-13-wings): big wings on whoever wears one of nine GM-only headgears,
 // drawn from the uaRO HD client's garment sets and their recolours
 #include <cmath>
 #include <cstring>

@@ -260,7 +260,7 @@ TEST(login_shelf_site_menu) {
     CHECK((loginshelf::menu(c) == std::vector<M>{M::Edit, M::GamePassword}));
 }
 
-// 3.0.18-beta.41 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5): uaUI's «Полиця» - what paint()
+// 3.0.18-beta.41 (the plan 2026-11-09-uaui-migration, stage 5): uaUI's «Полиця» - what paint()
 // draws as the markup's data: the cards cut at the row, the buttons' plates outside it, a portrait for an art
 TEST(login_shelf_sheet_holds_what_it_paints) {
     const loginshelf::Layout L = loginshelf::layout(1920, 1080, 1.0f, 2, 0, true);

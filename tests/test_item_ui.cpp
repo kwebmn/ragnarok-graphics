@@ -1,4 +1,4 @@
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 1): the item windows' common
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 1): the item windows' common
 // parts - the weight's (and places') bar, the head with its count, each window's keys' hint, the font's letters
 #include <string>
 

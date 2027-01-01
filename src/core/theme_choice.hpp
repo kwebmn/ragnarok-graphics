@@ -8,7 +8,7 @@
 
 namespace uagfx::themechoice {
 
-// 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): what Alt+O's rows of
+// 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): what Alt+O's rows of
 // the interface's look show - the theme as two pictures (dark, light), the accent's chips with their colours, and
 // «свій колір»'s palette (3 rows x 10 hues) with its field «#RRGGBB»
 bool swatchRow(const std::string& key);  // interface.theme alone

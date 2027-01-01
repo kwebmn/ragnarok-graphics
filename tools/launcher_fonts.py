@@ -1,4 +1,4 @@
-# 3.0.18-beta.193 (the launcher, docs/superpowers/specs/2026-11-12-launcher-design.md): the launcher's fonts -
+# 3.0.18-beta.193 (the launcher, the design 2026-11-12-launcher): the launcher's fonts -
 # static instances of Google Fonts' variable Exo 2 and Cinzel, subset for the launcher's words
 # (third_party/launcher_fonts). Run: python3 -I tools/launcher_fonts.py <Exo2[wght].ttf | Cinzel[wght].ttf> <dir>
 import sys

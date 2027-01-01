@@ -272,7 +272,7 @@ sheet::Text fieldOf(const ls::Words& w) {  // 3.0.27-beta.84: with the one typed
     return t;
 }
 
-// 3.0.18-beta.41 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): «Полиця» and «Персонажі»
+// 3.0.18-beta.41 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): «Полиця» and «Персонажі»
 // as the markup's data - core loginshelf's sheetOf (the cards cut at the row), the menu over them, the words (the
 // cards' within the row)
 void model(State& s) {

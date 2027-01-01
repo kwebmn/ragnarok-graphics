@@ -29,21 +29,6 @@ rsm::Model bed() {
     return m;
 }
 
-// A cell of the ground, side 10, its corners at height y
-void cell(std::vector<seams::Triangle>& out, int ix, int iz, float y) {
-    seams::Vertex c[4];
-    for (int k = 0; k < 4; ++k) {
-        c[k].pos[0] = float(ix + (k & 1)) * 10.0f;
-        c[k].pos[1] = y;
-        c[k].pos[2] = float(iz + (k >> 1)) * 10.0f;
-    }
-    seams::Triangle a, b;
-    a.v[0] = c[0], a.v[1] = c[1], a.v[2] = c[2];
-    b.v[0] = c[2], b.v[1] = c[1], b.v[2] = c[3];
-    out.push_back(a);
-    out.push_back(b);
-}
-
 }  // namespace
 
 TEST(grass_beds_know_the_round_bed) {

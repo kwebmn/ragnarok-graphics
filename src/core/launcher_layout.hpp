@@ -5,7 +5,7 @@
 namespace uagfx::launcherview {
 
 // 3.0.18-beta.193 (the owner: «первый экран... очень сложный, новый пользователь может испугаться... учти, что это
-// игра, а не приложение»; docs/superpowers/specs/2026-11-12-launcher-design.md): the places of the launcher - the
+// игра, а не приложение»; the design 2026-11-12-launcher): the places of the launcher - the
 // first screen of uaro-graphics.exe - at a window's client size in pixels and Windows' scale (1 at 96 DPI). Designed
 // at 1280 x 720: a top bar, «Що нового» on the left (the update card, the site's news), four icons at the bottom left,
 // the look line, the big button and the version at the bottom right; a plate over the icons when one is asked.
@@ -43,7 +43,7 @@ struct Layout {
     Box check;
     Box channel[2];
     Box account;  // 3.0.18-beta.205 (the owner: «кнопку создать аккаунт»): in the top bar, left of the server's pill
-    // 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md): «Інтерфейс» (its word in
+    // 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign): «Інтерфейс» (its word in
     // themeWord) and its two halves «Темний», «Світлий» - between the look line and the big button
     Box themeWord, theme[2];
 };

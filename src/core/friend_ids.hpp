@@ -6,7 +6,7 @@
 
 namespace uagfx::friendids {
 
-// 3.0.24-beta.27 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Група»: «Запросити»): the
+// 3.0.24-beta.27 (the design 2026-11-27-item-windows-redesign, «Група»: «Запросити»): the
 // friends' accounts by their names (the game's code page), for the party's invite (0x00fc takes an account; the
 // invite by a name, 0x02c4, has no handler on the server) - from the server's list 0x0201 (its length, then 32 bytes a
 // friend: the account, the character, the name 24); 0x020a (the account, the character) a friend gone. The server's

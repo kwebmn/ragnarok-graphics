@@ -15,7 +15,7 @@ class ElementDocument;
 
 namespace uagfx::uikit::guild {
 
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 5): «Гільдія» by hand in RmlUi as
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window, task 5): «Гільдія» by hand in RmlUi as
 // «Навички» is - the head (the emblem, the name, the level and who is in the game, Alt+G, ×), six tabs underlined (the
 // members' count, the master's points), the body (the tab's list, the side panel), the foot (points or the role's
 // line; the mouse's hints or the controller's buttons). Every list item a plain wrapper (its views a level down), so

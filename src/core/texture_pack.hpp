@@ -44,8 +44,8 @@ std::map<std::string, std::string> parseAliases(const std::string& text);
 struct IndexEntry {
     ai::Kind kind = ai::Kind::None;
     std::set<std::string> maps;
-    std::string model;  // "" not known: made before 1.6
-    std::string group;
+    std::string model{};  // "" not known: made before 1.6
+    std::string group{};
     bool operator==(const IndexEntry& o) const {
         return kind == o.kind && maps == o.maps && model == o.model && group == o.group;
     }

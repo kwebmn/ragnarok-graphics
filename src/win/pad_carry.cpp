@@ -219,7 +219,7 @@ static void frameInner(HWND game, double k, int targetWidth, int targetHeight) {
     s.shown = true;
 }
 
-// 3.0.18-beta.39 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the controller's carry in
+// 3.0.18-beta.39 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the controller's carry in
 // RmlUi's markup - the gold ring round the place focused, the thing over its top right corner, the hint's pill (under
 // the place, or over it with no room) with its words
 static void fillSheet(State& s, uisheet::Content& c) {

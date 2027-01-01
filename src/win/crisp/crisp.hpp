@@ -6,7 +6,7 @@
 
 namespace uagfx::win::crisp {
 
-// Stage 6, crisp text (docs/superpowers/specs/2026-10-13-stage6-crisp-text-design.md): the driver keeps a twin of
+// Stage 6, crisp text (the design 2026-10-13-stage6-crisp-text): the driver keeps a twin of
 // every game window picture at the window's real pixels and draws the windows' tiles from it. Called under the
 // driver's lock; the hooks take it themselves.
 

@@ -98,7 +98,7 @@ static void frameInner(State& s, bool on, double k, int targetWidth, int targetH
 
 namespace {
 
-// 3.0.18-beta.24 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the gains over the monsters
+// 3.0.18-beta.24 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the gains over the monsters
 // in RmlUi's markup - each a gold word with its outline, its middle at the monster, rising and fading; drawn only
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="xg" data-model="expgain" data-style-width="w + 'px'" data-style-height="h + 'px'">

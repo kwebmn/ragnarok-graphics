@@ -14,7 +14,7 @@ class ElementDocument;
 
 namespace uagfx::uikit::trade {
 
-// 3.0.18-beta.95 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): «Обмін» laid out by RmlUi - the two sides
+// 3.0.18-beta.95 (the plan 2026-11-10-uaui-live-drag): «Обмін» laid out by RmlUi - the two sides
 // (their heads with the «Готово» pill, five cells a row, the zeny row - yours a field), the warning, the three
 // buttons, the hint, the tip beside the pointed cell. refit() puts RmlUi's boxes into the window's core layout.
 struct CellV {

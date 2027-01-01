@@ -3,7 +3,7 @@
 
 namespace uagfx::uiglide {
 
-// 3.0.18-beta.58 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 2: [interface] uaui_motion): a bar's
+// 3.0.18-beta.58 (the plan 2026-11-10-uaui-possibilities, stage 2: [interface] uaui_motion): a bar's
 // shown value gliding to its real one - most of the way in 140 ms, eased out; at once with the motion off or the
 // first time
 struct Glide {

@@ -142,7 +142,7 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     s.shown = true;
 }
 
-// 3.0.18-beta.37 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the monster's card in
+// 3.0.18-beta.37 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the monster's card in
 // RmlUi's markup - its ground and the lines as the card lays them out
 static void fillSheet(State& s, uisheet::Content& c) {
     const float sc = s.scale;

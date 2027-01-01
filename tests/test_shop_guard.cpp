@@ -1,4 +1,4 @@
-// 3.0.24-beta.21 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Решено владельцем 27.11»:
+// 3.0.24-beta.21 (the design 2026-11-27-item-windows-redesign, «Решено владельцем 27.11»:
 // «Продажа NPC: «обране» в продажу не попадает; вещь с картой — всегда спрашиваем; заточка +5 и выше — спрашиваем»)
 #include "core/shop_guard.hpp"
 #include "test.hpp"

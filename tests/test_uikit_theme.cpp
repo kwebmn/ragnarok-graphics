@@ -1,4 +1,4 @@
-// 3.0.24-beta.19 (docs/superpowers/plans/2026-11-27-interface-themes.md, task 3): the live kits' own colours - the
+// 3.0.24-beta.19 (the plan 2026-11-27-interface-themes, task 3): the live kits' own colours - the
 // layered windows' (the login, the characters, «Характеристики») boxes and words - through the group's theme in use
 #include <array>
 #include <string>

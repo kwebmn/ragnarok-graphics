@@ -6,7 +6,7 @@
 namespace uagfx::settings::changelog {
 
 // 3.0.18-beta.192 (the owner: «хотелось бы ченжлог... что там происходит»; the launcher's «Журнал змін»,
-// docs/superpowers/specs/2026-11-12-launcher-design.md): every version's notes from uaro-graphics\notes\TEST.<lang>.md
+// the design 2026-11-12-launcher): every version's notes from uaro-graphics\notes\TEST.<lang>.md
 // - each «# uaRO Graphics X — <word>[ · YYYY-MM-DD]» heading and the points under it, the newest first as the file
 // has them.
 

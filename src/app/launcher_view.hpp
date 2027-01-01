@@ -20,7 +20,7 @@
 namespace uagfx::app {
 
 // 3.0.18-beta.193 (the owner: «первый экран... очень сложный, новый пользователь может испугаться... учти, что это
-// игра, а не приложение»; docs/superpowers/specs/2026-11-12-launcher-design.md): the launcher - the first screen of
+// игра, а не приложение»; the design 2026-11-12-launcher): the launcher - the first screen of
 // uaro-graphics.exe. One child window over the main window's client, painted by itself: the art of uaRO HD (the
 // fountain at dawn, by day, at sunset, in winter - one fading into the next every 20 s while the window is in front and
 // the game does not run), «Що нового» (the update's card, the site's news), four icons, the look line, the big button

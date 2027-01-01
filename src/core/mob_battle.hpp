@@ -15,7 +15,7 @@ namespace uagfx::mobbattle {
 // element (its type + its level x 20, as mob_db) - a weapon's ATK by its size (db/size_fix.txt), the blow by the
 // element (db/attr_fix.txt: a neutral blow on a Ghost 25 % at levels 1-2, none at 3-4)
 struct Mob {
-    int id, level, atk1, atk2, def, mdef, agi, vit, dex, attackDelay, size, element;
+    int id, level, atk1, atk2, def, mdef, agi, vit, dex, attackDelay, size = 0, element = 0;
 };
 const Mob* find(int id);  // null: not a monster of the server's
 

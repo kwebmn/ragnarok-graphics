@@ -1,4 +1,4 @@
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 4): the real horizon's strip kept on disk -
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 4): the real horizon's strip kept on disk -
 // read back whole under its own key, refused under another (an older bake, another K, a neighbour's file changed)
 #include <string>
 #include <vector>

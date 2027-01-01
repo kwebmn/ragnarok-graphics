@@ -1,4 +1,4 @@
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 4): the MCP's ui check - a window's faint
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 4): the MCP's ui check - a window's faint
 // words (light on light, R-8BCJAH's) and those its box cuts; the readable ones not named
 #include <string>
 

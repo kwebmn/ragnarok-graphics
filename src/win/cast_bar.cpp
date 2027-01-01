@@ -152,7 +152,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
     s.shown = true;
 }
 
-// 3.0.18-beta.38 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the cast over the hero in
+// 3.0.18-beta.38 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the cast over the hero in
 // RmlUi's markup, line by line as core castbar paints it - its pill, the skill's icon on its dark square, the bar,
 // its gold fill with the glow and the lighter upper half; the words where core castbar places them
 static void fillSheet(State& s, uisheet::Content& c) {

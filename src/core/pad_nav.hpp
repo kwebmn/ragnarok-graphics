@@ -5,7 +5,7 @@
 
 namespace uagfx::padnav {
 
-// 3.0.18-beta.60 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 4: «геймпад во всех окнах»): a
+// 3.0.18-beta.60 (the plan 2026-11-10-uaui-possibilities, stage 4: «геймпад во всех окнах»): a
 // window's clickable boxes walked by the D-pad - the next one the way pressed; none ahead: stays.
 // 3.0.27-beta.86 (F209): up and down the nearest by its distance along the way plus twice the gap across it, left and
 // right what stands in the same line first. Till then the distance of the middles, not the gap: from a narrow tab the

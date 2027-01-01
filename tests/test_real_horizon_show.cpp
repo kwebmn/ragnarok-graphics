@@ -1,4 +1,4 @@
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 6): what a renderer keeps of the baked
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 6): what a renderer keeps of the baked
 // strips - the one going up a few rows a frame (the land's rows, then the light's), shown once all are up, faded in
 // over kShowFadeMs; another ask than the one shown: not shown
 #include "core/real_horizon_show.hpp"

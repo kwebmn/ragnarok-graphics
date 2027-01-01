@@ -3,7 +3,7 @@
 
 namespace uagfx::chatkeys {
 
-// 3.0.26-beta.3 (the chat's way B, stage 1 - docs/superpowers/specs/2026-12-13-chat-b-design.md): one owner of the
+// 3.0.26-beta.3 (the chat's way B, stage 1 - the design 2026-12-13-chat-b): one owner of the
 // keys. Who has them - another field (a window's), the chat (the caret in its line) or the game - and what a key does
 // there, as one table (the owner 13.12: «стрелки работают в чате когда там курсор», Tab the next channel). No Windows
 // here: the glue (win/chat_window) reads the facts and does what the table says; the other hooks (the arrows' walk,

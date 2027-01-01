@@ -79,7 +79,7 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     s.shown = true;
 }
 
-// 3.0.18-beta.35 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the controller's hint line
+// 3.0.18-beta.35 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the controller's hint line
 // in RmlUi's markup, as core padhint paints it - its pill and each part's buttons; the words where core padhint places
 // them. A part of the screen (not a window)
 static void fillSheet(State& s, uisheet::Content& c) {

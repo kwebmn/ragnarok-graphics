@@ -6,7 +6,7 @@
 
 namespace uagfx::itemstate {
 
-// 3.0.24-beta.4 (docs/superpowers/specs/2026-11-25-items-via-packets-design.md: the owner's way 2 - «состояние по
+// 3.0.24-beta.4 (the design 2026-11-25-items-via-packets: the owner's way 2 - «состояние по
 // пакетам сервера»): the bag and the storage as the server tells them, in uAthena's packets for PACKETVER 7
 // (clif.c): the lists - stackables 0x01f0 (storage) / 0x01ee (bag), 18 bytes each from 4 (index, id, type, identified,
 // amount, equip, cards); equipment 0x00a6 / 0x00a4, 20 each (index, id, type, identified, its places, worn,

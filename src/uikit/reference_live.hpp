@@ -10,7 +10,7 @@
 
 namespace uagfx::uikit::reference {
 
-// 3.0.18-beta.239 (docs/superpowers/plans/2026-11-13-reference-rewrite.md, the owner's concept of 13.11): «Довідник»
+// 3.0.18-beta.239 (the plan 2026-11-13-reference-rewrite, the owner's concept of 13.11): «Довідник»
 // a live window of the new interface. The chrome (the header with «‹ Назад», «Головна», the title and its way, the
 // search field, the star, ✕; the rail of sections; the bottom's chips and keys) is the model's; the page's rows are
 // markup made by body() - blocks in two columns (the next into the shorter one), a list of more than 20 rows across

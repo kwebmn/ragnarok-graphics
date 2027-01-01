@@ -743,8 +743,8 @@ const std::vector<IniSetting>& iniSettings() {
         {"interface", "animations", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceAnimations,
          Text::InterfaceAnimationsHint, "", &C::animations},
         // 3.0.18-beta.7: the RmlUi spike's card (win/uaui)
-        // 3.0.18-beta.13: uaUI's theme; 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-
-        // design.md): dark or light for the whole interface, a tone per group, the accent
+        // 3.0.18-beta.13: uaUI's theme; 3.0.24-beta.19 (the design
+        // 2026-11-27-item-windows-redesign): dark or light for the whole interface, a tone per group, the accent
         {"interface", "theme", Page::Interface, Control::Choice, 0, 0, 0, {"dark", "light"},
          {Text::InterfaceThemeDark, Text::InterfaceThemeLight}, Text::InterfaceTheme, Text::InterfaceThemeHint, "",
          &C::uiTheme},

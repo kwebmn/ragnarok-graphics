@@ -217,7 +217,7 @@ static void frameInner(HWND game, unsigned codePage, double k, int targetWidth, 
     }
 }
 
-// 3.0.18-beta.32 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the chat wheel in RmlUi's
+// 3.0.18-beta.32 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the chat wheel in RmlUi's
 // markup, as core chatwheel paints it - the ring (<ua-ring>s: its ground, the sector pointed at gold, the sectors'
 // borders, the outer line), the middle's disc, the pages' and channels' chips (the chosen gold), the keyboard's, an
 // emotion's picture over each label; the words where core chatwheel places them

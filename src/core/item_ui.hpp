@@ -6,8 +6,8 @@
 
 namespace uagfx::itemui {
 
-// 3.0.24-beta.20 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Общие детали»; the plan
-// docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 1): what every item window shares - its keys'
+// 3.0.24-beta.20 (the design 2026-11-27-item-windows-redesign, «Общие детали»; the plan
+// the plan 2026-11-27-item-windows-old-layout, task 1): what every item window shares - its keys'
 // hint under it, the weight's (and the places') bar, the head with its count, the letters its words may hold. The
 // look: the theme's classes «.uw …» (core/ui_theme_css).
 enum class Window : uint8_t {

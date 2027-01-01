@@ -1049,7 +1049,7 @@ ua-log { display: block; overflow-y: auto; }
     font-size: 12dp; color: #cfd3dc; }
 .sw .ch:hover { background-color: #ffffff10; }
 .sw .ch.on { border-color: #e6cb8a; color: #e6cb8a; background-color: #e6cb8a1a; }
-/* 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): the theme as two
+/* 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): the theme as two
    pictures of a window, the accent's chips with their dots, «свій колір»'s palette (3 x 10) and its field under them.
    The pictures' colours in rgb(): never repainted by the theme (core/ui_theme rewrites #rrggbb alone) - they show the
    themes as they are; the ring round the chosen one in the accent */
@@ -1166,7 +1166,7 @@ scrollbarvertical sliderbar:hover { background-color: #ffffff70; }
 scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; height: 0; }
 /* 3.0.18-beta.94: the things' grid live («Речі», «Склад», «Візок» - uikit/item_grid_live): its boxes are the
    window's hit places (refit), so the sizes here are the window's - cells 48dp with 8dp between. 3.0.24-beta.20
-   (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the old game's layout): the head a row (the
+   (the design 2026-11-27-item-windows-redesign, the old game's layout): the head a row (the
    title with its count, the key, a drawn ✕), the six tabs one under another at the left (their words turned up),
    the keys' hint under the grid - 536dp wide */
 .lw.igl { width: 44.6667rem; padding: 0; font-size: 1rem; box-sizing: border-box; }
@@ -1898,7 +1898,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
     line-height: 2.1667rem;
           text-align: center; border-radius: 0.5833rem; color: #9aa3b5; font-size: 1.0833rem; }
 .stl .x.hot { background-color: #ffffff24; color: #ffffff; }
-/* 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): «Гільдія» as «Навички» (uikit/guild_live) -
+/* 3.0.22-beta.26 (the plan 2026-11-19-guild-window): «Гільдія» as «Навички» (uikit/guild_live) -
    a head, six tabs underlined, the tab's list with the side panel, a foot; 760 at scale 1 */
 .lw.gdw { width: 63.3333rem; padding: 0; font-size: 1rem; box-sizing: border-box; }
 .gdw .gwh { display: flex; align-items: center; height: 3.8333rem; padding: 0 4.3333rem 0 1.3333rem; }
@@ -2343,7 +2343,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
     background-color: #00000066; }
 .swh .mid .name { display: block; font-size: 13px; font-weight: bold; color: #eef2f8; text-align: center; }
 .swh .mid .title { display: block; font-size: 11px; color: #9aa3b5; }
-/* 3.0.18-beta.239 (docs/superpowers/plans/2026-11-13-reference-rewrite.md): «Довідник» a live window (uikit
+/* 3.0.18-beta.239 (the plan 2026-11-13-reference-rewrite): «Довідник» a live window (uikit
    reference_live) - its own classes under «rfw»; gold only for what is pressed and what is chosen, numbers white */
 .rfw { position: absolute; display: flex; flex-direction: column; font-family: Plex; font-size: 13.5dp; color: #eceff5;
        border-radius: 14dp; border: 1dp #ffffff17; box-sizing: border-box; }
@@ -2582,7 +2582,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .rfw .rmside { display: block; flex: 1; margin-left: 14dp; }
 .rfw.narrow .rmrow { flex-direction: column; }
 .rfw.narrow .rmside { margin: 12dp 0 0 0; flex: none; width: 100%; }
-/* 3.0.24-beta.20 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Общие детали»; the concept's
+/* 3.0.24-beta.20 (the design 2026-11-27-item-windows-redesign, «Общие детали»; the concept's
    bag_equip_dark.jpg): every item window's parts - the head (its title with the count, its key, a drawn ✕), the six
    tabs one under another on the left, the keys' hint under the window's body, the weight (places) and zeny at the
    bottom with its bar (ok, warn from 70 %, full - red - from 90 %: core/item_ui fillOf), the buttons (main, plain,

@@ -1,4 +1,4 @@
-// 3.0.24-beta.61 (docs/superpowers/plans/2026-11-29-near-ring.md, task 1; the owner 29.11: «Вариант 1: соседи в 3D
+// 3.0.24-beta.61 (the plan 2026-11-29-near-ring, task 1; the owner 29.11: «Вариант 1: соседи в 3D
 // вплотную», «всем»): this map's ground and its neighbours' merged into one - their cells where the world sheet puts
 // them, lifted, their textures and lightmaps after ours; ours kept wherever they meet; the seam eased; the ring alone
 // for the third mesh, moved to this map's middle

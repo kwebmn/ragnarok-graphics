@@ -1,5 +1,5 @@
-// 3.0.18-beta.193 (the owner: «первый экран... новый пользователь может испугаться»; docs/superpowers/plans/
-// 2026-11-12-launcher.md Task 3): the launcher's places at any window size and Windows' scale, what is under the mouse,
+// 3.0.18-beta.193 (the owner: «первый экран... новый пользователь может испугаться»; the plan
+// 2026-11-12-launcher Task 3): the launcher's places at any window size and Windows' scale, what is under the mouse,
 // what the big button says
 #include <cmath>
 #include <initializer_list>
@@ -252,7 +252,7 @@ TEST(launcher_layout_arrows_by_place) {
     CHECK_EQ(launcherview::nearestToward(b, -1, 1, 0), -1); // no part to start from
 }
 
-// 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): «Інтерфейс: Темний
+// 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): «Інтерфейс: Темний
 // | Світлий» between the look line and the big button - its word at the left, the two halves after it to the look
 // line's right edge; a click on each tells its half
 TEST(launcher_layout_theme_pair_sits_by_the_look_line) {

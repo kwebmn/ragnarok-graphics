@@ -8,7 +8,7 @@
 
 namespace uagfx::sheet {
 
-// 3.0.18-beta.36 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5): what a window's markup holds, as plain
+// 3.0.18-beta.36 (the plan 2026-11-09-uaui-migration, stage 5): what a window's markup holds, as plain
 // data a core part fills by hand next to its painter (win/ui_sheet turns it into RmlUi's elements) - boxes by their
 // colours (as panel::roundRect), the driver's pictures at their own size, the interface's icons, the words; a part
 // of them cut at `clip` (a scrolled body)

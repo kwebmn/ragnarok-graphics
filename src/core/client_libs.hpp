@@ -4,8 +4,8 @@
 
 namespace uagfx::client_libs {
 
-// 3.0.1-beta.5 (the user: our own libraries in place of the client's old ones; docs/superpowers/specs/
-// 2026-10-23-own-client-libraries-design.md): the DLLs uaRO.exe takes from its folder that uaRO Graphics puts in -
+// 3.0.1-beta.5 (the user: our own libraries in place of the client's old ones; the design
+// 2026-10-23-own-client-libraries): the DLLs uaRO.exe takes from its folder that uaRO Graphics puts in -
 // the package holds ours in uaro-graphics\clientlibs\, the game's own wait in uaro-graphics\original\.
 struct Lib {
     const char* file;  // in the game's root: "cps.dll"

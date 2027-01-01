@@ -10,7 +10,7 @@ namespace uagfx::updates {
 
 // 3.0.2-beta.5 (the user: the admin's new content packed into a GRF of his own, «grf в отдельную папку»): the GRFs
 // in <client>\updates\ over the game's archives - for the game (win/updates_hook.cpp) and the driver's own readers
-// (docs/superpowers/specs/2026-10-23-graphics-updates-design.md). The site's «Оновлення клієнта» brings them.
+// (the design 2026-10-23-graphics-updates). The site's «Оновлення клієнта» brings them.
 constexpr const char* kFolder = "updates";
 
 // A game file's name as the index knows it: ASCII letters in lower case, '/' as '\'; a CP949 character's second byte

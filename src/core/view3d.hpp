@@ -9,7 +9,7 @@
 namespace uagfx::view3d {
 
 // 3.0.19-beta.6 (the owner: «давай попробуем, сделай побольше всего ... чтобы сразу получить качественную картинку»;
-// concept https://claude.ai/artifact/RadnVxG35hjE9d8HgdqzAy, plan docs/superpowers/plans/2026-11-14-view3d.md): the
+// concept https://claude.ai/artifact/RadnVxG35hjE9d8HgdqzAy, plan the plan 2026-11-14-view3d): the
 // 3D view - the game's own camera (uaRO.exe 0x4faf00) put behind the character or in its eyes, the game then drawing
 // the world, its sprites (perspective already: 0x412d60) and its clicks through that camera. World y points down.
 enum class Mode : uint8_t { Off, Behind, First };

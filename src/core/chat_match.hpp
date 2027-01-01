@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.26-beta.4 (the chat's way B, stage 3 - docs/superpowers/specs/2026-12-13-chat-b-design.md): each line the game
+// 3.0.26-beta.4 (the chat's way B, stage 3 - the design 2026-12-13-chat-b): each line the game
 // pushes into its chat takes the kind of the chat packet whose words it carries. The packet tap (win/packet_tap) sees
 // a packet before the game handles it and the game's handler pushes its line, or its rows when it cuts a long one,
 // right after; a line no packet carries is the game's own. The events' lines: the game's echo of a pick-up, a

@@ -1,5 +1,5 @@
 // uaro-studio.exe (2.3): uaRO Studio, the developers' and testers' tool for the texture pack's pictures and the
-// driver's picture (docs/superpowers/specs/2026-10-18-texture-studio-design.md). 64-bit, linked statically.
+// driver's picture (the design 2026-10-18-texture-studio). 64-bit, linked statically.
 #include <windows.h>
 
 #include <commctrl.h>

@@ -90,7 +90,7 @@ TEST(item_packets_vend_purchase) {
     CHECK_EQ(itempackets::serverLength(0x0135), 7);
 }
 
-// 3.0.24-beta.20 (docs/superpowers/plans/2026-11-27-item-windows-old-layout.md, task 2): «Речі»'s own packets in
+// 3.0.24-beta.20 (the plan 2026-11-27-item-windows-old-layout, task 2): «Речі»'s own packets in
 // our client's numbering (uAthena packet_db.txt section packet_ver 22, 2007-05-07aSakexe) - useitem 0x009f 14
 // {index@4, account@10}, dropitem 0x0116 10 {index@5, amount@8}, equipitem 0x00a9 6 {index@2, places@4},
 // unequipitem 0x00ab 4 {index@2}; their answers' lengths

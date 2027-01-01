@@ -11,27 +11,6 @@
 
 using namespace uagfx;
 
-namespace {
-
-logincard::Texts texts() {
-    logincard::Texts t;
-    t.title = "uaRO";
-    t.subtitle = "Вхід у гру";
-    t.account = "Логін";
-    t.password = "Пароль";
-    t.remember = "Запам'ятати логін";
-    t.enter = "Увійти";
-    t.exit = "Вийти";
-    t.register_ = "Немає акаунта? Реєстрація на uaro.kiev.ua";
-    return t;
-}
-
-bool has(const std::vector<logincard::Words>& w, const std::string& text) {
-    return std::any_of(w.begin(), w.end(), [&](const logincard::Words& x) { return x.text == text; });
-}
-
-}  // namespace
-
 // The card at the screen's middle; the two fields one over the other, the box, the two buttons, the link at its foot;
 // the mouse on each part; the game's buttons: 0x78 enter, 0x9b exit, 0x93 the box
 TEST(login_card_places_and_the_mouse) {
@@ -66,7 +45,6 @@ TEST(login_card_fields_by_the_games_mask) {
     CHECK(!logincard::fieldPlaces(0x60, '*', 0x64, '*').known());  // no account field
     CHECK(!logincard::FieldPlaces{}.known());
 }
-
 
 // 3.0.22-beta.39 (the owner over the MCP: two «Вийти» side by side on the card - the game's and the site's): the site
 // chip's sign out says so («Вийти з сайту»), its link as wide as its words, at the line's right

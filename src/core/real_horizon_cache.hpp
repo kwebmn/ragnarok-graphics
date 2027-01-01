@@ -1,5 +1,5 @@
 #pragma once
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 4): the real horizon's strip kept on disk
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 4): the real horizon's strip kept on disk
 // (uaro-graphics\cache\horizon\<map>.hz) - a later visit reads it at once. Its key: the bake's version, the landmarks'
 // raise K, the world sheet's hash, each neighbour's name and size, the strip's size; another key - baked anew.
 #include <cstdint>

@@ -58,7 +58,7 @@ const char* kLive = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcs
 <div id="ring" class="ring"></div>
 </body></rml>)RML";
 
-// 3.0.24-beta.27 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Разговор с NPC»: «выбор —
+// 3.0.24-beta.27 (the design 2026-11-27-item-windows-redesign, «Разговор с NPC»: «выбор —
 // отдельный список, который ведут мышь (наведение, колесо, клик), клавиатура (↑ ↓, 1–5, Enter, Esc) и геймпад»; the
 // old game's menu window beside its talk): the choice's own live window - a row an option (its number, its words,
 // «last time»), placed by core/npc_menu right of the talk (else left, else under it); its keys and the pad's as the

@@ -2393,7 +2393,7 @@ TEST(config_mcp_off_by_default_port_8770) {
     CHECK(p && settings::tokenOf(*p, Config{}) == "8770");
 }
 
-// 3.0.24-beta.19 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, the themes): dark or light, a
+// 3.0.24-beta.19 (the design 2026-11-27-item-windows-redesign, the themes): dark or light, a
 // tone per group, the accent; the old classic and contrast dark, the glass windows gone
 TEST(config_theme_old_values_are_dark_and_glass_is_gone) {
     const Config c = parseConfig("[interface]\ntheme = contrast\nuaui_glass = 1\n");

@@ -885,7 +885,7 @@ Fonts* g_fonts = nullptr;  // made at the start (its texture source needs RmlUi'
 
 }  // namespace
 
-// 3.0.18-beta.57 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 1): the words' width as this engine
+// 3.0.18-beta.57 (the plan 2026-11-10-uaui-possibilities, stage 1): the words' width as this engine
 // draws them - its GDI face at the size RmlUi asks for (truncated to whole pixels); < 0 before the start
 float textWidth(const std::string& utf8, float px, bool bold) {
     State& s = state();

@@ -5,7 +5,7 @@
 
 namespace uagfx::guildskills {
 
-// 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md): uaRO's guild skills as its server has them
+// 3.0.22-beta.26 (the plan 2026-11-19-guild-window): uaRO's guild skills as its server has them
 // (db/guild_skill_tree.txt, skill_db.txt, skill_cast_db.txt; conf/battle guild_aura 31, emergency_call 11 - read on
 // kozak 19.11): the window's order and groups, each one's most and needs; Guild's Glory (max 0 there) never shown
 enum class Kind : uint8_t { Passive, Aura, Active };

@@ -5,7 +5,7 @@
 
 #include "core/settings/lang.hpp"
 
-// 3.0.24-beta.35 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 8; the owner 27.11: «давай все через
+// 3.0.24-beta.35 (the plan 2026-11-27-mcp-full-test, task 8; the owner 27.11: «давай все через
 // mcp»): the settings app's own MCP server - the watchdog beside the game (core/mcp_watch its tools), on 127.0.0.1 at
 // the game's [mcp] port + 1 while the app runs and [mcp] enabled is on. Its calls answered on its own thread; the
 // game's start (it needs the app's model) on the window's (kCall).

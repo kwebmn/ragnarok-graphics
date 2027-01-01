@@ -1,4 +1,4 @@
-// 3.0.24-beta.27 (docs/superpowers/plans/2026-11-27-other-windows-old-layout.md, task 5; the spec's «Група»:
+// 3.0.24-beta.27 (the plan 2026-11-27-other-windows-old-layout, task 5; the spec's «Група»:
 // «Запросити»): a friend's account by its name, from the server's list (0x0201 - its length, then 32 bytes a friend:
 // the account, the character, the name 24); a friend gone (0x020a) forgotten. The server's «friend added» (0x0209)
 // writes the account's low 16 bits alone (uAthena clif_friendslist_reqack: WFIFOW) - not taken. The invite: 0x00fc

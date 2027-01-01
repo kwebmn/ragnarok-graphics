@@ -3,7 +3,7 @@
 #include <string>
 
 // 3.0.22-beta.11 (the owner 19.11: «я хочу панорамы горизонта в клиенте красивые», «я хочу чтобы ты нарисовал это на
-// видеокарте, не генерировал с помощью ИИ готовое»; docs/superpowers/specs/2026-11-19-horizon-panoramas-design.md):
+// видеокарте, не генерировал с помощью ИИ готовое»; the design 2026-11-19-horizon-panoramas):
 // the 3D view's horizon. At a region's entry procedural land - this region's climate - is ray-marched into a 360° strip
 // (colour and coverage, normal, the sun's shadow and the haze) by the processor in the background
 // (win/gpu/horizon_baker); each frame the sky samples the strip and lights it by the night, the sun and the haze. Here:

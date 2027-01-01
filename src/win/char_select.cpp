@@ -52,7 +52,7 @@ constexpr int kPlaceClick = 0x8A, kInfoMsg = 8;
 using ModeMsgFn = uint32_t(__attribute__((thiscall)) *)(uint32_t mode, int msg, int a, int b, int c);
 
 struct State {
-    // 3.0.18-beta.106 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): live - its head and buttons by RmlUi, its
+    // 3.0.18-beta.106 (the plan 2026-11-10-uaui-live-drag): live - its head and buttons by RmlUi, its
     // cards layered
     LivePart<uikit::charpick::Model> live;
     int sheetGen = 0;

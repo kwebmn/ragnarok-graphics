@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """wings_pack.py HDGRF_DIR OUT.grf: the wings' garment sets (3.0.18-beta.230, the owner's wings on the characters -
-docs/superpowers/specs/2026-11-13-wings-design.md) out of the uaRO HD client's data.grf into one GRF 0x200 for
+the design 2026-11-13-wings) out of the uaRO HD client's data.grf into one GRF 0x200 for
 uaro-graphics\\wings.grf.
 
 HDGRF_DIR: /root/uagfx-tools/hdgrf (it reads the HD client's zip on Google Drive by ranges; its tables cached there).

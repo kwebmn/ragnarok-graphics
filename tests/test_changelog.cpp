@@ -1,4 +1,4 @@
-// 3.0.18-beta.192 (the launcher's «Журнал змін», docs/superpowers/plans/2026-11-12-launcher.md Task 2): every version's
+// 3.0.18-beta.192 (the launcher's «Журнал змін», the plan 2026-11-12-launcher Task 2): every version's
 // notes from uaro-graphics\notes\TEST.<lang>.md - its headings (with the date the ship script writes), its points
 #include <string>
 #include <vector>

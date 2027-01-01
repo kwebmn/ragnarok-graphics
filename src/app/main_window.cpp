@@ -1480,7 +1480,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcW(hwnd_, msg, wp, lp);
 }
 
-// --- 3.0.18-beta.193: the launcher (app/launcher_view, docs/superpowers/specs/2026-11-12-launcher-design.md) ---
+// --- 3.0.18-beta.193: the launcher (app/launcher_view, the design 2026-11-12-launcher) ---
 
 // 3.0.21-beta.6 (variant 4, step 4): no modes to choose - one for every player; the developer's button alone, while
 // it is the mode or after Ctrl+Shift+D

@@ -193,7 +193,7 @@ void Sheet::glyph(Content& c, int button, bool sony, float x, float y, float h) 
                            made(key, pw, ph, [&](panel::Picture& p) { paintPadBadge(p, button, sony, h); })});
 }
 
-// 3.0.18-beta.57 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 1: «текст всегда влезает»): a line
+// 3.0.18-beta.57 (the plan 2026-11-10-uaui-possibilities, stage 1: «текст всегда влезает»): a line
 // wider than its box as uaUI draws it shrinks to fit, down to 3/4 of its size (told once a text)
 static void fitWords(std::vector<Word>& words) {
     static std::set<std::string> told;

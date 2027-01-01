@@ -89,7 +89,7 @@ std::string mobName(int mob) {
     return m == index->mobs.end() ? "#" + std::to_string(mob) : m->second.name;
 }
 
-// 3.0.18-beta.25 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the MVP panel in RmlUi's
+// 3.0.18-beta.25 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the MVP panel in RmlUi's
 // markup - its card, the title, each MVP's name · map and its time left (green when back), the row pointed at lit;
 // drawn only (passive): the clicks and the blocker stay this part's; sizes by its own scale
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>

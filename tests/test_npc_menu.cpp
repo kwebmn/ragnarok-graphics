@@ -1,4 +1,4 @@
-// 3.0.24-beta.27 (docs/superpowers/plans/2026-11-27-other-windows-old-layout.md, task 4; the spec's «Разговор с
+// 3.0.24-beta.27 (the plan 2026-11-27-other-windows-old-layout, task 4; the spec's «Разговор с
 // NPC»: «выбор — отдельный список, который ведут мышь (наведение, колесо, клик), клавиатура (↑ ↓, 1–5, Enter, Esc) и
 // геймпад»): the choice's own list beside the talk - right of it 8 apart, else left, else under it, in the screen
 #include "core/npc_menu.hpp"

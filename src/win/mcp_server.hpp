@@ -10,7 +10,7 @@
 namespace uagfx::win::mcpwin {
 
 // 3.0.22-beta.32 (the owner 20.11: «мсп сервер, через который можно было бы управлять клиентом», «пускай будет мсп у
-// всех»; docs/superpowers/specs/2026-11-20-mcp-design.md): the client's MCP server - a thread of its own takes the
+// всех»; the design 2026-11-20-mcp): the client's MCP server - a thread of its own takes the
 // requests on 127.0.0.1 ([mcp] enabled, port; core/mcp the protocol and its checks), the game's thread runs each tool
 // at its frame and the answer goes back (10 s at most). Winsock taken from the game's own ws2_32 (the driver imports
 // none).

@@ -12,7 +12,7 @@ struct Picture;
 
 namespace uagfx::uiscene {
 
-// 3.0.18-beta.12 (docs/superpowers/plans/2026-11-09-uaui-migration.md, the ruling): the new interface's painters
+// 3.0.18-beta.12 (the plan 2026-11-09-uaui-migration, the ruling): the new interface's painters
 // recorded - a picture with a scene (panel::Picture::scene) takes their shapes as these primitives instead of painting
 // them; uaUI draws them on the card (win/uaui's <ua-scene>). Places in the picture's pixels; each with the picture's
 // clip at the time.

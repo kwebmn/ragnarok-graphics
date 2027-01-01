@@ -1,4 +1,4 @@
-// 3.0.18-beta.194 (docs/superpowers/plans/2026-11-12-launcher.md Task 7): the launcher's look picker - a card over the
+// 3.0.18-beta.194 (the plan 2026-11-12-launcher Task 7): the launcher's look picker - a card over the
 // play column: «Авто для вашої відеокарти», the three choices' rows (every variant of each), the test, all the settings
 #include <cstdint>
 #include <vector>

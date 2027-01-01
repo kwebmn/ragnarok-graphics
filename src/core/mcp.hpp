@@ -11,8 +11,8 @@
 namespace uagfx::mcp {
 
 // 3.0.22-beta.32 (the owner 20.11: «мсп сервер, через который можно было бы управлять клиентом и записывать видео»,
-// «чтобы ты мог ходить и делать правильные сцены», «пускай будет мсп у всех»; docs/superpowers/specs/
-// 2026-11-20-mcp-design.md): the client's MCP server - streamable HTTP's POST /mcp, one JSON-RPC 2.0 message a
+// «чтобы ты мог ходить и делать правильные сцены», «пускай будет мсп у всех»; the design
+// 2026-11-20-mcp): the client's MCP server - streamable HTTP's POST /mcp, one JSON-RPC 2.0 message a
 // request and one JSON answer, on 127.0.0.1 alone ([mcp] enabled, port). This part has no Windows: the request read,
 // the checks against web pages, the JSON-RPC, the tools' list and their arguments; win/mcp_server runs the game's side.
 constexpr int kDefaultPort = 8770;

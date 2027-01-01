@@ -36,7 +36,7 @@ struct State {
     bool hovered = false;
     // 3.0.11-beta.237: the last gain's label over the bars' right end (win/exp_gain), fading
     float gainAlpha = 0;
-    // 3.0.18-beta.23: what uaUI's strip shows (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4)
+    // 3.0.18-beta.23: what uaUI's strip shows (the plan 2026-11-09-uaui-migration, stage 4)
     float scale = 1;
     int stripPx = 0, tipWpx = 0;
     std::array<uagfx::charblock::StripBar, 2> bars{};
@@ -111,7 +111,7 @@ static void frameInner(State& s, bool on, double k, int targetWidth, int targetH
 
 namespace {
 
-// 3.0.18-beta.23 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the strip in RmlUi's
+// 3.0.18-beta.23 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the strip in RmlUi's
 // markup - the dark band, the base's bar over the job's with a tick each 10 %, the last gain's label, the tip; drawn
 // only (passive): the tip is still this part's by the cursor's place
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>

@@ -25,7 +25,7 @@ float coveredArea(const std::vector<glint::Vertex>& v) {
 
 }  // namespace
 
-// 3.0.18-beta.12 (docs/superpowers/plans/2026-11-09-uaui-migration.md, the ruling): a picture with a scene records
+// 3.0.18-beta.12 (the plan 2026-11-09-uaui-migration, the ruling): a picture with a scene records
 // its shapes and leaves its pixels as they are
 TEST(ui_scene_records_the_panels_shapes_instead_of_painting) {
     panel::Picture p;

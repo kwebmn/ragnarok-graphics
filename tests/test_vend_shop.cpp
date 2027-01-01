@@ -47,7 +47,7 @@ TEST(vend_shop_tells_why_one_more_is_refused) {
     CHECK(vendshop::refusal(r, 500000, 900000) == vendshop::Refusal::Zeny);  // the second one no longer paid
 }
 
-// 3.0.24-beta.21 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md, «Лавка торговця»: «вес после
+// 3.0.24-beta.21 (the design 2026-11-27-item-windows-redesign, «Лавка торговця»: «вес после
 // покупки»): the character's weight with the chosen things - their weights in tenths (the reference pack's), a thing of
 // unknown weight (-1) adds nothing; over the most - too heavy
 TEST(vend_shop_weight_after_the_purchase) {

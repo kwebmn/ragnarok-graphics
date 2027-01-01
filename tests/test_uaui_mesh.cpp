@@ -73,7 +73,7 @@ TEST(uaui_mesh_reads_utf8) {
     CHECK(s[0] == U'A' && s[1] == 0x406 && s[2] == 0x2014 && s[3] == 0x1F642 && s[4] == 0xFFFD);
 }
 
-// 3.0.18-beta.61 (docs/superpowers/plans/2026-11-10-uaui-possibilities.md, stage 5): a linear gradient as the
+// 3.0.18-beta.61 (the plan 2026-11-10-uaui-possibilities, stage 5): a linear gradient as the
 // vertices' colours - the box cut along each stop between its ends, so three stops are exact
 TEST(uaui_mesh_shades_a_linear_gradient_with_its_stops) {
     std::vector<uaui::Point> pts = {{0, 0, 0xFFFFFFFF}, {100, 0, 0xFFFFFFFF}, {100, 10, 0xFFFFFFFF},

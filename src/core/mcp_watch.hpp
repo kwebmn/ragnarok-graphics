@@ -4,7 +4,7 @@
 #include "core/json.hpp"
 #include "core/mcp.hpp"
 
-// 3.0.24-beta.35 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 7; the owner 27.11: «давай все через
+// 3.0.24-beta.35 (the plan 2026-11-27-mcp-full-test, task 7; the owner 27.11: «давай все через
 // mcp»): the settings app's own MCP - the watchdog beside the game, on the game's port + 1 (127.0.0.1, the same
 // tunnel): the game started, closed, killed; the computer's load; uaro-graphics\'s logs, dumps, ini
 namespace uagfx::mcpwatch {

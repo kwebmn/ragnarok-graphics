@@ -148,7 +148,7 @@ static void frameInner(HWND game, bool names, bool highlight, unsigned codePage,
     }
 }
 
-// 3.0.18-beta.38 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the things on the ground
+// 3.0.18-beta.38 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the things on the ground
 // named in RmlUi's markup - each a plate (framed in its worth's colour) with its name, over the world and under the
 // game's own windows (uaUI's world layer)
 static void fillSheet(State& s, uisheet::Content& c) {

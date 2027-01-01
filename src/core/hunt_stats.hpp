@@ -58,7 +58,7 @@ private:
 
 struct Texts {
     std::string title, dps, attack, exp, toLevel, zeny, kills, none;
-    std::string party, me;  // 3.0.13-beta.14: «Група: {1}», «ви»
+    std::string party{}, me{};  // 3.0.13-beta.14: «Група: {1}», «ви»
     // «Полювання · {1}», «DPS {1} · за хв {2}», «удар», «Досвід {1} %/год», «до рівня {1}», «Зені {1}/год»,
     // «Убито {1}: {2}», «—»
 };

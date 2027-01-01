@@ -36,6 +36,16 @@ inline constexpr TimedPass kTimedPasses[] = {
     {"ground_life", "living ground"},
     {"anime", "drawn world"},  // 3.0.29-beta.4
 };
+// Direct3D 11's own, in its order (win/gpu/renderer11.hpp EffectTime11). 3.0.29-beta.61: one list there too - of its
+// three the drawn world was missing from two, and the log told its cost under no name
+inline constexpr TimedPass kTimedPasses11[] = {
+    {"actor_shadows", "characters' shadows"}, {"lights", "torches' light"}, {"night", "night"}, {"grade", "colour"},
+    {"mist", "mists"}, {"weather", "weather"}, {"ao", "soft shadows"}, {"bloom", "bloom"}, {"steps", "footprints"},
+    {"heat", "heat haze"}, {"shafts", "light in the air"}, {"glow", "glow"}, {"water", "water's copies"},
+    {"floor", "floor reflections"}, {"grass", "grass"}, {"world", "the game's world"},
+    {"interface", "the game's interface"}, {"water_more", "water's later draws"}, {"ground_life", "living ground"},
+    {"anime", "drawn world"},
+};
 // 3.0.24-beta.53: the timed pass a pass's time goes to - the water's later runs the water's, the rest their own
 size_t timedInto(size_t pass);
 

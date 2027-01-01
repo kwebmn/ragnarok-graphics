@@ -152,7 +152,7 @@ const std::vector<Tool>& table() {
          R"("times":{"type":"integer","minimum":1,"maximum":30},)"
          R"("hold":{"type":"integer","minimum":50,"maximum":3000}},"required":["buttons"]})"},
         // 3.0.22-beta.41: the driver's log - why something is as it is, without asking the player for a report
-        // 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md): the full test's measures
+        // 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test): the full test's measures
         {"perf",
          "The game's frames of the last `seconds` (1-60, 10 unless said; the driver keeps a minute): frames a second, "
          "a frame's milliseconds (p50, p95, p99, the worst), the frames over 25/50/100 ms and the longest ones' moments "
@@ -236,7 +236,7 @@ const std::vector<Tool>& table() {
          "Tab or other control characters: nothing is ever sent by it (`key` enter sends, esc leaves the line).",
          R"({"type":"object","properties":{"text":{"type":"string","minLength":1,"maxLength":120}},)"
          R"("required":["text"]})"},
-        // 3.0.24-beta.57 (docs/superpowers/plans/2026-11-28-full-check-probe-tour.md): the full check, run by the game
+        // 3.0.24-beta.57 (the plan 2026-11-28-full-check-probe-tour): the full check, run by the game
         {"probe",
          "The settings' check, run by the game itself frame by frame (each call answers at once): `action` start - "
          "each setting under `prefix` or in `keys` (all unless said) that applies at once set to another value the "

@@ -1,4 +1,4 @@
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 1): the game's presents of the last
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 1): the game's presents of the last
 // minute for the MCP's perf - how many a second, how long (the middle, the slowest 5 % and 1 %, the longest), the
 // stalls with their moments
 #include <cmath>

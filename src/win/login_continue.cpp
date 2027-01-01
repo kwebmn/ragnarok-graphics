@@ -159,7 +159,7 @@ static void frameInner(double k, int targetWidth, int targetHeight, unsigned cod
     if (s.dropOpen) dropFrame(s, shelf);
 }
 
-// 3.0.18-beta.40 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): «Продовжити» in RmlUi's
+// 3.0.18-beta.40 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): «Продовжити» in RmlUi's
 // markup, line by line as core logincontinue paints it - its glass, the class's portrait (or the head on its dark
 // gold ground), «Грати», ▾ after «Змінити акаунт»; the words where core logincontinue places them; ▾'s list over it
 static void fillSheet(State& s, uisheet::Content& c) {

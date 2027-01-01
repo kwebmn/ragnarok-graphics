@@ -303,7 +303,7 @@ TEST(mcp_log_tail_with_a_word) {
     CHECK(!mcp::checkArgs("log", v).empty());
 }
 
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 3): the log tool reads the renderer's and
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 3): the log tool reads the renderer's and
 // the pad's logs too, and only the lines since a moment - what an action wrote
 TEST(mcp_log_since_and_files) {
     const std::string text = "12:00:01.000 INFO  a\n12:00:05.000 INFO  b\n  its next line\n12:00:09.250 WARN  c\n";

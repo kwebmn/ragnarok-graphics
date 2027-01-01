@@ -9,7 +9,7 @@
 namespace uagfx::wings {
 
 // 3.0.18-beta.230 (the owner: wings on the characters - concept https://claude.ai/artifact/S1rYPnLYM9yByk6wz5FTok,
-// spec docs/superpowers/specs/2026-11-13-wings-design.md): big wings on whoever wears one of nine GM-only headgears.
+// spec the design 2026-11-13-wings): big wings on whoever wears one of nine GM-only headgears.
 // The server tells every client the headgears' views; nine of them carry a look, drawn by the driver from the uaRO HD
 // client's garment sets (Angel Wings, Wings of Fallen Angel, Dark Wing) or their recolours.
 enum class Look : uint8_t { None, Angel, Fallen, Demon, Fire, Ice, Valkyrie, Gold, Sakura, Crimson };

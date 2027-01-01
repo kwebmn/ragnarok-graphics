@@ -5,7 +5,7 @@
 
 namespace uagfx::launcherart {
 
-// 3.0.18-beta.193 (docs/superpowers/specs/2026-11-12-launcher-design.md): the launcher's art - uaRO HD's shots of
+// 3.0.18-beta.193 (the design 2026-11-12-launcher): the launcher's art - uaRO HD's shots of
 // Prontera's fountain at dawn, by day, at sunset and in winter (uaro-graphics\launcher\art-*.jpg) - read, laid over the
 // window's client as a cover (scaled to fill it, the middle kept), the next one faded in over kCrossfadeMs every
 // kHoldMs while the window is in front and the game is not running (the owner chose the living art).

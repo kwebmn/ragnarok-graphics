@@ -12,7 +12,7 @@ namespace uagfx::guildcard {
 
 // 3.0.11-beta.165 (task 6 of the remaining windows: the guild, Alt+G): the game's guild window (each of its tabs a
 // UI window of its own, 0x3C-0x41) drawn by the driver; ✕ the game's close (6 / 0x87). 3.0.22-beta.26
-// (docs/superpowers/plans/2026-11-19-guild-window.md - the tester: «а ГІ можливо також картинки скілів»; the owner:
+// (the plan 2026-11-19-guild-window - the tester: «а ГІ можливо також картинки скілів»; the owner:
 // «все делай»): rebuilt as «Навички» is - a head, six tabs underlined, a list with a side panel, a foot. The parts that
 // need no Windows: the tabs' views (what each shows, from the game's guild object, its members' list and the server's
 // packets), what of the window fits the screen.

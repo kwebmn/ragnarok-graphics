@@ -1316,7 +1316,7 @@ static void frameInner(HWND game, const Show& show, double k, int targetWidth, i
 
 namespace {
 
-// 3.0.18-beta.26 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 4 - by hand): the minimap's frame in
+// 3.0.18-beta.26 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the minimap's frame in
 // RmlUi's markup - the map's square a picture of the driver's (pic:), its edge and the concept's gold corners, the
 // buttons (+, −, the big map), the layers' round ones and «Схема», the bar (name, cell, ▾), the search's and the round
 // trip's plates (the graph's bars), the way's bar, the monsters' list, their words where core minimap places them;
@@ -1575,7 +1575,7 @@ void uiFrame(State& s) {
 
 }  // namespace
 
-// 3.0.18-beta.42 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the big map in RmlUi's
+// 3.0.18-beta.42 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the big map in RmlUi's
 // markup, as core minimap's paintBig - its card, the header's line, ✕ lit, the map's square (a picture: the map, the
 // marks, the labels' grounds), the layers' chips with their signs, «Схема»; the words where core minimap places them
 static void bigSheet(State& s, uisheet::Content& c) {

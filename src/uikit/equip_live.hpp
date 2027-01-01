@@ -12,7 +12,7 @@ class ElementDocument;
 
 namespace uagfx::uikit::equip {
 
-// 3.0.18-beta.96 (docs/superpowers/plans/2026-11-10-uaui-live-drag.md): «Спорядження» laid out by RmlUi - five slots
+// 3.0.18-beta.96 (the plan 2026-11-10-uaui-live-drag): «Спорядження» laid out by RmlUi - five slots
 // a column each side of the character (or of the list of what fits a slot), the ammo under the left one, the sets'
 // rows, the footer (what the mouse does, or the controller's buttons). refit() takes its boxes into the core's layout.
 struct SlotV {

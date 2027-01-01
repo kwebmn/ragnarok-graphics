@@ -1,4 +1,4 @@
-// 3.0.18-beta.230 (the wings, spec docs/superpowers/specs/2026-11-13-wings-design.md): dist/wings.grf - the uaRO HD
+// 3.0.18-beta.230 (the wings, spec the design 2026-11-13-wings): dist/wings.grf - the uaRO HD
 // client's garment sets (tools/wings_pack.py) as the driver reads them (uaro-graphics\wings.grf, core grf::Archive)
 #include <string>
 #include <vector>

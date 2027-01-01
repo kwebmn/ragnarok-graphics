@@ -19,7 +19,7 @@ struct Point {
 struct ClipBox {
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     // 3.0.18-beta.61: a mask's convex outline (x, y pairs; empty none) - a rounded clip cut after the box
-    std::vector<float> hull;
+    std::vector<float> hull{};
 };
 // 3.0.18-beta.61: a mask's points moved by (dx, dy) and through `m` - their convex outline (x, y pairs)
 std::vector<float> hull(const std::vector<Point>& points, float dx, float dy, const float* m);

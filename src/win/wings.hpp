@@ -7,7 +7,7 @@
 namespace uagfx::win::wings {
 
 // 3.0.18-beta.230 (the owner's wings - concept https://claude.ai/artifact/S1rYPnLYM9yByk6wz5FTok, spec
-// docs/superpowers/specs/2026-11-13-wings-design.md): the big wings of whoever wears one of nine GM-only headgears
+// the design 2026-11-13-wings): the big wings of whoever wears one of nine GM-only headgears
 // (core/wings), drawn by the driver from uaro-graphics\wings.grf. The players' layered render (uaRO.exe FUN_005AECC0)
 // hooked: at its start a wearer's wings worked out (the game's own screen point and depth scale for the character),
 // its faces noted while it sorts them (noteFace, from the face sort hook); at the draws (Device7::record) the wings go

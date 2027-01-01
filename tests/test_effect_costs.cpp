@@ -57,12 +57,24 @@ TEST(effect_costs_keep_fps_drops_the_worlds_extras) {
     CHECK(effect_costs::costOf(dear, "effects.relief") < 0);  // not measured on its own
 }
 
+// 3.0.29-beta.61: Direct3D 11's list has each of Direct3D 12's passes by the same key, every one with its words (the
+// drawn world had none: «(null) 0.27 ms» in the log)
+TEST(effect_costs_direct3d_11_names_the_same_passes) {
+    for (const effect_costs::TimedPass& p : effect_costs::kTimedPasses11) CHECK(*p.key && *p.words);
+    for (const effect_costs::TimedPass& p : effect_costs::kTimedPasses) {
+        int found = 0;
+        for (const effect_costs::TimedPass& q : effect_costs::kTimedPasses11) found += std::string(q.key) == p.key;
+        CHECK_EQ(found, 1);
+    }
+}
+
 TEST(effect_costs_every_timed_pass_has_a_switch) {
     // keep_fps can turn off whatever the renderer times: a pass with no switch of its own stays however costly;
     // 3.0.24-beta.53: one whose time is another's (the water's later runs) has that one's
     size_t at = 0;
     for (const effect_costs::TimedPass& p : effect_costs::kTimedPasses) {
-        if (effect_costs::timedInto(at++) != at - 1) continue;
+        const size_t i = at++;
+        if (effect_costs::timedInto(i) != i) continue;
         bool found = false;
         for (const settings::IniSetting& s : settings::iniSettings())
             if (std::string(s.section) == "effects" && effect_costs::passOf(s.key) == p.key) found = true;

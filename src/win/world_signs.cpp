@@ -158,7 +158,7 @@ static void frameInner(bool on, unsigned codePage, double k, int targetWidth, in
     }
 }
 
-// 3.0.18-beta.38 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the shops' and the chat
+// 3.0.18-beta.38 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the shops' and the chat
 // rooms' signs in RmlUi's markup, as paint() makes them - a dark plate edged and dotted in its kind's colour, the
 // title, a room's places; over the world and under the game's own windows (uaUI's world layer)
 static void fillSheet(State& s, uisheet::Content& c) {

@@ -81,7 +81,7 @@ TEST(uikit_item_grid_refit_puts_the_drawn_cells_into_the_hit_test) {
     CHECK(g.L.cells[0].y > g.L.search.y + g.L.search.h);  // the grid under the search
     CHECK(g.L.footer.y >= g.L.cells[39].y + g.L.cells[39].h);
     CHECK_EQ(g.L.tabs.size(), size_t(iw::kTabs));
-    // 3.0.24-beta.20 (docs/superpowers/specs/2026-11-27-item-windows-redesign-design.md: «наши шесть вертикально
+    // 3.0.24-beta.20 (the design 2026-11-27-item-windows-redesign: «наши шесть вертикально
     // слева»): the tabs one under another, at the grid's left; the keys' hint between the grid and the footer
     for (size_t i = 1; i < g.L.tabs.size(); ++i) {
         CHECK(std::abs(g.L.tabs[i].x - g.L.tabs[0].x) < 0.5f);

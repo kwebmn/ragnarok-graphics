@@ -205,7 +205,7 @@ struct State {
     bool keyHeld = false;       // this key's auto repeat (facts().held)
     int arriveTold = 0, holdTold = 0, enterNameTold = 0;
     bool barDrag = false;  // 3.0.11-beta.245: the scroll bar's thumb dragged
-    // 3.0.26-beta.3 (way B, stages 1-2 - docs/superpowers/specs/2026-12-13-chat-b-design.md): [interface]
+    // 3.0.26-beta.3 (way B, stages 1-2 - the design 2026-12-13-chat-b): [interface]
     // chat_own_line - the chat's own line (core/chat_line) and one owner of the keys (core/chat_keys); the game's
     // field carries a line only while it is sent
     bool ownWanted = true;
@@ -1644,7 +1644,7 @@ bool panelBox(int& x, int& y, int& w, int& h) {
     return true;
 }
 
-// 3.0.18-beta.32 (docs/superpowers/plans/2026-11-09-uaui-migration.md, stage 5 - by hand): the chat in RmlUi's
+// 3.0.18-beta.32 (the plan 2026-11-09-uaui-migration, stage 5 - by hand): the chat in RmlUi's
 // markup, line by line as core chatpanel paints it - its glass (fainter while quiet), the tabs (the shown one's gold
 // line, the unread badges), the input, the channel's chip and chevron, ✕, the caret, «нові ↓», the hints' card, the
 // whispers' people chips, the corner's grip, the scroll bar, the filters' gear and menu, a name's menu, the name or

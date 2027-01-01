@@ -421,7 +421,7 @@ private:
     // 3.0.22-beta.32 (the client's MCP; win/mcp_server, core/mcp): a tool run on the game's thread (win/context_mcp)
     mcp::CallResult mcpCall(const std::string& tool, const json::Value& args);
     void mcpFrame(bool shown);  // 3.0.22-beta.35: each frame, minimised too (`shown` false: no picture)
-    // 3.0.24-beta.57 (docs/superpowers/plans/2026-11-28-full-check-probe-tour.md): the full check's jobs, run in the
+    // 3.0.24-beta.57 (the plan 2026-11-28-full-check-probe-tour): the full check's jobs, run in the
     // frames (win/context_check; core/check_probe and core/check_tour say each step)
     mcp::CallResult checkCall(const std::string& tool, const json::Value& args);
     void checkFrame(bool minimised);
@@ -446,7 +446,7 @@ private:
     bool keepOnMap_ = false;
     uint64_t costsWritten_ = 0;
     FpsOverlay fps_;
-    // 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md): the MCP's perf - the presents of the last
+    // 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test): the MCP's perf - the presents of the last
     // minute, the renderer's last half second, the API's words
     framestats::Window frameStats_;
     GpuTiming lastGpu_;

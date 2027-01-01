@@ -1,5 +1,5 @@
 // 3.0.11-beta.165 (task 6 of the remaining windows: the guild, Alt+G): the game's guild window (its tabs are UI windows
-// 0x3C-0x41) drawn by the driver. 3.0.22-beta.26 (docs/superpowers/plans/2026-11-19-guild-window.md, task 3): rebuilt
+// 0x3C-0x41) drawn by the driver. 3.0.22-beta.26 (the plan 2026-11-19-guild-window, task 3): rebuilt
 // as «Навички» - the tabs' views from the game's guild object, its members' list and the server's packets, the
 // window's hit test over RmlUi's boxes
 #include <algorithm>

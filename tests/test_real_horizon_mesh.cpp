@@ -1,4 +1,4 @@
-// 3.0.24-beta.58 (docs/superpowers/plans/2026-11-28-real-horizon.md, task 2): a neighbour's far triangles - its
+// 3.0.24-beta.58 (the plan 2026-11-28-real-horizon, task 2): a neighbour's far triangles - its
 // ground a quad a cell in its textures' average colours, its models kept by the landmark rule, its water, its place,
 // its level (the sea rule) and the landmarks raised by distance
 #include <algorithm>

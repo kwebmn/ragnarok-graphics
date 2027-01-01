@@ -2,7 +2,7 @@
 
 namespace uagfx {
 
-// Stage 6, crisp text (docs/superpowers/specs/2026-10-13-stage6-crisp-text-design.md §3): the twin of a game window
+// Stage 6, crisp text (the design 2026-10-13-stage6-crisp-text §3): the twin of a game window
 // picture at scale K. Game pixel g covers twin pixels [twinEdge(g, K), twinEdge(g + 1, K)): side by side, each block
 // at least one pixel when K >= 1. A picture of w x h has a twin of twinEdge(w, K) x twinEdge(h, K).
 int twinEdge(int g, double K);

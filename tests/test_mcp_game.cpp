@@ -1,4 +1,4 @@
-// 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 5): the MCP's game tool - the character's
+// 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 5): the MCP's game tool - the character's
 // numbers, the things (bag, cart, storage), the chat's last lines: what an action did, seen from outside
 #include <string>
 #include <vector>

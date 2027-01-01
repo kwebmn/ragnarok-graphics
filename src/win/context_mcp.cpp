@@ -1,5 +1,5 @@
 // 3.0.22-beta.32 (the owner 20.11: «мсп сервер, через который можно было бы управлять клиентом», «чтобы ты мог ходить и
-// делать правильные сцены»; docs/superpowers/specs/2026-11-20-mcp-design.md): the MCP's tools on the game's thread -
+// делать правильные сцены»; the design 2026-11-20-mcp): the MCP's tools on the game's thread -
 // win/mcp_server takes the requests, core/mcp checked their arguments; the screenshot is the server's own
 #include <cmath>
 #include <string>
@@ -96,7 +96,7 @@ void Context::mcpFrame(bool shown) {
 mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& args) {
     mcpCalledMs_ = GetTickCount64();  // 3.0.24-beta.42: driven from afar - in front (drivenOverMcp)
     if (tool == "probe" || tool == "tour") return checkCall(tool, args);  // 3.0.24-beta.57: the full check
-    if (tool == "perf") {  // 3.0.24-beta.34 (docs/superpowers/plans/2026-11-27-mcp-full-test.md, task 2)
+    if (tool == "perf") {  // 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 2)
         const double seconds = args.has("seconds") ? double(args["seconds"].asInt()) : 10.0;
         mcpperf::Facts f;
         f.api = apiLabel_;
