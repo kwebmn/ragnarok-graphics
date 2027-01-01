@@ -1,3 +1,14 @@
+# uaRO Graphics 3.0.29-beta.59 — what's new · 2027-01-01
+
+- A question of the game («Are you sure that you want to quit?» and the like): Enter and Esc were the wrong way round - Esc on «No» closed the game, Enter on «Yes» answered no. Now Enter presses the golden button, the arrows move the gold, and Esc always refuses. Where the game itself suggests «No» (deleting the homunculus, dismissing the mercenary), the gold begins on «No».
+- Esc closes the top window also while words are waiting in the chat's line; before, the game's menu opened over it.
+- Walking by the keyboard: a click into the chat's line opens it for typing, as Enter does; a click back on the ground with nothing typed goes on walking.
+- «Emotions»: a double click no longer leaves the command in the chat's line, a click leaves the cursor after it, and with the controller A shows the emotion at once.
+- «Friends and party»: «Create a party» takes a name of several words.
+- The mercenary's block under the character's one folded to its icon has its full width: its words no longer lie over each other.
+- With the controller the guild's window offers «Write» only for members in the game, and the homunculus' one «Use» only for learned skills.
+- The phrase wheel of the controller has no «voice» button any more.
+
 # uaRO Graphics 3.0.29-beta.58 — what's new · 2027-01-01
 
 - «Guild»: the window keeps its place between games, stands still while you pull its corner, and is given up when you let its title go outside the game's window.
