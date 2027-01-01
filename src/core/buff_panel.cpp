@@ -19,10 +19,6 @@ constexpr float kToggleH = 22, kToggleGap = 6;
 constexpr float kTipW = 230, kTipGap = 6, kTipH = 42, kTipLine = 26, kRowTip = 50, kRowGap = 6;
 constexpr float kMoreH = 28, kMoreW = 40;  // 3.0.11-beta.63: «ще N» 28 high (the concept's «не ниже 28 px»)
 constexpr float kLineGap = 6;               // between the columns (the rows): two columns 114 wide, as the concept's
-constexpr float kRadius = 10, kFrameRadius = 8, kIconRadius = 5;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kTile = 0x1B1D24;
-constexpr uint32_t kGold = 0xE6CB8A, kWarn = 0xF0A050, kRed = 0xFF5A4E, kRedText = 0xFF9A8F;
-constexpr uint32_t kText = 0xECEFF5, kMuted = 0x9AA3B5;
 
 float frameOf(Kind k) { return k == Kind::Favourite ? kFrameBig : kFrameSmall; }
 

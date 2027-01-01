@@ -23,7 +23,7 @@ constexpr uint32_t kNetGood = 0x5FD08A, kNetFair = 0xF0A050, kNetBad = 0xFF7D6E,
 constexpr float kButton = 22, kButtonGap = 4;
 constexpr float kBigFooter = 44;  // 3.0.11-beta.119: the big map's row of the layers' chips
 // The concept's style A: its glass, white over it, its gold, its words' colours
-constexpr uint32_t kAccent = 0xC9A55B, kAccent2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5;
+constexpr uint32_t kAccent2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5;
 uint32_t g_ground = kDarkGround;  // 3.0.24-beta.55: the map's square where it has no picture (setGround)
 
 }  // namespace

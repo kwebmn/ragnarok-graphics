@@ -88,7 +88,6 @@ namespace {
 // The concept's sizes at scale 1 (v23 chat): 520 wide, the tabs' row 30, a line's row 18 (its words 12.5), the
 // input's row 28; the glass 86 % (the concept: chat and windows not under 80 %), idle 55 %
 constexpr float kTabsH = 30, kRowH = 18, kInputH = 28, kPad = 12;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xF3C653, kAccent = 0x5DB2FF;
 constexpr uint32_t kOnBadge = 0x08111F, kHoverTab = 0xC9D1DE;
 
 size_t utf8Next(const std::string& s, size_t i) {

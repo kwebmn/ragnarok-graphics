@@ -13,10 +13,6 @@ namespace {
 constexpr float kW = 252, kPad = 8, kRowH = 40, kRound = 20, kBarH = 5, kValueW = 76;
 constexpr float kHeaderH = 26;  // 3.0.11-beta.79
 constexpr float kBuffSide = 14, kBuffGap = 3, kBuffLine = 20;  // 3.0.11-beta.80: an icon, between, its line
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kTile = 0x1B1D24;
-constexpr uint32_t kGold = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5, kHp = 0x5BD36C, kRed = 0xFF5A4E;
-constexpr uint32_t kRedText = 0xFF9A8F;
-constexpr uint32_t kCast = 0x8E9BFF, kDeadGround = 0x5A1414;  // 3.0.11-beta.81
 
 bool here(const Member& m) { return m.online && m.where.empty(); }
 

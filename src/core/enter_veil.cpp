@@ -8,7 +8,7 @@ namespace uagfx::enterveil {
 namespace {
 
 constexpr float kW = 380, kH = 132, kPad = 12;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xE6CB8A, kMuted = 0x9AA3B5;
+constexpr uint32_t kGold = 0xE6CB8A, kMuted = 0x9AA3B5;
 
 }  // namespace
 

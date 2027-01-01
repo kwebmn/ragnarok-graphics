@@ -9,7 +9,7 @@ namespace {
 
 // At scale 1: the strip 80 high; the pill 32 high, 20 over the edge, 16 in, its dot 9 and 10 to the words
 constexpr float kStripH = 80, kPillH = 32, kEdge = 20, kPad = 16, kDot = 9, kDotGap = 10, kPx = 14;
-constexpr uint32_t kPill = 0x0A0C12, kWhite = 0xFFFFFF, kWords = 0xC9CFDB, kGold = 0xC9A55B, kMuted = 0x9AA3B5;
+constexpr uint32_t kWords = 0xC9CFDB, kMuted = 0x9AA3B5;
 // 3.0.11-beta.174: the switches' segments: the language's 52 wide, the views' 96; 24 from the screen's sides
 constexpr float kLangW = 52, kViewW = 96, kSide = 24, kSegPx = 13.5f, kLabelGap = 10;
 constexpr uint32_t kChosenWords = 0xF5E6BE;

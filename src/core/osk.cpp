@@ -10,8 +10,8 @@ namespace {
 
 // At scale 1: a key 46 square, 6 apart; the line typed 40 high over them; 18 round the card
 constexpr float kKey = 46, kGap = 6, kPad = 18, kLineH = 40, kHintH = 22;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
-constexpr uint32_t kMuted = 0x9AA3B5, kBlack = 0x000000;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kMuted = 0x9AA3B5;
 
 // The UTF-8 letters of a row, a key each
 std::vector<Key> letters(const std::string& utf8) {

@@ -23,7 +23,7 @@ namespace {
 constexpr float kW = 330, kSide = 14, kTitleH = 48, kIcon = 32, kTextPx = 12.5f, kLineH = 17, kClose = 24;
 constexpr int kMostRows = 20, kWheelRows = 3;  // 3.0.18-beta.108: 20 (the cards' words under the thing's)
 constexpr float kPictureW = 75, kPictureH = 100, kSlotH = 34, kSlotGap = 6;  // .109: 34 (a card's picture)
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kText = 0xEEF2F8, kMuted = 0x9AA3B5;
+constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5;
 constexpr uint32_t kSpacer = 0xFFFFFF;  // the game's white words: on its white window unseen (spacers)
 
 std::string trimmed(std::string s) {

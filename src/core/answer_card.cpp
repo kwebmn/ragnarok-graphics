@@ -11,7 +11,6 @@ using panel::Box;
 // The card at scale 1, in pixels
 constexpr float kPad = 14, kTop = 12, kRow = 22, kGap = 8, kLine = 18, kButtonsGap = 10, kButton = 28, kBottom = 14;
 constexpr float kRadius = 10, kChipH = 20, kChipPad = 8, kButtonPad = 12, kMargin = 8, kLeast = 260;
-constexpr uint32_t kGround = 0x0E121A, kWhite = 0xFFFFFF, kBlue = 0x2F6FD1, kBlueHover = 0x3D7FE0;
 
 // The bytes of the longest start of `word` that `fits` takes, at a character's start; one character at least
 size_t longestPrefix(const std::string& word, const std::function<bool(const std::string&)>& fits) {

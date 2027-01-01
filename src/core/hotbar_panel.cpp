@@ -17,11 +17,11 @@ namespace {
 constexpr float kCell = 48, kCellBattle = 44, kGap = 4, kPad = 6, kRowW = 34, kLabelW = 18, kToggle = 28;
 constexpr float kHeaderH = 22, kTipH = 42, kTipLineH = 18;  // a two-line tip; each line's step in it
 constexpr float kSetW = 18, kSetH = 14, kSetGap = 2;  // 3.0.27-beta.15: a gear set's chip
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000;
+constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF;
 constexpr uint32_t kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5, kRed = 0xC0392B;
 // 3.0.11-beta.45: the «SP» plate (the SP bar's blue), the tips' lines of no SP and of «не тут» (the concept's red for
 // small words, 4.9:1)
-constexpr uint32_t kSpBlue = 0x3D7EEB, kSpWords = 0x9CC3FF, kNotHereWords = 0xFF9A8F;
+constexpr uint32_t kSpWords = 0x9CC3FF, kNotHereWords = 0xFF9A8F;
 // 3.0.11-beta.125: the ammo running low - the character block's amber and red (core/char_block)
 constexpr uint32_t kAmmoWarn = 0xF0A050, kAmmoOut = 0xFF5A4E;
 constexpr int kAmmoLow = 50, kAmmoVeryLow = 10;
@@ -71,7 +71,7 @@ panel::Box levelBox(const panel::Box& cell, int level, float s) {
 }
 
 bool noSp(const Cell& c) { return c.spNeed > 0 && c.spHave < c.spNeed; }
-constexpr uint32_t kLackRed = 0xC8443A, kReadyBlue = 0x4DA3FF;  // 3.0.16-beta.13
+constexpr uint32_t kLackRed = 0xC8443A;  // 3.0.16-beta.13
 
 // 3.0.16-beta.13: the plate of what it lacks - the top right, as the «SP» one
 panel::Box lackBox(const panel::Box& cell, const std::string& text, float s) {

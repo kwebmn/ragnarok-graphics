@@ -17,10 +17,8 @@ namespace uagfx::targetcard {
 namespace {
 
 // The concept's sizes at scale 1 (target16, v19_cave): the card 48 high, its round 32, its book 30, its chip 22
-constexpr float kH = 48, kPad = 8, kRound = 32, kBook = 30, kChipH = 22, kGap = 10, kLine = 18, kCorner = 11;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kTile = 0x1B1D24;
-constexpr uint32_t kGold = 0xC9A55B, kText = 0xECEFF5, kMuted = 0x9AA3B5;
-constexpr uint32_t kGreen = 0x5BD36C, kRed = 0xE5534B;  // 3.0.11-beta.95: the HP bar's, as over the monsters' heads
+constexpr float kH = 48, kPad = 8, kRound = 32, kBook = 30, kChipH = 22, kGap = 10, kLine = 18;
+constexpr uint32_t kText = 0xECEFF5, kMuted = 0x9AA3B5;
 
 std::string replaced(const std::string& text, const std::string& value) { return settings::fmt(text, {value}); }
 

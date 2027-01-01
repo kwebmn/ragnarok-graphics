@@ -12,8 +12,8 @@ namespace uagfx::mercblock {
 namespace {
 
 constexpr float kWidth = 220, kHeight = 84, kPad = 10;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
-constexpr uint32_t kMuted = 0x9AA3B5, kHp = 0x5BC07A, kSp = 0x5B8CE0, kWarm = 0xE8A25B;
+constexpr uint32_t kText = 0xEEF2F8;
+constexpr uint32_t kMuted = 0x9AA3B5, kWarm = 0xE8A25B;
 constexpr int kEndingSeconds = 5 * 60;
 
 }  // namespace

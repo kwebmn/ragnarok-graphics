@@ -8,7 +8,7 @@
 namespace uagfx::hudlayout {
 namespace {
 
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kAccent = 0xC9A55B, kAccent2 = 0xE6CB8A;
+constexpr uint32_t kAccent2 = 0xE6CB8A;
 constexpr uint32_t kText = 0xECEFF5, kMuted = 0x9AA3B5, kOnGold = 0x1A1408;
 constexpr float kBarW = 720, kBarH = 52, kButtonW = 128, kButtonH = 32, kPad = 10;
 

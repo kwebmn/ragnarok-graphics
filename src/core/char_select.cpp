@@ -13,8 +13,8 @@ namespace {
 
 // At scale 1: a place 230 x 330, 14 apart; the card 22 in; its title 40; the face 96; the buttons 42 high
 constexpr float kSlotW = 230, kSlotH = 330, kGap = 14, kPad = 22, kTitleH = 40, kFace = 96, kButtonH = 42;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
-constexpr uint32_t kMuted = 0x9AA3B5, kHp = 0x4CC777, kSp = 0x3D7EEB, kBlack = 0x000000;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kMuted = 0x9AA3B5;
 
 // A place's inner parts (its own pixels): the face's box, its name's row, ...
 struct Inner {

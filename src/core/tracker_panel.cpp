@@ -11,7 +11,7 @@ namespace {
 // At scale 1: the panel 264 wide, its header 34, an entry's head 24 and each line 19 under it, 6 between entries
 constexpr float kW = 264, kHeader = 34, kPad = 8, kHead = 24, kLine = 19, kGap = 6, kInner = 6, kMore = 26;
 constexpr float kButton = 24, kClose = 20;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xE6CB8A;
+constexpr uint32_t kGold = 0xE6CB8A;
 constexpr uint32_t kText = 0xECEFF5, kMuted = 0x9AA3B5, kFaint = 0x7D8597;
 
 float entryHeight(const Entry& e, bool folded, size_t lines) {

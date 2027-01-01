@@ -11,7 +11,6 @@ namespace {
 // the words 14 bold 6 apart; the bar 150 x 7, 4 under the pill; 3 round all for the bar's glow
 constexpr float kIcon = 22, kPadY = 3, kPadL = 4, kPadR = 9, kGap = 6, kFont = 14, kBarW = 150, kBarH = 7;
 constexpr float kBarGap = 4, kRoom = 3;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kGold = 0xC9A55B, kGold2 = 0xE6CB8A;
 constexpr uint32_t kText = 0xECEFF5, kSoft = 0xD5D9E1;
 
 }  // namespace

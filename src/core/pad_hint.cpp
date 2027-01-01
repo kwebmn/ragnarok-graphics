@@ -10,7 +10,7 @@ namespace uagfx::padhint {
 namespace {
 
 constexpr float kH = 38, kPad = 14, kGlyph = 20, kGap = 4, kPartGap = 20, kText = 14;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kInk = 0xECEFF5, kMuted = 0x9AA3B5;
+constexpr uint32_t kInk = 0xECEFF5, kMuted = 0x9AA3B5;
 
 padglyph::Family family(bool sony) { return sony ? padglyph::Family::Sony : padglyph::Family::Xbox; }
 

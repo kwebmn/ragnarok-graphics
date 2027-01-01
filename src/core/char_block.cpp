@@ -21,12 +21,8 @@ constexpr float kCompactW = 300, kCompactH = 74, kCompactPortrait = 46;
 constexpr float kRingHp = 46, kRingHpW = 5, kRingSp = 39, kRingSpW = 4, kRingPortrait = 31;
 constexpr float kIconHp = 28, kIconHpW = 4, kIconSp = 23, kIconSpW = 3, kIconPortrait = 18;
 // under the block: the low HP warning, then a tip of up to 8 lines (3.0.11-beta.141: the experience's in them)
-constexpr float kUnderW = 300, kWarnH = 30, kTipH = 144, kGap = 8, kRadius = 10, kCorner = 11;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kBlack = 0x000000, kTile = 0x1B1D24;
-constexpr uint32_t kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xECEFF5, kMuted = 0x9AA3B5, kWarn = 0xF0A050;
-constexpr uint32_t kHp = 0x5BD36C, kHpLow = 0xFF5A4E, kSp = 0x4F8BFF, kWarnGround = 0x3A1414;
+constexpr float kUnderW = 300, kWarnH = 30, kTipH = 144, kGap = 8;
 constexpr uint32_t kBaseExp = 0xB7A6FF, kJobExp = 0x7FD3C3;  // 3.0.11-beta.141: the concept's experience colours
-constexpr uint32_t kFight = 0xF3D27A;  // 3.0.11-beta.238: the last fight's cost on the bars, yellow
 
 float part(int value, int most) { return most > 0 ? std::clamp(float(value) / float(most), 0.0f, 1.0f) : 0.0f; }
 

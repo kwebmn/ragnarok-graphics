@@ -324,7 +324,6 @@ void putOver(panel::Picture& out, const panel::Picture& pic, int ox, int oy) {
         }
     }
 }
-constexpr uint32_t kWarn = 0xF0A050, kWarnWords = 0xFFD3A1;  // the concept's warning (its --warn)
 
 // The world map's row: its picture at the view, the way (gold; its teleports pink dashed arcs), the maps marked,
 // your map, the one under the pointer, then the grounds of what has words (overItems)

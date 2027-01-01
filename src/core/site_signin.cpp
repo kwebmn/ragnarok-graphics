@@ -12,7 +12,7 @@ namespace {
 // At scale 1 the classic card's measures: 380 wide, 24 in; a label 18 over its field 38; the ways' segments 32 high
 constexpr float kW = 380, kPad = 24, kTitleH = 30, kSubH = 20, kWaysH = 32, kLabelH = 18, kFieldH = 38, kGap = 12;
 constexpr float kButtonH = 42, kErrorH = 18, kBackH = 20, kCodeH = 52, kWaitH = 20;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
 constexpr uint32_t kMuted = 0x9AA3B5, kBlack = 0x000000, kLink = 0x8CB8FF, kRed = 0xFF5A4E, kChosen = 0xF5E6BE;
 
 std::string fill(const std::string& pattern, const std::string& v) {

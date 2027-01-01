@@ -8,7 +8,7 @@ namespace {
 
 // At scale 1: 36 high, 24 under the screen's top, 18 in; « · » between the words and the link
 constexpr float kH = 36, kTop = 24, kPad = 18, kPx = 13.5f, kDotGap = 10;
-constexpr uint32_t kGround = 0x10141C, kGold = 0xC9A55B, kWords = 0xEEF2F8, kLink = 0x8CB8FF, kLinkHot = 0xB5D0FF;
+constexpr uint32_t kWords = 0xEEF2F8, kLink = 0x8CB8FF, kLinkHot = 0xB5D0FF;
 constexpr uint32_t kMuted = 0x9AA3B5;
 
 }  // namespace

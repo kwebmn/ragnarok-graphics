@@ -11,7 +11,7 @@ namespace uagfx::padtiles {
 namespace {
 
 constexpr float kTileW = 112, kTileH = 100, kGap = 10, kPad = 18, kTitleH = 34, kHintsH = 36, kGlyph = 20;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xECEFF5;
+constexpr uint32_t kText = 0xECEFF5;
 constexpr uint32_t kMuted = 0x9AA3B5;
 constexpr uiicons::Icon kIcons[int(Tile::Count)] = {
     uiicons::Icon::Bag,   uiicons::Icon::Stats, uiicons::Icon::Skill, uiicons::Icon::Equip,   uiicons::Icon::Friends,

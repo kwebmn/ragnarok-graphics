@@ -12,10 +12,9 @@ namespace {
 // link 20
 constexpr float kW = 380, kPad = 24, kTitleH = 34, kSubH = 20, kLabelH = 18, kFieldH = 38, kBoxH = 24, kButtonH = 42;
 constexpr float kLinkH = 20, kGap = 12;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
-constexpr uint32_t kMuted = 0x9AA3B5, kBlack = 0x000000, kLink = 0x8CB8FF, kRed = 0xFF5A4E;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kMuted = 0x9AA3B5, kLink = 0x8CB8FF;
 constexpr float kErrorH = 18;  // 3.0.11-beta.172: a refusal's line and its action's under a field
-constexpr uint32_t kAmber = 0xF2C46B;  // 3.0.11-beta.172: a hint's words
 constexpr float kNoteLine = 17;         // 3.0.11-beta.176: the first launch's note, two lines
 
 }  // namespace

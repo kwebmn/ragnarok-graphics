@@ -14,7 +14,7 @@ namespace {
 // At scale 1 (the concept's picture): 720 x 268, the art its height square at the left, 28 in at the right; the
 // heading 14, the name 32, the line 15; «Грати» 56 high; the links 14.5, 22 apart (closer when long)
 constexpr float kW = 720, kH = 268, kIn = 28, kPlayH = 56, kLinkPx = 14.5f, kLinkGap = 22, kTriangle = 16;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
 constexpr uint32_t kMuted = 0x9AA3B5, kLink = 0x8CB8FF, kRed = 0xFF5A4E, kChosenWords = 0xF5E6BE, kKey = 0xB9A47A;
 
 std::string capital(const std::string& s) {

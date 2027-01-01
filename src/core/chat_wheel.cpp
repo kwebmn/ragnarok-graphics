@@ -13,7 +13,7 @@ namespace {
 // At scale 1: the ring 190 out, 64 in; its labels 120 x 44 (10 sectors: 96); the chips 30 high; 20 round it
 constexpr float kOuter = 190, kInner = 64, kChipH = 30, kPad = 20, kGap = 12, kHintH = 22;
 constexpr float kPi = 3.14159265358979f;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xC9A55B, kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
+constexpr uint32_t kGold2 = 0xE6CB8A, kText = 0xEEF2F8;
 constexpr uint32_t kMuted = 0x9AA3B5;
 
 using text::trim;

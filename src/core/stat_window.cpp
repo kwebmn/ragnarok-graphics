@@ -28,7 +28,7 @@ constexpr float kTableW = 410;  // «Планування»'s rows
 // 3.0.24-beta.27 (the spec's «Характеристики»: «STR…LUK «база + бонус», стрелка и цена»): the stats' table as the old
 // game's - the name, «база + бонус», the cost and «+»
 constexpr float kStatTableW = 300, kBaseBonusRight = 186, kStatCostRight = 250, kStatPlusX = 266;
-constexpr uint32_t kCard = 0x10141C, kWhite = 0xFFFFFF, kGold = 0xF3C653, kGold2 = 0xC9A55B;
+constexpr uint32_t kGold = 0xF3C653;
 constexpr uint32_t kText = 0xEEF2F8, kMuted = 0x9AA3B5, kFaint = 0x7E889A, kGreen = 0x5FD08A;
 // The table's columns: their right edges from the table's left (the stat's name left aligned at 0)
 
