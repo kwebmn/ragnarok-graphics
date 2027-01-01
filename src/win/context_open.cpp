@@ -30,6 +30,7 @@
 #include "win/ground_stage_patch.hpp"
 #include "win/ground_thin.hpp"
 #include "win/hit_hook.hpp"
+#include "win/hp_patch.hpp"
 #include "win/item_name_guard.hpp"
 #include "win/load_pictures.hpp"
 #include "win/loading_ahead.hpp"
@@ -47,6 +48,7 @@
 #include "win/res_tree_patch.hpp"
 #include "win/resource_lock.hpp"
 #include "win/shadow_patch.hpp"
+#include "win/shield_patch.hpp"
 #include "win/skill_saves.hpp"
 #include "win/skill_sp_gate_patch.hpp"
 #include "win/skin_names_hook.hpp"
@@ -253,8 +255,10 @@ bool Context::open(std::string& error) {
     installTextSizes();                // 3.0.28-beta.37: the game's words measured once
     installChatFix();                  // 2.6.12: Enter in the chat box while a map loads (R-PVF8AV)
     installShadowFix();                // 3.0.4-beta.9: a shadow drawn while a map loads (R-VBDSCP)
+    installHpShare();                  // 3.0.29-beta.70: the HP told before its most (R-JHCJV4)
     installAuraFix();                  // 3.0.22-beta.31: a level 99's teleport on the same map (R-JBG5MM)
     installAssumptioGlowFix();         // 3.0.26-beta.24: Assumptio's glow after a buffer NPC's cast
+    installShieldLooks();              // 3.0.29-beta.70: the shields the game has no look for (R-2KR9SK)
     installGroundStageFix();           // 3.0.24-beta.31: the ground's light map stage whole (R-F4GZ3T)
     installResTreeFix();               // 3.0.23-beta.4: malangdo's entry (R-WS4ETW, R-NE7JVF)
     installWearGuard();                // 3.0.18-beta.174: an item worn at more places than the game takes (R-ZGN2US)

@@ -26,6 +26,7 @@
 #include "win/game_wnd.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
+#include "win/npc_windows.hpp"
 #include "win/paths.hpp"
 #include "win/window_stack.hpp"
 #include "win/words.hpp"
@@ -36,14 +37,10 @@ namespace {
 namespace nt = uagfx::npctalk;
 using settings::Text;
 
-// uaRO.exe's NPC windows (the pad's client_npc has their buttons): the text window (0x10) - the button Enter presses
-// +0x58 (0x98 Next, 0x87 Close, 0x75 none), +0x88 set when a Next was pressed (the next words begin a new page, its
-// SendMsg 0x1A); the menu (0x11) - its rows' option numbers (an int vector +0x68 .. +0x6C), its list (+0x74) and the
-// list's chosen row (+0x64); the number field (0x38)
-constexpr gamewnd::Known kSay{0x727F7C, 0x698CF0}, kMenu{0x727F80, 0x699080}, kNumber{0x728038, 0x6989F8};
-constexpr uint32_t kDefaultButton = 0x58, kNewPage = 0x88;
+// uaRO.exe's NPC windows (win/npc_windows; the pad's client_npc has their buttons). The menu's rows' option numbers (an
+// int vector +0x68 .. +0x6C), its list (+0x74) and the list's chosen row (+0x64)
+using namespace npcwindows;
 constexpr uint32_t kRowsBegin = 0x68, kRowsEnd = 0x6C, kList = 0x74, kListChosen = 0x64;
-constexpr int kBtnNext = 0x98, kBtnClose = 0x87;
 
 // 3.0.18-beta.88 (live windows, group 3): the NPC's talk a live window - its lines' colour runs, its options in two
 // columns by flexbox, its button; RmlUi's clicks, the drag by its ground kept

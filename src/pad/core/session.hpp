@@ -35,6 +35,12 @@ public:
         g.swap(groundAsked_);
         return g;
     }
+    // 3.0.29-beta.70: the NPCs whose talks the game answered since the last call (win/npc_turns)
+    std::vector<uint32_t> takeNpcAnswers() {
+        std::vector<uint32_t> npcs;
+        npcs.swap(npcAnswers_);
+        return npcs;
+    }
     std::optional<Cell> takeWalkAsked() {
         std::optional<Cell> w = walkAsked_;
         walkAsked_.reset();
@@ -89,6 +95,7 @@ public:
 private:
     std::optional<Cell> walkAsked_;  // 3.0.11-beta.130
     std::vector<GroundSkill> groundAsked_;  // 3.0.11-beta.142
+    std::vector<uint32_t> npcAnswers_;      // 3.0.29-beta.70
     struct Conn {
         enum class Kind { Unknown, Map, Other };
         Kind kind = Kind::Unknown;

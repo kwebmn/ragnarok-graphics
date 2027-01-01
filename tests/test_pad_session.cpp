@@ -758,6 +758,25 @@ TEST(session_hands_the_clients_walk_request_once) {
     CHECK(!s.takeWalkAsked().has_value());  // once
 }
 
+// 3.0.29-beta.70 (core/npc_turns): whom the client answered in a talk, once
+TEST(session_hands_the_npcs_the_client_answered) {
+    Session s{Config{}};
+    connect(s);
+    CHECK(s.takeNpcAnswers().empty());
+    Bytes two(6, 0);
+    wr16(two, 0, 0x00b9);
+    wr32(two, 2, 11);
+    const Bytes close = buildNpcClose(22);
+    two.insert(two.end(), close.begin(), close.end());
+    s.onClientSent(kMap, two.data(), 8, 10);  // cut in the second
+    CHECK(s.takeNpcAnswers() == std::vector<uint32_t>{11});
+    s.onClientSent(kMap, two.data() + 8, two.size() - 8, 20);
+    CHECK(s.takeNpcAnswers() == std::vector<uint32_t>{22});
+    CHECK(s.takeNpcAnswers().empty());
+    for (int i = 0; i < 100; ++i) s.onClientSent(kMap, close.data(), close.size(), 30);  // and nobody takes them
+    CHECK_EQ(s.takeNpcAnswers().size(), size_t(8));
+}
+
 // 3.0.19-beta.19 (the testers: «с далека то він просто підходить і касту нема»): a skill the client asks for on a
 // target goes to the log with how far apart by the server's walks, then the server's answer or its silence
 TEST(session_logs_a_skill_asked_on_a_target_and_the_answer) {

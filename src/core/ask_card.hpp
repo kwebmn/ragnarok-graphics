@@ -35,6 +35,11 @@ const char* keyOn(Kind k, size_t i, size_t chosen);  // «Enter», «Esc» or ""
 // 3.0.11-beta.170 (R-KD2UQQ): the game's box's words after an ErrorMsg call - a new box the call's words; a call while
 // one is up adds its line only when it asks for that (the game answers it at once), else the words stay
 std::string boxWords(const std::string& now, const std::string& words, bool boxUp, bool adds);
+// 3.0.29-beta.70 (R-QHN995): ... and a line the box has already is not added once more: a login left without an answer
+// asks for the same one each turn while the box is up. Nor is any past this many bytes of words
+bool boxHas(const std::string& now, const std::string& words);
+constexpr size_t kMostBoxWords = 3000;
+
 // 3.0.11-beta.155: a count's quick choices - one, half, all of its most (half at least one); 3.0.24-beta.22 (the
 // spec's «Скільки штук»: «кнопки 1 / 10 / половина / усе»): one, ten, half, all
 enum class Quick : uint8_t { One, Ten, Half, All };

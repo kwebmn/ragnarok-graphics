@@ -29,6 +29,7 @@
 #include "win/item_net.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
+#include "win/npc_windows.hpp"
 #include "win/reference_load.hpp"
 #include "win/words.hpp"
 
@@ -48,10 +49,9 @@ struct GameAsk {
     Text title, named, any;
 };
 constexpr GameAsk kAsks[] = {
-    {ac::Kind::Number, {gamewnd::kManager + 0x160, 0x6989F8, 0x4759E0}, "an NPC's number", Text::AskNumberTitle,
-     Text::AskTypeHint, Text::AskTypeHint},
-    {ac::Kind::Text, {gamewnd::kManager + 0x164, 0x698A90, 0x475DB0}, "an NPC's words", Text::AskTextTitle,
-     Text::AskTypeHint, Text::AskTypeHint},
+    {ac::Kind::Number, npcwindows::kNumber, "an NPC's number", Text::AskNumberTitle, Text::AskTypeHint,
+     Text::AskTypeHint},
+    {ac::Kind::Text, npcwindows::kLine, "an NPC's words", Text::AskTextTitle, Text::AskTypeHint, Text::AskTypeHint},
     {ac::Kind::Trade, {gamewnd::kManager + 0x110, 0x6994A8, 0x47E8E0}, "a trade's request", Text::AskTradeTitle,
      Text::AskTrade, Text::AskTradeAny},
     {ac::Kind::Party, {gamewnd::kManager + 0x120, 0x6995D8, 0x47FDB0}, "a party's invitation", Text::AskPartyTitle,

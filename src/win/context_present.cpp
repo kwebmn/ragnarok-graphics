@@ -56,6 +56,7 @@
 #include "win/model_census.hpp"
 #include "win/notifier.hpp"
 #include "win/npc_talk.hpp"
+#include "win/npc_turns.hpp"
 #include "win/options_card.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/part_marks.hpp"
@@ -69,6 +70,7 @@
 #include "win/reference_load.hpp"
 #include "win/resource_lock.hpp"
 #include "win/server_night.hpp"
+#include "win/shield_patch.hpp"
 #include "win/sleigh_key.hpp"
 #include "win/smooth_camera.hpp"
 #include "win/sound_engine.hpp"
@@ -165,6 +167,7 @@ void Context::endFrame(Present& p) {
     // 3.0.26-beta.24: [effects] fix_assumptio_glow for the guards in the game's code - not the compare key's: it
     // keeps or leaves the game's own effects, which a picture switched back could not bring again
     assumptioGlowFrame(effects().fixAssumptioGlow);
+    shieldLooksFrame(effects().fixShields);  // 3.0.29-beta.70: [effects] fix_shields, told as a look is set
     p.from = qpc::nowMs();               // 3.0.18-beta.161
     ++paceBegun_;                        // 3.0.19-beta.51
     paceRunFrom_ = gpu::RunMark::now();  // 3.0.19-beta.52
@@ -267,6 +270,7 @@ void Context::gameRules() {
     smoothcamwin::set(ui.cameraSmooth, config.cameraEven);  // its glide and its even following
     arrivalwin::set(ui.portalBehind);  // 3.0.29-beta.67: out of a portal with one's back to it
     arrivalwin::frame();
+    npcturnswin::frame();  // 3.0.29-beta.70: no talk left waiting without its window
     quickTeleport(ui.quickTeleport);
     if (effects().crowdEffects) {  // 3.0.13-beta.20: whose skill effects stay whole
         friends_ = partywin::hereIds();

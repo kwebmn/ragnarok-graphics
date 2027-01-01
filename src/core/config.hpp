@@ -524,6 +524,9 @@ struct EffectSettings {
     // status comes after the skill's cast - a buffer NPC's order (skilleffect, then sc_start); the game takes the
     // glow off as the status comes on (core/assumptio_exe; win/assumptio_patch). A fix, in every set.
     bool fixAssumptioGlow = true;
+    // 3.0.29-beta.70 (R-2KR9SK): a shield the game has no look for in the hand as the one of its four it is like
+    // (core/shield_look; win/shield_patch). A fix, in every set.
+    bool fixShields = true;
     // 0.84: round characters - the torches' light across a character as if it were round (0.79 with the rim light;
     // now its own switch). Off by default.
     bool roundLight = false;

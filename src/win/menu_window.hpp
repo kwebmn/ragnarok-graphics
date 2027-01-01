@@ -22,6 +22,8 @@ namespace uagfx::win::menuwin {
 // `hits`: 3.0.11-beta.277, [interface] death_recap - the last hits on the death screen
 void frame(HWND game, bool on, bool hits, double k, int targetWidth, int targetHeight);
 LiveCard& card();
+// 3.0.29-beta.70: a packet of the server's as the game reads it - raised on the spot, the death's window is closed
+void packet(uint16_t id, const uint8_t* packet);
 bool shown();                            // the pad: dead and it is closed - B asks for it again
 bool key(UINT m, WPARAM wp, LPARAM lp);  // ↑ ↓ choose, Enter presses - while it shows
 void beforeGameDraw();                   // its game's window hidden

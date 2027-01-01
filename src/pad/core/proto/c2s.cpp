@@ -59,6 +59,13 @@ Bytes buildNpcClick(uint32_t npc) {
     return b;
 }
 
+Bytes buildNpcClose(uint32_t npc) {
+    Bytes b(6, 0);
+    wr16(b, 0, 0x0146);
+    wr32(b, 2, npc);
+    return b;
+}
+
 Bytes buildNameRequest(uint32_t actor) {
     Bytes b(11, 0);
     wr16(b, 0, 0x008c);
@@ -100,6 +107,18 @@ std::optional<Cell> parseWalkRequest(const Bytes& p) {
 std::optional<GroundSkill> parseGroundSkill(const Bytes& p) {
     if (p.size() != 22 || rd16(p.data(), 0) != 0x0113) return std::nullopt;
     return GroundSkill{rd16(p.data(), 9), rd16(p.data(), 5), Cell{int(rd16(p.data(), 12)), int(rd16(p.data(), 20))}};
+}
+
+std::optional<uint32_t> parseNpcAnswer(const Bytes& p) {
+    if (p.size() < 6) return std::nullopt;
+    switch (rd16(p.data(), 0)) {
+        case 0x00b8:
+        case 0x00b9:
+        case 0x0143:
+        case 0x0146: return rd32(p.data(), 2);
+        case 0x01d5: return p.size() < 8 ? std::nullopt : std::optional<uint32_t>(rd32(p.data(), 4));
+        default: return std::nullopt;
+    }
 }
 
 }  // namespace uapad

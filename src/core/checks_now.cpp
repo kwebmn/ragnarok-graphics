@@ -8,6 +8,62 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.70 (core/npc_turns, win/npc_turns)
+        {"npc_two_29b70", "3.0.29-beta.70", "",
+         {"Two NPCs at once", "Два NPC одночасно", "Два NPC одновременно"},
+         {"Where the Blessing Master stands beside the Healer (Payon, Izlude, other towns) take a blessing and, "
+          "while it goes on, press Esc and speak to the Healer. The Master's last words come into the same window, "
+          "the Healer's page keeps its button. Close the talk with Esc: the character walks. A problem - after a "
+          "talk the character takes not a step, or a talk closes by itself.",
+          "Там, де Майстер Благословень стоїть поруч із Цілителем (Пайон, Ізлуд, інші міста), візьміть "
+          "благословення і, поки воно триває, натисніть Esc та заговоріть із Цілителем. Останні слова Майстра "
+          "з'являться в тому самому вікні, а сторінка Цілителя збереже свою кнопку. Закрийте розмову клавішею Esc: "
+          "персонаж іде. Проблема - після розмови персонаж не робить ані кроку, або розмова закривається сама.",
+          "Там, где Мастер благословений стоит рядом с Целителем (Пайон, Излуд, другие города), возьмите "
+          "благословение и, пока оно идёт, нажмите Esc и заговорите с Целителем. Последние слова Мастера появятся в "
+          "том же окне, а страница Целителя сохранит свою кнопку. Закройте разговор клавишей Esc: персонаж идёт. "
+          "Проблема - после разговора персонаж не делает ни шага, или разговор закрывается сам."}},
+        // 3.0.29-beta.70 (win/menu_window packet)
+        {"raised_29b70", "3.0.29-beta.70", "interface.menu",
+         {"Raised where you fell", "Воскресіння на місці", "Воскрешение на месте"},
+         {"When a priest or a Yggdrasil Leaf raises you where you fell, the menu \"You died\" closes by itself and "
+          "the character walks at once - also when you died in the middle of a talk with an NPC. A problem - the "
+          "menu stays on the screen, or the character does not move.",
+          "Коли вас воскрешає на місці священник або Yggdrasil Leaf, меню «Ви загинули» закривається саме, і "
+          "персонаж одразу йде - навіть якщо ви загинули посеред розмови з NPC. Проблема - меню лишається на екрані, "
+          "або персонаж не рухається.",
+          "Когда вас воскрешает на месте священник или Yggdrasil Leaf, меню «Вы погибли» закрывается само, и "
+          "персонаж сразу идёт - даже если вы погибли посреди разговора с NPC. Проблема - меню остаётся на экране, "
+          "или персонаж не двигается."}},
+        // 3.0.29-beta.70 (core/shield_look, win/shield_patch)
+        {"shields_29b70", "3.0.29-beta.70", "effects.fix_shields",
+         {"Every shield in the hand", "Кожен щит видно в руці", "Каждый щит виден в руке"},
+         {"Put on a shield that used to be invisible: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
+          "Mission with a slot or another late one. It is seen in the hand: a round one as the Buckler, a long one "
+          "as the Shield or the Mirror Shield; mages, archers and others with no such picture hold the Guard. Look "
+          "at the other players too. A problem - the hand is still empty: write the shield's name.",
+          "Вдягніть щит, якого раніше не було видно: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
+          "Mission зі слотом чи інший новіший. Його видно в руці: круглий - як Buckler, довгий - як Shield або "
+          "Mirror Shield; маги, лучники та інші, для кого такої картинки немає, тримають Guard. Гляньте й на інших "
+          "гравців. Проблема - рука досі порожня: напишіть назву щита.",
+          "Наденьте щит, которого раньше не было видно: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
+          "Mission со слотом или другой более новый. Его видно в руке: круглый - как Buckler, длинный - как Shield "
+          "или Mirror Shield; маги, лучники и другие, для кого такой картинки нет, держат Guard. Посмотрите и на "
+          "других игроков. Проблема - рука всё ещё пустая: напишите название щита."}},
+        // 3.0.29-beta.70 (core/ask_card boxHas, win/msg_box)
+        {"box_29b70", "3.0.29-beta.70", "interface.messages",
+         {"The server is away: a short message",
+          "Сервер недоступний: коротке повідомлення",
+          "Сервер недоступен: короткое сообщение"},
+         {"While the server restarts (a little after 3 at night) try to enter and leave the message on the screen "
+          "for half a minute. It says \"Failed to Connect to Server.\" once and keeps its size. A problem - the "
+          "message grows line by line, the game slows down or closes.",
+          "Поки сервер перезапускається (трохи після 3-ї ночі), спробуйте увійти й залиште повідомлення на екрані "
+          "на пів хвилини. У ньому один раз написано «Failed to Connect to Server.», і воно не росте. Проблема - "
+          "повідомлення росте рядок за рядком, гра гальмує чи закривається.",
+          "Пока сервер перезапускается (чуть после 3 часов ночи), попробуйте войти и оставьте сообщение на экране "
+          "на полминуты. В нём один раз написано «Failed to Connect to Server.», и оно не растёт. Проблема - "
+          "сообщение растёт строка за строкой, игра тормозит или закрывается."}},
         // 3.0.29-beta.69 (core/stack_words)
         {"map_opens_29b69", "3.0.29-beta.69", "",
          {"A map opens without a crash", "Карта відкривається без падіння", "Карта открывается без падения"},

@@ -12412,6 +12412,21 @@ constexpr Entry kTexts[] = {
      "После портала персонаж стоит спиной к нему, а в 3D-режиме вы смотрите вперёд. Сама игра на каждой карте ставит "
      "лицом на север: если портал именно там, шаг вперёд ведёт обратно. Клавиша или кнопка мыши, которую держали в "
      "портале, тоже не заведёт обратно, пока её не отпустить."},
+    // 3.0.29-beta.70 (R-2KR9SK: «не відображаються пара видів щитів в руках»)
+    {Text::FxFixShields, "Shields the game leaves out", "Щити, яких гра не малює", "Щиты, которых игра не рисует"},
+    {Text::FxFixShieldsHint,
+     "The game knows the look of ten old shields: with Valkyrja's Shield, Orleans's Plate or Cross Shield the hand "
+     "stays empty. With this on, such a shield is shown as the most alike of the game's own four: a round one as the "
+     "Buckler, a long one as the Shield or the Mirror Shield; a class with no such picture shows the Guard. It changes "
+     "as the shield is put on, or with the next map. Off: the hand is empty, as in the game.",
+     "Гра знає вигляд десяти старих щитів: із Valkyrja's Shield, Orleans's Plate чи Cross Shield рука лишається "
+     "порожньою. Коли ввімкнено, такий щит показано як найсхожіший із чотирьох щитів самої гри: круглий — як Buckler, "
+     "довгий — як Shield чи Mirror Shield; якщо для класу такої картинки немає — як Guard. Змінюється, коли щит "
+     "вдягають, або з наступної карти. Вимкнено — рука порожня, як у грі.",
+     "Игра знает вид десяти старых щитов: с Valkyrja's Shield, Orleans's Plate или Cross Shield рука остаётся "
+     "пустой. Когда включено, такой щит показан как самый похожий из четырёх щитов самой игры: круглый — как Buckler, "
+     "длинный — как Shield или Mirror Shield; если для класса такой картинки нет — как Guard. Меняется, когда щит "
+     "надевают, или со следующей карты. Выключено — рука пустая, как в игре."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

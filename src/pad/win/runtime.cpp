@@ -65,6 +65,7 @@
 #include "win/ground_marks.hpp"
 #include "win/hotbar.hpp"
 #include "win/npc_talk.hpp"
+#include "win/npc_turns.hpp"
 #include "win/item_window.hpp"
 #include "win/ask_card.hpp"
 #include "win/cart_window.hpp"
@@ -1903,6 +1904,7 @@ void onSent(SOCKET sock, const char* buf, int n) {
             uagfx::win::netpredictwin::walkAsked(walk->x, walk->y);
         for (const GroundSkill& g : s.session->takeGroundAsked())  // 3.0.11-beta.142: the mouse's ground skills
             uagfx::win::groundmarks::skillCast(g.skill, g.lv, g.at.x, g.at.y);
+        for (const uint32_t npc : s.session->takeNpcAnswers()) uagfx::win::npcturnswin::answered(npc);
         g_mapSocket.store(s.session->mapSocket());
         flushPackets();
     });

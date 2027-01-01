@@ -49,9 +49,19 @@ const char* keyOn(Kind k, size_t i, size_t chosen) {
     return i == refusing(k) ? "Esc" : "";
 }
 
+bool boxHas(const std::string& now, const std::string& words) {
+    if (words.empty()) return false;
+    for (size_t at = now.find(words); at != std::string::npos; at = now.find(words, at + 1)) {
+        const size_t end = at + words.size();
+        if ((at == 0 || now[at - 1] == '\n') && (end == now.size() || now[end] == '\n')) return true;
+    }
+    return false;
+}
+
 std::string boxWords(const std::string& now, const std::string& words, bool boxUp, bool adds) {
     if (!boxUp) return words;
-    return adds && !words.empty() ? now + "\n" + words : now;
+    const bool more = adds && !words.empty() && !boxHas(now, words) && now.size() + words.size() < kMostBoxWords;
+    return more ? now + "\n" + words : now;
 }
 
 std::string onEnter(const std::string& field, int most) {

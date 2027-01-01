@@ -31,6 +31,7 @@
 #include "win/exp_gain.hpp"
 #include "win/party_panel.hpp"
 #include "win/cast_bar.hpp"
+#include "win/menu_window.hpp"
 #include "win/mob_casts.hpp"
 #include "win/chat_window.hpp"
 #include "win/item_window.hpp"
@@ -41,6 +42,7 @@
 #include "win/net_watch.hpp"
 #include "win/ask_card.hpp"
 #include "win/npc_talk.hpp"
+#include "win/npc_turns.hpp"
 #include "win/storage_window.hpp"
 #include "win/vend_shop.hpp"
 #include "win/world_signs.hpp"
@@ -64,6 +66,9 @@ const uint8_t kTakeIdCode[] = {0x55, 0x8B, 0xEC, 0x8B, 0x45, 0x08, 0x66, 0x8B, 0
 // The loop's buffer [ebp-0x54b4] holds the whole packet and the frame goes on past it: this much is read at most
 // (a whisper names its own length; the rest are a few dozen bytes)
 constexpr size_t kReadable = 2048;
+// An id the loop takes and does nothing with (its table sends it straight to the next packet, 0x57CB0B); one it has no
+// case for is the stream lost
+constexpr uint16_t kNothing = 0x0075;
 
 using TakeFn = uint16_t(__attribute__((thiscall)) *)(void* connection, const uint8_t* packet);
 TakeFn g_take = nullptr;
@@ -164,6 +169,7 @@ uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* pa
         // own - the server tells the next one what it has, never that it has none (a party, spheres, walls standing)
         groundunitswin::packet(id, packet);
         spherewatch::packet(id, packet);
+        npcturnswin::packet(id, const_cast<uint8_t*>(packet));  // 3.0.29-beta.70
         const packets::Event in = packets::LetIn{};
         buffoverlay::packet(in);
         partywin::packet(in);
@@ -179,6 +185,8 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     packetlengthswin::seen(id);  // 3.0.29-beta.65: the game's place in the stream lost, told with what came before
     // 3.0.25-beta.46 (the Christmas ideas' 6): the Santa hats put on the looks before the game reads them
     holidayhatswin::packet(id, const_cast<uint8_t*>(packet), kReadable);
+    // 3.0.29-beta.70 (R-9F5ZP6): of two NPCs at once the one that waits keeps the window
+    const bool shown = npcturnswin::packet(id, const_cast<uint8_t*>(packet));
     nettrailwin::packet(nettrail::Mode::Game, id, packet, 4);  // 3.0.20-beta.60: the connections' trail
     netwatchwin::packet(connection, id, packet);  // 3.0.11-beta.122: the connection watched, the position fixes
     groundunitswin::packet(id, packet);           // 3.0.11-beta.143: the own walls and pillars standing
@@ -195,6 +203,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     tradewin::packet(id, packet);                 // 3.0.29-beta.54: the zeny offered in a trade
     socialcardwin::rawPacket(id, packet);         // 3.0.24-beta.27: the friends' accounts (the party's invite)
     playlimitwin::packet(id, packet);             // 3.0.24-beta.31: the server's daily play-time limit
+    menuwin::packet(id, packet);                  // 3.0.29-beta.70: raised - no death window
     const packets::Event e = packets::parse(packet, kReadable);
     if (!std::holds_alternative<std::monostate>(e)) {
         notifier::packet(e);
@@ -228,7 +237,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
         chancewatch::packet(e);  // 3.0.25-beta.23: the making list's things for Pharmacy's chances
         deathrecapwin::packet(e);  // 3.0.11-beta.277: the hits on the character for its death screen
     }
-    return id;
+    return shown ? id : kNothing;
 }
 
 }  // namespace

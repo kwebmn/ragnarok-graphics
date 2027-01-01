@@ -225,6 +225,7 @@ TEST(effect_groups_fourteen_by_what_the_eye_is_on) {
         {"fix_negative", GameFixes},  // 3.0.18-beta.229 (R-H2CQCJ)
         {"fix_glow_square", GameFixes},  // 3.0.24-beta.146 (R-QVKRKE)
         {"fix_assumptio_glow", GameFixes},  // 3.0.26-beta.24 (the owner 14.12: the Blessing Master's Assumptio)
+        {"fix_shields", GameFixes},  // 3.0.29-beta.70 (R-2KR9SK)
     };
     CHECK_EQ(int(sizeof kWhere / sizeof kWhere[0]), memberCount());
     for (const auto& w : kWhere) {

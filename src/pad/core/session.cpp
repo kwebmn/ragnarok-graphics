@@ -108,6 +108,8 @@ void Session::feedUp(Conn& c, const uint8_t* data, size_t n, uint32_t nowMs) {
             if (auto g = parseGroundSkill(p); g && groundAsked_.size() < 8) groundAsked_.push_back(*g);
         } else if (p.size() >= 2 && rd16(p.data(), 0) == 0x007d) {
             controller_.onMapLoaded();  // 3.0.29-beta.67: it is there; the server passed over what was asked before
+        } else if (const auto npc = parseNpcAnswer(p); npc && npcAnswers_.size() < 8) {
+            npcAnswers_.push_back(*npc);
         }
     }
 }

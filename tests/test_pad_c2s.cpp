@@ -111,3 +111,30 @@ TEST(c2s_parse_ground_skill) {
     CHECK(!parseGroundSkill(buildSkillToId(19, 10, 110000001)).has_value());
     CHECK(!parseGroundSkill(Bytes(p.begin(), p.begin() + 21)).has_value());
 }
+
+// 3.0.29-beta.70 (core/npc_turns): a talk's answers, each with its NPC's number where the server reads it (clif.c:
+// RFIFOL(fd, 2), the line's RFIFOL(fd, 4) after its length), and the «Close» we say ourselves
+TEST(c2s_npc_answers) {
+    constexpr uint32_t kNpc = 1100010971;
+    const Bytes close = buildNpcClose(kNpc);
+    CHECK_EQ(int(close.size()), c2sLength(0x0146));
+    CHECK_EQ(rd16(close.data(), 0), 0x0146);
+    CHECK_EQ(rd32(close.data(), 2), kNpc);
+    for (const uint16_t id : {0x00b8, 0x00b9, 0x0143, 0x0146}) {
+        Bytes p(size_t(c2sLength(id)), 0);
+        wr16(p, 0, id);
+        wr32(p, 2, kNpc);
+        CHECK(parseNpcAnswer(p) == kNpc);
+        p.resize(5);
+        CHECK(!parseNpcAnswer(p));
+    }
+    CHECK_EQ(c2sLength(0x01d5), -1);
+    Bytes line(12, 0);
+    wr16(line, 0, 0x01d5);
+    wr16(line, 2, 12);
+    wr32(line, 4, kNpc);
+    CHECK(parseNpcAnswer(line) == kNpc);
+    line.resize(7);
+    CHECK(!parseNpcAnswer(line));
+    CHECK(!parseNpcAnswer(buildNpcClick(kNpc)) && !parseNpcAnswer(Bytes{}));
+}

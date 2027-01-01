@@ -1342,6 +1342,7 @@ enum class Text : uint16_t {
     FxSeasonSnowTone, FxSeasonSnowToneHint, FxSnowToneByLook, FxSnowToneSoft, FxSnowToneBluish, FxSnowToneWarm,
     FxSnowToneWhite,  // 3.0.29-beta.65
     CameraPortalBehind, CameraPortalBehindHint,  // 3.0.29-beta.67
+    FxFixShields, FxFixShieldsHint,  // 3.0.29-beta.70: [effects] fix_shields
     Count
 };
 

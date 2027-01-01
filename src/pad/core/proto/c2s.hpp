@@ -18,6 +18,7 @@ Bytes buildUseItem(uint16_t index, uint32_t accountId);              // 0x009f u
 Bytes buildNameRequest(uint32_t actor);                              // 0x008c getcharnamerequest
 Bytes buildStopAttack();                                             // 0x0118 stopattack
 Bytes buildNpcClick(uint32_t npc);                                   // 0x0090 npcclicked (0.7)
+Bytes buildNpcClose(uint32_t npc);                                   // 0x0146 npccloseclicked
 
 struct Hotkey {
     uint8_t type = 0;  // 0 item, 1 skill
@@ -41,5 +42,8 @@ struct GroundSkill {
     Cell at;
 };
 std::optional<GroundSkill> parseGroundSkill(const Bytes& p);
+// 3.0.29-beta.70: an NPC's talk answered - its menu (0x00b8), «Next» (0x00b9), a number (0x0143), a line (0x01d5) or
+// its «Close» (0x0146) -> the NPC
+std::optional<uint32_t> parseNpcAnswer(const Bytes& p);
 
 }  // namespace uapad

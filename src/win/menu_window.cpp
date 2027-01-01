@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bytes.hpp"
 #include "core/key_binds.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/ask_buttons.hpp"
@@ -13,6 +14,7 @@
 #include "win/context.hpp"
 #include "win/death_recap_watch.hpp"
 #include "win/game_wnd.hpp"
+#include "win/guild_facts.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
 #include "win/words.hpp"
@@ -29,11 +31,12 @@ using settings::Text;
 // at in this order: the menu cannot be opened while dead
 struct GameWindow {
     mw::Kind kind;
+    int id;
     gamewnd::Known known;
 };
-constexpr GameWindow kWindows[] = {{mw::Kind::Dead, {gamewnd::kManager + 0xDC, 0x6992E0, 0x47D9F0}},
-                                   {mw::Kind::DeadToken, {gamewnd::kManager + 0x218, 0x69A8E8, 0x49B990}},
-                                   {mw::Kind::Alive, {gamewnd::kManager + 0xD8, 0x699248, 0x47D550}}};
+constexpr GameWindow kWindows[] = {{mw::Kind::Dead, 0x13, {gamewnd::kManager + 0xDC, 0x6992E0, 0x47D9F0}},
+                                   {mw::Kind::DeadToken, 0x88, {gamewnd::kManager + 0x218, 0x69A8E8, 0x49B990}},
+                                   {mw::Kind::Alive, 0x30, {gamewnd::kManager + 0xD8, 0x699248, 0x47D550}}};
 constexpr const char* kGameWindow = "menu: the game's window";
 
 struct State : LiveCard {
@@ -157,6 +160,16 @@ void frame(HWND game, bool on, bool hits, double k, int targetWidth, int targetH
 LiveCard& card() { return state(); }
 
 bool shown() { return state().shown; }
+
+// ZC_RESURRECTION <unit>.L <type>.W: a priest's Resurrection, a leaf - the game takes its «dead» off the player and
+// leaves the death's window on the screen (FUN_00590b50)
+void packet(uint16_t id, const uint8_t* packet) {
+    if (id != 0x0148 || bytes::rd32(packet, 2) != guildfacts::ownAccount()) return;
+    bool closed = false;
+    for (const GameWindow& g : kWindows)
+        if (g.kind != mw::Kind::Alive && g.known.now()) closed = gamewnd::remove(g.id) || closed;
+    if (closed && state().told++ < 30) LOG_INFO("menu: raised on the spot - the death's window closed");
+}
 
 bool key(UINT m, WPARAM wp, LPARAM) {
     State& s = state();

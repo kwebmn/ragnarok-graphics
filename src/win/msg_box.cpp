@@ -151,9 +151,18 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
     }
     const std::string words = copied(text);
     const bool up = read32(kBoxAt) != 0;
+    const std::string line = up && s.ownWords ? utf8(s, words) : words;
+    // 3.0.29-beta.70 (R-QHN995: nine thousand «Failed to Connect to Server.» in a box left up for a minute and a
+    // half, no memory to draw them): a line the box has already - answered as the game answers while its box is up,
+    // its own box not given the line again either
+    if (up && b && ac::boxHas(s.text, line)) {
+        if (!s.toldAgain) LOG_INFO("messages: the box has the line already, not added again - «%s»", words.c_str());
+        s.toldAgain = true;
+        return kNoAnswer;
+    }
     // 3.0.11-beta.170 (R-KD2UQQ): a box up already - the game adds the line only when the call asks (b), else it
     // answers the call at once (its login asks again each turn while «Failed to Connect to Server.» is up)
-    s.text = ac::boxWords(s.text, up && s.ownWords ? utf8(s, words) : words, up, b != 0);
+    s.text = ac::boxWords(s.text, line, up, b != 0);
     if (!up) s.ownWords = false;
     if (!up) {
         s.kind = kind == 2 ? ac::Kind::Question : kind == 4 ? ac::Kind::Choice : ac::Kind::Message;
