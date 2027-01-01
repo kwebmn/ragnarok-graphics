@@ -1,5 +1,6 @@
 #include "core/gnd.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -127,6 +128,21 @@ void meanLight(const Ground& g, uint8_t out[4]) {
     }
     for (size_t k = 0; k < 4; ++k)
         out[k] = uint8_t(count ? std::lround(double(sum[k]) / double(count * 64)) : (k ? 0 : 255));
+}
+
+std::vector<uint32_t> modelLight(const Ground& g) {
+    constexpr size_t kMiddle = (4 * 8 + 4) * 3;  // the fifth texel of the fifth row
+    std::vector<uint32_t> out(g.cells.size(), 0xFFFFFFu);
+    for (size_t i = 0; i < out.size(); ++i) {
+        const int32_t top = g.cells[i].top;
+        if (top < 0 || size_t(top) >= g.surfaces.size()) continue;
+        const size_t lm = g.surfaces[size_t(top)].lightmap;
+        if (lm >= g.lightmaps.size()) continue;
+        uint32_t v = 0;
+        for (size_t ch = 0; ch < 3; ++ch) v = v << 8 | std::min(g.lightmaps[lm].rgb[kMiddle + ch] * 2u, 255u);
+        out[i] = v;
+    }
+    return out;
 }
 
 }  // namespace uagfx::gnd

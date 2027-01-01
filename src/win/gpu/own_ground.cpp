@@ -412,7 +412,7 @@ void Renderer::Impl::takeOwnGround(const OwnGround& g) {
     o.waterIds.assign(g.waterPictures.size(), 0);
     o.going = OwnState::GoingUp{};
     o.going.from = GetTickCount64();
-    o.learning.reset(g.models, g.modelMiddles, g.toLight, g.lightAmbient, g.lightDiffuse);
+    o.learning.reset(g.models, g.modelMiddles);
     o.modelsTurn = own_models::NotingTurn{};  // 3.0.4-beta.34: the map's own, from its first
 }
 
@@ -994,6 +994,7 @@ void Renderer::Impl::ownFactors() {
     if (!o.factorsMoved) return;
     std::copy(now, now + 3, o.factors);
     o.shading.setFactors(now);
+    o.learning.setFactors(now);  // 3.0.29-beta.68
     for (std::vector<uint8_t>& f : o.fresh)
         for (uint8_t& c : f) c = c && most < kFactorsJump ? uint8_t(2) : uint8_t(0);
 }
@@ -1754,14 +1755,20 @@ bool Renderer::Impl::drawOwnGround() {
         std::fill(o.anew, o.anew + 8, 0u);
     }
     // 3.0.4-beta.14: whether the own models stand where the game's do - of the game's model triangles near, how many
-    // lay where one of ours does (all but the moving ones: placed as the game places them)
-    if (o.frames == 600 && effects.ownFarModels)
+    // lay where one of ours does (all but the moving ones: placed as the game places them). 3.0.29-beta.68: and how
+    // their colours are against those we give the ones it has not drawn
+    if (o.frames == 600 && effects.ownFarModels) {
+        const own_models::Learning::Ruled& ruled = o.learning.ruled();
         LOG_INFO("own models: %s - of the game's model triangles near %zu noted, %zu (%.0f %%) where ours lie; %zu "
                  "triangles of ours past the far plane in the last picture; noted in turn: all of them %u times, "
-                 "up to %u a picture",
+                 "up to %u a picture; the colours of %zu of their corners %.2f of 255 from ours by the game's rule, "
+                 "%zu (%.1f %%) more than %d off",
                  g->map.c_str(), o.learning.seen(), o.learning.matched(),
                  o.learning.seen() ? 100.0 * double(o.learning.matched()) / double(o.learning.seen()) : 0.0,
-                 o.modelsDrawn, o.modelsTurn.rounds, o.modelsTurn.most);
+                 o.modelsDrawn, o.modelsTurn.rounds, o.modelsTurn.most, ruled.corners, ruled.mean(), ruled.apart,
+                 ruled.corners ? 100.0 * double(ruled.apart) / double(ruled.corners) : 0.0,
+                 own_models::Learning::kApart);
+    }
     return !lost;
 }
 
@@ -1870,7 +1877,6 @@ void Renderer::Impl::drawOwnModels(const own_ground::View& view, const camera::P
     const bool ringWanted = nearRingDrawn(), oursWanted = effects.ownFarModels || (o.nearOnly && effects.nearMaps);
     if (!g || (!oursWanted && !ringWanted) || !modelStateKnown() || g->models.chunks.empty() || !o.up) return;
     if (!o.modelLikeKnown) ++o.modelsAhead;
-    o.learning.fit();
     // 3.0.4-beta.22: where the own ground's depth is squeezed; 3.0.24-beta.62: with the near ring drawn from the 3D
     // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane);
     // 3.0.24-beta.156: a map with no ring's far reach as well

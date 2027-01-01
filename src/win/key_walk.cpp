@@ -7,6 +7,7 @@
 #include "win/log.hpp"
 #include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
+#include "win/view3d.hpp"
 
 namespace uagfx::win::keywalk {
 namespace {
@@ -100,10 +101,9 @@ bool key(UINT m, WPARAM wp, LPARAM) {
         if (!ctrlOnly || !s.enabled || !inGameWorld() || !chatwin::keysToWorld() || !chatwin::inputEmpty())
             return false;
         s.homeHeld = true;
-        const bool done = resetCameraPose();
+        const bool done = view3dwin::resetLook() || resetCameraPose();
         if (s.homeTold++ < 5)
-            LOG_INFO("keys: Ctrl+Home - the camera back as at the game's start (turned 0, tilted -45, 300 away)%s",
-                     done ? "" : " - not now (no view)");
+            LOG_INFO("keys: Ctrl+Home - the camera back as at the game's start%s", done ? "" : " - not now (no view)");
         return true;
     }
     const uint8_t dir = uagfx::keywalk::dirOfVk(unsigned(wp));

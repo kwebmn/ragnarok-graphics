@@ -746,6 +746,7 @@ private:
         own_ground::card::Lists groundLists, modelLists;
         own_models::Learning learning;
         uint32_t modelColours = 0;  // so many of the models' vertices have their colours up
+        size_t modelChanges = 0;    // 3.0.29-beta.68: the learning's (its factors moved) they were made at
         uint64_t modelTints = ~0ull;
         // this picture's
         own_ground::Bend bend;

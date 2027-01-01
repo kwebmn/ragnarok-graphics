@@ -106,6 +106,27 @@ uint32_t g_heldMode = 0;
 bool g_freeWanted = true, g_rememberWanted = false, g_memoryApplied = false;
 std::optional<cameramemory::Memory> g_keptSlots, g_written;
 int g_toldExits = 0, g_toldWrites = 0;
+// 3.0.29-beta.68: the player's own camera under the 3D view - as shown (the view's targets) and as the game keeps it
+// for the map's exit (its tilt and zoom now)
+struct OwnCamera {
+    cameramemory::Pose shown, kept;
+};
+std::optional<OwnCamera> g_own;
+
+bool readPose(uint32_t tiltAt, uint32_t zoomAt, cameramemory::Pose& p) {
+    return read(tiltAt, &p.tilt, 4) && read(zoomAt, &p.zoom, 4) && std::isfinite(p.tilt) && std::isfinite(p.zoom);
+}
+
+void writePose(uint32_t tiltAt, uint32_t zoomAt, const cameramemory::Pose& p) {
+    write(tiltAt, &p.tilt, 4);
+    write(zoomAt, &p.zoom, 4);
+}
+
+// The game's view (a CView) put so, as shown and as its target
+void writeView(uint32_t view, const cameramemory::Pose& p) {
+    writePose(view + camera::kViewTilt, view + camera::kViewDistance, p);
+    writePose(view + camera::kViewTiltTo, view + camera::kViewDistanceTo, p);
+}
 
 std::string memoryFile() { return layout::join(gameDir(), layout::kCameraMemory); }
 
@@ -119,18 +140,14 @@ std::string readMap(uint32_t mode) {
 
 cameramemory::Memory slotsNow() {
     cameramemory::Memory m;
-    read(camera::kOutdoorTilt, &m.outdoors.tilt, 4);
-    read(camera::kOutdoorZoom, &m.outdoors.zoom, 4);
-    read(camera::kBuildingTilt, &m.buildings.tilt, 4);
-    read(camera::kBuildingZoom, &m.buildings.zoom, 4);
+    readPose(camera::kOutdoorTilt, camera::kOutdoorZoom, m.outdoors);
+    readPose(camera::kBuildingTilt, camera::kBuildingZoom, m.buildings);
     return m;
 }
 
 void putSlots(const cameramemory::Memory& m) {
-    write(camera::kOutdoorTilt, &m.outdoors.tilt, 4);
-    write(camera::kOutdoorZoom, &m.outdoors.zoom, 4);
-    write(camera::kBuildingTilt, &m.buildings.tilt, 4);
-    write(camera::kBuildingZoom, &m.buildings.zoom, 4);
+    writePose(camera::kOutdoorTilt, camera::kOutdoorZoom, m.outdoors);
+    writePose(camera::kBuildingTilt, camera::kBuildingZoom, m.buildings);
 }
 
 // The file written when the camera moved on from what it holds.
@@ -149,23 +166,41 @@ void remember(const cameramemory::Memory& m) {
 void freeBuilding(uint32_t mode, const char* why) {
     *reinterpret_cast<int32_t*>(uintptr_t(mode + camera::kModeOutdoor)) = 1;
     g_heldMode = mode;
-    float tilt = 0.0f, zoom = 0.0f, least = 0.0f, most = 0.0f, now = 0.0f;
+    float least = 0.0f, most = 0.0f;
     uint32_t cview = 0;
-    if (!g_startedOwn && read(camera::kBuildingTilt, &tilt, 4) && read(camera::kBuildingZoom, &zoom, 4) &&
-        read(camera::kZoomLeast, &least, 4) && read(camera::kZoomMost, &most, 4) && read(camera::kZoomNow, &now, 4) &&
-        read(mode + camera::kModeView, &cview, 4) && cview && std::isfinite(zoom) && least > 0.0f && most > least &&
-        zoom > now + 0.5f) {
-        zoom = std::clamp(zoom, least, most);
-        tilt = std::clamp(std::isfinite(tilt) ? tilt : -45.0f, -65.0f, -25.0f);  // as an outdoors start: -45 +-20
-        write(camera::kZoomNow, &zoom, 4);
-        write(camera::kTiltNow, &tilt, 4);
-        for (uint32_t at : {camera::kViewDistance, camera::kViewDistanceTo}) write(cview + at, &zoom, 4);
-        for (uint32_t at : {camera::kViewTilt, camera::kViewTiltTo}) write(cview + at, &tilt, 4);
+    cameramemory::Pose slot, now;
+    if (g_own)
+        now = g_own->kept;
+    else
+        readPose(camera::kTiltNow, camera::kZoomNow, now);
+    if (!g_startedOwn && readPose(camera::kBuildingTilt, camera::kBuildingZoom, slot) &&
+        read(camera::kZoomLeast, &least, 4) && read(camera::kZoomMost, &most, 4) &&
+        read(mode + camera::kModeView, &cview, 4) && cview && least > 0.0f && most > least &&
+        slot.zoom > now.zoom + 0.5f) {
+        now.zoom = std::clamp(slot.zoom, least, most);
+        now.tilt = std::clamp(slot.tilt, -65.0f, -25.0f);  // as an outdoors start: -45 +-20
+        if (g_own) {  // the 3D view on: the player's own, given back as it ends
+            *g_own = OwnCamera{now, now};
+        } else {
+            writePose(camera::kTiltNow, camera::kZoomNow, now);
+            writeView(cview, now);
+        }
     }
-    float shown = 0.0f;
-    read(camera::kZoomNow, &shown, 4);
     LOG_INFO("camera: %s is a building - its camera free as outdoors ([camera] indoor, %s; zoom %.0f)",
-             readMap(mode).c_str(), why, shown);
+             readMap(mode).c_str(), why, now.zoom);
+}
+
+// A map's camera by the flags its start left: the game's building, its own camera (data\viewpointtable.txt) - its start
+// not seen: as the game holds them
+struct Kind {
+    bool building = false, own = false;
+};
+std::optional<Kind> kindOf(uint32_t mode) {
+    if (mode == g_startedMode) return Kind{!g_startedOutdoor, g_startedOwn};
+    int32_t outdoor = 1, own = 0;
+    if (!read(mode + camera::kModeOutdoor, &outdoor, 4) || !read(mode + camera::kModeOwnLimits, &own, 4))
+        return std::nullopt;
+    return Kind{outdoor == 0, own != 0};
 }
 
 // 3.0.27-beta.75 (F180; the renderer's log of 26.12: in the first loading picture of three maps of seven the weather,
@@ -239,7 +274,7 @@ bool readCameraPose(float& yaw, float& distance) {
         !read(cview + camera::kViewDistanceTo, &d, 4) || !std::isfinite(y) || !std::isfinite(d) || d <= 0.0f)
         return false;
     yaw = y;
-    distance = d;
+    distance = g_own ? g_own->shown.zoom : d;  // 3.0.29-beta.68: under the 3D view the player's own, given back
     return true;
 }
 
@@ -248,9 +283,10 @@ bool writeCameraPose(float yaw, float distance, bool exact) {
     uint32_t cview = 0;
     const uint32_t mode = gameMode();
     if (!mode || !read(mode + camera::kModeView, &cview, 4) || !cview) return false;
-    bool ok = write(cview + camera::kViewYawTo, &yaw, 4) && write(cview + camera::kViewDistanceTo, &distance, 4);
-    if (exact)
-        ok = write(cview + camera::kViewYaw, &yaw, 4) && write(cview + camera::kViewDistance, &distance, 4) && ok;
+    bool ok = write(cview + camera::kViewYawTo, &yaw, 4) && (!exact || write(cview + camera::kViewYaw, &yaw, 4));
+    if (!g_own)  // not the 3D view's
+        ok = ok && write(cview + camera::kViewDistanceTo, &distance, 4) &&
+             (!exact || write(cview + camera::kViewDistance, &distance, 4));
     return ok;
 }
 
@@ -259,9 +295,11 @@ bool resetCameraPose() {
     uint32_t cview = 0;
     const uint32_t mode = gameMode();
     if (!mode || !read(mode + camera::kModeView, &cview, 4) || !cview) return false;
-    const float yaw = 0.0f, tilt = -45.0f, distance = 300.0f;  // the eased targets: the game moves the view to them
-    return write(cview + camera::kViewYawTo, &yaw, 4) && write(cview + camera::kViewTiltTo, &tilt, 4) &&
-           write(cview + camera::kViewDistanceTo, &distance, 4);
+    const float yaw = readMapStartTurn().value_or(0.0f);
+    const cameramemory::Pose start;  // the game's launch's
+    writePose(camera::kTiltNow, camera::kZoomNow, start);  // as the wheel does: the next map's too
+    writePose(cview + camera::kViewTiltTo, cview + camera::kViewDistanceTo, start);  // eased to by the game
+    return write(cview + camera::kViewYawTo, &yaw, 4);
 }
 
 bool readCameraLimits(bool& outdoor, bool& ownLimits, int& limitFrom, int& limitSpan) {
@@ -282,18 +320,33 @@ bool readCameraLimits(bool& outdoor, bool& ownLimits, int& limitFrom, int& limit
 std::optional<float> readMapStartTurn() {
     const Asked asked(__builtin_return_address(0));
     const uint32_t mode = gameMode();
-    if (!mode) return std::nullopt;
-    bool building = !g_startedOutdoor, own = g_startedOwn;
-    if (mode != g_startedMode) {  // its start not seen: the flags as the game holds them
-        int32_t outdoor = 1, ownLimits = 0;
-        if (!read(mode + camera::kModeOutdoor, &outdoor, 4) || !read(mode + camera::kModeOwnLimits, &ownLimits, 4))
-            return std::nullopt;
-        building = outdoor == 0;
-        own = ownLimits != 0;
-    }
+    const std::optional<Kind> kind = mode ? kindOf(mode) : std::nullopt;
     int16_t ownYaw = 0;
-    if (own && !read(mode + camera::kModeOwnYaw, &ownYaw, 2)) return std::nullopt;
-    return camera::mapStartTurn(building, own, ownYaw);
+    if (!kind || (kind->own && !read(mode + camera::kModeOwnYaw, &ownYaw, 2))) return std::nullopt;
+    return camera::mapStartTurn(kind->building, kind->own, ownYaw);
+}
+
+bool inBuilding() {
+    const Asked asked(__builtin_return_address(0));
+    const uint32_t mode = gameMode();
+    const std::optional<Kind> kind = mode ? kindOf(mode) : std::nullopt;
+    return kind && kind->building;
+}
+
+void keepOwnCamera(uint32_t view) {
+    const Asked asked(__builtin_return_address(0));
+    OwnCamera own;
+    g_own.reset();
+    if (readPose(view + camera::kViewTiltTo, view + camera::kViewDistanceTo, own.shown) &&
+        readPose(camera::kTiltNow, camera::kZoomNow, own.kept))
+        g_own = own;
+}
+
+void giveOwnCameraBack(uint32_t view) {
+    if (!g_own) return;
+    writeView(view, g_own->shown);
+    writePose(camera::kTiltNow, camera::kZoomNow, g_own->kept);
+    g_own.reset();
 }
 
 bool keepCameraFree(bool wanted) {
@@ -315,6 +368,7 @@ bool keepCameraFree(bool wanted) {
 
 void cameraBeforeMapStart() {
     g_startedMode = 0;  // a new map: nothing of it known until the game's start is over (the same address, often)
+    g_own.reset();      // 3.0.29-beta.68: the map's before (its exit wrote it back)
     if (g_memoryApplied || !knownBuild()) return;
     g_memoryApplied = true;  // the first map of the game only: the slots are the game's own from then on
     if (!g_rememberWanted) return;
@@ -345,6 +399,8 @@ void cameraAfterMapStart(uint32_t mode) {
 
 void cameraBeforeMapExit(uint32_t mode) {
     g_keptSlots.reset();
+    if (g_own) writePose(camera::kTiltNow, camera::kZoomNow, g_own->kept);  // not the 3D view's: the exit keeps them
+    g_own.reset();
     if (!mode || mode != g_startedMode) return;
     if (g_startedOwn) g_keptSlots = slotsNow();  // its own camera (data\viewpointtable.txt): not the player's choice
     if (mode != g_heldMode) return;
@@ -416,8 +472,8 @@ void rememberCamera(bool wanted) {
     const uint32_t mode = gameMode();
     if (!mode || mode != g_startedMode || g_startedOwn) return;  // a world whose start was seen, the player's camera
     cameramemory::Pose pose;
-    if (!read(camera::kTiltNow, &pose.tilt, 4) || !read(camera::kZoomNow, &pose.zoom, 4)) return;
-    remember(cameramemory::withNow(slotsNow(), pose, !g_startedOutdoor));
+    if (!readPose(camera::kTiltNow, camera::kZoomNow, pose)) return;
+    remember(cameramemory::withNow(slotsNow(), g_own ? g_own->kept : pose, !g_startedOutdoor));
 }
 
 void limitZoom(bool wanted) {

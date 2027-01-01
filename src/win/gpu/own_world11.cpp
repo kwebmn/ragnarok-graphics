@@ -102,7 +102,7 @@ void Renderer11::ownWorldFrame() {
             o.ids.assign(g->textures.size(), 0);
             o.modelIds.assign(g->modelTextures.size(), 0);
             o.waterIds.assign(g->waterPictures.size(), 0);
-            o.learning.reset(g->models, g->modelMiddles, g->toLight, g->lightAmbient, g->lightDiffuse);
+            o.learning.reset(g->models, g->modelMiddles);
         }
         if (!own_.up) putUpOwnWorld(*g);
     }
@@ -315,18 +315,20 @@ void Renderer11::putUpOwnWorld(const OwnGround& g) {
     mapWorld_.ownPicturesUp();  // the reader's copies let go: the game's memory back
 }
 
-// The models' colours by the map's light (own_models::Learning, by its file here), the leaves' in the crowns' tints; a
-// piece a picture, all of them before the models are first drawn
+// The models' colours (own_models::place's, by the game's factors: own_models::Learning), the leaves' in the crowns'
+// tints; a piece a picture, all of them before the models are first drawn - and again when the game's factors moved
+// (3.0.29-beta.68: Comodo's far houses were a third brighter than the near ones), once those before are up
 void Renderer11::putModelColours(const OwnGround& g) {
     OwnWorld11& o = own_;
     const map::Axes axes = axesOf(mapWorld_);
     const trees::Season season = crownsShown();
     const uint64_t key = (effects_.treeTints ? 1u : 0u) | uint64_t(uint8_t(season)) << 2 |
                          uint64_t(axes.x < 0) << 10 | uint64_t(axes.z < 0) << 11;
-    if (key != o.modelTints) {
+    const bool whole = o.modelColours >= o.models.layout.all;
+    if (key != o.modelTints || (whole && o.modelChanges != o.learning.changes())) {
         o.modelTints = key;
+        o.modelChanges = o.learning.changes();
         o.modelColours = 0;
-        o.learning.fit();
     }
     if (o.modelColours >= o.models.layout.all) return;
     const uint32_t first = o.modelColours, count = std::min(o.models.layout.all - first, kPiece);
@@ -442,6 +444,7 @@ void Renderer11::drawOwnWorld11() {
     if (moved > 0.004f) {
         std::copy(now, now + 3, o.factors);
         o.shading.setFactors(now);
+        o.learning.setFactors(now);
         stale = moved < kFactorsJump ? 2 : 0;
     }
     o.shading.setLandShown(!g->shell);

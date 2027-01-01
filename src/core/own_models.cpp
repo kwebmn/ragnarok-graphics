@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <unordered_map>
 
+#include "core/own_ground.hpp"
 #include "core/text.hpp"
 
 namespace uagfx::own_models {
@@ -32,12 +34,42 @@ struct Square {  // a chunk's: its instances, from..to of the list
     size_t from = 0, to = 0, corners = 0;
 };
 
+// A corner's colour as uaRO.exe makes it once, as the map begins (FUN_004DF930, then FUN_004E0070): what is round
+// everything and what falls on its face, in whole numbers (white for a model its file gives no light), the light of a
+// cell added, 255 at the most. That cell is not the one under it: the game adds the model's place to the corner's own,
+// which has it already (its matrix at 0x4E181B, then 0x4E010D), and looks as far again from the map's middle - white,
+// past the ground's edges, for all that stands in a map's outer half
+struct Lamp {
+    const Light* light;
+    int width, height;
+    float zoom;
+    uint32_t cellAt(float x, float z) const {  // FUN_004E7510: an odd width's middle half a cell aside
+        if (light->cells.empty()) return 0u;
+        const int cx = int(std::floor(x / zoom)) + width / 2, cy = int(std::floor(z / zoom)) + height / 2;
+        const size_t at = size_t(cy) * size_t(width) + size_t(cx);
+        return cx < 0 || cy < 0 || cx >= width || cy >= height || at >= light->cells.size() ? 0xFFFFFFu
+                                                                                            : light->cells[at];
+    }
+    uint32_t colourOf(const float p[3], const float way[3], const rsw::Model& at, bool lit) const {
+        const float* to = light->to;
+        const float x = std::max(way[0] * to[0] + way[1] * to[1] + way[2] * to[2], 0.0f);
+        const uint32_t cell = cellAt(p[0] + at.pos[0], p[2] + at.pos[2]);
+        uint32_t out = 0xFF000000u;
+        for (int c = 0; c < 3; ++c) {  // red, green, blue
+            const int shift = 16 - 8 * c;
+            const float falls = lit ? std::min(light->ambient[c] + light->diffuse[c] * x, 1.0f) : 1.0f;
+            out |= uint32_t(std::min(int(255.0f * falls) + int((cell >> shift) & 0xFF), 255)) << shift;
+        }
+        return out;
+    }
+};
+
 class Bench {
 public:
-    void place(const Square& q, const std::vector<Placed>& list, size_t textures, terrain::Mesh& m,
+    void place(const Square& q, const std::vector<Placed>& list, size_t textures, const Lamp& lamp, terrain::Mesh& m,
                std::vector<uint8_t>* sides) {
         start(q.corners, textures);
-        for (size_t i = q.from; i < q.to; ++i) triangles(list[i]);
+        for (size_t i = q.from; i < q.to; ++i) triangles(list[i], lamp);
         lay(q, m, sides);
         for (const int t : used_) partOf_[size_t(t)] = -1;
     }
@@ -56,11 +88,10 @@ private:
         vertices_.clear(), vertexPart_.clear(), vertexWay_.clear(), triangles_.clear(), used_.clear();
         partSize_.clear();
     }
-    void triangles(const Placed& one) {
+    void triangles(const Placed& one, const Lamp& lamp) {
         const rsw::Model& at = *one.at;
         const rsw::Placing placing(at);
         const Side front = at.scale[0] * at.scale[1] * at.scale[2] < 0.0f ? kFrontMirrored : kFront;
-        const uint32_t colour = one.file->its->lit ? kLit : kUnlit;
         for (const rsm::Face& f : one.file->its->faces) {
             if (f.texture < 0 || size_t(f.texture) >= one.file->textures.size()) continue;
             float p[3][3];
@@ -82,19 +113,20 @@ private:
                 float way[3];
                 std::copy(f.out[k], f.out[k] + 3, way);
                 placing.way(way);
-                t.v[k] = vertexOf(p[k], f.uv[k], t.part, way, colour);
+                t.v[k] = vertexOf(p[k], f.uv[k], t.part, way, lamp.colourOf(p[k], way, at, one.file->its->lit));
             }
             ++partSize_[t.part];
             triangles_.push_back(t);
         }
     }
-    // a corner's vertex in its texture's part: one for all of the same place and texture coordinates, by their bits,
-    // that look one way (to a thirtieth or so: two triangles of one wall are not apart by a rounding)
+    // a corner's vertex in its texture's part: one for all of the same place, colour and texture coordinates, by their
+    // bits, that look one way (to a thirtieth or so: two triangles of one wall are not apart by a rounding)
     uint32_t vertexOf(const float p[3], const float uv[2], uint32_t part, const float way[3], uint32_t colour) {
-        uint32_t k[6] = {};
+        uint32_t k[7] = {};
         std::memcpy(k, p, 12);
         std::memcpy(k + 3, uv, 8);
         for (int a = 0; a < 3; ++a) k[5] = k[5] << 8 | uint32_t(int(way[a] * 32.0f + 64.5f));
+        k[6] = colour;
         uint64_t h = part;
         for (const uint32_t b : k) h = (h ^ b) * 0x9E3779B97F4A7C15ull, h ^= h >> 32;
         for (size_t at = size_t(h * 0x9E3779B97F4A7C15ull >> shift_);; at = (at + 1) & (table_.size() - 1)) {
@@ -111,8 +143,8 @@ private:
                 return there;
             }
             const terrain::Vertex& v = vertices_[there];
-            if (vertexPart_[there] == part && vertexWay_[there] == k[5] && !std::memcmp(v.pos, k, 12) &&
-                !std::memcmp(v.uv, k + 3, 8))
+            if (vertexPart_[there] == part && vertexWay_[there] == k[5] && v.color == colour &&
+                !std::memcmp(v.pos, k, 12) && !std::memcmp(v.uv, k + 3, 8))
                 return there;
         }
     }
@@ -167,9 +199,22 @@ private:
 
 }  // namespace
 
+Light lightOf(const rsw::World& world, std::vector<uint32_t> cells) {
+    Light out;
+    out.cells = std::move(cells);
+    if (!world.lightKnown) return out;
+    float way[3];
+    rsw::lightWay(world.lightLongitude, world.lightLatitude, way);
+    for (int k = 0; k < 3; ++k) out.to[k] = -way[k];
+    std::copy(world.lightAmbient, world.lightAmbient + 3, out.ambient);
+    std::copy(world.lightDiffuse, world.lightDiffuse + 3, out.diffuse);
+    return out;
+}
+
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
                     int height, float zoom, std::vector<std::string>& textures, std::vector<uint8_t>* sides,
-                    const parallel::For& run) {
+                    const parallel::For& run, const Light& light) {
+    const Lamp lamp{&light, width, height, zoom};
     std::unordered_map<std::string, int> known;  // a texture's name (lower case) -> its index
     std::unordered_map<const rsm::Model*, File> theirs;
     std::vector<Placed> list;
@@ -222,7 +267,7 @@ terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<
     parallel::all(run, made.size(), [&](size_t p) {
         std::unique_ptr<Bench> bench = benches.take();
         for (size_t k = pieces[p]; k < pieces[p + 1]; ++k)
-            bench->place(squares[k], sorted, textures.size(), made[p], sides ? &madeSides[p] : nullptr);
+            bench->place(squares[k], sorted, textures.size(), lamp, made[p], sides ? &madeSides[p] : nullptr);
         benches.giveBack(std::move(bench));
     });
     if (sides) sides->clear();
@@ -297,20 +342,19 @@ const Middles::Triangle* Middles::at(int x, int y, int z) const {
     return t == kFree ? nullptr : &triangles_[t];
 }
 
-void Learning::reset(const terrain::Mesh& models, const Middles& middles, const float toLight[3],
-                     const float ambient[3], const float diffuse[3]) {
+void Learning::reset(const terrain::Mesh& models, const Middles& middles) {
     mesh_ = &models;
     middles_ = &middles;
-    std::copy(toLight, toLight + 3, toLight_);
     learnt_.assign(models.vertices.size(), 0u);
-    for (auto& channel : steps_) std::fill(channel, channel + kSteps + 1, Step{});
-    a_[3] = 255.0f, b_[3] = 0.0f;
-    for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
-        a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
-    std::fill(most_, most_ + 4, 255.0f);
-    std::fill(unlit_, unlit_ + 5, 0.0);
-    white_ = 0xFFFFFFFFu;
     seen_ = matched_ = changes_ = fresh_ = 0;
+    ruled_ = {};
+}
+
+void Learning::setFactors(const float rgb[3]) {
+    if (std::equal(rgb, rgb + 3, factors_)) return;
+    std::copy(rgb, rgb + 3, factors_);
+    std::fill(learnt_.begin(), learnt_.end(), 0u);
+    ++changes_;
 }
 
 const Middles::Triangle* Learning::oursAt(const float corners[3][3], int mine[3]) const {
@@ -345,76 +389,31 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
     int mine[3];
     const Middles::Triangle* ours = oursAt(corners, mine);
     if (!ours) return false;
-    for (int k = 0; k < 3; ++k) {  // into the line, or the unlit ones' mean
-        const uint32_t vertex = ours->v[mine[k]];
-        const bool unlit = mesh_->vertices[vertex].color == kUnlit;
-        const double x = facing(vertex);
-        unlit_[4] += unlit ? 1.0 : 0.0;
-        for (int c = 0; c < 4; ++c) {
-            const double colour = double((colours[k] >> (c * 8)) & 0xFF);
-            if (unlit) {
-                unlit_[c] += colour;
-                continue;
-            }
-            Step& s = steps_[c][x > 0.0 ? std::min(1 + int(x * kSteps), kSteps) : 0];
-            s.n += 1.0, s.x += x, s.c += colour;
-        }
-    }
     for (int c = 0; c < 3; ++c) {
-        const uint32_t now = colours[c] ? colours[c] : 1u;
-        uint32_t& kept = learnt_[ours->v[mine[c]]];
+        const uint32_t vertex = ours->v[mine[c]], now = colours[c] ? colours[c] : 1u;
+        uint32_t& kept = learnt_[vertex];
         changes_ += kept != now ? 1 : 0;
-        fresh_ += kept == 0 ? 1 : 0;
+        if (kept == 0) ++fresh_, against(vertex, colours[c]);
         kept = now;
     }
     ++matched_;
     return true;
 }
 
-float Learning::facing(uint32_t vertex) const {
-    const float* n = mesh_->vertices[vertex].normal;
-    return std::clamp(n[0] * toLight_[0] + n[1] * toLight_[1] + n[2] * toLight_[2], 0.0f, 1.0f);
-}
-
-void Learning::fit() {
-    if (unlit_[4] > 0.0) {
-        white_ = 0;
-        for (int c = 0; c < 4; ++c) white_ |= uint32_t(std::min(unlit_[c] / unlit_[4], 255.0) + 0.5) << (c * 8);
+void Learning::against(uint32_t vertex, uint32_t colour) {
+    const uint32_t rule = byRule(vertex);
+    int sum = 0, most = 0;
+    for (int shift = 0; shift < 24; shift += 8) {
+        const int d = std::abs(int((rule >> shift) & 0xFF) - int((colour >> shift) & 0xFF));
+        sum += d, most = std::max(most, d);
     }
-    for (int c = 0; c < 4; ++c) fitChannel(c);
+    ++ruled_.corners;
+    ruled_.sum += double(sum) / 3.0;
+    ruled_.apart += most > kApart ? 1 : 0;
 }
 
-void Learning::fitChannel(int c) {
-    struct Line {
-        double a = 0.0, b = 0.0;
-    };
-    const auto through = [](const std::vector<const Step*>& steps, size_t count) {
-        double n = 0.0, x = 0.0, xx = 0.0, y = 0.0, xy = 0.0;
-        for (size_t k = 0; k < count; ++k) {
-            const Step& s = *steps[k];
-            const double at = s.x / s.n;
-            n += s.n, x += s.x, xx += s.x * at, y += s.c, xy += s.c * at;
-        }
-        const double d = n * xx - x * x;
-        Line l;
-        l.b = d > 1e-9 * n * n ? (n * xy - x * y) / d : 0.0;
-        l.a = (y - l.b * x) / n;
-        return l;
-    };
-    std::vector<const Step*> steps;  // those seen, by how much they face the light
-    double most = 0.0;
-    for (const Step& s : steps_[c])
-        if (s.n > 0.0) steps.push_back(&s), most = std::max(most, s.c / s.n);
-    if (steps.empty()) return;  // none of ours yet: as it was
-    // the game cuts a colour at its full (by day 255; the night's dark after that): from there on they lie under the
-    // line. The ones before it make the line; where it goes on over the full, that is the most a colour comes to
-    size_t under = 0;
-    while (under < steps.size() && steps[under]->c / steps[under]->n < most - 1.5) ++under;
-    const Line rising = through(steps, std::min(std::max<size_t>(under, 2), steps.size()));
-    const Step& last = *steps.back();
-    const bool cut = rising.a + rising.b * (last.x / last.n) > most + 2.0;
-    const Line line = cut ? rising : through(steps, steps.size());
-    a_[c] = float(line.a), b_[c] = float(line.b), most_[c] = cut ? float(most) : 255.0f;
+uint32_t Learning::byRule(uint32_t vertex) const {
+    return own_ground::byFactors(mesh_->vertices[vertex].color, factors_);
 }
 
 uint32_t packShade(const float tint[3]) {
@@ -437,13 +436,7 @@ uint32_t shaded(uint32_t colour, uint32_t shade) {
 
 uint32_t Learning::colourOf(uint32_t vertex) const {
     if (vertex < learnt_.size() && learnt_[vertex]) return learnt_[vertex] == 1u ? 0u : learnt_[vertex];
-    if (!mesh_ || vertex >= mesh_->vertices.size()) return 0xFFFFFFFFu;
-    if (mesh_->vertices[vertex].color == kUnlit) return white_;
-    const float x = facing(vertex);
-    uint32_t out = 0;
-    for (int c = 0; c < 4; ++c)  // rounded by hand: lround was most of the far models' pass
-        out |= uint32_t(std::clamp(a_[c] + b_[c] * x, 0.0f, most_[c]) + 0.5f) << (c * 8);
-    return out;
+    return mesh_ && vertex < mesh_->vertices.size() ? byRule(vertex) : 0xFFFFFFFFu;
 }
 
 }  // namespace uagfx::own_models

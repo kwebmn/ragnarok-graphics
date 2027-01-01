@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/ground_pick.hpp"
+#include "win/arrival.hpp"
 #include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/qpc.hpp"
@@ -155,7 +156,8 @@ unsigned char pickWhere(uint32_t mode, int* x, int* y) {
     return 0;
 }
 
-// The game's pick (its one call goes here): the cell found kept for lastPick
+// The game's pick (its one call goes here): the cell found kept for lastPick, and told to the portals' guard - the
+// game looks at the mouse's button after it
 unsigned char __attribute__((thiscall)) pickCell(uint32_t mode, int* x, int* y) {
     const unsigned char found = pickWhere(mode, x, y);
     if (found) {
@@ -163,6 +165,7 @@ unsigned char __attribute__((thiscall)) pickCell(uint32_t mode, int* x, int* y) 
         g_lastY = *y;
         g_lastAt = GetTickCount64();
         g_missAt = 0;
+        arrivalwin::picked(mode, *x, *y);  // 3.0.29-beta.68: the button held through a portal
     } else if (g_missWanted && mode) {
         noteMiss(mode);
     }

@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "core/gnd.hpp"
 #include "core/parallel.hpp"
 #include "core/rsm.hpp"
 #include "core/rsw.hpp"
@@ -11,24 +12,33 @@
 
 namespace uagfx::own_models {
 
+// 3.0.29-beta.68: a map's light on its models, by its own files: the way to it (file places, up along -y), what is
+// round everything and what falls on a face turned to it (red, green, blue), what its cells add (gnd::modelLight of
+// the ground as its file has it). None of it: they are white
+struct Light {
+    float to[3] = {0.0f, -1.0f, 0.0f}, ambient[3] = {1.0f, 1.0f, 1.0f}, diffuse[3] = {0.0f, 0.0f, 0.0f};
+    std::vector<uint32_t> cells;
+};
+Light lightOf(const rsw::World& world, std::vector<uint32_t> cells);
+
 // 3.0.4-beta.14 (the user chose «Дома и деревья вдали»): the map's models - its .rsw's instances of its .rsm files -
 // placed as the game places them (rsw::placeInMap) for the renderer to draw past the game's far plane, where the game
 // cuts them off. In the file's places, as the own ground (terrain.hpp): chunks by the ground's squares of kChunk cells
-// (an instance's place), each a batch a texture; a corner the faces share one vertex (each projected once a picture),
-// its colour white (the renderer's).
+// (an instance's place), each a batch a texture; a corner the faces share one vertex (each projected once a picture).
 // 3.0.29-beta.67 (Direct3D 11, 1.01: Prontera's south gate and every second piece of its wall nearly black from the
 // field): its normal is the game's (rsm::Face::out, turned with the model), and faces that look different ways there
 // have a vertex each. Before, it was the mean of the faces' by the order of their corners: those of a mirrored model
 // (57 thousand of the maps' 469, 370 of Prontera's 1647) go round the other way - its lit side taken for its dark one.
-// A model its file gives no light (rsm::Model::lit) has kUnlit for its colour
+// 3.0.29-beta.68 (Direct3D 11, 1.01: Prontera's east gate from prt_fild06 a third as bright as the game's own): a
+// vertex's colour is the game's, made by its rule in the light of the map the model stands on - before the factors of
+// the moment (Learning)
 // files[i]: instance i's model, null where none was read; textures: the names the batches index, filled in.
 // 3.0.27-beta.58 (core/ground_steps): sides, when given, filled in - by the mesh's triangle, in its indices' order,
 // from where the game shows it (gamemodels::shown): both sides, its front alone, or that of a mirrored model
 enum Side : uint8_t { kBothSides, kFront, kFrontMirrored };
-constexpr uint32_t kLit = 0xFFFFFFFFu, kUnlit = 0x00FFFFFFu;
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
                     int height, float zoom, std::vector<std::string>& textures,
-                    std::vector<uint8_t>* sides = nullptr, const parallel::For& run = {});
+                    std::vector<uint8_t>* sides = nullptr, const parallel::For& run = {}, const Light& light = {});
 
 // 3.0.4-beta.33 (R-5ZC9JX, a minute still in prontera: «noted 360600, 0 (0 %) where ours lie»): the game's model
 // triangles noted a picture - at most kMostNoted, in turn: the next picture's from where this one's stopped, from the
@@ -104,47 +114,44 @@ private:
 
 // The game's colours of its models, learnt from its own draws of them near (the own ground's way, own_ground::Shading):
 // a triangle of the game's where one of ours lies (its middle, then each corner within 0.3) gives our corners its
-// colours - and tells that ours stand where the game's do; the rest lit as the game lights those it drew, a line
-// through the colours of ours among them by how much each corner faces the map's light (each channel a + b max(0,
-// n.L)). 3.0.29-beta.67: by their normals, the game's (the corners' order before, which a mirrored model turns round),
-// and without the colours the game cut at its full (they bent the line: 10 of 255 off in Prontera by day); the models
-// no light falls on by themselves, white till the game has shown one.
+// colours - and tells that ours stand where the game's do. The rest in the colours they were placed in, the game's own
+// by its rule (3.0.29-beta.68; before, a line through the colours noted: by how much each corner faces the map's light,
+// though the game draws whatever stands in a map's outer half white), by the factors of the moment.
 class Learning {
 public:
-    // a map's own models (place()), the way to its light (file places, up along -y) and its light by its file (red,
-    // green, blue): what is round everything, what falls on a face turned to it - a model's colour until the game has
-    // drawn one of its own there (3.0.27-beta.69: all white before); kept: the mesh and its middles outlive this
-    void reset(const terrain::Mesh& models, const Middles& middles, const float toLight[3], const float ambient[3],
-               const float diffuse[3]);
+    // a map's models and its neighbours' (place()); kept: the mesh and its middles outlive this
+    void reset(const terrain::Mesh& models, const Middles& middles);
+    // the factors the game draws its world in this moment (camera::groundFactors - the night, a map's own darkness:
+    // 0.72 in Comodo), red, green, blue; where they moved nothing learnt before stands
+    void setFactors(const float rgb[3]);
     // a triangle of the game's models: its corners in the file's places and their colours; true: one of ours
     bool note(const float corners[3][3], const uint32_t colours[3]);
-    void fit();  // the line through the colours noted so far
-    uint32_t colourOf(uint32_t vertex) const;  // a vertex of the models: learnt, else lit by the line
+    uint32_t colourOf(uint32_t vertex) const;  // a vertex of the models: learnt, else by the rule
     size_t seen() const { return seen_; }       // the game's triangles noted
     size_t matched() const { return matched_; }  // those that are ours
     size_t fresh() const { return fresh_; }  // 3.0.28-beta.20: of them the vertices that had none before
     size_t changes() const { return changes_; }  // 3.0.4-beta.20: the vertices' colours learnt anew so far
+    // the rule against the game's own colours, each vertex as it is learnt: how many, their mean difference (of 255,
+    // the channels' mean), how many a channel of which is more than kApart off
+    struct Ruled {
+        size_t corners = 0, apart = 0;
+        double sum = 0.0;
+        double mean() const { return corners ? sum / double(corners) : 0.0; }
+    };
+    static constexpr int kApart = 8;
+    const Ruled& ruled() const { return ruled_; }
 
 private:
-    // how the colours of the corners that face the light about so much (a step of it; those turned away in one of their
-    // own) come: how many, their facings' sum and their colours'
-    struct Step {
-        double n = 0.0, x = 0.0, c = 0.0;
-    };
-    static constexpr int kSteps = 32;
     // the one of ours where a triangle of the game's lies, mine[k]: which of its corners is the game's k; null: none
     const Middles::Triangle* oursAt(const float corners[3][3], int mine[3]) const;
-    float facing(uint32_t vertex) const;  // the light: 0 turned away .. 1
-    void fitChannel(int c);
+    uint32_t byRule(uint32_t vertex) const;
+    void against(uint32_t vertex, uint32_t colour);  // into ruled_
     const terrain::Mesh* mesh_ = nullptr;
     const Middles* middles_ = nullptr;
-    float toLight_[3] = {0, -1, 0};
+    float factors_[3] = {1, 1, 1};
     std::vector<uint32_t> learnt_;  // each vertex's colour from the game, 0 none
-    Step steps_[4][kSteps + 1];     // by channel
-    float a_[4] = {255, 255, 255, 255}, b_[4] = {0, 0, 0, 0}, most_[4] = {255, 255, 255, 255};
-    double unlit_[5] = {};  // the unlit ones' colours noted: their channels' sums, how many
-    uint32_t white_ = 0xFFFFFFFFu;  // theirs
     size_t seen_ = 0, matched_ = 0, changes_ = 0, fresh_ = 0;
+    Ruled ruled_;
 };
 
 }  // namespace uagfx::own_models

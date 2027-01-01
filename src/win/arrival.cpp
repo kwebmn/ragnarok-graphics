@@ -2,16 +2,13 @@
 
 #include <windows.h>
 
-#include <cmath>
 #include <cstring>
-#include <utility>
 
 #include "core/ai/texture_cache.hpp"
 #include "core/arrival.hpp"
 #include "core/bytes.hpp"
 #include "core/view3d.hpp"
 #include "core/walk_path.hpp"
-#include "pad/core/logic/stick_walk.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
@@ -26,15 +23,14 @@ namespace {
 // = the way * 45 + 180), the server's 0-7; written by the login's 0x0073 alone (FUN_0062db80)
 constexpr uint32_t kWay = 0x771928, kReads = 0x5B722B;
 constexpr uint8_t kReadsCode[] = {0xA1, 0x28, 0x19, 0x77, 0x00, 0x8D, 0x44, 0x80, 0x14};
-// It walks on while the left button is held, each 0.6 s to the cell under the cursor (FUN_005664d0), as long as the
-// mode's kHeldWalks is 1 - which a map begins with (FUN_0055a5b0) and letting go sets again. kLastWalk: the mode's
-// too, when it asked last; kLeft: its mouse's left button's state, 2 held (kSwapped: the next one is the left)
-constexpr uint32_t kHeldWalks = 0xF0, kLastWalk = 0xD0, kLeft = 0x6EE718, kSwapped = 0x6EE72C;
-constexpr uint32_t kOwnAccount = 0x771F7C;
-constexpr int kTurnMsg = 0x98;             // the mode's message /bangbang tells the server the way by
-constexpr ULONGLONG kTellAfterMs = 300;    // standing there so long
-constexpr ULONGLONG kLookWithinMs = 200;   // the camera built there by then (no walk waits for it longer)
-constexpr ULONGLONG kSeenWithinMs = 1000;  // the character's box on the screen known by then
+// It walks on while the left button is held, each 0.6 s to the cell under the cursor (FUN_005664d0: that cell first,
+// its pick at 0x56650F, then the button), as long as the mode's kHeldWalks is 1 - which a map begins with
+// (FUN_0055a5b0) and letting go sets again. kLeft: its mouse's left button's state, 2 held (kSwapped: the next one is
+// the left)
+constexpr uint32_t kHeldWalks = 0xF0, kLeft = 0x6EE718, kSwapped = 0x6EE72C;
+constexpr int kTurnMsg = 0x98;            // the mode's message /bangbang tells the server the way by
+constexpr ULONGLONG kTellAfterMs = 300;   // standing there so long
+constexpr ULONGLONG kLookWithinMs = 200;  // the camera built there by then (no walk waits for it longer)
 constexpr int kMapAt = 2, kCellAt = 18, kMapSize = 16;  // 0x0091, 0x0092: «prontera.gat», x, y
 
 struct State {
@@ -77,36 +73,12 @@ void tellStop(const char* what) {
         LOG_INFO("portals: the walk held through the portal (%s) leads back into it - left out till let go", what);
 }
 
-// The way from the character to the cell under the cursor, by where both are on the screen; false: not drawn yet
-bool wayOfCursor(uapad::stickwalk::Way& way) {
-    float box[4] = {}, view[12] = {};
-    int cx = 0, cy = 0;
-    if (!readActorBox(read32(kOwnAccount), box) || !readGameCursor(cx, cy) || !readGameCamera(view)) return false;
-    const double len = std::hypot(double(view[2]), double(view[8]));
-    if (!(len > 1e-3)) return false;
-    way = uapad::stickwalk::wayOf(cx - (box[0] + box[2]) / 2.0, box[3] - cy,
-                                  std::make_pair(view[2] / len, view[8] / len));
-    return true;
-}
-
-void holdMouse() {
-    if (!g.mouse.watching() || !there()) return;
-    const uint32_t mode = gamemode::now();
-    if (!mode) return;
-    const bool held = leftHeld();
-    uapad::stickwalk::Way way;
-    if (held && !wayOfCursor(way)) {
-        if (GetTickCount64() - arrivedAt() < kSeenWithinMs) return;
-        g.mouse.forget();
-        if (g.mouseStopped) walksOn(mode, true);
-        return;
-    }
-    int x = g.x, y = g.y, w = 0, h = 0;
-    readPlayerCell(x, y, w, h);
-    const bool stop = g.mouse.stops(held, way.east, way.north, x, y);
-    if (stop != g.mouseStopped) walksOn(mode, !stop);
-    if (stop && !g.mouseTold) tellStop("the left button");
-    g.mouseTold = stop;
+// The button let go wherever the cursor is (over a window the game picks no cell)
+void letGo() {
+    if (!g.mouse.watching() || !there() || leftHeld()) return;
+    g.mouse.forget();
+    const uint32_t mode = g.mouseStopped ? gamemode::now() : 0;
+    if (mode) walksOn(mode, true);
 }
 
 // The way out of the portal this move came by; none: a command, a wing, no reference, the setting off
@@ -159,8 +131,6 @@ void packet(uint16_t id, const uint8_t* packet) {
     if (g.put < 0) return;
     g.look = g.tell = true;
     g.within = trip.from == trip.to;
-    if (const uint32_t mode = (g.within && leftHeld()) ? gamemode::standing() : 0)
-        write32(mode + kLastWalk, GetTickCount());  // no step before frame() has looked where it leads
     g.starts = mapStarts();
     g.x = trip.x;
     g.y = trip.y;
@@ -173,12 +143,18 @@ bool takeLook(float& yaw) {
     return true;
 }
 
-void mapStarted(uint32_t mode) {
-    if (g.mouse.watching() && leftHeld()) walksOn(mode, false);  // till frame() has looked where it leads
+void picked(uint32_t mode, int toX, int toY) {
+    if (!g.mouse.watching() || !there()) return;
+    int x = g.x, y = g.y, w = 0, h = 0;
+    readPlayerCell(x, y, w, h);  // not made yet: where it comes out
+    const bool stop = g.mouse.stopsAt(leftHeld(), toX, toY, x, y);
+    if (stop != g.mouseStopped) walksOn(mode, !stop);
+    if (stop && !g.mouseTold) tellStop("the left button");
+    g.mouseTold = stop;
 }
 
 void frame() {
-    holdMouse();
+    letGo();
     if (!g.tell || !there() || !inGameWorld()) return;
     int x = 0, y = 0, w = 0, h = 0;
     float facing = 0.0f;

@@ -81,9 +81,11 @@ refresh.
 - **Seasons, weather, night** (`core/seasons`, `core/climate`, `core/snow_*`, `core/trodden_paths`, `core/night*`):
   what a place has is worked out here, how it looks in the shaders. The snow has one colour for the ground, the roofs,
   the crowns, the ice and the land on the horizon: the shaders' `snowColour` by `seasons::snowTone`.
-- **3D view** (`win/view3d.cpp`, `core/view3d`): the same world from behind the character or from its eyes. Out of a
-  portal (`core/arrival`, `win/arrival`) the character stands with its back to it, in every view, and this one looks
-  along: the game itself turns everyone north on every map. The portals are the reference's.
+- **3D view** (`win/view3d.cpp`, `core/view3d`): the same world from behind the character or from its eyes. It holds
+  the game's camera meanwhile, and has its own distance, nearer in the game's buildings; the player's tilt and zoom
+  wait in `win/game_camera` and are given back as it ends. Out of a portal (`core/arrival`, `win/arrival`) the
+  character stands with its back to it, in every view, and this one looks along: the game itself turns everyone north
+  on every map. The portals are the reference's.
 - **The anime world** (`[effects] anime*`): passes over the drawn picture (`anime_light_ps`, `anime_ps`) and the
   ground, the water and the leaves drawn by hand in their own shaders; no texture is replaced.
 

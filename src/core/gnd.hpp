@@ -40,4 +40,9 @@ bool parse(const uint8_t* data, size_t size, Ground& out, std::string& error);
 // and the near ring's): brightness, red, green, blue - 255, 0, 0, 0 with none
 void meanLight(const Ground& g, uint8_t out[4]);
 
+// 3.0.29-beta.68: what a cell adds to the light of the game's models, 0xRRGGBB (uaRO.exe FUN_004E4190; which cell to
+// which of their corners - own_models::place): twice the colour painted in the middle of its top's lightmap, a channel
+// 255 at the most; white where it has no top - as past the ground's edges
+std::vector<uint32_t> modelLight(const Ground& g);
+
 }  // namespace uagfx::gnd

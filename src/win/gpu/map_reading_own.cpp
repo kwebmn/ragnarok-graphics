@@ -33,6 +33,7 @@ void MapWorld::OwnMaking::make() {
     const bool open = outdoors(name);
     askShells();
     if (own->wallsOnly && !shell.wanted) return own.reset();  // nothing to draw there
+    modelLight = own_models::lightOf(w, gnd::modelLight(full));
     mendGround();
     splitFiller();
     nearFrom = GetTickCount64();
@@ -271,18 +272,12 @@ void MapWorld::OwnMaking::placeModels() {
         own->leftOutOwn.insert(own->leftOutOwn.end(), mo.rot, mo.rot + 3);
         own->leftOutOwn.insert(own->leftOutOwn.end(), mo.scale, mo.scale + 3);
     }
-    own->models = own_models::place(w.models, perInstance, full.width, full.height, full.zoom,
-                                    modelTextureNames, &modelSides, run);
+    own->models = own_models::place(w.models, perInstance, full.width, full.height, full.zoom, modelTextureNames,
+                                    &modelSides, run, modelLight);
     reading.pictures(modelTextureNames, own->modelTextures);
     own->modelFiles = unsigned(modelNames.size());
     for (bool there : filesOk) own->modelFilesRead += there ? 1 : 0;
-    if (w.lightKnown) {  // the way to the light as uaRO.exe turns the file's (3.0.7-beta.4)
-        float way[3];
-        rsw::lightWay(w.lightLongitude, w.lightLatitude, way);
-        for (int k = 0; k < 3; ++k) own->toLight[k] = -way[k];
-        std::copy(w.lightAmbient, w.lightAmbient + 3, own->lightAmbient);
-        std::copy(w.lightDiffuse, w.lightDiffuse + 3, own->lightDiffuse);
-    }
+    std::copy(modelLight.to, modelLight.to + 3, own->toLight);
     LOG_INFO("own ground: %s's models - %u placed from %u of %u files, %u triangles, %u textures",
              name.c_str(), unsigned(w.models.size()), own->modelFilesRead, own->modelFiles,
              unsigned(own->models.indices.size() / 3), unsigned(own->modelTextures.size()));

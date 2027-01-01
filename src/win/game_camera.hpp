@@ -136,16 +136,23 @@ uint32_t readGameMode();
 // 3.0.5-beta.6 (the graphics test, core/graphics_test.hpp): the camera's turn and distance - the targets the game eases
 // toward; false outside its world or in another build of the exe
 bool readCameraPose(float& yaw, float& distance);
-// written as the targets, and with `exact` as the shown ones too (no easing: the same path on every computer)
+// written as the targets, and with `exact` as the shown ones too (no easing: the same path on every computer); the turn
+// alone under the 3D view (3.0.29-beta.68: how far behind it stands is its own)
 bool writeCameraPose(float yaw, float distance, bool exact);
-// 3.0.18-beta.225 (the keyboard concept's Ctrl+Home): the camera eased back to the game's own at its start - turned 0,
-// tilted -45, 300 away (uaRO.exe's every launch)
+// 3.0.18-beta.225 (the keyboard concept's Ctrl+Home): the camera eased back to the game's own at its start - the map's
+// own turn (3.0.29-beta.68: a house's 45 too), tilted -45, 300 away (uaRO.exe's every launch), the next map's as well
 bool resetCameraPose();
 // the map's camera: outdoors or a building (as the game holds it now), its own limits (core::graphics_test zoomRange)
 bool readCameraLimits(bool& outdoor, bool& ownLimits, int& limitFrom, int& limitSpan);
-// 3.0.25-beta.12: the turn the game's start of the map now put (core camera::mapStartTurn: a building's 45, a map's own
-// camera's own; none outdoors) - by the flags its start left ([camera] indoor holds a building's outdoor flag at 1 since)
+// 3.0.25-beta.12: the turn the game's start of the map now put (core camera::mapStartTurn) - by the flags its start
+// left ([camera] indoor holds a building's outdoor flag at 1 since); none: not in its world
 std::optional<float> readMapStartTurn();
+bool inBuilding();  // 3.0.29-beta.68: the map now is one of the game's (data\indoorrswtable.txt), by the same flags
+// 3.0.29-beta.68 (1.01: the usual camera at -45 after the 3D view, the player's own was -28): the player's own tilt and
+// zoom on this map while the 3D view holds the game's camera (`view`: its CView) - kept as it begins and on each new
+// map in it, given back as it ends; the map's exit puts them into the game's slots, [camera] remember into camera.txt
+void keepOwnCamera(uint32_t view);
+void giveOwnCameraBack(uint32_t view);
 // The game's memory read without a fault where nothing is mapped
 bool readGame(uint32_t address, void* out, size_t size);
 // 3.0.18-beta.161 (the owner: «делай 1 и 2»): the reads of the game's memory on its thread counted - each present

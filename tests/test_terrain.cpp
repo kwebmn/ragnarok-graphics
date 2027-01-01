@@ -1135,6 +1135,26 @@ TEST(terrain_the_very_same_by_several_threads) {
     CHECK_EQ(rounds, 4);  // 3.0.29-beta.46: each counted first, then written where it belongs
 }
 
+// 3.0.29-beta.68 (gnd::modelLight): what the game's models get of a cell - twice the colour painted in the middle of
+// its top's light, a channel 255 at the most; white of a cell with no top, or none that is there
+TEST(gnd_what_the_models_get_of_their_cells) {
+    gnd::Ground g;
+    g.width = 5, g.height = 1;
+    g.lightmaps.resize(2), g.surfaces.resize(3), g.cells.resize(5);
+    for (gnd::Lightmap& l : g.lightmaps)
+        for (size_t k = 0; k < sizeof l.rgb; ++k) l.brightness[k % 64] = 255, l.rgb[k] = uint8_t(k);
+    const uint8_t middle[2][3] = {{10, 127, 128}, {0, 1, 255}};
+    for (size_t l = 0; l < 2; ++l) std::copy(middle[l], middle[l] + 3, g.lightmaps[l].rgb + (4 * 8 + 4) * 3);
+    g.surfaces[0].lightmap = 1, g.surfaces[1].lightmap = 0, g.surfaces[2].lightmap = 7;
+    g.cells[0].top = 1, g.cells[1].top = 0, g.cells[2].front = 1, g.cells[3].top = 2, g.cells[4].top = 3;
+    const std::vector<uint32_t> light = gnd::modelLight(g);
+    CHECK_EQ(light.size(), size_t(5));
+    if (light.size() != 5) return;
+    CHECK_EQ(light[0], 0x14FEFFu);
+    CHECK_EQ(light[1], 0x0002FFu);
+    CHECK(light[2] == 0xFFFFFFu && light[3] == 0xFFFFFFu && light[4] == 0xFFFFFFu);
+}
+
 // 3.0.29-beta.46 (gnd::meanLight): the tops' lightmaps, each as often as the cells have it - one no cell has, a top
 // with no such lightmap and a cell with no top not told of
 TEST(gnd_the_mean_light_of_its_tops) {

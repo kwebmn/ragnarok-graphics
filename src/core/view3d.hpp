@@ -34,11 +34,11 @@ bool resumesHeld(const Held& h, Mode wanted, uint32_t world);
 // 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's
 // own camera stayed turned so, a house over the character): the game's own camera turned back as the 3D view ends.
 // `before` its turn as the view began (the game's turn target, degrees) on `beforeMap`; on that map still - that turn
-// (north, or the player's own); on another - the turn that map's start put (`started`: camera::mapStartTurn - a
-// building's 45, a map's own), none put (outdoors the game keeps the turn it had) - `before`; `before` not a number -
-// the start's, else the game's launch turn, north
+// (north, or the player's own); on another - the turn that map's start put (`started`: camera::mapStartTurn).
+// 3.0.29-beta.68: outdoors too - north (begun in a house, the camera stayed turned by its 45 over the fields). Neither
+// known - the game's launch turn, north
 struct TurnBack {
-    enum class Why : uint8_t { Before, MapStart, KeptOutdoors, Launch };
+    enum class Why : uint8_t { Before, MapStart, Launch };
     float yaw = 0.0f;
     Why why = Why::Before;
 };
@@ -104,11 +104,15 @@ bool crosses(const Box& b, const float from[3], const float to[3]);
 // kPullNearest at least); a box the head stands in left out
 float freeOfBoxes(const float eye[3], const float target[3], float distance, const std::vector<Box>& boxes);
 
-// 3.0.19-beta.7: the game's wheel zoom (CView +0x3c, 230-2040, its start 300) as the distance behind the head;
-// 3.0.19-beta.15 (R-YCGGJR): kBehindDistance whatever the zoom the 3D view began at (`atEntry`), the wheel moving it
-// by its share from there, kBehindNearest-kBehindFarthest
-constexpr float kBehindNearest = 22.0f, kBehindFarthest = 100.0f;
-float behindDistanceOf(float gameDistance, float atEntry);
+// 3.0.19-beta.7: the game's wheel moves the distance behind the head, kBehindNearest-kBehindFarthest. 3.0.29-beta.68
+// (1.01: the player's zoom 935 outdoors and 303 in the houses - begun in one, the 3D view stood 45 off in it, over its
+// ceiling, and 100 off outdoors): the distance is the view's own, kBehindDistance outdoors and kBehindIndoors in the
+// game's buildings; the game's zoom (CView +0x3c) is held meanwhile, and a change of it is the wheel's
+constexpr float kBehindNearest = 22.0f, kBehindFarthest = 100.0f, kBehindIndoors = kBehindNearest;
+// The zoom held: room for a notch of the game's (24.3) both ways within its narrowest limits, a building's 230-300; on
+// a map of its own (`from` and as far as `span` over it) their middle
+float heldZoom(bool ownLimits, int from, int span);
+float behindMoved(float behind, float zoom, float held);  // a notch back takes off what a notch out has put on
 
 // 3.0.19-beta.10: behind - how far back from the head the eye can be along the view (`eye` and `target` as place
 // made them for `distance`): the first point of the way back closer than kPullMargin over the ground (`groundY(x, z)`

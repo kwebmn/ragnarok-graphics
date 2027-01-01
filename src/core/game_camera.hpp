@@ -1,6 +1,5 @@
 #pragma once
 #include <cstdint>
-#include <optional>
 #include <string>
 
 namespace uagfx::camera {
@@ -44,10 +43,11 @@ constexpr uint32_t kViewYaw = 0x20, kViewYawTo = 0x38;
 // +0x28a - uaRO.exe 0x565f34), else 230 to 300 on a building map and to kZoomMost outdoors
 constexpr uint32_t kModeOwnLimits = 0x284, kModeLimitFrom = 0x288, kModeLimitSpan = 0x28A;
 // 3.0.25-beta.12: the turn a map's start puts (FUN_0055a230) - a building's 45 (uaRO.exe 0x55a343), a map of its own
-// camera its own (a short at +0x292, 0x55a40a: put over the building's); outdoors none, the game keeps the turn it had
+// camera its own (a short at +0x292, 0x55a40a: put over the building's); outdoors none - 3.0.29-beta.68: each map has a
+// view of its own, made turned to the north (FUN_004fa5b0: 0, tilted -45, 300 away)
 constexpr uint32_t kModeOwnYaw = 0x292;
 constexpr float kBuildingStartYaw = 45.0f;
-std::optional<float> mapStartTurn(bool building, bool ownCamera, int ownYaw);
+float mapStartTurn(bool building, bool ownCamera, int ownYaw);
 constexpr float kZoomLimit = 1400.0f;
 // 3.0.4-beta.20 (R-UBT67Q «отчет с водой у горизонта»): the world the view draws (CView+0x1B4, FUN_004fa8b0) - its
 // ground (C3dGround: cells wide, high, units a cell, the water's level and its waves' height, FUN_004e59d0) and the

@@ -219,6 +219,7 @@ struct MapWorld::OwnMaking {
         // (twinfit::bridgeFit) - its seam with ours not stitched, the cliff there of its picture
         bool byBridge = false;
         std::vector<uint32_t> light;  // 3.0.27-beta.46: its cells' lightmaps as read (Piece::light)
+        own_models::Light modelLight;  // 3.0.29-beta.68: its models'
         // 3.0.27-beta.48: its makers' own pits (outskirts::pitsOf), its filler past the lids (nearring::leftFiller) -
         // the land's
         std::vector<uint8_t> pits, left;
@@ -247,8 +248,9 @@ struct MapWorld::OwnMaking {
     const parallel::For& run;
     std::unique_ptr<OwnGround>& own;
 
-    // its ground, as its makers laid it but for their slips
+    // its ground, as its makers laid it but for their slips; 3.0.29-beta.68: the light on its models, by its files
     gnd::Ground full;
+    own_models::Light modelLight;
     // 3.0.27-beta.66 (F158): the makers' forgotten white row along our edge - in the land's look alone; the game's own
     // keeps its white
     std::vector<groundcolours::GameCell> gameCells;

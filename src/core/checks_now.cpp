@@ -8,8 +8,26 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.67 (core/arrival, win/arrival)
-        {"portal_back_29b67", "3.0.29-beta.67", "camera.portal_behind",
+        // 3.0.29-beta.68 (win/game_camera keepOwnCamera, core/view3d behindMoved)
+        {"view3d_camera_29b68", "3.0.29-beta.68", "",
+         {"The 3D view and the usual camera", "3D-режим і звичайна камера", "3D-режим и обычная камера"},
+         {"Set the usual camera as you like (the wheel, Shift + the right button), turn on the 3D view "
+          "(Ctrl+Shift+V), walk through a few maps, go into a house, turn the wheel there, then turn the view off. "
+          "The usual camera is as you left it. In the 3D view the look does not rise from map to map, in houses the "
+          "camera stands nearer and you see the ceiling. A problem - after the 3D view the usual camera is tilted, "
+          "turned or zoomed otherwise, the look jumps up on a new map, or the wheel does not change the distance.",
+          "Поставте звичайну камеру, як вам зручно (коліщатко, Shift + права кнопка), увімкніть 3D-режим "
+          "(Ctrl+Shift+V), пройдіть кілька карт, зайдіть у будинок, покрутіть там коліщатко й вимкніть режим. "
+          "Звичайна камера така, як ви її залишили. У 3D-режимі погляд не здіймається від карти до карти, а в "
+          "будинках камера стоїть ближче й видно стелю. Проблема - після 3D-режиму звичайна камера інакше нахилена, "
+          "повернута чи наближена, погляд на новій карті стрибає вгору, або коліщатко не змінює відстань.",
+          "Поставьте обычную камеру, как вам удобно (колёсико, Shift + правая кнопка), включите 3D-режим "
+          "(Ctrl+Shift+V), пройдите несколько карт, зайдите в дом, покрутите там колёсико и выключите режим. Обычная "
+          "камера такая, какой вы её оставили. В 3D-режиме взгляд не поднимается от карты к карте, а в домах камера "
+          "стоит ближе и виден потолок. Проблема - после 3D-режима обычная камера иначе наклонена, повёрнута или "
+          "приближена, взгляд на новой карте прыгает вверх, или колёсико не меняет расстояние."}},
+        // 3.0.29-beta.67 (core/arrival, win/arrival); .68 the mouse's button too (win/pick_hook)
+        {"portal_back_29b68", "3.0.29-beta.68", "camera.portal_behind",
          {"Out of a portal with your back to it", "З порталу - спиною до нього", "Из портала - спиной к нему"},
          {"Walk through a few portals: into a house and out of it, from a town to the field, down into a dungeon. "
           "You come out with your back to the portal, in the 3D view you look ahead. Hold W through a portal: you "
@@ -27,21 +45,21 @@ const std::vector<Check>& all() {
           "мыши с курсором в сторону портала: вы стоите, пока не отпустите, и не проваливаетесь обратно. Крыло, "
           "Кафра и портал священника остаются как в игре. Проблема - вы выходите лицом к порталу, вас забрасывает "
           "обратно, камера поворачивается уже после появления карты, или персонаж останавливается."}},
-        // 3.0.29-beta.67 (core/rsm Face::out, core/own_models)
-        {"houses_light_29b67", "3.0.29-beta.67", "view3d.near_maps",
+        // 3.0.29-beta.68 (core/gnd modelLight, core/own_models Light)
+        {"houses_light_29b68", "3.0.29-beta.68", "view3d.near_maps",
          {"Houses beyond the map's edge", "Будинки за краєм карти", "Дома за краем карты"},
          {"In the 3D view look past the map's edge at the neighbours' houses and walls: at Prontera from the fields "
-          "round it, at Geffen, Payon, Aldebaran. Their sunny and shaded sides are as on that map itself. Walk over "
-          "to it: the same houses keep their light. A problem - a wall or a gate nearly black in the sun, pieces of "
-          "one wall light and dark by turns, or houses that change their light as you come near.",
+          "round it, at Geffen, Payon, Aldebaran. They are lit as on that map itself. Walk over to it: the same "
+          "houses keep their light. A problem - a wall or a gate much darker than the rest, pieces of one wall light "
+          "and dark by turns, or houses that change their light as you come near.",
           "У 3D-режимі гляньте за край карти на будинки й стіни сусідів: на Пронтеру з полів довкола, на Геффен, "
-          "Пайон, Альдебаран. Сонячні й тіньові боки там такі самі, як на тій карті. Перейдіть туди: світло на тих "
-          "самих будинках не змінюється. Проблема - стіна чи брама майже чорна на сонці, шматки однієї стіни то "
-          "світлі, то темні, або будинки міняють світло, коли ви підходите.",
+          "Пайон, Альдебаран. Вони освітлені так само, як на тій карті. Перейдіть туди: світло на тих самих будинках "
+          "не змінюється. Проблема - стіна чи брама значно темніша за решту, шматки однієї стіни то світлі, то "
+          "темні, або будинки міняють світло, коли ви підходите.",
           "В 3D-режиме посмотрите за край карты на дома и стены соседей: на Пронтеру с полей вокруг, на Геффен, "
-          "Пайон, Альдебаран. Солнечные и теневые стороны там такие же, как на самой той карте. Перейдите туда: свет "
-          "на тех же домах не меняется. Проблема - стена или ворота почти чёрные на солнце, куски одной стены то "
-          "светлые, то тёмные, или дома меняют свет, когда вы подходите."}},
+          "Пайон, Альдебаран. Они освещены так же, как на самой той карте. Перейдите туда: свет на тех же домах не "
+          "меняется. Проблема - стена или ворота намного темнее остальных, куски одной стены то светлые, то тёмные, "
+          "или дома меняют свет, когда вы подходите."}},
         // 3.0.29-beta.67 (shaders winterStraw, animeBlade, groundGreen, eaveLine)
         {"winter_grass_29b67", "3.0.29-beta.67", "effects.anime",
          {"Winter: grass, slopes and tree crowns",

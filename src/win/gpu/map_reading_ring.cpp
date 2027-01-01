@@ -124,11 +124,13 @@ void MapWorld::OwnMaking::readNear(const realhz::Neighbour& n, NearMap& nm) {
         return;  // its files not here: the outskirts on that side
     nm.map = n.map;
     nm.dx = n.dx, nm.dz = n.dz;
+    std::vector<uint32_t> cellsLight = gnd::modelLight(nm.g);  // 3.0.29-beta.68: as its file has it
     outskirts::nameFiller(nm.g);         // 3.0.27-beta.63
     groundcolours::mendWhiteEdge(nm.g);  // 3.0.27-beta.66
     groundholes::mend(nm.g);             // 3.0.27-beta.66
     nm.light = nearring::lightsOf(nm.g);
     nm.world = reading.readGame("data\\" + n.map + ".rsw", nb) && rsw::parse(nb.data(), nb.size(), nm.w, nwhy);
+    nm.modelLight = own_models::lightOf(nm.w, std::move(cellsLight));
     // 3.0.24-beta.159 ([view3d] real_towns): a field by our town - where its walk map stands over its ground, for its
     // backdrop of us (nearring::backdropOf)
     std::vector<uint8_t> gat;

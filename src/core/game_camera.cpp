@@ -6,10 +6,8 @@
 
 namespace uagfx::camera {
 
-std::optional<float> mapStartTurn(bool building, bool ownCamera, int ownYaw) {
-    if (ownCamera) return float(ownYaw);
-    if (building) return kBuildingStartYaw;
-    return std::nullopt;
+float mapStartTurn(bool building, bool ownCamera, int ownYaw) {
+    return ownCamera ? float(ownYaw) : building ? kBuildingStartYaw : 0.0f;
 }
 
 bool knownConstants(const float v[5]) {

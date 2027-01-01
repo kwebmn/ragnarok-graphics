@@ -108,7 +108,6 @@ struct OwnGround {
     own_models::Middles modelMiddles;  // 3.0.27-beta.73: for the renderer's Learning
     std::vector<Picture> modelTextures;
     float toLight[3] = {0.0f, -1.0f, 0.0f};
-    float lightAmbient[3] = {1.0f, 1.0f, 1.0f}, lightDiffuse[3] = {0.0f, 0.0f, 0.0f};  // 3.0.27-beta.69: by its file
     unsigned modelFiles = 0, modelFilesRead = 0;
     // 3.0.4-beta.20 (the own ground on every map): its water as the game lays it (core/terrain.hpp water) - drawn past
     // the game's far plane, where the game lays none; its kind (4 lava) and level

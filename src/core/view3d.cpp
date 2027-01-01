@@ -45,10 +45,8 @@ bool resumesHeld(const Held& h, Mode wanted, uint32_t world) {
 
 TurnBack turnBack(float before, const std::string& beforeMap, const std::string& mapNow, std::optional<float> started) {
     using Why = TurnBack::Why;
-    if (!std::isfinite(before)) return started ? TurnBack{*started, Why::MapStart} : TurnBack{0.0f, Why::Launch};
-    if (mapNow == beforeMap) return {before, Why::Before};
-    if (started) return {*started, Why::MapStart};
-    return {before, Why::KeptOutdoors};
+    if (std::isfinite(before) && mapNow == beforeMap) return {before, Why::Before};
+    return started ? TurnBack{*started, Why::MapStart} : TurnBack{0.0f, Why::Launch};
 }
 
 Mode next(Mode m) {
@@ -300,10 +298,14 @@ float freeOfBoxes(const float eye[3], const float target[3], float distance, con
     return free < distance ? std::max(kPullNearest, free - kPullStep) : distance;
 }
 
-float behindDistanceOf(float gameDistance, float atEntry) {
-    if (!std::isfinite(gameDistance) || gameDistance <= 0.0f || !std::isfinite(atEntry) || atEntry <= 0.0f)
-        return kBehindDistance;
-    return std::clamp(kBehindDistance * gameDistance / atEntry, kBehindNearest, kBehindFarthest);
+float heldZoom(bool ownLimits, int from, int span) {
+    return ownLimits && from > 0 && span >= 0 ? float(from) + float(span) / 2.0f : 265.0f;
+}
+
+float behindMoved(float behind, float zoom, float held) {
+    if (!std::isfinite(zoom) || zoom <= 0.0f || !(held > 0.0f)) return behind;
+    const float by = (zoom - held) / held;
+    return std::clamp(by > 0.0f ? behind * (1.0f + by) : behind / (1.0f - by), kBehindNearest, kBehindFarthest);
 }
 
 void place(Mode m, const float feet[3], const float flat[3], const float up[3], float pitch, float eye[3],

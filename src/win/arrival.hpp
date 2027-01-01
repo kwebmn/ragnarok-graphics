@@ -12,13 +12,13 @@ void packet(uint16_t id, const uint8_t* packet);
 // At each build of the game's camera, in any view: true once - the first one after a portal; the turn along the way
 // out (degrees, the game's own)
 bool takeLook(float& yaw);
-// The game's map start done (win/map_start), its mode: the left button held through the portal waits for the first
-// picture there
-void mapStarted(uint32_t mode);
 // Each frame: the server told the way once the character stands there (it keeps the last step's: a skill that goes by
-// the way one faces, the others' screens); the left button held through the portal - the game walks on with it to
-// the cell under the cursor - does not walk one straight back in, till let go once
+// the way one faces, the others' screens)
 void frame();
+// The left button held through the portal does not walk one straight back in, till let go once. The game walks on with
+// it to the cell under the cursor: that cell, as the game has found it and before it looks at the button (win/
+// pick_hook, its mode; 3.0.29-beta.68 - by where the character is on the screen before: a hidden one is not there)
+void picked(uint32_t mode, int x, int y);
 // The same for the walk by the keys or the stick, its way along the ground a unit: whether it is left out now
 bool watching();
 bool stops(bool pushed, double east, double north);

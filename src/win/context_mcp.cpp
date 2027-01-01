@@ -141,6 +141,7 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
         if (view3dwin::look(yaw, pitch)) {
             view.set("yaw", tenth(yaw));
             view.set("pitch", tenth(pitch));
+            view.set("behind", tenth(view3dwin::behindNow()));
         } else if (readCameraPose(yaw, distance)) {  // 3.0.27-beta.77: from above the game's own camera
             view.set("yaw", tenth(turnOf(yaw)));
             view.set("distance", tenth(distance));

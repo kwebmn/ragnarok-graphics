@@ -458,7 +458,8 @@ void MapWorld::OwnMaking::joinModels(TheirModels& all) {
     size_t vertices = own->models.vertices.size(), indices = own->models.indices.size();
     for (TheirModels::Theirs& one : all.theirsKept) {
         const gnd::Ground& g = one.nm->g;
-        one.placed = own_models::place(one.keep, one.files, g.width, g.height, g.zoom, one.names, nullptr, run);
+        one.placed = own_models::place(one.keep, one.files, g.width, g.height, g.zoom, one.names, nullptr, run,
+                                       one.nm->modelLight);
         vertices += one.placed.vertices.size(), indices += one.placed.indices.size();
     }
     own->models.vertices.reserve(vertices), own->models.indices.reserve(indices);

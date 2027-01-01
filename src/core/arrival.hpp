@@ -53,6 +53,8 @@ public:
     bool watching() const { return on_; }
     // Whether this moment's walk is left out. pushed: it is held; its way, a unit; the character's cell
     bool stops(bool pushed, double east, double north, int x, int y);
+    // ... the walk to a cell, the one under the mouse
+    bool stopsAt(bool pushed, int toX, int toY, int x, int y);
 
 private:
     bool on_ = false;

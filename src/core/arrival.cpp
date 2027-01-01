@@ -78,4 +78,9 @@ bool Held::stops(bool pushed, double east, double north, int x, int y) {
     return east * east_ + north * north_ > 0.5;  // within 60 degrees of it
 }
 
+bool Held::stopsAt(bool pushed, int toX, int toY, int x, int y) {
+    const double east = toX - x, north = toY - y, far = std::max(1e-9, std::hypot(east, north));
+    return stops(pushed, east / far, north / far, x, y);
+}
+
 }  // namespace uagfx::arrival

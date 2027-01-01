@@ -141,6 +141,21 @@ TEST(arrival_the_keys_held_do_not_walk_back_in) {
     CHECK(!held.stops(true, -1, 0, 50, 50));
 }
 
+// 3.0.29-beta.68: the mouse's button held through it - by the very cell the game is about to walk to
+TEST(arrival_the_button_held_does_not_walk_back_in) {
+    arrival::Held held;
+    CHECK(!held.stopsAt(true, 50, 54, 50, 50));
+    held.came(Trip{"a", "b", 50, 50}, portal(50, 54, "a", 0, 0));
+    CHECK(held.stopsAt(true, 50, 54, 50, 50) && held.stopsAt(true, 50, 51, 50, 50));  // it, a step towards it
+    CHECK(held.stopsAt(true, 50, 75, 50, 50) && held.stopsAt(true, 55, 54, 50, 50));  // past it, beside it
+    CHECK(!held.stopsAt(true, 54, 52, 50, 50) && !held.stopsAt(true, 42, 50, 50, 50));  // well aside
+    CHECK(!held.stopsAt(true, 50, 30, 50, 50) && !held.stopsAt(true, 50, 50, 50, 50));  // away; where one stands
+    CHECK(held.stopsAt(true, 53, 54, 51, 49) && held.watching());  // the character a step on: from its own cell
+    CHECK(!held.stopsAt(true, 50, 54, 47, 50) && !held.watching());
+    held.came(Trip{"a", "b", 50, 50}, portal(50, 54, "a", 0, 0));
+    CHECK(!held.stopsAt(false, 50, 54, 50, 50) && !held.stopsAt(true, 50, 54, 50, 50));  // let go: pressed anew
+}
+
 TEST(arrival_a_switch_of_the_camera) {
     CHECK(parseConfig("").portalBehind);
     CHECK(!parseConfig("[camera]\nportal_behind = 0\n").portalBehind);

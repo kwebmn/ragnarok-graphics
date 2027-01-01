@@ -20,6 +20,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/mob_hp.hpp"
 #include "win/model_census.hpp"
 #include "win/qpc.hpp"
@@ -46,8 +47,9 @@ constexpr uint32_t kGameW = 0x6EBE1C, kGameH = 0x6EBE20;    // the game's size (
 constexpr uint32_t kMouseRmb = 0x6EE6F0 + 0x24;             // CMouse: the right button down
 // CView: the yaw and its target (degrees), the eye, the up, the player's place; the view matrix and its inverse
 constexpr uint32_t kYaw = 0x20, kYawTo = 0x38, kEye = 0x7C, kUp = 0x88, kFeet = 0x40;
-constexpr uint32_t kTilt = 0x1C, kTiltTo = 0x34, kDistanceTo = 0x3C;  // beta.7: the pad's tilt, the wheel's zoom
-constexpr float kHeldTilt = -45.0f;  // the game's tilt held here while in the 3D view: a change of it is the pad's
+constexpr uint32_t kTilt = 0x1C, kTiltTo = 0x34;  // beta.7: the tilt, Shift + the wheel's
+constexpr uint32_t kDistance = 0x24, kDistanceTo = 0x3C;  // the zoom, the wheel's
+constexpr float kHeldTilt = -45.0f;  // the game's tilt held here while in the 3D view: a change of it is the wheel's
 constexpr uint32_t kView = 0x94, kInverse = 0xC4;
 constexpr float kDegreesPerCount = 0.07f;  // the mouse: 1000 counts (about an inch) turn 70 degrees
 // 3.0.19-beta.15 (R-YCGGJR «глючит мышка»: the counts jumped - 1971 in a poll for 2 px of the cursor - as the window
@@ -96,7 +98,12 @@ struct State {
     int sight = view3d::kSightDefault;  // 3.0.19-beta.24: [view3d] distance
     int sightTold = 0;
     bool uprightTold = false;
-    float zoomAtEntry = 0.0f;  // 3.0.19-beta.15: the game's zoom as the 3D view began (the wheel moves from there)
+    // 3.0.29-beta.68 (takeGameCamera): the map's start the game's camera was taken over on (mapStarts), whether the map
+    // is one of the game's buildings, the zoom held in its camera; how far behind the head - outdoors, in a building
+    unsigned takenAt = 0;
+    bool indoors = false;
+    float heldZoom = 0.0f;
+    float behind[2] = {view3d::kBehindDistance, view3d::kBehindIndoors};
     // 3.0.25-beta.12: the game's own camera's turn as the 3D view began and the map it began on - turned back to as it
     // ends (core view3d::turnBack); owed when the world was left in it (the login, the character list)
     float turnBefore = 0.0f;
@@ -634,14 +641,46 @@ void adoptYaw(uint32_t view, State& s) {
     }
 }
 
-// 3.0.19-beta.7: the pad's right stick tilted the game's camera (its tilt's target): the view looks up or down with
-// it - the tilt toward the horizon (less negative) looking up; the right button's Shift tilt is the mouse's, ours
+// 3.0.19-beta.7: Shift + the wheel tilted the game's camera (its tilt's target): the view looks up or down with it -
+// the tilt toward the horizon (less negative) looking up; the right button's Shift tilt is the mouse's, ours
 void adoptTilt(uint32_t view, State& s) {
     const float to = *at(view, kTiltTo);
     int rmb = 0;
     readGame(kMouseRmb, &rmb, 4);
     if (s.wroteTilt < 0.0f && std::isfinite(to) && std::fabs(to - s.wroteTilt) > 0.01f && !rmb)
         s.look.pitch = std::clamp(s.look.pitch + (to - s.wroteTilt), -view3d::kPitchMost, view3d::kPitchMost);
+}
+
+// 3.0.29-beta.68: the wheel (the game's own, the pad's stick) zoomed the game's camera: how far behind; its zoom held
+void adoptWheel(uint32_t view, State& s) {
+    float& behind = s.behind[s.indoors];
+    behind = view3d::behindMoved(behind, *at(view, kDistanceTo), s.heldZoom);
+    *at(view, kDistance) = *at(view, kDistanceTo) = s.heldZoom;
+}
+
+// 3.0.29-beta.68: the game's camera taken over as the 3D view begins, and on each new map in it. The player's own tilt
+// and zoom are kept (win/game_camera), given back as it ends; the look takes the turn the map's start put, its tilt and
+// zoom are no stick's and no wheel's (1.01: each map raised the look by 17 degrees - the player's own tilt was -28)
+void takeGameCamera(uint32_t view, State& s) {
+    keepOwnCamera(view);
+    s.takenAt = mapStarts();
+    s.look.yaw = *at(view, kYawTo);
+    s.wroteYaw = -1.0f;
+    s.wroteTilt = 0.0f;
+    s.indoors = inBuilding();
+    bool outdoor = true, ownLimits = false;
+    int from = 0, span = 0;
+    readCameraLimits(outdoor, ownLimits, from, span);
+    s.heldZoom = view3d::heldZoom(ownLimits, from, span);
+    *at(view, kDistance) = *at(view, kDistanceTo) = s.heldZoom;
+    s.behindNow = s.behind[s.indoors];  // there at once
+}
+
+// The view's first look and distances: behind - a little down on the character
+void firstLook(State& s) {
+    s.look.pitch = s.mode == view3d::Mode::First ? 0.0f : -12.0f;
+    s.behind[0] = view3d::kBehindDistance;
+    s.behind[1] = view3d::kBehindIndoors;
 }
 
 // 3.0.19-beta.12 (R-ZQWGVD: behind, the eye in Morocc's buildings): the map's models on the way back from the head -
@@ -786,7 +825,7 @@ void uprightSprites(State& s) {
 
 // 3.0.22-beta.30: the game's camera fields the 3D view writes - its yaw and the yaw's target, the tilt and its target,
 // the distance and its target (the wheel's)
-constexpr uint32_t kHeldFields[6] = {kYaw, kYawTo, kTilt, kTiltTo, 0x24, kDistanceTo};
+constexpr uint32_t kHeldFields[6] = {kYaw, kYawTo, kTilt, kTiltTo, kDistance, kDistanceTo};
 
 // 3.0.25-beta.12 (the owner 9.12 «сделай» - the MCP check: after the 3D view, where it had looked south, the game's own
 // camera stayed turned so, a house over the character): the game's own camera turned back as the 3D view ends (core
@@ -799,11 +838,11 @@ void turnGameCameraBack(State& s, uint32_t view) {
     const float looked = *at(view, kYawTo);
     *at(view, kYaw) = t.yaw;
     *at(view, kYawTo) = t.yaw;
-    static const char* const kWhy[] = {"as before the view", "as the map's start puts it",
-                                       "kept outdoors as before the view", "the game's launch turn"};
+    static const char* const kWhy[] = {"as before the view", "as the map's start puts it", "the game's launch turn"};
     LOG_INFO("3D view: the game's own camera turned back to %.1f on %s - %s (the 3D view looked at %.1f; it began on %s "
-             "at %.1f)", double(t.yaw), now.c_str(), kWhy[int(t.why)], double(looked), s.turnBeforeMap.c_str(),
-             double(s.turnBefore));
+             "at %.1f); its tilt %.1f, its zoom %.0f", double(t.yaw), now.c_str(), kWhy[int(t.why)], double(looked),
+             s.turnBeforeMap.c_str(), double(s.turnBefore), double(*at(view, kTiltTo)),
+             double(*at(view, kDistanceTo)));
 }
 
 void switchTo(State& s, uint32_t view) {
@@ -815,6 +854,7 @@ void switchTo(State& s, uint32_t view) {
         uint32_t world = 0;
         readGame(view + kViewWorld, &world, 4);
         s.held = view3d::hold(from, s.free, world, fields);
+        giveOwnCameraBack(view);  // 3.0.29-beta.68: its tilt and zoom; the turn stays
         s.heldAt = qpc::nowSeconds();
         s.heldLines = 0;
         release(s);
@@ -823,9 +863,8 @@ void switchTo(State& s, uint32_t view) {
         s.mode = view3d::Mode::Off;
         s.frames = 0;
         s.centred = false;
-        LOG_INFO("3D view: held for Pause - %s%s, yaw %.1f, pitch %.1f, the game's distance %.1f (behind %.1f): the "
-                 "same view back after it", view3d::nameOf(from), s.free ? " with the free camera" : "", s.look.yaw,
-                 s.look.pitch, fields[5], s.behindNow);
+        LOG_INFO("3D view: held for Pause - %s%s, yaw %.1f, pitch %.1f, behind %.1f: the same view back after it",
+                 view3d::nameOf(from), s.free ? " with the free camera" : "", s.look.yaw, s.look.pitch, s.behindNow);
         return;
     }
     // 3.0.25-beta.12: Pause's view asked anew keeps the turn before its first beginning (the game's holds the view's)
@@ -835,7 +874,9 @@ void switchTo(State& s, uint32_t view) {
         readGame(view + kViewWorld, &world, 4);
         const view3d::Held h = s.held;
         s.held = view3d::Held{};
-        if (view3d::resumesHeld(h, to, world)) {  // back the same: the game's fields as the view left them
+        // back the same: the game's fields as the view left them
+        if (view3d::resumesHeld(h, to, world) && s.takenAt == mapStarts()) {
+            keepOwnCamera(view);  // 3.0.29-beta.68: as Pause leaves it
             for (int i = 0; i < 6; ++i) *at(view, kHeldFields[i]) = h.fields[i];
             s.free = h.free;
             if (s.flying) s.flightAt += qpc::nowSeconds() - s.heldAt;  // the flight goes on from where it stood
@@ -861,22 +902,19 @@ void switchTo(State& s, uint32_t view) {
     s.frames = 0;
     s.centred = false;
     if (from == view3d::Mode::Off && to != view3d::Mode::Off) {
-        s.look.yaw = *at(view, kYawTo);  // from the game's own turn
         if (!afterHold && !s.turnBackOwed) {  // 3.0.25-beta.12: the turn to give back as it ends
             s.turnBefore = *at(view, kYawTo);
             s.turnBeforeMap = readGameMap();
             s.turnBeforeKnown = true;
         }
-        s.look.pitch = to == view3d::Mode::First ? 0.0f : -12.0f;
-        s.wroteYaw = -1.0f;
-        s.wroteTilt = 0.0f;
-        s.behindNow = 0.0f;
-        s.zoomAtEntry = *at(view, kDistanceTo);  // 3.0.19-beta.15
+        firstLook(s);
+        takeGameCamera(view, s);
         s.walkBefore = walkmodewin::on();
         walkmodewin::setOn(true);
     } else if (to == view3d::Mode::Off) {
         walkmodewin::setOn(s.walkBefore);  // the cursor the Windows one again, at the crosshair: above (.11, .18)
         s.locked = s.aimed = 0;
+        giveOwnCameraBack(view);      // 3.0.29-beta.68
         turnGameCameraBack(s, view);  // 3.0.25-beta.12
     } else if (to == view3d::Mode::First) {  // 3.0.19-beta.15: from behind looking down - level, not at the feet
         s.look.pitch = std::clamp(s.look.pitch + 12.0f, -25.0f, 25.0f);
@@ -894,7 +932,7 @@ void tell(State& s, uint32_t view, const float eye[3], const float feet[3], cons
     LOG_INFO("3D view: %s - yaw %.1f, pitch %.1f, the turn %+.0f; the eye %.1f %.1f %.1f over the feet %.1f %.1f %.1f, "
              "up %.2f %.2f %.2f; the game's tilt %.1f, distance %.1f (behind %.1f); %d frames",
              view3d::nameOf(s.mode), s.look.yaw, s.look.pitch, s.sign, eye[0], eye[1], eye[2], feet[0], feet[1],
-             feet[2], up[0], up[1], up[2], *at(view, 0x1C), *at(view, 0x24), s.behindNow, s.frames);
+             feet[2], up[0], up[1], up[2], *at(view, kTilt), *at(view, kDistance), s.behindNow, s.frames);
     // 3.0.19-beta.15: the mouse in these seconds - the cursor's pixels (or counts) that turned it, its most a frame,
     // the jumps dropped, DirectInput's counts beside
     LOG_INFO("3D view: the mouse - %ld moved (%s), %ld at most a frame, %ld jump(s) dropped; DirectInput's counts "
@@ -1008,6 +1046,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
         s.onTopTold = s.onTopStep;
     }
     if (s.wanted != s.mode) switchTo(s, view);
+    if (s.mode != view3d::Mode::Off && s.takenAt != mapStarts()) takeGameCamera(view, s);  // 3.0.29-beta.68: a new map
     if (s.lookPending && s.mode != view3d::Mode::Off) {  // 3.0.22-beta.32: the MCP's look with its view
         s.lookPending = false;
         setLook(s.pendingYaw, s.pendingPitch);
@@ -1035,7 +1074,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
             ++s.heldLines;
             LOG_INFO("3D view: held for Pause, %.1f s - the game's own camera: yaw %.1f (to %.1f), tilt %.1f "
                      "(to %.1f), distance %.1f (to %.1f)", qpc::nowSeconds() - s.heldAt, *at(view, kYaw),
-                     *at(view, kYawTo), *at(view, kTilt), *at(view, kTiltTo), *at(view, 0x24),
+                     *at(view, kYawTo), *at(view, kTilt), *at(view, kTiltTo), *at(view, kDistance),
                      *at(view, kDistanceTo));
         }
         return;
@@ -1046,6 +1085,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
     mouse(s);
     adoptYaw(view, s);
     adoptTilt(view, s);
+    adoptWheel(view, s);
     lookShown(s);  // 3.0.22-beta.24: the free camera's eased look, or its flight's
     *at(view, kYaw) = s.shown.yaw;
     *at(view, kYawTo) = s.shown.yaw;
@@ -1063,7 +1103,7 @@ void __attribute__((thiscall)) build(uint32_t view) {
     float feet[3], up[3], eye[3], target[3];
     std::memcpy(feet, at(view, kFeet), sizeof feet);
     std::memcpy(up, at(view, kUp), sizeof up);
-    const float want = view3d::behindDistanceOf(*at(view, kDistanceTo), s.zoomAtEntry);  // beta.7/.15: the wheel
+    const float want = s.behind[s.indoors];
     view3d::place(s.mode, feet, flat, up, s.shown.pitch, eye, target, want, s.shoulder);  // .54: centred or not
     const uint32_t ground = groundNow();
     if (s.mode == view3d::Mode::Behind && ground) {  // 3.0.19-beta.10: a wall, a cliff behind - the eye before it
@@ -1603,6 +1643,16 @@ bool setLook(float yaw, float pitch) {
     if (std::isfinite(pitch)) s.look.pitch = std::clamp(pitch, -view3d::kPitchMost, view3d::kPitchMost);
     s.shown = s.look;  // put, not eased
     LOG_INFO("3D view: the look put at yaw %.1f, pitch %.1f (the MCP)", s.look.yaw, s.look.pitch);
+    return true;
+}
+
+float behindNow() { return g_state.behindNow; }
+
+bool resetLook() {
+    State& s = g_state;
+    if (s.mode == view3d::Mode::Off) return false;
+    s.look.yaw = readMapStartTurn().value_or(0.0f);
+    firstLook(s);
     return true;
 }
 

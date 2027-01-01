@@ -37,6 +37,8 @@ bool hold(bool on, const char* why);
 // the game's own
 bool look(float& yaw, float& pitch);
 bool setLook(float yaw, float pitch);
+float behindNow();  // 3.0.29-beta.68: how far behind the head the eye stands (behind, the free camera)
+bool resetLook();  // 3.0.29-beta.68 (Ctrl+Home): as at its start - along the map's own turn, its first distance behind
 // 3.0.22-beta.33 (the MCP's «camera», «flight»): the free camera on or off (at the next build); a move of it by
 // cells along its look (forward with the pitch, right, up; within its reach, out of walls); the flight's point,
 // play, stop, clear (Ctrl+Shift+P, O, L's way); its points, whether it flies, its seconds. false: no 3D view, or

@@ -128,14 +128,27 @@ TEST(view3d_sky_by_the_night_and_under_a_vault) {
 // 3.0.19-beta.7: the game's wheel zoom moves the camera behind nearer or further back
 // 3.0.19-beta.15 (R-YCGGJR: the game zoomed out to 521 put the camera 78 behind, into the houses): the 3D view starts
 // kBehindDistance behind whatever the game's zoom; the wheel moves it from there by its share
+// 3.0.29-beta.68: the game's zoom held, each change of it a notch of the wheel's
 TEST(view3d_the_wheel_sets_the_distance_behind) {
-    CHECK(std::fabs(view3d::behindDistanceOf(300.0f, 300.0f) - view3d::kBehindDistance) < 1e-3f);
-    CHECK(std::fabs(view3d::behindDistanceOf(521.6f, 521.6f) - view3d::kBehindDistance) < 1e-3f);  // any start
-    CHECK(std::fabs(view3d::behindDistanceOf(600.0f, 300.0f) - 2.0f * view3d::kBehindDistance) < 1e-3f);
-    CHECK(view3d::behindDistanceOf(150.0f, 600.0f) == view3d::kBehindNearest);  // in: no nearer than that
-    CHECK(view3d::behindDistanceOf(2040.0f, 230.0f) == view3d::kBehindFarthest);
-    CHECK(view3d::behindDistanceOf(-1.0f, 300.0f) == view3d::kBehindDistance);
-    CHECK(view3d::behindDistanceOf(300.0f, 0.0f) == view3d::kBehindDistance);
+    constexpr float kNotch = 24.3f;  // the game's (uaRO.exe 0x69F3E8)
+    const float held = view3d::heldZoom(false, 0, 0);
+    CHECK(held - kNotch > 230.0f && held + kNotch < 300.0f);     // a building's own limits
+    CHECK_EQ(view3d::heldZoom(true, 200, 70), 235.0f);           // moscovia's field: 200 to 270
+    CHECK_EQ(view3d::heldZoom(true, 400, 0), 400.0f);            // jupe_gate: one distance alone
+    CHECK_EQ(view3d::heldZoom(true, 0, 0), held);
+    const float out = view3d::behindMoved(view3d::kBehindDistance, held + kNotch, held);
+    CHECK(out > view3d::kBehindDistance + 3.0f && out < view3d::kBehindDistance + 5.0f);
+    CHECK(std::fabs(view3d::behindMoved(out, held - kNotch, held) - view3d::kBehindDistance) < 1e-3f);
+    CHECK_EQ(view3d::behindMoved(30.0f, held, held), 30.0f);
+    float d = view3d::kBehindIndoors;
+    int notches = 0;
+    for (; d < view3d::kBehindFarthest && notches < 50; ++notches) d = view3d::behindMoved(d, held + kNotch, held);
+    CHECK(d == view3d::kBehindFarthest && notches > 12 && notches < 24);  // all the way, in a house too
+    for (notches = 0; d > view3d::kBehindNearest && notches < 50; ++notches)
+        d = view3d::behindMoved(d, held - kNotch, held);
+    CHECK(d == view3d::kBehindNearest && notches < 24);
+    CHECK(view3d::behindMoved(45.0f, -1.0f, held) == 45.0f && view3d::behindMoved(45.0f, 300.0f, 0.0f) == 45.0f);
+    CHECK(view3d::behindMoved(45.0f, std::nanf(""), held) == 45.0f);
     const float feet[3] = {0.0f, 0.0f, 0.0f}, ahead[3] = {1.0f, 0.0f, 0.0f}, up[3] = {0.0f, -1.0f, 0.0f};
     float nearEye[3], farEye[3], target[3];
     view3d::place(view3d::Mode::Behind, feet, ahead, up, 0.0f, nearEye, target, 25.0f);
@@ -1359,9 +1372,12 @@ TEST(view3d_end_turns_the_game_camera_back) {
     // on another: the turn that map's start put - a building's 45, a map's own
     t = view3d::turnBack(0.0f, "prontera", "prt_in", 45.0f);
     CHECK(t.yaw == 45.0f && t.why == Why::MapStart);
-    // outdoors the game keeps the turn it had: the one before the view
+    // 3.0.29-beta.68 (1.01: begun in alberta_in at 45, ended in Prontera - its streets at 45 till the next map):
+    // outdoors the start's too, north - whatever the turn before the view
+    t = view3d::turnBack(45.0f, "alberta_in", "prontera", 0.0f);
+    CHECK(t.yaw == 0.0f && t.why == Why::MapStart);
     t = view3d::turnBack(310.0f, "prontera", "prt_fild08", std::nullopt);
-    CHECK(t.yaw == 310.0f && t.why == Why::KeptOutdoors);
+    CHECK(t.yaw == 0.0f && t.why == Why::Launch);
     // nothing known of it (not a number): the map start's, else the game's launch turn - north
     t = view3d::turnBack(std::nanf(""), "prontera", "prontera", std::nullopt);
     CHECK(t.yaw == 0.0f && t.why == Why::Launch);
