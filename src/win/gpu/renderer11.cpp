@@ -1556,7 +1556,9 @@ void Renderer11::draw(const FrameRecord& rec, const DrawCmd& d) {
             modelLike_ = s;
             modelLikeKnown_ = modelLikeTaken_ = true;
         }
-        if (d.fvf == d3d7::FVF_TL2 && !own_.likeKnown) own_.like = s, own_.likeKnown = true;  // 3.0.29-beta.27
+        // 3.0.29-beta.27; 3.0.29-beta.67 (iz_dun00 after Payon, 1.01: our walls and ceilings far off in Payon's
+        // turquoise fog - the state kept from the game's first map): anew with each picture, as Direct3D 12's
+        if (d.fvf == d3d7::FVF_TL2 && !own_.likeTaken) own_.like = s, own_.likeKnown = own_.likeTaken = true;
         if (d.fvf == d3d7::FVF_TL1 || d.fvf == d3d7::FVF_TL2) noteModelFog(rec, d);
     }
     if (!innerPass && !modelsDone_ && (s.ui || s.blend)) {
@@ -3197,6 +3199,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     hillsUp_ = hillsTried_ = seamsDone_ = false;
     modelsDone_ = modelLikeTaken_ = false;  // 3.0.20-beta.10: the next picture's
     own_.drawn = own_.ringDrawn = own_.waterDrawn = own_.oneSea = own_.seaPast = false;  // 3.0.29-beta.27
+    own_.likeTaken = false;
     own_.roofed = false;
     own_.bend = {};
     modelFog_.beginFrame();
@@ -4294,8 +4297,11 @@ void Renderer11::applyGrass3d() {
             c.hole[7] = float(troddenHeight_);
         }
     }
+    const uint32_t ownBlades = c.fogEnable;
+    c.fogEnable = animeWanted() ? 1u : 0u;  // 3.0.29-beta.67: the winter's straw by the light it gets (winterStraw)
     maskPass(grass3dRootsPs_, hold ? grass3dRootsNow_ : grass3dRoots_, c, roots0, depthSrv_, scene_.srv,
              held ? trampleSrv_ : nullptr, cells);
+    c.fogEnable = ownBlades;
     if (hold) {
         c.hole[0] = grass3dLastEye_[0];
         c.hole[1] = grass3dLastEye_[2];

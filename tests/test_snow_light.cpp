@@ -30,6 +30,20 @@ TEST(snow_light_a_roofs_snow_ends_ragged) {
     CHECK(s.roofHold(0.15f, 0.8f, 0.4f) > s.roofHold(0.15f, 0.8f, -0.4f) + 0.4f);
 }
 
+// 3.0.29-beta.67: a roof's edge has its soft line, the little holes between a crown's leaves have none (rings and
+// crosses all over the snowed trees)
+TEST(snow_light_a_roofs_edge_is_drawn_a_hole_in_the_leaves_is_not) {
+    hlsl::Shader s;
+    using hlsl::float4;
+    const float4 level(0.0f, 0.0f, 0.0f, 0.0f);
+    CHECK(s.eaveLine({0.06f, 0.0f, 0.0f, 0.0f}, {0.06f, 0.0f, 0.0f, 0.0f}) > 0.99f);  // the ground beside the roof
+    CHECK(s.eaveLine({0.0f, 0.0f, 0.0f, 0.03f}, {0.0f, 0.0f, 0.0f, 0.03f}) > 0.3f);
+    CHECK_EQ(s.eaveLine({0.06f, 0.0f, 0.0f, 0.0f}, level), 0.0f);  // the leaves again behind the hole
+    CHECK_EQ(s.eaveLine({0.06f, 0.06f, 0.06f, 0.06f}, {0.004f, 0.002f, 0.0f, 0.006f}), 0.0f);
+    CHECK(s.eaveLine({0.06f, 0.06f, 0.0f, 0.0f}, {0.0f, 0.06f, 0.0f, 0.0f}) > 0.99f);  // a hole by the crown's edge
+    CHECK_EQ(s.eaveLine({0.01f, 0.01f, 0.01f, 0.01f}, {0.06f, 0.06f, 0.06f, 0.06f}), 0.0f);  // no step: a slope
+}
+
 // Payon's houses stand on turf: its bank (0.17-0.5 up, 0-5 over the ground) is white as its top is
 TEST(snow_light_a_turfed_bank_is_under_the_snow) {
     hlsl::Shader s;

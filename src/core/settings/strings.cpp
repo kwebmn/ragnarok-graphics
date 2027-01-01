@@ -12400,6 +12400,18 @@ constexpr Entry kTexts[] = {
     {Text::FxSnowToneBluish, "Bluish", "Блакитний", "Голубоватый"},
     {Text::FxSnowToneWarm, "In warm light", "У теплому світлі", "В тёплом свете"},
     {Text::FxSnowToneWhite, "White, as before", "Білий, як раніше", "Белый, как раньше"},
+    {Text::CameraPortalBehind, "Back to the portal you came out of", "Після порталу стояти до нього спиною",
+     "После портала стоять к нему спиной"},
+    {Text::CameraPortalBehindHint,
+     "Out of a portal the character stands with its back to it, and in the 3D view you look ahead. The game itself "
+     "turns everyone north on every map: with the portal right there, a step forward leads back in. A key or the mouse "
+     "button held through the portal does not walk you back either, until you let it go.",
+     "Після порталу персонаж стоїть спиною до нього, а в 3D-режимі ви дивитеся вперед. Сама гра на кожній карті "
+     "ставить обличчям на північ: якщо портал саме там, крок уперед веде назад. Клавіша чи кнопка миші, яку тримали в "
+     "порталі, теж не заведе назад, поки її не відпустити.",
+     "После портала персонаж стоит спиной к нему, а в 3D-режиме вы смотрите вперёд. Сама игра на каждой карте ставит "
+     "лицом на север: если портал именно там, шаг вперёд ведёт обратно. Клавиша или кнопка мыши, которую держали в "
+     "портале, тоже не заведёт обратно, пока её не отпустить."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

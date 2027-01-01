@@ -39,6 +39,13 @@ float3 throughAnime(const float3& c) {
     return s.animeRgb(s.animeShown(s.animeLab(c), s.animeKind(c), 0.0f, 0.0f, 0.0f));
 }
 
+// how full a colour is: 0 a grey, 1 one of its parts none
+float full(const float3& c) {
+    const float most = std::max({c.x, c.y, c.z}), least = std::min({c.x, c.y, c.z});
+    return most > 0.0f ? (most - least) / most : 0.0f;
+}
+float bright(const float3& c) { return 0.299f * c.x + 0.587f * c.y + 0.114f * c.z; }
+
 // the ready noise of the snow's looks, as snow_light_ps makes it
 struct Snow : hlsl::Shader {
     Snow() {
@@ -229,6 +236,67 @@ TEST(snow_tone_of_the_crowns) {
                 CHECK_EQ(told.y, caps * float(trees::kCapsSteps));
                 CHECK_EQ(told.z, caps > 0.0f ? float(tone) : 0.0f);
             }
+}
+
+// 3.0.29-beta.67: the winter's grass of the 3D view comes out of the anime world's light pale, frosted at its tips (a
+// mustard yellow by the usual look's straw); in the usual look the straw of before
+TEST(snow_tone_the_winters_grass_is_frosted_in_the_anime_world) {
+    hlsl::Shader s;
+    const auto blade = [&s](float light, float tip, bool winters) {  // meadow_ps's, a card's shade from root to tip
+        return throughAnime(s.winterStraw(light, winters) * s.animeBlade(tip, winters ? 1.0f : 0.0f) *
+                            (0.55f + 0.62f * (0.35f + 0.6f * tip)));
+    };
+    for (const float light : {0.5f, 0.83f, 1.0f}) {
+        const float3 straw = float3(0.74f, 0.64f, 0.40f) * (0.55f + 0.5f * light);
+        CHECK(apart(s.winterStraw(light, false), straw) < 1e-6f);
+        for (const float tip : {0.25f, 0.5f, 0.75f, 1.0f}) {
+            const float3 was = blade(light, tip, false), is = blade(light, tip, true);
+            CHECK(full(was) > 0.45f);
+            CHECK(full(is) < 0.36f && full(is) < 0.62f * full(was));
+            CHECK(is.x >= is.y - 0.01f && is.y > is.z);           // a dry grass's still: warm
+            CHECK(std::fabs(bright(is) - bright(was)) < 0.10f);  // about as light as it was
+        }
+        CHECK(bright(blade(light, 1.0f, true)) > bright(blade(light, 0.0f, true)) + 0.25f);  // its tip stands out
+    }
+}
+
+// ... by how much of the snow lies: no step as the winter comes
+TEST(snow_tone_the_grass_is_frosted_little_by_little) {
+    hlsl::Shader s;
+    for (const float tip : {0.0f, 0.3f, 1.0f}) {
+        const float3 from = s.animeBlade(tip, 0.0f), to = s.animeBlade(tip, 1.0f);
+        CHECK(apart(from, hlsl::lerp(float3(0.52f, 0.66f, 0.62f), float3(1.26f, 1.22f, 0.92f), tip)) < 1e-6f);
+        CHECK(apart(s.animeBlade(tip, 0.5f), (from + to) * 0.5f) < 1e-5f);
+    }
+}
+
+// 3.0.29-beta.67: Hugel's mountains (their colours of the usual look): the slopes the snow does not hold come out of
+// the anime world's light a calmer green; the season's greens with any other snow, or none, as they were
+TEST(snow_tone_a_bare_slope_is_no_lime_in_the_anime_world) {
+    hlsl::Shader s;
+    const float3 slopes[] = {{0.443f, 0.525f, 0.369f}, {0.576f, 0.651f, 0.494f}};
+    for (const float3& c : slopes) {
+        const float luma = bright(c);
+        for (const float dry : {0.0f, 0.3f, 1.0f})
+            for (const float lush : {0.0f, 1.0f})
+                for (uint32_t tone = 0; tone < 4; ++tone) {
+                    const float3 straw(luma * 1.2f, luma * 1.05f, luma * 0.55f);
+                    const float3 was = hlsl::lerp(hlsl::lerp(c, straw, dry * 0.7f), c * float3(0.9f, 1.12f, 0.88f),
+                                                  lush * 0.6f);
+                    CHECK(apart(s.groundGreen(c, dry, lush, tone), was) < 1e-6f);
+                }
+        const float green = std::min((c.y - std::max(c.x, c.z)) * 6.0f, 1.0f);  // as much of it is laid on
+        const auto shown = [&](uint32_t tone) {
+            return throughAnime(hlsl::lerp(c, s.groundGreen(c, 0.3f, 0.0f, tone), green));
+        };
+        for (int choice : {seasons::kToneByLook, seasons::kToneSoft, seasons::kToneBluish, seasons::kToneWarm}) {
+            const float3 was = shown(0u), is = shown(seasons::snowTone(choice, true));
+            CHECK(full(was) > 0.3f);
+            CHECK(full(is) < 0.8f * full(was));
+            CHECK(is.y > is.z + 0.05f && is.y >= is.x);  // green still, no violet in it
+            CHECK(std::fabs(bright(is) - bright(was)) < 0.04f);
+        }
+    }
 }
 
 // the 3D grass's tufts stand out of the snow in any tone, lit or in the shade; out of a sand they do not

@@ -46,6 +46,7 @@
 #include "pad/win/pads.hpp"
 #include "pad/win/remote.hpp"
 #include "core/pad_glyphs.hpp"
+#include "win/arrival.hpp"
 #include "win/key_nav.hpp"
 #include "win/key_walk.hpp"
 #include "win/qpc.hpp"
@@ -171,6 +172,7 @@ struct State {
     std::vector<Action> keyActs;   // 3.0.18-beta.209: the keys' actions for the next tick
     int keyCycle = 0;              // Tab (+), Shift+Tab (-)
     float keyTurn = 0;             // the camera's turn the keys asked (degrees)
+    std::optional<std::pair<double, double>> ahead;  // 3.0.29-beta.67: the game's camera's look along the ground now
     int keyZoom = 0;
     bool barSupported = false;  // the client's hotkey bar can be read from its memory
     bool loggedBarFail = false;
@@ -979,8 +981,10 @@ void lookAndGround(DWORD now) {
     control.setDirectWalk(s.directWalk);
     float view[12];  // 3.0.11-beta.215: in both walks - the right stick and the aim turn by it too
     const float len = uagfx::win::readGameCamera(view) ? std::hypot(view[2], view[8]) : 0.0f;
-    if (len > 1e-3f)
-        control.setLook(double(view[2] / len), double(view[8] / len));
+    s.ahead.reset();
+    if (len > 1e-3f) s.ahead = std::make_pair(double(view[2] / len), double(view[8] / len));
+    if (s.ahead)
+        control.setLook(s.ahead->first, s.ahead->second);
     else
         control.clearLook();
     if (!s.directWalk && !uagfx::win::keywalk::enabled()) return;  // 3.0.18-beta.207: the arrows walk without it too
@@ -1309,6 +1313,11 @@ void tick() {
             padIn.keyWalk = true;
             padIn.connected = true;
         }
+    }
+    if (uagfx::win::arrivalwin::watching()) {  // 3.0.29-beta.67: held through a portal - not straight back into it
+        const bool pushed = std::hypot(padIn.lx, padIn.ly) > s.cfg.deadzone;
+        const stickwalk::Way way = pushed ? stickwalk::wayOf(padIn.lx, padIn.ly, s.ahead) : stickwalk::Way{};
+        if (uagfx::win::arrivalwin::stops(pushed, way.east, way.north)) padIn.lx = padIn.ly = 0;
     }
     const TickOutput out = s.session->tick(padIn, view, now);
     if (s.session->controller().aimView())  // 3.0.11-beta.146 (R-VYV3AG): the pad aims - the game's own wait ended

@@ -285,6 +285,7 @@ bool build(const std::string& text, Index& out) {
                    r[size_t(7)].asString(), price.type() == json::Value::Number ? int(price.asInt(0)) : -1};
             m.paid = m.how == How::Kafra || (m.how == How::Npc && (m.price > 0 || (at(r, 9) & 2) != 0));
             m.conditional = (at(r, 9) & 1) != 0;
+            m.portal = m.how == How::Warp;
             ix.maps[map].moves.push_back(std::move(m));
         }
         if (dest == map) continue;
@@ -320,7 +321,10 @@ bool build(const std::string& text, Index& out) {
         npc.kind = n.items().size() > 5 && n[size_t(5)].type() == json::Value::String
                        ? kindOfFolder(n[size_t(5)].asString(), npc.name)
                        : kindOf(npc.name);
-        ix.maps[map].npcs.push_back(std::move(npc));
+        MapHints& h = ix.maps[map];
+        if (npc.sprite == 45)  // 3.0.29-beta.67: a portal by its look (the Clock Tower's, Ant Hell's: 84 on 31.12)
+            for (Move& mv : h.moves) mv.portal = mv.portal || (mv.x == npc.x && mv.y == npc.y);
+        h.npcs.push_back(std::move(npc));
     }
     for (auto& m : ix.maps) {  // a free NPC leading to several maps: where depends on something (Eden's way back)
         std::map<std::tuple<int, int, std::string>, std::vector<std::string>> leads;

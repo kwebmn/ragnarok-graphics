@@ -14,6 +14,7 @@
 #include "core/settings/strings.hpp"
 #include "core/view3d.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/arrival.hpp"
 #include "win/chat_window.hpp"
 #include "win/code_detour.hpp"
 #include "win/game_camera.hpp"
@@ -1010,6 +1011,14 @@ void __attribute__((thiscall)) build(uint32_t view) {
     if (s.lookPending && s.mode != view3d::Mode::Off) {  // 3.0.22-beta.32: the MCP's look with its view
         s.lookPending = false;
         setLook(s.pendingYaw, s.pendingPitch);
+    }
+    // 3.0.29-beta.67 (core/arrival): out of a portal - the look along the way out; the new map's camera has a turn of
+    // its own, no player's
+    if (float yaw = 0.0f; arrivalwin::takeLook(yaw) && s.mode != view3d::Mode::Off && !s.free) {
+        s.look.yaw = yaw;
+        s.shown = s.look;
+        s.orbit = view3d::Orbit{};
+        s.wroteYaw = *at(view, kYawTo);
     }
     // 3.0.19-beta.18: the last frame's distance; 3.0.19-beta.37: the free camera's as from behind (seen, unless near)
     s.ownOut = view3d::ownOut(s.free ? view3d::Mode::Behind : s.mode, s.behindNow, s.ownOut);

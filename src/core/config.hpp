@@ -1519,6 +1519,8 @@ struct Config {
     // 3.0.28-beta.5 (core/smooth_camera): [camera] even - the camera follows its character by the time, not by the
     // game's steps of 16 ms
     bool cameraEven = true;
+    // 3.0.29-beta.67 (core/arrival): [camera] portal_behind - out of a portal with one's back to it
+    bool portalBehind = true;
     // 3.0.28-beta.3 (the look at the top view 27.12): [frames] by_screen - as many frames as the monitor shows while
     // the card has room (core/screen_rate); [quality] finer - its idle time for a finer picture (core/finer)
     bool framesByScreen = false;

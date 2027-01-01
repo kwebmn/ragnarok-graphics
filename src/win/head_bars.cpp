@@ -61,13 +61,15 @@ State& state() {
     return s;
 }
 
-// ... in the look of [interface] hp_bars (3.0.29-beta.62): at the plain one's width, its foot where that one's is
+// ... in the look of [interface] hp_bars (3.0.29-beta.62): at the plain one's width, its foot where that one's is;
+// 3.0.29-beta.67: its strips no thinner than that one's
 hpbar::Bar barIn(State& s, const Shown& one, uint64_t ms) {
     const headbars::Bars& b = one.bars;
     hpbar::Bar bar;
     bar.unit = b.hp.w / 60 * s.kk;
     bar.middle = (b.frame.x + b.frame.w / 2) * s.kk;
-    bar.top = hpbar::topOver(s.look, (b.frame.y + b.frame.h) * s.kk, bar.unit, one.self);
+    bar.tall = b.hp.h * s.kk;
+    bar.top = hpbar::topOver(s.look, (b.frame.y + b.frame.h) * s.kk, bar.unit, one.self, bar.tall);
     bar.hp = s.motions.step(one.id, one.vitals.hp, one.vitals.hpMost, ms).now(ms);
     if (one.self) bar.sp = hpbar::share(one.vitals.sp, one.vitals.spMost);
     bar.low = hpbar::low(one.vitals.hp, one.vitals.hpMost);
@@ -93,7 +95,7 @@ void fill(State& s, uisheet::Content& c) {
             const float top = b.hp.y * kk, bottom = (b.sp.w > 0 ? b.sp.y + b.sp.h : b.hp.y + b.hp.h) * kk;
             for (const float x : b.ticks) c.fill(panel::Box{x * kk - tw / 2, top, tw, bottom - top}, 0, 0.55f);
         } else {
-            up = float(hpbar::height(s.look, b.hp.w / 60 * kk, one.self)) - b.frame.h * kk;
+            up = float(hpbar::height(s.look, b.hp.w / 60 * kk, one.self, b.hp.h * kk)) - b.frame.h * kk;
         }
         if (!b.words.empty()) {
             const panel::Box w = box(b.wordsBox);

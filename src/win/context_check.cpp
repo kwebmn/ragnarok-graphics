@@ -107,7 +107,7 @@ struct Press {
 
 DWORD WINAPI pressThread(void* p) {
     const std::unique_ptr<Press> press(static_cast<Press*>(p));
-    win::attempt("context check", [&] { mcpinput::key(press->game, press->combo, press->words); });
+    win::attempt("context check", [&] { mcpinput::key(press->game, press->combo, 0, press->words); });
     g_pressing = false;
     return 0;
 }

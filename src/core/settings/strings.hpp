@@ -1341,6 +1341,7 @@ enum class Text : uint16_t {
     NeedEither,  // 3.0.29-beta.63
     FxSeasonSnowTone, FxSeasonSnowToneHint, FxSnowToneByLook, FxSnowToneSoft, FxSnowToneBluish, FxSnowToneWarm,
     FxSnowToneWhite,  // 3.0.29-beta.65
+    CameraPortalBehind, CameraPortalBehindHint,  // 3.0.29-beta.67
     Count
 };
 

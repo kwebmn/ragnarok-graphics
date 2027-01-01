@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -75,6 +77,30 @@ TEST(own_models_leave_out_what_is_not_read) {
     CHECK(m.chunks.empty() && textures.empty());
 }
 
+namespace {
+
+using Triangle = own_models::Middles::Triangle;
+// the first triangle of the wall standing there (the mesh's vertices; of the first one, a failed check, if none does)
+Triangle wallAt(const terrain::Mesh& m, float x) {
+    for (const terrain::Batch& b : m.batches) {
+        Triangle t{{0, 0, 0}};
+        for (uint32_t k = 0; k + 3 <= b.indexCount; k += 3) {
+            for (uint32_t c = 0; c < 3; ++c) t.v[c] = b.firstVertex + m.indices[b.firstIndex + k + c];
+            if (std::fabs(m.vertices[t.v[0]].pos[0] - x) < 20.0f) return t;
+        }
+    }
+    CHECK(!"no wall there");
+    return Triangle{{0, 0, 0}};
+}
+// the game's draw of it in these colours
+bool drawn(own_models::Learning& l, const terrain::Mesh& m, const Triangle& t, const uint32_t colours[3]) {
+    float corners[3][3];
+    for (size_t k = 0; k < 3; ++k) std::copy(m.vertices[t.v[k]].pos, m.vertices[t.v[k]].pos + 3, corners[k]);
+    return l.note(corners, colours);
+}
+
+}  // namespace
+
 TEST(own_models_learn_the_game_s_colours) {
     // the game's own draws of its models near: a triangle of theirs where one of ours lies gives its corners' colours;
     // the rest lit as the game lights those seen, by how much they face the map's light
@@ -85,7 +111,7 @@ TEST(own_models_learn_the_game_s_colours) {
     rsw::Model at;
     at.pos[0] = 100.0f, at.pos[2] = 50.0f;
     std::vector<std::string> textures;
-    const terrain::Mesh m = own_models::place({at}, {&wall}, 200, 200, 10.0f, textures);
+    terrain::Mesh m = own_models::place({at}, {&wall}, 200, 200, 10.0f, textures);
     const float toLight[3] = {0.0f, -1.0f, 0.0f};  // straight above
     const own_models::Middles middles(m);
     own_models::Learning l;
@@ -107,23 +133,67 @@ TEST(own_models_learn_the_game_s_colours) {
     CHECK(learnt == 3);
     CHECK(l.note(corners, colours));
     CHECK(l.matched() == 2 && l.changes() == learnt);
-    // one where none of ours lies: not ours, yet lit as the map lights - a flat face (facing up) bright, an upright
-    // one dim
-    float flat[3][3] = {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}}, upright[3][3] = {{0, 0, 0}, {10, 0, 0}, {0, -10, 0}};
+    // one where none of ours lies: not ours, and no part of the line (3.0.29-beta.67: which way it looks is not known -
+    // the corners of a mirrored one go round the other way)
+    const float none[3][3] = {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}};
     const uint32_t bright[3] = {0xFFC8C8C8u, 0xFFC8C8C8u, 0xFFC8C8C8u};
     const uint32_t dim[3] = {0xFF505050u, 0xFF505050u, 0xFF505050u};
-    for (int i = 0; i < 20; ++i) {
-        CHECK(!l.note(flat, bright));
-        CHECK(!l.note(upright, dim));
-    }
+    CHECK(!l.note(none, bright));
     l.fit();
-    // the wall's second triangle's own corner (upright, never seen): as the game lit the upright ones
-    uint32_t unseen = 0;
-    for (int k = 3; k < 6; ++k)
-        if (m.indices[k] != m.indices[0] && m.indices[k] != m.indices[1] && m.indices[k] != m.indices[2])
-            unseen = m.indices[k];
-    const uint32_t c = l.colourOf(unseen);
-    CHECK(std::abs(int(c & 0xFF) - 0x50) <= 2);
+    // a wall lying on its back (facing up), an upright one and two more never seen: these as the game lit those
+    rsw::Model lying = at, unseen = at, unseenLying = at;
+    lying.pos[0] = 200.0f, lying.rot[0] = 90.0f;
+    unseen.pos[0] = 300.0f;
+    unseenLying.pos[0] = 400.0f, unseenLying.rot[0] = 90.0f;
+    m = own_models::place({at, lying, unseen, unseenLying}, {&wall, &wall, &wall, &wall}, 200, 200, 10.0f, textures);
+    const own_models::Middles more(m);
+    const Triangle stands = wallAt(m, 100.0f), lies = wallAt(m, 200.0f);
+    const float up = m.vertices[lies.v[0]].normal[1];  // whichever side it lies on
+    const float fromAbove[3] = {0.0f, up < 0.0f ? -1.0f : 1.0f, 0.0f};
+    l.reset(m, more, fromAbove, ambient, diffuse);
+    CHECK(drawn(l, m, lies, bright) && drawn(l, m, stands, dim));
+    l.fit();
+    CHECK_EQ(l.colourOf(wallAt(m, 300.0f).v[0]), dim[0]);
+    CHECK_EQ(l.colourOf(wallAt(m, 400.0f).v[0]), bright[0]);
+}
+
+// 3.0.29-beta.67: the game cuts a colour at its full (255 by day, less in the night's dark) - those are no part of the
+// line, which goes on under them, and no colour of ours comes over it
+TEST(own_models_learn_the_light_past_its_full) {
+    const std::vector<uint8_t> b = testfiles::rsmWall();
+    rsm::Model wall;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    std::vector<rsw::Model> at(37);
+    std::vector<const rsm::Model*> files(at.size(), &wall);
+    for (size_t k = 0; k < at.size(); ++k)  // turned round, five degrees each
+        at[k].pos[0] = float(k) * 40.0f - 800.0f, at[k].rot[1] = float(k) * 5.0f;
+    std::vector<std::string> textures;
+    const terrain::Mesh m = own_models::place(at, files, 200, 200, 10.0f, textures);
+    const own_models::Middles middles(m);
+    const float* to = m.vertices[wallAt(m, at[0].pos[0]).v[0]].normal;
+    const float toLight[3] = {to[0], to[1], to[2]}, file[3] = {1.0f, 1.0f, 1.0f};
+    for (const float full : {255.0f, 140.0f}) {
+        own_models::Learning l;
+        l.reset(m, middles, toLight, file, file);
+        const auto game = [&](const Triangle& t) {  // by how much it faces the light
+            const float* n = m.vertices[t.v[0]].normal;
+            const float x = std::max(0.0f, n[0] * toLight[0] + n[1] * toLight[1] + n[2] * toLight[2]);
+            const uint32_t c = uint32_t(std::min(full, 60.0f + 300.0f * x) + 0.5f);
+            return 0xFF000000u | c << 16 | c << 8 | c;
+        };
+        for (size_t k = 0; k < at.size(); k += 2) {
+            const Triangle t = wallAt(m, at[k].pos[0]);
+            const uint32_t c = game(t), colours[3] = {c, c, c};
+            CHECK(drawn(l, m, t, colours));
+        }
+        l.fit();
+        for (size_t k = 1; k < at.size(); k += 2) {
+            const Triangle t = wallAt(m, at[k].pos[0]);
+            const int got = int(l.colourOf(t.v[0]) & 0xFF), want = int(game(t) & 0xFF);
+            CHECK(std::abs(got - want) <= 2);
+        }
+    }
 }
 
 // 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 N): ours are drawn before the game has drawn any model of its own on
@@ -153,25 +223,194 @@ TEST(own_models_in_the_maps_light_before_the_games_first) {
     l.reset(m, middles, behind, ambient, diffuse);
     l.fit();
     CHECK_EQ(l.colourOf(0), 0xFF336699u);
-    // the game's first models seen: as it lights them, whatever the map's file says - here from under them, and those
-    // lit seen through (a floor, the same from below, a wall as ours)
-    const float up[3] = {0, -1, 0};
-    const float seen[3][3][3] = {
-        {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}}, {{0, 0, 0}, {0, 0, 10}, {10, 0, 0}}, {{0, 0, 0}, {10, 0, 0}, {0, 10, 0}}};
-    const uint32_t dark[3] = {0xC0202020u, 0xC0202020u, 0xC0202020u}, lit[3] = {0x80E0E0E0u, 0x80E0E0E0u, 0x80E0E0E0u};
-    l.reset(m, middles, up, ambient, diffuse);
-    CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
+    // the game's first models seen: as it lights them, whatever the map's file says
+    rsw::Model other = at;
+    other.pos[0] = 300.0f;
+    const terrain::Mesh two = own_models::place({at, other}, {&wall, &wall}, 200, 200, 10.0f, textures);
+    const own_models::Middles both(two);
+    const uint32_t dark[3] = {0xC0202020u, 0xC0202020u, 0xC0202020u};
+    l.reset(two, both, on, ambient, diffuse);
+    CHECK(drawn(l, two, wallAt(two, 100.0f), dark));
     l.fit();
-    CHECK_EQ(l.colourOf(0), 0xC0202020u);
+    CHECK_EQ(l.colourOf(wallAt(two, 300.0f).v[0]), dark[0]);
     // another map: its own light again, nothing of the last one's kept
-    l.reset(m, middles, behind, ambient, diffuse);
-    l.fit();
-    CHECK_EQ(l.colourOf(0), 0xFF336699u);
-    l.reset(m, middles, up, ambient, diffuse);
-    CHECK(!l.note(seen[0], dark) && !l.note(seen[1], lit) && !l.note(seen[2], dark));
-    l.fit();
     l.reset(m, middles, on, ambient, diffuse);
     CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
+    l.fit();
+    CHECK_EQ(l.colourOf(0), 0xFF9999FFu);
+}
+
+namespace {
+
+// a model's way turned as the map places it: where its tip goes, less where its root does
+void turnedBy(const rsw::Model& at, const float way[3], float out[3]) {
+    const rsw::Placing placing(at);
+    float root[3] = {0, 0, 0};
+    std::copy(way, way + 3, out);
+    placing.put(out), placing.put(root);
+    float l = 0.0f;
+    for (int a = 0; a < 3; ++a) out[a] -= root[a], l += out[a] * out[a];
+    for (int a = 0; a < 3; ++a) out[a] /= std::sqrt(l);
+}
+rsm::Model wallOf(const std::vector<uint8_t>& b) {
+    rsm::Model wall;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    return wall;
+}
+// the made-up wall's file with one of its numbers changed: its shading, its node's matrix (the first of its nine), its
+// scale along x
+std::vector<uint8_t> wallFile(int32_t shading, float across, float scale) {
+    std::vector<uint8_t> b = testfiles::rsmWall();
+    const float mat[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    size_t at = 0;
+    while (at + sizeof mat < b.size() && std::memcmp(b.data() + at, mat, sizeof mat)) ++at;
+    std::memcpy(b.data() + 10, &shading, 4);
+    std::memcpy(b.data() + at, &across, 4);
+    std::memcpy(b.data() + at + 76, &scale, 4);  // past the matrix, the offset, the place, the turn and its axis
+    return b;
+}
+
+}  // namespace
+
+// 3.0.29-beta.67 (Direct3D 11, 1.01, prt_fild08: Prontera's south gate and every second piece of its wall nearly
+// black): a house the map mirrors - its corners go round the other way - looks out of its own sides, as the game turns
+// it; one its own file mirrors likewise
+TEST(own_models_a_mirrored_house_looks_out_of_its_own_sides) {
+    const rsm::Model plain = wallOf(testfiles::rsmWall()), turned = wallOf(wallFile(1, -1.0f, 1.0f));
+    std::vector<std::string> textures;
+    const terrain::Mesh straight = own_models::place({rsw::Model{}}, {&plain}, 200, 200, 10.0f, textures);
+    const float out[3] = {straight.vertices[0].normal[0], straight.vertices[0].normal[1],
+                          straight.vertices[0].normal[2]};
+    CHECK(std::fabs(std::fabs(out[2]) - 1.0f) < 1e-5f);
+    for (int k = 0; k < 16; ++k) {
+        rsw::Model at;
+        at.pos[0] = 100.0f, at.pos[2] = 50.0f;
+        for (int a = 0; a < 3; ++a) at.scale[a] = (k >> a) & 1 ? -1.04f : 1.04f;
+        at.rot[1] = k & 8 ? 60.0f : 0.0f, at.rot[0] = k & 8 ? 20.0f : 0.0f;
+        float its[3];
+        turnedBy(at, out, its);
+        for (const rsm::Model* file : {&plain, &turned})  // the wall's own mirror: across x, its outer side the same
+            for (const terrain::Vertex& v : own_models::place({at}, {file}, 200, 200, 10.0f, textures).vertices)
+                for (int a = 0; a < 3; ++a) CHECK(std::fabs(v.normal[a] - its[a]) < 1e-4f);
+    }
+}
+
+// a corner whose faces look different ways has a vertex for each (the game lights each face's corner by itself); one
+// whose faces look the same way one for all
+TEST(own_models_a_corner_s_faces_that_look_apart_have_their_own) {
+    rsm::Model wall = wallOf(testfiles::rsmWall());
+    std::vector<std::string> textures;
+    CHECK_EQ(own_models::place({rsw::Model{}}, {&wall}, 200, 200, 10.0f, textures).vertices.size(), size_t(4));
+    const float side[3] = {1.0f, 0.0f, 0.0f};
+    for (float(&way)[3] : wall.faces[1].out) std::copy(side, side + 3, way);
+    const terrain::Mesh m = own_models::place({rsw::Model{}}, {&wall}, 200, 200, 10.0f, textures);
+    CHECK_EQ(m.vertices.size(), size_t(6));
+    for (size_t k = 0; k < m.indices.size() && m.indices.size() == 6; ++k)
+        CHECK(std::fabs(m.vertices[m.indices[k]].normal[0] - (k < 3 ? 0.0f : 1.0f)) < 1e-6f);
+}
+
+// a town's wall of pieces in turn mirrored and not (prontera's, 40 units each): one light on all of it
+TEST(own_models_a_wall_of_mirrored_pieces_in_one_light) {
+    const rsm::Model wall = wallOf(testfiles::rsmWall());
+    std::vector<rsw::Model> at(8);
+    for (size_t k = 0; k < at.size(); ++k) at[k].pos[0] = float(k) * 4.0f, at[k].scale[0] = k % 2 ? 1.0f : -1.0f;
+    std::vector<std::string> textures;
+    const terrain::Mesh m =
+        own_models::place(at, std::vector<const rsm::Model*>(at.size(), &wall), 200, 200, 10.0f, textures);
+    const own_models::Middles middles(m);
+    const float ambient[3] = {0.3f, 0.3f, 0.3f}, diffuse[3] = {1.0f, 1.0f, 1.0f};
+    own_models::Learning l;
+    for (const float side : {1.0f, -1.0f}) {
+        const float* n = m.vertices[m.indices[0]].normal;
+        const float toLight[3] = {0.0f, -0.8f, 0.6f * side * n[2]};
+        l.reset(m, middles, toLight, ambient, diffuse);
+        l.fit();
+        for (uint32_t v = 0; v < m.vertices.size(); ++v) CHECK_EQ(l.colourOf(v), side > 0 ? 0xFFE6E6E6u : 0xFF4D4D4Du);
+    }
+}
+
+// Direct3D 12's: the light learnt from the game's own draws of houses, half of them mirrored - those not seen yet as
+// the game would light them
+TEST(own_models_learn_the_light_from_mirrored_houses_too) {
+    const rsm::Model wall = wallOf(testfiles::rsmWall());
+    std::vector<rsw::Model> at(64);
+    for (size_t k = 0; k < at.size(); ++k) {
+        at[k].pos[0] = float(k % 8) * 20.0f, at[k].pos[2] = float(k / 8) * 20.0f;
+        at[k].rot[1] = float(k * 45 % 360) + float(k / 8) * 7.0f;
+        at[k].scale[k % 3 ? 0 : 2] = k % 2 ? -1.0f : 1.0f;
+    }
+    std::vector<std::string> textures;
+    const terrain::Mesh m =
+        own_models::place(at, std::vector<const rsm::Model*>(at.size(), &wall), 200, 200, 10.0f, textures);
+    const own_models::Middles middles(m);
+    const float toLight[3] = {-0.48f, -0.6f, 0.64f}, ambient[3] = {1.0f, 1.0f, 1.0f}, diffuse[3] = {0.0f, 0.0f, 0.0f};
+    const rsw::Model still;
+    const float out[3] = {0.0f, 0.0f, own_models::place({still}, {&wall}, 1, 1, 10.0f, textures).vertices[0].normal[2]};
+    const auto gives = [&](const rsw::Model& one) {  // the game: 50 all round, 180 more straight on
+        float its[3];
+        turnedBy(one, out, its);
+        const float x = its[0] * toLight[0] + its[1] * toLight[1] + its[2] * toLight[2];
+        return uint32_t(50.0f + 180.0f * std::max(0.0f, x)) * 0x010101u | 0xFF000000u;
+    };
+    own_models::Learning l;
+    l.reset(m, middles, toLight, ambient, diffuse);  // its file says otherwise
+    for (size_t k = 0; k < at.size(); ++k) {
+        if (k % 4 == 1) continue;  // not seen
+        const rsw::Placing placing(at[k]);
+        for (const rsm::Face& f : wall.faces) {
+            float corners[3][3];
+            for (int c = 0; c < 3; ++c) std::copy(f.pos[c], f.pos[c] + 3, corners[c]), placing.put(corners[c]);
+            const uint32_t given = gives(at[k]), colours[3] = {given, given, given};
+            CHECK(l.note(corners, colours));
+        }
+    }
+    l.fit();
+    for (size_t k = 1; k < at.size(); k += 4)
+        for (uint32_t v = 0; v < m.vertices.size(); ++v) {
+            const float dx = m.vertices[v].pos[0] - at[k].pos[0], dz = m.vertices[v].pos[2] - at[k].pos[2];
+            if (dx * dx + dz * dz > 25.0f) continue;
+            CHECK(std::abs(int(l.colourOf(v) & 0xFF) - int(gives(at[k]) & 0xFF)) <= 2);
+        }
+}
+
+// a house its file gives no light (shading 0: cliffs of Juno, 310 of its 2429 models) is white for the game whichever
+// way it looks; as the game draws it once it has, and the others' light is learnt without it
+TEST(own_models_a_house_without_light_is_white) {
+    const rsm::Model lit = wallOf(testfiles::rsmWall()), bare = wallOf(wallFile(0, 1.0f, 1.0f));
+    CHECK(lit.lit && !bare.lit);
+    std::vector<rsw::Model> at(4);
+    for (size_t k = 0; k < at.size(); ++k) at[k].pos[0] = float(k) * 20.0f;
+    std::vector<std::string> textures;
+    const terrain::Mesh m = own_models::place(at, {&bare, &bare, &lit, &lit}, 200, 200, 10.0f, textures);
+    const auto vertexAt = [&](size_t k) {
+        for (uint32_t v = 0; v < m.vertices.size(); ++v)
+            if (std::fabs(m.vertices[v].pos[0] - at[k].pos[0]) < 5.0f) return v;
+        return 0u;
+    };
+    const own_models::Middles middles(m);
+    const float toLight[3] = {0.0f, -1.0f, 0.0f}, ambient[3] = {0.4f, 0.4f, 0.4f}, diffuse[3] = {1.0f, 1.0f, 1.0f};
+    own_models::Learning l;
+    l.reset(m, middles, toLight, ambient, diffuse);
+    l.fit();
+    CHECK_EQ(l.colourOf(vertexAt(1)), 0xFFFFFFFFu);
+    CHECK_EQ(l.colourOf(vertexAt(3)), 0xFF666666u);  // upright under a light from above: what is round it alone
+    // the game's night: the first of each seen, the second takes after it
+    const uint32_t white[3] = {0xFF909090u, 0xFF909090u, 0xFF909090u};
+    const uint32_t dark[3] = {0xFF303030u, 0xFF303030u, 0xFF303030u};
+    for (const size_t k : {size_t(0), size_t(2)})
+        for (const rsm::Face& f : lit.faces) {
+            float corners[3][3];
+            const rsw::Placing placing(at[k]);
+            for (int c = 0; c < 3; ++c) std::copy(f.pos[c], f.pos[c] + 3, corners[c]), placing.put(corners[c]);
+            CHECK(l.note(corners, k ? dark : white));
+        }
+    l.fit();
+    CHECK_EQ(l.colourOf(vertexAt(1)), 0xFF909090u);
+    CHECK_EQ(l.colourOf(vertexAt(3)), 0xFF303030u);
+    l.reset(m, middles, toLight, ambient, diffuse);  // another map: white again
+    l.fit();
+    CHECK_EQ(l.colourOf(vertexAt(1)), 0xFFFFFFFFu);
 }
 
 // 3.0.27-beta.73 (F176): a map's 200 thousand triangles are found by one table made at its change - each of a great

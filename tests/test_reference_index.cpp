@@ -64,6 +64,20 @@ TEST(reference_index_reads_a_maps_hints) {
     CHECK(!refindex::build("<html>", ix));
 }
 
+// 3.0.29-beta.67: what one walks into: a warp, or a script's with a warp's look; never an NPC or a Kafra
+TEST(reference_index_portals_by_their_look) {
+    refindex::Index ix;
+    CHECK(refindex::build(
+        R"({"v":1,"data":1,"routes":[["a",10,10,"b",1,2,"w","w1",null,0],["a",20,20,"b",3,4,"s","clt",null,0],)"
+        R"(["a",20,20,"c",5,6,"s","clt",null,0],["a",30,30,"b",7,8,"s","Guard",null,0],)"
+        R"(["a",40,40,"b",9,9,"k","Kafra",600,0]],)"
+        R"("npcs":[["a",20,20,"clt",45],["a",30,30,"Guard",105],["a",40,40,"Kafra",113],["z",1,1,"x",45]]})",
+        ix));
+    const auto& moves = ix.maps["a"].moves;
+    CHECK_EQ(moves.size(), size_t(5));
+    for (const refindex::Move& m : moves) CHECK(m.portal == (m.x <= 20));
+}
+
 TEST(reference_index_bosses_come_first) {
     refindex::Index ix;
     CHECK(refindex::build(R"({"v":1,"data":1,"mobs":{"1":["A",1,1,0,0,0,0,0,1,0],"2":["B",1,1,0,0,0,0,0,1,1]},)"

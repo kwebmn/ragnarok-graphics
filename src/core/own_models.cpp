@@ -53,12 +53,14 @@ private:
         while (shift_ > 34 && size_t(1) << (64 - shift_) < corners * 2) --shift_;
         table_.assign(size_t(1) << (64 - shift_), kNone);
         partOf_.resize(std::max(partOf_.size(), textures), -1);
-        vertices_.clear(), vertexPart_.clear(), triangles_.clear(), used_.clear(), partSize_.clear();
+        vertices_.clear(), vertexPart_.clear(), vertexWay_.clear(), triangles_.clear(), used_.clear();
+        partSize_.clear();
     }
     void triangles(const Placed& one) {
         const rsw::Model& at = *one.at;
         const rsw::Placing placing(at);
         const Side front = at.scale[0] * at.scale[1] * at.scale[2] < 0.0f ? kFrontMirrored : kFront;
+        const uint32_t colour = one.file->its->lit ? kLit : kUnlit;
         for (const rsm::Face& f : one.file->its->faces) {
             if (f.texture < 0 || size_t(f.texture) >= one.file->textures.size()) continue;
             float p[3][3];
@@ -68,10 +70,8 @@ private:
             }
             const float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
             const float bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
-            float n[3] = {ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
-            const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-            if (l < 1e-9f) continue;  // no area
-            for (float& c : n) c /= l;
+            const float n[3] = {ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
+            if (!(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] >= 1e-18f)) continue;  // no area (or no number)
             const int texture = one.file->textures[size_t(f.texture)];
             int& part = partOf_[size_t(texture)];
             if (part < 0) part = int(used_.size()), used_.push_back(texture), partSize_.push_back(0);
@@ -79,19 +79,22 @@ private:
             t.part = uint32_t(part);
             t.side = f.twoSided ? kBothSides : front;
             for (int k = 0; k < 3; ++k) {
-                t.v[k] = vertexOf(p[k], f.uv[k], t.part);
-                terrain::Vertex& v = vertices_[t.v[k]];
-                for (int a = 0; a < 3; ++a) v.normal[a] += n[a];  // made unit once all its faces are in
+                float way[3];
+                std::copy(f.out[k], f.out[k] + 3, way);
+                placing.way(way);
+                t.v[k] = vertexOf(p[k], f.uv[k], t.part, way, colour);
             }
             ++partSize_[t.part];
             triangles_.push_back(t);
         }
     }
-    // a corner's vertex in its texture's part: one for all of the same place and texture coordinates, by their bits
-    uint32_t vertexOf(const float p[3], const float uv[2], uint32_t part) {
-        uint32_t k[5];
+    // a corner's vertex in its texture's part: one for all of the same place and texture coordinates, by their bits,
+    // that look one way (to a thirtieth or so: two triangles of one wall are not apart by a rounding)
+    uint32_t vertexOf(const float p[3], const float uv[2], uint32_t part, const float way[3], uint32_t colour) {
+        uint32_t k[6] = {};
         std::memcpy(k, p, 12);
         std::memcpy(k + 3, uv, 8);
+        for (int a = 0; a < 3; ++a) k[5] = k[5] << 8 | uint32_t(int(way[a] * 32.0f + 64.5f));
         uint64_t h = part;
         for (const uint32_t b : k) h = (h ^ b) * 0x9E3779B97F4A7C15ull, h ^= h >> 32;
         for (size_t at = size_t(h * 0x9E3779B97F4A7C15ull >> shift_);; at = (at + 1) & (table_.size() - 1)) {
@@ -101,13 +104,16 @@ private:
                 std::copy(p, p + 3, v.pos);
                 v.plain = v.pos[1];  // 3.0.4-beta.29: the ground's own (not eased)
                 v.uv[0] = uv[0], v.uv[1] = uv[1];
-                v.color = 0xFFFFFFFFu;
+                std::copy(way, way + 3, v.normal);
+                v.color = colour;
                 there = uint32_t(vertices_.size());
-                vertices_.push_back(v), vertexPart_.push_back(part);
+                vertices_.push_back(v), vertexPart_.push_back(part), vertexWay_.push_back(k[5]);
                 return there;
             }
             const terrain::Vertex& v = vertices_[there];
-            if (vertexPart_[there] == part && !std::memcmp(v.pos, k, 12) && !std::memcmp(v.uv, k + 3, 8)) return there;
+            if (vertexPart_[there] == part && vertexWay_[there] == k[5] && !std::memcmp(v.pos, k, 12) &&
+                !std::memcmp(v.uv, k + 3, 8))
+                return there;
         }
     }
     // its parts by their textures, each a batch - past kMostOfBatch vertices it goes on in another (its triangles'
@@ -147,17 +153,14 @@ private:
         ch.batchCount = uint32_t(m.batches.size()) - ch.firstBatch;
         m.chunks.push_back(ch);
     }
-    static void give(terrain::Vertex v, terrain::Chunk& ch, terrain::Mesh& m) {
-        const float l =
-            std::sqrt(v.normal[0] * v.normal[0] + v.normal[1] * v.normal[1] + v.normal[2] * v.normal[2]);
-        for (float& c : v.normal) c = l > 1e-9f ? c / l : 0.0f;
+    static void give(const terrain::Vertex& v, terrain::Chunk& ch, terrain::Mesh& m) {
         for (int a = 0; a < 3; ++a) ch.lo[a] = std::min(ch.lo[a], v.pos[a]), ch.hi[a] = std::max(ch.hi[a], v.pos[a]);
         m.vertices.push_back(v);
     }
     int shift_ = 58;               // 64 less the table's power of two
     std::vector<uint32_t> table_;  // the corners' vertices
     std::vector<terrain::Vertex> vertices_;
-    std::vector<uint32_t> vertexPart_, partSize_, byPart_, local_;
+    std::vector<uint32_t> vertexPart_, vertexWay_, partSize_, byPart_, local_;
     std::vector<Triangle> triangles_;
     std::vector<int> used_, partOf_;  // the parts' textures; a texture's part (-1 none)
 };
@@ -300,36 +303,18 @@ void Learning::reset(const terrain::Mesh& models, const Middles& middles, const 
     middles_ = &middles;
     std::copy(toLight, toLight + 3, toLight_);
     learnt_.assign(models.vertices.size(), 0u);
-    std::fill(&sums_[0][0][0], &sums_[0][0][0] + sizeof sums_ / sizeof sums_[0][0][0], 0.0);
+    for (auto& channel : steps_) std::fill(channel, channel + kSteps + 1, Step{});
     a_[3] = 255.0f, b_[3] = 0.0f;
     for (int c = 0; c < 3; ++c)  // a colour's channels from the low byte: blue, green, red
         a_[c] = 255.0f * ambient[2 - c], b_[c] = 255.0f * diffuse[2 - c];
-    side_ = 1.0f;  // the files' faces look outwards (nine maps' models measured)
+    std::fill(most_, most_ + 4, 255.0f);
+    std::fill(unlit_, unlit_ + 5, 0.0);
+    white_ = 0xFFFFFFFFu;
     seen_ = matched_ = changes_ = fresh_ = 0;
 }
 
-bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
-    if (!mesh_) return false;
-    ++seen_;
-    // how much it faces the light (both ways), its colours' mean: into the line's sums
-    const float ax = corners[1][0] - corners[0][0], ay = corners[1][1] - corners[0][1];
-    const float az = corners[1][2] - corners[0][2], bx = corners[2][0] - corners[0][0];
-    const float by = corners[2][1] - corners[0][1], bz = corners[2][2] - corners[0][2];
-    const float n[3] = {ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx};
-    const float l = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
-    if (l > 1e-6f) {
-        const float d = (n[0] * toLight_[0] + n[1] * toLight_[1] + n[2] * toLight_[2]) / l;
-        for (int s = 0; s < 2; ++s) {
-            const double x = std::max(0.0f, s == 0 ? d : -d);
-            for (int c = 0; c < 4; ++c) {
-                double mean = 0.0;
-                for (int k = 0; k < 3; ++k) mean += double((colours[k] >> (c * 8)) & 0xFF) / 3.0;
-                double* q = sums_[s][c];
-                q[0] += 1.0, q[1] += x, q[2] += x * x, q[3] += mean, q[4] += x * mean;
-            }
-        }
-    }
-    // one of ours: its middle within a quarter unit (a corner of the quarter grid next to it too), each corner near one
+const Middles::Triangle* Learning::oursAt(const float corners[3][3], int mine[3]) const {
+    // its middle within a quarter unit (a corner of the quarter grid next to it too), each corner near one of ours
     float mid[3] = {0, 0, 0};
     for (int k = 0; k < 3; ++k)
         for (int a = 0; a < 3; ++a) mid[a] += corners[k][a] / 3.0f;
@@ -337,9 +322,9 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
     for (int k = 0; k < 8; ++k) {
         const Middles::Triangle* ours = middles_->at(q[0] + (k & 1), q[1] + ((k >> 1) & 1), q[2] + ((k >> 2) & 1));
         if (!ours) continue;
-        int mine[3] = {-1, -1, -1};
         bool all = true;
         for (int c = 0; c < 3 && all; ++c) {
+            mine[c] = -1;
             float best = 0.09f;  // 0.3 units, squared
             for (int o = 0; o < 3; ++o) {
                 const float* p = mesh_->vertices[ours->v[o]].pos;
@@ -349,47 +334,87 @@ bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
             }
             all = mine[c] >= 0;
         }
-        if (!all) continue;
-        for (int c = 0; c < 3; ++c) {
-            const uint32_t now = colours[c] ? colours[c] : 1u;
-            uint32_t& kept = learnt_[ours->v[mine[c]]];
-            changes_ += kept != now ? 1 : 0;
-            fresh_ += kept == 0 ? 1 : 0;
-            kept = now;
-        }
-        ++matched_;
-        return true;
+        if (all) return ours;
     }
-    return false;
+    return nullptr;
+}
+
+bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
+    if (!mesh_) return false;
+    ++seen_;
+    int mine[3];
+    const Middles::Triangle* ours = oursAt(corners, mine);
+    if (!ours) return false;
+    for (int k = 0; k < 3; ++k) {  // into the line, or the unlit ones' mean
+        const uint32_t vertex = ours->v[mine[k]];
+        const bool unlit = mesh_->vertices[vertex].color == kUnlit;
+        const double x = facing(vertex);
+        unlit_[4] += unlit ? 1.0 : 0.0;
+        for (int c = 0; c < 4; ++c) {
+            const double colour = double((colours[k] >> (c * 8)) & 0xFF);
+            if (unlit) {
+                unlit_[c] += colour;
+                continue;
+            }
+            Step& s = steps_[c][x > 0.0 ? std::min(1 + int(x * kSteps), kSteps) : 0];
+            s.n += 1.0, s.x += x, s.c += colour;
+        }
+    }
+    for (int c = 0; c < 3; ++c) {
+        const uint32_t now = colours[c] ? colours[c] : 1u;
+        uint32_t& kept = learnt_[ours->v[mine[c]]];
+        changes_ += kept != now ? 1 : 0;
+        fresh_ += kept == 0 ? 1 : 0;
+        kept = now;
+    }
+    ++matched_;
+    return true;
+}
+
+float Learning::facing(uint32_t vertex) const {
+    const float* n = mesh_->vertices[vertex].normal;
+    return std::clamp(n[0] * toLight_[0] + n[1] * toLight_[1] + n[2] * toLight_[2], 0.0f, 1.0f);
 }
 
 void Learning::fit() {
-    double best = 0.0;
-    bool have = false;
-    for (int s = 0; s < 2; ++s) {
-        double rss = 0.0, a[4], b[4];
-        bool ok = true;
-        for (int c = 0; c < 4; ++c) {
-            const double* q = sums_[s][c];
-            if (q[0] < 1.0) {
-                ok = false;
-                break;
-            }
-            const double d = q[0] * q[2] - q[1] * q[1];
-            b[c] = std::fabs(d) < 1e-9 ? 0.0 : (q[0] * q[4] - q[1] * q[3]) / d;
-            a[c] = (q[3] - b[c] * q[1]) / q[0];
-            // the sum of squares left: S(c - a - b x)^2 needs S c^2, not kept - the line's own share of the variance
-            // compares the two sides alike: the larger b^2 Sxx' (x's spread), the more the side explains
-            rss -= b[c] * b[c] * (q[2] - q[1] * q[1] / q[0]);
-        }
-        if (!ok) continue;
-        if (!have || rss < best) {
-            have = true;
-            best = rss;
-            side_ = s == 0 ? 1.0f : -1.0f;
-            for (int c = 0; c < 4; ++c) a_[c] = float(a[c]), b_[c] = float(b[c]);
-        }
+    if (unlit_[4] > 0.0) {
+        white_ = 0;
+        for (int c = 0; c < 4; ++c) white_ |= uint32_t(std::min(unlit_[c] / unlit_[4], 255.0) + 0.5) << (c * 8);
     }
+    for (int c = 0; c < 4; ++c) fitChannel(c);
+}
+
+void Learning::fitChannel(int c) {
+    struct Line {
+        double a = 0.0, b = 0.0;
+    };
+    const auto through = [](const std::vector<const Step*>& steps, size_t count) {
+        double n = 0.0, x = 0.0, xx = 0.0, y = 0.0, xy = 0.0;
+        for (size_t k = 0; k < count; ++k) {
+            const Step& s = *steps[k];
+            const double at = s.x / s.n;
+            n += s.n, x += s.x, xx += s.x * at, y += s.c, xy += s.c * at;
+        }
+        const double d = n * xx - x * x;
+        Line l;
+        l.b = d > 1e-9 * n * n ? (n * xy - x * y) / d : 0.0;
+        l.a = (y - l.b * x) / n;
+        return l;
+    };
+    std::vector<const Step*> steps;  // those seen, by how much they face the light
+    double most = 0.0;
+    for (const Step& s : steps_[c])
+        if (s.n > 0.0) steps.push_back(&s), most = std::max(most, s.c / s.n);
+    if (steps.empty()) return;  // none of ours yet: as it was
+    // the game cuts a colour at its full (by day 255; the night's dark after that): from there on they lie under the
+    // line. The ones before it make the line; where it goes on over the full, that is the most a colour comes to
+    size_t under = 0;
+    while (under < steps.size() && steps[under]->c / steps[under]->n < most - 1.5) ++under;
+    const Line rising = through(steps, std::min(std::max<size_t>(under, 2), steps.size()));
+    const Step& last = *steps.back();
+    const bool cut = rising.a + rising.b * (last.x / last.n) > most + 2.0;
+    const Line line = cut ? rising : through(steps, steps.size());
+    a_[c] = float(line.a), b_[c] = float(line.b), most_[c] = cut ? float(most) : 255.0f;
 }
 
 uint32_t packShade(const float tint[3]) {
@@ -413,11 +438,11 @@ uint32_t shaded(uint32_t colour, uint32_t shade) {
 uint32_t Learning::colourOf(uint32_t vertex) const {
     if (vertex < learnt_.size() && learnt_[vertex]) return learnt_[vertex] == 1u ? 0u : learnt_[vertex];
     if (!mesh_ || vertex >= mesh_->vertices.size()) return 0xFFFFFFFFu;
-    const float* n = mesh_->vertices[vertex].normal;
-    const float x = std::max(0.0f, side_ * (n[0] * toLight_[0] + n[1] * toLight_[1] + n[2] * toLight_[2]));
+    if (mesh_->vertices[vertex].color == kUnlit) return white_;
+    const float x = facing(vertex);
     uint32_t out = 0;
     for (int c = 0; c < 4; ++c)  // rounded by hand: lround was most of the far models' pass
-        out |= uint32_t(std::clamp(a_[c] + b_[c] * x, 0.0f, 255.0f) + 0.5f) << (c * 8);
+        out |= uint32_t(std::clamp(a_[c] + b_[c] * x, 0.0f, most_[c]) + 0.5f) << (c * 8);
     return out;
 }
 

@@ -80,7 +80,7 @@ bool gamePoint(const Game& g, int cx, int cy, int clientW, int clientH, long& ex
     return true;
 }
 
-mcp::CallResult keyInside(const Game& g, const mcp::KeyCombo& k, const std::string& words) {
+mcp::CallResult keyInside(const Game& g, const mcp::KeyCombo& k, int holdMs, const std::string& words) {
     if (g_hoverUntil.exchange(0)) uapad::remote::setMouse(uapad::remote::Mouse{});  // a hover ends
     const UINT scan = MapVirtualKeyA(UINT(k.vk), MAPVK_VK_TO_VSC);
     const UINT down = k.alt ? WM_SYSKEYDOWN : WM_KEYDOWN, up = k.alt ? WM_SYSKEYUP : WM_KEYUP;
@@ -89,7 +89,7 @@ mcp::CallResult keyInside(const Game& g, const mcp::KeyCombo& k, const std::stri
     Sleep(10);
     bool posted =
         PostMessageA(g.window, down, WPARAM(k.vk), LPARAM(mcp::keyMessageBits(int(scan), k.extended, k.alt, false)));
-    Sleep(80);  // the game takes it at its next frame, the modifiers held for it
+    Sleep(DWORD(holdMs > 0 ? holdMs : 80));  // the game takes it at its next frame, the modifiers held for it
     const LPARAM let = LPARAM(mcp::keyMessageBits(int(scan), k.extended, k.alt, true));
     posted = PostMessageA(g.window, up, WPARAM(k.vk), let) && posted;
     uapad::remote::setKey(0);
@@ -127,7 +127,8 @@ mcp::CallResult type(const Game& g, const std::string& utf8, unsigned codePage) 
 
 namespace {
 
-mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool right, bool twice, bool shift) {
+mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool right, bool twice, bool shift,
+                            int holdMs) {
     RECT c{};
     GetClientRect(g.window, &c);  // this thread's points, as the game's thread and the pad count them
     int cx = 0, cy = 0;
@@ -161,7 +162,7 @@ mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool r
         // game's mouse shows it (then the game never sees it)
         told = sendWait(g.window, downMsg, held, at) && told;
         uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, device});
-        Sleep(70);  // a few of the game's frames see it held
+        Sleep(DWORD(holdMs > 0 ? holdMs : 70));  // a few of the game's frames see it held
         uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, 0});
         told = sendWait(g.window, right ? WM_RBUTTONUP : WM_LBUTTONUP, shift ? MK_SHIFT : 0, at) && told;
         Sleep(60);
@@ -185,7 +186,7 @@ mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool r
                 where + (told ? "" : " (the window did not answer a message in time)") + " - look with `screenshot`");
 }
 
-mcp::CallResult keyFront(const Game& g, const mcp::KeyCombo& k, const std::string& words) {
+mcp::CallResult keyFront(const Game& g, const mcp::KeyCombo& k, int holdMs, const std::string& words) {
     std::vector<int> mods;
     if (k.ctrl) mods.push_back(VK_CONTROL);
     if (k.shift) mods.push_back(VK_SHIFT);
@@ -203,7 +204,7 @@ mcp::CallResult keyFront(const Game& g, const mcp::KeyCombo& k, const std::strin
         return said("no key pressed: the game is not in front any more", true);
     }
     sent += send(keyInput(k.vk, false, k.extended));
-    Sleep(70);  // held for a few frames: the game reads its keys' state each frame
+    Sleep(DWORD(holdMs > 0 ? holdMs : 70));  // a few frames: the game reads its keys' state each frame
     sent += send(keyInput(k.vk, true, k.extended));
     for (auto m = mods.rbegin(); m != mods.rend(); ++m) {
         Sleep(15);
@@ -346,12 +347,12 @@ std::string ready(HWND window) {
     return "";
 }
 
-mcp::CallResult key(const Game& g, const mcp::KeyCombo& k, const std::string& words) {
+mcp::CallResult key(const Game& g, const mcp::KeyCombo& k, int holdMs, const std::string& words) {
     const std::string inside = insideNot(g.window);
-    if (inside.empty()) return keyInside(g, k, words);
+    if (inside.empty()) return keyInside(g, k, holdMs, words);
     const std::string why = ready(g.window);  // without the pad's mouse: real input, the game in front
     if (!why.empty()) return said(inside + "; " + why, true);
-    return keyFront(g, k, words);
+    return keyFront(g, k, holdMs, words);
 }
 
 mcp::CallResult drag(const Game& g, double x, double y, double x2, double y2, int width) {
@@ -429,9 +430,9 @@ mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches,
                 " - look with `screenshot`");
 }
 
-mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice, bool shift) {
+mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice, bool shift, int holdMs) {
     const std::string inside = insideNot(g.window);
-    if (inside.empty()) return clickInside(g, x, y, width, right, twice, shift);
+    if (inside.empty()) return clickInside(g, x, y, width, right, twice, shift, holdMs);
     if (shift) return said("no click: Shift is held only inside the game - " + inside, true);
     const std::string why = ready(g.window);
     if (!why.empty()) return said(inside + "; " + why, true);

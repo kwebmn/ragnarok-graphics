@@ -129,6 +129,10 @@ mcp::CallResult Context::mcpCall(const std::string& tool, const json::Value& arg
             size.set("width", w);
             size.set("height", h);
             s.set("mapSize", size);
+            static constexpr const char* kWays[] = {"north", "north-west", "west", "south-west",
+                                                    "south", "south-east", "east", "north-east"};
+            if (float facing = 0.0f; readPlayerFacing(facing))  // 3.0.29-beta.67: the way the character stands
+                s.set("facing", kWays[view3d::serverDir(facing)]);
         }
         json::Value view = json::Value::object();
         view.set("mode", modeWord(view3dwin::wanted()));

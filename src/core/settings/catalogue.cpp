@@ -391,7 +391,8 @@ std::vector<Group> build() {
                          D("keys.friend")}));  // 3.0.27-beta.11 (RO Classic+ idea 10)
     out.push_back(group(Area::Controls, Text::CameraHeading,
                         {B("camera.indoor"), B("camera.zoom_limit"), B("camera.remember"), B("camera.tilt"),
-                         B("camera.smooth"),  // 3.0.27-beta.11 (idea 19)
+                         B("camera.smooth"),         // 3.0.27-beta.11 (idea 19)
+                         B("camera.portal_behind"),  // 3.0.29-beta.67
                          D("camera.even")}));  // 3.0.28-beta.5
     out.push_back(group(Area::Controls, Text::PagePad,
                         {B("pad.enabled"), B("interface.pad_hints"), B("interface.pad_tiles"),

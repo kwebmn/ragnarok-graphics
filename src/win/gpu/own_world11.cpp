@@ -120,7 +120,7 @@ void Renderer11::dropOwnWorld() {
         drop(m->srv);
         drop(m->buffer);
     }
-    const DrawSetup like = o.like;  // the same on every map
+    const DrawSetup like = o.like;  // till the next one's ground is drawn: all the same but its fog
     const bool known = o.likeKnown;
     o = OwnWorld11{};
     o.like = like;

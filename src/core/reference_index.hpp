@@ -61,6 +61,7 @@ struct Move {
     bool conditional = false;  // the script checks something (a quest, an item)
     bool depends = false;      // where it leads depends on something: one free NPC to several maps - Eden's way
                                // back, the Clock Tower's random warps, Ant Hell's exits; never a route's move
+    bool portal = false;       // 3.0.29-beta.67: walked into - a warp, or a script's with a warp's look (class 45)
 };
 struct MobOnMap {
     int id = 0;

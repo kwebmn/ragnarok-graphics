@@ -2896,7 +2896,8 @@ struct Renderer::Impl {
     UINT animeSrv[2] = {kNoSrv, kNoSrv};
     int animeWidth = 0, animeHeight = 0;
     bool animeFailed = false, animeDone = false;
-    bool animeDue() const { return effects.anime && animeFlatPs && animePs && groundDrawn && !animeDone; }
+    bool animeWanted() const { return effects.anime && animeFlatPs && animePs; }  // its light on the picture
+    bool animeDue() const { return animeWanted() && groundDrawn && !animeDone; }
     bool ensureAnime(int w, int h);
     void releaseAnime();
     bool applyAnime();  // once a frame; false: lost
@@ -3046,7 +3047,7 @@ struct Renderer::Impl {
     // 3.0.29-beta.65 ([effects] season_snow_tone): the snow's tone as the shaders take it (snowColour) - as the anime
     // world's light has to get it while that light falls on the picture after
     uint32_t snowToneNow() const {
-        return seasons::snowTone(effects.seasonSnowTone, effects.anime && animeFlatPs && animePs);
+        return seasons::snowTone(effects.seasonSnowTone, animeWanted());
     }
     // 3.0.25-beta.5 (the owner 9.12 «делай все» - the seasons page, items 5, 12-19; weather.cpp): the winter's air,
     // water and day

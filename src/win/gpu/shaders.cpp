@@ -5198,6 +5198,17 @@ float cellGround(float4 cell, float2 within) {
     float c01 = cell.r + f16tof32(a & 0xFFFFu), c11 = cell.r + f16tof32(a >> 16);
     return lerp(lerp(c00, c10, within.x), lerp(c01, c11, within.x), within.y);
 }
+// 3.0.25-beta.4: the winter's dry grass between the snow, lit as the ground it stands on (`light`). 3.0.29-beta.67
+// (TestHD 1.01, prt_fild08 in the 3D view): for the anime world's light paler - it made a mustard yellow of the other
+float3 winterStraw(float light, bool anime) {
+    return (anime ? float3(0.76, 0.70, 0.58) : float3(0.74, 0.64, 0.40)) * (0.55 + 0.5 * saturate(light));
+}
+// 3.0.29-beta.10: the anime world's blade of grass from its deep root (`tip` 0) to its light yellow tip (1).
+// 3.0.29-beta.67: `frosted` the winter's (0-1), its root grey and its tip white
+float3 animeBlade(float tip, float frosted) {
+    return lerp(lerp(float3(0.52, 0.66, 0.62), float3(0.62, 0.61, 0.66), frosted),
+                lerp(float3(1.26, 1.22, 0.92), float3(1.20, 1.20, 1.20), frosted), tip);
+}
 float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
     // 3.0.24-beta.122 (the owner: «поводи мышкой и увидишь мигание ... надо режче мышку водить»): its g under 0 - not
@@ -5394,8 +5405,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float byEdge = bladeEdge(greens / count);
     rc = lerp(rc, sum / count, 0.8);
     if (winter > 0.0) {  // 3.0.25-beta.4: dry straw, lit as the snow round it
-        float3 straw = float3(0.74, 0.64, 0.40) * (0.55 + 0.5 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
-        rc = lerp(rc, straw, saturate(winter * 1.6));
+        // 3.0.29-beta.67: fogEnable 1 under the anime world's light (this pass alone)
+        rc = lerp(rc, winterStraw(dot(rc, float3(0.299, 0.587, 0.114)), fogEnable != 0), saturate(winter * 1.6));
     } else if (sourceRect.y > 0.0) {  // 3.0.25-beta.7 (the seasons page's 11): the bright autumn's blades yellow
         float3 gold = float3(0.80, 0.68, 0.30) * (0.6 + 0.8 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
         rc = lerp(rc, gold, saturate(sourceRect.y) * 0.55);
@@ -5607,7 +5618,7 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     // 3.0.29-beta.10: fogEnable 1 the anime world's - from a deep root to a light yellow tip, their own shade soft
     if (fogEnable != 0) {
         float tip = smoothstep(0.05, 0.95, 1.0 - i.uv.y);
-        c = i.colour * lerp(float3(0.52, 0.66, 0.62), float3(1.26, 1.22, 0.92), tip) * (0.55 + 0.62 * card.g);
+        c = i.colour * animeBlade(tip, saturate(sourceRect.x * 1.6)) * (0.55 + 0.62 * card.g);  // .67: the winter's
     }
     if (heads > 0.0) {  // by how much of the pixel each has: far off the flowers melt into the grass, none blinks
         float3 heart = float3(0.86, 0.60, 0.14) * (0.75 + 0.4 * i.colour.g);
@@ -6075,6 +6086,14 @@ float roofShare(float over) { return smoothstep(10.0, 18.0, over); }
 // 3.0.28-beta.1 (Alberta over the MCP 27.12): how much of the snow a roof holds - by its slope at the point and a few
 // pixels round it, ragged: over the ridge it was cut by a straight line
 float roofHold(float up, float roundUp, float rag) { return smoothstep(0.3, 0.6, 0.5 * (up + roundUp) + 0.3 * rag); }
+// 3.0.25-beta.6: the soft darker line along a roof's edge, by how far the picture steps away to the point's left,
+// right, above and below (`steps`, shares of its distance). 3.0.29-beta.67 (TestHD 1.01, prt_fild08: the snowed crowns
+// all over little rings and crosses - each hole between their leaves had its line): `beyond` the steps a little
+// farther on - where the same height is there again it is a hole, and has none
+float eaveLine(float4 steps, float4 beyond) {
+    float4 edge = smoothstep(0.015, 0.05, steps) * smoothstep(0.008, 0.02, beyond);
+    return max(max(edge.x, edge.y), max(edge.z, edge.w));
+}
 // 3.0.28-beta.1: a green leaf hanging down is frosted (a palm's tips stood bright green among the white ones); an
 // upright one (a banner) is not
 float leafFrost(float up, float green) { return 0.8 * smoothstep(0.04, 0.30, up) * green; }
@@ -6083,6 +6102,16 @@ float leafFrost(float up, float green) { return 0.8 * smoothstep(0.04, 0.30, up)
 float turfSnow(float3 c, float up, float over) {
     float turf = smoothstep(0.24, 0.38, (c.g - c.b) / max(c.g, 0.02)) * smoothstep(0.90, 0.96, c.g / max(c.r, 0.02));
     return 0.92 * turf * smoothstep(0.08, 0.17, up) * smoothstep(0.2, 0.7, over) * (1.0 - smoothstep(8.0, 14.0, over));
+}
+// 1.20: the green ground by the season - `dry` autumn's and winter's straw in it, `lush` spring's. 3.0.29-beta.67
+// (TestHD 1.01, Hugel's mountains: the slopes the snow does not hold lime green in the anime world's winter): with a
+// snow made for that world's light (`tone`, snowTone) more than half of their green out of it
+float3 groundGreen(float3 c, float dry, float lush, uint tone) {
+    float luma = dot(c, float3(0.299, 0.587, 0.114));
+    float3 to = lerp(c, float3(luma * 1.2, luma * 1.05, luma * 0.55), dry * 0.7);
+    to = lerp(to, c * float3(0.9, 1.12, 0.88), lush * 0.6);
+    if ((tone & 4u) != 0u) to = lerp(to, luma * float3(1.03, 1.03, 0.97), 0.6);
+    return to;
 }
 // 3.0.27-beta.34: the height w lies at on the land as it is - the far bend's drop (its from targetSize.x, its k by the
 // axes' y targetSize.y; 0 none) taken back
@@ -6225,13 +6254,26 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         [branch] if (sourceRect.x > 0.0 && overDrawn > 0.2 && overDrawn < 14.0) {
             snowUp = max(snowUp, turfSnow(col, abs(nw.y), overDrawn));
         }
-        float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
-                     (max(v.z, 1.0) * float(apart));
-        float eave = smoothstep(0.015, 0.05, jump) * roof;
+        float eave = 0.0;
+        [branch] if (roof > 0.0 && sourceRect.x > 0.0) {
+            float4 steps = abs(float4(l.z, r.z, u.z, d.z) - v.z) / (max(v.z, 1.0) * float(apart));
+            [branch] if (any(steps > 0.015)) {
+                // near a unit of the world and twice that farther on: past a crown's hole, not past a roof's edge
+                int past1 = max(int(clamp(0.9 * f0 * max(scale, 1.0) / max(v.z, 1.0), 3.0, 40.0)), 3 * apart);
+                int past2 = past1 * 2;
+                float4 first = float4(bedViewAt(max(wp - int2(past1, 0), int2(0, 0))).z,
+                                      bedViewAt(min(wp + int2(past1, 0), last)).z,
+                                      bedViewAt(max(wp - int2(0, past1), int2(0, 0))).z,
+                                      bedViewAt(min(wp + int2(0, past1), last)).z);
+                float4 second = float4(bedViewAt(max(wp - int2(past2, 0), int2(0, 0))).z,
+                                       bedViewAt(min(wp + int2(past2, 0), last)).z,
+                                       bedViewAt(max(wp - int2(0, past2), int2(0, 0))).z,
+                                       bedViewAt(min(wp + int2(0, past2), last)).z);
+                eave = eaveLine(steps, min(abs(first - v.z), abs(second - v.z)) / max(v.z, 1.0)) * roof;
+            }
+        }
         if (sourceRect.z > 0.0 || sourceRect.w > 0.0) {  // the grass's colour by the season
-            float3 straw = float3(luma * 1.2, luma * 1.05, luma * 0.55);
-            float3 c2 = lerp(col, straw, sourceRect.z * 0.7);
-            c2 = lerp(c2, col * float3(0.9, 1.12, 0.88), sourceRect.w * 0.6);
+            float3 c2 = groundGreen(col, sourceRect.z, sourceRect.w, snowTone());
             float k = green * upGrass;
             o = lerp(o, c2, k / max(a + k, 1e-3));
             a = saturate(max(a, k));

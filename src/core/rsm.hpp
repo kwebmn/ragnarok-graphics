@@ -18,9 +18,13 @@ struct Part {
 
 // 3.0.4-beta.14 (the user chose «Дома и деревья вдали»): a face whole as the model stands (the parts' frame): its
 // corners' places and texture coordinates, its texture (Model::textures), drawn from both sides or its front alone
+// 3.0.29-beta.67: and each corner's way out of the model, by which the game lights it - worked out as uaRO.exe does
+// (FUN_00408700): a face's own, or (the file's shading 2) the mean of those of its smoothing group at that vertex of
+// its node, then turned with the node as its vertices are (of no length to count on)
 struct Face {
     float pos[3][3] = {};
     float uv[3][2] = {};
+    float out[3][3] = {};
     int texture = -1;
     bool twoSided = false;
 };
@@ -31,6 +35,7 @@ struct Model {
     float lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};  // the whole
     std::vector<std::string> textures;  // 3.0.4-beta.14: the file's, as it names them
     std::vector<Face> faces;
+    bool lit = true;  // 3.0.29-beta.67: by the map's light; not (the file's shading 0): white for the game, every side
 };
 
 // false (and why) when it is not a model file or is cut short.

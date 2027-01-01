@@ -762,7 +762,8 @@ private:
         uint32_t waterTexture = 0, waterColour = 0;
         bool waterGame = false, waterLikeKnown = false, phaseKnown = false;
         DrawSetup waterLike, like;
-        bool likeKnown = false;
+        bool likeKnown = false;  // kept over the pictures and the maps: none of the game's ground in sight
+        bool likeTaken = false;  // 3.0.29-beta.67: this picture's taken
         int phase = 0;
         uint64_t phaseAt = 0;
         own_ground::SeaRim seaRim;

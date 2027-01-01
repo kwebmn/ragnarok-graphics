@@ -1,8 +1,11 @@
 #include "core/rsm.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <map>
+#include <utility>
 
 namespace uagfx::rsm {
 namespace {
@@ -57,9 +60,45 @@ struct Node {
         uint16_t tv[3];  // 3.0.4-beta.14
         uint16_t texture;
         bool twoSided;
+        int32_t group;  // 3.0.29-beta.67: smoothed with its node's others of it
     };
     std::vector<Face> faces;
 };
+
+// A node's faces' ways out of it, three corners each (x y z), in its own frame (Face::out)
+std::vector<float> outwards(const Node& n, bool smooth) {
+    std::vector<float> out(n.faces.size() * 9, 0.0f);
+    const auto unit = [](float p[3]) {
+        const float l = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        for (int a = 0; a < 3 && l > 0.0f; ++a) p[a] /= l;
+    };
+    std::map<std::pair<uint16_t, int32_t>, std::array<float, 3>> sums;  // a vertex's in a smoothing group
+    for (size_t k = 0; k < n.faces.size(); ++k) {
+        const Node::Face& f = n.faces[k];
+        bool whole = true;
+        for (const uint16_t v : f.v) whole = whole && size_t(v) * 3 + 2 < n.verts.size();
+        if (!whole) continue;
+        const float *a = &n.verts[size_t(f.v[0]) * 3], *b = &n.verts[size_t(f.v[1]) * 3],
+                    *c = &n.verts[size_t(f.v[2]) * 3];
+        const float ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+        const float vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+        float way[3] = {uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx};
+        unit(way);
+        for (int corner = 0; corner < 3; ++corner) std::copy(way, way + 3, &out[k * 9 + size_t(corner) * 3]);
+        for (int corner = 0; smooth && corner < 3; ++corner) {  // once a vertex
+            if ((corner > 0 && f.v[corner] == f.v[0]) || (corner > 1 && f.v[corner] == f.v[1])) continue;
+            std::array<float, 3>& sum = sums[{f.v[corner], f.group}];
+            for (size_t i = 0; i < 3; ++i) sum[i] += way[i];
+        }
+    }
+    for (auto& s : sums) unit(s.second.data());
+    for (size_t k = 0; smooth && k < n.faces.size(); ++k)
+        for (size_t corner = 0; corner < 3; ++corner) {
+            const auto s = sums.find({n.faces[k].v[corner], n.faces[k].group});
+            if (s != sums.end()) std::copy(s->second.begin(), s->second.end(), &out[k * 9 + corner * 3]);
+        }
+    return out;
+}
 
 void turn(const float axis[3], float angle, float p[3]) {
     float x = axis[0], y = axis[1], z = axis[2];
@@ -89,7 +128,9 @@ bool parse(const uint8_t* data, size_t size, Model& out, std::string& error) {
         error = "a model file of version 2 (not read)";
         return false;
     }
-    r.skip(8);  // the animation's length, the shading
+    r.skip(4);  // the animation's length
+    const int32_t shading = r.get<int32_t>();  // 0 none, 1 a face by itself, 2 smooth
+    out.lit = shading != 0;
     if (v >= 0x104) r.skip(1);  // alpha
     r.skip(16);
     const int32_t textureCount = r.get<int32_t>();
@@ -151,7 +192,7 @@ bool parse(const uint8_t* data, size_t size, Model& out, std::string& error) {
             f.texture = r.get<uint16_t>();
             r.skip(2);  // padding
             f.twoSided = r.get<int32_t>() != 0;
-            r.skip(v >= 0x102 ? 4 : 0);  // the smoothing group
+            f.group = v >= 0x102 ? r.get<int32_t>() : 0;
             n.faces.push_back(f);
         }
         if (v >= 0x105) {
@@ -174,29 +215,32 @@ bool parse(const uint8_t* data, size_t size, Model& out, std::string& error) {
             if (n.name == name) return &n;
         return nullptr;
     };
+    // a point of a node's in the model (a way: turned alone)
+    const auto intoModel = [&](const Node& n, float p[3], bool way) {
+        const bool main = n.name == mainName && n.parent.empty();
+        const float *m = n.mat, x = p[0], y = p[1], z = p[2];
+        for (int a = 0; a < 3; ++a) p[a] = m[a] * x + m[3 + a] * y + m[6 + a] * z;
+        if (!main && !way)
+            for (int a = 0; a < 3; ++a) p[a] += n.offset[a];
+        const Node* cur = &n;
+        for (int depth = 0; cur && depth < 64; ++depth) {
+            for (int a = 0; a < 3; ++a) p[a] *= cur->scale[a];
+            turn(cur->axis, cur->angle, p);
+            const bool curMain = cur->name == mainName && cur->parent.empty();
+            if (!curMain && !way)
+                for (int a = 0; a < 3; ++a) p[a] += cur->pos[a];
+            const Node* up = cur->parent.empty() ? nullptr : find(cur->parent);
+            cur = up == cur ? nullptr : up;
+        }
+    };
     std::vector<std::vector<float>> placed(nodes.size());
     float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
     for (size_t i = 0; i < nodes.size(); ++i) {
         const Node& n = nodes[i];
-        const bool main = n.name == mainName && n.parent.empty();
         placed[i].resize(n.verts.size());
         for (size_t k = 0; k + 2 < n.verts.size(); k += 3) {
-            const float* m = n.mat;
-            const float x = n.verts[k], y = n.verts[k + 1], z = n.verts[k + 2];
-            float p[3] = {m[0] * x + m[3] * y + m[6] * z, m[1] * x + m[4] * y + m[7] * z,
-                          m[2] * x + m[5] * y + m[8] * z};
-            if (!main)
-                for (int a = 0; a < 3; ++a) p[a] += n.offset[a];
-            const Node* cur = &n;
-            for (int depth = 0; cur && depth < 64; ++depth) {
-                for (int a = 0; a < 3; ++a) p[a] *= cur->scale[a];
-                turn(cur->axis, cur->angle, p);
-                const bool curMain = cur->name == mainName && cur->parent.empty();
-                if (!curMain)
-                    for (int a = 0; a < 3; ++a) p[a] += cur->pos[a];
-                const Node* up = cur->parent.empty() ? nullptr : find(cur->parent);
-                cur = up == cur ? nullptr : up;
-            }
+            float p[3] = {n.verts[k], n.verts[k + 1], n.verts[k + 2]};
+            intoModel(n, p, false);
             for (int a = 0; a < 3; ++a) {
                 placed[i][k + size_t(a)] = p[a];
                 lo[a] = std::min(lo[a], p[a]);
@@ -217,13 +261,17 @@ bool parse(const uint8_t* data, size_t size, Model& out, std::string& error) {
     out.textures = textures;  // 3.0.4-beta.14: the faces whole
     for (size_t i = 0; i < nodes.size(); ++i) {
         const Node& n = nodes[i];
-        for (const Node::Face& f : n.faces) {
+        const std::vector<float> ways = outwards(n, shading == 2);
+        for (size_t at = 0; at < n.faces.size(); ++at) {
+            const Node::Face& f = n.faces[at];
             if (f.texture >= n.textures.size()) continue;
             const int32_t t = n.textures[f.texture];
             if (t < 0 || size_t(t) >= textures.size()) continue;
             Face face;
             face.texture = int(t);
             face.twoSided = f.twoSided;
+            std::memcpy(face.out, ways.data() + at * 9, sizeof face.out);
+            for (float(&way)[3] : face.out) intoModel(n, way, true);
             bool whole = true;
             for (int k = 0; k < 3; ++k) {
                 if (size_t(f.v[k]) * 3 + 2 >= placed[i].size()) whole = false;

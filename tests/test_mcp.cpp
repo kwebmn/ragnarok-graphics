@@ -210,6 +210,11 @@ TEST(mcp_keys_and_clicks) {
     };
     CHECK(mcp::checkArgs("key", args(R"({"keys":"alt+e"})")).empty());
     CHECK(!mcp::checkArgs("key", args(R"({"keys":"alt+"})")).empty());
+    CHECK(mcp::checkArgs("key", args(R"({"keys":"w","hold":3000})")).empty());  // 3.0.29-beta.67: a walk held
+    CHECK(!mcp::checkArgs("key", args(R"({"keys":"w","hold":20000})")).empty());
+    CHECK(mcp::checkArgs("click", args(R"({"x":480,"y":90,"width":960,"hold":3000})")).empty());
+    CHECK(!mcp::checkArgs("click", args(R"({"x":480,"y":90,"width":960,"hold":20000})")).empty());
+    CHECK(!mcp::checkArgs("key", args(R"({"keys":"w","hold":"long"})")).empty());
     CHECK(mcp::checkArgs("click", args(R"({"x":510,"y":300,"width":1020})")).empty());
     CHECK(mcp::checkArgs("click", args(R"({"x":10,"y":10,"width":1020,"button":"right","double":true})")).empty());
     CHECK(!mcp::checkArgs("click", args(R"({"x":1100,"y":10,"width":1020})")).empty());  // past the picture

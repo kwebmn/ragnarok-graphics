@@ -52,6 +52,7 @@
 #include "win/threat_arc.hpp"
 #include "win/party_marks.hpp"
 #include "win/actor_names.hpp"
+#include "win/arrival.hpp"
 
 namespace uagfx::win {
 namespace {
@@ -186,6 +187,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     skilldelaywin::packet(id, packet);            // 3.0.11-beta.276: the delay after the own skills
     spherewatch::packet(id, packet);              // 3.0.16-beta.8: the own spirit spheres (coins)
     if (id == 0x0091 || id == 0x0092) noteMapMove();  // 3.0.26-beta.7: a teleport (the chat's Enter kept after it)
+    arrivalwin::packet(id, packet);                   // 3.0.29-beta.67: out of a portal with one's back to it
     combowatch::packet(id, packet);               // 3.0.16-beta.13: the own combo window
     upkeepwatch::packet(id, packet);              // 3.0.16-beta.13: broken gear, the pet's and homunculus's hunger
     tkmissionwin::packet(id, packet);             // 3.0.22-beta.4: the Taekwon mission's monster

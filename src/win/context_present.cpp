@@ -29,6 +29,7 @@
 #include "pad/win/client_memory.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/answer_card.hpp"
+#include "win/arrival.hpp"
 #include "win/assumptio_patch.hpp"
 #include "win/buff_column.hpp"
 #include "win/buff_overlay.hpp"
@@ -264,6 +265,8 @@ void Context::gameRules() {
     limitZoom(ui.cameraZoomLimit);    // 3.0.4-beta.17: no further out than the character is drawn
     tiltCamera(ui.cameraTilt);
     smoothcamwin::set(ui.cameraSmooth, config.cameraEven);  // its glide and its even following
+    arrivalwin::set(ui.portalBehind);  // 3.0.29-beta.67: out of a portal with one's back to it
+    arrivalwin::frame();
     quickTeleport(ui.quickTeleport);
     if (effects().crowdEffects) {  // 3.0.13-beta.20: whose skill effects stay whole
         friends_ = partywin::hereIds();

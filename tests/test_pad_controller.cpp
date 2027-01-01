@@ -101,6 +101,32 @@ TEST(ctl_keys_walk_with_the_pad_off) {
     CHECK(o.packets.size() == 1 && decodePos3(pkt(o, 0).data(), 5) == (Cell{100, 105}));  // held
 }
 
+// 3.0.29-beta.67: held through a portal the walk begins anew on the other side: asked for at once, a cell first - not
+// a second later by the cell of the map left; let go as one comes out - no step at all
+TEST(ctl_walk_held_through_a_portal) {
+    Controller c(Config{});
+    c.setLook(0, 1);
+    WorldState w = world();
+    PadState p = pad();
+    p.ly = 1.0f;
+    p.keyWalk = true;
+    c.tick(p, w, view(), 100);
+    c.tick(p, w, view(), 700);
+    w.apply(EvMapChange{"alberta_in", Cell{180, 30}}, 800);
+    c.onMapLoaded();
+    c.setLook(0, -1);  // out of it the camera looks the other way
+    TickOutput o = c.tick(p, w, view(), 810);
+    CHECK(o.packets.size() == 1 && decodePos3(pkt(o, 0).data(), 5) == (Cell{180, 29}));
+    o = c.tick(p, w, view(), 1500);
+    CHECK(o.packets.size() == 1 && decodePos3(pkt(o, 0).data(), 5) == (Cell{180, 25}));
+    w.apply(EvMapChange{"alberta", Cell{117, 34}}, 1600);
+    c.onMapLoaded();
+    PadState let = pad();
+    let.keyWalk = true;
+    o = c.tick(let, w, view(), 1610);
+    CHECK(o.packets.empty());
+}
+
 TEST(ctl_keys_let_go_stops) {
     Controller c(Config{});
     c.setLook(0, 1);

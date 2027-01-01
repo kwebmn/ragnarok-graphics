@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "win/arrival.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
 #include "win/profiler.hpp"
@@ -36,6 +37,7 @@ uint32_t __attribute__((thiscall)) mapStart(void* mode, const char* map) {
     InterlockedDecrement(&g_starting);
     g_endedAt = GetTickCount64();
     cameraAfterMapStart(uint32_t(reinterpret_cast<uintptr_t>(mode)));  // the map's own outdoor flag known now
+    arrivalwin::mapStarted(uint32_t(reinterpret_cast<uintptr_t>(mode)));  // 3.0.29-beta.67
     return result;
 }
 

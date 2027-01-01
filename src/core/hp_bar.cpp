@@ -141,6 +141,7 @@ struct Shape {
 };
 
 int lineOf(float unit) { return std::max(1, whole(0.57f * unit)); }
+int leastOf(float tall) { return tall > 0 ? int(std::ceil(tall - 0.05f)) : 0; }  // whole pixels, none less than it
 
 // the gauge's own 60 x 9 (HP alone 60 x 5), its lines by `unit`
 Shape shapeOf(HpBars look, const Bar& b) {
@@ -154,19 +155,27 @@ Shape shapeOf(HpBars look, const Bar& b) {
     if (look == HpBars::Gold) w += 2 * line, h += 2 * line;
     const int x = whole(b.middle - float(w) / 2);
     if (look == HpBars::Smooth) {  // no common frame: HP's strip, SP's under it, thinner and shorter
-        const int hp = std::max(3, whole(5.15f * u)), less = std::max(2, whole(4.57f * u));
+        const int hp = std::max({3, whole(5.15f * u), leastOf(b.tall)}), less = std::max(2, whole(4.57f * u));
         s.hp = Box{x, y, w, hp};
         s.frame = Box{x - line, y - line, w + 2 * line, hp + 2 * line};
-        if (sp) s.sp = Box{x + less, y + hp + line, w - 2 * less, std::max(2, whole(2.86f * u))};
+        if (sp)
+            s.sp = Box{x + less, y + hp + line, w - 2 * less,
+                       std::max({2, whole(2.86f * u), leastOf(0.6f * b.tall)})};
         s.frameRound = float(s.frame.h) / 2, s.stripRound = float(hp) / 2;
         return s;
     }
     s.frame = Box{x, y - (look == HpBars::Gold ? line : 0), w, h};
     const int in = (look == HpBars::Gold ? 2 * line : line) + gap;
     const int room = s.frame.h - 2 * in;  // the strips' and the gap's
-    const int hp = sp ? std::max(2, whole(float(room - line) * 0.636f)) : std::max(1, room);
+    int hp = sp ? std::max(2, whole(float(room - line) * 0.636f)) : std::max(1, room);
+    int under = sp ? std::max(1, room - line - hp) : 0;
+    if (b.tall > 0) {
+        hp = std::max(hp, leastOf(b.tall));
+        if (sp) under = std::max(under, leastOf(0.6f * b.tall));
+        s.frame.h = 2 * in + hp + (sp ? line + under : 0);
+    }
     s.hp = Box{s.frame.x + in, s.frame.y + in, s.frame.w - 2 * in, hp};
-    if (sp) s.sp = Box{s.hp.x, s.hp.y + hp + line, s.hp.w, std::max(1, room - line - hp)};
+    if (sp) s.sp = Box{s.hp.x, s.hp.y + hp + line, s.hp.w, under};
     s.frameRound = (look == HpBars::Gold ? 2.3f : 1.43f) * u;
     return s;
 }
@@ -239,17 +248,17 @@ bool Motion::moving(uint64_t ms) const {
     return (blowAt_ && ms < blowAt_ + kHoldMs + kDrawInMs) || (gainAt_ && ms < gainAt_ + kLightMs);
 }
 
-int height(HpBars look, float unit, bool sp) {
+int height(HpBars look, float unit, bool sp, float tall) {
     Bar b;
-    b.unit = unit, b.sp = sp ? 1.0f : -1.0f;
+    b.unit = unit, b.sp = sp ? 1.0f : -1.0f, b.tall = tall;
     const Shape s = shapeOf(look, b);
     const int top = std::min(s.frame.y, s.hp.y), line = lineOf(std::max(0.4f, unit));
     return std::max(s.frame.y + s.frame.h, sp ? s.sp.y + s.sp.h + (look == HpBars::Smooth ? line : 0) : 0) - top;
 }
 
-float topOver(HpBars look, float bottom, float unit, bool sp) {
+float topOver(HpBars look, float bottom, float unit, bool sp, float tall) {
     const int over = look == HpBars::Clean ? 0 : lineOf(std::max(0.4f, unit));  // the frame's line over the gauge's top
-    return float(whole(bottom) - height(look, unit, sp) + over);
+    return float(whole(bottom) - height(look, unit, sp, tall) + over);
 }
 
 void paint(std::vector<Piece>& to, HpBars look, const Bar& b) {

@@ -1,4 +1,5 @@
 #pragma once
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -88,6 +89,16 @@ public:
         turn(p, 2);
         p[1] += at_.lean[0] * p[0] + at_.lean[1] * p[2];
         for (int a = 0; a < 3; ++a) p[a] += at_.pos[a];
+    }
+    // 3.0.29-beta.67: a way of the model's (a face's out of it) as the game's matrix turns it there - scaled with the
+    // model (a mirrored one's looks out of its other side), turned, a unit long
+    void way(float p[3]) const {
+        for (int a = 0; a < 3; ++a) p[a] *= at_.scale[a];
+        turn(p, 1);
+        turn(p, 0);
+        turn(p, 2);
+        const float l = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        for (int a = 0; a < 3 && l > 0.0f; ++a) p[a] /= l;
     }
 
 private:

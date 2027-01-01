@@ -5,6 +5,7 @@
 #include <cmath>
 #include <vector>
 
+#include "core/head_bars.hpp"
 #include "core/hp_bar.hpp"
 #include "test.hpp"
 
@@ -227,6 +228,42 @@ TEST(hp_bar_its_strips_are_seen_at_every_size) {
             CHECK(green >= 2 && blue >= 1);
             CHECK(green >= blue);  // HP's the thicker
         }
+}
+
+// 3.0.29-beta.67: over a head each look's strips are no thinner than the plain bar's there (core/head_bars), and the
+// bar ends where that one does; the bars under the feet are told no height and stay as they are
+TEST(hp_bar_over_a_head_no_thinner_than_the_plain_one) {
+    headbars::Switches on;
+    on.self = on.party = true;
+    for (const HpBars look : kLooks)
+        for (const float scale : {0.66f, 1.0f, 1.6f})
+            for (const int lines : {617, 1080, 1234})
+                for (const bool self : {false, true}) {
+                    headbars::Vitals v;
+                    v.hp = v.hpMost = 500;
+                    if (self) v.sp = v.spMost = 100;
+                    const headbars::Bars plain = headbars::place(v, self, 300 / 1.75f, 200, 40, lines, scale, on);
+                    hpbar::Bar b = barAt(plain.hp.w / 60 * 1.75f, self);
+                    b.hp.share = 1, b.sp = self ? 1.0f : -1;
+                    b.tall = plain.hp.h * 1.75f;
+                    const float foot = (plain.frame.y + plain.frame.h) * 1.75f;
+                    b.top = hpbar::topOver(look, foot, b.unit, self, b.tall);
+                    const std::vector<Piece> p = painted(look, b);
+                    const Bounds at = boundsOf(p);
+                    CHECK_EQ(at.y1, int(std::lround(foot)));
+                    CHECK_EQ(at.y1 - at.y0, hpbar::height(look, b.unit, self, b.tall));
+                    CHECK(at.y1 - at.y0 >= hpbar::height(look, b.unit, self));
+                    CHECK(std::fabs(float(at.y1 - at.y0) - plain.frame.h * 1.75f) < 3 + 2 * b.unit);  // near its size
+                    int green = 0, blue = 0;
+                    for (int y = at.y0; y < at.y1; ++y) {
+                        const uint32_t c = pixel(p, 300, y);
+                        const int r = int(c >> 16), g = int(c >> 8 & 255), bl = int(c & 255);
+                        if (g > r + 40 && g > bl + 40) ++green;
+                        if (bl > r + 60 && g > r + 20) ++blue;  // its light edge too, not the frame's blue
+                    }
+                    CHECK(float(green) > plain.hp.h * 1.75f - 0.1f);
+                    if (self) CHECK(float(blue) > plain.sp.h * 1.75f - 0.1f);
+                }
 }
 
 TEST(hp_bar_low_is_red_and_an_empty_one_dark) {

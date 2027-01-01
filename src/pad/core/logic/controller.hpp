@@ -82,7 +82,17 @@ public:
     // attack for it, so ask for the attack again.
     void onClientSkill(uint32_t nowMs);
     // A map was loaded. The client may have set its camera back, and one walk teaches the turn again.
-    void onMapLoaded() { camera_.reset(); }
+    // The server's word of a map move, then the client's that it is there. 3.0.29-beta.67: a walk held through a portal
+    // begins anew there - by the cell asked for on the map left, or asked for while the map loaded (the server hears
+    // nobody then), it stood still up to a second, and let go in that time it took a step the old way
+    void onMapLoaded() {
+        camera_.reset();
+        walking_ = false;
+        ringSteadyFromMs_.reset();
+        stickDest_.reset();
+        asked_.reset();
+        walkTo_.reset();
+    }
 
     // 3.0.18-beta.209 (the keyboard concept, stage 3): a key's action, fired at the next tick once as a pressed
     // button's (Attack: the target, else loot beside, else the nearest monster, else the NPC near); keyCycle: the next

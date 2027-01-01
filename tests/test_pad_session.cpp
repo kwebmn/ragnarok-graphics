@@ -541,6 +541,33 @@ TEST(session_new_map_forgets_the_camera_turn) {
     CHECK_EQ(s.controller().camera().samples(), 0u);
 }
 
+// 3.0.29-beta.67: while a map loads the server passes over whatever it is asked (clif_parse: nobody stands there yet);
+// once the client says the map is there (0x007d) a walk held is asked for anew at once - by the one it never saw it was
+// not for a second more
+TEST(session_walk_held_over_a_map_load_goes_on_with_it) {
+    Session s{Config{}};
+    connect(s);
+    s.control().setLook(0, 1);
+    PadState walk;
+    walk.connected = walk.keyWalk = true;
+    walk.ly = 1.0f;
+    CHECK_EQ(s.tick(walk, kView, 100).packets.size(), size_t(1));
+    Bytes change(size_t(s2cLength(0x0091)), 0);
+    wr16(change, 0, 0x0091);
+    std::memcpy(change.data() + 2, "alberta.gat", 11);
+    wr16(change, 18, 170);
+    wr16(change, 20, 168);
+    s.onServerData(kMap, change.data(), change.size(), 200);
+    CHECK_EQ(s.tick(walk, kView, 210).packets.size(), size_t(1));  // the map not there yet: nobody reads these
+    CHECK_EQ(s.tick(walk, kView, 900).packets.size(), size_t(1));
+    CHECK(s.tick(walk, kView, 990).packets.empty());
+    Bytes there(2, 0);
+    wr16(there, 0, 0x007d);
+    s.onClientSent(kMap, there.data(), there.size(), 1000);
+    const TickOutput o = s.tick(walk, kView, 1010);
+    CHECK(o.packets.size() == 1 && decodePos3(o.packets[0].data(), 5) == (Cell{170, 169}));
+}
+
 TEST(session_logs_what_follows_a_stick_release) {
     Session s{Config{}};
     connect(s);

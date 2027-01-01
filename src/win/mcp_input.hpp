@@ -21,12 +21,13 @@ struct Game {
 
 // "" - the game's window shown and in front (real input's need); else why not
 std::string ready(HWND window);
-// The key with its modifiers pressed and let go, held for a few frames
-mcp::CallResult key(const Game& g, const mcp::KeyCombo& k, const std::string& words);
+// The key with its modifiers pressed and let go, held for a few frames; 3.0.29-beta.67: or holdMs (0: not said)
+mcp::CallResult key(const Game& g, const mcp::KeyCombo& k, int holdMs, const std::string& words);
 // The cursor at (x, y) of a screenshot `width` wide, the button pressed and let go (twice for a double click); the
-// cursor stays there. The answer tells where the game's own cursor went.
+// cursor stays there. The answer tells where the game's own cursor went. Inside the game only: `shift` held with it
+// (3.0.26-beta.10), the button held `holdMs` (3.0.29-beta.67; 0: not said)
 mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice,
-                      bool shift = false);  // 3.0.26-beta.10: Shift held (inside the game only)
+                      bool shift, int holdMs);
 // 3.0.22-beta.40 (the owner: «навожу»): the game's cursor held at (x, y) of a screenshot `width` wide for `seconds`
 // without a click - its tips shown; a key or a click ends it
 mcp::CallResult hover(const Game& g, double x, double y, int width, int seconds);

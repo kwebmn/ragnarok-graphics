@@ -8,6 +8,69 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.67 (core/arrival, win/arrival)
+        {"portal_back_29b67", "3.0.29-beta.67", "camera.portal_behind",
+         {"Out of a portal with your back to it", "З порталу - спиною до нього", "Из портала - спиной к нему"},
+         {"Walk through a few portals: into a house and out of it, from a town to the field, down into a dungeon. "
+          "You come out with your back to the portal, in the 3D view you look ahead. Hold W through a portal: you "
+          "walk on. Hold S through one, or the mouse button with the cursor toward it: you stand still until you let "
+          "it go and do not fall back in. A wing, Kafra and a Warp Portal stay as in the game. A problem - you come "
+          "out facing the portal, you are thrown back into it, the view turns a moment after the map shows, or the "
+          "walk stops.",
+          "Пройдіть кількома порталами: у будинок і назад, з міста на поле, у підземелля. Ви виходите спиною до "
+          "порталу, у 3D-режимі дивитеся вперед. Тримайте W крізь портал: ви йдете далі. Тримайте S або кнопку миші "
+          "з курсором у бік порталу: ви стоїте, поки не відпустите, і не провалюєтеся назад. Крило, Кафра й портал "
+          "священника лишаються як у грі. Проблема - ви виходите обличчям до порталу, вас закидає назад, камера "
+          "повертається вже після появи карти, або персонаж зупиняється.",
+          "Пройдите через несколько порталов: в дом и обратно, из города на поле, в подземелье. Вы выходите спиной "
+          "к порталу, в 3D-режиме смотрите вперёд. Держите W через портал: вы идёте дальше. Держите S или кнопку "
+          "мыши с курсором в сторону портала: вы стоите, пока не отпустите, и не проваливаетесь обратно. Крыло, "
+          "Кафра и портал священника остаются как в игре. Проблема - вы выходите лицом к порталу, вас забрасывает "
+          "обратно, камера поворачивается уже после появления карты, или персонаж останавливается."}},
+        // 3.0.29-beta.67 (core/rsm Face::out, core/own_models)
+        {"houses_light_29b67", "3.0.29-beta.67", "view3d.near_maps",
+         {"Houses beyond the map's edge", "Будинки за краєм карти", "Дома за краем карты"},
+         {"In the 3D view look past the map's edge at the neighbours' houses and walls: at Prontera from the fields "
+          "round it, at Geffen, Payon, Aldebaran. Their sunny and shaded sides are as on that map itself. Walk over "
+          "to it: the same houses keep their light. A problem - a wall or a gate nearly black in the sun, pieces of "
+          "one wall light and dark by turns, or houses that change their light as you come near.",
+          "У 3D-режимі гляньте за край карти на будинки й стіни сусідів: на Пронтеру з полів довкола, на Геффен, "
+          "Пайон, Альдебаран. Сонячні й тіньові боки там такі самі, як на тій карті. Перейдіть туди: світло на тих "
+          "самих будинках не змінюється. Проблема - стіна чи брама майже чорна на сонці, шматки однієї стіни то "
+          "світлі, то темні, або будинки міняють світло, коли ви підходите.",
+          "В 3D-режиме посмотрите за край карты на дома и стены соседей: на Пронтеру с полей вокруг, на Геффен, "
+          "Пайон, Альдебаран. Солнечные и теневые стороны там такие же, как на самой той карте. Перейдите туда: свет "
+          "на тех же домах не меняется. Проблема - стена или ворота почти чёрные на солнце, куски одной стены то "
+          "светлые, то тёмные, или дома меняют свет, когда вы подходите."}},
+        // 3.0.29-beta.67 (shaders winterStraw, animeBlade, groundGreen, eaveLine)
+        {"winter_grass_29b67", "3.0.29-beta.67", "effects.anime",
+         {"Winter: grass, slopes and tree crowns",
+          "Зима: трава, схили й крони дерев",
+          "Зима: трава, склоны и кроны деревьев"},
+         {"On a winter map in the anime world: the grass of the 3D view is pale and frosted, not mustard yellow; "
+          "the slopes that hold no snow (Hugel's mountains) are a calm green. In both looks the snow on tree crowns "
+          "is even, without rings and little crosses; the edges of roofs keep their thin line. A problem - yellow or "
+          "glaring green spots on the snow, grass as white as the snow, or circles on the trees.",
+          "На зимовій карті в аніме-світі: трава в 3D-режимі світла, з інеєм, а не гірчично-жовта; схили, де сніг "
+          "не тримається (гори Хугеля), спокійного зеленого кольору. В обох виглядах сніг на кронах дерев рівний, "
+          "без кілець і хрестиків; краї дахів мають свою тонку лінію. Проблема - жовті або кислотно-зелені плями на "
+          "снігу, трава така ж біла, як сніг, або кола на деревах.",
+          "На зимней карте в аниме-мире: трава в 3D-режиме светлая, с инеем, а не горчично-жёлтая; склоны, где снег "
+          "не держится (горы Хугеля), спокойного зелёного цвета. В обоих видах снег на кронах деревьев ровный, без "
+          "колец и крестиков; края крыш сохраняют свою тонкую линию. Проблема - жёлтые или кислотно-зелёные пятна на "
+          "снегу, трава такая же белая, как снег, или круги на деревьях."}},
+        // 3.0.29-beta.67 (core/hp_bar Bar::tall)
+        {"head_bars_29b67", "3.0.29-beta.67", "interface.head_bars_party",
+         {"HP bars over the heads", "Смужки HP над головами", "Полоски HP над головами"},
+         {"Turn on the bar over your own head or the party's over theirs: in each look they are as thick as the "
+          "plain ones and easy to read, near and far. The bars under the feet are as they were. A problem - a bar "
+          "too thin, over the face, or not in the middle over the head.",
+          "Увімкніть смужку над своєю головою або смужки групи: у кожному вигляді вони такі ж товсті, як звичайні, "
+          "і добре читаються зблизька й здалеку. Смужки під ногами лишилися як були. Проблема - смужка надто тонка, "
+          "закриває обличчя або стоїть не посередині над головою.",
+          "Включите полоску над своей головой или полоски группы: в каждом виде они такой же толщины, как обычные, "
+          "и хорошо читаются вблизи и издалека. Полоски под ногами остались как были. Проблема - полоска слишком "
+          "тонкая, закрывает лицо или стоит не посередине над головой."}},
         // 3.0.29-beta.66 (core/trodden_paths cellUse, shaders snowColour, packedSnow)
         {"snow_ways_29b66", "3.0.29-beta.66", "effects.season_snow_tone",
          {"The snow: its colour, roads and drifts", "Сніг: колір, дороги й замети", "Снег: цвет, дороги и сугробы"},

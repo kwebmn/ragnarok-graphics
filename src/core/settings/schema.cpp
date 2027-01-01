@@ -865,6 +865,8 @@ const std::vector<IniSetting>& iniSettings() {
          Text::CameraSmoothHint, "", &C::cameraSmooth, kNotInClassic},  // 3.0.27-beta.11 (RO Classic+ idea 19)
         {"camera", "even", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraEven, Text::CameraEvenHint,
          "", &C::cameraEven},  // 3.0.28-beta.5
+        {"camera", "portal_behind", Page::Game, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::CameraPortalBehind,
+         Text::CameraPortalBehindHint, "", &C::portalBehind, kNotInClassic},  // 3.0.29-beta.67
         // 3.0.19-beta.10: the 3D view (Ctrl+Shift+V) - a section of its own, «3D-режим»
         {"view3d", "fov_first", Page::Game, Control::Slider, 50, 100, 5, {}, {}, Text::View3dFovFirst,
          Text::View3dFovFirstHint, "°", &C::view3dFovFirst, kClamp},

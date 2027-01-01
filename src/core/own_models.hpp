@@ -15,11 +15,17 @@ namespace uagfx::own_models {
 // placed as the game places them (rsw::placeInMap) for the renderer to draw past the game's far plane, where the game
 // cuts them off. In the file's places, as the own ground (terrain.hpp): chunks by the ground's squares of kChunk cells
 // (an instance's place), each a batch a texture; a corner the faces share one vertex (each projected once a picture),
-// its normal their mean, its colour white (the renderer's).
+// its colour white (the renderer's).
+// 3.0.29-beta.67 (Direct3D 11, 1.01: Prontera's south gate and every second piece of its wall nearly black from the
+// field): its normal is the game's (rsm::Face::out, turned with the model), and faces that look different ways there
+// have a vertex each. Before, it was the mean of the faces' by the order of their corners: those of a mirrored model
+// (57 thousand of the maps' 469, 370 of Prontera's 1647) go round the other way - its lit side taken for its dark one.
+// A model its file gives no light (rsm::Model::lit) has kUnlit for its colour
 // files[i]: instance i's model, null where none was read; textures: the names the batches index, filled in.
 // 3.0.27-beta.58 (core/ground_steps): sides, when given, filled in - by the mesh's triangle, in its indices' order,
 // from where the game shows it (gamemodels::shown): both sides, its front alone, or that of a mirrored model
 enum Side : uint8_t { kBothSides, kFront, kFrontMirrored };
+constexpr uint32_t kLit = 0xFFFFFFFFu, kUnlit = 0x00FFFFFFu;
 terrain::Mesh place(const std::vector<rsw::Model>& instances, const std::vector<const rsm::Model*>& files, int width,
                     int height, float zoom, std::vector<std::string>& textures,
                     std::vector<uint8_t>* sides = nullptr, const parallel::For& run = {});
@@ -99,8 +105,10 @@ private:
 // The game's colours of its models, learnt from its own draws of them near (the own ground's way, own_ground::Shading):
 // a triangle of the game's where one of ours lies (its middle, then each corner within 0.3) gives our corners its
 // colours - and tells that ours stand where the game's do; the rest lit as the game lights those it drew, a line
-// through their colours by how much they face the map's light (each channel a + b max(0, n.L), the faces' side by
-// the better fit).
+// through the colours of ours among them by how much each corner faces the map's light (each channel a + b max(0,
+// n.L)). 3.0.29-beta.67: by their normals, the game's (the corners' order before, which a mirrored model turns round),
+// and without the colours the game cut at its full (they bent the line: 10 of 255 off in Prontera by day); the models
+// no light falls on by themselves, white till the game has shown one.
 class Learning {
 public:
     // a map's own models (place()), the way to its light (file places, up along -y) and its light by its file (red,
@@ -118,13 +126,24 @@ public:
     size_t changes() const { return changes_; }  // 3.0.4-beta.20: the vertices' colours learnt anew so far
 
 private:
+    // how the colours of the corners that face the light about so much (a step of it; those turned away in one of their
+    // own) come: how many, their facings' sum and their colours'
+    struct Step {
+        double n = 0.0, x = 0.0, c = 0.0;
+    };
+    static constexpr int kSteps = 32;
+    // the one of ours where a triangle of the game's lies, mine[k]: which of its corners is the game's k; null: none
+    const Middles::Triangle* oursAt(const float corners[3][3], int mine[3]) const;
+    float facing(uint32_t vertex) const;  // the light: 0 turned away .. 1
+    void fitChannel(int c);
     const terrain::Mesh* mesh_ = nullptr;
     const Middles* middles_ = nullptr;
     float toLight_[3] = {0, -1, 0};
     std::vector<uint32_t> learnt_;  // each vertex's colour from the game, 0 none
-    double sums_[2][4][5] = {};                       // by side, channel: n, sx, sxx, sc, sxc
-    float a_[4] = {255, 255, 255, 255}, b_[4] = {0, 0, 0, 0};
-    float side_ = 1.0f;
+    Step steps_[4][kSteps + 1];     // by channel
+    float a_[4] = {255, 255, 255, 255}, b_[4] = {0, 0, 0, 0}, most_[4] = {255, 255, 255, 255};
+    double unlit_[5] = {};  // the unlit ones' colours noted: their channels' sums, how many
+    uint32_t white_ = 0xFFFFFFFFu;  // theirs
     size_t seen_ = 0, matched_ = 0, changes_ = 0, fresh_ = 0;
 };
 

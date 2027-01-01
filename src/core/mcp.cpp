@@ -138,9 +138,10 @@ const std::vector<Tool>& table() {
         {"key",
          "A key pressed and let go in the game, as the player would, with ctrl+, shift+ or alt+ before it: alt+e "
          "(the inventory), enter, esc, tab, space, f1-f24, up, down, left, right, a-z, 0-9... Given to the game from "
-         "inside: its window may stay behind other windows (not minimised); the player's keyboard untouched.",
-         R"({"type":"object","properties":{"keys":{"type":"string","minLength":1,"maxLength":40}},)"
-         R"("required":["keys"]})"},
+         "inside: its window may stay behind other windows (not minimised); the player's keyboard untouched. `hold`: "
+         "held so many milliseconds (50-10000) - a walk, a turn of the camera; the answer comes as it is let go.",
+         R"({"type":"object","properties":{"keys":{"type":"string","minLength":1,"maxLength":40},)"
+         R"("hold":{"type":"integer","minimum":50,"maximum":10000}},"required":["keys"]})"},
         // 3.0.27-beta.86 (F209): how the game and its windows answer a controller
         {"pad",
          "A game controller's button pressed and let go, as a player's own would (Xbox's names; lb+y - together): a, "
@@ -208,12 +209,13 @@ const std::vector<Tool>& table() {
         {"click",
          "A mouse click at (x, y) of a screenshot `width` wide (the width the screenshot came in), as the player "
          "would: `button` left (the default) or right, `double` for a double click, `shift` with Shift held (a "
-         "thing's «[Name]» into the chat's line). Given to the game from inside: its own cursor goes there, its "
-         "window may stay behind other windows (not minimised), the player's mouse untouched.",
+         "thing's «[Name]» into the chat's line), `hold` the button held so many milliseconds (50-10000: a walk after "
+         "the cursor). Given to the game from inside: its own cursor goes there, its window may stay behind other "
+         "windows (not minimised), the player's mouse untouched.",
          R"({"type":"object","properties":{"x":{"type":"number","minimum":0},"y":{"type":"number","minimum":0},)"
          R"("width":{"type":"integer","minimum":160,"maximum":7680},"button":{"type":"string",)"
-         R"("enum":["left","right"]},"double":{"type":"boolean"},"shift":{"type":"boolean"}},)"
-         R"("required":["x","y","width"]})"},
+         R"("enum":["left","right"]},"double":{"type":"boolean"},"shift":{"type":"boolean"},)"
+         R"("hold":{"type":"integer","minimum":50,"maximum":10000}},"required":["x","y","width"]})"},
         // 3.0.24-beta.46 (the audit 28.11): the windows' corners and titles pulled, as the player would
         {"drag",
          "The left button pressed at (x, y) of a screenshot `width` wide, the cursor led to (x2, y2) in steps over "
@@ -690,6 +692,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
         std::string why;
         if (args["keys"].type() != json::Value::String) return "keys: a key's words (alt+e, enter, f12...)";
         if (!keyCombo(args["keys"].asString(), k, why)) return why;
+        if (args.has("hold") && !wholeIn(args["hold"], 50, 10000)) return "hold: 50-10000 milliseconds";
     } else if (tool == "pad") {  // 3.0.27-beta.86
         uint16_t buttons = 0;
         std::string why;
@@ -709,6 +712,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
             return "button: left or right";
         if (args.has("double") && args["double"].type() != json::Value::Bool) return "double: true or false";
         if (args.has("shift") && args["shift"].type() != json::Value::Bool) return "shift: true or false";  // .26-b.10
+        if (args.has("hold") && !wholeIn(args["hold"], 50, 10000)) return "hold: 50-10000 milliseconds";
     } else if (tool == "type") {  // 3.0.24-beta.53
         const json::Value& text = args["text"];
         if (text.type() != json::Value::String || text.asString().empty() || text.asString().size() > 120)

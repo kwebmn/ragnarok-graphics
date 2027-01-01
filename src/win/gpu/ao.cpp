@@ -630,10 +630,13 @@ bool Renderer::Impl::applyGrass3d() {
             c.hole[7] = float(troddenHeight);
         }
     }
+    const uint32_t ownBlades = c.fogEnable;
+    c.fogEnable = animeWanted() ? 1u : 0u;  // 3.0.29-beta.67: the winter's straw by the light it gets (winterStraw)
     if (!effectPass(grass3dRootsPipeline, found, foundState, rtvHandle(hold ? kRtvGrassRootsNow : kRtvGrassRoots),
                     grid.side, grid.side * grid.rings, c, roots0, true, held ? trampleSrv : sceneColorSrv,
                     nullptr, 3, cells))
         return false;
+    c.fogEnable = ownBlades;
     transition(found, foundState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
     if (hold) {
         if (history) transition(grass3dRootsLast, grass3dRootsLastState, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);

@@ -179,7 +179,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         if (tool == "click")
             return mcpinput::click(g, args["x"].asNumber(), args["y"].asNumber(), int(args["width"].asInt()),
                                    args["button"].asString() == "right", args["double"].asBool(false),
-                                   args["shift"].asBool(false));  // 3.0.26-beta.10
+                                   args["shift"].asBool(false), int(args["hold"].asInt(0)));
         if (tool == "pad") {  // 3.0.27-beta.86
             uint16_t buttons = 0;
             std::string wrong;
@@ -201,7 +201,7 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
         mcp::KeyCombo k;
         std::string why;
         mcp::keyCombo(args["keys"].asString(), k, why);  // checked already
-        return mcpinput::key(g, k, args["keys"].asString());
+        return mcpinput::key(g, k, int(args["hold"].asInt(0)), args["keys"].asString());
     }
     uint64_t seq = 0;
     {

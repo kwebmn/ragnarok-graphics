@@ -52,10 +52,13 @@ struct Bar {
     float sp = -1;      // its share; below 0: HP alone
     bool low = false;   // HP red
     bool ticks = false;  // [interface] head_bar_ticks - a mark each tenth
+    // 3.0.29-beta.67 (the check of .66 over the MCP: over the heads the new bars half as thick as the plain ones): HP's
+    // strip at least so many of the target's pixels tall, SP's three fifths of it; 0 the gauge's own height
+    float tall = 0;
 };
 void paint(std::vector<Piece>& to, HpBars look, const Bar& b);
-int height(HpBars look, float unit, bool sp);  // the target's pixels, its frame with it
-float topOver(HpBars look, float bottom, float unit, bool sp);  // Bar::top for one that ends at `bottom`
+int height(HpBars look, float unit, bool sp, float tall = 0);  // the target's pixels, its frame with it
+float topOver(HpBars look, float bottom, float unit, bool sp, float tall = 0);  // Bar::top: it ends at `bottom`
 
 // red under a quarter, as the game's own counts its whole per cent
 bool low(int hp, int most);
