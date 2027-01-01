@@ -118,7 +118,7 @@ if(NOT WIN32)
 endif()
 # 3.0.22-beta.11: the horizon's CPU twin marches rays - optimised in every build (the host's is Debug)
 set_source_files_properties(src/core/horizon_terrain.cpp PROPERTIES COMPILE_OPTIONS "-O2")
-# 3.0.24-beta.59: the real horizon's bake too - the host tests and tools/real_horizon_preview time it as players get it
+# 3.0.24-beta.59: the real horizon's bake too - the host tests time it as players get it
 set_source_files_properties(src/core/real_horizon_raster.cpp src/core/real_horizon_mesh.cpp
                             src/core/real_horizon_texture.cpp src/core/real_horizon_bake.cpp
                             src/core/real_horizon_edges.cpp
@@ -270,20 +270,18 @@ else()
     add_executable(uagfx_tests ${UAGFX_TEST_SOURCES} src/app/model.cpp src/app/app_disk.cpp src/app/text.cpp
                    src/app/rebuilds.cpp src/app/mnemonic.cpp src/app/installer.cpp src/app/update_run.cpp src/app/args.cpp
                    src/app/launcher.cpp src/app/reports.cpp src/app/client_patch.cpp src/app/reference_pack.cpp)
-    target_include_directories(uagfx_tests PRIVATE tests)
+    # 3.0.29-beta.60: the shaders' own functions, for the tests to call (tests/shader_text.hpp)
+    add_executable(shader_functions tools/shader_functions.cpp)
+    target_compile_options(shader_functions PRIVATE -O2 -Wall -Wextra)
+    set(UAGFX_SHADER_TEXT ${CMAKE_BINARY_DIR}/shader_text)
+    file(MAKE_DIRECTORY ${UAGFX_SHADER_TEXT})
+    add_custom_command(OUTPUT ${UAGFX_SHADER_TEXT}/shader_functions.inc
+                       COMMAND shader_functions ${CMAKE_SOURCE_DIR}/src/win/gpu/shaders.cpp
+                               ${CMAKE_SOURCE_DIR}/tests/shader_functions.txt ${UAGFX_SHADER_TEXT}/shader_functions.inc
+                       DEPENDS shader_functions src/win/gpu/shaders.cpp tests/shader_functions.txt VERBATIM)
+    target_sources(uagfx_tests PRIVATE ${UAGFX_SHADER_TEXT}/shader_functions.inc)
+    target_include_directories(uagfx_tests PRIVATE tests ${UAGFX_SHADER_TEXT})
     target_link_libraries(uagfx_tests PRIVATE uagfx_uikit uagfx_core uagfx_pad)
     target_compile_definitions(uagfx_tests PRIVATE UAGFX_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
     add_test(NAME uagfx_tests COMMAND uagfx_tests)
-    # 3.0.22-beta.11: the horizon's climates as the 3D camera sees them (tools/horizon_preview.cpp)
-    add_executable(horizon_preview tools/horizon_preview.cpp)
-    target_compile_options(horizon_preview PRIVATE -O2 -Wall -Wextra)
-    target_link_libraries(horizon_preview PRIVATE uagfx_core pthread)
-    # 3.0.24-beta.59: the real horizon's strip off the player's PC, from map files kept here
-    add_executable(real_horizon_preview tools/real_horizon_preview.cpp)
-    target_compile_options(real_horizon_preview PRIVATE -O2 -Wall -Wextra)
-    target_link_libraries(real_horizon_preview PRIVATE uagfx_core pthread)
-    # 3.0.25-beta.25: [display] number_style's looks over a picture of the game (tools/number_style_preview.cpp)
-    add_executable(number_style_preview tools/number_style_preview.cpp)
-    target_compile_options(number_style_preview PRIVATE -O2 -Wall -Wextra)
-    target_link_libraries(number_style_preview PRIVATE uagfx_core)
 endif()

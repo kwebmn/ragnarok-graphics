@@ -22,7 +22,7 @@ constexpr uint32_t kCardSlotShift = 20, kCardMostFaces = 1u << kCardSlotShift,
                    kCardMostMoving = (1u << (32 - kCardSlotShift)) - 5;
 // 3.0.28-beta.27 (a tree of the 3D view was four draws: its leaves, [view3d] dense_crowns' two turned copies and
 // crown_volume's stood one): a still tree's copies in its own draw - a leaf face's place past the moving nodes' tells
-// which copy it is (leaf_vs reads the turns there; core foliage::crownTurn, crownStood)
+// which copy it is (leaf_vs: its leafTurn, leafStood)
 constexpr uint32_t kCardLeafTurned = (1u << (32 - kCardSlotShift)) - 3,  // + the copy, 0 or 1
                    kCardLeafStood = (1u << (32 - kCardSlotShift)) - 1;
 // A run's leaf faces into `out` in the order the draws had: as they are (`bits` a moving node's place), then a still

@@ -1,15 +1,11 @@
+// The patches of light the shaders lay over the world (src/win/gpu/shaders.cpp), run as they are there
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 #include <functional>
-#include <iterator>
-#include <string>
 #include <vector>
 
-#include "core/light_patterns.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
-
-using namespace uagfx;
 
 namespace {
 
@@ -48,28 +44,13 @@ float likeness(const Pattern& p, float size, int n, float least, float most) {
     return best;
 }
 
-float soft(float a, float b, float x) {
-    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-// night_ps's moonBeam, the game's own view's: rows of tiles
-float beam(float x, float z) {
-    const float u = (x + z) * 0.7071f / 150.0f, v = (z - x) * 0.7071f / 420.0f;
-    const float band = soft(-0.1f, 0.6f, std::sin(6.2832f * (u + 0.15f * std::sin(6.2832f * v))));
-    return band * soft(-0.8f, 0.2f, std::sin(6.2832f * (1.7f * v + 0.37f * u) + 1.3f));
-}
-
-std::string shaders() {
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    return std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-}
-
 }  // namespace
 
 // 3.0.27-beta.52: the moonlight in the 3D view - patches, no lattice (the old beams' is one: the same again 1558 off)
 TEST(light_patterns_the_moonlight_makes_no_lattice) {
-    const Pattern glade = [](float x, float z) { return light_patterns::moonGlade(x, z, 3.0f); };
+    hlsl::Shader s;
+    const Pattern beam = [&s](float x, float z) { return s.moonBeam({x, z}, 0.0f); };
+    const Pattern glade = [&s](float x, float z) { return s.moonGlade({x, z}, 3.0f); };
     CHECK(likeness(beam, 6000.0f, 150, 200.0f, 2000.0f) > 0.95f);
     const float like = likeness(glade, 6000.0f, 150, 250.0f, 2000.0f);
     if (like >= 0.35f) std::printf("  the glades %.2f like themselves aside\n", like);
@@ -86,20 +67,24 @@ TEST(light_patterns_the_moonlight_makes_no_lattice) {
 }
 
 TEST(light_patterns_the_moonlight_goes_far_off) {
-    CHECK(light_patterns::moonGladeShare(0.0f) == 1.0f && light_patterns::moonGladeShare(600.0f) == 1.0f);
-    CHECK(light_patterns::moonGladeShare(2000.0f) == 0.0f && light_patterns::moonGladeShare(1.0e4f) == 0.0f);
-    CHECK(light_patterns::moonGladeShare(1300.0f) < light_patterns::moonGladeShare(1100.0f));
+    hlsl::Shader s;
+    CHECK(s.moonGladeShare(0.0f) == 1.0f && s.moonGladeShare(600.0f) == 1.0f);
+    CHECK(s.moonGladeShare(2000.0f) == 0.0f && s.moonGladeShare(1.0e4f) == 0.0f);
+    CHECK(s.moonGladeShare(1300.0f) < s.moonGladeShare(1100.0f));
 }
 
 // 3.0.27-beta.52: the light on a shallow bed - a net of lines, not the same again every 35
 TEST(light_patterns_the_light_on_the_bed_makes_no_lattice) {
-    const Pattern net = [](float x, float z) { return light_patterns::bedLight(x, z, 3.0f, 0.0f); };
+    hlsl::Shader s;
+    const Pattern net = [&s](float x, float z) { return s.bedLight({x, z}, 3.0f, 0.0f); };
     const float like = likeness(net, 90.0f, 180, 4.0f, 45.0f), off = likeness(net, 260.0f, 260, 45.0f, 130.0f);
     if (like >= 0.4f || off >= 0.3f) std::printf("  the net %.2f like itself aside, %.2f far aside\n", like, off);
     CHECK(like < 0.4f && off < 0.3f);
-    const float light = meanOf(net, 400.0f, 500);
-    if (std::fabs(light - light_patterns::kBedLightMean) >= 0.02f) std::printf("  the net %.3f of light\n", light);
-    CHECK(std::fabs(light - light_patterns::kBedLightMean) < 0.02f);  // as the far bed has it
+    // far off its lines are thinner than a pixel: their mean, no shimmer
+    const float light = meanOf(net, 400.0f, 500), far = s.bedLight({17.0f, 5.0f}, 3.0f, 2.0f);
+    CHECK(s.bedLight({170.0f, 55.0f}, 9.0f, 7.0f) == far);
+    if (std::fabs(light - far) >= 0.02f) std::printf("  the net %.3f of light, far off %.3f\n", light, far);
+    CHECK(std::fabs(light - far) < 0.02f);
     // lines: most of the bed dimmer than the mean, little of it over twice as bright, none past 2.5 (as it was)
     int dim = 0, bright = 0, all = 0;
     float most = 0.0f;
@@ -112,21 +97,6 @@ TEST(light_patterns_the_light_on_the_bed_makes_no_lattice) {
         }
     CHECK(float(dim) > 0.5f * float(all) && float(bright) < 0.2f * float(all));
     CHECK(most > 1.2f && most <= 2.5f);
-    // far off the lines are thinner than a pixel: their mean, no shimmer
-    CHECK(light_patterns::bedLight(17.0f, 5.0f, 3.0f, 2.0f) == light_patterns::kBedLightMean);
     // it moves on
-    CHECK(std::fabs(net(17.0f, 5.0f) - light_patterns::bedLight(17.0f, 5.0f, 4.0f, 0.0f)) > 1e-3f);
-}
-
-// the shaders' own are the same numbers
-TEST(light_patterns_the_shaders_alike) {
-    const std::string s = shaders();
-    CHECK(!s.empty());
-    for (const char* line : {"float moonGlade(float2 g, float t)", "float bedLight(float2 p, float t, float pixel)",
-                             "return smoothstep(0.49, 0.75, 0.65 * valueNoise(p) + 0.35 * valueNoise(p * 2.03 + "
-                             "float2(1.7, -0.9)));",
-                             "1.0 - smoothstep(600.0, 2000.0, length(v))"}) {
-        if (s.find(line) == std::string::npos) std::printf("  not in the shaders: %s\n", line);
-        CHECK(s.find(line) != std::string::npos);
-    }
+    CHECK(std::fabs(net(17.0f, 5.0f) - s.bedLight({17.0f, 5.0f}, 4.0f, 0.0f)) > 1e-3f);
 }

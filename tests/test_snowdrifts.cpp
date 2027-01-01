@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "core/snowdrifts.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -69,22 +70,60 @@ TEST(snowdrifts_place_packs_into_one_float) {
     CHECK(r == 0.0f);
 }
 
-// ground_life_ps's fresh snow on a drift as the approved mock-up's (mock/py/drifts.py): three quarters at the face
+// The card reads each cell's place as it was packed (ground_life_ps's driftsAt): the same distance and reach where the
+// cells round it are alike, a distance growing a cell a cell on its way straight; the posts' heaps, the roads' soft
+// edge
+TEST(snowdrifts_read_by_the_card_as_packed) {
+    hlsl::Shader s;
+    const int w = 7, h = 6;
+    s.sourceClamp = {float(w), float(h), 0.0f, 0.0f};
+    s.tex1.make(w, h);
+    hlsl::float4 wall;
+    hlsl::float3 post, road;
+    for (float d : {-1.5f, 0.0f, 0.5f, 2.7f})
+        for (float r : {0.0f, 0.7f, 1.99f}) {
+            for (hlsl::float4& t : s.tex1.texels) t = {51.0f * 4.0f + 2.5f, 9.0f, snowdrifts::packPlace(d, r), 0.25f};
+            s.driftsAt({3.3f, 2.8f}, wall, post, road);
+            float d2 = 0.0f, r2 = 0.0f;
+            snowdrifts::unpackPlace(s.tex1.texels[0].z, d2, r2);
+            CHECK(std::fabs(wall.x - d2) < 1e-5f && std::fabs(wall.w - r2) < 1e-5f);
+            CHECK(std::fabs(wall.y) < 1e-4f && std::fabs(wall.z) < 1e-4f);  // level
+            CHECK(std::fabs(post.x - 0.25f) < 1e-6f && std::fabs(road.x - 0.2f) < 1e-6f);
+        }
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) s.tex1.put(x, y) = {0.0f, 0.0f, snowdrifts::packPlace(float(x) - 1.0f, 1.0f), 0.0f};
+    for (float x : {2.0f, 2.4f, 3.5f, 4.1f}) {
+        s.driftsAt({x, 2.5f}, wall, post, road);
+        CHECK(std::fabs(wall.x - (x - 1.0f)) < 1e-4f && std::fabs(wall.y - 1.0f) < 1e-4f && std::fabs(wall.z) < 1e-4f);
+    }
+    s.driftsAt({-3.0f, 2.0f}, wall, post, road);  // off the map: none
+    CHECK(wall.w == 0.0f);
+}
+
+namespace {
+// ground_life_ps's fresh snow on a drift `distance` from the face of what heaps it, `reach` its reach there
+float coverOf(float distance, float reach) {
+    const hlsl::Shader s;
+    return s.driftOver(s.driftNear(distance, reach));
+}
+}  // namespace
+
+// ... as the approved mock-up's (mock/py/drifts.py): three quarters at the face
 // whatever the reach, thinning away from it ((1 - d / reach)^1.6), none at the reach and past it
 TEST(snowdrifts_cover_as_the_mock_ups_profile) {
     for (float r : {0.3f, 0.7f, 1.3f}) {
-        CHECK(std::fabs(snowdrifts::coverOf(0.0f, r) - 0.75f) < 1e-5f);
-        CHECK(std::fabs(snowdrifts::coverOf(-0.5f, r) - 0.75f) < 1e-5f);  // on the obstacle's edge
-        CHECK(snowdrifts::coverOf(r, r) == 0.0f && snowdrifts::coverOf(2.0f * r, r) == 0.0f);
-        const float half = snowdrifts::coverOf(0.5f * r, r);
+        CHECK(std::fabs(coverOf(0.0f, r) - 0.75f) < 1e-5f);
+        CHECK(std::fabs(coverOf(-0.5f, r) - 0.75f) < 1e-5f);  // on the obstacle's edge
+        CHECK(coverOf(r, r) == 0.0f && coverOf(2.0f * r, r) == 0.0f);
+        const float half = coverOf(0.5f * r, r);
         CHECK(half > 0.28f && half < 0.34f);
         float was = 1.0f;
         for (float d = 0.0f; d < r; d += r / 16.0f) {
-            CHECK(snowdrifts::coverOf(d, r) <= was + 1e-6f);
-            was = snowdrifts::coverOf(d, r);
+            CHECK(coverOf(d, r) <= was + 1e-6f);
+            was = coverOf(d, r);
         }
     }
-    CHECK(snowdrifts::coverOf(0.1f, 0.0f) == 0.0f && snowdrifts::coverOf(0.0f, 0.01f) == 0.0f);  // no drift there
+    CHECK(coverOf(0.1f, 0.0f) == 0.0f && coverOf(0.0f, 0.01f) == 0.0f);  // no drift there
 }
 
 namespace {
@@ -122,10 +161,10 @@ TEST(snowdrifts_lie_along_every_wall_white_at_its_foot) {
         CHECK(reachAt(f, w, x, 16) >= windwardLeast - 0.01f && reachAt(f, w, x, 14) <= leeMost + 0.01f);
         CHECK(leeMost < 1.4f);  // a cell or so at most, as the mock-up's
         // white by the face on both sides, none three cells off
-        CHECK(snowdrifts::coverOf(0.0f, reachAt(f, w, x, 14)) > 0.7f);
-        CHECK(snowdrifts::coverOf(0.0f, reachAt(f, w, x, 16)) > 0.7f);
-        CHECK(snowdrifts::coverOf(distanceAt(f, w, x, 12), reachAt(f, w, x, 12)) == 0.0f);
-        CHECK(snowdrifts::coverOf(distanceAt(f, w, x, 18), reachAt(f, w, x, 18)) == 0.0f);
+        CHECK(coverOf(0.0f, reachAt(f, w, x, 14)) > 0.7f);
+        CHECK(coverOf(0.0f, reachAt(f, w, x, 16)) > 0.7f);
+        CHECK(coverOf(distanceAt(f, w, x, 12), reachAt(f, w, x, 12)) == 0.0f);
+        CHECK(coverOf(distanceAt(f, w, x, 18), reachAt(f, w, x, 18)) == 0.0f);
         CHECK(reachAt(f, w, x, 3) == 0.0f);  // twelve cells off: no obstacle near
         // the wall's own cell: inside its face, the larger reach of its sides
         CHECK(std::fabs(distanceAt(f, w, x, 15) + 0.5f) < 0.01f);

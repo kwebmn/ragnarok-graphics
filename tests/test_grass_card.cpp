@@ -6,8 +6,8 @@
 #include <utility>
 #include <vector>
 
-#include "core/grass3d.hpp"
 #include "core/grass_card.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -125,7 +125,7 @@ TEST(grass_card_heads_of_a_flowers_size) {
     const std::vector<HeadSeen> heads = headsOf(l);
     CHECK_EQ(int(heads.size()), 2 * grass_card::kHeads);
     // a card between its least and its widest: 256 pixels to so many units (the character is 7 of them tall)
-    const float units = (grass3d::kCardWide + 0.5f * grass3d::kCardWideRange) / float(grass_card::kHeight);
+    const float units = hlsl::Shader().bladeWide(0.5f) / float(grass_card::kHeight);
     int left = 0;
     for (const HeadSeen& h : heads) {
         const float wide = float(h.wide()) * units;

@@ -14,8 +14,6 @@ uint32_t bitsOf(float f) {
     return u;
 }
 
-constexpr float kBelowOne = 0.99999994f;  // the largest float under 1 (own_ground.cpp's)
-
 uint32_t fogOf(const Putting& pu, float zd) {  // own_ground::Shading::specularAt
     const int a = std::clamp(int(std::lround(pu.fogA + pu.fogB * zd)), 0, 255);
     return uint32_t(a) << 24 | pu.fogRgb;
@@ -53,44 +51,6 @@ bool putVertex(const Putting& pu, const terrain::Vertex& tv, bool smooth, uint8_
     t.u1 = tv.lm[0];
     t.v1 = tv.lm[1];
     return true;
-}
-
-Clip clipOf(const Putting& pu, const terrain::Vertex& tv, bool smooth, uint8_t layer, bool past) {
-    const float sign[3] = {float(pu.axes.x), float(pu.axes.y), float(pu.axes.z)};
-    const auto viewOf = [&](const float f[3], float out[3]) {
-        const float w[3] = {f[0] * sign[0], f[1] * sign[1], f[2] * sign[2]};
-        toView(pu.view, w, out);
-    };
-    const float drop = bendDrop(pu.bend, tv.pos[0], tv.pos[2]);  // 3.0.24-beta.78: the far land bent
-    const float at[3] = {tv.pos[0], tv.pos[1] + drop, tv.pos[2]};
-    float v[3];
-    viewOf(at, v);
-    if (smooth && v[2] > pu.morphFrom) {
-        const float f = std::min((v[2] - pu.morphFrom) / (pu.fineDepth - pu.morphFrom), 1.0f);
-        const float mm = f * f * (3.0f - 2.0f * f);
-        const float eased[3] = {tv.pos[0], tv.pos[1] + (tv.plain - tv.pos[1]) * mm + drop, tv.pos[2]};
-        viewOf(eased, v);
-    }
-    const camera::Projection& p = pu.p;
-    const float zd = v[2];
-    Clip c;
-    c.w = zd;
-    c.x = p.f0 * v[0] + p.cx * zd;
-    c.y = p.f1 * v[1] + p.cy * zd;
-    const float lift = liftOf(layer);
-    const float zl = lift > 0.0f ? std::max(zd - lift, p.nearZ + 0.005f) : zd;
-    const float a = p.farZ / (p.farZ - p.nearZ), b = p.farZ * p.nearZ / (p.farZ - p.nearZ);
-    const float split = ownFrom(p);
-    if (!past) {
-        c.z = lift > 0.0f ? (a - b / zl) * zd : a * zd - b;
-    } else {
-        const float at = a - b / split;
-        c.z = std::min(at + (1.0f - at) * (1.0f - split / zl), kBelowOne) * zd;
-    }
-    c.cut[0] = past ? zd - split : split - zd;
-    c.cut[1] = zd - p.nearZ;
-    c.specular = specularOf(pu, tv, layer, zd);
-    return c;
 }
 
 namespace {

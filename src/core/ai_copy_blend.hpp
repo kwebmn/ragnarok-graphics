@@ -1,5 +1,4 @@
 #pragma once
-#include <algorithm>
 #include <cstdint>
 
 #include "core/d3d7.hpp"
@@ -34,23 +33,6 @@ inline bool gameOwnWhenAdded(uint8_t source, bool ui, bool blend, uint32_t dstBl
 // alone light blue)
 inline bool tintOnSnow(bool wanted, bool snowLies, uint8_t source, bool ui, bool blend, uint32_t dstBlend) {
     return wanted && snowLies && gameOwnWhenAdded(source, ui, blend, dstBlend);
-}
-
-// gold; 3.0.26-beta.22 alone light blue (the owner 14.12: «можно не золотым а голубым»), 3.0.26-beta.23 gold again
-// (the owner, the blue seen: «хотя давай золотой на снегу», «синий не очень»)
-constexpr float kHaloTint[3] = {1.0f, 0.82f, 0.38f};
-constexpr float kHaloCover = 0.95f;  // the colour's cover a little under the light's brightness
-
-struct Halo {
-    float rgb[3];
-    float a;
-};
-
-// What bit 30 lays (shaders.cpp shade() does the same): `light` the light the game would add - its picture's colour
-// times its alpha; none where it adds none, so its see-through texels and its pulse stay
-inline Halo haloOnSnow(const float light[3]) {
-    const float lum = 0.2126f * light[0] + 0.7152f * light[1] + 0.0722f * light[2];
-    return Halo{{kHaloTint[0], kHaloTint[1], kHaloTint[2]}, std::clamp(lum * kHaloCover, 0.0f, 1.0f)};
 }
 
 }  // namespace uagfx::aicopy

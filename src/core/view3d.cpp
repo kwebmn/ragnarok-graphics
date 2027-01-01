@@ -662,12 +662,6 @@ RaysFade raysFade(float horizon) {
     return {0.45f * horizon, 0.85f * horizon};
 }
 
-float raysShare(float distance, const RaysFade& f) {
-    if (!(f.to > f.from)) return 1.0f;
-    const float t = std::clamp((distance - f.from) / (f.to - f.from), 0.0f, 1.0f);
-    return t >= 1.0f ? kRaysSky : 1.0f + (kRaysSky - 1.0f) * t * t * (3.0f - 2.0f * t);
-}
-
 Ranges rangesFor(bool wanted, bool outdoors, bool hung, bool sea, bool sand, bool snow) {
     if (!wanted || !outdoors || hung) return Ranges::None;
     if (sea) return Ranges::Low;
@@ -721,11 +715,6 @@ int firstStarPart(bool dayCycle, const float mapWay[3]) {
         step = int(std::lround(a * 256.0f)) & 255;
     }
     return kFirstStarPart | step << kFirstStarShift;
-}
-
-void lightWay(const float sun[3], float out[3]) {
-    const bool under = sun[1] > 0.0f;  // the world's y down
-    for (int k = 0; k < 3; ++k) out[k] = under ? -sun[k] : sun[k];
 }
 
 Sky skyOf(float night, bool vault, float overcast, bool gloomy) {

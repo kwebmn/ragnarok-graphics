@@ -203,10 +203,6 @@ float rowOfRise(float rise) {
     if (rise >= kRiseLow) return (kRiseHigh - rise) / (kRiseHigh - kRiseLow) * kRowsOver;
     return kRowsOver + (kRiseLow - rise) / (kRiseLow - kRiseEnd) * (1.0f - kRowsOver);
 }
-float seaMirror(float down, float reflections) {
-    const float flat = 1.0f - std::clamp(down, 0.0f, 1.0f), straight = 0.02f + 0.28f * reflections;
-    return straight + (1.0f - straight) * flat * flat * flat * flat * flat;
-}
 
 bool wanted(bool on, bool wideView, bool outdoors, bool hung) { return on && wideView && outdoors && !hung; }
 

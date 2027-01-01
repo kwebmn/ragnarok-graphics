@@ -55,10 +55,6 @@ inline void depthRow(const View& v, float out[4]) {
 // hides its own hills in order and nothing of the game's lies there
 constexpr float kSqueeze = 10.0f;
 float depthOf(const camera::Projection& p, float zd);
-// 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye, the land past the
-// 3D view's sight green): the view depth of a depth of the picture - depthOf's squeeze undone past the far plane (the
-// shaders' bedDepth, ground_life_ps's what faces up there); the game's own as its projection
-float viewDepthOf(const camera::Projection& p, float depth);
 // 3.0.4-beta.22 (R-ZZN7GY «всеравно осталась черная полоса на воде»): the view depth the own far models and water are
 // drawn from - where the squeeze begins: what the game draws past it (its water, its models up to the far plane) lies
 // behind the own ground's squeezed depth there, though nearer, and is hidden by it (the game's water between 1490 and
@@ -77,21 +73,10 @@ struct Bend {
 constexpr float kBendLeast = 30.0f, kBendMost = 3000.0f;
 Bend bendFor(const float eyeFile[3], float groundFile, float from, float horizon);
 float bendDrop(const Bend& b, float x, float z);
-// 3.0.27-beta.34 (TestHD 18.12 over Izlude in the winter: the far land green past some way off, white with
-// [view3d] world_bend 0): a height of the far land as it lies, the bend's drop taken back - `distance` along the ground
-// from the eye, k signed as the drop lies in the height's places (the world's: the axes' y); the shaders' ground_life_ps
-// measures the snow's water line on it (its Constants.targetSize the bend's from and that k)
-float unbentHeight(float y, float distance, float from, float k);
 // 3.0.24-beta.82 (the desktop check 29.11, izlude from high up: the far landmarks' strip floated over a band of sky):
 // how far under the eye's level the land's own horizon lies - the sine of the eye's line to it (the sky's rise, -dir.y,
 // that far down); 0 with no bend. The strip of the far landmarks goes down by it, its feet on that horizon
 float bendDip(const Bend& b);
-// 3.0.27-beta.52 (TestHD 22.12, alb2trea by night: the sea by the horizon bluer than the sea before it): whether the
-// eye's way `dir` (the file's places, down +y; of any length) meets the sea drawn past the land (outskirts::seaFrame:
-// at `level`, out to half[0] and half[1] from the map's middle), bent by `b` - before the frame's end and the sea's
-// own horizon, past which the bend hides it. Its bed's horizon lies under its own: the sea between the two has nothing
-// drawn under it, as the sky (night_ps's twin: the night is over that sea too)
-bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2], const float dir[3]);
 // 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - 220 over our lake's level at
 // yuno_fild07, 175 at ra_fild09; of 161 maps' only 14 end within 2 of it): the end of its frame, how far out it lies
 // from the map's middle and its level along it - round from its -z end's east corner, a side a unit
@@ -106,10 +91,8 @@ float seaAhead(const SeaRim& rim, const float eye[3], const float dir[3], float 
 // the file's places (rows: right, down, ahead, the eye), the sides' places across the view at a unit's depth
 void seaAcross(const SeaRim& rim, const float toWorld[12], float left, float right, float ours, float out[3]);
 // 3.0.24-beta.99 (a dashed slit along payon's river seam: the game's water waves at its edge, a neighbour's lies flat):
-// whether a vertex (the map's middle at 0, x and z) lies on the map's outline at a whole corner (gx, gy) - within
-// 0.05 of a cell
-bool outlineCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy);
-// 3.0.24-beta.100: a whole corner of the map's grid, on its outline or inside (the water over our healed lids)
+// whether a vertex (the map's middle at 0, x and z) lies at a whole corner (gx, gy) of the map's grid - within 0.05 of
+// a cell; 3.0.24-beta.100: inside its outline too (the water over our healed lids)
 bool gridCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy);
 void bendPlace(const Bend& b, float f[3]);
 // a box (the file's places) grown down by the most its land drops - the farthest of its corners' drop
@@ -250,7 +233,6 @@ std::vector<SeaBlock> seaBlocksOf(std::vector<float>& frame, float side);
 // `gone` (3.0.27-beta.62): the cells the land past the edges lies over - their slopes not in it, no cell but them
 // flat
 std::vector<float> cornerNormals(const gnd::Ground& g, const std::vector<uint8_t>* gone = nullptr);
-float reliefLight(const float n[3], const float toSun[3], float ambient, float strength);
 // 3.0.27-beta.47 (54127 corners of the 74 rings' seams, by this light alone 6.2 % over a tenth apart): the same for the
 // neighbours' ground and the land past the edges, each of their vertices by its own normal (some 990 000 a map) - all
 // that is the light's own worked out once

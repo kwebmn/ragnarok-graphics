@@ -41,16 +41,20 @@ std::vector<float> nearPits(int w, int h, const std::vector<uint8_t>& pitPoint) 
 
 int in127(float share) { return int(std::floor(std::clamp(share, 0.0f, 1.0f) * 127.0f + 0.5f)); }
 
+struct Corner {
+    float height = 0.0f;
+    int low = 0;
+};
+Corner unpack(float texel) {  // pack undone
+    const float steps = std::floor(texel / 256.0f);
+    return {steps / kSteps, int(texel - steps * 256.0f)};
+}
+
 }  // namespace
 
 float pack(float height, int low) {
     const float steps = std::floor(std::clamp(height, -kNoGround, kNoGround) * kSteps + 0.5f);
     return steps * 256.0f + float(std::clamp(low, 0, 255));
-}
-
-Corner unpack(float texel) {
-    const float steps = std::floor(texel / 256.0f);
-    return {steps / kSteps, int(texel - steps * 256.0f)};
 }
 
 Map of(const gnd::Ground& g, const std::vector<uint8_t>& pits, float originX, float originY) {
@@ -250,46 +254,6 @@ void addLand(Map& m, const terrain::Mesh& land, int width, int height) {
     m.texels = std::move(texels);
 }
 
-namespace {
-
-// a cell of either grid at (gx, gy) of its cells, its first row `row` of the texture; false: off it
-bool cellAt(const Map& m, float gx, float gy, int row, int width, int height, Place& out) {
-    const int cx = int(std::floor(gx)), cy = int(std::floor(gy));
-    if (cx < 0 || cy < 0 || cx >= width || cy >= height) return false;
-    const float fx = gx - float(cx), fy = gy - float(cy);
-    const float weigh[4] = {(1.0f - fx) * (1.0f - fy), fx * (1.0f - fy), (1.0f - fx) * fy, fx * fy};
-    const float* t = &m.texels[(size_t(row + cy) * size_t(m.stride) + size_t(cx)) * 4];
-    float low = kNoGround, high = -kNoGround;
-    for (int k = 0; k < 4; ++k) {
-        const Corner c = unpack(t[k]);
-        out.ground = c.height < kNoGround;
-        out.height += c.height * weigh[k];
-        out.hold += out.ground ? float(c.low % 128) / 127.0f * weigh[k] : 0.0f;
-        out.pit += (out.ground ? (c.low >= 128 ? 1.0f : 0.0f) : float(c.low) / 127.0f) * weigh[k];
-        low = std::min(low, c.height), high = std::max(high, c.height);
-    }
-    out.range = high - low;
-    return true;
-}
-
-}  // namespace
-
-bool at(const Map& m, float x, float z, Place& out) {
-    out = Place{};
-    if (m.empty() || m.texels.size() < size_t(m.stride) * size_t(m.rows) * 4) return false;
-    const float gx = x / m.side + m.originX, gy = z / m.side + m.originY;
-    const bool on = cellAt(m, gx, gy, 0, m.width, m.height, out);
-    if (on && out.ground) return true;
-    Place land;  // 3.0.27-beta.53
-    constexpr float kStep = float(kLandCell);
-    if (!cellAt(m, gx / kStep + m.landX, gy / kStep + m.landY, m.height + 1, m.landWidth, m.landHeight, land) ||
-        !land.ground)
-        return on;
-    land.pit = out.pit;
-    out = land;
-    return true;
-}
-
 size_t addWaters(Map& m, const terrain::Mesh& water, size_t firstChunk, const std::vector<float>& frame, int width,
                  int height) {
     if (m.landWidth <= 0 || m.landHeight <= 0 || m.ownWidth > 0 || width <= 0 || height <= 0) return 0;
@@ -350,46 +314,6 @@ size_t addWaters(Map& m, const terrain::Mesh& water, size_t firstChunk, const st
     }
     for (size_t t = 0; t + 9 <= frame.size(); t += 9) lay(&frame[t], &frame[t + 3], &frame[t + 6]);
     return told;
-}
-
-float lineAt(const Map& m, float x, float z, float ours) {
-    const float gx = x / m.side, gy = z / m.side;  // cells from our own map's middle
-    if (m.ownWidth <= 0 ||
-        (std::fabs(gx) * 2.0f <= float(m.ownWidth) && std::fabs(gy) * 2.0f <= float(m.ownHeight)))
-        return ours;
-    // from the land's first cell's middle: the four middles round the place
-    const float ax = (gx + m.originX) / float(kLandCell) + m.landX - 0.5f;
-    const float ay = (gy + m.originY) / float(kLandCell) + m.landY - 0.5f;
-    const int cx = int(std::floor(ax)), cy = int(std::floor(ay));
-    float sum = 0.0f, weigh = 0.0f;
-    bool wet = false;  // the cell it lies in
-    for (int k = 0; k < 4; ++k) {
-        const int i = cx + (k & 1), j = cy + (k >> 1);
-        if (i < 0 || j < 0 || i >= m.landWidth || j >= m.landHeight) continue;
-        const size_t row = size_t(m.height + 1 + m.landHeight + j / 2);
-        const float level = m.texels[(row * size_t(m.stride) + size_t(i / 2)) * 4 + size_t((j & 1) * 2 + (i & 1))];
-        if (level >= kNoWater) continue;
-        const float u = (k & 1) ? ax - float(cx) : 1.0f - (ax - float(cx));
-        const float v = (k >> 1) ? ay - float(cy) : 1.0f - (ay - float(cy));
-        sum += level * u * v, weigh += u * v;
-        wet |= u >= 0.5f && v >= 0.5f;
-    }
-    return wet ? sum / weigh : kNoWater;
-}
-
-Stand standOf(float y, float byCells, bool inside, const Place* drawn) {
-    Stand s{inside ? byCells - y : 0.0f, std::fabs(byCells - y)};
-    if (drawn && drawn->ground) {
-        const float byDrawn = drawn->height - y;
-        s.over = inside ? std::min(s.over, byDrawn) : byDrawn;
-        if (!inside) s.off = std::fabs(byDrawn);
-    }
-    return s;
-}
-
-float roofShare(float over) {
-    const float t = std::clamp((over - 10.0f) / 8.0f, 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
 }
 
 }  // namespace uagfx::snowhold

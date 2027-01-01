@@ -99,7 +99,6 @@ TEST(night_the_painted_land_in_the_drawn_worlds_light) {
     const std::string panorama = s.substr(land, sky - land), pass = s.substr(night, s.find("\n}\n", night) - night);
     CHECK(panorama.find("nightOf(") != std::string::npos);
     CHECK(pass.find("nightOf(") != std::string::npos);
-    CHECK(panorama.find("1.25)") != std::string::npos);  // horizon::kReliefMost
 }
 
 TEST(night_none_with_the_effects_set_off) {

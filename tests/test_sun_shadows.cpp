@@ -18,11 +18,33 @@
 #include "core/settings/schema.hpp"
 #include "core/sun_shadows.hpp"
 #include "core/terrain.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
 
 namespace {
+
+// the shaders' own look at a place among the map's tops (sun_shadow_ps), told them as the renderer does
+struct Top {
+    float there = 0.0f, real = 1.0f, painted = 1.0f;
+};
+struct TopsOnCard : hlsl::Shader {
+    TopsOnCard(const sun_shadows::Tops& t, float zoom) {
+        if (!t.texels.empty()) tex0.take(t.texels, t.width, t.height);
+        holeF = 1.0f / zoom;
+    }
+    Top at(const float place[3], const float way[3], float away) const {
+        const hlsl::float3 top = sunTopAt({place[0], place[1], place[2]}, {way[0], way[1], way[2]}, away);
+        return {top.x, top.y, top.z};
+    }
+};
+// how light it is left there: `facing` its facet's way to the sun, `shade` as dark as the map's own shadows
+float laidOver(const Top& top, float shadowed, float facing, float inside, float shade) {
+    hlsl::Shader s;
+    s.twinH = shade;
+    return s.sunLaid({top.there, top.real, top.painted}, shadowed, hlsl::saturate(facing * 4.0f), inside);
+}
 
 float dot3(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
 
@@ -143,6 +165,12 @@ TEST(sun_shadows_their_end_goes_on_with_the_eye) {
     const float toSun[3] = {0.5f, -0.7071f, 0.5f};
     const int side = sun_shadows::kTexels;
     const float spot[3] = {550.0f, -20.0f, 300.0f};
+    hlsl::Shader s;
+    s.uiPixels.w = float(sun_shadows::kTexels);
+    const auto insideOf = [&s](const float place[3], const float aside[2]) {
+        s.holeUy = aside[0], s.holeUz = aside[1];
+        return s.sunInside({place[0], place[1], place[2]});
+    };
     float before = -1.0f, most = 0.0f, least = 1.0f;
     for (int k = 0; k <= 800; ++k) {
         const float focus[3] = {60.0f + 0.2f * float(k), -20.0f, 300.0f};
@@ -151,7 +179,7 @@ TEST(sun_shadows_their_end_goes_on_with_the_eye) {
         float place[3], aside[2];
         sun_shadows::placeIn(b, spot, place);
         sun_shadows::asideOf(b, focus, aside);
-        const float inside = sun_shadows::insideOf(place, aside);
+        const float inside = insideOf(place, aside);
         if (before >= 0.0f) CHECK(std::fabs(inside - before) < 0.012f);  // 0.2 units of 38 to ease over
         before = inside, most = std::max(most, inside), least = std::min(least, inside);
         if (inside > 0.0f)
@@ -159,20 +187,20 @@ TEST(sun_shadows_their_end_goes_on_with_the_eye) {
     }
     CHECK(least == 0.0f && most > 0.99f);
     const float middle[3] = {0.5f, 0.5f, 0.5f}, none[2] = {0.0f, 0.0f};
-    CHECK(sun_shadows::insideOf(middle, none) == 1.0f);
-    const float quarter[3] = {0.5f, 1.0f - 0.0078125f - 0.25f * sun_shadows::kEase, 0.5f};  // eased as the shader's
-    CHECK(std::fabs(sun_shadows::insideOf(quarter, none) - 0.15625f) < 1e-3f);
+    CHECK(insideOf(middle, none) == 1.0f);
+    const float quarter[3] = {0.5f, 1.0f - 0.0078125f - 0.25f * 0.06f, 0.5f};  // eased as the shader's
+    CHECK(std::fabs(insideOf(quarter, none) - 0.15625f) < 1e-3f);
     // the focus at the farthest from the middle: nothing at the map's very edge, on either side
     const float off = 0.5f * float(sun_shadows::kBoxStep) / float(side);
     for (int axis = 0; axis < 2; ++axis)
         for (const float way : {-1.0f, 1.0f}) {
             float edge[3] = {0.5f, 0.5f, 0.5f}, aside[2] = {0.0f, 0.0f};
             edge[axis] = 0.5f + 0.5f * way, aside[axis] = off * way;
-            CHECK(sun_shadows::insideOf(edge, aside) == 0.0f);
+            CHECK(insideOf(edge, aside) == 0.0f);
         }
     // deeper than the box and over it: no shadow told
     const float under[3] = {0.5f, 0.5f, 1.0f}, over[3] = {0.5f, 0.5f, 0.0f};
-    CHECK(sun_shadows::insideOf(under, none) == 0.0f && sun_shadows::insideOf(over, none) == 0.0f);
+    CHECK(insideOf(under, none) == 0.0f && insideOf(over, none) == 0.0f);
 }
 
 TEST(sun_shadows_the_box_ahead_of_the_eye) {
@@ -625,15 +653,16 @@ TEST(sun_shadows_the_rings_cells_beside_ours) {
                                                     atlas, light, taken, &ring, ring.chunks.size());
     CHECK_EQ(t.width, 4 * 10);
     CHECK_EQ(t.height, 4 * 7);
+    const TopsOnCard card(t, g.zoom);
     const auto at = [&](float x, float y, float z) {
         const float place[3] = {x, y, z};
-        return sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f);
+        return card.at(place, kUp, 0.0f);
     };
     // on both its triangles, at the height drawn there
     for (const float x : {-45.0f, -35.0f, -25.0f}) {
         const float z = x == -25.0f ? -10.0f : 0.0f;  // the one over a cell of ours
-        const sun_shadows::Top lower = at(x - 2.5f, -9.0f * 0.25f - 3.0f * 0.25f, z - 2.5f);
-        const sun_shadows::Top upper = at(x + 2.5f, -9.0f + 6.0f * 0.25f, z + 2.5f);
+        const Top lower = at(x - 2.5f, -9.0f * 0.25f - 3.0f * 0.25f, z - 2.5f);
+        const Top upper = at(x + 2.5f, -9.0f + 6.0f * 0.25f, z + 2.5f);
         CHECK(lower.there > 0.999f && std::fabs(lower.painted - 100.0f / 180.0f) < 1e-3f);
         CHECK(upper.there > 0.999f && std::fabs(upper.painted - 100.0f / 180.0f) < 1e-3f);
         CHECK(at(x, 9.0f, z).there < 0.001f);
@@ -713,6 +742,7 @@ TEST(sun_shadows_a_top_found_on_rough_ground) {
     const terrain::Mesh smooth = terrain::build(g, 3, atlas);
     const sun_shadows::Tops t =
         sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+    const TopsOnCard card(t, g.zoom);
     size_t missed = 0, apart = 0, over = 0, leaning = 0, lost = 0;
     for (const terrain::Batch& b : smooth.batches)
         for (uint32_t i = 0; b.layer == terrain::kGround && i + 2 < b.indexCount; i += 3) {
@@ -732,15 +762,15 @@ TEST(sun_shadows_a_top_found_on_rough_ground) {
             }
             for (const float y : {drawn, plain, (drawn + plain) * 0.5f}) {
                 const float place[3] = {p[0], y, p[2]};
-                missed += sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f).there < 0.99f ? 1 : 0;
+                missed += card.at(place, kUp, 0.0f).there < 0.99f ? 1 : 0;
             }
             apart += std::fabs(drawn - plain) > 2.0f * std::sqrt(1.0f + slope[0]) ? 1 : 0;
             const float higher[3] = {p[0], std::min(drawn, plain) - 1.1f * std::sqrt(1.0f + slope[0]), p[2]};
-            over += sun_shadows::topAt(t, g.zoom, higher, kUp, 0.0f).there > 0.01f ? 1 : 0;
+            over += card.at(higher, kUp, 0.0f).there > 0.01f ? 1 : 0;
             // an upright facet by it: its own where the ground drawn far is steep there
             if (slope[1] < 0.6f || slope[0] > 0.4f) continue;
             const float by[3] = {p[0], std::min(drawn, plain) - 0.3f, p[2]};
-            ++leaning, lost += sun_shadows::topAt(t, g.zoom, by, kWest, 0.0f).there < 0.99f ? 1 : 0;
+            ++leaning, lost += card.at(by, kWest, 0.0f).there < 0.99f ? 1 : 0;
         }
     CHECK_EQ(missed, size_t(0));
     CHECK_EQ(over, size_t(0));
@@ -754,9 +784,10 @@ TEST(sun_shadows_a_top_found_by_its_place) {
     const terrain::Mesh smooth = terrain::build(g, 3, atlas);
     const sun_shadows::Tops t =
         sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+    const TopsOnCard card(t, g.zoom);
     const auto at = [&](float x, float y, float z, float away) {
         const float place[3] = {x, y, z};
-        return sun_shadows::topAt(t, g.zoom, place, kUp, away);
+        return card.at(place, kUp, away);
     };
     // each of the smooth mesh's triangles is found on it: at its middle, by its own plain
     size_t missed = 0, told = 0;
@@ -773,7 +804,7 @@ TEST(sun_shadows_a_top_found_by_its_place) {
         }
     CHECK_EQ(missed, size_t(0));
     CHECK_EQ(told, size_t(6 * 3 * 18));
-    const sun_shadows::Top slope = at(-5.0f, -20.0f, 0.0f, 0.0f);
+    const Top slope = at(-5.0f, -20.0f, 0.0f, 0.0f);
     CHECK(slope.there > 0.999f && slope.real < 0.001f && std::fabs(slope.painted - 0.4f) < 1e-3f);
     // how far off it lies is asked square to it: on the slope, four times as steep as it is wide, 2 over is on it still
     CHECK(at(-5.0f, -22.0f, 0.0f, 0.0f).there > 0.999f && at(5.0f, -2.0f, 0.0f, 0.0f).there < 0.001f);
@@ -783,7 +814,7 @@ TEST(sun_shadows_a_top_found_by_its_place) {
     // an upright facet by the ground: a house's foot on the flat, not the ground's; on the slope it may be its own
     const auto upright = [&](float x, float y, float away = 0.0f) {
         const float place[3] = {x, y, 0.0f};
-        return sun_shadows::topAt(t, g.zoom, place, kWest, away).there;
+        return card.at(place, kWest, away).there;
     };
     CHECK(upright(5.0f, -0.3f) < 0.001f && upright(-22.0f, -40.3f) < 0.001f && upright(-5.0f, -21.0f) > 0.999f);
     CHECK(upright(5.0f, -0.05f) > 0.999f);  // on it to a hair: the ground, seen between two leaves
@@ -792,7 +823,7 @@ TEST(sun_shadows_a_top_found_by_its_place) {
     // far off, where a pixel's depth tells its place less well, by more
     CHECK(at(5.0f, -3.0f, 0.0f, 100.0f).there < 0.001f && at(5.0f, -3.0f, 0.0f, 1400.0f).there > 0.999f);
     CHECK(at(31.0f, -20.0f, 0.0f, 0.0f).there < 0.001f && at(0.0f, 0.0f, 15.1f, 0.0f).there < 0.001f);
-    CHECK(sun_shadows::topAt(sun_shadows::Tops{}, 10.0f, kOverWest, kUp, 0.0f).there < 0.001f);
+    CHECK(TopsOnCard(sun_shadows::Tops{}, 10.0f).at(kOverWest, kUp, 0.0f).there < 0.001f);
 }
 
 // the walls of its steps are painted by the same rule (180 maps: turned from the sun or shaded by the ground - wholly
@@ -806,12 +837,12 @@ TEST(sun_shadows_a_wall_as_its_makers_painted_it) {
         const terrain::Mesh smooth = terrain::build(g, 3, atlas);
         const sun_shadows::Tops t =
             sun_shadows::topsOf(smooth, g.width, g.height, g.zoom, kOverWest, atlas, sun_shadows::sunlessOf(g), {});
+        const TopsOnCard card(t, g.zoom);
         const auto at = [&](float x, float y, float z, const float n[3], float away) {  // x across the wall
             const float place[3] = {turned ? z : x, y, turned ? x : z};
             const float way[3] = {turned ? n[2] : n[0], n[1], turned ? n[0] : n[2]};
-            const sun_shadows::Top top = sun_shadows::topAt(t, g.zoom, place, way, away);
-            return top.there > 0.999f ? sun_shadows::laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) : top.there < 0.001f ? 9.0f
-                                                                                                                : 5.0f;
+            const Top top = card.at(place, way, away);
+            return top.there > 0.999f ? laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) : top.there < 0.001f ? 9.0f : 5.0f;
         };
         size_t walls = 0, missed = 0;  // each of the mesh's walls, all of it: no shade over it
         for (const terrain::Batch& b : smooth.batches)
@@ -822,8 +853,8 @@ TEST(sun_shadows_a_wall_as_its_makers_painted_it) {
                 if (!terrain::isWall(*v[0])) continue;
                 float p[3];
                 for (int k = 0; k < 3; ++k) p[k] = (v[0]->pos[k] + v[1]->pos[k] + v[2]->pos[k]) / 3.0f;
-                const sun_shadows::Top top = sun_shadows::topAt(t, g.zoom, p, v[0]->normal, 0.0f);
-                missed += std::fabs(sun_shadows::laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) - 1.0f) > 1e-4f ? 1 : 0;
+                const Top top = card.at(p, v[0]->normal, 0.0f);
+                missed += std::fabs(laidOver(top, 1.0f, 0.5f, 1.0f, 0.5f) - 1.0f) > 1e-4f ? 1 : 0;
                 ++walls;
             }
         CHECK_EQ(walls, size_t(2 * 2));
@@ -847,29 +878,29 @@ TEST(sun_shadows_a_wall_as_its_makers_painted_it) {
         for (const float y : {-10.0f, 40.0f}) {
             const float place[3] = {turned ? 0.0f : 20.0f, y, turned ? 20.0f : 0.0f};
             const float way[3] = {turned ? 0.0f : -1.0f, 0.0f, turned ? -1.0f : 0.0f};
-            CHECK(sun_shadows::topAt(half, g.zoom, place, way, 0.0f).there < 0.001f);
+            CHECK(TopsOnCard(half, g.zoom).at(place, way, 0.0f).there < 0.001f);
         }
         CHECK_EQ(at(20.0f, -10.0f, 10.0f, kWest, 0.0f), 9.0f);  // where they left none ours stands (core/ground_steps)
         for (float z = -14.5f; z < 15.0f; z += 1.0f) {  // the light of the tops by it told as it is
             const float place[3] = {turned ? z : 20.5f, -20.0f, turned ? 20.5f : z};
-            CHECK(std::fabs(sun_shadows::topAt(t, g.zoom, place, kUp, 0.0f).painted - 1.0f) < 1e-4f);
+            CHECK(std::fabs(card.at(place, kUp, 0.0f).painted - 1.0f) < 1e-4f);
         }
     }
 }
 
 TEST(sun_shadows_a_cliffs_foot_in_one_shade) {
     // a place of the map's own ground turned from the sun: as its makers painted it, whatever its facet's way
-    const sun_shadows::Top turned{1.0f, 0.0f, 0.45f}, flat{1.0f, 1.0f, 0.5f}, none{};
+    const Top turned{1.0f, 0.0f, 0.45f}, flat{1.0f, 1.0f, 0.5f}, none{};
     for (const float facing : {-0.3f, 0.01f, 0.06f, 0.14f, 0.24f})
         for (const float shadowed : {0.0f, 0.4f, 1.0f})
-            CHECK(std::fabs(sun_shadows::laidOver(turned, shadowed, facing, 1.0f, 0.55f) - 0.45f) < 1e-5f);
+            CHECK(std::fabs(laidOver(turned, shadowed, facing, 1.0f, 0.55f) - 0.45f) < 1e-5f);
     // facing it: the real shadow alone, all of it whatever the facet, none of the painted one
-    CHECK(std::fabs(sun_shadows::laidOver(flat, 1.0f, 0.1f, 1.0f, 0.55f) - 0.55f) < 1e-5f);
-    CHECK(std::fabs(sun_shadows::laidOver(flat, 0.0f, 0.7f, 1.0f, 0.55f) - 1.0f) < 1e-5f);
+    CHECK(std::fabs(laidOver(flat, 1.0f, 0.1f, 1.0f, 0.55f) - 0.55f) < 1e-5f);
+    CHECK(std::fabs(laidOver(flat, 0.0f, 0.7f, 1.0f, 0.55f) - 1.0f) < 1e-5f);
     // past the box, where there are no real ones, the painted ones again
-    CHECK(std::fabs(sun_shadows::laidOver(flat, 0.0f, 0.7f, 0.0f, 0.55f) - 0.5f) < 1e-5f);
+    CHECK(std::fabs(laidOver(flat, 0.0f, 0.7f, 0.0f, 0.55f) - 0.5f) < 1e-5f);
     // what is no top of ours keeps its painted light: by its own way to the sun, as before
-    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.01f, 1.0f, 0.5f) - 0.98f) < 1e-5f);
-    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.7f, 1.0f, 0.5f) - 0.5f) < 1e-5f);
-    CHECK(std::fabs(sun_shadows::laidOver(none, 1.0f, 0.7f, 0.0f, 0.5f) - 1.0f) < 1e-5f);
+    CHECK(std::fabs(laidOver(none, 1.0f, 0.01f, 1.0f, 0.5f) - 0.98f) < 1e-5f);
+    CHECK(std::fabs(laidOver(none, 1.0f, 0.7f, 1.0f, 0.5f) - 0.5f) < 1e-5f);
+    CHECK(std::fabs(laidOver(none, 1.0f, 0.7f, 0.0f, 0.5f) - 1.0f) < 1e-5f);
 }

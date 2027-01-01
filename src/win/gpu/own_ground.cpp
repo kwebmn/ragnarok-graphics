@@ -1290,7 +1290,7 @@ bool Renderer::Impl::drawOwnGround() {
             }
     }
     // 3.0.4-beta.26 (the user chose «Свет своего мира»): the smooth hills' light worked out on the own ground itself
-    // (own_ground::reliefLight, as hillLight) from its corners' normals - near and past the game's far plane alike -,
+    // (own_ground::Relief, as hillLight) from its corners' normals - near and past the game's far plane alike -,
     // baked into its vertices' colours; made again when the sun, the light all round or the strength moved
     const bool relief = hillsWanted() && !g->cornerNormals.empty();
     float sun[3] = {0.0f, -1.0f, 0.0f};

@@ -681,7 +681,7 @@ TEST(outskirts_dry_land_not_lit_by_a_drop_under_the_water) {
     CHECK(last > 0.8f * flat && line > 0.8f * flat);
 }
 
-// 3.0.27-beta.47: the smooth hills' light (own_ground::reliefLight) goes on over the land - its vertices carry the
+// 3.0.27-beta.47: the smooth hills' light (own_ground::Relief) goes on over the land - its vertices carry the
 // normals it is worked out of: by our edge the ground's own corners' (Options::normals, own_ground::cornerNormals), by
 // the ring's its corner's (RingCorner::normal), else the land's own slope's; the game's light on it as it was
 TEST(outskirts_carry_the_normals_of_the_hills_light) {

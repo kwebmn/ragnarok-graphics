@@ -7,6 +7,7 @@
 #include "core/horizon.hpp"
 #include "core/real_horizon_mesh.hpp"
 #include "core/horizon_terrain.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -75,11 +76,8 @@ TEST(horizon_strip_rows_under_the_horizon) {
         const float before = 0.4f / (card == 1 ? 192.0f : card == 2 ? 384.0f : 768.0f);
         CHECK(near(horizon::riseOfRow(0.0f) - horizon::riseOfRow(1.0f / rows), before));
     }
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    CHECK(text.find("hzRiseHigh = 0.35, hzRiseLow = -0.05, hzRiseEnd = -0.16, hzRowsOver = 6.0 / 7.0;") !=
-          std::string::npos);
-    CHECK(near(horizon::kRiseHigh, 0.35f) && near(horizon::kRiseLow, -0.05f) && near(horizon::kRiseEnd, -0.16f));
+    const hlsl::Shader s;
+    for (float rise = -0.2f; rise < 0.4f; rise += 0.005f) CHECK(near(s.hzRowOfRise(rise), horizon::rowOfRise(rise)));
 }
 
 TEST(horizon_wanted) {
@@ -160,18 +158,29 @@ TEST(horizon_terrain_march) {
     }
 }
 
-// The panorama's light by the time (the sky pass's twin): the night darker, the dusk warmer than the day; and the
-// land's colour into the screen's (ACES, gamma) the same way in the shader and the preview
+namespace {
+// the light of the land painted on the horizon as the shaders have it: by the time, by the height of what gives it
+struct Light {
+    hlsl::float3 sun, ambient;
+};
+Light lightAt(float night) {
+    Light l;
+    hlsl::Shader().hzLightAt(night, l.sun, l.ambient);
+    return l;
+}
+Light lightAt(float night, float rise) {
+    Light l;
+    hlsl::Shader().hzLightFor(night, rise, l.sun, l.ambient);
+    return l;
+}
+}  // namespace
+
+// The panorama's light by the time: the night darker, the dusk warmer than the day
 TEST(horizon_light_by_the_night) {
-    const horizon::LightSet day = horizon::lightAt(0.0f), dusk = horizon::lightAt(0.5f), night = horizon::lightAt(1.0f);
-    CHECK(night.sun.r + night.sun.g + night.sun.b < 0.25f * (day.sun.r + day.sun.g + day.sun.b));
-    CHECK(night.ambient.b < day.ambient.b);
-    CHECK(dusk.sun.r / dusk.sun.b > day.sun.r / day.sun.b);
-    const horizon::Rgb black = horizon::toDisplay({0, 0, 0}), bright = horizon::toDisplay({4, 4, 4});
-    CHECK(black.r == 0.0f && black.g == 0.0f && black.b == 0.0f);
-    CHECK(bright.r > 0.95f && bright.r <= 1.0f);
-    const horizon::Rgb mid = horizon::toDisplay({0.18f, 0.18f, 0.18f});
-    CHECK(mid.r > 0.3f && mid.r < 0.6f);
+    const Light day = lightAt(0.0f), dusk = lightAt(0.5f), night = lightAt(1.0f);
+    CHECK(night.sun.x + night.sun.y + night.sun.z < 0.25f * (day.sun.x + day.sun.y + day.sun.z));
+    CHECK(night.ambient.z < day.ambient.z);
+    CHECK(dusk.sun.x / dusk.sun.z > day.sun.x / day.sun.z);
 }
 
 // 3.0.22-beta.13 (the owner's R-VDN9YH «над горизонтом ... очень размыто», cmd_fild02): no wall right past the map's
@@ -204,48 +213,43 @@ TEST(horizon_sea_shines_toward_the_horizon) {
     CHECK(horizon::seaShine(0.02f) == horizon::seaShine(-0.02f));
 }
 
-// 3.0.22-beta.15: the panorama's light by the height of what lights it (the sky pass's twin): as before high up; a
-// low sun's warmer; at the horizon and under it none of its own, the ambient left
+// 3.0.22-beta.15: the panorama's light by the height of what lights it: as before high up; a low sun's warmer; at the
+// horizon and under it none of its own, the ambient left
 TEST(horizon_light_by_the_height_of_its_source) {
-    const horizon::LightSet day = horizon::lightAt(0.0f), high = horizon::lightAt(0.0f, 0.7f);
-    CHECK(high.sun.r == day.sun.r && high.sun.g == day.sun.g && high.sun.b == day.sun.b);
-    CHECK(high.ambient.r == day.ambient.r && high.ambient.b == day.ambient.b);
-    const horizon::LightSet low = horizon::lightAt(0.0f, 0.12f);
-    CHECK(low.sun.r / low.sun.b > day.sun.r / day.sun.b);  // golden
-    const horizon::LightSet edge = horizon::lightAt(0.0f, -0.02f), under = horizon::lightAt(1.0f, -0.3f);
-    CHECK(edge.sun.r == 0.0f && edge.sun.g == 0.0f && edge.sun.b == 0.0f);
-    CHECK(under.sun.r == 0.0f && under.ambient.b > 0.0f);
-    const horizon::LightSet moon = horizon::lightAt(1.0f, 0.6f), night = horizon::lightAt(1.0f);
-    CHECK(moon.sun.b == night.sun.b);  // a high moon's light the night's as it was
+    const Light day = lightAt(0.0f), high = lightAt(0.0f, 0.7f);
+    CHECK(hlsl::all(high.sun == day.sun) && hlsl::all(high.ambient == day.ambient));
+    const Light low = lightAt(0.0f, 0.12f);
+    CHECK(low.sun.x / low.sun.z > day.sun.x / day.sun.z);  // golden
+    const Light edge = lightAt(0.0f, -0.02f), under = lightAt(1.0f, -0.3f);
+    CHECK(edge.sun.x == 0.0f && edge.sun.y == 0.0f && edge.sun.z == 0.0f);
+    CHECK(under.sun.x == 0.0f && under.ambient.z > 0.0f);
+    CHECK(lightAt(1.0f, 0.6f).sun.z == lightAt(1.0f).sun.z);  // a high moon's light the night's as it was
 }
 
 // 3.0.27-beta.52 (ra_fild02's west, TestHD 22.12: the painted land over the drawn land's end pale, (231, 220, 181) over
 // (207, 173, 97) - its colours through the tone curve, the drawn world's none): the painted land's texels are what the
 // drawn level land shows; a slope has more or less of the level land's light, by the same light
 TEST(horizon_the_painted_land_as_the_drawn) {
-    const auto unit = [](float x, float y, float z) {
-        const float l = std::sqrt(x * x + y * y + z * z);
-        return horizon::Vec3{x / l, y / l, z / l};
-    };
-    const horizon::Vec3 up{0.0f, 1.0f, 0.0f};
+    const hlsl::Shader s;
+    const auto unit = [](float x, float y, float z) { return hlsl::normalize(hlsl::float3{x, y, z}); };
+    const hlsl::float3 up{0.0f, 1.0f, 0.0f};
     for (const float night : {0.0f, 0.5f, 1.0f})
         for (const float height : {0.1f, 0.7f, 2.0f}) {
-            const horizon::Vec3 toward = unit(0.5f, height, 0.5f);
-            const horizon::Rgb level = horizon::reliefOf(night, up, toward, 1.0f);
-            CHECK(std::fabs(level.r - 1.0f) < 1e-5f && std::fabs(level.g - 1.0f) < 1e-5f &&
-                  std::fabs(level.b - 1.0f) < 1e-5f);
-            const horizon::Rgb facing = horizon::reliefOf(night, toward, toward, 1.0f);
-            CHECK(facing.r >= 1.0f && facing.r <= horizon::kReliefMost && facing.b <= horizon::kReliefMost);
+            const hlsl::float3 toward = unit(0.5f, height, 0.5f);
+            const hlsl::float3 level = s.hzRelief(night, up, toward, 1.0f);
+            CHECK(hlsl::all(hlsl::abs(level - 1.0f) < 1e-5f));
+            const hlsl::float3 facing = s.hzRelief(night, toward, toward, 1.0f);
+            CHECK(facing.x >= 1.0f && hlsl::all(facing <= 1.25f));  // the game's light stops at a picture's colours
         }
-    const horizon::Vec3 toward = unit(0.5f, 0.7f, 0.5f);
-    const horizon::Rgb away = horizon::reliefOf(0.0f, unit(-1.0f, 0.0f, -1.0f), toward, 1.0f);
-    CHECK(away.r > 0.15f && away.r < 0.4f && away.b > away.r);  // a wall in shade: a third of it, bluer
-    CHECK(horizon::reliefOf(0.0f, up, toward, 0.0f).r < 0.4f);  // in a painted shadow
+    const hlsl::float3 toward = unit(0.5f, 0.7f, 0.5f);
+    const hlsl::float3 away = s.hzRelief(0.0f, unit(-1.0f, 0.0f, -1.0f), toward, 1.0f);
+    CHECK(away.x > 0.15f && away.x < 0.4f && away.z > away.x);  // a wall in shade: a third of it, bluer
+    CHECK(s.hzRelief(0.0f, up, toward, 0.0f).x < 0.4f);         // in a painted shadow
     // the texel's colour as shown: on level ground its own, no curve
-    const horizon::Rgb sand = horizon::landShown({144.0f / 255.0f, 98.0f / 255.0f, 41.0f / 255.0f}, {1.0f, 1.0f, 1.0f});
-    CHECK(std::fabs(sand.r - 0.771f) < 0.002f && std::fabs(sand.g - 0.647f) < 0.002f &&
-          std::fabs(sand.b - 0.436f) < 0.002f);
-    CHECK(horizon::landShown({0.9f, 0.9f, 0.9f}, {1.25f, 1.25f, 1.25f}).g == 1.0f);  // no more than white
+    const hlsl::float3 texel{144.0f / 255.0f, 98.0f / 255.0f, 41.0f / 255.0f}, level{1.0f, 1.0f, 1.0f};
+    const hlsl::float3 sand{0.771f, 0.647f, 0.436f};
+    CHECK(hlsl::all(hlsl::abs(s.hzShown(texel, level) - sand) < 0.002f));
+    CHECK(s.hzShown(level * 0.9f, level * 1.25f).y == 1.0f);  // no more than white
 }
 
 // 3.0.22-beta.16 (the owner's R-PTSZNW «горы в небе», R-VT7R3Q, prt_fild08): far peaks capped with snow, not white
@@ -262,11 +266,10 @@ TEST(horizon_far_peaks_only_capped_with_snow) {
 // 3.0.22-beta.16 (R-PTSZNW, R-VT7R3Q): the far land's air a shade darker and bluer than the sky at the horizon - hazed
 // into the sky's own colour its feet were lost in the sky, the peaks hung in it
 TEST(horizon_air_darker_and_bluer_than_the_horizon) {
-    const horizon::Rgb sky{0.80f, 0.86f, 0.95f};
-    const horizon::Rgb air = horizon::airOf(sky);
-    CHECK(air.r < sky.r && air.g < sky.g && air.b < sky.b);
-    CHECK(air.b / air.r > sky.b / sky.r);
-    CHECK(air.r > 0.6f * sky.r);
+    const hlsl::float3 sky{0.80f, 0.86f, 0.95f}, air = hlsl::Shader().hzAir(sky);
+    CHECK(hlsl::all(air < sky));
+    CHECK(air.z / air.x > sky.z / sky.x);
+    CHECK(air.x > 0.6f * sky.x);
 }
 
 // 3.0.22-beta.17 (the owner's R-AN347W, jawaii: snowy Alps behind a tropical island - no region of its own, the
@@ -350,44 +353,3 @@ TEST(horizon_sea_under_its_horizon) {
     CHECK(!land.hit && land.coverage == 0.0f);
 }
 
-// 3.0.27-beta.58 (moc_fild12, louyang looking over the sea from above: a paler band between the end of the drawn sea
-// and the sky): the painted sea mirrors the sky as the drawn one does - the steeper the look the less of it, and the
-// sky as high over the horizon as the look goes under it
-// 3.0.27-beta.59 (F135; lou_fild01, Alberta from above, TestHD 23.12: the painted sea a dark band past the end of the
-// drawn one, 8-25 of 255 darker): by the drawn one's own numbers (water_ps) - its share by [effects] water_reflections,
-// not cut at 0.55, the body half the water's picture, and the sky with its clouds and the sun's halo, not a bare one
-TEST(horizon_the_far_sea_mirrors_as_the_drawn) {
-    const auto share = [](float down, float reflections, float is) {
-        return std::fabs(horizon::seaMirror(down, reflections) - is) < 0.002f;
-    };
-    CHECK(share(0.0f, 0.5f, 1.0f) && share(0.1f, 0.5f, 0.656f) && share(-0.3f, 0.5f, 1.0f));
-    CHECK(share(0.1874f, 0.5f, 0.4575f) && share(1.0f, 0.5f, 0.16f));
-    CHECK(share(0.1f, 0.0f, 0.5987f) && share(0.1f, 1.0f, 0.7133f) && share(1.0f, 0.0f, 0.02f));
-    for (float d = 0.0f; d < 0.99f; d += 0.01f)
-        CHECK(horizon::seaMirror(d + 0.01f, 0.5f) <= horizon::seaMirror(d, 0.5f) + 1e-6f);
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    const auto part = [&text](const char* begin, const char* end) {
-        const size_t from = text.find(begin), to = from == std::string::npos ? from : text.find(end, from + 1);
-        CHECK(from != std::string::npos && to != std::string::npos);
-        return from != std::string::npos && to != std::string::npos ? text.substr(from, to - from) : std::string();
-    };
-    const auto has = [](const std::string& where, const char* what) { return where.find(what) != std::string::npos; };
-    const std::string drawn = part("float4 water(WaterIn i)", "\n}\n");
-    const std::string panorama = part("float3 skyPanorama(", "\n}\n");
-    const std::string fill = part("float4 sky3d_ps(", "\n}\n");
-    // the share, one formula in both
-    CHECK(has(drawn, "float f0r = lerp(0.02, 0.3, twinX);") && has(panorama, "float f0r = lerp(0.02, 0.3, seaShare);"));
-    CHECK(has(drawn, "float fresnel = f0r + (1.0 - f0r) * pow(1.0 - ndv, 5.0);"));
-    CHECK(has(panorama, "float mirror = f0r + (1.0 - f0r) * pow(1.0 - saturate(dir.y), 5.0);"));
-    // the body of deep water: 0.45 of its picture, then a tenth of it over that (core realhz::waterBody undone)
-    CHECK(has(drawn, "tint * 0.45, absorb)") && has(drawn, "body = lerp(body, tint, 0.1);"));
-    CHECK(has(panorama, "pow(max(albedo / 0.16, 0.0), 1.0 / 2.2) * 0.505"));
-    const float one[3] = {1.0f, 1.0f, 1.0f};
-    float texel[3];
-    realhz::waterBody(one, texel);
-    CHECK(std::fabs(texel[0] - 0.16f) < 1e-6f);
-    // the sky it mirrors: the open sky's along the way back up, as the drawn one's (reflect by a flat face)
-    CHECK(has(panorama, "mirrored * 0.92, mirror)"));
-    CHECK(has(fill, "skyOpen(float3(dir.x, -dir.y, dir.z)"));
-}

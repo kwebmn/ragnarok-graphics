@@ -6,11 +6,13 @@
 
 #include "core/game_camera.hpp"
 #include "core/gnd.hpp"
+#include "core/hills.hpp"
 #include "core/map_axes.hpp"
 #include "core/outskirts.hpp"
 #include "core/own_ground.hpp"
 #include "core/view3d.hpp"
 #include "core/water.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -444,7 +446,7 @@ TEST(own_ground_colourss_its_corners_once_and_its_points_between_them) {
     const std::vector<float> lights = own_ground::cornerLights(n, toSun, 0.55f, 1.0f);
     CHECK_EQ(lights.size(), size_t(3 * 2));
     for (size_t k = 0; k < lights.size(); ++k)
-        CHECK(std::fabs(lights[k] - own_ground::reliefLight(&n[k * 3], toSun, 0.55f, 1.0f)) < 1e-6f);
+        CHECK_EQ(lights[k], own_ground::Relief(toSun, 0.55f, 1.0f).at(&n[k * 3]));
     // between: corner (0, 0) of the slope and corner (1, 0) shared by both cells - half way along the first cell
     const float half = own_ground::lightAt(lights, g.width, g.height, g.zoom, -5.0f, -5.0f);
     CHECK(std::fabs(half - 0.5f * (lights[0] + lights[1])) < 1e-5f);
@@ -483,8 +485,17 @@ TEST(own_ground_the_hills_light_by_a_vertexs_normal) {
     CHECK(near(half.at(off), 1.0f + (0.676f / 0.91f - 1.0f) * 0.6f));  // 0.55 + 0.45 x 0.28
     const float back[3] = {-1.0f, 0.0f, 0.0f};
     CHECK(near(own_ground::Relief(toSun, 0.0f, 1.0f).at(back), 0.6f));  // 0.6 the least
-    for (const float* n : {flat, to, off, back})
-        CHECK_EQ(half.at(n), own_ground::reliefLight(n, toSun, 0.55f, 0.6f));
+    // the card's over the game's own ground (hillLight), its corners' normals packed (core/hills): the same
+    for (const float* n : {flat, to, off, back}) {
+        hlsl::Shader s;
+        s.r0 = s.r4 = s.r8 = 1.0f;
+        s.sceneDepth.make(2, 2);
+        s.sceneDepth.texels.assign(4, hills::pack(n[0], n[2]));
+        s.sourceRect = {0.0f, 0.0f, 1.0f, 2.0f + 1024.0f * 2.0f};
+        s.sourceClamp = {toSun[0], toSun[1], toSun[2], 0.0f};
+        s.footprint = 0.6f, s.sharpen = 0.55f;
+        CHECK(std::fabs(s.hillLight({0.5f, 0.0f, 0.5f}) - half.at(n)) < 1e-3f);
+    }
     const float none[3] = {0.0f, 0.0f, 0.0f};
     CHECK(own_ground::Relief(none, 0.55f, 1.0f).at(to) == 1.0f);  // no sun
     // on a colour: each channel, 255 at most, its alpha its own
@@ -978,29 +989,34 @@ TEST(own_ground_the_bent_lands_horizon_under_the_eye) {
 TEST(own_ground_a_way_meets_the_sea_past_the_land) {
     const float eye[3] = {300.0f, -254.0f, -200.0f}, half[2] = {4000.0f, 4200.0f};
     const own_ground::Bend none;
+    hlsl::Shader s;  // night_ps's own
+    const auto meetsSea = [&](const own_ground::Bend& b, const float from[3], float level, const float way[3]) {
+        s.r9 = from[0], s.r10 = from[1], s.r11 = from[2];
+        return s.meetsSea({way[0], way[1], way[2]}, level, {half[0], half[1]}, b.from, b.k);
+    };
     // no bend: the ways that come down to it within its frame
     const float down[3] = {1.0f, 0.1f, 0.0f}, shallow[3] = {1.0f, 0.05f, 0.0f};  // at 2540, at 5080
-    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, down));
-    CHECK(!own_ground::meetsSea(none, eye, 0.0f, half, shallow));  // its frame ends at 3700 that way
+    CHECK(meetsSea(none, eye, 0.0f, down));
+    CHECK(!meetsSea(none, eye, 0.0f, shallow));  // its frame ends at 3700 that way
     const float back[3] = {-1.0f, 0.062f, 0.0f};                   // at 4097, the frame's end at 4300 there
-    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, back));
+    CHECK(meetsSea(none, eye, 0.0f, back));
     const float up[3] = {1.0f, -0.1f, 0.0f}, straight[3] = {0.0f, 1.0f, 0.0f};
-    CHECK(!own_ground::meetsSea(none, eye, 0.0f, half, up));
-    CHECK(own_ground::meetsSea(none, eye, 0.0f, half, straight));
-    CHECK(!own_ground::meetsSea(none, eye, -300.0f, half, down));  // from under the water none
+    CHECK(!meetsSea(none, eye, 0.0f, up));
+    CHECK(meetsSea(none, eye, 0.0f, straight));
+    CHECK(!meetsSea(none, eye, -300.0f, down));  // from under the water none
     const float off[3] = {9000.0f, -254.0f, 0.0f};
-    CHECK(!own_ground::meetsSea(none, off, 0.0f, half, down));  // from past the frame, looking away
+    CHECK(!meetsSea(none, off, 0.0f, down));  // from past the frame, looking away
     // bent under the horizon: the ways under the sea's own horizon, whatever the frame's end
     const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1200.0f, 2835.0f);
     const float t = std::tan(std::asin(own_ground::bendDip(b)));  // down by it a unit along
     const float under[3] = {0.6f, t * 1.004f, 0.8f}, over[3] = {0.6f, t * 0.996f, 0.8f};
-    CHECK(own_ground::meetsSea(b, eye, 0.0f, half, under));
-    CHECK(!own_ground::meetsSea(b, eye, 0.0f, half, over));
+    CHECK(meetsSea(b, eye, 0.0f, under));
+    CHECK(!meetsSea(b, eye, 0.0f, over));
     // a sea lower than the land has its own horizon lower: at sqrt(from^2 + 314 / k), 3098 off
-    CHECK(!own_ground::meetsSea(b, eye, 60.0f, half, under));
+    CHECK(!meetsSea(b, eye, 60.0f, under));
     const float still[3] = {0.6f, t * 1.157f, 0.8f}, lower[3] = {0.6f, t * 1.164f, 0.8f};
-    CHECK(!own_ground::meetsSea(b, eye, 60.0f, half, still));
-    CHECK(own_ground::meetsSea(b, eye, 60.0f, half, lower));
+    CHECK(!meetsSea(b, eye, 60.0f, still));
+    CHECK(meetsSea(b, eye, 60.0f, lower));
 }
 
 // 3.0.27-beta.58 (F119: the sea past the edges goes over to the waters it meets - yuno_fild07's 220 over our lake, 14
@@ -1042,6 +1058,11 @@ TEST(own_ground_the_seas_level_at_its_end_by_the_way) {
     own_ground::seaAcross(rim, toWorld, -wide, wide, 0.0f, across);
     const float x = 4200.0f * wide * c30;  // the ways to the horizon's row lie flatter than the picture's middle
     CHECK(near(across[0], levelAt(-x)) && near(across[1], 75.0f) && near(across[2], levelAt(x)));
+    hlsl::Shader s;  // the shaders' by the columns of a picture (seaLevelAt): its middle's, how much its sides differ
+    s.uiPixels = {1920.0f, 1080.0f, 0.0f, 0.0f};
+    const hlsl::float3 told{across[1], across[0] - across[1], across[2] - across[1]};
+    for (int k = 0; k < 3; ++k) CHECK(near(s.seaLevelAt(960.0f * float(k), told), across[k]));
+    CHECK(near(s.seaLevelAt(480.0f, told), 0.5f * (across[0] + across[1])));
 }
 
 // 3.0.24-beta.86 (R-B5URTU's left: payon's own border a mossy ridge over its river - the game's filler at -30, our
@@ -1090,20 +1111,6 @@ TEST(own_ground_corners_of_faces_left_out) {
     CHECK(out.size() == 32);
 }
 
-// 3.0.24-beta.99: a vertex on our map's outline at a whole corner - its corner (the renderer waves a neighbour's water
-// there as the game's own)
-TEST(own_ground_a_corner_on_our_outline) {
-    int gx = -1, gy = -1;
-    const float onEast[3] = {20.0f, 5.0f, -10.0f};  // a 4 x 4 map of zoom 10: x 20 its east edge, z -10 a row
-    CHECK(own_ground::outlineCorner(onEast, 10.0f, 4, 4, gx, gy) && gx == 4 && gy == 1);
-    const float inside[3] = {0.0f, 5.0f, 0.0f};
-    CHECK(!own_ground::outlineCorner(inside, 10.0f, 4, 4, gx, gy));
-    const float past[3] = {30.0f, 5.0f, -10.0f};  // a cell past it
-    CHECK(!own_ground::outlineCorner(past, 10.0f, 4, 4, gx, gy));
-    const float between[3] = {20.0f, 5.0f, -14.0f};  // on the edge, not at a corner
-    CHECK(!own_ground::outlineCorner(between, 10.0f, 4, 4, gx, gy));
-}
-
 // 3.0.24-beta.100: a vertex at a whole corner of the map's grid, on its outline or inside (the water over our healed
 // lids waves as the game's own)
 TEST(own_ground_a_corner_of_our_grid) {
@@ -1124,20 +1131,21 @@ TEST(own_ground_a_corner_of_our_grid) {
 // some farZ for all of it there - one wall facing the eye
 TEST(own_ground_the_view_depth_back_from_a_squeezed_depth) {
     const camera::Projection p = camera::projectionFor(1920, 1080);
+    hlsl::Shader s;
+    s.nearZ = p.nearZ, s.farZ = p.farZ;
     for (float zd : {20.0f, 300.0f, 1000.0f, p.farZ - own_ground::kSqueeze - 1.0f}) {
-        const float back = own_ground::viewDepthOf(p, own_ground::depthOf(p, zd));
+        const float back = s.bedDepth(own_ground::depthOf(p, zd));
         CHECK(std::fabs(back - zd) < zd * 1e-3f);  // the game's own: as its projection
     }
     for (float zd : {p.farZ + 200.0f, 2000.0f, 3000.0f, 4000.0f}) {
-        const float back = own_ground::viewDepthOf(p, own_ground::depthOf(p, zd));
+        const float back = s.bedDepth(own_ground::depthOf(p, zd));
         CHECK(std::fabs(back - zd) < zd * 0.01f);  // past it: within the squeeze's precision
         const float d = own_ground::depthOf(p, zd);
-        const float game = p.farZ * p.nearZ / (p.farZ - d * (p.farZ - p.nearZ));  // the shaders' viewDepth
-        CHECK(game < p.farZ * 1.01f);  // what viewAt read there: at the far plane whatever how far
+        CHECK(s.viewDepth(d) < p.farZ * 1.01f);  // what viewAt read there: at the far plane whatever how far
     }
     // two places 50 apart at 3000 still 50 apart back (what faces up told by its neighbours)
-    const float a = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3000.0f));
-    const float b = own_ground::viewDepthOf(p, own_ground::depthOf(p, 3050.0f));
+    const float a = s.bedDepth(own_ground::depthOf(p, 3000.0f));
+    const float b = s.bedDepth(own_ground::depthOf(p, 3050.0f));
     CHECK(std::fabs((b - a) - 50.0f) < 5.0f);
 }
 
@@ -1148,17 +1156,21 @@ TEST(own_ground_the_snow_measures_the_far_land_as_it_lies_not_as_bent) {
     const float eye[3] = {0.0f, -600.0f, 0.0f};  // 600 over the land at 0 (up is -y)
     const own_ground::Bend b = own_ground::bendFor(eye, 0.0f, 1200.0f, 4500.0f);
     CHECK(b.k > 0.0f);
+    hlsl::Shader s;
+    s.targetSize = {b.from, b.k};
     const float line = water::snowWaterLine(true, 30.0f);  // the sea 30 under the land
     for (float d : {1000.0f, 2000.0f, 3000.0f, 4000.0f}) {
         const float drawn = own_ground::bendDrop(b, d, 0.0f);  // the land d off, bent down
-        const float back = own_ground::unbentHeight(drawn, d, b.from, b.k);
+        const float back = s.unbentY({d * 0.6f, drawn, d * -0.8f});
         CHECK(std::fabs(back) < 1e-3f);
-        CHECK(water::snowOverWater(back, line) == 1.0f);  // the snow on it however far
+        CHECK(s.snowOver(back, line) == 1.0f);  // the snow on it however far
     }
-    CHECK(water::snowOverWater(own_ground::bendDrop(b, 4000.0f, 0.0f), line) == 0.0f);  // what the snow saw
+    CHECK(s.snowOver(own_ground::bendDrop(b, 4000.0f, 0.0f), line) == 0.0f);  // what the snow saw
     // the axes' y turned (the file's down the world's up): the drop the other way, taken back the same
-    CHECK(std::fabs(own_ground::unbentHeight(-own_ground::bendDrop(b, 3000.0f, 0.0f), 3000.0f, b.from, -b.k)) < 1e-3f);
+    s.targetSize.y = -b.k;
+    CHECK(std::fabs(s.unbentY({3000.0f, -own_ground::bendDrop(b, 3000.0f, 0.0f), 0.0f})) < 1e-3f);
     // nothing taken back within the bend's from, nor with no bend
-    CHECK(own_ground::unbentHeight(5.0f, 900.0f, b.from, b.k) == 5.0f);
-    CHECK(own_ground::unbentHeight(5.0f, 4000.0f, 0.0f, 0.0f) == 5.0f);
+    CHECK(s.unbentY({900.0f, 5.0f, 0.0f}) == 5.0f);
+    s.targetSize = {0.0f, 0.0f};
+    CHECK(s.unbentY({4000.0f, 5.0f, 0.0f}) == 5.0f);
 }

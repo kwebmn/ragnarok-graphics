@@ -607,31 +607,23 @@ void Renderer11::drawOwnWorld11() {
                  "picture (Direct3D 11)", g->map.c_str(), double(o.triangles) / 600.0, double(o.sentChunks) / 600.0);
 }
 
-// ground_vs's constants, as Direct3D 12's draw(): the camera and the projection, the fog's line, the buffer's layout,
-// the bend of the far land, where ours is cut (the game draws nearer than that itself)
+// ground_vs's constants: the map's own ground and models cut where the game draws nearer than that itself
 void Renderer11::groundConstants11(Constants& c) const {
     const OwnWorld11& o = own_;
-    const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
-    const float proj[6] = {p.f0, p.f1, p.cx, p.cy, p.nearZ, p.farZ};
-    std::memcpy(c.projection, proj, sizeof proj);
-    std::memcpy(c.reproject, viewToWorld_, sizeof c.reproject);
     const bool models = groundDraw_.models;
     const own_ground::card::Layout& layout = models ? o.models.layout : o.ground.layout;
-    const uint32_t tint = modelFog_.specularRgb(), fine = models ? 0u : layout.fine;
-    const uint32_t cut = models ? o.modelsOurs : layout.baseOf(2);
-    c.hole[0] = modelFog_.fogA();
-    c.hole[1] = modelFog_.fogB();
-    std::memcpy(&c.hole[2], &tint, 4);
-    c.hole[3] = 0.0f;
-    std::memcpy(&c.hole[4], &layout.all, 4);
-    std::memcpy(&c.hole[5], &fine, 4);
-    c.hole[6] = o.morph[0];
-    c.hole[7] = o.morph[1];
-    std::memcpy(&c.sharpen, &groundDraw_.bits, 4);
-    c.sourceClamp[0] = o.bend.from;
-    c.sourceClamp[1] = o.bend.k;
-    std::memcpy(&c.sourceClamp[2], &cut, 4);
-    c.sourceClamp[3] = models ? o.modelsFrom : camera::sightNow();
+    GroundOnCard g;
+    g.viewToWorld = viewToWorld_;
+    g.p = camera::projectionFor(gameWidth_, gameHeight_);
+    g.fog[0] = modelFog_.fogA(), g.fog[1] = modelFog_.fogB(), g.fogRgb = modelFog_.specularRgb();
+    g.vertices = layout.all;
+    g.eased = models ? 0u : layout.fine;
+    g.morph[0] = o.morph[0], g.morph[1] = o.morph[1];
+    g.bits = groundDraw_.bits;
+    g.bend = o.bend;
+    g.own = models ? o.modelsOurs : layout.baseOf(2);
+    g.ownFrom = models ? o.modelsFrom : camera::sightNow();
+    tellGround(g, c);
 }
 
 // A quad of the game's own water (on a map of lava, of lava): its picture, state, colour and its waves' phase for ours

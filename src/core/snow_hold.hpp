@@ -36,11 +36,6 @@ constexpr float kSteps = 8.0f;        // a height's steps a unit
 constexpr float kNoGround = 8000.0f;  // the height of a cell with no ground of its own (up is -y: far below)
 constexpr int kMargin = 16;           // outskirts::kPitFade: the land's black past a chasm's way out as far
 float pack(float height, int low);    // low: the byte
-struct Corner {
-    float height = 0.0f;
-    int low = 0;
-};
-Corner unpack(float texel);
 // The hold of ground `g` as it is drawn: `pits` - 1 or more a cell of the makers' own pits (outskirts::pitsOf,
 // nearring::Merged::pit); another size or empty: none. originX, originY: the cell of g the world's x 0, z 0 lies at
 Map of(const gnd::Ground& g, const std::vector<uint8_t>& pits, float originX, float originY);
@@ -63,34 +58,4 @@ void addLand(Map& m, const terrain::Mesh& land, int width, int height);
 constexpr float kNoWater = 1e9f;  // the line where none lies: far below (water::snowWaterLine's)
 size_t addWaters(Map& m, const terrain::Mesh& water, size_t firstChunk, const std::vector<float>& frame, int width,
                  int height);
-// The height the snow stops at at the world's x, z as the shader takes it (snowLine; the snow over it
-// water::snowOverWater): on our own map, and while no waters are told, `ours` - our water's one line, as it was; past
-// it that of the land's cell there, eased to those beside it with water (a water let down from one map's level to
-// another's - Prontera's sea to Izlude's: by one level a cell the snow lay in steps along the shore), kNoWater on a
-// cell with none
-float lineAt(const Map& m, float x, float z, float ours);
-// what the shader reads at the world's x, z (a cell's corners blended as ground_life_ps does): the ground's height,
-// its hold, how much of a pit it is, how far its corners' heights lie apart; with no ground there the land's
-// (3.0.27-beta.53), the pit how near one is; none of either: `ground` false and the pit alone; false: off both grids
-struct Place {
-    bool ground = false;
-    float height = 0.0f, hold = 0.0f, pit = 0.0f, range = 0.0f;
-};
-bool at(const Map& m, float x, float z, Place& out);
-// 3.0.27-beta.52 (F100; TestHD 22.12 at El Mes on .51: the neighbours' cliffs still in hard-edged triangles of snow -
-// season_roofs whitens the steeper slopes of what stands well over the ground, and the ground there was our edge's
-// nearest cell's: every neighbour's cliff over its level a roof, white facet by facet): how a point at the height y
-// (up is -y, the far bend taken back) stands to the ground under it. byCells: the ground by our map's own .gat cells -
-// `inside` false: past them, the nearest one's on their edge; drawn: the ground as it is drawn there (at), null or
-// none told: not known. A roof stands over both inside (a bridge's deck is its .gat's ground, a lid over the makers'
-// filler the drawn one's), what lies on the ground lies on the cells' (a path on the bridge, not on the bed under it);
-// past them by the drawn ground alone. Where none is known there nothing is a roof, and what lies on the ground (the
-// wind's ripples) goes on by our edge's level
-struct Stand {
-    float over = 0.0f;  // how far over the ground: a roof's, a crown's snow by it (roofShare)
-    float off = 0.0f;   // how far from it, over or under
-};
-Stand standOf(float y, float byCells, bool inside, const Place* drawn);
-float roofShare(float over);  // how much of a roof what stands so far over the ground is: 0 to 10 units, 1 from 18
-
 }  // namespace uagfx::snowhold

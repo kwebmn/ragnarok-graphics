@@ -6,6 +6,7 @@
 #include "core/horizon.hpp"
 #include "core/real_horizon_twin.hpp"
 #include "real_horizon_pool.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -28,10 +29,11 @@ TEST(real_horizon_twin_strip) {
     CHECK(low > 64);  // the land along most of the horizon
     CHECK_EQ(top, 0);  // nothing at rise 0.35
     // 3.0.27-beta.58: all of it land in the sun as the real horizon's layers say it (seaPart, litPart)
+    hlsl::Shader s;
     for (size_t at = 0; at < a.light.size(); at += 4) {
         if (a.land[at + 3] < 252) continue;
         const float third = float(a.light[at + 2]) / float(a.land[at + 3]);
-        CHECK(seaPart(third) < 0.02f && litPart(third) > 0.98f);
+        CHECK(s.seaPart(third) < 0.02f && s.litPart(third) > 0.98f);
     }
 }
 

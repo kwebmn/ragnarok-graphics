@@ -599,7 +599,7 @@ void Renderer::Impl::drawGameLeavesCard(const own_ground::Shading& fog) {
         // crown's middle - the same faces, another look
         const bool dense = effects.denseCrowns && camera::wideView() && !toView;
         // 3.0.20-beta.73 ([view3d] crown_volume): and each leaf face once more stood up on the trunk's line - a body
-        // for the crown seen from the side (core foliage::crownStood, leaf_vs leafStood; beta.79: once, not twice)
+        // for the crown seen from the side (leaf_vs leafStood; beta.79: once, not twice)
         // 3.0.24-beta.128 (R-SJR7U5 «трава в воздухе»): a crown raised on its trunk only (core foliage::crownRaised) -
         // a bush's leaves lie on the ground, and stood up they rose over its top, plates of leaves against the sky
         float leavesBottom = -1e30f, nodeBottom = -1e30f;

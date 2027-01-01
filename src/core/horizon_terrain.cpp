@@ -21,7 +21,7 @@ float noise(float x, float z, uint32_t seed) { return noised(x, z, seed).v; }
 // clusters and open plain between (a cell half the mountains' wave across holds one or none, by a slow noise), its
 // middle somewhere in its cell, its own width and height (most low, a few tall: 1.4-2.9 times their half width, as
 // Guilin's); a haystack's round top, steep overgrown sides (1 - smooth(0.2, 1, t): no sheer wall - its normals jumped
-// from row to row, bands across it); the land the tallest one over a place (shaders.cpp hzKarstTowers)
+// from row to row, bands across it); the land the tallest one over a place
 float karstTowers(const Climate& c, float mx, float mz) {
     const float px = 2.0f * mx, pz = 2.0f * mz;
     const int ix = int(std::floor(px)), iz = int(std::floor(pz));
@@ -275,8 +275,6 @@ float hazeOf(const Climate& c, float distance, float height) {
     return 1.0f - std::exp(-distance * c.haze * (1.0f - 0.45f * smooth(0.0f, 3000.0f, height)));
 }
 
-Rgb airOf(const Rgb& horizon) { return {horizon.r * kAir[0], horizon.g * kAir[1], horizon.b * kAir[2]}; }
-
 float snowLineAt(const Climate& c, float x, float z) {
     return std::max(c.snowLine, kSnowShare * kRoof * std::sqrt(x * x + z * z));
 }
@@ -284,58 +282,6 @@ float snowLineAt(const Climate& c, float x, float z) {
 float seaShine(float rise) {
     const float g = std::clamp(1.0f - 12.0f * std::fabs(rise), 0.0f, 1.0f);
     return g * g;
-}
-
-}  // namespace uagfx::horizon
-
-namespace uagfx::horizon {
-
-LightSet lightAt(float night) {
-    static const LightSet kDay{{1.90f, 1.75f, 1.50f}, {0.042f, 0.126f, 0.328f}};
-    static const LightSet kDusk{{1.70f, 0.85f, 0.36f}, {0.050f, 0.070f, 0.160f}};
-    static const LightSet kNight{{0.10f, 0.12f, 0.18f}, {0.020f, 0.030f, 0.060f}};
-    const float n = clamp01(night);
-    const LightSet& a = n < 0.5f ? kDay : kDusk;
-    const LightSet& b = n < 0.5f ? kDusk : kNight;
-    const float t = n < 0.5f ? n / 0.5f : (n - 0.5f) / 0.5f;
-    return {mix(a.sun, b.sun, t), mix(a.ambient, b.ambient, t)};
-}
-
-LightSet lightAt(float night, float rise) {
-    LightSet l = lightAt(night);
-    const float low = (1.0f - clamp01(night)) * smooth(0.30f, 0.05f, rise);
-    if (low > 0.0f) {
-        const LightSet warm = lightAt(0.5f);
-        l.sun = mix(l.sun, warm.sun, low);
-        l.ambient = mix(l.ambient, warm.ambient, 0.5f * low);
-    }
-    l.sun = scaled(l.sun, smooth(-0.02f, 0.10f, rise));
-    return l;
-}
-
-Rgb reliefOf(float night, const Vec3& normal, const Vec3& toward, float shadow) {
-    const LightSet l = lightAt(night, toward.y);
-    const float facing =
-        std::max(0.0f, normal.x * toward.x + normal.y * toward.y + normal.z * toward.z) * clamp01(shadow);
-    const float around = 0.75f + 0.25f * normal.y, level = std::max(0.0f, toward.y);
-    const auto share = [&](float sun, float ambient) {  // a share of the sun's thrown back into the shade: 0.18
-        const float whole = std::max(ambient + sun * (0.18f + level), 1e-4f);
-        return std::min((ambient * around + sun * (0.18f + facing)) / whole, kReliefMost);
-    };
-    return {share(l.sun.r, l.ambient.r), share(l.sun.g, l.ambient.g), share(l.sun.b, l.ambient.b)};
-}
-
-Rgb landShown(const Rgb& albedo, const Rgb& relief) {
-    const auto shown = [](float v) { return std::pow(clamp01(v), 1.0f / 2.2f); };
-    return {shown(albedo.r * relief.r), shown(albedo.g * relief.g), shown(albedo.b * relief.b)};
-}
-
-Rgb toDisplay(const Rgb& linear) {
-    const auto curve = [](float v) {
-        const float x = std::max(0.0f, v) * kExposure;
-        return std::pow(clamp01(x * (2.51f * x + 0.03f) / (x * (2.43f * x + 0.59f) + 0.14f)), 1.0f / 2.2f);
-    };
-    return {curve(linear.r), curve(linear.g), curve(linear.b)};
 }
 
 }  // namespace uagfx::horizon

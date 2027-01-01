@@ -79,14 +79,6 @@ void asideOf(const Box& b, const float focus[3], float out[2]) {
     out[0] = place[0] - 0.5f, out[1] = place[1] - 0.5f;
 }
 
-float insideOf(const float place[3], const float aside[2]) {
-    if (place[2] <= 0.0f || place[2] >= 1.0f) return 0.0f;
-    float edge = 1.0f;
-    for (int k = 0; k < 2; ++k) edge = std::min({edge, place[k] - aside[k], 1.0f - place[k] + aside[k]});
-    const float x = std::clamp((edge - 0.5f * float(kBoxStep) / float(kTexels)) / kEase, 0.0f, 1.0f);
-    return x * x * (3.0f - 2.0f * x);
-}
-
 void placeIn(const Box& b, const float w[3], float out[3]) {
     const float d[3] = {w[0] - b.middle[0], w[1] - b.middle[1], w[2] - b.middle[2]};
     out[0] = 0.5f + dot3(d, b.right) / (2.0f * b.half);
@@ -391,81 +383,6 @@ Tops topsOf(const terrain::Mesh& smooth, int width, int height, float zoom, cons
     for (const size_t at : walled)
         if (out.texels[at * 4 + 3] <= 1.0f) out.texels[at * 4 + 3] += kTopWalled;
     return out;
-}
-
-Top topAt(const Tops& t, float zoom, const float place[3], const float normal[3], float away) {
-    Top out;
-    constexpr int n = kTopSide;
-    if (t.width < n || t.height < n || !(zoom > 0.0f)) return out;
-    const int cells[2] = {t.width / n, t.height / n};
-    const float within = kTopOff + away * kTopOffAway;
-    for (int k = 0; k < 2; ++k) {  // a wall across x (0) or z (1)
-        if (std::fabs(normal[k * 2]) < 0.8f) continue;
-        const float c = place[k * 2] / zoom + float(cells[k]) * 0.5f, side = std::floor(c + 0.5f);
-        const float along = place[2 - k * 2] / zoom + float(cells[1 - k]) * 0.5f, cell = std::floor(along);
-        if (side < 1.0f || side >= float(cells[k]) || cell < 0.0f || cell >= float(cells[1 - k])) continue;
-        if (std::fabs(c - side) * zoom > within) continue;
-        const float in = (along - cell) * float(n - 1), first = std::min(std::floor(in), float(n - 2));
-        const auto height = [&](int over, int by, int what) {  // of the cell before the side (0) or after it (1)
-            const int across = int(side) * n - 1 + over, on = int(cell) * n + int(first) + by;
-            const int x = k == 0 ? across : on, y = k == 0 ? on : across;
-            return t.texels[(size_t(y) * size_t(t.width) + size_t(x)) * 4 + size_t(what)];
-        };
-        if (t.texels[(size_t(k == 0 ? int(cell) * n + 1 : int(side) * n) * size_t(t.width) +
-                      size_t(k == 0 ? int(side) * n : int(cell) * n + 1)) * 4 + 3] < kTopWalled)
-            continue;  // none of the makers' there
-        float lo = kNoTop, hi = -kNoTop;
-        for (int over = 0; over < 2; ++over)
-            for (int what = 0; what < 2; ++what) {
-                const float h = height(over, 0, what) + (height(over, 1, what) - height(over, 0, what)) * (in - first);
-                lo = std::min(lo, h), hi = std::max(hi, h);
-            }
-        if (hi > kNoTop * 0.5f) continue;  // one of the two another's
-        if (place[1] < lo - within || place[1] > hi + within) continue;
-        out.there = 1.0f, out.real = 0.0f, out.painted = 1.0f;
-        return out;
-    }
-    int from[2];
-    float part[2];
-    for (int k = 0; k < 2; ++k) {
-        const float c = place[k * 2] / zoom + float(cells[k]) * 0.5f, cell = std::floor(c);
-        if (c < 0.0f || cell >= float(cells[k])) return out;
-        const float in = (c - cell) * float(n - 1), first = std::min(std::floor(in), float(n - 2));
-        from[k] = int(cell) * n + int(first), part[k] = in - first;
-    }
-    const auto at = [&](int i, int j) {
-        return &t.texels[(size_t(from[1] + j) * size_t(t.width) + size_t(from[0] + i)) * 4];
-    };
-    // the mesh's own triangle there (its quads cut from their second corner to their third)
-    const bool first = part[0] + part[1] <= 1.0f;
-    const float *a = at(1, 0), *b = at(0, 1), *o = first ? at(0, 0) : at(1, 1);
-    const float u = first ? part[0] : 1.0f - part[1], v = first ? part[1] : 1.0f - part[0];
-    const auto light = [](const float* p) { return p[3] < kTopWalled ? p[3] : p[3] - kTopWalled; };
-    float told[4];
-    for (int k = 0; k < 3; ++k) told[k] = o[k] + (a[k] - o[k]) * u + (b[k] - o[k]) * v;
-    told[3] = light(o) + (light(a) - light(o)) * u + (light(b) - light(o)) * v;
-    if (o[0] == kNoTop) return out;
-    float steep[2];  // the slope drawn near and far (squares)
-    for (int k = 0; k < 2; ++k) {
-        const float by[2] = {(a[k] - o[k]) * float(n - 1) / zoom, (b[k] - o[k]) * float(n - 1) / zoom};
-        steep[k] = by[0] * by[0] + by[1] * by[1];
-    }
-    // an upright facet by flat ground: a wall's foot
-    const bool upright = away < kTopFootFar && std::fabs(normal[1]) < kTopUpright &&
-                         std::max(steep[0], steep[1]) < kTopFlat;
-    const float close = upright ? within * kTopFoot : within;
-    const float off = std::max(std::min(told[0], told[1]) - place[1], place[1] - std::max(told[0], told[1])) /
-                      std::sqrt(1.0f + steep[0]);
-    out.there = 1.0f - eased(close, 2.0f * close, off);
-    out.real = told[2], out.painted = told[3];
-    return out;
-}
-
-float laidOver(const Top& top, float shadowed, float facing, float inside, float shade) {
-    const auto between = [](float a, float b, float t) { return a + (b - a) * t; };
-    const float other = between(1.0f, shade, shadowed * std::clamp(facing * 4.0f, 0.0f, 1.0f) * inside);
-    const float ours = between(top.painted, between(1.0f, shade, shadowed), top.real * inside);
-    return between(other, ours, top.there);
 }
 
 }  // namespace uagfx::sun_shadows

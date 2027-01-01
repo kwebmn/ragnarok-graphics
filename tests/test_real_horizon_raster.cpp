@@ -2,9 +2,6 @@
 // in today's two layers - its rows by the rise, the seam at u 0/1, the nearer wins, the threads give the same bytes,
 // both layers premultiplied by the coverage
 #include <cmath>
-#include <fstream>
-#include <iterator>
-#include <string>
 #include <utility>
 #include <vector>
 
@@ -14,6 +11,7 @@
 #include "core/real_horizon_raster.hpp"
 #include "core/real_horizon_texture.hpp"
 #include "real_horizon_pool.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -22,6 +20,10 @@ using namespace uagfx::realhz;
 namespace {
 
 constexpr int kW = 512, kH = 64;
+
+const hlsl::Shader kShader;  // what the sky's shader reads of the strip's shadow part
+float seaPart(float third) { return kShader.seaPart(third); }
+float litPart(float third) { return kShader.litPart(third); }
 
 // an upright quad facing the eye (at the origin, y 0) at distance `d` along azimuth `az` (radians from +x toward +z),
 // `half` radians wide, from the eye's height up to `up` units (y = -up)
@@ -239,15 +241,6 @@ TEST(real_horizon_raster_halfway_over_a_coast) {
             CHECK(std::fabs(seaPart(t[2]) - 0.5f) < 0.01f && litPart(t[2]) > 0.99f);
         }
     CHECK(coasts > 4);
-    // the sky's shader takes them so
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    const size_t from = text.find("float3 skyPanorama("), to = text.find("float3 skyAlong(");
-    CHECK(from != std::string::npos && to != std::string::npos && from < to);
-    if (from >= to) return;
-    const std::string panorama = text.substr(from, to - from);
-    CHECK(panorama.find("float sea = saturate(detail.b * 2.0 - 1.0);") != std::string::npos);  // seaPart
-    CHECK(panorama.find("float lit = saturate(detail.b * 2.0);") != std::string::npos);        // litPart
 }
 
 // 3.0.27-beta.52: the air begins where the land drawn in 3D ends - none of it over that (the owner: «дымка - надо

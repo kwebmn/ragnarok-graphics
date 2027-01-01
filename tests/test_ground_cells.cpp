@@ -9,6 +9,7 @@
 #include "core/grass_beds.hpp"
 #include "core/ground_cells.hpp"
 #include "core/terrain.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -148,9 +149,18 @@ TEST(ground_cells_grass_by_the_cells_own_texture) {
     // grass; paving (its moss too little); the sheet's grass tile; its paving tile; a picture not found - as before;
     // the olive meadow
     CHECK(grassy == (std::vector<uint8_t>{1, 0, 1, 0, 1, 1}));
-    CHECK(ground_cells::greenOfCell(g, 0, pictures) > 0.99f && ground_cells::greenOfCell(g, 4, pictures) < 0.0f);
-    CHECK(std::fabs(ground_cells::greenOfCell(g, 5, pictures) - 0.4f) < 0.05f);
-    CHECK(ground_cells::greenOfCell(g, 1, pictures) < 0.06f);  // three mossy texels of 64
+    const auto green = [&](size_t cell) { return ground_cells::lookOfCell(g, cell, pictures).green; };
+    CHECK(green(0) > 0.99f && green(4) < 0.0f);
+    CHECK(std::fabs(green(5) - 0.4f) < 0.05f);
+    CHECK(green(1) < 0.06f);  // three mossy texels of 64
+    // ... the same measure the card asks the ground's picture by (bladeGreen)
+    const hlsl::Shader s;
+    for (const uint32_t argb : {0xFF4C8A32u, 0xFF8C8A84u, 0xFFC8C496u, 0xFF74765Fu, 0xFF838267u, 0xFF0D0F0Au}) {
+        for (uint32_t& p : grass) p = argb;
+        const hlsl::float3 c(float(argb >> 16 & 255u), float(argb >> 8 & 255u), float(argb & 255u));
+        CHECK(std::fabs(green(0) - s.bladeGreen(c / 255.0f)) < 1e-5f);
+    }
+    for (uint32_t& p : grass) p = 0xFF4C8A32u;
     g.cells[0].top = -1;  // no top: the land past the ground's edge may lie there - not this rule's to say
     CHECK(ground_cells::grassyCells(g, pictures)[0] == 1);
 }
@@ -296,9 +306,20 @@ TEST(ground_cells_packed_for_the_card) {
     const std::vector<float> rgba = ground_cells::packed(g);
     CHECK(rgba.size() == size_t(g.width) * size_t(g.height) * 4);
     CHECK(rgba[0] == -14.0f && rgba[1] == -10.0f);  // the lowest and the highest, as the span's
-    float c[4];
-    ground_cells::unpackCorners(rgba[0], rgba[2], rgba[3], c);
-    for (int k = 0; k < 4; ++k) CHECK(std::fabs(c[k] - y[k]) < 0.01f);
+    // as the card reads it (meadow_roots_ps): a root at a corner, one in the cell's middle
+    const hlsl::Shader s;
+    const hlsl::float4 cell(rgba[0], rgba[1], rgba[2], rgba[3]);
+    CHECK(s.cornersTold(cell));
+    for (int k = 0; k < 4; ++k) CHECK(std::fabs(s.cellGround(cell, {float(k % 2), float(k / 2)}) - y[k]) < 0.01f);
+    CHECK(std::fabs(s.cellGround(cell, {0.5f, 0.5f}) + 11.75f) < 0.01f);
+    // a cell with no ground of its own: its corners not told
+    std::vector<seams::Triangle> apart;
+    ::cell(apart, 0, 0, 10.0f, -2.0f);
+    ::cell(apart, 2, 0, 10.0f, -2.0f);
+    const ground_cells::Grid gap = ground_cells::build(apart);
+    const size_t at = size_t(std::floor((1.0f * 10.0f + 3.0f + 5.0f - gap.originX) / gap.side));
+    const std::vector<float> with = ground_cells::packed(gap);
+    CHECK(!s.cornersTold({with[at * 4], with[at * 4 + 1], with[at * 4 + 2], with[at * 4 + 3]}));
 }
 
 // 3.0.27-beta.79 (F188: Aldebaran after Alberta - tufts in the air for good): a cell of ground where no grass grows

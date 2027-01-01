@@ -12,6 +12,7 @@
 #include "core/live_config.hpp"
 #include "core/settings/schema.hpp"
 #include "core/view3d.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -401,17 +402,20 @@ TEST(view3d_the_suns_rays_fade_to_the_skys_share_by_the_horizon) {
     const view3d::RaysFade f = view3d::raysFade(horizon);
     CHECK(f.from > 1200.0f);  // the map about the character as it was
     CHECK(f.to < 0.9f * horizon);
-    CHECK(view3d::raysShare(0.0f, f) == 1.0f && view3d::raysShare(f.from, f) == 1.0f);
-    CHECK(view3d::raysShare(f.to, f) == view3d::kRaysSky && view3d::raysShare(1.0e4f, f) == view3d::kRaysSky);
+    hlsl::Shader s;
+    s.holeX = f.from, s.holeY = f.to;
+    CHECK(s.raysShare(0.0f) == 1.0f && s.raysShare(f.from) == 1.0f);
+    CHECK(std::fabs(s.raysShare(f.to) - 0.3f) < 1e-6f && std::fabs(s.raysShare(1.0e4f) - 0.3f) < 1e-6f);  // the sky's
     float before = 1.0f;
     for (float d = f.from; d <= f.to; d += 20.0f) {
-        const float now = view3d::raysShare(d, f);
+        const float now = s.raysShare(d);
         CHECK(now <= before && before - now < 0.02f);  // no step on the way
         before = now;
     }
     // the game's own view (no horizon in it): the whole at any distance
     const view3d::RaysFade none = view3d::raysFade(0.0f);
-    CHECK(view3d::raysShare(1500.0f, none) == 1.0f && none.to == 0.0f);
+    s.holeX = none.from, s.holeY = none.to;
+    CHECK(s.raysShare(1500.0f) == 1.0f && none.to == 0.0f);
 }
 
 // 3.0.19-beta.31 (the testers: in the 3D view «на себе неможливо накласти бафи, аля хіл ітд, і неможливо скастувати на
@@ -924,14 +928,18 @@ TEST(view3d_sky_sun_goes_round_the_day) {
     float before[3];
     view3d::skySun(1439, map, before);
     CHECK(std::fabs(before[0] - s[0]) + std::fabs(before[1] - s[1]) + std::fabs(before[2] - s[2]) < 0.02f);
-    float l[3];
-    view3d::lightWay(s, l);  // by night the moon opposite
-    CHECK(l[0] == -s[0] && l[1] == -s[1] && l[2] == -s[2] && l[1] < 0.0f);
-    view3d::lightWay(map, l);  // by day the sun itself
-    CHECK(l[0] == map[0] && l[1] == map[1] && l[2] == map[2]);
+    // the shaders' way of what gives the light (skyLightWay), the sun going by the clock: by night the moon opposite
+    const auto light = [](const float way[3], bool moves) {
+        return hlsl::Shader().skyLightWay({way[0], way[1], way[2]}, moves);
+    };
+    hlsl::float3 l = light(s, true);
+    CHECK(l.x == -s[0] && l.y == -s[1] && l.z == -s[2] && l.y < 0.0f);
+    CHECK(light(s, false).y == s[1]);  // standing still: as the map has it
+    l = light(map, true);  // by day the sun itself
+    CHECK(l.x == map[0] && l.y == map[1] && l.z == map[2]);
     view3d::skySun(60, map, s);
-    view3d::lightWay(s, l);  // 1:00: the moon where the map's light comes from
-    CHECK(std::fabs(l[0] - map[0]) < 0.02f && std::fabs(l[1] - map[1]) < 0.02f && std::fabs(l[2] - map[2]) < 0.02f);
+    l = light(s, true);  // 1:00: the moon where the map's light comes from
+    CHECK(std::fabs(l.x - map[0]) < 0.02f && std::fabs(l.y - map[1]) < 0.02f && std::fabs(l.z - map[2]) < 0.02f);
     bool smooth = true;
     float a[3], b[3];
     for (int m = 0; m < 1440; ++m) {

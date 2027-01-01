@@ -44,17 +44,4 @@ struct Size {
 };
 Size sizeOf(int width, int height, double share);
 
-// The whole picture's pixel p shows what stands at p x share among the small one's (Direct3D 7 counts from the pixels'
-// middles: draw_vs): the texel there and the next, a b / c d, and how far past the first it lies - fx, fy. What it
-// takes of the four, z their depths (1: nothing was drawn there):
-// its depth - over one surface as the surface goes (a depth buffer is even across the picture, so a shadow on level
-// ground is not striped), over an edge the nearest texel's: no pixel hangs between a roof and the street behind it;
-// its colour, w - their bilinear weights, of texels with something drawn alone, so that no line of the empty picture's
-// colour goes round a tree before the sky; where the nearest has nothing, that one's own.
-struct Pixel {
-    float z = 1.0f;
-    float w[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-};
-Pixel pixelOf(const float z[4], float fx, float fy);
-
 }  // namespace uagfx::smallworld

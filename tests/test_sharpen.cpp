@@ -4,6 +4,7 @@
 
 #include "core/sharpen.hpp"
 #include "core/toggle_key.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -38,6 +39,24 @@ TEST(sharpen_never_leaves_the_neighbourhood) {  // no halos: the result stays wi
         if (r < std::min({c, n, s, w, e}) - 1e-12 || r > std::max({c, n, s, w, e}) + 1e-12) ++outside;
     }
     CHECK_EQ(outside, 0);
+}
+
+// the AI pictures' sharpening (ai/chain) and the picture's on the screen (the shaders' cas), channel by channel
+TEST(sharpen_as_the_card_does) {
+    std::mt19937 rng(11);
+    std::uniform_real_distribution<float> v(0.0f, 1.0f);
+    double apart = 0.0;
+    for (int i = 0; i < 5000; ++i) {
+        hlsl::Shader card;
+        card.sharpen = v(rng);
+        hlsl::float3 p[5];
+        for (hlsl::float3& q : p) q = {v(rng), v(rng), v(rng)};
+        const hlsl::float3 r = card.cas(p[0], p[1], p[2], p[3], p[4]);
+        for (int k = 0; k < 3; ++k)
+            apart = std::max(apart, std::fabs(double(r[k]) - casSharpen(p[0][k], p[1][k], p[2][k], p[3][k], p[4][k],
+                                                                        double(card.sharpen))));
+    }
+    CHECK(apart < 1e-5);
 }
 
 TEST(toggle_key_fires_once_per_press) {

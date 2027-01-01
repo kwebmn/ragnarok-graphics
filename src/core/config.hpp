@@ -138,11 +138,11 @@ struct EffectSettings {
     // (2.1.4 took «Тени от солнца» and «Настоящие тени» out at the owner's word); not of the presets
     bool sunShadows3d = false;
     // 3.0.20-beta.51 (the owner's «делай 1-9», 4): [view3d] dense_crowns - in the 3D view the leaves of the trees
-    // drawn from the card ([effects] leaves_card) twice more, turned about the crown's middle (core/foliage
-    // crownTurn): fuller crowns from the eyes' level. Off at first; not of the presets
+    // drawn from the card ([effects] leaves_card) twice more, turned about the crown's middle (the
+    // shaders' leafTurn): fuller crowns from the eyes' level. Off at first; not of the presets
     bool denseCrowns = false;
     // 3.0.20-beta.73 (the owner: «деревья очень примитивные ... в 3д видно все недостатки»): [view3d] crown_volume -
-    // a tree's leaf faces drawn again, stood up on the trunk's line (core foliage::crownStood): a body for the crown
+    // a tree's leaf faces drawn again, stood up on the trunk's line (the shaders' leafStood): a body for the crown
     // seen from the side (3.0.20-beta.79: once a face, not twice). Off - on the owner's word
     bool crownVolume = false;
     // 3.0.20-beta.52 (the owner's «делай 1-9», 5): [view3d] ceiling - in the 3D view a flat ceiling at the walls' top
@@ -164,7 +164,7 @@ struct EffectSettings {
     bool oneRoom3d = true;
     // 3.0.20-beta.70 (the owner's picks of the camera's options, «а и б»): [view3d] camera_walls - the 3D view's
     // camera stops at the drawn models' own triangles (core/camera_solids), not at their boxes; [view3d] near_fade -
-    // what stands nearer the eye than view3d::kNearWhole dissolves by a screen pattern down to the near plane, where
+    // what stands nearer the eye than 12 units dissolves by a screen pattern down to the near plane, where
     // it was cut as by a knife
     bool cameraWalls3d = true;
     bool nearFade3d = true;

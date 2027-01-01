@@ -44,13 +44,6 @@ float depthOf(const camera::Projection& p, float zd) {
     return depthFromInverse(p, z, 1.0f / z);
 }
 
-float viewDepthOf(const camera::Projection& p, float depth) {
-    const float split = p.farZ - kSqueeze;
-    const float at = (p.farZ - p.farZ * p.nearZ / split) / (p.farZ - p.nearZ);
-    if (depth <= at) return p.farZ * p.nearZ / (p.farZ - depth * (p.farZ - p.nearZ));
-    return split / std::max(1.0f - (depth - at) / (1.0f - at), 0.0001f);
-}
-
 bool place(const View& v, const camera::Projection& p, const map::Axes& axes, const float file[3], Tl2& out) {
     const float w[3] = {file[0] * float(axes.x), file[1] * float(axes.y), file[2] * float(axes.z)};
     float c[3];
@@ -65,14 +58,6 @@ bool gridCorner(const float pos[3], float zoom, int width, int height, int& gx, 
     if (std::fabs(cx - rx) > 0.05f || std::fabs(cy - ry) > 0.05f) return false;
     const int x = int(rx), y = int(ry);
     if (x < 0 || y < 0 || x > width || y > height) return false;
-    gx = x, gy = y;
-    return true;
-}
-
-bool outlineCorner(const float pos[3], float zoom, int width, int height, int& gx, int& gy) {
-    int x = 0, y = 0;
-    if (!gridCorner(pos, zoom, width, height, x, y)) return false;
-    if (x != 0 && y != 0 && x != width && y != height) return false;  // inside
     gx = x, gy = y;
     return true;
 }
@@ -432,26 +417,6 @@ float bendDip(const Bend& b) {
     return x / std::sqrt(1.0f + x * x);
 }
 
-bool meetsSea(const Bend& b, const float eye[3], float level, const float half[2], const float dir[3]) {
-    const float over = level - eye[1];  // up is -y
-    if (!(over > 0.0f) || !(dir[1] > 0.0f)) return false;
-    const float flat = std::max(std::sqrt(dir[0] * dir[0] + dir[2] * dir[2]), 1e-6f * dir[1]);
-    float end = std::numeric_limits<float>::infinity();  // the frame's along the way
-    for (int k = 0; k < 2; ++k) {
-        const float d = dir[k * 2] / flat, at = eye[k * 2];
-        if (std::fabs(d) > 1e-6f)
-            end = std::min(end, ((d > 0.0f ? half[k] : -half[k]) - at) / d);
-        else if (std::fabs(at) > half[k])
-            return false;
-    }
-    // the way goes under the bent sea before its horizon, or not at all: what the sea lies under the eye over how far
-    // it is falls up to there
-    if (b.k > 0.0f) end = std::min(end, std::sqrt(b.from * b.from + over / b.k));
-    if (!(end > 0.0f) || !std::isfinite(end)) return end > 0.0f;  // (straight down, no bend)
-    const float past = std::max(end - b.from, 0.0f);
-    return dir[1] / flat * end > over + b.k * past * past;
-}
-
 namespace {
 // where a point of a frame's end lies along it: a side a unit, round from the east corner of its -z end by the east
 float alongRim(const float half[2], float x, float z) {
@@ -500,11 +465,6 @@ void seaAcross(const SeaRim& rim, const float toWorld[12], float left, float rig
         for (int a = 0; a < 3; ++a) dir[a] = at[k] * toWorld[a] + up * toWorld[3 + a] + toWorld[6 + a];
         out[k] = seaAhead(rim, toWorld + 9, dir, ours);
     }
-}
-
-float unbentHeight(float y, float distance, float from, float k) {
-    const float past = std::max(distance - from, 0.0f);
-    return y - k * past * past;
 }
 
 float bendDrop(const Bend& b, float x, float z) {
@@ -715,10 +675,6 @@ Relief::Relief(const float toSun[3], float ambient, float strength) {
 float Relief::at(const float n[3]) const {
     const float lit = std::max(n[0] * way_[0] + n[1] * way_[1] + n[2] * way_[2], 0.0f);
     return 1.0f + (std::clamp(base_ + by_ * lit, 0.6f, 1.4f) - 1.0f) * strength_;
-}
-
-float reliefLight(const float n[3], const float toSun[3], float ambient, float strength) {
-    return Relief(toSun, ambient, strength).at(n);
 }
 
 uint32_t lighted(uint32_t argb, float light) {

@@ -1,0 +1,25 @@
+# The shaders' functions the tests call (tests/shader_text.hpp); those they name come along by themselves.
+# A name the shaders have not stops the tests' build.
+
+# the noise, the water, the light on it
+hash12 cornerHash valueNoise
+moonBeam moonGlade moonGladeShare bedLight
+waveKeep waterTakes bedShows tileMix reflectedFar seaMirror
+kSkyMapW skyMapUv skyMapWay
+# the winter's snow
+haloOnSnow snowOver roofShare roofHold leafFrost turfSnow unbentY
+standOf snowLine snowHeld waysAt roadSoftAt driftsAt driftNear driftOver
+# the 3D grass
+bladeGreen bladeGrow bladeTall bladeWide bladeChance bladeEdge bladeTrodden bladeFlat bladeTaper bladeAlive
+bladeLevel bladeNeed bladePresence bladeFade thirdCard cardWider tuftTaller flowerWide bladeClose bladeInto
+tuftAt cardCorner packBytes unpackBytes cornersTold cellGround meadow_hold_ps
+# the leaves, the ground's light
+leafTurn leafTurned leafWay leafStood hillLight
+# the sun's map, its rays, the map drawn smaller
+sunInside sunTopAt sunLaid raysShare small_lift_ps
+# the painted horizon
+hzRowOfRise hzLightAt hzLightFor hzRelief hzShown hzSeaShown hzAir skyLightWay seaPart litPart
+# a vertex on the screen, the own ground on the card, its depth back, the sea past it, what is by the eye
+draw_vs ground_vs bedDepth meetsSea seaLevelAt nearFade
+# the interface's pixels, the picture's sharpening
+uiTaps cas

@@ -210,9 +210,6 @@ float spriteDepth(float z, float rhw);
 // eyes always; behind, under kOwnNear from the head, and once out shown again only past kOwnShownAgain (the eye pulled
 // in at a wall and let out by steps no longer turns it on and off); `behind` 0 - not known yet
 constexpr float kOwnNear = 12.0f, kOwnShownAgain = 16.0f;
-// 3.0.20-beta.70 (the owner's pick 2 of the camera's options): [view3d] near_fade - the world's surfaces dissolve
-// from kNearWhole from the eye down to kNearGone, the game's near plane (shaders.cpp nearFade holds the same)
-constexpr float kNearGone = 10.0f, kNearWhole = 12.0f;
 // 3.0.20-beta.78 (R-SCCWB2 «кудато пропал урон», R-HZD6EP «нету цифр урона ... в 3д режиме, в 2д есть»): the game keeps
 // some sprites over everything - the damage digits (숫자.spr, its class 0x69F6DC), Miss, Critical and Lucky (msg.spr,
 // 0x69FD90), the target's cursor (cursors.spr, 0x69F188): a render object's +0x8E - by giving them no depth of their
@@ -372,16 +369,14 @@ constexpr int kSightDefault = 1200, kSightLeast = 800, kSightMost = 1500;
 // The haze's reach in the 3D view for a sight: whole kHazeWholePast past it at the sight, a nearer sky's kept
 float hazeReach(float skyReach, float sight);
 // 3.0.27-beta.52 (TestHD 22.12: a line across the far sea, darker over it): how much of the sky's rays (shafts_ps) lies
-// before a thing `distance` off in the 3D view - whole to `from`, ever less on to `to`, there as little as the sky's
-// own (kRaysSky): the sea past its bed's horizon and the land's end against the painted land have one share on both
-// sides. `horizon` where the land's own lies (own_ground::Bend::horizon), or the haze is whole; 0 (the game's own
-// view): none of it, the whole at any distance
-constexpr float kRaysSky = 0.3f;
+// before a thing in the 3D view by how far off it is (the shader's raysShare) - whole to `from`, ever less on to `to`,
+// there as little as the sky's own, 0.3: the sea past its bed's horizon and the land's end against the painted land
+// have one share on both sides. `horizon` where the land's own lies (own_ground::Bend::horizon), or the haze is whole;
+// 0 (the game's own view): none of it, the whole at any distance
 struct RaysFade {
     float from = 0.0f, to = 0.0f;  // to 0: none
 };
 RaysFade raysFade(float horizon);
-float raysShare(float distance, const RaysFade& f);
 // 3.0.29-beta.18: `overcast` a rain's clouds (weather::overcast, 0-1), `gloomy` theirs over Niflheim, darker
 Sky skyOf(float night, bool vault, float overcast = 0.0f, bool gloomy = false);
 // 3.0.20-beta.49: the open sky's parts as one number for the shaders (skyAlong): 1 the stars, 2 the moon, 4 the
@@ -410,8 +405,6 @@ constexpr int withoutRanges(int parts) { return parts & ~(16 | 3 << 5); }
 // 6:00 and setting at 20:00 on the horizon a quarter turn either side of it, along one circle under the horizon by
 // night, never a leap; minute < 0 (the day cycle off) or no light known: mapWay as it is
 void skySun(int minute, const float mapWay[3], float out[3]);
-// The way the light comes from: the sun, or (the sun under the horizon) the moon opposite it
-void lightWay(const float sun[3], float out[3]);
 // 256 - the sun moves by the clock: the shader's moon opposite the sun (skyAlong; till then both at the map's way)
 constexpr int kSunMovesPart = 256;
 constexpr int kAnimeSkyPart = 1 << 22;  // 3.0.29-beta.6: the anime world's day sky (a float holds it whole)

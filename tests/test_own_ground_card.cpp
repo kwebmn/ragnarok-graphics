@@ -8,7 +8,9 @@
 #include <vector>
 
 #include "core/own_ground_card.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
+#include "win/gpu/draw_constants.hpp"
 
 using namespace uagfx;
 namespace card = uagfx::own_ground::card;
@@ -149,11 +151,11 @@ TEST(own_ground_card_lists_leave_the_strips_out_without_the_blends) {
 namespace {
 
 // the camera 300 above the ground looking down along the world's y at 45 degrees, as the game's own view
+constexpr float kAcross = 0.70710678f;
+constexpr float kLooking[12] = {1, 0, 0, 0, kAcross, -kAcross, 0, kAcross, kAcross, 50, -300, -40};  // x, y down, z on
 card::Putting puttingOf() {
     card::Putting pu;
-    const float c = 0.70710678f;
-    const float viewToWorld[12] = {1, 0, 0, 0, c, -c, 0, c, c, 50, -300, -40};  // its x, y (down), z (ahead)
-    CHECK(own_ground::viewOf(viewToWorld, pu.view));
+    CHECK(own_ground::viewOf(kLooking, pu.view));
     pu.p.f0 = pu.p.f1 = 900.0f;
     pu.p.cx = 400.0f, pu.p.cy = 300.0f;
     pu.axes = map::Axes{1, -1, 1};
@@ -164,6 +166,57 @@ card::Putting puttingOf() {
 
 uint32_t lcg(uint32_t& s) { return s = s * 1664525u + 1013904223u; }
 float unit(uint32_t& s) { return float(lcg(s) >> 8) / 16777216.0f; }
+
+terrain::Mesh oneOf(const terrain::Vertex& v) {
+    terrain::Mesh m;
+    m.vertices.push_back(v);
+    return m;
+}
+
+// the card's own way: ground_vs with the meshes laid out in its buffer and its constants told as both renderers do, a
+// layer's draw on one side of the squeeze of a picture 800 by 600
+struct OnCard : hlsl::Shader {
+    OnCard(const card::Putting& pu, const card::Meshes& meshes, uint8_t layer, bool past,
+           const std::vector<uint32_t>& colours = {}, uint32_t more = 0, uint32_t own = 0, float ownFrom = 0.0f) {
+        const card::Layout l = card::layoutOf(meshes);
+        gpu::GroundOnCard g;
+        g.viewToWorld = kLooking;
+        g.p = pu.p;
+        g.fog[0] = pu.fogA, g.fog[1] = pu.fogB, g.fogRgb = pu.fogRgb;
+        g.vertices = l.all, g.eased = l.fine;
+        g.morph[0] = pu.morphFrom, g.morph[1] = pu.fineDepth;
+        g.bits = card::drawBits(layer, past, pu.axes) | more;
+        g.bend = pu.bend;
+        g.own = own, g.ownFrom = ownFrom;
+        gpu::Constants c{};
+        c.targetSize[0] = 800.0f, c.targetSize[1] = 600.0f, c.scale = 1.0f;
+        gpu::tellGround(g, c);
+        hlsl::tell(*this, c);
+        std::vector<uint32_t> w(size_t(l.size()) * 4, 0u);
+        card::vertexWords(meshes, 0, l.all, w.data());
+        std::copy(colours.begin(), colours.end(), w.begin() + l.coloursAt() * 4);
+        card::blendWords(meshes, 0, l.all, w.data() + l.blendsAt() * 4);
+        for (size_t k = 0; k < w.size(); k += 4) seamVertices.elements.push_back({w[k], w[k + 1], w[k + 2], w[k + 3]});
+    }
+    struct Put {
+        float x, y, z, w;  // the game's screen place, the depth, the view's depth
+        float cut[3];      // kept where none is below 0: the squeeze's side, the near plane, the near ring's
+        uint32_t specular;
+    };
+    Put put(uint32_t id) const {
+        const GroundOut o = ground_vs(id);
+        const auto byte = [](float f) { return uint32_t(std::lround(f * 255.0f)); };
+        return {(o.pos.x / o.pos.w + 1.0f) * 400.0f - 0.5f, (1.0f - o.pos.y / o.pos.w) * 300.0f - 0.5f,
+                o.pos.z / o.pos.w, o.pos.w, {o.cut.x, o.cut.y, o.cut.z},
+                byte(o.specular.w) << 24 | byte(o.specular.x) << 16 | byte(o.specular.y) << 8 | byte(o.specular.z)};
+    }
+};
+// ... a mesh of one vertex, the smooth one or the plain
+OnCard::Put cardPuts(const card::Putting& pu, const terrain::Vertex& v, bool smooth, uint8_t layer, bool past) {
+    const terrain::Mesh one = oneOf(v), none;
+    return OnCard(pu, smooth ? card::Meshes{&one, &none, nullptr} : card::Meshes{&none, &one, nullptr}, layer, past)
+        .put(0);
+}
 
 }  // namespace
 
@@ -204,9 +257,8 @@ TEST(own_ground_card_puts_a_vertex_as_the_processor_did) {
     CHECK(!card::putVertex(pu, behind, true, terrain::kGround, t));
 }
 
-// the card's way (ground_vs, the same sums): the game's screen place and depth times the view's depth, w the view's
-// depth - the same place, depth and fog as the processor's for any vertex in front, on its side of the squeeze; the
-// cut's distances: the squeeze's side and the near plane, kept where not below 0
+// the card's way (ground_vs): the same place, depth and fog as the processor's for any vertex in front, on its side of
+// the squeeze; the other side's draw cuts it away
 TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
     const card::Putting pu = puttingOf();
     const float from = own_ground::ownFrom(pu.p);
@@ -225,23 +277,46 @@ TEST(own_ground_card_clips_a_vertex_where_the_processor_puts_it) {
         const float zd = 1.0f / t.rhw;
         if (std::fabs(zd - from) < 1.0f || zd - 0.2f < pu.p.nearZ) continue;  // on the cut, or by the near plane
         const bool beyond = zd > from;
-        const card::Clip c = card::clipOf(pu, v, smooth, layer, beyond);
+        const OnCard::Put c = cardPuts(pu, v, smooth, layer, beyond);
         CHECK(std::fabs(c.w - zd) <= 1e-3f * zd);
-        CHECK(std::fabs(c.x / c.w - t.x) < 0.02f && std::fabs(c.y / c.w - t.y) < 0.02f);
-        CHECK(std::fabs(c.z / c.w - t.z) < 2e-6f);
+        CHECK(std::fabs(c.x - t.x) < 0.02f && std::fabs(c.y - t.y) < 0.02f);
+        CHECK(std::fabs(c.z - t.z) < 2e-6f);
         // the fog's alpha by a step at most (the card's depth not the processor's 1 / rhw), its colour the same
         CHECK(std::abs(int(c.specular >> 24) - int(t.specular >> 24)) <= 1);
-        CHECK((c.specular & 0xFFFFFFu) == (t.specular & 0xFFFFFFu));
+        CHECK_EQ(c.specular & 0xFFFFFFu, t.specular & 0xFFFFFFu);
         CHECK(c.cut[0] > 0.0f && c.cut[1] > 0.0f);
-        const card::Clip other = card::clipOf(pu, v, smooth, layer, !beyond);
-        CHECK(other.cut[0] < 0.0f);  // the other side's draw cuts it away
+        CHECK(cardPuts(pu, v, smooth, layer, !beyond).cut[0] < 0.0f);
         ++checked;
         past += beyond ? 1 : 0;
     }
     CHECK(checked > 1500 && past > 300);
     terrain::Vertex behind = vertexOf(0.0f, 0.0f, 0u);
     behind.pos[2] = -500.0f;
-    CHECK(card::clipOf(pu, behind, true, terrain::kGround, false).cut[1] < 0.0f);
+    CHECK(cardPuts(pu, behind, true, terrain::kGround, false).cut[1] < 0.0f);
+}
+
+// each vertex of the meshes laid out on the card read back by its number: its place in the texture and in the lightmap,
+// its colour, a strip's blend; the near ring alone (64): the map's own cut nearer than where the game's end, the rest
+// whole
+TEST(own_ground_card_reads_each_vertex_by_its_number) {
+    const terrain::Mesh fine = fineMesh(), plain = plainMesh(), ring = oneOf(vertexOf(5.0f, 5.0f, 0x00778899u));
+    const card::Meshes meshes{&fine, &plain, &ring};
+    std::vector<uint32_t> colours;
+    for (uint32_t i = 0; i < 16; ++i) colours.push_back(0xFF000000u | i << 20 | (255u - i) << 8 | i * 3u);
+    const card::Putting pu = puttingOf();
+    const OnCard whole(pu, meshes, terrain::kNeighbour, false, colours);
+    const OnCard alone(pu, meshes, terrain::kGround, false, colours, 64u, 15u, 5000.0f);
+    for (uint32_t id = 0; id < 16; ++id) {
+        const terrain::Vertex& v = id < 9 ? fine.vertices[id] : id < 15 ? plain.vertices[id - 9] : ring.vertices[0];
+        const hlsl::Shader::GroundOut o = whole.ground_vs(id);
+        CHECK(o.uv0.x == v.uv[0] && o.uv0.y == v.uv[1] && o.uv1.x == v.lm[0] && o.uv1.y == v.lm[1]);
+        CHECK_EQ(std::lround(o.diffuse.x * 255.0f), long(colours[id] >> 16 & 255u));
+        CHECK_EQ(std::lround(o.diffuse.y * 255.0f), long(colours[id] >> 8 & 255u));
+        CHECK_EQ(std::lround(o.diffuse.z * 255.0f), long(colours[id] & 255u));
+        CHECK_EQ(o.diffuse.w, 1.0f);
+        CHECK_EQ(whole.put(id).specular & 0xFFFFFFu, v.blend & 0xFFFFFFu);
+        CHECK(whole.put(id).cut[2] == 1.0f && (alone.put(id).cut[2] < 0.0f) == (id < 15));
+    }
 }
 
 // 3.0.20-beta.30 (the owner's «6,7,8,9», 6: the land past a map's edges, core/outskirts.hpp): a third mesh's chunks
@@ -347,9 +422,9 @@ TEST(own_ground_card_puts_and_clips_the_far_land_bent) {
     CHECK(card::putVertex(pu, v, false, terrain::kGround, t));
     CHECK(card::putVertex(flat, low, false, terrain::kGround, want));
     CHECK(std::fabs(t.x - want.x) < 1e-3f && std::fabs(t.y - want.y) < 1e-3f && std::fabs(t.z - want.z) < 1e-6f);
-    const card::Clip c = card::clipOf(pu, v, true, terrain::kGround, false);
-    const card::Clip d = card::clipOf(flat, low, true, terrain::kGround, false);
-    CHECK(std::fabs(c.x - d.x) < 1e-2f && std::fabs(c.y - d.y) < 1e-2f && std::fabs(c.w - d.w) < 1e-3f);
+    const OnCard::Put c = cardPuts(pu, v, true, terrain::kGround, false);
+    const OnCard::Put d = cardPuts(flat, low, true, terrain::kGround, false);
+    CHECK(std::fabs(c.x - d.x) < 1e-3f && std::fabs(c.y - d.y) < 1e-3f && std::fabs(c.w - d.w) < 1e-3f);
     terrain::Vertex nearV = v;  // before `from`: as ever
     nearV.pos[2] = -30.0f;
     CHECK(own_ground::bendDrop(pu.bend, nearV.pos[0], nearV.pos[2]) == 0.0f);

@@ -5,10 +5,13 @@
 #include <utility>
 
 #include "core/d3d7.hpp"
-#include "core/scale.hpp"
+#include "shader_text.hpp"
 
 namespace uagfx {
 namespace {
+
+// where the card puts a vertex at a game coordinate (draw_vs; test_scale holds them together)
+double targetCoord(double x, double k) { return x * k + 0.5; }
 
 double edge(double ax, double ay, double bx, double by, double px, double py) {
     return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
@@ -108,6 +111,8 @@ void RefRaster::triangle(const TlVertex& a, const TlVertex& b, const TlVertex& c
     const int lastX = int(std::ceil(std::max({a.x, b.x, c.x}))) - 1;
     const int firstY = int(std::ceil(std::min({a.y, b.y, c.y})));
     const int lastY = int(std::ceil(std::max({a.y, b.y, c.y}))) - 1;
+    hlsl::Shader card;  // the shaders' own taps of the interface
+    card.uiMode = uint32_t(uiMode_), card.scale = float(scale_);
     const bool tl12 = topLeft(p1->x, p1->y, p2->x, p2->y);
     const bool tl20 = topLeft(p2->x, p2->y, p0->x, p0->y);
     const bool tl01 = topLeft(p0->x, p0->y, p1->x, p1->y);
@@ -127,12 +132,13 @@ void RefRaster::triangle(const TlVertex& a, const TlVertex& b, const TlVertex& c
             const double v = (l0 * p0->v0 * p0->rhw + l1 * p1->v0 * p1->rhw + l2 * p2->v0 * p2->rhw) / q;
             Rgb t = sample(tex, u, v, linear, address);
             if (ui) {
-                const UiTaps tx = uiTaps(x, scale_, firstX, lastX, uiMode_ == 1);
-                const UiTaps ty = uiTaps(y, scale_, firstY, lastY, uiMode_ == 1);
-                const Rgb s00 = d3d7Sample(tx.g0, ty.g0), s10 = d3d7Sample(tx.g1, ty.g0);
-                const Rgb s01 = d3d7Sample(tx.g0, ty.g1), s11 = d3d7Sample(tx.g1, ty.g1);
+                const hlsl::float3 tx = card.uiTaps(float(x), float(firstX), float(lastX));
+                const hlsl::float3 ty = card.uiTaps(float(y), float(firstY), float(lastY));
+                const Rgb s00 = d3d7Sample(int(tx.x), int(ty.x)), s10 = d3d7Sample(int(tx.y), int(ty.x));
+                const Rgb s01 = d3d7Sample(int(tx.x), int(ty.y)), s11 = d3d7Sample(int(tx.y), int(ty.y));
+                const double wx = double(tx.z), wy = double(ty.z);
                 const auto mix = [&](double c00, double c10, double c01, double c11) {
-                    return (c00 * (1 - tx.w) + c10 * tx.w) * (1 - ty.w) + (c01 * (1 - tx.w) + c11 * tx.w) * ty.w;
+                    return (c00 * (1 - wx) + c10 * wx) * (1 - wy) + (c01 * (1 - wx) + c11 * wx) * wy;
                 };
                 t = Rgb{mix(s00.r, s10.r, s01.r, s11.r), mix(s00.g, s10.g, s01.g, s11.g),
                         mix(s00.b, s10.b, s01.b, s11.b)};

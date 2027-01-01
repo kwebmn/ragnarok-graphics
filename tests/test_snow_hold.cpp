@@ -1,19 +1,17 @@
-// The winter's snow held by the ground's own slope (core/snow_hold.hpp, 3.0.27-beta.51 F87).
+// The winter's snow held by the ground's own slope (core/snow_hold.hpp, 3.0.27-beta.51 F87) - read as the card reads
+// it: ground_life_ps's own functions over what the renderers hand it
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <fstream>
 #include <functional>
-#include <sstream>
-#include <string>
 #include <vector>
 
 #include "core/outskirts.hpp"
 #include "core/snow_hold.hpp"
 #include "core/terrain.hpp"
 #include "core/water.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
+#include "win/gpu/draw_constants.hpp"
 
 using namespace uagfx;
 
@@ -33,11 +31,29 @@ gnd::Ground groundOf(int w, int h, const std::function<float(int x, int y)>& hei
     return g;
 }
 
-snowhold::Place placeAt(const snowhold::Map& m, float x, float y) {  // a place in the ground's cells, origin 0
-    snowhold::Place p;
-    CHECK(snowhold::at(m, x * m.side, y * m.side, p));
-    return p;
-}
+// a map's hold and its waters on the card, `ours` our own water's line
+struct Snow : hlsl::Shader {
+    Snow(const snowhold::Map& m, float ours = 0.0f) : side(m.side) {
+        gpu::Constants c{};
+        gpu::tellSnowHold(m, c);
+        c.sourceRect[1] = ours;
+        hlsl::tell(*this, c);
+        tex0.take(m.texels, m.stride, m.rows);
+    }
+    struct Place {
+        bool ground;  // known there: the ground's or the land's past it
+        float height, hold, pit;
+    };
+    Place at(float x, float z) const {  // the world's
+        const hlsl::float4 held = snowHeld({x, z}, 0.0f, 0.0f);
+        return {held.w < snowhold::kNoGround, held.w, held.x, held.z};
+    }
+    Place cell(float x, float y) const { return at(x * side, y * side); }  // in the ground's cells, origin 0
+    // whether what stands at the height y there is that ground
+    float ground(float x, float y, float z) const { return snowHeld({x, z}, y, 0.0f).y; }
+    float side;
+};
+constexpr float kNotDrawn = 1e5f;  // standOf's: no ground known there
 
 }  // namespace
 
@@ -45,9 +61,14 @@ snowhold::Place placeAt(const snowhold::Map& m, float x, float y) {  // a place 
 TEST(snow_hold_packs_a_corner_in_one_float) {
     for (const float h : {-812.375f, -40.0f, -0.125f, 0.0f, 0.125f, 63.5f, 999.875f, snowhold::kNoGround})
         for (const int low : {0, 1, 64, 127, 128, 200, 255}) {
-            const snowhold::Corner c = snowhold::unpack(snowhold::pack(h, low));
-            CHECK_EQ(c.height, h);
-            CHECK_EQ(c.low, low);
+            snowhold::Map m;
+            m.width = m.height = m.stride = 1, m.rows = 2;
+            m.texels = {0, 0, 0, 0, 0, 0, 0, 0};
+            std::fill_n(m.texels.begin(), 4, snowhold::pack(h, low));
+            const Snow::Place p = Snow(m).at(5.0f, 5.0f);
+            CHECK_EQ(p.ground, h < snowhold::kNoGround);
+            if (p.ground) CHECK(p.height == h && p.hold == float(low % 128) / 127.0f && p.pit == float(low / 128));
+            else CHECK_EQ(p.pit, float(low) / 127.0f);
         }
 }
 
@@ -56,16 +77,23 @@ TEST(snow_hold_by_the_slope) {
     const snowhold::Map flat = snowhold::of(groundOf(6, 6, [](int, int) { return -30.0f; }), {}, 0.0f, 0.0f);
     CHECK_EQ(flat.width, 6 + 2 * snowhold::kMargin);
     CHECK_EQ(flat.texels.size(), size_t(flat.stride) * size_t(flat.rows) * 4);
+    const Snow onFlat(flat);
     for (float y = 0.5f; y < 6.0f; y += 1.0f)
         for (float x = 0.5f; x < 6.0f; x += 1.0f) {
-            const snowhold::Place p = placeAt(flat, x, y);
-            CHECK(p.ground && p.hold > 0.99f && std::fabs(p.height + 30.0f) < 0.1f && p.range < 0.1f && p.pit == 0.0f);
+            const Snow::Place p = onFlat.cell(x, y);
+            CHECK(p.ground && p.hold > 0.99f && std::fabs(p.height + 30.0f) < 0.1f && p.pit == 0.0f);
+            // three units off it still the ground, five something on it
+            CHECK(onFlat.ground(x * 10.0f, -32.9f, y * 10.0f) == 1.0f);
+            CHECK(onFlat.ground(x * 10.0f, -35.0f, y * 10.0f) == 0.0f);
         }
     const snowhold::Map slope = snowhold::of(groundOf(6, 6, [](int x, int) { return -10.0f * float(x); }), {}, 0, 0);
+    const Snow onSlope(slope);
     for (float x = 0.5f; x < 6.0f; x += 1.0f) {
-        const snowhold::Place p = placeAt(slope, x, 3.5f);
+        const Snow::Place p = onSlope.cell(x, 3.5f);
         CHECK(std::fabs(p.hold - 0.7071f) < 0.01f && std::fabs(p.height + 10.0f * x) < 0.1f);
-        CHECK(std::fabs(p.range - 10.0f) < 0.1f);
+        // a steeper cell's is told by more: its facets lie apart
+        CHECK(onSlope.ground(x * 10.0f, -10.0f * x - 5.8f, 35.0f) == 1.0f);
+        CHECK(onSlope.ground(x * 10.0f, -10.0f * x - 9.8f, 35.0f) == 0.0f);
     }
 }
 
@@ -75,11 +103,11 @@ TEST(snow_hold_smooth_over_the_facets) {
     const auto rough = [](int x, int y) {
         return -14.0f * float(x) - float(((x * 7 + y * 13) % 5) - 2) * 4.0f - float(((x * 3 + y * 5) % 3) - 1) * 5.0f;
     };
-    const snowhold::Map m = snowhold::of(groundOf(16, 16, rough), {}, 0.0f, 0.0f);
+    const Snow m(snowhold::of(groundOf(16, 16, rough), {}, 0.0f, 0.0f));
     float most = 0.0f, least = 1.0f, greatest = 0.0f;
     for (float y = 1.0f; y < 15.0f; y += 0.1f)
         for (float x = 1.0f; x < 14.9f; x += 0.1f) {
-            const float a = placeAt(m, x, y).hold, b = placeAt(m, x + 0.1f, y).hold;
+            const float a = m.cell(x, y).hold, b = m.cell(x + 0.1f, y).hold;
             most = std::max(most, std::fabs(a - b));
             least = std::min(least, a), greatest = std::max(greatest, a);
         }
@@ -94,9 +122,9 @@ TEST(snow_hold_each_side_of_a_wall_its_own) {
     for (int y = 0; y < 4; ++y)
         for (int x = 0; x < 4; ++x)
             for (float& h : g.cells[size_t(y * 8 + x)].h) h = -60.0f;  // the plateau
-    const snowhold::Map m = snowhold::of(g, {}, 0.0f, 0.0f);
-    for (float x = 0.05f; x < 8.0f; x += 0.1f) CHECK(placeAt(m, x, 2.05f).hold > 0.99f);
-    CHECK(std::fabs(placeAt(m, 3.9f, 1.0f).height + 60.0f) < 0.1f && std::fabs(placeAt(m, 4.1f, 1.0f).height) < 0.1f);
+    const Snow m(snowhold::of(g, {}, 0.0f, 0.0f));
+    for (float x = 0.05f; x < 8.0f; x += 0.1f) CHECK(m.cell(x, 2.05f).hold > 0.99f);
+    CHECK(std::fabs(m.cell(3.9f, 1.0f).height + 60.0f) < 0.1f && std::fabs(m.cell(4.1f, 1.0f).height) < 0.1f);
 }
 
 // the makers' own pits told for the shader (snow there only where they are lit): whole in their cells, fading over
@@ -109,16 +137,16 @@ TEST(snow_hold_tells_the_pits) {
     for (int y = 0; y < 8; ++y)  // the ground west of it a wall over it
         for (int x = 0; x < 2; ++x)
             for (float& h : g.cells[size_t(y * 8 + x)].h) h = -50.0f;
-    const snowhold::Map m = snowhold::of(g, pits, 0.0f, 0.0f);
-    CHECK(placeAt(m, 3.5f, 3.5f).pit > 0.99f && placeAt(m, 4.5f, 3.5f).pit > 0.99f);
-    CHECK(std::fabs(placeAt(m, 5.5f, 3.5f).pit - 0.5f) < 0.01f);
-    CHECK(placeAt(m, 6.5f, 3.5f).pit < 0.01f && placeAt(m, 1.9f, 3.5f).pit < 0.01f);
-    CHECK(placeAt(m, 3.5f, 3.5f).hold > 0.99f);
+    const Snow m(snowhold::of(g, pits, 0.0f, 0.0f));
+    CHECK(m.cell(3.5f, 3.5f).pit > 0.99f && m.cell(4.5f, 3.5f).pit > 0.99f);
+    CHECK(std::fabs(m.cell(5.5f, 3.5f).pit - 0.5f) < 0.01f);
+    CHECK(m.cell(6.5f, 3.5f).pit < 0.01f && m.cell(1.9f, 3.5f).pit < 0.01f);
+    CHECK(m.cell(3.5f, 3.5f).hold > 0.99f);
     // the ground its makers painted black by its surfaces' colours alone (ra_fild02's west plain) as a pit's
     g.surfaces.push_back({});
     g.surfaces.back().color = 0xFF000000;
     for (int x = 5; x < 8; ++x) g.cells[size_t(7 * 8 + x)].top = 1;
-    CHECK(placeAt(snowhold::of(g, {}, 0.0f, 0.0f), 6.5f, 7.5f).pit > 0.99f);
+    CHECK(Snow(snowhold::of(g, {}, 0.0f, 0.0f)).cell(6.5f, 7.5f).pit > 0.99f);
     // pits of another size: none
     CHECK(snowhold::of(g, std::vector<uint8_t>(7, 1), 0.0f, 0.0f).texels == snowhold::of(g, {}, 0.0f, 0.0f).texels);
 }
@@ -134,20 +162,20 @@ TEST(snow_hold_past_the_ground) {
         }
     std::vector<uint8_t> pits(240, 0);
     for (int y = 0; y < 6; ++y) pits[size_t(y * 40 + 9)] = 1;  // a chasm's way out by them
-    const snowhold::Map m = snowhold::of(g, pits, 0.0f, 0.0f);
-    CHECK(placeAt(m, 9.5f, 3.0f).ground && placeAt(m, 9.5f, 3.0f).hold > 0.99f);
-    CHECK(!placeAt(m, 10.5f, 3.0f).ground);
+    const Snow m(snowhold::of(g, pits, 0.0f, 0.0f));
+    CHECK(m.cell(9.5f, 3.0f).ground && m.cell(9.5f, 3.0f).hold > 0.99f);
+    CHECK(!m.cell(10.5f, 3.0f).ground);
     float before = 1.01f;
     for (float x = 10.05f; x < 28.0f; x += 0.5f) {
-        const float pit = placeAt(m, x, 3.0f).pit;
+        const float pit = m.cell(x, 3.0f).pit;
         CHECK(pit <= before + 0.001f && before - pit < 0.05f + (x < 10.1f ? 0.05f : 0.0f));
         before = pit;
     }
-    CHECK(placeAt(m, 10.05f, 3.0f).pit > 0.97f && placeAt(m, 18.0f, 3.0f).pit > 0.4f);
-    CHECK(placeAt(m, 27.0f, 3.0f).pit < 0.01f);
-    CHECK(placeAt(m, 9.5f, -3.0f).pit > 0.7f);  // past the map's edge too
-    snowhold::Place p;
-    CHECK(!snowhold::at(m, 0.0f, float(-snowhold::kMargin - 1) * 10.0f, p) && !snowhold::at(m, 0.0f, 230.0f, p));
+    CHECK(m.cell(10.05f, 3.0f).pit > 0.97f && m.cell(18.0f, 3.0f).pit > 0.4f);
+    CHECK(m.cell(27.0f, 3.0f).pit < 0.01f);
+    CHECK(m.cell(9.5f, -3.0f).pit > 0.7f);  // past the map's edge too
+    for (const float y : {float(-snowhold::kMargin - 1), 23.0f})  // off its cells: the snow whole, no ground told
+        CHECK(!m.cell(0.0f, y).ground && m.cell(0.0f, y).pit == 0.0f && m.cell(0.0f, y).hold == 1.0f);
 }
 
 // 3.0.27-beta.53 (F104, TestHD 22.12, hu_fild01's north on .52: the snow on the slopes past the edge in hard
@@ -200,25 +228,26 @@ TEST(snow_hold_on_the_land_past_the_edge) {
         snowhold::addLand(m, landPast(24, q, height), 8, 8);
         CHECK_EQ(m.width, alone.width);
         CHECK_EQ(m.texels.size(), size_t(m.stride) * size_t(m.rows) * 4);
-        snowhold::Place p, before;
-        CHECK(snowhold::at(m, 0.0f, 0.0f, before) && before.ground && before.hold > 0.99f);  // the ground's own
+        const Snow on(m);
+        Snow::Place before = on.at(0.0f, 0.0f);
+        CHECK(before.ground && before.hold > 0.99f);  // the ground's own
         for (float x = 4.0f; x < 32.0f; x += 0.25f)
             for (const float y : {0.3f, 3.7f, 7.9f}) {
                 const float wx = (x - 4.0f) * 10.0f, wz = (y - 4.0f) * 10.0f;
-                CHECK(snowhold::at(m, wx, wz, p) && p.ground);
+                const Snow::Place p = on.at(wx, wz);
+                CHECK(p.ground);
                 const float along = std::clamp(x - 10.0f, 0.0f, 10.0f) * 10.0f;
                 CHECK(std::fabs(p.height - along) < (q == 4 ? 10.1f : 2.6f));
                 if (x > 14.0f && x < 16.0f) CHECK(std::fabs(p.hold - 0.707f) < 0.02f);
                 if (x < 8.0f || x > 24.0f) CHECK(p.hold > 0.99f);
             }
         for (float x = 7.0f; x < 30.0f; x += 0.25f) {  // no step of it anywhere, over the edge neither
-            snowhold::at(m, (x - 4.0f) * 10.0f, 3.0f, p);
+            const Snow::Place p = on.at((x - 4.0f) * 10.0f, 3.0f);
             if (x > 7.0f) CHECK(std::fabs(p.hold - before.hold) < 0.08f);
             before = p;
         }
-        CHECK(!snowhold::at(m, 285.0f, 0.0f, p) || !p.ground);  // past the land: none
-        CHECK(!snowhold::at(m, -200.0f, 0.0f, p) || !p.ground);
-        CHECK(!snowhold::at(alone, 200.0f, 0.0f, p) || !p.ground);
+        CHECK(!on.at(285.0f, 0.0f).ground && !on.at(-200.0f, 0.0f).ground);  // past the land: none
+        CHECK(!Snow(alone).at(200.0f, 0.0f).ground);
     }
 }
 
@@ -229,10 +258,11 @@ TEST(snow_hold_the_land_by_a_pit) {
     for (int y = 0; y < 8; ++y) pits[size_t(y * 8 + 7)] = 1;
     snowhold::Map m = snowhold::of(groundOf(8, 8, height), pits, 4.0f, 4.0f);
     snowhold::addLand(m, landPast(32, 2, height), 8, 8);
-    snowhold::Place p;
-    CHECK(snowhold::at(m, 41.0f, 0.0f, p) && p.ground && p.hold > 0.99f && p.pit > 0.95f);
-    CHECK(snowhold::at(m, 120.0f, 0.0f, p) && p.ground && p.pit > 0.4f && p.pit < 0.6f);
-    CHECK(snowhold::at(m, 230.0f, 0.0f, p) && p.ground && p.pit < 0.01f);
+    const Snow on(m);
+    const Snow::Place near = on.at(41.0f, 0.0f), middle = on.at(120.0f, 0.0f), far = on.at(230.0f, 0.0f);
+    CHECK(near.ground && near.hold > 0.99f && near.pit > 0.95f);
+    CHECK(middle.ground && middle.pit > 0.4f && middle.pit < 0.6f);
+    CHECK(far.ground && far.pit < 0.01f);
 }
 
 // the real land round a map (outskirts::build): known all over it, a point of its quads where the hold says it lies;
@@ -251,24 +281,24 @@ TEST(snow_hold_all_over_the_land) {
         CHECK(!land.vertices.empty());
         snowhold::Map m = snowhold::of(g, {}, float(w) * 0.5f, float(h) * 0.5f);
         snowhold::addLand(m, land, w, h);
+        const Snow on(m);
         size_t unknown = 0, off = 0, places = 0;
         for (float y = -50.5f; y < float(h) + 50.0f; y += 3.7f)
             for (float x = -50.5f; x < float(w) + 50.0f; x += 3.7f) {
-                snowhold::Place p;
                 if (std::hypot(std::max({-x, x - float(w), 0.0f}), std::max({-y, y - float(h), 0.0f})) > 50.0f)
                     continue;  // past the ring's corners none is drawn
                 ++places;
-                if (!snowhold::at(m, (x - float(w) * 0.5f) * 10.0f, (y - float(h) * 0.5f) * 10.0f, p) || !p.ground)
-                    ++unknown;
+                unknown += !on.at((x - float(w) * 0.5f) * 10.0f, (y - float(h) * 0.5f) * 10.0f).ground;
             }
         for (const terrain::Batch& b : land.batches) {
             if (b.layer != terrain::kGround) continue;
             for (uint32_t v = b.firstVertex; v < b.firstVertex + b.vertexCount; ++v) {
                 const terrain::Vertex& at = land.vertices[v];
-                snowhold::Place p;
-                if (std::fabs(at.normal[1]) < 0.2f || !snowhold::at(m, at.pos[0] * 0.9999f, at.pos[2] * 0.9999f, p))
-                    continue;
-                off += p.ground && at.pos[1] < p.height - 3.0f - 0.5f * p.range ? 1 : 0;  // over the ground told
+                if (std::fabs(at.normal[1]) < 0.2f) continue;
+                const float x = at.pos[0] * 0.9999f, z = at.pos[2] * 0.9999f;
+                const Snow::Place p = on.at(x, z);
+                // over the ground told, and not taken for it
+                off += p.ground && at.pos[1] < p.height && on.ground(x, at.pos[1], z) < 0.5f;
             }
         }
         CHECK(places > 500);
@@ -282,8 +312,8 @@ TEST(snow_hold_by_the_worlds_places) {
     const gnd::Ground g = groundOf(7, 5, [](int x, int y) { return -3.0f * float(x * y); });
     const snowhold::Map a = snowhold::of(g, {}, 0.0f, 0.0f), b = snowhold::of(g, {}, 3.5f, 2.5f);
     CHECK(a.texels == b.texels);
-    snowhold::Place p, q;
-    CHECK(snowhold::at(a, 42.0f, 33.0f, p) && snowhold::at(b, 7.0f, 8.0f, q));
+    const Snow::Place p = Snow(a).at(42.0f, 33.0f), q = Snow(b).at(7.0f, 8.0f);
+    CHECK(p.ground && q.ground);
     CHECK(std::fabs(p.height - q.height) < 1e-3f && std::fabs(p.hold - q.hold) < 1e-3f);
     CHECK(snowhold::of(gnd::Ground{}, {}, 0.0f, 0.0f).empty());
 }
@@ -292,46 +322,48 @@ TEST(snow_hold_by_the_worlds_places) {
 // edge, 100 over our edge's cells: ground, no roof - by our edge alone every facet of it was one
 TEST(snow_hold_a_neighbours_cliff_no_roof) {
     const auto cliff = [](int x, int) { return x < 4 ? -95.0f : -95.0f - 20.0f * float(x - 4); };
-    const snowhold::Map m = snowhold::of(groundOf(12, 6, cliff), {}, 0.0f, 0.0f);
+    const Snow m(snowhold::of(groundOf(12, 6, cliff), {}, 0.0f, 0.0f));
     for (float x = 4.05f; x < 12.0f; x += 0.1f) {  // our cells end at x 4, their edge at -95
-        const snowhold::Place p = placeAt(m, x, 3.0f);
-        CHECK(snowhold::roofShare(snowhold::standOf(p.height, -95.0f, false, &p).over) == 0.0f);
-        CHECK(snowhold::standOf(p.height, -95.0f, false, &p).off < 0.1f);  // the ground it is, whatever its level
+        const float ground = m.cell(x, 3.0f).height;
+        const hlsl::float2 cliffs = m.standOf(ground, -95.0f, false, ground);
+        CHECK(m.roofShare(cliffs.x) == 0.0f && cliffs.y < 0.1f);  // the ground it is, whatever its level
         // a house's roof on that cliff: 30 over its own ground
-        const snowhold::Stand roof = snowhold::standOf(p.height - 30.0f, -95.0f, false, &p);
-        CHECK(snowhold::roofShare(roof.over) == 1.0f && roof.off > 29.9f);
+        const hlsl::float2 roof = m.standOf(ground - 30.0f, -95.0f, false, ground);
+        CHECK(m.roofShare(roof.x) == 1.0f && roof.y > 29.9f);
         // and one low in a valley under our edge's level - none by our edge alone
-        CHECK(snowhold::roofShare(snowhold::standOf(p.height - 30.0f, p.height - 60.0f, false, &p).over) == 1.0f);
+        CHECK(m.roofShare(m.standOf(ground - 30.0f, ground - 60.0f, false, ground).x) == 1.0f);
     }
 }
 
 // past our cells with no ground known (the land past the ring, its hills over our edge's level): nothing a roof; the
 // wind's ripples go on past the edge by its level, as they did
 TEST(snow_hold_no_roof_on_land_not_known) {
-    const snowhold::Place none;
-    for (const snowhold::Place* p : {static_cast<const snowhold::Place*>(nullptr), &none}) {
-        CHECK(snowhold::roofShare(snowhold::standOf(-200.0f, -95.0f, false, p).over) == 0.0f);
-        CHECK(std::fabs(snowhold::standOf(-97.0f, -95.0f, false, p).off - 2.0f) < 1e-4f);
-        CHECK(snowhold::standOf(-200.0f, -95.0f, false, p).off > 100.0f);
-        // inside our cells they tell it alone
-        CHECK(snowhold::roofShare(snowhold::standOf(-125.0f, -95.0f, true, p).over) == 1.0f);
-    }
+    hlsl::Shader s;
+    CHECK(s.roofShare(s.standOf(-200.0f, -95.0f, false, kNotDrawn).x) == 0.0f);
+    CHECK(std::fabs(s.standOf(-97.0f, -95.0f, false, kNotDrawn).y - 2.0f) < 1e-4f);
+    CHECK(s.standOf(-200.0f, -95.0f, false, kNotDrawn).y > 100.0f);
+    // inside our cells they tell it alone
+    CHECK(s.roofShare(s.standOf(-125.0f, -95.0f, true, kNotDrawn).x) == 1.0f);
+}
+
+// how high over the ground a thing is a roof: a step or a low wall is none, a house's eaves are
+TEST(snow_hold_how_high_a_roof_stands) {
+    const hlsl::Shader s;
+    CHECK(s.roofShare(10.0f) == 0.0f && s.roofShare(18.0f) == 1.0f);
+    CHECK(std::fabs(s.roofShare(14.0f) - 0.5f) < 1e-5f);
 }
 
 // inside our cells a roof stands over both grounds: neither a bridge's deck (its .gat's ground, the river's bed 40
 // under it) nor a lid over the makers' filler (its .gat's 90 under it) is one. What lies on the ground (the paths, the
 // drifts) lies on the cells': on the deck, not on the bed under it
 TEST(snow_hold_a_roof_over_both_grounds_inside) {
-    snowhold::Place bed;
-    bed.ground = true, bed.height = 40.0f;
-    CHECK(snowhold::roofShare(snowhold::standOf(-1.0f, 0.0f, true, &bed).over) == 0.0f);
-    CHECK(snowhold::standOf(-1.0f, 0.0f, true, &bed).off < 1.01f);
-    CHECK(snowhold::standOf(40.0f, 0.0f, true, &bed).off > 39.9f);
-    CHECK(snowhold::roofShare(snowhold::standOf(-60.0f, 0.0f, true, &bed).over) == 1.0f);
-    snowhold::Place lid;
-    lid.ground = true, lid.height = -90.0f;
-    CHECK(snowhold::roofShare(snowhold::standOf(-90.0f, 0.0f, true, &lid).over) == 0.0f);
-    CHECK(snowhold::roofShare(snowhold::standOf(-120.0f, 0.0f, true, &lid).over) == 1.0f);
+    hlsl::Shader s;
+    const auto bridge = [&s](float y) { return s.standOf(y, 0.0f, true, 40.0f); };
+    CHECK(s.roofShare(bridge(-1.0f).x) == 0.0f && bridge(-1.0f).y < 1.01f);
+    CHECK(bridge(40.0f).y > 39.9f);
+    CHECK(s.roofShare(bridge(-60.0f).x) == 1.0f);
+    const auto lid = [&s](float y) { return s.roofShare(s.standOf(y, 0.0f, true, -90.0f).x); };
+    CHECK(lid(-90.0f) == 0.0f && lid(-120.0f) == 1.0f);
 }
 
 // 3.0.27-beta.58 (F125; Einbroch's and Rachel's surroundings bare in the winter, the beds of the lakes round Geffen
@@ -360,9 +392,7 @@ void layWater(terrain::Mesh& m, int w, int h, float x0, float y0, float x1, floa
 }
 
 // how much of the snow the shader leaves on ground at the height y, x cells from our 8 x 8 map's west edge
-float snowAt(const snowhold::Map& m, float x, float y, float ours) {
-    return water::snowOverWater(y, snowhold::lineAt(m, (x - 4.0f) * 10.0f, 3.0f, ours));
-}
+float snowAt(const Snow& s, float x, float y) { return s.snowOver(y, s.snowLine({(x - 4.0f) * 10.0f, 3.0f})); }
 
 }  // namespace
 
@@ -378,16 +408,16 @@ TEST(snow_line_by_the_water_at_each_place) {
     layWater(water, 8, 8, 0.0f, 0.0f, 8.0f, 8.0f, [](float, float) { return 20.0f; });  // ours: the first chunk
     layWater(water, 8, 8, 22.0f, 0.0f, 32.0f, 8.0f, [](float, float) { return -30.0f; });
     CHECK_EQ(snowhold::addWaters(m, water, 1, {}, 8, 8), size_t(5 * 4));
-    for (float x = 10.1f; x < 20.0f; x += 0.3f) CHECK_EQ(snowAt(m, x, 60.0f, ours), 1.0f);  // the plain white
+    const Snow on(m, ours);
+    for (float x = 10.1f; x < 20.0f; x += 0.3f) CHECK_EQ(snowAt(on, x, 60.0f), 1.0f);  // the plain white
     for (float x = 22.1f; x < 32.0f; x += 0.3f) {
-        CHECK_EQ(snowAt(m, x, -5.0f, ours), 0.0f);    // no snow on the bed
-        CHECK_EQ(snowAt(m, x, -31.0f, ours), 1.0f);   // a rock out of the water: whole a unit over it
-        CHECK(std::fabs(snowAt(m, x, -30.45f, ours) - 0.5f) < 0.01f);  // soft between, as at our own lake
+        CHECK_EQ(snowAt(on, x, -5.0f), 0.0f);   // no snow on the bed
+        CHECK_EQ(snowAt(on, x, -31.0f), 1.0f);  // a rock out of the water: whole a unit over it
+        CHECK(std::fabs(snowAt(on, x, -30.45f) - 0.5f) < 0.01f);  // soft between, as at our own lake
     }
     for (float x = 0.0f; x <= 8.0f; x += 0.25f)  // our own map to its very edges by its own line
-        CHECK_EQ(snowhold::lineAt(m, (x - 4.0f) * 10.0f, 40.0f, ours), ours);
-    CHECK(snowhold::lineAt(m, 40.01f, 0.0f, ours) >= snowhold::kNoWater);
-    CHECK(snowhold::lineAt(m, 5000.0f, 0.0f, ours) >= snowhold::kNoWater);  // off the land
+        CHECK_EQ(on.snowLine({(x - 4.0f) * 10.0f, 40.0f}), ours);
+    for (const float x : {40.01f, 5000.0f}) CHECK(on.snowLine({x, 0.0f}) >= snowhold::kNoWater);  // dry; off the land
     // the ground's hold and the land's as they were, the waters under them, no memory held past them (a 32-bit game)
     CHECK_EQ(m.texels.size(), size_t(m.stride) * size_t(m.rows) * 4);
     CHECK_EQ(m.texels.capacity(), m.texels.size());
@@ -403,10 +433,10 @@ TEST(snow_line_a_shore_by_height) {
     terrain::Mesh water;
     layWater(water, 8, 8, 15.0f, 0.0f, 32.0f, 8.0f, [](float, float) { return 20.0f; });
     snowhold::addWaters(m, water, 0, {}, 8, 8);
-    const float ours = water::snowWaterLine(true, 200.0f);
+    const Snow on(m, water::snowWaterLine(true, 200.0f));
     for (float x = 8.05f; x < 32.0f; x += 0.05f) {
         const float y = -18.0f + 5.0f * (x - 8.0f);
-        CHECK(std::fabs(snowAt(m, x, y, ours) - water::snowOverWater(y, water::snowWaterLine(true, 20.0f))) < 1e-3f);
+        CHECK(std::fabs(snowAt(on, x, y) - on.snowOver(y, water::snowWaterLine(true, 20.0f))) < 1e-3f);
     }
 }
 
@@ -422,10 +452,8 @@ TEST(snow_line_a_slope_as_it_lies) {
         for (int x = 20; x < 30; ++x)
             layWater(water, 8, 8, float(x), float(y), float(x + 1), float(y + 1), slope);
     snowhold::addWaters(m, water, 0, {}, 8, 8);
-    const float ours = water::snowWaterLine(true, -50.0f);
-    const auto line = [&](float x, float y) {
-        return snowhold::lineAt(m, (x - 4.0f) * 10.0f, (y - 4.0f) * 10.0f, ours);
-    };
+    const Snow on(m, water::snowWaterLine(true, -50.0f));
+    const auto line = [&on](float x, float y) { return on.snowLine({(x - 4.0f) * 10.0f, (y - 4.0f) * 10.0f}); };
     for (float y = 0.05f; y < 8.0f; y += 0.35f) {
         for (const float x : {8.1f, 10.0f, 11.9f}) CHECK(std::fabs(line(x, y) - 30.05f) < 1e-3f);
         for (float x = 20.05f; x < 30.0f; x += 0.15f) {
@@ -480,6 +508,7 @@ TEST(snow_line_all_over_the_land) {
         };
         const auto down = [](int v) { return v >= 0 ? v / 2 : -((1 - v) / 2); };
         const float ours = water::snowWaterLine(true, 555.0f);
+        const Snow on(m, ours);
         size_t wrong = 0, wet = 0;
         for (int y = -60; y < h + 60; ++y)
             for (int x = -60; x < w + 60; ++x) {
@@ -494,8 +523,8 @@ TEST(snow_line_all_over_the_land) {
                 for (const auto& [level, part] : near)
                     if (level < snowhold::kNoWater) sum += level * part, weigh += part;
                 const float want = own ? ours : top < snowhold::kNoWater ? sum / weigh + 0.05f : top;
-                const float is = snowhold::lineAt(m, (float(x) + 0.5f - float(w) * 0.5f) * 10.0f,
-                                                  (float(y) + 0.5f - float(h) * 0.5f) * 10.0f, ours);
+                const float is = on.snowLine({(float(x) + 0.5f - float(w) * 0.5f) * 10.0f,
+                                              (float(y) + 0.5f - float(h) * 0.5f) * 10.0f});
                 wrong += std::fabs(is - want) > 2e-3f;
                 wet += !(x & 1) && !(y & 1) && top < snowhold::kNoWater;
             }
@@ -513,41 +542,9 @@ TEST(snow_line_while_none_are_told) {
     const snowhold::Map bare = m;
     CHECK_EQ(snowhold::addWaters(m, water, 0, {}, 8, 8), size_t(0));
     CHECK(m.texels == bare.texels && m.rows == bare.rows && m.ownWidth == 0);
-    for (const float x : {0.0f, 45.0f, 100.0f, 900.0f}) CHECK_EQ(snowhold::lineAt(m, x, 0.0f, 20.05f), 20.05f);
+    for (const float x : {0.0f, 45.0f, 100.0f, 900.0f}) CHECK_EQ(Snow(m, 20.05f).snowLine({x, 0.0f}), 20.05f);
     snowhold::addLand(m, landPast(16, 2, [](int, int) { return 60.0f; }), 8, 8);
-    CHECK_EQ(snowhold::lineAt(m, 100.0f, 0.0f, 20.05f), 20.05f);
+    CHECK_EQ(Snow(m, 20.05f).snowLine({100.0f, 0.0f}), 20.05f);
     CHECK_EQ(snowhold::addWaters(m, terrain::Mesh{}, 0, {}, 8, 8), size_t(0));
-    CHECK_EQ(snowAt(m, 14.0f, 60.0f, 20.05f), 1.0f);
-}
-
-// the shader's own the same rule
-TEST(snow_hold_the_shaders_alike) {
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    std::stringstream read;
-    read << f.rdbuf();
-    const std::string s = read.str();
-    CHECK(!s.empty());
-    for (const char* line : {"float2 standOf(float y, float byCells, bool inside, float drawn)",
-                             "float over = inside ? byCells - y : 0.0, off = abs(byCells - y);",
-                             "if (drawn < 8000.0) {",
-                             "over = inside ? min(over, drawn - y) : drawn - y;",
-                             "if (!inside) off = abs(drawn - y);",
-                             "smoothstep(10.0, 18.0, stand.x)",
-                             // 3.0.27-beta.53: the land's cells, their header in the row under the ground's
-                             "float4 land = tex0.Load(int3(0, cells.y, 0));", "at = at * 0.5 + land.zw;",
-                             "tex0.Load(int3(cell.x, cells.y + 1 + cell.y, 0))",
-                             // 3.0.27-beta.58: the line by the water at the place (lineAt), its rows under the land's
-                             "if (uiMode == 0u || all(abs(at) * 2.0 <= own)) return sourceRect.y;",
-                             "float4 land = tex0.Load(int3(0, down, 0));",
-                             "at = (at + float2(alphaTest, fogEnable) * 0.5) * 0.5 + land.zw - 0.5;",
-                             "tex0.Load(int3(cell.x >> 1, down + 1 + int(land.y) + (cell.y >> 1), 0))",
-                             "float2 two = (cell.y & 1) != 0 ? lines.zw : lines.xy;",
-                             "float level = off ? 1e9 : (cell.x & 1) != 0 ? two.y : two.x;",
-                             "float share = level < 1e8 ? part.x * part.y : 0.0;",
-                             "if (level < 1e8 && all(part >= 0.5)) wet = 1.0;",
-                             "return wet > 0.0 ? sum / weigh : 1e9;",
-                             "cover *= 1.0 - saturate(levelY - snowLine(w.xz) + 1.0);"}) {
-        if (s.find(line) == std::string::npos) std::printf("  not in the shaders: %s\n", line);
-        CHECK(s.find(line) != std::string::npos);
-    }
+    CHECK_EQ(snowAt(Snow(m, 20.05f), 14.0f, 60.0f), 1.0f);
 }

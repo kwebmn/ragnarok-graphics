@@ -775,7 +775,7 @@ TEST(ring_colour_none_told_under_a_hung_neighbour) {
     CHECK_EQ(told[1], size_t(80 - 7));  // its outer corners less those between it and ours alone
 }
 
-// the smooth hills' light (own_ground::reliefLight; till .46 baked into our own ground alone - of 54127 corners of the
+// the smooth hills' light (own_ground::Relief; till .46 baked into our own ground alone - of 54127 corners of the
 // 74 rings' seams 6.2 % over a tenth apart by it): the corners' normals of the whole merged ground - the neighbours'
 // tops keep theirs in the vertices, ours by the seam take the same ones, the land past the ring begins in them
 TEST(ring_colour_the_hills_light_over_the_seam) {

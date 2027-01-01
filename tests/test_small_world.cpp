@@ -2,6 +2,7 @@
 
 #include "core/config.hpp"
 #include "core/small_world.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -10,6 +11,28 @@ namespace {
 bool near(double a, double b, double by) { return std::fabs(a - b) <= by; }
 // A depth as the game's projection makes it: near 10, far 1500
 float depthOf(double w) { return float(1500.0 / 1490.0 * (1.0 - 10.0 / w)); }
+// What the whole picture's pixel takes of the small one's four texels round it (small_lift_ps) - z their depths, a b /
+// c d, fx and fy how far past the first it lies: its depth, and the four's weights in its colour
+struct Pixel {
+    float z = 1.0f;
+    float w[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+};
+Pixel pixelOf(const float (&z)[4], float fx, float fy) {
+    hlsl::Shader s;
+    s.tex0.make(4, 4);
+    s.tex1.make(4, 4);
+    s.sourceClamp = {4.0f, 4.0f, 0.0f, 0.0f};
+    s.footprint = 1.0f;
+    const hlsl::float3 colours[4] = {{1.0f, 0.0f, 0.0f}, {0.0f, 1.0f, 0.0f}, {0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 0.0f}};
+    for (int i = 0; i < 4; ++i) {
+        s.tex0.put(1 + i % 2, 1 + i / 2) = {colours[i], 1.0f};
+        s.tex1.put(1 + i % 2, 1 + i / 2) = {z[i], 0.0f, 0.0f, 0.0f};
+    }
+    hlsl::Shader::PresentOut i;
+    i.pos = {1.5f + fx, 1.5f + fy, 0.0f, 1.0f};
+    const hlsl::Shader::SmallLift out = s.small_lift_ps(i);
+    return {out.depth, {out.colour.x, out.colour.y, out.colour.z, 1.0f - out.colour.x - out.colour.y - out.colour.z}};
+}
 }  // namespace
 
 // 3.0.28-beta.1: the slider, the battery saver's 75 % and the super-light mode's half - the least, on both renderers
@@ -93,7 +116,7 @@ TEST(small_world_ground_keeps_its_depth) {
     const float z[4] = {at, at + along, at + down, at + along + down};
     for (float fy : {0.25f, 0.75f, 0.1f})
         for (float fx : {0.25f, 0.75f, 0.9f}) {
-            const smallworld::Pixel p = smallworld::pixelOf(z, fx, fy);
+            const Pixel p = pixelOf(z, fx, fy);
             CHECK(near(p.z, at + along * fx + down * fy, 2e-7));
             CHECK(near(p.w[0], (1 - fx) * (1 - fy), 1e-6));
             CHECK(near(p.w[1], fx * (1 - fy), 1e-6));
@@ -106,19 +129,19 @@ TEST(small_world_ground_keeps_its_depth) {
 // still, no edge
 TEST(small_world_ground_seen_along_it) {
     const float z[4] = {depthOf(318.0), depthOf(318.0), depthOf(300.0), depthOf(300.0)};
-    CHECK(near(smallworld::pixelOf(z, 0.5f, 0.25f).z, z[0] * 0.75f + z[2] * 0.25f, 1e-7));
+    CHECK(near(pixelOf(z, 0.5f, 0.25f).z, z[0] * 0.75f + z[2] * 0.25f, 1e-7));
 }
 
 // A wall before the street: the pixel stands on the one or the other, its colour between them
 TEST(small_world_edge_takes_the_nearest_depth) {
     const float wall = depthOf(200.0), street = depthOf(260.0);
     const float z[4] = {wall, street, wall, street};
-    CHECK_EQ(smallworld::pixelOf(z, 0.25f, 0.75f).z, wall);
-    CHECK_EQ(smallworld::pixelOf(z, 0.75f, 0.75f).z, street);
-    CHECK(near(smallworld::pixelOf(z, 0.25f, 0.75f).w[1], 0.0625, 1e-6));
+    CHECK_EQ(pixelOf(z, 0.25f, 0.75f).z, wall);
+    CHECK_EQ(pixelOf(z, 0.75f, 0.75f).z, street);
+    CHECK(near(pixelOf(z, 0.25f, 0.75f).w[1], 0.0625, 1e-6));
     const float roof[4] = {street, street, wall, wall};
-    CHECK_EQ(smallworld::pixelOf(roof, 0.25f, 0.25f).z, street);
-    CHECK_EQ(smallworld::pixelOf(roof, 0.75f, 0.75f).z, wall);
+    CHECK_EQ(pixelOf(roof, 0.25f, 0.25f).z, street);
+    CHECK_EQ(pixelOf(roof, 0.75f, 0.75f).z, wall);
 }
 
 // A tree before the sky, which is drawn later where nothing has a depth: the sky's pixels stay empty, the tree's take
@@ -126,15 +149,15 @@ TEST(small_world_edge_takes_the_nearest_depth) {
 TEST(small_world_nothing_drawn_gives_no_colour) {
     const float tree = depthOf(150.0);
     const float z[4] = {tree, 1.0f, tree, 1.0f};
-    const smallworld::Pixel crown = smallworld::pixelOf(z, 0.25f, 0.25f);
+    const Pixel crown = pixelOf(z, 0.25f, 0.25f);
     CHECK_EQ(crown.z, tree);
     CHECK(near(crown.w[0], 0.75, 1e-6));
     CHECK_EQ(crown.w[1], 0.0f);
     CHECK(near(crown.w[2], 0.25, 1e-6));
     CHECK_EQ(crown.w[3], 0.0f);
-    const smallworld::Pixel sky = smallworld::pixelOf(z, 0.75f, 0.25f);
+    const Pixel sky = pixelOf(z, 0.75f, 0.25f);
     CHECK_EQ(sky.z, 1.0f);
     CHECK_EQ(sky.w[1], 1.0f);
     CHECK_EQ(sky.w[0] + sky.w[2] + sky.w[3], 0.0f);
-    CHECK_EQ(smallworld::pixelOf(z, 0.75f, 0.75f).w[3], 1.0f);
+    CHECK_EQ(pixelOf(z, 0.75f, 0.75f).w[3], 1.0f);
 }

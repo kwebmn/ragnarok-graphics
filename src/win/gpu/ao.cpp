@@ -398,7 +398,7 @@ bool Renderer::Impl::applyNight() {
     const bool skyLaid = skyFillDone && camera::wideView();
     if (!copySceneColor() || ((beams || skyLaid) && !copySceneDepth())) return false;
     // 3.0.27-beta.52 (alb2trea by night: the sea by the horizon bluer than the sea before it): the sea past the last of
-    // its bed has nothing drawn under it, as the sky has - known by the eye's way (own_ground::meetsSea), the night's
+    // its bed has nothing drawn under it, as the sky has - known by the eye's way (the shaders' meetsSea), the night's
     const bool farSea = skyLaid && viewToWorldValid && waterLevelKnown && ownState.waterDrawn && ownState.seaPast;
     Constants c{};
     if (beams || farSea) {
@@ -1152,7 +1152,7 @@ bool Renderer::Impl::applyGroundLife() {
         c.sourceRect[1] = water::snowWaterLine(waterLevelKnown, waterTop);
         // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land past some way off green, white with
         // [view3d] world_bend 0): the bend of the far land (farBend, this picture's; core own_ground::bendDrop) for the
-        // snow to measure that line on the land as it lies (own_ground::unbentHeight) - its k by the axes' y, the
+        // snow to measure that line on the land as it lies (the shaders' unbentY) - its k by the axes' y, the
         // world's places the shader's (targetSize: none of ground_life_ps's own)
         if (farBend.k > 0.0f && camera::wideView()) {  // (set as the own ground is made: kept from the 3D view)
             const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};

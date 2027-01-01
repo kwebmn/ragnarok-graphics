@@ -786,7 +786,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         c.alphaTest |= 1u << 19;
     if (toGlow && adds && d.effect == uint8_t(effect_exe::Kind::Skill)) c.alphaTest |= 1u << 22;  // 2.7.36: 40 %
     if (softAdd && s.srcBlend == d3d7::BLEND_SRCALPHA) c.alphaTest |= 1u << 23;  // 2.7.38: its light times its alpha
-    if (tintHalo) c.alphaTest |= 1u << 30;  // 3.0.26-beta.19: the gold over the winter's snow (aicopy::haloOnSnow)
+    if (tintHalo) c.alphaTest |= 1u << 30;  // 3.0.26-beta.19: the gold over the winter's snow (haloOnSnow)
     // 3.0.11-beta.197 (the tester: «візуальний баг ассумптіо + енжел вінгс на топ голові» - a white square round the
     // head): an HD copy keeps its edge's colour under its see-through texels (for its filtering), the game's own
     // picture black there - a draw adding it with the source's factor one, its alpha unused, showed that colour as a
@@ -853,7 +853,7 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
     if (aiDrawn[0] || d.sharpCopy || artDrawn) c.uiMode = 0;  // 3.0.18-beta.178: a number's sharp copy likewise
     if (d.effect == uint8_t(effect_exe::Kind::Panel)) c.uiMode = 0;  // 3.0.3-beta.8: at the target's pixels
     // 3.0.20-beta.70 (the owner's pick 2 of the camera's options; shade()'s nearFade): in the 3D view the world's
-    // draws dissolve nearer the eye than view3d::kNearWhole
+    // draws dissolve nearer the eye than 12 units
     if (view3d::nearFades(effects.nearFade3d, camera::wideView(), s.ui, d.overAll)) c.alphaTest |= 1u << 29;
     if (twin) {  // the tile's first game pixel is the window's place plus the tile's (spec §6)
         float quad[4];
@@ -1046,40 +1046,23 @@ void Renderer::Impl::draw(const FrameRecord& rec, const DrawCmd& d) {
         std::memcpy(c.hole, fog, sizeof fog);
         next.card = cardCount;
     }
-    // 3.0.20-beta.23: the own ground from the card - the camera (viewToWorld) and the projection; the fog's line and
-    // its colour (holeX, holeY, holeH; holeZ 0: no silhouette), the vertices on the card and the smooth mesh's (holeG,
-    // holeUy), its easing (holeUz, holeF); the draw's bits in sharpen; so many indices (ground_vs)
+    // 3.0.20-beta.23: the own ground from the card (ground_vs), so many indices
     if (cardGroundDraw) {
-        const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-        const float proj[6] = {p.f0, p.f1, p.cx, p.cy, p.nearZ, p.farZ};
-        std::memcpy(c.projection, proj, sizeof proj);
-        std::memcpy(c.reproject, viewToWorld, sizeof c.reproject);
-        const uint32_t tint = cardFog ? cardFog->specularRgb() : 0u;
-        float words[4];
-        std::memcpy(&words[0], &tint, 4);
-        // 3.0.24-beta.77: the models' buffer (128) - its vertices all, none of them eased (holeUy 0)
-        const bool ofModels = (cardGroundBits & 128u) != 0u;
-        const uint32_t none = 0;
-        std::memcpy(&words[1], ofModels ? &modelsLayout.all : &groundLayout.all, 4);
-        std::memcpy(&words[2], ofModels ? &none : &groundLayout.fine, 4);
-        // 3.0.24-beta.62 (the near ring alone): 64 - ours (before the third mesh) cut nearer than the sight
-        const uint32_t groundBits = cardGroundBits | (ownState.nearOnly ? 64u : 0u);
-        std::memcpy(&words[3], &groundBits, 4);
-        const float hole8[8] = {cardFog ? cardFog->fogA() : 255.0f, cardFog ? cardFog->fogB() : 0.0f, words[0], 0.0f,
-                                words[1], words[2], cardGroundMorph[0], cardGroundMorph[1]};
-        std::memcpy(c.hole, hole8, sizeof hole8);
-        c.sharpen = words[3];
-        // 3.0.24-beta.78: the far land bent under the horizon (own_ground::bendDrop; sourceClamp.xy free here)
-        c.sourceClamp[0] = farBend.from;
-        c.sourceClamp[1] = farBend.k;
-        if (ofModels) {  // 3.0.24-beta.77: ours (before the neighbours') cut nearer than where the game's own end
-            std::memcpy(&c.sourceClamp[2], &cardModelsOurs, 4);
-            c.sourceClamp[3] = cardModelsFrom;
-        } else if (ownState.nearOnly) {  // the third mesh's first vertex, the sight (sourceClamp: a blit's alone else)
-            const uint32_t third = groundLayout.baseOf(2);
-            std::memcpy(&c.sourceClamp[2], &third, 4);
-            c.sourceClamp[3] = camera::sightNow();
-        }
+        const bool ofModels = (cardGroundBits & 128u) != 0u;  // 3.0.24-beta.77: the models' buffer, none of it eased
+        GroundOnCard g;
+        g.viewToWorld = viewToWorld;
+        g.p = camera::projectionFor(gameWidth, gameHeight);
+        if (cardFog) g.fog[0] = cardFog->fogA(), g.fog[1] = cardFog->fogB(), g.fogRgb = cardFog->specularRgb();
+        g.vertices = ofModels ? modelsLayout.all : groundLayout.all;
+        g.eased = ofModels ? 0 : groundLayout.fine;
+        g.morph[0] = cardGroundMorph[0], g.morph[1] = cardGroundMorph[1];
+        // 3.0.24-beta.62 (the near ring alone): 64 - ours (before the third mesh) cut nearer than the sight; the
+        // models' ours (before the neighbours') where the game's own end
+        g.bits = cardGroundBits | (ownState.nearOnly ? 64u : 0u);
+        g.bend = farBend;
+        g.own = ofModels ? cardModelsOurs : groundLayout.baseOf(2);
+        g.ownFrom = ofModels ? cardModelsFrom : camera::sightNow();
+        tellGround(g, c);
         next.ground = cardGroundCount;
     }
     // 2.5: the draw goes on the gathered call when its state is the same and its vertices follow (draw_batch.hpp);

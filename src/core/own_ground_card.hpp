@@ -78,15 +78,6 @@ constexpr uint32_t drawBits(uint8_t layer, bool past, const map::Axes& axes) {
 // (a strip's specular the blend's colour; the land's soft pictures the fog's), both texture coordinates - its diffuse
 // left; false behind the near plane
 bool putVertex(const Putting& pu, const terrain::Vertex& v, bool smooth, uint8_t layer, Tl2& out);
-// The card's (ground_vs, the same sums): the game's screen x and y and its depth, each times w, w the view's depth -
-// the card divides; the depth the near side's (the game's) or the past one's (squeezed), so that a triangle across
-// the squeeze cut by the card at cut[0] has one depth on each side; cut[1] the near plane's; the specular
-struct Clip {
-    float x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
-    float cut[2] = {0.0f, 0.0f};  // kept where >= 0
-    uint32_t specular = 0;
-};
-Clip clipOf(const Putting& pu, const terrain::Vertex& v, bool smooth, uint8_t layer, bool past);
 
 // A picture's draw: a layer's texture on one side of the squeeze
 struct Draw {

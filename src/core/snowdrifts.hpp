@@ -27,13 +27,13 @@ uint32_t seedOf(const std::string& map);
 
 // How a drift lies by an obstacle, in cells - 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint, a
 // third of the approved mock-up's white by the walls - a heap's share its width and its whiteness at once, cut by the
-// cells' softening and the place's variety): by its place, the mock-up's own profile (coverOf) - white at the face of
+// cells' softening and the place's variety): by its place, the mock-up's own profile (driftOver) - white at the face of
 // whatever reaches it, thinning to none at the reach. The reach a cell: kReachMean (the mock-up's 26 px at some 35 px
 // a cell, a little under) by the wind - kLeeLonger on the lee side, kWindwardShorter before it (a smooth turn between
 // by the way from the obstacle to the cell) - and by the place, kVarietyLeast to kVarietyMost (the mock-up's 0.45 to
-// 1.35); kSteep the profile's power; how far a cell looks for obstacles
+// 1.35); how far a cell looks for obstacles
 constexpr float kReachMean = 0.7f, kLeeLonger = 1.25f, kWindwardShorter = 0.8f;
-constexpr float kVarietyLeast = 0.45f, kVarietyMost = 1.35f, kSteep = 1.6f;
+constexpr float kVarietyLeast = 0.45f, kVarietyMost = 1.35f;
 constexpr int kReach = 3;
 // A cell's drift's place in one float (a whole number under 2^24 - exact in the card's 32-bit texel): its distance
 // (cells, from its middle to the nearest heaping obstacle's face; minus on an obstacle's edge cell - the way out to the
@@ -41,9 +41,6 @@ constexpr int kReach = 3;
 // of a cell a step) - ground_life_ps unpacks each of its nine texels before weighing them
 float packPlace(float distance, float reach);
 void unpackPlace(float packed, float& distance, float& reach);
-// ground_life_ps's fresh snow on a drift `distance` from the face of what heaps it, `reach` its reach there (here for
-// the tests): 0.75 * min(1, 1.25 p), p = (1 - distance / reach)^kSteep - none with no reach (under 0.02)
-float coverOf(float distance, float reach);
 // An obstacle lower than the cell by more than this (the world's units; water, a pit, a cliff's foot seen from its
 // top) heaps no snow
 constexpr float kLowerBy = 2.0f;
@@ -83,7 +80,7 @@ void putPosts(std::vector<float>& texels, const std::vector<float>& heaps);
 
 // How high the drifts stand by the snow lying (sourceRect.x, seasons Look snow: a normal winter's December 0.45,
 // January 0.7, February 0.8, a snowfall's 0.25 on it): none under 0.2 (March's thaw), half a drift in December, all of
-// it in February and in a snowfall - ground_life_ps's own, here for the tests
+// it in February and in a snowfall
 float heightBySnow(float snowLying);
 
 // [effects] season_road_snow: the roads' snow as now (packed, season_roads), sunk below the snow round it, or with

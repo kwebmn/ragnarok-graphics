@@ -46,6 +46,40 @@ inline void tellSnowHold(const snowhold::Map& m, Constants& c) {
     c.uiMode = uint32_t(m.ownWidth) | uint32_t(m.ownHeight) << 16;
 }
 
+// 3.0.20-beta.23: the own ground and the far models from the card (ground_vs), both renderers' and the tests': how a
+// picture puts its vertices (core/own_ground_card.hpp)
+struct GroundOnCard {
+    const float* viewToWorld = nullptr;   // the camera, 4 x 3
+    camera::Projection p;
+    float fog[2] = {255.0f, 0.0f};        // the fog's line by the view's depth (own_ground::Shading) ...
+    uint32_t fogRgb = 0;                  // ... and its colour
+    uint32_t vertices = 0;                // all on the card; the first `eased` the smooth mesh's, eased onto the ...
+    uint32_t eased = 0;                   // ... plain one from the view's depth morph[0] on, whole at morph[1]
+    float morph[2] = {0.0f, 0.0f};
+    uint32_t bits = 0;                    // the draw's (own_ground::card::drawBits); 64: the map's own cut nearer
+    own_ground::Bend bend;                // 3.0.24-beta.78: the far land bent under the horizon
+    // 3.0.24-beta.62 (with 64): the vertices before this one are the map's own, drawn from that view depth on - the
+    // game draws its own nearer
+    uint32_t own = 0;
+    float ownFrom = 0.0f;
+};
+// - its fog in holeX, holeY and holeH (holeZ 0: no silhouette), the vertices in holeG and holeUy, the easing in holeUz
+// and holeF, the bits in sharpen, the bend and the cut in sourceClamp (a blit's alone else)
+inline void tellGround(const GroundOnCard& g, Constants& c) {
+    const float proj[6] = {g.p.f0, g.p.f1, g.p.cx, g.p.cy, g.p.nearZ, g.p.farZ};
+    std::memcpy(c.projection, proj, sizeof proj);
+    std::memcpy(c.reproject, g.viewToWorld, sizeof c.reproject);
+    c.hole[0] = g.fog[0], c.hole[1] = g.fog[1], c.hole[3] = 0.0f;
+    std::memcpy(&c.hole[2], &g.fogRgb, 4);
+    std::memcpy(&c.hole[4], &g.vertices, 4);
+    std::memcpy(&c.hole[5], &g.eased, 4);
+    c.hole[6] = g.morph[0], c.hole[7] = g.morph[1];
+    std::memcpy(&c.sharpen, &g.bits, 4);
+    c.sourceClamp[0] = g.bend.from, c.sourceClamp[1] = g.bend.k;
+    std::memcpy(&c.sourceClamp[2], &g.own, 4);
+    c.sourceClamp[3] = g.ownFrom;
+}
+
 // The game pixels an interface quad covers (stage 3, review C1): Direct3D 7 draws pixel x when x0 <= x < x1.
 inline void uiPixels(const FrameRecord& rec, const DrawCmd& d, float out[4]) {
     const std::vector<uint8_t>& v = rec.vertexBytes();
@@ -303,7 +337,7 @@ inline bool cardTreeLook(const std::vector<gamemodels::CardRun>& runs, const Lea
     const float place[2] = {world[0], world[2]};
     leafShadingOf(x0, y0, x1, y1, place, look, out);
     // 3.0.20-beta.51: the crown's middle in the world (leaf_vs r6-r8) - its leaves drawn again turn about it (r9-r11
-    // the turn, none here: foliage::crownTurn by the caller)
+    // the turn, none here)
     for (int k = 0; k < 3; ++k) out.reproject[6 + k] = world[k];
     if (crown && crownSeen && x1 - x0 >= 8.0f && mid[2] > 0.0f) {  // as noteCrown's for the game's leaves
         crown->centre = critters::Point{world[0], world[1], world[2]};

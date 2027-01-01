@@ -43,18 +43,6 @@ uint16_t toHalf(float f) {
     return uint16_t(sign | h);
 }
 
-float fromHalf(uint16_t h) {
-    const uint32_t sign = uint32_t(h & 0x8000u) << 16, exp = (h >> 10) & 0x1Fu, mant = h & 0x3FFu;
-    if (exp == 0) {
-        const float v = std::ldexp(float(mant), -24);
-        return sign ? -v : v;
-    }
-    const uint32_t x = sign | ((exp - 15 + 127) << 23) | (mant << 13);
-    float f = 0.0f;
-    std::memcpy(&f, &x, 4);
-    return f;
-}
-
 float bitsOf(uint32_t x) {
     float f = 0.0f;
     std::memcpy(&f, &x, 4);
@@ -105,16 +93,6 @@ std::vector<float> packed(const Grid& g) {
             out[i * 4 + 3] = pair(c[2], c[3]);
         }
     return out;
-}
-
-void unpackCorners(float lowest, float b, float a, float out[4]) {
-    uint32_t xb = 0, xa = 0;
-    std::memcpy(&xb, &b, 4);
-    std::memcpy(&xa, &a, 4);
-    out[0] = lowest + fromHalf(uint16_t(xb & 0xFFFFu));
-    out[1] = lowest + fromHalf(uint16_t(xb >> 16));
-    out[2] = lowest + fromHalf(uint16_t(xa & 0xFFFFu));
-    out[3] = lowest + fromHalf(uint16_t(xa >> 16));
 }
 
 Grid build(const std::vector<seams::Triangle>& ground) {
@@ -261,10 +239,6 @@ float stoneOf(uint32_t argb) {
 }
 
 }  // namespace
-
-float greenOfCell(const gnd::Ground& g, size_t cell, const std::vector<Picture>& pictures) {
-    return lookOfCell(g, cell, pictures).green;
-}
 
 bool grassyLook(const CellLook& l) {
     return l.green < 0.0f || (l.green >= kGrassy && (l.stone < kPaving || l.green >= kLawn));

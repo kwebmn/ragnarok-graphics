@@ -64,7 +64,7 @@ private:
     uint32_t shaded(uint32_t colour, const terrain::Place& at) const;
 };
 
-// The smooth hills' light (own_ground::reliefLight, till .46 on our own ground alone) over all of it: the merged
+// The smooth hills' light (own_ground::Relief, till .46 on our own ground alone) over all of it: the merged
 // grid's corners' normals (own_ground::cornerNormals), ours' own (`own`, as cornerNormals of our map) made the same at
 // the seams; and those given to the ring's mesh (terrain::build of the merged grid, before nearring::moveToOurs) - its
 // tops' vertices, each its corner's; a wall's stays its own (terrain::isWall)

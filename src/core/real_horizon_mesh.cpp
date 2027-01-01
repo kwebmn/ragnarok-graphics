@@ -13,7 +13,7 @@ namespace {
 
 // 3.0.27-beta.51: linear, the far water's own colour (waterBody) by the game's sea's picture (water000.jpg)
 constexpr float kWater[3] = {0.0014f, 0.0303f, 0.0561f};
-constexpr float kDeep = 0.16f;  // half the picture as shown, under the day's light (horizon::lightAt, toDisplay)
+constexpr float kDeep = 0.16f;  // the shaders' hzSeaShown takes it out again: half the picture, as shown
 constexpr float kVoid = 0.0012f;  // linear (0.035 shown, the mock-up's): a texture this dark is the edges' void
 
 void normalize(float n[3], const float fallback[3]) {

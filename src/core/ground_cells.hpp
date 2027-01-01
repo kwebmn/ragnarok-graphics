@@ -38,10 +38,8 @@ Stands standsOn(const Grid& g, int x, int z);
 bool known(const Grid& g);
 // For the card, row by row 4 floats a cell: the lowest and the highest y (the span's - the readers of .rg as before),
 // then the corners over the lowest as two halves each (x0 z0 | x1 z0, x0 z1 | x1 z1: low 16 bits the first) - or both
-// all ones (a NaN) when the corners are not known
+// all ones (a NaN) when the corners are not known (the shaders' cornersTold, cellGround)
 std::vector<float> packed(const Grid& g);
-// The card's twin of the decode (meadow_roots_ps): the corners' heights from the lowest and the two packed floats
-void unpackCorners(float lowest, float b, float a, float out[4]);
 
 constexpr int kMostSide = 256;  // cells a side at most: the texture's
 
@@ -72,8 +70,6 @@ struct Picture {
     const uint32_t* argb = nullptr;  // row by row, as the ground's coordinates read it
 };
 constexpr float kGrassy = 0.12f;
-// a cell's picture's part's mean green by that measure, 0-1; under 0: not known (no top, no picture)
-float greenOfCell(const gnd::Ground& g, size_t cell, const std::vector<Picture>& pictures);
 // 3.0.22-beta.19 (the owner's R-9J8RH5, hugel «трава на брусчатке и немножко мигает»): Hugel's cobbles - pale stones,
 // green moss in their joints - green by 0.13-0.25 of the measure, over kGrassy (Prontera's paving 0.10 at most; a
 // forest floor's thin grass as green, 0.10-0.42). Told apart by the stone: the share of the part light and grey
@@ -82,7 +78,8 @@ float greenOfCell(const gnd::Ground& g, size_t cell, const std::vector<Picture>&
 // the part is as green as a lawn's edge (kLawn)
 constexpr float kPaving = 0.45f, kLawn = 0.40f;
 struct CellLook {
-    float green = -1.0f;  // as greenOfCell's
+    float green = -1.0f;  // its picture's part's mean by the grass's measure, 0-1; under 0: not known (no top, no
+                          // picture)
     float stone = 0.0f;   // the share of it pale stone, 0-1
 };
 CellLook lookOfCell(const gnd::Ground& g, size_t cell, const std::vector<Picture>& pictures);

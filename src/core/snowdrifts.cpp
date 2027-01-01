@@ -73,12 +73,6 @@ void unpackPlace(float packed, float& distance, float& reach) {
     reach = (packed - d * 256.0f) / 127.5f;
 }
 
-float coverOf(float distance, float reach) {
-    if (!(reach >= 0.02f)) return 0.0f;
-    const float p = std::pow(std::clamp(1.0f - distance / reach, 0.0f, 1.0f), kSteep);
-    return 0.75f * std::min(1.0f, 1.25f * p);
-}
-
 std::vector<float> field(const groundway::Heights& gat, const std::vector<uint8_t>& tread, Wind wind, uint32_t seed) {
     const int w = std::max(gat.w, 0), h = std::max(gat.h, 0);
     const size_t n = size_t(w) * size_t(h);

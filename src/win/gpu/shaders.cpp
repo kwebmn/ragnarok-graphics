@@ -208,21 +208,31 @@ float3 viewBy(float3 w, float4 a, float4 b, float4 c) {
     float3 d = w - float3(c.y, c.z, c.w);
     return float3(dot(d, cross(rb, rc)), dot(d, cross(rc, ra)), dot(d, cross(ra, rb))) / dot(ra, cross(rb, rc));
 }
-// 3.0.20-beta.51 (the owner's «делай 1-9», 4 - denser crowns): a still tree's leaves drawn again, turned about the
-// crown's middle's upright line (r6-r8 the middle; r9, r10 the turn's cosine and sine; r11 its size, 0: as they are -
-// core foliage::turnedAbout)
-// 3.0.28-beta.27: the turn by the face's copy (core gamemodels::leafFaces): all of a tree's copies are one draw
+// 3.0.20-beta.51 (the owner's «делай 1-9», 4 - denser crowns in the 3D view): a still tree's leaves drawn twice more,
+// turned about the crown's middle's upright line (r6-r8 the middle) and a little smaller - the flat cards' edges and
+// gaps, seen from the eyes' level, closed. 3.0.28-beta.27: the turn by the face's copy (core gamemodels::leafFaces,
+// kCardLeafTurned, kCardLeafStood): all of a tree's copies are one draw
+// a copy's turn: its cosine, its sine, its size - a size under 0 a stood one's (leafStood)
+float3 leafTurn(uint slot) {
+    if (slot == 4093u) return float3(0.5, 0.8660254, 0.94);  // a sixth of a turn
+    return slot == 4094u ? float3(-0.5, 0.8660254, 0.88) : float3(0.0, 0.0, -0.85);
+}
 float3 leafTurned(float3 w, float3 turn) {
     if (turn.z <= 0.0) return w;
     float3 d = (w - float3(r6, r7, r8)) * turn.z;
     return float3(r6 + d.x * turn.x - d.z * turn.y, r7 + d.y, r8 + d.x * turn.y + d.z * turn.x);
 }
 // 3.0.20-beta.73 (the owner on the 3D view: «деревья очень примитивные ... это не деревья»; [view3d] crown_volume):
-// a leaf face drawn again stood up - turned a right angle about the line from the crown's middle's upright line
-// through the face's own middle, laid flat (`way`: 1 up, -1 down - r9, or by the face's own number when r9 is 0:
-// 3.0.20-beta.79, one copy a face), -r11 of its size about its middle (r11 under 0 tells a stood copy; core
-// foliage::stoodAbout). False - no copy of this face: it lies on the trunk's own line, or it stands already (its
-// plane's upright share under 0.6, foliage::kStoodFlat: a bush's upright leaf, a hanging frond)
+// a tree's leaves are flat plates in tiers, made for the view from above; from the eyes' level they are seen edge-on,
+// the sky between them. A leaf face drawn again stood up - turned a right angle about the line from the crown's
+// middle's upright line through the face's own middle, laid flat, `size` of its own about its middle: the tiers get a
+// body. Tried on the game's own trees from the eyes' level and from above (across the line too: spikes - left out).
+// 3.0.20-beta.79 (the owner's verdict on the trial: «доработать»): beta.73 drew two copies a face, one up and one
+// down - both in the same plane, the second the first's mirror over it: every fin twice as thick, the crown a wall of
+// leaves. Now one, up (1) or down (-1) by the face's own number (leafWay): the same body, half the leaves.
+// False - no copy of this face: it lies on the trunk's own line, or it stands already (its plane's upright share
+// under 0.6: a bush's upright leaf, a hanging frond)
+float leafWay(uint face) { return (face & 1u) != 0u ? -1.0 : 1.0; }
 bool leafStood(inout float3 a, inout float3 b, inout float3 c, float way, float size) {
     float3 mid = (a + b + c) / 3.0;
     float2 outward = mid.xz - float2(r6, r8);
@@ -248,9 +258,7 @@ PsIn modelCorner(ModelIn i, bool leaf) {
     uint slot = i.face >> 20;
     float3 turn = float3(0.0, 0.0, 0.0);
     if (leaf && slot >= 4093u) {  // kCardLeafTurned, kCardLeafStood
-        if (slot == 4093u) turn = float3(0.5, 0.8660254, 0.94);  // foliage::crownTurn
-        else if (slot == 4094u) turn = float3(-0.5, 0.8660254, 0.88);
-        else turn = float3(0.0, 0.0, -0.85);  // foliage::crownStood
+        turn = leafTurn(slot);
         slot = 0u;
     }
     uint4 c0 = seamVertices.Load(int(at));
@@ -266,7 +274,7 @@ PsIn modelCorner(ModelIn i, bool leaf) {
         float4 cc = asfloat(seamVertices.Load(int(k + 2u)));
         float3 w0 = asfloat(c0.xyz), w1 = asfloat(c1.xyz), w2 = asfloat(c2.xyz);
         if (turn.z < 0.0) {  // 3.0.20-beta.73: a stood copy - none of a face that stands already
-            if (!leafStood(w0, w1, w2, (i.face & 1u) != 0u ? -1.0 : 1.0, -turn.z)) return o;
+            if (!leafStood(w0, w1, w2, leafWay(i.face), -turn.z)) return o;
         } else {
             w0 = leafTurned(w0, turn);
             w1 = leafTurned(w1, turn);
@@ -316,8 +324,8 @@ PsIn leaf_vs(ModelIn i) { return modelCorner(i, true); }
 
 // 3.0.20-beta.23 (the owner's «берем», item 1 - «Своя земля» on the card): a map's own ground kept on the card in its
 // file's places (core/own_ground_card Layout in t6: two uint4 a vertex, then the colours and the strips' blends four a
-// uint4), a vertex its number in the picture's indices - put as the processor puts it (own_ground_card putVertex and
-// clipOf, the same sums: into the view by the camera, the smooth ground eased onto the plain one, a strip's depth a
+// uint4), a vertex its number in the picture's indices - put as the processor puts it (own_ground_card putVertex,
+// the same sums: into the view by the camera, the smooth ground eased onto the plain one, a strip's depth a
 // little nearer, the fog by its line); the game's depth on the squeeze's near side, the squeezed one past it - the card
 // cuts a triangle at the squeeze (SV_ClipDistance0.x) and at the near plane (.y), each piece one depth. The camera and
 // the projection in r0-r11 and f0-farZ; the fog's line in holeX, holeY, its colour's bits in holeH (holeZ 0: no
@@ -456,7 +464,7 @@ bool passes(uint func, float a, float ref) {
     return true;
 }
 
-// Interface draws at k > 1 (stage 3 spec §6, review C1; core uiTaps does the same): target pixel p belongs to game
+// Interface draws at k > 1 (stage 3 spec §6, review C1): target pixel p belongs to game
 // pixel floor(p / k) and shows the game pixels it overlaps, each sampled exactly where Direct3D 7 sampled it (target
 // g * k + 0.5) - never past the quad. Returns the two game pixels and the weight of the second.
 float3 uiTaps(float p, float first, float last) {
@@ -1055,7 +1063,7 @@ void seeThrough(float4 pos, float2 uv, float2 du, float2 dv, inout float4 c) {
 
 // 3.0.20-beta.70 (the owner's pick 2 of the camera's options, «растворять то, что ближе 12 единиц»): in the 3D view
 // a surface nearer the eye than kNearWhole dissolves by a 4 x 4 screen pattern down to the near plane (10, the
-// game's own), where it was cut as by a knife (core view3d::kNearGone, kNearWhole; alphaTest bit 29)
+// game's own), where it was cut as by a knife (alphaTest bit 29)
 static const float kNearGone = 10.0, kNearWhole = 12.0;
 static const float kNearPattern[16] = {0.0, 8.0,  2.0, 10.0, 12.0, 4.0, 14.0, 6.0,
                                        3.0, 11.0, 1.0, 9.0,  15.0, 7.0, 13.0, 5.0};
@@ -1407,6 +1415,13 @@ float4 handRock(float2 uv, float3 w, float3 n, float px) {
 }
 #endif
 
+// 3.0.26-beta.19 ([effects] season_halo): an actor's frame added as light - Assumptio's glow - where the winter's snow
+// lies, laid over in colour (source alpha over its inverse): gold (3.0.26-beta.22 alone light blue), as much of it as
+// the light the game would add is bright - added to the snow's white it was lost
+float4 haloOnSnow(float3 light) {
+    return float4(1.0, 0.82, 0.38, saturate(dot(light, float3(0.2126, 0.7152, 0.0722)) * 0.95));
+}
+
 float4 shade(PsIn i) {
     float2 uv0 = ((stage0.y >> 16) & 7) == 1 ? i.uv1 : i.uv0;
     if (((alphaTest >> 29) & 1) != 0) {
@@ -1525,8 +1540,7 @@ float4 shade(PsIn i) {
             }
         }
         float flat_ = floor_ * smoothstep(0.35, 0.6, steep);  // a cliff: whole lines
-        [branch] if (laid.a < 0.996)  // the paving over all of it: the picture's own is not drawn
-{
+        [branch] if (laid.a < 0.996) {  // the paving over all of it: the picture's own is not drawn
             // 3.0.29-beta.15: a pale step's top (Geffen's stairs): a scrap of a wall's picture, its lines cut short
             if (floor_ < 0.5) flat_ = 1.6 * smoothstep(0.88, 0.95, steep) *
                                       smoothstep(0.66, 0.74, dot(t0.rgb, float3(0.3, 0.59, 0.11)));
@@ -1653,12 +1667,7 @@ float4 shade(PsIn i) {
     // 2.7.38: a skill's light laid over softly (draw.cpp: the target's colour its factor, not its alpha) - as much
     // of it as its alpha lets through
     if (((alphaTest >> 23) & 1) != 0) c.rgb *= c.a;
-    // 3.0.26-beta.19 ([effects] season_halo; core aicopy::haloOnSnow - its numbers): an actor's frame added as
-    // light - Assumptio's glow - where the winter's snow lies, laid over in colour (source alpha over its
-    // inverse), as much of it as the light the game would add is bright (bit 30); gold (3.0.26-beta.22 alone light
-    // blue)
-    if (((alphaTest >> 30) & 1) != 0)
-        c = float4(1.0, 0.82, 0.38, saturate(dot(c.rgb * c.a, float3(0.2126, 0.7152, 0.0722)) * 0.95));
+    if (((alphaTest >> 30) & 1) != 0) c = haloOnSnow(c.rgb * c.a);
     seeThrough(i.pos, uv0, du, dv, c);  // 3.0.13-beta.30: the silhouette - last
     return c;
 }
@@ -1878,9 +1887,17 @@ float depth_copy_ps(PresentOut i) : SV_Target { return sceneDepth.Load(int3(int2
 
 float depth_copy_ms_ps(PresentOut i) : SV_Target { return depthMs.Load(int2(i.pos.xy), 0); }
 
-// 3.0.27-beta.72 (core/small_world.cpp pixelOf - the same rule, its tests there): the map's ground and houses, drawn
+// 3.0.27-beta.72 ([quality] world_scale, core/small_world.hpp): the map's ground and houses, drawn
 // smaller, into the whole picture with their depth. tex0 the small picture, tex1 its depth (1: nothing drawn),
-// sourceClamp its size, footprint its share of the whole one's
+// sourceClamp its size, footprint its share of the whole one's.
+// The whole picture's pixel p shows what stands at p x share among the small one's (Direct3D 7 counts from the pixels'
+// middles: draw_vs): the texel there and the next, a b / c d, and how far past the first it lies. What it takes of the
+// four: its depth - over one surface as the surface goes (a depth buffer is even across the picture, so a shadow on
+// level ground is not striped), over an edge the nearest texel's: no pixel hangs between a roof and the street behind
+// it; its colour - by their bilinear weights, of texels with something drawn alone, so that no line of the empty
+// picture's colour goes round a tree before the sky; where the nearest has nothing, that one's own.
+// 1 - z goes as one over the distance: within a tenth of each other the four are taken for one surface - level ground
+// seen along it goes on by more than a roof's edge stands over the street
 struct SmallLift {
     float4 colour : SV_Target;
     float depth : SV_Depth;
@@ -1939,6 +1956,10 @@ WaterIn water_vs(VsIn i) {
 }
 
 
+// 3.0.24-beta.129: a wave's share by how many pixels its length spans there - whole from 6, none under 2: far off the
+// short ones fell between the pixels and made a band of stripes under the horizon
+float waveKeep(float span, float pixel) { return saturate((span / max(pixel, 1e-4) - 2.0) * 0.25); }
+
 // The slope of a few travelling waves at a point of the water (world units): long swells and short ripples, each
 // its own way, so that the pattern never repeats on screen.
 //
@@ -1946,7 +1967,7 @@ WaterIn water_vs(VsIn i) {
 // waves band-limited - the five travelling waves and three short ones in place of the ripples' noise (three noises a
 // pixel), each going down to nothing as its length falls under some 6 pixels of the picture there (`fw` the world
 // units a pixel spans, the larger way) and gone under 2: far off the short ones made a band of stripes under the
-// horizon as a pixel fell between their crests (core water::keepOfWave)
+// horizon as a pixel fell between their crests
 float2 waveSlopeLimited(float2 p, float t, float fw) {
     const float2 dir[8] = {float2(0.96, 0.28), float2(-0.51, 0.86), float2(0.2, -0.98), float2(-0.93, -0.37),
                            float2(0.66, 0.75), float2(-0.29, -0.96), float2(0.88, -0.47), float2(-0.72, 0.69)};
@@ -1955,14 +1976,14 @@ float2 waveSlopeLimited(float2 p, float t, float fw) {
     const float amp[8] = {0.30, 0.18, 0.08, 0.04, 0.02, 0.011, 0.007, 0.0045};
     float2 g = float2(0.0, 0.0);
     [unroll] for (int k = 0; k < 8; ++k) {
-        float keep = saturate((len[k] / max(fw, 1e-4) - 2.0) * 0.25);
+        float keep = waveKeep(len[k], fw);
         float w = 6.2831853 / len[k];
         g += dir[k] * (amp[k] * w * keep * cos(w * (dot(dir[k], p) - speed[k] * t)));
     }
     return g;
 }
 
-// 0.21, light on the bed: where the moving surface focuses the sun. 3.0.27-beta.52 (core light_patterns::bedLight; the
+// 0.21, light on the bed: where the moving surface focuses the sun. 3.0.27-beta.52 (the
 // four waves of causticAt repeated every 35 - a lattice of dots): a net of bright lines - six waves a golden turn
 // apart, the lines where they or their quarter turns cancel out; past two units a pixel its mean alone
 float bedLight(float2 p, float t, float pixel) {
@@ -2165,7 +2186,7 @@ float4 hzFetch(Texture2D t, float u, float v) {
     float4 c = t.Load(int3(x0, y1, 0)), d = t.Load(int3(x1, y1, 0));
     return lerp(lerp(a, b, ax), lerp(c, d, ax), ay);
 }
-void hzLightAt(float night, out float3 sun, out float3 ambient) {  // core horizon::lightAt
+void hzLightAt(float night, out float3 sun, out float3 ambient) {
     float n = saturate(night);
     float3 daySun = float3(1.90, 1.75, 1.50), dayAmb = float3(0.042, 0.126, 0.328);
     float3 duskSun = float3(1.70, 0.85, 0.36), duskAmb = float3(0.050, 0.070, 0.160);
@@ -2174,7 +2195,8 @@ void hzLightAt(float night, out float3 sun, out float3 ambient) {  // core horiz
     sun = n < 0.5 ? lerp(daySun, duskSun, t) : lerp(duskSun, nightSun, t);
     ambient = n < 0.5 ? lerp(dayAmb, duskAmb, t) : lerp(duskAmb, nightAmb, t);
 }
-// 3.0.22-beta.15: core horizon::lightAt(night, rise) - a low day's sun warmer, none of its own at the horizon and under
+// 3.0.22-beta.15: by the height of what gives it (`rise` its sine) - a low day's sun warmer, none of its own at the
+// horizon and under
 void hzLightFor(float night, float rise, out float3 sun, out float3 ambient) {
     hzLightAt(night, sun, ambient);
     float low = (1.0 - saturate(night)) * hzSmooth(0.30, 0.05, rise);
@@ -2248,6 +2270,43 @@ float3 skyZenith(float night, float winter) {
     return lerp(lerp(float3(0.30, 0.52, 0.86), float3(0.50, 0.62, 0.78), winter * 0.7), float3(0.015, 0.025, 0.07),
                 night);
 }
+// how much of the sky the water mirrors where one looks at it `facing` it (1 straight down on it, 0 along it), by the
+// reflections set - the painted far sea's too (3.0.27-beta.59, F135)
+float seaMirror(float facing, float reflections) {
+    float straight = lerp(0.02, 0.3, reflections);
+    return straight + (1.0 - straight) * pow(1.0 - facing, 5.0);
+}
+
+// the panorama's detail's third: the sea's mark in its upper half, how much of the sun lies there in its lower (core
+// realhz::seaPart, litPart, the same halves)
+float seaPart(float third) { return saturate(third * 2.0 - 1.0); }
+float litPart(float third) { return saturate(third * 2.0); }
+
+// the way the light comes from: the sun, or - moving by the clock and under the horizon - the moon opposite it (the
+// world's, y down)
+float3 skyLightWay(float3 toSun, bool sunMoves) { return sunMoves && toSun.y > 0.0 ? -toSun : toSun; }
+// 3.0.27-beta.52 (ra_fild02's west, TestHD 22.12: a band of land paler than the drawn land before it, (231, 220, 181)
+// over (207, 173, 97)): the panorama's texels are what the drawn level land shows - it goes through no curve of light:
+// a slope by its share of the level land's light - `n` its way and `toward` the light's, both up +y, `lit` 0 in a
+// painted shadow - 1.25 at most (the game's own light stops at a picture's own colours)
+// 3.0.24-beta.59 (R-3G7PXB: the real horizon's walls in shade near black, navy): the shade's light the sky's blue and a
+// share of the sun's thrown back, the walls lit as the ground - a wall in shade about a third of one in the sun, as the
+// game's own
+float3 hzRelief(float night, float3 n, float3 toward, float lit) {
+    float3 sun, ambient;
+    hzLightFor(night, toward.y, sun, ambient);  // toward up: its y the sine of the light's height
+    float3 fill = ambient * (0.75 + 0.25 * n.y) + sun * 0.18;
+    float3 level = max(ambient + sun * (0.18 + max(toward.y, 0.0)), 1e-4);
+    return min((fill + sun * max(dot(n, toward), 0.0) * lit) / level, 1.25);
+}
+float3 hzShown(float3 albedo, float3 relief) { return pow(saturate(albedo * relief), 1.0 / 2.2); }
+// the painted sea's texel (core realhz::waterBody: 0.16 of its water's picture) as half that picture, the drawn deep
+// water's own
+float3 hzSeaShown(float3 body) { return pow(max(body / 0.16, 0.0), 1.0 / 2.2) * 0.505; }
+// 3.0.22-beta.16 (R-PTSZNW «горы в небе», R-VT7R3Q): the far land's air a shade darker and bluer than the sky at the
+// horizon - hazed into the sky's own colour its feet were lost in it, its peaks hung in the sky
+float3 hzAir(float3 sky) { return sky * float3(0.80, 0.86, 0.94); }
+
 // 3.0.27-beta.59: `mirrored` the open sky the painted sea has over it along dir (skyOpen by the way back up; the
 // haze's passes: its bare colours), `seaShare` [effects] water_reflections
 float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 toSun, float fade, bool sunMoves,
@@ -2274,44 +2333,31 @@ float3 skyPanorama(float3 sky, float3 dir, float3 horizon, float night, float3 t
     // 3.0.27-beta.51 (from over Nameless Island, Alberta: a band of bright teal between the drawn sea and the sky): the
     // far sea (core realhz::kSea) - under no snow, over half the sky's colour above it in it, as the drawn one's has
     // it at such a look (water_ps), in the winter as grey. 3.0.27-beta.58 (yuno_fild01: dark dashes along every
-    // painted coast): told by the shadow's part, a land's in the lower half of it (core realhz::seaPart, litPart)
-    float sea = saturate(detail.b * 2.0 - 1.0);
-    float lit = saturate(detail.b * 2.0);
+    // painted coast): told by the shadow's part, a land's in the lower half of it
+    float sea = seaPart(detail.b);
+    float lit = litPart(detail.b);
     // 3.0.25-beta.5 (the seasons page's 17): the far land under the winter's snow - what faces up white as the drawn
     // land's own (3.0.27-beta.52: ground_life_ps's in the light, linear), the steep rock as it is: no green land past
     // a white map's edge
     albedo = lerp(albedo, float3(0.8525, 0.8830, 0.9099), winter * smoothstep(0.55, 0.85, n.y) * (1.0 - sea));
     bool sunKnown = dot(toSun, toSun) > 0.25;
-    float3 light = sunMoves && toSun.y > 0.0 ? -toSun : toSun;  // core view3d::lightWay
+    float3 light = skyLightWay(toSun, sunMoves);
     float3 toward = sunKnown ? normalize(float3(light.x, -light.y, light.z)) : normalize(float3(0.5, 0.7, 0.5));
-    float3 sun, ambient;
-    hzLightFor(night, toward.y, sun, ambient);  // toward up: its y the sine of the light's height
-    // 3.0.24-beta.59 (R-3G7PXB: the real horizon's walls in shade near black, navy): the shade's light the sky's blue
-    // and a share of the sun's thrown back, the walls lit as the ground - a wall in shade about a third of one in the
-    // sun, as the game's own (tools/real_horizon_preview's twin)
-    // 3.0.27-beta.52 (ra_fild02's west, TestHD 22.12: a band of land paler than the drawn land before it, (231, 220,
-    // 181) over (207, 173, 97)): the texels are what the drawn level land shows - it goes through no curve of light: a
-    // slope by its share of the level land's light (core horizon::reliefOf, landShown), then all in the light of the
-    // time as the drawn world is (nightOf - core night_look::Look in the places the open sky leaves free: skyNightTo)
-    float3 fill = ambient * (0.75 + 0.25 * n.y) + sun * 0.18;
-    float3 level = max(ambient + sun * (0.18 + max(toward.y, 0.0)), 1e-4);
-    float3 relief = min((fill + sun * max(dot(n, toward), 0.0) * lit) / level, 1.25);
-    float3 land = pow(saturate(albedo * relief), 1.0 / 2.2);
-    // 3.0.22-beta.16 (R-PTSZNW «горы в небе»): hazed into the air a shade darker and bluer than the sky at the horizon
-    // (core horizon::airOf) - into the sky's own colour the land's feet were lost in it, its peaks hung in the sky
+    // all in the light of the time as the drawn world is (nightOf - core night_look::Look in the places the open sky
+    // leaves free: skyNightTo)
+    float3 land = hzShown(albedo, hzRelief(night, n, toward, lit));
     // 3.0.27-beta.58 (moc_fild12, louyang from above: a paler band between the end of the drawn sea and the sky): the
     // steeper the look the less of the sky in it, as in the drawn one. 3.0.27-beta.59 (F135; lou_fild01, Alberta from
-    // above: a dark band past the drawn sea's end, 8-25 of 255 darker): by the drawn one's own numbers (water()'s
-    // deep water by a flat face: core horizon::seaMirror) and the same sky, its clouds and the sun's halo in it - half
-    // the water's picture (its texels core realhz::waterBody's) under the open sky along the way back up
-    float f0r = lerp(0.02, 0.3, seaShare);
-    float mirror = f0r + (1.0 - f0r) * pow(1.0 - saturate(dir.y), 5.0);
-    float3 water = lerp(pow(max(albedo / 0.16, 0.0), 1.0 / 2.2) * 0.505, mirrored * 0.92, mirror);
+    // above: a dark band past the drawn sea's end, 8-25 of 255 darker): by the drawn one's own numbers (seaMirror, deep
+    // water by a flat face) and the same sky, its clouds and the sun's halo in it - half the water's picture (its
+    // texels core realhz::waterBody's) under the open sky along the way back up
+    float mirror = seaMirror(saturate(dir.y), seaShare);
+    float3 water = lerp(hzSeaShown(albedo), mirrored * 0.92, mirror);
     water = lerp(water, dot(water, float3(0.299, 0.587, 0.114)) * float3(0.92, 0.96, 1.0), 0.45 * winter);
     float3 own = nightOf(lerp(land, water, sea), float3(asfloat(stage0.x), asfloat(stage0.y), asfloat(stage1.x)),
                          uiPixels.w, float3(holeH, holeZ, holeG), holeUy, 0.0, footprint, twinH, 0.0, 1.0,
                          sourceClamp.w);
-    float3 shown = lerp(own, horizon * float3(0.80, 0.86, 0.94), saturate(detail.a));
+    float3 shown = lerp(own, hzAir(horizon), saturate(detail.a));
     return lerp(sky, shown, cover * fade);
 }
 
@@ -2550,7 +2596,7 @@ float3 skyAlong(float3 dir, float3 horizon, float night, float3 toSun, float t, 
 // 3.0.24-beta.129 (the owner's «делай 1-5», 3): the sky the water reflects drawn once a frame into a small picture -
 // kSkyMapW across its azimuth, kSkyMapH up its rise from a tenth under the horizon to the zenith by the square root
 // (more rows by the horizon, where the water looks); the water reads it (t1 of its draws, stage0.y bit 30) in place of
-// skyAlong's clouds, stars and ranges for each of its pixels (core water::skyMapUv, skyMapWay)
+// skyAlong's clouds, stars and ranges for each of its pixels (skyMapUv, skyMapWay)
 static const float kSkyMapW = 256.0, kSkyMapH = 64.0;
 float2 skyMapUv(float3 dir) {
     float rise = -dir.y;  // the world's y down
@@ -2738,6 +2784,22 @@ float4 animeWaterBody(float3 bed, float down, float beside, float shoal, float2 
     return float4(c, white);
 }
 
+// how much of the light a unit of water takes, thick to clear (`clarity` 0 to 1)
+float waterTakes(float clarity) { return lerp(0.22, 0.012, clarity); }
+// 3.0.24-beta.129: whether the bed shows through water so thick - a fiftieth of it at the least
+bool bedShows(float thick, float takes) { return thick * takes < 4.2; }
+// 3.0.24-beta.129: the share of the turned picture of the two at the world's p - wide soft patches, evened out far off.
+// 3.0.24-beta.130: by the water's own distance `away` (still as the view turns), not its depth along the look
+float tileMix(float2 p, float away) {
+    float m = 0.5 +
+              0.35 * sin(dot(p, float2(0.0131, 0.0089)) + 0.7) * sin(dot(p, float2(-0.0074, 0.0117)) + 2.1) +
+              0.15 * sin(dot(p, float2(0.031, -0.024)));
+    return saturate(lerp(m, 0.5, smoothstep(300.0, 900.0, away)));
+}
+// 3.0.24-beta.130: how much of what the water reflects by its march stays `away` from the eye - in the 3D view (`wide`)
+// whole to 500, none past 700; the game's top view all of it
+float reflectedFar(bool wide, float away) { return wide ? 1.0 - smoothstep(500.0, 700.0, away) : 1.0; }
+
 float4 water(WaterIn i) {
     int2 px = int2(i.pos.xy);
     float t = sharpen;
@@ -2785,7 +2847,7 @@ float4 water(WaterIn i) {
     float waterZ = i.view.z;
     float2 dz = float2(ddx(waterZ), ddy(waterZ));  // the water's depth from pixel to pixel (outside any branch)
     float thick = max(bedDepth(sceneDepth.Load(int3(px, 0))) - waterZ, 0.0);
-    float kAbsorb = lerp(0.22, 0.012, twinY);
+    float kAbsorb = waterTakes(twinY);
     // 3.0.29-beta.34 (the check 31.12, Jawaii: a light line all across the sea): the ridge the makers ring a sea's map
     // with just under the water (core ground_heights::seaRidge; sourceClamp.w its width, uiPixels.w and sourceRect.w
     // half the map's sides; 0 none) seen as a bed 30 deep, eased in over two cells and out over six past the edge
@@ -2800,11 +2862,11 @@ float4 water(WaterIn i) {
     }
     // 3.0.29-beta.10: life's bit 15 the anime world's water, 16 outdoors - its colours by the depth, no dark sea
     bool drawn = (life & 32768) != 0;
-    // 3.0.24-beta.129 (core water::bedShows): where the bed comes through a fiftieth at most (deep water) none of its
-    // shifted reads and no light on it - the open sea read the picture and its depth there for nothing
+    // 3.0.24-beta.129: where the bed comes through a fiftieth at most (deep water) none of its shifted reads and no
+    // light on it - the open sea read the picture and its depth there for nothing
     float3 bed;
     float path;
-    [branch] if (thick * kAbsorb < 4.2) {
+    [branch] if (bedShows(thick, kAbsorb)) {
         // The bed through the waves - shifted by how far the waves tilt the water from flat (its up in the view:
         // -y of the world); where the shifted pixel is in front of the water, straight through.
         float2 tilt = nv.xy + float2(r1, r4);
@@ -2830,18 +2892,12 @@ float4 water(WaterIn i) {
     }
     // The game's own water picture gives the water its colour. 3.0.24-beta.129 (the owner: «вода как будто с одной
     // повторяющейся текстурой»): the picture twice - as it lies and turned, at 0.62 of its size, mixed by wide soft
-    // patches over the world (core water::tileMix) and evenly far off - the one picture every four cells made a grid
-    // over the open sea
+    // patches over the world (tileMix) and evenly far off - the one picture every four cells made a grid over the open
+    // sea
     float2 uvTurned = float2(dot(i.uv, float2(0.80, 0.60)), dot(i.uv, float2(-0.60, 0.80))) * 0.62 + float2(0.37, 0.11);
     float3 tintA = tex0.Sample(samp0, i.uv + slope * 0.04).rgb;
     float3 tintB = tex0.Sample(samp0, uvTurned + slope * 0.03).rgb;
-    float2 wq = i.world.xz;
-    float mixAB = 0.5 +
-                  0.35 * sin(dot(wq, float2(0.0131, 0.0089)) + 0.7) * sin(dot(wq, float2(-0.0074, 0.0117)) + 2.1) +
-                  0.15 * sin(dot(wq, float2(0.031, -0.024)));
-    // 3.0.24-beta.130: evened out by the water's own distance (still as the view turns), not its depth along the look
-    mixAB = lerp(mixAB, 0.5, smoothstep(300.0, 900.0, length(i.view)));
-    float3 tint = lerp(tintA, tintB, saturate(mixAB)) * i.diffuse.rgb;
+    float3 tint = lerp(tintA, tintB, tileMix(i.world.xz, length(i.view))) * i.diffuse.rgb;
     float absorb = 1.0 - exp(-path * kAbsorb);
     float3 body = lerp(bed * lerp(float3(1.0, 1.0, 1.0), tint * 1.3, 0.3), tint * 0.45, absorb);
     body = lerp(body, tint, 0.1);
@@ -2873,13 +2929,13 @@ float4 water(WaterIn i) {
     // steps to the sky. 3.0.24-beta.130 (the owner on .129: «направил на скалу, там если двигать мышкой то блымает
     // отражение в воде» - .129's coarser march past 250 of the water's depth along the look swept the water as the view
     // turned, the rock's reflection jumping at its line): the march the same at every distance, its hit fading out by
-    // the water's own distance (500-700: the same as the view turns), none marched past (core water::marchOf,
-    // reflectionFarOff); the game's top view as before
+    // the water's own distance (reflectedFar: the same as the view turns), none marched past; the game's top view as
+    // before
     float hit = 0.0;
     float3 seen = float3(0.0, 0.0, 0.0);
     bool wide = fogColor.a > 1.5;
     bool lean = (life & 64) != 0;
-    float farOff = wide ? 1.0 - smoothstep(500.0, 700.0, length(i.view)) : 1.0;
+    float farOff = reflectedFar(wide, length(i.view));
     [branch] if (farOff > 0.0) {
         // 3.0.29-beta.28 (TestHD 30.12, Alberta: black dashes on the waves' crests): a steep ripple threw the way down
         // under the water, onto its dark bed - level at the least, along the world
@@ -2935,9 +2991,7 @@ float4 water(WaterIn i) {
         if ((life & 16) != 0)
             c += smoothstep(0.35, 0.6, pow(saturate(dot(n, h)), 260.0)) * 0.55 * patch * light * (1.0 - made.a);
     } else {
-        float f0r = lerp(0.02, 0.3, twinX);
-        float fresnel = f0r + (1.0 - f0r) * pow(1.0 - ndv, 5.0);
-        c = lerp(body, reflection, fresnel);
+        c = lerp(body, reflection, seaMirror(ndv, twinX));
         // The sun's glints.
         float3 h = normalize(normalize(float3(-0.45, -0.8, 0.4)) + toEye);
         float ndh = saturate(dot(n, h));
@@ -3021,7 +3075,7 @@ float3 viewFromZ(int2 wp, float z) {  // 3.0.5-beta.21: viewFrom with the view d
 
 // 3.0.27-beta.33 (TestHD 18.12 over Geffen in the winter: the snow ending in a ring round the eye, the land past the 3D
 // view's sight green): viewAt past the game's far plane too - the own world's squeezed depth (own_ground::depthOf)
-// back into the view by bedDepth (core own_ground::viewDepthOf); viewDepth put all of it at the far plane, one wall
+// back into the view by bedDepth; viewDepth put all of it at the far plane, one wall
 // facing the eye (ground_life_ps: nothing there faced up)
 float3 bedViewAt(int2 wp) {
     return viewFromZ(wp, bedDepth(sceneDepth.Load(int3(wp, 0)).r));
@@ -3363,7 +3417,7 @@ float moonBeam(float2 g, float t) {
     return band * gap;
 }
 
-// 3.0.27-beta.52 (core light_patterns::moonGlade; the 3D view by night: moonBeam's rows a lattice of light tiles on the
+// 3.0.27-beta.52 (the 3D view by night: moonBeam's rows a lattice of light tiles on the
 // land and the sea to the horizon): in the 3D view the moonlight through the clouds in patches no two alike, drawn out
 // the same slanting way
 float moonGlade(float2 g, float t) {
@@ -3372,9 +3426,12 @@ float moonGlade(float2 g, float t) {
     return smoothstep(0.49, 0.75, 0.65 * valueNoise(p) + 0.35 * valueNoise(p * 2.03 + float2(1.7, -0.9)));
 }
 
-// 3.0.27-beta.52 (core own_ground::meetsSea): whether the way `dir` from the eye (the world's, down +y) meets the sea
-// drawn past the land - at `level`, out to `reach` from the map's middle, bent past `start` by k - before the sea's
-// own horizon
+// 3.0.27-beta.52 (TestHD 22.12, alb2trea by night: the sea by the horizon bluer than the sea before it): whether the
+// way `dir` from the eye (the world's, down +y; of any length) meets the sea drawn past the land (core
+// outskirts::seaFrame) - at `level`, out to `reach` from the map's middle, bent past `start` by k (core
+// own_ground::Bend)
+// - before the sea's own horizon, past which the bend hides it. Its bed's horizon lies under its own: the sea between
+// the two has nothing drawn under it, as the sky
 bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
     float over = level - r10;
     if (over <= 0.0 || dir.y <= 0.0) return false;
@@ -3387,6 +3444,10 @@ bool meetsSea(float3 dir, float level, float2 reach, float start, float k) {
     float past = max(end - start, 0.0);
     return dir.y / run * end > over + k * past * past;
 }
+
+// 3.0.27-beta.52: how much of the 3D view's moonlight in patches stays `away` from the eye: whole to 600, none past
+// 2000
+float moonGladeShare(float away) { return 1.0 - smoothstep(600.0, 2000.0, away); }
 
 // 0.63, night: the world from its copy (t2) darker and colder - the bright stays (a fire, a lamp, a spark), and the
 // torches' light (after this) shines out of it. sharpen how much (0-1). 0.74: first the time of day's light (twinX,
@@ -3413,13 +3474,13 @@ float4 night_ps(PresentOut i) : SV_Target {
     if (sourceRect.y > 0.0) {
         float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
         if (raw < 0.99999) {
-            // 3.0.27-beta.52: in the 3D view moonGlade, none far off (core light_patterns::moonGladeShare), the far
-            // land where it lies (viewDepth had all of it past 1500 on one wall: upright stripes along the horizon)
+            // 3.0.27-beta.52: in the 3D view moonGlade, none far off, the far land where it lies (viewDepth had all of
+            // it past 1500 on one wall: upright stripes along the horizon)
             bool wide = fogColor.x > 0.5;
             float3 v = viewFromZ(int2(i.pos.xy), wide ? bedDepth(raw) : viewDepth(raw));
             float3 w =
                 v.x * float3(r0, r1, r2) + v.y * float3(r3, r4, r5) + v.z * float3(r6, r7, r8) + float3(r9, r10, r11);
-            float share = sourceRect.y * (wide ? 1.0 - smoothstep(600.0, 2000.0, length(v)) : 1.0);
+            float share = sourceRect.y * (wide ? moonGladeShare(length(v)) : 1.0);
             [branch] if (share > 0.0)
                 beam = share * (wide ? moonGlade(w.xz, sourceRect.z) : moonBeam(w.xz, sourceRect.z));
             lift = 1.0 + 0.7 * beam - 0.14 * share;
@@ -4568,9 +4629,9 @@ float4 sky3d_haze_ps(PresentOut i) : SV_Target {
         // the dawn's glow, a rain's clouds (3.0.29-beta.18: bits 14-21 without 13); no stars, moon, sun's disc
         float soft = float((all & 4194308u) | 8u | ((all & 8192u) == 0u ? all & 4177920u : 0u));
         // 3.0.22-beta.21 (the owner's R-CRTNNN, payon: «какие-то квадраты, не поля»): the air's colour - the sky's
-        // along the way, a shade darker and bluer under the horizon (core horizon::airOf, the panorama's own haze)
+        // along the way, a shade darker and bluer under the horizon (hzAir, the panorama's own haze)
         tone = skyAlong(way, sourceRect.rgb, night, sourceClamp.xyz, sharpen, soft, 0.0, 0.0) *
-               lerp(float3(1.0, 1.0, 1.0), float3(0.80, 0.86, 0.94), smoothstep(0.0, -0.02, -way.y));
+               lerp(float3(1.0, 1.0, 1.0), hzAir(float3(1.0, 1.0, 1.0)), smoothstep(0.0, -0.02, -way.y));
         // 3.0.22-beta.13 (R-XHUSQB «дымка, или что-то белое», R-D4PY2Y «чего домик в дали белый?»): the panorama's land
         // in it - what is far fades into the land behind it; 3.0.22-beta.21: from 0.6 of the reach on alone, where the
         // haze nears whole (beta.13 took it all the way: over flat land its colour along each way drew fans from the
@@ -4909,12 +4970,98 @@ struct BladeOut {
     float4 head : TEXCOORD4;  // a flower's colour; a: 1 a clump with flowers (0: none)
     float2 uv : TEXCOORD5;    // 3.0.24-beta.111: on the cards' picture (core grass_card)
 };
-// 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает»): core grass3d's greenness and growOf, the same sums
+// How green a pixel is for a blade, 0 to 1: none below 0.96 of its red or 1.08 of its blue, all past 1.01 and 1.16 -
+// prt_fild08's olive meadow in (its green 0.99-1.03 of its red), its sand out (0.94-0.96). 3.0.20-beta.26 (R-PKPE9D
+// «впечатление что трава мигает»): a share, not a hard edge - beta.25's ran through the meadow, and a root whose pixel
+// crossed it as the camera moved came and went
 float bladeGreen(float3 c) {
     float a = min((c.g / max(c.r, 1e-4) - 0.96) / 0.05, (c.g / max(c.b, 1e-4) - 1.08) / 0.08);
     return saturate(min(a, (c.g - 0.08) / 0.04));
 }
+// 3.0.20-beta.26: a root by an edge (of the green ground, of its slope) grows and shrinks with how far inside it lies:
+// its height's share by its chance p and its own number u (0-1) - all whole at p 1, none at 0
 float bladeGrow(float p, float u) { return saturate((p * 1.15 - u) / 0.15); }
+// 3.0.20-beta.47: the field's own shape by its noise (`clump` 0-1): a tuft's height from 1.6 in its bald spots to 4.6
+// in its clumps (a character stands some 16 tall), three roots of four left in the bald spots
+float bladeTall(float clump) { return 1.6 + 3.0 * clump * sqrt(clump); }
+float bladeChance(float clump) { return 0.75 + 0.25 * clump; }
+// ... its share by the green ground round it (its own place and four about it): none under a quarter, whole from 0.85 -
+// the grass goes down to nothing at the green's edge, not ends in a wall
+float bladeEdge(float greens) { return saturate((greens - 0.25) / 0.6); }
+// 3.0.20-beta.58 (the owner: «когда двигаешься трава становится маленькой»): ... by the share of it the steps LEFT
+// there (core/trample: 1 where no step fell) - whole where none trod, 0.4 where trodden flat
+float bladeTrodden(float left) { return 0.4 + 0.6 * saturate(left); }
+// 3.0.24-beta.128 (R-YVRSQ5 «висит в воздухе»: a pale veil of tufts over Payon's rock face): ... by its cell's slope
+// (its heights' range across its side): whole to some 24 degrees, none past some 40 - on a steep face one half of a
+// tuft's upright cards went into the rock and the other hung over it
+float bladeFlat(float slope) { return 1.0 - smoothstep(0.45, 0.85, slope); }
+// 3.0.20-beta.62 (the owner: «трава вдали дорисовывается»): ... by its distance - whole to the reach's half, none at
+// its end: the field goes down into the ground's own picture, no tuft sprouts at its edge
+float bladeTaper(float dist, float reach) { return 1.0 - smoothstep(reach * 0.5, reach * 0.97, dist); }
+// 3.0.24-beta.126: a root on its ground whose colour is not green this frame keeps a tuft of no height, eased to as any
+// other - a pale rock's pixel green one frame and not the next as the camera moved: the tuft whole and none
+float bladeAlive(float tall) { return max(tall, 0.001); }
+// a root's level - the times its half units' cell halves evenly both ways, at most the last ring's -; the level wanted
+// `dist` from the centre, 0 up to `full` and one more each time it doubles; how much of a root of `level` stands there:
+// whole up to its level, none a level past it (the last ones to the reach: bladeTaper)
+uint bladeLevel(float2 cell, uint rings) {
+    int2 c = int2(cell);
+    return min(min(firstbitlow(uint(c.x)), firstbitlow(uint(c.y))), rings - 1u);
+}
+float bladeNeed(float dist, float full) { return dist <= full ? 0.0 : log2(dist / full); }
+float bladePresence(uint level, float need, uint rings) {
+    return level + 1u >= rings ? 1.0 : saturate(float(level) + 1.0 - need);
+}
+// 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»): a tuft fades over half its level's
+// band, one after another by its own number - the camera behind stands 45 from the character and the first ring's finer
+// tufts thin out 27-54 from the eye, round the character: one went whole to none over 9 % of its distance
+float bladeFade(float presence, float own) { return saturate((presence - 0.5 * own) * 2.0); }
+// 3.0.24-beta.112: a clump's third card gone before the first ring's edge: a clump crossing it keeps its cards
+float thirdCard(float dist, float full) { return 1.0 - smoothstep(full * 1.25, full * 1.8, dist); }
+// a card's width, `own` the tuft's own share of it (0-1)
+float bladeWide(float own) { return 1.3 + 0.6 * own; }
+// 3.0.24-beta.111: a card wider and a tuft taller a level wanted - the sparser clumps far off still cover
+float cardWider(float need, uint rings) { return 1.0 + 0.6 * min(need, float(rings - 1u)); }
+float tuftTaller(float need, uint rings) { return 1.0 + 0.35 * min(need, float(rings - 1u)); }
+// 3.0.27-beta.80 (F194): a flowers' card so wide for its height that the round heads painted on it are not drawn out
+// into buds
+float flowerWide(float wide, float tall) { return max(wide, tall * 0.6); }
+// 3.0.24-beta.126: a tuft at the camera (z off it) fades out over 2.5 before it is left out - it went whole as the
+// camera came to it, a rock's grass by the camera pushed against the rock
+float bladeClose(float z) { return saturate((z - nearZ - 1.0) / 2.5); }
+// 3.0.24-beta.128 (the owner: «мигает именно по поверхности»): a card's point so far before the surface behind it -
+// fading into it over 0.8, not cut whole 0.08 behind it: a stepped line where the cards go into the ground or a rock
+// ran over the pixels as the camera moved
+float bladeInto(float inFront) { return saturate((inFront + 0.08) / 0.88); }
+// the root (its column and row on a ring's grid) of the clump drawn at this turn: row by row from the furthest, the
+// rows across the way the eye looks; 3.0.20-beta.69: inside a row from the furthest too. 3.0.24-beta.114 (the owner on
+// .113: «когда хожу мигает там где трава»): these rows again - .112's rings round the window's middle swapped some 3
+// 600 overlapping neighbours each time the window moved a cell in a walk; the rows keep every neighbour's order
+uint2 tuftAt(uint side, uint turn, float3 ahead) {
+    uint a = turn % side, b = turn / side;
+    uint column = ahead.x >= 0.0 ? side - 1u - a : a, row = ahead.z >= 0.0 ? side - 1u - b : b;
+    if (abs(ahead.z) < abs(ahead.x)) {
+        row = ahead.z >= 0.0 ? side - 1u - a : a;
+        column = ahead.x >= 0.0 ? side - 1u - b : b;
+    }
+    return uint2(column, row);
+}
+// which corner of which card of which clump a vertex is (x its ring, y its clump, z the card, w the corner): the
+// furthest ring's clumps first (a near card over a far one), three cards in the first ring and two further off, a card
+// two triangles - bottom left, bottom right, top right; bottom left, top right, top left. The core's numbers
+// (grass3d::kCardsNear, kCardsFar, kCardVertices: the draw's vertices)
+uint4 cardCorner(uint id, uint side, uint rings) {
+    uint ringVertices = side * side * 12u, outer = ringVertices * (rings - 1u);
+    uint ring = 0u, local = id - outer;
+    if (id < outer) {
+        uint turn = id / ringVertices;
+        ring = rings - 1u - turn;
+        local = id - turn * ringVertices;
+    }
+    uint cards = ring == 0u ? 3u : 2u;
+    uint within = local % (cards * 6u);
+    return uint4(ring, local / (cards * 6u), within / 6u, within % 6u);
+}
 // the picture's colour at a place on it (target pixels) between its four pixels' middles round it - a root's colour
 // glides as the camera moves, not jumps a pixel at a time (uiPixels.xy the picture's size)
 float3 groundColourAt(float2 tp) {
@@ -4931,7 +5078,7 @@ float3 bladeView(float3 w) {  // the world -> the view (viewToWorld's rows the v
     return float3(dot(d, float3(r0, r1, r2)), dot(d, float3(r3, r4, r5)), dot(d, float3(r6, r7, r8)));
 }
 
-// three bytes in a float's 24 bits, whole (core grass3d::packBytes)
+// three bytes in a float's 24 bits, whole
 float packBytes(float3 b) { return b.x + b.y * 256.0 + b.z * 65536.0; }
 float3 unpackBytes(float packed) {
     uint v = uint(packed);
@@ -4941,8 +5088,8 @@ float3 unpackBytes(float packed) {
 // 3.0.20-beta.27 (R-TBD86F «когда идешь трава двигается не естественно»; the owner: «и трава не такая как вид
 // сверху»): the top view's grass in the world (grass_ps) - a root at most every half unit of it, in its cell's own spot
 // (grassNear's), there by the same chance (twinW: grass_ps's twinY), a flower in the same patches (uiPixels.z the
-// flowers' share, sourceRect.y the map's palette). A ring the half units of its own step's corners alone (core grass3d
-// levelOf): a further ring's root the same root nearer, the finer ones growing in round it (presenceOf)
+// flowers' share, sourceRect.y the map's palette). A ring the half units of its own step's corners alone (bladeLevel):
+// a further ring's root the same root nearer, the finer ones growing in round it (bladePresence)
 // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 8): under the winter's snow the picture is white - a
 // root's ground told grassy by the map's cells (`cellGrass`: no road the map's makers painted there) where the snow
 // lies on it (bright and grey: Lutie's colours, lit or in the shade)
@@ -4951,9 +5098,20 @@ float winterGreen(float3 c, float cellGrass) {
     return cellGrass * smoothstep(0.4, 0.6, lo) * saturate(1.0 - (hi - lo) * 5.0);
 }
 // 3.0.25-beta.17: a cell's texel (core trodden texels) past its painted road's soft edge (each 4 of it): its tread,
-// plus 2 on a road the map's makers painted (core trodden markOf)
+// plus 2 on a road the map's makers painted (as waysAt reads it)
 float roadRest(float texel) {
     return texel - floor(texel * 0.25) * 4.0;
+}
+// 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - a root's height was found on the frame's picture, a pixel
+// up or down each frame as the eye moved): the map's own ground's height (y) at `within` a cell (0-1 each way) by its
+// corners, the same in every frame - t5's texel (core ground_cells::packed): its lowest height, its highest, then the
+// corners over the lowest as two halves each - or all ones, the corners not known
+bool cornersTold(float4 cell) { return asuint(cell.b) != 0xFFFFFFFFu; }
+float cellGround(float4 cell, float2 within) {
+    uint b = asuint(cell.b), a = asuint(cell.a);
+    float c00 = cell.r + f16tof32(b & 0xFFFFu), c10 = cell.r + f16tof32(b >> 16);
+    float c01 = cell.r + f16tof32(a & 0xFFFFu), c11 = cell.r + f16tof32(a >> 16);
+    return lerp(lerp(c00, c10, within.x), lerp(c01, c11, within.x), within.y);
 }
 float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float4 none = float4(0.0, 0.0, 0.0, 0.0);  // its g 0: no tuft there
@@ -4982,10 +5140,10 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float dist = length(xz - centre);
     if (dist >= reach || dist < (ring > 0 ? reach * 0.5 : 0.0)) return none;  // past it, or the ring within's
     // 3.0.24-beta.126: every root of its ring's band found, whatever its level's presence there - meadow_vs fades
-    // the tufts by it (core grass3d fadeOf), and the hold keeps a faded one's height and colour for when it comes in
-    // 3.0.20-beta.47: the field's own clumps and bald spots (core grass3d tallOf, chanceOf)
+    // the tufts by it (bladeFade), and the hold keeps a faded one's height and colour for when it comes in
+    // 3.0.20-beta.47: the field's own clumps and bald spots
     float clump = saturate((valueNoise(xz * 0.085) * 0.65 + valueNoise(xz * 0.2295 + 9.0) * 0.35 - 0.22) / 0.56);
-    if (hash12(cell + 13.9) > 0.75 + 0.25 * clump) return none;
+    if (hash12(cell + 13.9) > bladeChance(clump)) return none;
     float y = eye.y + 13.0;  // the feet's, about (y down: the eyes 13 over them)
     bool cellKnown = false, cornersKnown = false;
     float2 span = float2(0.0, 0.0);
@@ -5006,15 +5164,8 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
             if (span.x > span.y) return unseen;  // none of the ground noted in that cell this frame
             cellKnown = true;
             y = 0.5 * (span.x + span.y);
-            // 3.0.24-beta.120 (the owner: «трава когда ходишь блымает» - its height was found on the frame's picture,
-            // a pixel up or down each frame as the eye moved): the cell's corners known (core ground_cells::packed, two
-            // halves over its lowest each) - the root stands on the map's own ground there, the same in every frame
-            uint packedB = asuint(cellData.b), packedA = asuint(cellData.a);
-            if (packedB != 0xFFFFFFFFu) {
-                float c00 = span.x + f16tof32(packedB & 0xFFFFu), c10 = span.x + f16tof32(packedB >> 16);
-                float c01 = span.x + f16tof32(packedA & 0xFFFFu), c11 = span.x + f16tof32(packedA >> 16);
-                float2 within = saturate((xz - sourceClamp.xy) * sourceClamp.z - float2(cellAt));
-                y = lerp(lerp(c00, c10, within.x), lerp(c01, c11, within.x), within.y);
+            if (cornersTold(cellData)) {  // 3.0.24-beta.120: the root stands on the map's own ground there
+                y = cellGround(cellData, saturate((xz - sourceClamp.xy) * sourceClamp.z - float2(cellAt)));
                 cornersKnown = true;
             }
         }
@@ -5110,10 +5261,7 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float dry = saturate((uiPixels.w - y) / 1.5);  // the water's level (up is -y)
     if (dry <= 0.0) return none;  // under the water
     if (cellKnown && (y < span.x - 0.75 || y > span.y + 0.75)) return none;  // a deck, a bridge over the ground
-    // 3.0.24-beta.128 (R-YVRSQ5 «висит в воздухе»: a pale veil of tufts over Payon's rock face): whole to some 24
-    // degrees, none past some 40 (core grass3d flatnessOf; .106's 39-58 left a 45-degree face all grown - the upright
-    // cards half in the rock and half hanging over it)
-    float flatness = cellKnown ? 1.0 - smoothstep(0.45, 0.85, (span.y - span.x) * sourceClamp.z) : 1.0;
+    float flatness = cellKnown ? bladeFlat((span.y - span.x) * sourceClamp.z) : 1.0;
     if (flatness <= 0.0) return none;  // a cliff's face
     // 3.0.20-beta.26 (R-PKPE9D «впечатление что трава мигает»): its colour between the pixels round it, how green a
     // chance against its own
@@ -5135,13 +5283,13 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     float growGreen = bladeGrow(green, hash12(cell + 21.7));
     // 3.0.24-beta.126 (the owner on .125: «когда трава на скале и когда вожу возле нее камеру то она мигает и бывает
     // меняет свой размер»): a root on its own ground whose pixel is not green this frame stays, its tuft of no height
-    // (core grass3d tallNow) eased to as any height - a pale rock's light streaks lie at the edge of green, its pixel
+    // (bladeAlive) eased to as any height - a pale rock's light streaks lie at the edge of green, its pixel
     // green one frame and not the next as the camera moved: the tuft withered and sprouted. Off the picture the
     // colour is the edge's, not its own: held
     if (off && growGreen <= 0.0) return unseen;
     // 3.0.20-beta.47: the ground round the root, four places kEdgeOff from it (where the picture shows the ground
     // there, not something standing before it) - the blades its colour, not one texel's; by the share of green the
-    // grass goes down to nothing at the green's edge, not ends in a wall (core grass3d edgeOf)
+    // grass goes down to nothing at the green's edge (bladeEdge)
     float3 sum = rc;
     float greens = green, count = 1.0;
     [unroll] for (int n = 0; n < 4; ++n) {
@@ -5158,7 +5306,7 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
         greens += (winter > 0.0 ? max(bladeGreen(there), winterGreen(there, cellGrass)) : bladeGreen(there)) * seen;
         count += seen;
     }
-    float byEdge = saturate((greens / count - 0.25) / 0.6);
+    float byEdge = bladeEdge(greens / count);
     rc = lerp(rc, sum / count, 0.8);
     if (winter > 0.0) {  // 3.0.25-beta.4: dry straw, lit as the snow round it
         float3 straw = float3(0.74, 0.64, 0.40) * (0.55 + 0.5 * saturate(dot(rc, float3(0.299, 0.587, 0.114))));
@@ -5169,26 +5317,23 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
     }
     // the top view's flower (grassFlower: in patches, a few in each); none in the winter
     bool flower = hash12(cell + 31.7) < uiPixels.z && valueNoise(xz * 0.07 + 3.3) > 0.72 && winter <= 0.0;
-    // the steps' hold: pushed away from the step (.xy), the share of its height left there (.z - 1 where no step
-    // fell). 3.0.20-beta.58: by the share LEFT (core grass3d troddenTo) - it was taken for how hard the spot was
-    // trodden, and the whole field stood at 0.4 of its height while any step held (while you walked)
+    // the steps' hold: pushed away from the step (.xy), the share of its height left there (.z - 1 where no step fell)
     float3 hold = float3(0.0, 0.0, 1.0);
     if (footprint > 0.5) hold = trampleAt(xz).xyz;
     float gridReach = full * float(1 << rings);  // the grass's reach (core Grid::reach)
-    float taper = 1.0 - smoothstep(gridReach * 0.5, gridReach * 0.97, dist);  // core grass3d taperOf
+    float taper = bladeTaper(dist, gridReach);
     if (taper <= 0.0) return none;
     // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the tuft its whole height whatever
     // its distance - the field's thinning far off (its level's presence) and the reach's end (taper) by its cards'
     // coverage in meadow_vs, not by a height that grew out of the ground as one walked up
-    // 3.0.24-beta.126: its height but for its green share (core grass3d tallNow below) and the level wanted where it
-    // stands - meadow_vs takes that by the eye's distance as it draws (core heightAt): a root held unseen kept the
+    // 3.0.24-beta.126: its height but for its green share (bladeAlive below) and the level wanted where it stands -
+    // meadow_vs takes that by the eye's distance as it draws (tuftTaller): a root held unseen kept the
     // height of where the eye had been, and grew or shrank as it was seen again
-    float base = (0.7 + 0.3 * hash12(cell + 2.1)) * (1.6 + 3.0 * clump * sqrt(clump)) * (flower ? 1.1 : 1.0) *
-                 (0.4 + 0.6 * saturate(hold.z)) *
+    float base = (0.7 + 0.3 * hash12(cell + 2.1)) * bladeTall(clump) * (flower ? 1.1 : 1.0) * bladeTrodden(hold.z) *
                  dry * bladeGrow(flatness, hash12(cell + 8.8)) *  // 3.0.24-beta.106: by the water, on a slope
                  lerp(1.0, 0.55, saturate(winter * 1.6));          // 3.0.25-beta.4: lower in the winter
     if (base < 0.05) return none;
-    float tall = max(base * growGreen * byEdge, 0.001);  // core grass3d kAlive
+    float tall = bladeAlive(base * growGreen * byEdge);
     float hue = valueNoise(xz * 0.045 + float2(20.0, 5.0));  // the field's patches of lighter and darker green
     float3 marks = float3(floor(saturate(hue) * 127.0 + 0.5) * 2.0 + (flower ? 1.0 : 0.0),
                           floor(saturate(hold.x * 0.5 + 0.5) * 255.0 + 0.5),
@@ -5200,10 +5345,10 @@ float4 meadow_roots_ps(PresentOut i) : SV_Target {
 // and the players' compiler (FXC) gave up on it: «internal error: compilation aborted unexpectedly»): the roots held
 // from frame to frame, a pass of its own - this frame's roots as meadow_roots_ps found them (tex0) and the last
 // frame's held ones (tex1) into the held ones the tufts are drawn from. The same root (its cell of the world's grid)
-// a texel the eye's move away there (core grass3d lastTexel; holeX, holeY the last eye, holeH 1 while it holds): found
-// both times on one surface, its colour a fifth and its tuft's height a third of this frame's (kEaseColour,
-// kEaseHeight); not there the last time, it sprouts at kSprout of its height; not found now, it keeps kWither of its
-// last (core grass3d heightAfter). Under DLSS's jitter the picture round a root on a mottled texture changed from
+// a texel the eye's move away there (holeX, holeY the last eye, holeH 1 while it holds): found
+// both times on one surface, its colour a fifth and its tuft's height a third of this frame's (a twentieth and a
+// sixteenth now); not there the last time, it sprouts at 0.3 of its height; not found now, it keeps 0.85 of its last.
+// Under DLSS's jitter the picture round a root on a mottled texture changed from
 // frame to frame, its neighbours seen and not, and some roots were found every other frame: colours and tufts blinked
 float4 meadow_hold_ps(PresentOut i) : SV_Target {
     int2 at = int2(i.pos.xy);
@@ -5218,7 +5363,7 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     float2 cid = floor(centre / pitch) - float(side / 2) + float2(float(at.x), float(at.y - ring * side));
     float2 cell = cid * float(1 << ring);
     float2 xz = (cell + 0.3 + 0.4 * float2(hash12(cell + 11.3), hash12(cell + 5.7))) * step0;
-    // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»; core grass3d heldTexel): the
+    // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»): the
     // same root in the last frame's grid - in whichever ring's band it lay then (meadow_roots_ps's bands, the same
     // sums), its texel there. .112 took a root crossing between two rings as this frame's whole, and one not seen as it
     // crossed - its ground behind a rock's edge, a tree - was lost until seen again: a tuft gone as the camera swung.
@@ -5231,9 +5376,7 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     [unroll] for (int k = 0; k < 4; ++k)
         if (was < 0 && k < rings && dLast < full * float(2 << k)) was = k;
     if (was < 0) return now;
-    int2 ic = int2(cell);
-    uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), uint(rings - 1));
-    if (int(level) < was) return now;
+    if (int(bladeLevel(cell, uint(rings))) < was) return now;
     float pitchWas = step0 * float(1 << was);
     int2 lt = int2(cell / float(1 << was) - (floor(float2(holeX, holeY) / pitchWas) - float(side / 2)));
     if (any(lt < int2(0, 0)) || any(lt >= int2(side, side))) return now;
@@ -5247,7 +5390,7 @@ float4 meadow_hold_ps(PresentOut i) : SV_Target {
     } else if (now.g > 0.0 && before.g > 0.0) {
         if (abs(before.r - now.r) < 1.0) {  // the same surface: eased (another one there now: a root of its own)
             float3 rc = lerp(unpackBytes(before.b), unpackBytes(now.b), 0.05);
-            // 3.0.24-beta.126: its height a sixteenth a frame (core grass3d kEaseHeight; a third followed a pale
+            // 3.0.24-beta.126: its height a sixteenth a frame (a third followed a pale
             // rock's pixel's green share from frame to frame - the tuft swung by half its height)
             held = float4(lerp(before.r, now.r, 0.3), lerp(before.g, now.g, 0.06), packBytes(floor(rc + 0.5)), now.a);
         }
@@ -5271,34 +5414,15 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     o.uv = float2(0.0, 0.0);
     // 3.0.24-beta.111 (the owner: «огромные стебли, не выглядит как трава, толстые очень» - way Б of
     // uaro.kiev.ua/docs/grass-3d/, «пучки-картинки»): a clump of crossed cards, each a picture of many thin blades
-    // (core grass_card), where the meadow's root stands. Which corner of which card of which clump (core
-    // grass3d::cornerOf): the furthest ring's clumps first, three cards in the first ring and two further off, a card
-    // two triangles - bottom left, bottom right, top right; bottom left, top right, top left
+    // (core grass_card), where the meadow's root stands
     uint side = max(uint(twinX + 0.5), 1u);
     uint rings = max(uint(twinH + 0.5), 1u);
-    uint ringVertices = side * side * 12u, outer = ringVertices * (rings - 1u);
-    uint ring = 0u, local = id - outer;
-    if (id < outer) {
-        uint turn = id / ringVertices;
-        ring = rings - 1u - turn;
-        local = id - turn * ringVertices;
-    }
-    uint cards = ring == 0u ? 3u : 2u;
-    uint tuft = local / (cards * 6u), within = local % (cards * 6u);
-    uint card = within / 6u, k = within % 6u;
+    uint4 corner = cardCorner(id, side, rings);
+    uint ring = corner.x, card = corner.z, k = corner.w;
     float sideOf = k == 0u || k == 3u || k == 5u ? -1.0 : 1.0;
     float upOf = k == 2u || k == 4u || k == 5u ? 1.0 : 0.0;
-    // the clump drawn at this turn: row by row from the furthest, the rows across the way the eye looks (core
-    // grass3d::tuftAt; 3.0.20-beta.69: inside a row from the furthest too). 3.0.24-beta.114 (the owner on .113: «когда
-    // хожу мигает там где трава»): these rows again - .112's rings round the window's middle swapped some 3 600
-    // overlapping neighbours each time the window moved a cell in a walk; the rows keep every neighbour's order
-    float3 ahead = float3(r6, r7, r8);
-    uint a = tuft % side, b = tuft / side;
-    uint column = ahead.x >= 0.0 ? side - 1u - a : a, row = ahead.z >= 0.0 ? side - 1u - b : b;
-    if (abs(ahead.z) < abs(ahead.x)) {
-        row = ahead.z >= 0.0 ? side - 1u - a : a;
-        column = ahead.x >= 0.0 ? side - 1u - b : b;
-    }
+    uint2 stood = tuftAt(side, corner.y, float3(r6, r7, r8));
+    uint column = stood.x, row = stood.y;
     float4 root = tex0.Load(int3(int(column), int(row + ring * side), 0));
     float tall = root.y;
     if (tall <= 0.0) return o;
@@ -5311,44 +5435,34 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     float y = root.x;
     float full = float(side / 4u) * step0;
     float dist = length(xz - centre);
-    float need = dist <= full ? 0.0 : log2(dist / full);
+    float need = bladeNeed(dist, full);
     float3 rc = unpackBytes(root.z) / 255.0;
     float3 marks = unpackBytes(root.w);
     float hue = floor(marks.x * 0.5) / 127.0;
     bool flower = fmod(marks.x, 2.0) > 0.5;
     float2 hold = marks.yz / 255.0 * 2.0 - 1.0;
     if (abs(hold.x) < 0.01 && abs(hold.y) < 0.01) hold = float2(0.0, 0.0);  // a byte's half step is no push
-    // the card: its way along the ground (the clump's cards evenly round), its width - wider a level wanted, so the
-    // sparser clumps far off still cover (core kCardWide, kCardWideRange, cardWidthAt) - and its height (kCardTall of
-    // the tuft's)
+    // the card: its way along the ground (the clump's cards evenly round), its width and its height (0.8 of the tuft's)
     float fc = float(card);
     float own = hash12(cell + float2(fc * 3.7, fc * 1.3) + 2.9);
-    // 3.0.24-beta.112: the cards 60 degrees apart in every ring (core kCardTurn), the third gone before the first
-    // ring's edge (thirdOf): a clump crossing it keeps its cards
+    // 3.0.24-beta.112: the cards 60 degrees apart in every ring
     float turnBy = hash12(cell + 7.3) * 3.14159 + fc * 1.0471976;
     float2 along = float2(cos(turnBy), sin(turnBy));
-    float wide = (1.3 + 0.6 * hash12(cell + 3.3)) * (1.0 + 0.6 * min(need, float(rings - 1u)));
-    // 3.0.24-beta.126: a third taller a level wanted by the eye's distance now (core grass3d heightAt) - it was in the
-    // held height, of where the eye had been when the root was last seen
-    float h = tall * 0.8 * (0.85 + 0.3 * own) * (1.0 + 0.35 * min(need, float(rings - 1u)));
+    float wide = bladeWide(hash12(cell + 3.3)) * cardWider(need, rings);
+    // 3.0.24-beta.126: taller by the eye's distance now - it was in the held height, of where the eye had been when the
+    // root was last seen
+    float h = tall * 0.8 * (0.85 + 0.3 * own) * tuftTaller(need, rings);
     if (h < 0.05) return o;
-    // 3.0.27-beta.80 (F194): the first two cards of a clump with flowers bear heads (core grass3d kFlowerCards), wide
-    // enough that they stay round (flowerWidthAt)
+    // 3.0.27-beta.80 (F194): the first two cards of a clump with flowers bear heads (60 degrees apart: from wherever
+    // one looks, one of them does not stand edge-on)
     bool blooms = flower && card < 2u;
-    if (blooms) wide = max(wide, h * 0.6);
+    if (blooms) wide = flowerWide(wide, h);
     // 3.0.24-beta.125 (the owner: «когда иду трава как будто вырастает впереди»): the field's thinning far off (the
     // roots' presence by their level, meadow_roots_ps's growKeep), the reach's end (taper) and the third card's going
-    // (thirdOf) by the cards' coverage - the tufts came in growing out of the ground as one walked up to them
-    int2 ic = int2(cell);
-    uint level = min(min(firstbitlow(uint(ic.x)), firstbitlow(uint(ic.y))), rings - 1u);
-    float presence = level + 1u >= rings ? 1.0 : saturate(float(level) + 1.0 - need);
-    // 3.0.24-beta.126 (the owner on .125: «когда вожу возле нее камеру то она мигает»): each tuft fades over half its
-    // level's band, one after another (core grass3d fadeOf) - the camera behind stands 45 from the character and the
-    // first ring's finer tufts thin out 27-54 from the eye, round the character: one went whole to none over 9 % of
-    // its distance (bladeGrow), some 4 units of a swing of the camera
-    float coming = saturate((presence - 0.5 * hash12(cell + 4.4)) * 2.0) *
-                   (1.0 - smoothstep(full * float(1u << rings) * 0.5, full * float(1u << rings) * 0.97, dist));
-    if (card == 2u) coming *= 1.0 - smoothstep(full * 1.25, full * 1.8, dist);
+    // (thirdCard) by the cards' coverage - the tufts came in growing out of the ground as one walked up to them
+    float presence = bladePresence(bladeLevel(cell, rings), need, rings);
+    float coming = bladeFade(presence, hash12(cell + 4.4)) * bladeTaper(dist, full * float(1u << rings));
+    if (card == 2u) coming *= thirdCard(dist, full);
     if (coming <= 0.01) return o;
     // its top edge leans: the wind in waves over the field, a little flutter of its own, the steps' push, a little
     // its own way across
@@ -5367,9 +5481,7 @@ BladeOut meadow_vs(uint id : SV_VertexID) {
     if (rootZ <= nearZ + 1.0) return o;
     float topZ = bladeView(float3(xz.x + lean.x, y - h * (1.0 - droop), xz.y + lean.y)).z;
     if (topZ <= nearZ + 0.5) return o;
-    // 3.0.24-beta.126: fading out over 2.5 before it is left out (core grass3d closeFadeOf) - it went whole as the
-    // camera came to it, a rock's grass by the camera pushed against the rock
-    float close = saturate((min(rootZ, topZ + 0.5) - nearZ - 1.0) / 2.5);
+    float close = bladeClose(min(rootZ, topZ + 0.5));
     float3 at = float3(xz.x + along.x * wide * 0.5 * sideOf, y, xz.y + along.y * wide * 0.5 * sideOf);
     at += float3(lean.x, -h * (1.0 - droop), lean.y) * upOf;
     float3 v = bladeView(at);
@@ -5399,10 +5511,7 @@ float4 meadow_ps(BladeOut i) : SV_Target {
     float covered = heads + card.a * (1.0 - heads);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
-    // 3.0.24-beta.128 (the owner: «мигает именно по поверхности»): fading into the surface behind it over 0.8 (core
-    // grass3d surfaceFadeOf), not cut whole 0.08 behind it - a stepped line where the cards go into the ground or a
-    // rock ran over the pixels as the camera moved
-    float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);
+    float soft = bladeInto(sceneZ - i.viewZ);
     if (soft <= 0.0) discard;  // something nearer in front of it
     float a = covered * i.fade * soft;
     if (a < 0.02) discard;
@@ -5423,16 +5532,16 @@ float4 meadow_ps(BladeOut i) : SV_Target {
 }
 
 // 3.0.24-beta.124 (the owner: «мигает», «надо режче мышку водить ... медленно не мигает»): the nearest blade each pixel
-// shows, before the blades are laid. They are laid by their alpha in rows across the way the eye looks (core grass3d
-// tuftAt), and the rows turn with the view: at a diagonal every overlapping pair swapped its order at once and the
+// shows, before the blades are laid. They are laid by their alpha in rows across the way the eye looks
+// (tuftAt), and the rows turn with the view: at a diagonal every overlapping pair swapped its order at once and the
 // meadow blinked - a quick turn of the mouse crossed the diagonals again and again. Here: a card's depth where its
 // blade covers the pixel (half its coverage and more), the least of them kept (its target's blend MIN; cleared far)
 float meadow_near_ps(BladeOut i) : SV_Target {
     float4 card = tex1.Sample(samp1, i.uv);
     float raw = sceneDepth.Load(int3(int2(i.pos.xy), 0));
     float sceneZ = raw >= 0.99999 ? 1e6 : viewDepth(raw);
-    float soft = saturate((sceneZ - i.viewZ + 0.08) / 0.88);  // 3.0.24-beta.128: as meadow_ps's
-    float heads = card.r * i.head.a;                          // 3.0.27-beta.80: as well
+    float soft = bladeInto(sceneZ - i.viewZ);  // 3.0.24-beta.128: as meadow_ps's
+    float heads = card.r * i.head.a;           // 3.0.27-beta.80: as well
     if ((heads + card.a * (1.0 - heads)) * i.fade * soft < 0.5) discard;
     return float4(i.viewZ, 0.0, 0.0, 0.0);
 }
@@ -5589,6 +5698,26 @@ float ripplePhase(float2 xz, float2 wd) {
     return along / 12.0 + bend;
 }
 
+// 3.0.25-beta.4: the map's cells (tex1, a .gat cell a texel, core trodden_paths texels: x its tread 0-1 - plus 2 on a
+// road the map's makers painted, past each 4 the painted roads' soft edge -, y its ground's height) blended from the
+// four round `cell` (in cells, a cell's middle at a whole number): x the tread, y how much of it painted road, z the
+// ground's height (past the cells the nearest one's on their edge), w 1 over them. Each texel's road mark is taken
+// apart from its tread before the blending
+float4 waysAt(float2 cell) {
+    int2 most = int2(sourceClamp.xy) - 1;
+    int2 c0 = int2(floor(cell));
+    float2 f = cell - float2(c0);
+    int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
+    float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
+    float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
+    float4 marks = float4(s00.x, s10.x, s01.x, s11.x);
+    marks -= floor(marks * 0.25) * 4.0;  // 3.0.25-beta.17: the soft edge's (roadSoftAt) off
+    float4 roads = step(1.5, marks);
+    float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    float inside = all(c0 >= int2(-1, -1)) && all(c0 <= most) ? 1.0 : 0.0;
+    return float4(dot(marks - 2.0 * roads, weigh) * inside, dot(roads, weigh) * inside,
+                  dot(float4(s00.y, s10.y, s01.y, s11.y), weigh), inside);
+}
 // 3.0.25-beta.16: the painted roads' mark (tex1's x past 1.5, core trodden_paths) blended from the four cells round
 // `cell` (in cells, as ground_life_ps's own) - the winter's roads looked up aside of the point. 3.0.25-beta.17: their
 // soft edge (each 4 of tex1's x a 255th of it: the painted cells blurred, core trodden kRoadSoft), not the cells' mark
@@ -5637,6 +5766,13 @@ void driftsAt(float2 cell, out float4 wall, out float3 post, out float3 road) {
     post *= inside;
     road *= inside;
 }
+
+// 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint, a third of the approved mock-up's white by the
+// walls): a drift's snow by its place, the mock-up's own profile - how near a point `off` (cells) lies to the face of
+// what heaps it: 1 there and inside it, 0 at the drift's reach and past it, or where nothing reaches -, and how much of
+// the ground is covered so near to it: three quarters by the face (its grain a quarter through, .36), then thinning
+float driftNear(float off, float reach) { return reach > 0.02 ? saturate(1.0 - off / max(reach, 1e-3)) : 0.0; }
+float driftOver(float nearness) { return 0.75 * min(1.0, 1.25 * pow(nearness, 1.6)); }
 
 // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): how far w lies in Lutie's tree's cone (core holiday
 // crownAt, the same numbers): stage0.xy its trunk's foot along the ground, stage1.x its height, stage1.y its size, as
@@ -5696,7 +5832,7 @@ float4 snowHeld(float2 xz, float y, float z) {
 // 3.0.27-beta.58 (F125; the winter round Einbroch and Rachel: the neighbours' land lower than our water bare, the
 // beds under their higher waters white): the height the snow stops at at the world's xz (up is -y) - on our own map
 // its water's one line (sourceRect.y, the grass's), past it the water's that lies there, 1e9 where none does (core
-// snowhold::addWaters, lineAt): under the land's cells two of them a texel across and down, eased between the cells
+// snowhold::addWaters): under the land's cells two of them a texel across and down, eased between the cells
 // with water (their waters let down to each other's levels). uiMode our own map's cells across | down << 16; 0: none
 // told (Direct3D 11, no land drawn past the map) - the one line everywhere
 float snowLine(float2 xz) {
@@ -5724,7 +5860,7 @@ float snowLine(float2 xz) {
     return wet > 0.0 ? sum / weigh : 1e9;
 }
 
-// 3.0.27-beta.52 (F100; core/snow_hold standOf): how the point at the height y (up is -y, the far bend taken back)
+// 3.0.27-beta.52 (F100): how the point at the height y (up is -y, the far bend taken back)
 // stands to the ground under it - x how far over it (a roof), y how far from it either way (what lies on the ground).
 // byCells: the ground by our own .gat cells, `inside` false: past them, the nearest one's on their edge; drawn: the
 // ground as it is drawn there (snowHeld's w). A neighbour's cliff over our edge's level was a roof, white facet by
@@ -5807,6 +5943,30 @@ float snowCover(float2 xz, float amount, float shift) {
     return smoothstep(edge - 0.1, edge + 0.1, drift + shift);
 }
 
+// 3.0.25-beta.11: how much of the snow lies at the height y (up is -y) over the water's line there: none under it,
+// whole a unit over it
+float snowOver(float y, float waterAt) { return 1.0 - saturate(y - waterAt + 1.0); }
+// how much of a roof what stands so far over the ground is: none to 10 units, whole from 18
+float roofShare(float over) { return smoothstep(10.0, 18.0, over); }
+// 3.0.28-beta.1 (Alberta over the MCP 27.12): how much of the snow a roof holds - by its slope at the point and a few
+// pixels round it, ragged: over the ridge it was cut by a straight line
+float roofHold(float up, float roundUp, float rag) { return smoothstep(0.3, 0.6, 0.5 * (up + roundUp) + 0.3 * rag); }
+// 3.0.28-beta.1: a green leaf hanging down is frosted (a palm's tips stood bright green among the white ones); an
+// upright one (a banner) is not
+float leafFrost(float up, float green) { return 0.8 * smoothstep(0.04, 0.30, up) * green; }
+// 3.0.28-beta.29 (Payon behind its gate 29.12: the turf a house stands on white above, its bank a bare green slab in
+// the snow): the snow on a turfed bank `over` the ground a little - green or olive, no wood nor thatch, sloping
+float turfSnow(float3 c, float up, float over) {
+    float turf = smoothstep(0.24, 0.38, (c.g - c.b) / max(c.g, 0.02)) * smoothstep(0.90, 0.96, c.g / max(c.r, 0.02));
+    return 0.92 * turf * smoothstep(0.08, 0.17, up) * smoothstep(0.2, 0.7, over) * (1.0 - smoothstep(8.0, 14.0, over));
+}
+// 3.0.27-beta.34: the height w lies at on the land as it is - the far bend's drop (its from targetSize.x, its k by the
+// axes' y targetSize.y; 0 none) taken back
+float unbentY(float3 w) {
+    float past = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);
+    return w.y - targetSize.y * past * past;
+}
+
 float4 ground_life_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
     if (sceneDepth.Load(int3(wp, 0)) >= 0.99999) discard;
@@ -5845,32 +6005,19 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         a = max(a, saturate(wet));
     }
 #ifndef UAGFX_SAFE
-    // 3.0.25-beta.4: the map's cells (tex1 a .gat cell a texel, core/trodden_paths texels: the tread - plus 2 on a road
-    // the map's makers painted - and the ground's height; twinY > 0 bound, its bits the ways shown: 1 the paths'
-    // earth on the grass (trodden_paths), 2 the winter's roads packed (season_roads), 4 the paths trodden in the
-    // winter's snow (season_paths), 8 (3.0.25-beta.6) the roofs white (season_roofs); twinH a cell's side,
-    // sourceClamp.xy the cells across and down). Each texel's road mark taken apart from its tread before the four
-    // round the point are blended
+    // 3.0.25-beta.4: the map's cells (waysAt; twinY > 0 bound, its bits the ways shown: 1 the paths' earth on the grass
+    // (trodden_paths), 2 the winter's roads packed (season_roads), 4 the paths trodden in the winter's snow
+    // (season_paths), 8 (3.0.25-beta.6) the roofs white (season_roofs); twinH a cell's side, sourceClamp.xy the cells
+    // across and down)
     float tread = 0.0, road = 0.0, cellY = 0.0;
     bool inCells = false;  // 3.0.27-beta.52: over our own cells (cellY past them the nearest one's on their edge)
     uint ways = uint(max(twinY, 0.0) + 0.5);
     if (twinY > 0.0) {
-        float2 cell = w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5;
-        int2 most = int2(sourceClamp.xy) - 1;
-        int2 c0 = int2(floor(cell));
-        float2 f = cell - float2(c0);
-        int2 a0 = clamp(c0, int2(0, 0), most), a1 = clamp(c0 + 1, int2(0, 0), most);
-        float2 s00 = tex1.Load(int3(a0.x, a0.y, 0)).xy, s10 = tex1.Load(int3(a1.x, a0.y, 0)).xy;
-        float2 s01 = tex1.Load(int3(a0.x, a1.y, 0)).xy, s11 = tex1.Load(int3(a1.x, a1.y, 0)).xy;
-        float4 marks = float4(s00.x, s10.x, s01.x, s11.x);
-        marks -= floor(marks * 0.25) * 4.0;  // 3.0.25-beta.17: the soft edge's (roadSoftAt) off
-        float4 roads = step(1.5, marks);
-        float4 weigh = float4((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
-        inCells = all(c0 >= int2(-1, -1)) && all(c0 <= most);
-        float inside = inCells ? 1.0 : 0.0;
-        tread = dot(marks - 2.0 * roads, weigh) * inside;
-        road = dot(roads, weigh) * inside;
-        cellY = dot(float4(s00.y, s10.y, s01.y, s11.y), weigh);
+        float4 here = waysAt(w.xz / max(twinH, 1.0) + floor(sourceClamp.xy * 0.5) - 0.5);
+        tread = here.x;
+        road = here.y;
+        cellY = here.z;
+        inCells = here.w > 0.5;
     }
     // 1.20, the year and the rain on the whole map (core/seasons.hpp): sourceRect.x winter's snow on what faces up,
     // .z the green ground drier (autumn, winter), .w greener (spring); sourceClamp.z the rain's wet on the walls, the
@@ -5899,10 +6046,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // them), its edge ragged, none on faces all but upright; the flat ground as it was; far off, where the depth
         // knows no slopes, all of it. The season's grass whatever the ground's slope
         float upSnow = up, upGrass = up, inPit = 0.0, drawnY = 1e5;
-        // the point's height on the land as it lies: the far bend's drop (its from targetSize.x, its k by the axes' y
-        // targetSize.y; 0 none) taken back (core own_ground::unbentHeight)
-        float pastBend = max(length(w.xz - float2(r9, r11)) - targetSize.x, 0.0);
-        float levelY = w.y - targetSize.y * pastBend * pastBend;
+        float levelY = unbentY(w);
         if (colorKey != 0u) {
             float4 held = snowHeld(w.xz, levelY, v.z);
             inPit = held.z;
@@ -5927,10 +6071,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
         // 3.0.25-beta.6 (the seasons page's 20): a roof - well over the ground (up along -y) - takes the snow on its
         // steeper slopes too (to 70 degrees; a wall none); its edges against what lies beyond (a jump in the depth)
         // a soft darker line under the snow
-        float roof = (ways & 8u) != 0u ? smoothstep(10.0, 18.0, stand.x) * saturate(sourceClamp.w) : 0.0;
-        // 3.0.28-beta.1 (Alberta over the MCP 27.12, core snowlight roofHoldOf, frostOf): the snow over a roof's ridge
-        // ends ragged, by the slope a few pixels round the point too - it was cut by the ridge's straight line; a green
-        // leaf hanging down (a palm's tips stood bright green among the white ones) is frosted
+        float roof = (ways & 8u) != 0u ? roofShare(stand.x) * saturate(sourceClamp.w) : 0.0;
+        // 3.0.28-beta.1: the snow over a roof's ridge ends ragged, by the slope a few pixels round the point too; the
+        // leaves hanging down frosted
         float snowUp = upSnow;
         [branch] if (roof > 0.0 && sourceRect.x > 0.0) {
             int wide = apart + int(5.0 * max(scale, 1.0));
@@ -5948,21 +6091,15 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             }
             float pixel3 = v.z / (f0 * max(scale, 1.0));
             float rag3 = snowRag(w, 0.37, pixel3) * 0.6 + snowRag(w, 1.1, pixel3) * 0.4;
-            float hold = smoothstep(0.3, 0.6, 0.5 * (abs(nw.y) + roundUp) + 0.3 * rag3);
-            float frost = 0.8 * smoothstep(0.04, 0.30, abs(nw.y)) * green;
+            float hold = roofHold(abs(nw.y), roundUp, rag3);
+            float frost = leafFrost(abs(nw.y), green);
             snowUp = max(snowUp, max(hold, frost) * roof);
         }
-        // 3.0.28-beta.29 (core snowlight turfOf; Payon behind its gate 29.12: the turf a house stands on white above,
-        // its bank a bare green slab in the snow): a turfed bank a little over the ground - green or olive, no wood
-        // nor thatch, sloping - takes the snow
-        // 3.0.28-beta.30: by the ground as it is drawn - the cells walked on there are the turf's own top, its bank
-        // under them (.29's rule never took it)
+        // 3.0.28-beta.29: a turfed bank takes the snow; 3.0.28-beta.30: by the ground as it is drawn - the cells walked
+        // on there are the turf's own top, its bank under them (.29's rule never took it)
         float overDrawn = drawnY < 8000.0 ? drawnY - levelY : stand.x;
         [branch] if (sourceRect.x > 0.0 && overDrawn > 0.2 && overDrawn < 14.0) {
-            float turf = smoothstep(0.24, 0.38, (col.g - col.b) / max(col.g, 0.02)) *
-                         smoothstep(0.90, 0.96, col.g / max(col.r, 0.02));
-            snowUp = max(snowUp, 0.92 * turf * smoothstep(0.08, 0.17, abs(nw.y)) *
-                                     smoothstep(0.2, 0.7, overDrawn) * (1.0 - smoothstep(8.0, 14.0, overDrawn)));
+            snowUp = max(snowUp, turfSnow(col, abs(nw.y), overDrawn));
         }
         float jump = max(max(abs(l.z - v.z), abs(r.z - v.z)), max(abs(u.z - v.z), abs(d.z - v.z))) /
                      (max(v.z, 1.0) * float(apart));
@@ -6025,13 +6162,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 driftsAt(cellAside, wall, post, roadS);
                 const float kDrift = 4.0;  // a full drift's height, the world's units (a cell 5 across)
                 float lumpy = 0.85 + 0.3 * snowNoise(w.xz * 0.21 + 3.3);
-                // 3.0.25-beta.38 (the .37 check over the MCP 11.12: narrow but faint, a third of the approved
-                // mock-up's white by the walls): the walls' drift by its place, the mock-up's own profile - whole at
-                // the face (and inside it), (1 - distance / reach)^1.6 away from it, none past the reach; the distance
-                // taken back most of the way aside (the drift hugs its wall: a fifth of the roads' wander kept)
+                // 3.0.25-beta.38: the walls' drift by its place (driftNear), the distance taken back most of the way
+                // aside (the drift hugs its wall: a fifth of the roads' wander kept)
                 float distW = wall.x - dot(wall.yz, aside) * 0.8;
                 float reachW = holeX > 0.0 ? wall.w : 0.0;
-                float qW = reachW > 0.02 ? saturate(1.0 - distW / max(reachW, 1e-3)) : 0.0;
+                float qW = driftNear(distW, reachW);
                 float pW = pow(qW, 1.6);
                 // its height at the face kWallRise a cell of its reach (a wider drift higher) by the winter and the
                 // slider (holeX), its slope down from the face
@@ -6105,9 +6240,9 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 // 3.0.25-beta.36 (the .35 check over the MCP 11.12: the drifts flat white and wide, the ground gone
                 // under them, the walls' feet grey and misty): as the approved mock-up - three quarters over the
                 // ground at most (its grain a quarter through). 3.0.25-beta.38: the walls' as the mock-up's own
-                // (0.75 * min(1, 1.25 p), core snowdrifts coverOf); the posts' by their heap's share (.37's)
+                // (driftOver); the posts' by their heap's share (.37's)
                 float coverP = holeY > 0.0 ? 0.75 * saturate(1.9 * post.x - 0.05) : 0.0;
-                driftCover = max(0.75 * min(1.0, 1.25 * pW), coverP) * onGround;
+                driftCover = max(driftOver(qW), coverP) * onGround;
                 // up the walls' and the posts' feet: what does not face up, over its cell's ground (up is -y) by
                 // less than the drift's height there, ragged along the wall; .36: its top edge sharp, the wall a
                 // little darker just over it (the mock-up's lip), the snow on it lit as the ground's under it - as
@@ -6143,11 +6278,11 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             cover *= lerp(1.0, smoothstep(0.05, 0.3, soft), inPit);
             // 3.0.25-beta.11 (the desktop check 9.12: Izlude's sea white): none under the water - sourceRect.y its
             // line (the grass's, up is -y; none known: far below). The game's water writes no depth: the sea's
-            // floor under it, flat and facing up, took the snow over the water's colour (core water::snowOverWater)
+            // floor under it, flat and facing up, took the snow over the water's colour
             // 3.0.27-beta.34 (TestHD 18.12 over Izlude on .33: the far land green past some way off, white with
             // [view3d] world_bend 0): the line measured on the far land as it lies (levelY)
             // 3.0.27-beta.58 (F125): past our own map by the water at the place (snowLine)
-            cover *= 1.0 - saturate(levelY - snowLine(w.xz) + 1.0);
+            cover *= snowOver(levelY, snowLine(w.xz));
             // 3.0.25-beta.41 (the owner 11.12 «да, ёлку оставь зелёной»): none on Lutie's tree - its own painted snow
             float crown = treeCrown(w);
             cover *= 1.0 - crown;
@@ -7119,14 +7254,19 @@ float4 sunTopOf(int2 at) {
     float4 t = tex0.Load(int3(at, 0));
     return float4(t.xyz, t.w < 2.0 ? t.w : t.w - 2.0);
 }
-// what a place is of the map's own tops, `away` off the eye, its facet's way n (core sun_shadows::topAt, the numbers
-// its): x whether one of theirs (1), y how much of the real shadow it takes, z the light painted there
+// what a place is of the map's own tops, `away` off the eye, its facet's way n: x whether one of theirs (1), y how much
+// of the real shadow it takes, z the light painted there. One of theirs between the heights drawn near and far - 0
+// twice `within` off them and more, square to it, farther off by more: the picture's depth tells a place less well; an
+// upright facet by flat ground a fifth as near: a house's foot, seldom the ground between two leaves (1000 off and
+// farther not: a facet's way is told by its neighbours' depths, and all that lies past the far plane shares the depth's
+// last few hundred steps); on a wall of the makers' - upright, on the side of two cells, between their heights there -:
+// as it is painted (its light keeps their shadows, laid by the same rule: a real one over it shaded it twice)
 float3 sunTopAt(float3 p, float3 n, float away) {
     float3 none = float3(0.0, 1.0, 1.0);
     uint wide, high;
     tex0.GetDimensions(wide, high);
     float2 cells = float2(wide, high) / 4.0, c = p.xz * holeF + cells * 0.5;
-    float within = 0.5 + away * 0.002;  // kTopOff, kTopOffAway
+    float within = 0.5 + away * 0.002;
     float3 way = abs(n);
     [branch] if (max(way.x, way.z) >= 0.8) {  // a wall of the makers' between two cells: as it is painted
         bool z = way.z > way.x;
@@ -7158,10 +7298,27 @@ float3 sunTopAt(float3 p, float3 n, float away) {
     float4 told = o + (a - o) * t.x + (b - o) * t.y;
     float4 slope = float4(a.x - o.x, b.x - o.x, a.y - o.y, b.y - o.y) * 3.0 * holeF;
     float2 steep = float2(dot(slope.xy, slope.xy), dot(slope.zw, slope.zw));
-    // an upright facet by flat ground: a house's foot (farther than kTopFootFar the depth tells no facet's way)
+    // an upright facet by flat ground: a house's foot (farther off the depth tells no facet's way)
     float close = away < 1000.0 && way.y < 0.5 && max(steep.x, steep.y) < 0.5 ? within * 0.2 : within;
     float off = max(min(told.x, told.y) - p.y, p.y - max(told.x, told.y)) / sqrt(1.0 + steep.x);
     return float3(1.0 - smoothstep(close, 2.0 * close, off), told.z, told.w);
+}
+// how much of the sun's map's shadows lies at a place in its box: none past the box, over it or deeper than it, whole
+// 0.06 of it within. 3.0.27-beta.74: their ends by the eye's own place (holeUy, holeUz: off the box's middle), half a
+// step of the box - 16 texels - within its own
+float sunInside(float3 place) {
+    float2 about = place.xy - float2(holeUy, holeUz), fromEdge = min(about, 1.0 - about) - 16.0 / uiPixels.w;
+    float inside = smoothstep(0.0, 0.06, min(fromEdge.x, fromEdge.y));
+    if (place.z <= 0.0 || place.z >= 1.0) inside = 0.0;
+    return inside;
+}
+// how light a place is left (1: as it is). `shadowed`: how much of it the map of depths has in the shade; `lit`: its
+// facet turned to the sun; `inside`: 1 in the box, 0 past it; `top`: what it is of the map's own ground (sunTopAt) -
+// there the light its makers painted back, whatever way its facets look
+float sunLaid(float3 top, float shadowed, float lit, float inside) {
+    float other = lerp(1.0, twinH, shadowed * lit * inside);
+    float ours = lerp(top.z, lerp(1.0, twinH, shadowed), top.y * inside);
+    return lerp(other, ours, top.x);
 }
 float4 sun_shadow_ps(PresentOut i) : SV_Target {
     int2 wp = int2(i.pos.xy);
@@ -7169,11 +7326,7 @@ float4 sun_shadow_ps(PresentOut i) : SV_Target {
     if (raw >= 0.99999) discard;  // nothing drawn there
     float3 here = sunFileAt(wp);
     float3 place = sunPlace(here);
-    // 3.0.27-beta.74 (core insideOf): their ends by the eye's own place (holeUy, holeUz: off the box's middle), half a
-    // step of the box - 16 texels - within its own
-    float2 about = place.xy - float2(holeUy, holeUz), fromEdge = min(about, 1.0 - about) - 16.0 / uiPixels.w;
-    float inside = smoothstep(0.0, 0.06, min(fromEdge.x, fromEdge.y));
-    if (place.z <= 0.0 || place.z >= 1.0) inside = 0.0;
+    float inside = sunInside(place);
     if (inside <= 0.0 && holeF <= 0.0) discard;
     // past the far plane the depth's steps are a pixel's size and more: the way by pixels farther apart there
     float away = bedDepth(raw);
@@ -7215,10 +7368,7 @@ float4 sun_shadow_ps(PresentOut i) : SV_Target {
         }
         shade *= fogColor.w / 9.0;
     }
-    // core sun_shadows::laidOver
-    float other = lerp(1.0, twinH, shade * lit * inside);
-    float ours = lerp(top.z, lerp(1.0, twinH, shade), top.y * inside);
-    float k = lerp(other, ours, top.x);
+    float k = sunLaid(top, shade, lit, inside);
     return float4(k, k, k, 1.0);
 }
 #endif
@@ -7293,6 +7443,11 @@ float4 steps_ps(PresentOut i) : SV_Target {
     return float4(colour, a * most);
 }
 
+// 3.0.27-beta.52: how much of the sun's rays lies before what is `away` from the eye - in the 3D view (holeY over 0)
+// ever less of them past holeX, by holeY (the land's horizon) as little as before the sky: the sea past its bed's
+// horizon has nothing drawn under it and stood a third as light as the sea before it, a line across the sea
+float raysShare(float away) { return holeY > 0.0 ? lerp(1.0, 0.3, smoothstep(holeX, holeY, away)) : 1.0; }
+
 // 0.73, light in the air (haze.cpp), added onto the picture: about each light of the torches' pass (t1, footprint of
 // them, as torch_light_ps reads them) the air glows - the light scattered along the view up to what the pixel shows
 // (its depth), so a wall hides the glow behind it - twinX its strength; and under the open sky (twinY its strength)
@@ -7345,10 +7500,7 @@ float4 shafts_ps(PresentOut i) : SV_Target {
         // the picture, or one, a pixel had none of the rays or all of them - the pixel's own sky told in their place
         float few = max(1.5 - within, 0.0);
         rays = (rays + (raw >= 0.99999 ? few : 0.0)) * all_ / (within + few);
-        // 3.0.27-beta.52 (core view3d::raysShare): in the 3D view (holeY over 0) ever less of them before what is far,
-        // by the land's horizon as little as before the sky - the sea past its bed's horizon has nothing drawn under it
-        // and stood a third as light as the sea before it, a line across the sea
-        float share = raw >= 0.99999 ? 0.3 : holeY > 0.0 ? lerp(1.0, 0.3, smoothstep(holeX, holeY, far)) : 1.0;
+        float share = raw >= 0.99999 ? 0.3 : raysShare(far);
         sum += sourceRect.z * float3(1.0, 0.93, 0.78) * (rays / 24.0 * twinY * share);
         // 3.0.29-beta.18 (the survey's 7): half a step of the eight bits at random - a level line over the clear sky
         sum = max(sum + (hash12(float2(wp) + 0.5) - 0.5) / 255.0, 0.0);

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/trodden_paths.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -164,6 +165,42 @@ TEST(trodden_paths_give_the_card_the_tread_and_the_grounds_height) {
     CHECK(trodden::texels(m, other).empty());  // another map's
 }
 
+namespace {
+
+// the map's cells as the card reads them (ground_life_ps's waysAt, roadSoftAt): their texels in tex1
+struct Mark {
+    float tread = 0.0f;
+    bool road = false;
+    float soft = 0.0f;    // the painted roads' soft edge there
+    float height = 0.0f;  // the ground's
+};
+std::vector<Mark> readBack(const std::vector<float>& texels, int w, int h) {
+    hlsl::Shader s;
+    s.sourceClamp = {float(w), float(h), 0.0f, 0.0f};
+    s.tex1.make(w, h);
+    for (size_t i = 0; i * 2 < texels.size(); ++i) s.tex1.texels[i] = {texels[i * 2], texels[i * 2 + 1], 0.0f, 0.0f};
+    std::vector<Mark> out;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const hlsl::float2 cell{float(x), float(y)};
+            const hlsl::float4 here = s.waysAt(cell);
+            CHECK(here.w == 1.0f && (here.y == 0.0f || here.y == 1.0f));
+            out.push_back({here.x, here.y == 1.0f, s.roadSoftAt(cell), here.z});
+        }
+    return out;
+}
+
+// a map of `w` x `h` cells, flat, its painted roads `road` (1 a road)
+std::vector<Mark> marksOf(int w, int h, const std::vector<uint8_t>& road) {
+    groundway::Heights g;
+    g.w = w;
+    g.h = h;
+    g.corners.assign(size_t(w) * size_t(h) * 4, 0.0f);
+    return readBack(trodden::texels(made(w, h, 0), g, road), w, h);
+}
+
+}  // namespace
+
 // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2: the roads under trodden snow): a road the map's
 // makers painted (its ground's texture not green) marked on its texel - its tread + 2 (ground_life_ps takes each
 // texel's apart before it blends them)
@@ -176,30 +213,12 @@ TEST(trodden_paths_mark_the_painted_roads_on_the_card) {
     h.corners = {1, 2, 3, 4, -10, -10, -10, -10};
     const std::vector<float> t = trodden::texels(m, h, {1, 0});
     CHECK_EQ(t.size(), size_t(4));
-    const trodden::Mark road = trodden::markOf(t[0]), trodden_ = trodden::markOf(t[2]);
-    CHECK(road.road && std::fabs(road.tread - 0.0f) < 1e-6f);  // a road, no tread
-    CHECK(std::fabs(t[1] - 2.5f) < 1e-6f);
-    CHECK(!trodden_.road && std::fabs(trodden_.tread - 1.0f) < 1e-6f);  // trodden, not a road
+    const std::vector<Mark> k = readBack(t, 2, 1);
+    CHECK(k[0].road && std::fabs(k[0].tread) < 1e-6f && std::fabs(k[0].height - 2.5f) < 1e-6f);  // a road, no tread
+    CHECK(!k[1].road && std::fabs(k[1].tread - 1.0f) < 1e-6f && k[1].height == -10.0f);          // trodden, not a road
     const std::vector<float> none = trodden::texels(m, h, {1, 0, 1});  // another size: no roads known
     CHECK(std::fabs(none[0] - 0.0f) < 1e-6f && std::fabs(none[2] - 1.0f) < 1e-6f);
 }
-
-namespace {
-
-// a map of `w` x `h` cells, flat, its painted roads `road` (1 a road): each cell's texel taken apart
-std::vector<trodden::Mark> marksOf(int w, int h, const std::vector<uint8_t>& road) {
-    trodden::Mask m = made(w, h, 0);
-    groundway::Heights g;
-    g.w = w;
-    g.h = h;
-    g.corners.assign(size_t(w) * size_t(h) * 4, 0.0f);
-    const std::vector<float> t = trodden::texels(m, g, road);
-    std::vector<trodden::Mark> out;
-    for (size_t i = 0; i * 2 < t.size(); ++i) out.push_back(trodden::markOf(t[i * 2]));
-    return out;
-}
-
-}  // namespace
 
 // 3.0.25-beta.17 (the desktop check of .16, 10.12: the field road's edge still in its tiles' steps - the packed snow
 // cut where the painted ground turns green, a tile's square at a time): each texel carries its painted road's soft
@@ -209,7 +228,7 @@ TEST(trodden_paths_soften_the_painted_roads_edge) {
     std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
     for (int y = 0; y < h; ++y)
         for (int x = 9; x < 15; ++x) road[size_t(y * w + x)] = 1;  // 6 cells wide, north to south
-    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    const std::vector<Mark> k = marksOf(w, h, road);
     auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
     CHECK(at(12, 12).road && at(12, 12).soft > 0.95f);  // its middle
     CHECK(!at(2, 12).road && at(2, 12).soft < 0.02f);   // well off it
@@ -226,7 +245,7 @@ TEST(trodden_paths_round_the_painted_roads_steps) {
     std::vector<uint8_t> road(size_t(w) * size_t(h), 0);
     for (int x = 0; x < w; ++x)
         for (int y = 6 + (x / 6) * 2; y < 12 + (x / 6) * 2 && y < h; ++y) road[size_t(y * w + x)] = 1;
-    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    const std::vector<Mark> k = marksOf(w, h, road);
     float most = 0.0f;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -254,7 +273,7 @@ TEST(trodden_paths_keep_a_narrow_road_to_the_maps_edge) {
         road[size_t(y * w + 11)] = road[size_t(y * w + 12)] = 1;
         for (int x = 0; x < 2; ++x) road[size_t(y * w + x)] = 1;  // the west edge's: the files' frame
     }
-    const std::vector<trodden::Mark> k = marksOf(w, h, road);
+    const std::vector<Mark> k = marksOf(w, h, road);
     auto at = [&](int x, int y) { return k[size_t(y * w + x)]; };
     CHECK(at(11, 12).soft > trodden::kRoadLevel + 0.1f);
     CHECK(at(9, 12).soft < trodden::kRoadLevel);
@@ -268,7 +287,7 @@ TEST(trodden_paths_keep_a_narrow_road_to_the_maps_edge) {
 TEST(trodden_paths_a_towns_streets_have_no_side_by_its_edge) {
     for (const auto& [w, h] : {std::pair{24, 24}, {5, 24}, {1, 1}}) {
         const std::vector<uint8_t> road(size_t(w) * size_t(h), 1);
-        for (const trodden::Mark& k : marksOf(w, h, road)) CHECK(k.soft > 0.99f);
+        for (const Mark& k : marksOf(w, h, road)) CHECK(k.soft > 0.99f);
     }
 }
 
@@ -360,11 +379,7 @@ TEST(trodden_paths_mark_the_bare_soften_the_roads) {
     g.corners.assign(48, 0.0f);
     const std::vector<uint8_t> bare(12, 1), none(12, 0);
     const std::vector<float> t = trodden::texels(m, g, bare, &none);
-    for (size_t i = 0; i * 2 < t.size(); ++i) {
-        const trodden::Mark k = trodden::markOf(t[i * 2]);
-        CHECK(k.road);
-        CHECK(k.soft < 1e-6f);
-    }
+    for (const Mark& k : readBack(t, 12, 1)) CHECK(k.road && k.soft < 1e-6f);
     CHECK(trodden::texels(m, g, bare) == trodden::texels(m, g, bare, &bare));
 }
 

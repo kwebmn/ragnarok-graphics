@@ -389,16 +389,6 @@ std::vector<float> texels(const Mask& m, const groundway::Heights& heights, cons
     return out;
 }
 
-Mark markOf(float texel) {
-    Mark k;
-    const float soft = std::floor(texel * 0.25f);
-    const float rest = texel - soft * 4.0f;
-    k.road = rest >= 1.5f;
-    k.tread = rest - (k.road ? 2.0f : 0.0f);
-    k.soft = soft / 255.0f;
-    return k;
-}
-
 float waysIn(double seconds) {
     if (!(seconds > 0.0)) return 0.0f;
     const float s = float(std::min(seconds / double(kWaysEase), 1.0));

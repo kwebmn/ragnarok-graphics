@@ -35,11 +35,8 @@ Box boxAt(const float focus[3], const float toSun[3], float half, float depth, i
 bool sameBox(const Box& a, const Box& b);
 // the focus's own place in the map less the box's middle's: half a step at most each way
 void asideOf(const Box& b, const float focus[3], float out[2]);
-// how much of the real shadows a place of the box has (placeIn): 1 round the focus, eased to 0 over kEase of the map's
-// side towards its ends - those of a box round the focus itself, half a step within the drawn one's. The shader's too
-constexpr float kEase = 0.06f;
-float insideOf(const float place[3], const float aside[2]);
-// a place in the box: where in the map (0-1 across, 0-1 down) and how deep (0 the sun's side, 1 the far one)
+// a place in the box: where in the map (0-1 across, 0-1 down) and how deep (0 the sun's side, 1 the far one); how much
+// of the real shadows lies there is the shader's (sunInside)
 void placeIn(const Box& b, const float w[3], float out[3]);
 // where the eye's box is centred: half of `half` before the eye along the ground the way it looks (more of the box in
 // sight), at the eye's own height; looking straight down: the eye's place
@@ -126,21 +123,5 @@ constexpr int kTopRing = 24;
 Tops topsOf(const terrain::Mesh& smooth, int width, int height, float zoom, const float toSun[3],
             const terrain::Atlas& atlas, const Sunless& s, const std::vector<uint8_t>& taken,
             const terrain::Mesh* ring = nullptr, size_t ringChunks = 0);
-// what a place of the map file's is of them, `away` off the eye, its facet's way `normal`: on one (there 1; 0 twice
-// kTopOff off it and more, square to it - farther off by more: the picture's depth tells a place less well) between
-// the heights drawn near and far - an upright facet (its way up under kTopUpright) by flat ground (its slope's square
-// under kTopFlat) kTopFoot as near: a house's foot, seldom the ground between two leaves (from kTopFootFar off not: a
-// facet's way is told by its neighbours' depths, and all that lies past the far plane shares the depth's last few
-// hundred steps); on a wall of the makers' - upright, on the side of two cells, between their heights there -: as it
-// is painted (its light keeps their shadows, laid by the same rule: a real one over it shaded it twice)
-constexpr float kTopOff = 0.5f, kTopOffAway = 0.002f, kTopUpright = 0.5f, kTopFlat = 0.5f, kTopFoot = 0.2f;
-constexpr float kTopFootFar = 1000.0f;
-struct Top {
-    float there = 0.0f, real = 1.0f, painted = 1.0f;
-};
-Top topAt(const Tops& t, float zoom, const float place[3], const float normal[3], float away);
-// how light a place is left (1: as it is) - shadowed: how much of it the map of depths has in the shade; facing: its
-// facet's way to the sun; inside: 1 in the box, 0 past it; shade: shadeOf. The shaders' sun_shadow_ps
-float laidOver(const Top& top, float shadowed, float facing, float inside, float shade);
 
 }  // namespace uagfx::sun_shadows

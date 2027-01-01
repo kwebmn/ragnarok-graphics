@@ -580,7 +580,7 @@ bool Renderer::Impl::applyShafts() {
     c.twin[2] = float(skillAirFirst);  // 2.7.36: the skills' lights, a third of the glow
     c.twin[3] = float(skillAirEnd);
     // 3.0.27-beta.52: in the 3D view ever less of the rays before what is far - by the land's horizon, or where the
-    // haze is whole, as little as before the sky (view3d::raysShare)
+    // haze is whole, as little as before the sky (the shaders' raysShare)
     if (camera::wideView()) {
         const float ends = std::max(camera::sightNow(), farReachDrawn() ? ownMostDepth() : 0.0f);
         const view3d::RaysFade fade = view3d::raysFade(farBend.k > 0.0f ? farBend.horizon : ends);

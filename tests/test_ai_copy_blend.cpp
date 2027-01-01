@@ -4,11 +4,8 @@
 #include "core/ai_copy_blend.hpp"
 #include "core/d3d7.hpp"
 #include "core/sprite_exe.hpp"
+#include "shader_text.hpp"
 #include "test.hpp"
-
-#include <fstream>
-#include <iterator>
-#include <string>
 
 using namespace uagfx;
 
@@ -54,33 +51,18 @@ TEST(ai_copy_actor_halo_is_coloured_where_the_snow_lies) {
 
 // laid over the winter's white the gold shows, where the light added to it would not; none where no light is added
 TEST(ai_copy_halo_on_snow_shows_on_white) {
-    const float snow[3] = {0.93f, 0.94f, 0.97f};
-    const auto over = [&](const aicopy::Halo& h, int k) { return h.rgb[k] * h.a + snow[k] * (1.0f - h.a); };
-    const float rim[3] = {0.85f, 0.82f, 0.7f};  // the halo's rim as the game adds it (its picture times its alpha)
-    const aicopy::Halo h = aicopy::haloOnSnow(rim);
-    CHECK(h.a > 0.6f);
-    CHECK(snow[2] - over(h, 2) > 0.25f);  // the blue down: gold on the white
-    CHECK(over(h, 0) > 0.9f);             // still bright
-    const float none[3] = {0.0f, 0.0f, 0.0f};
-    CHECK(aicopy::haloOnSnow(none).a == 0.0f);  // its see-through texels leave the snow as it is
-    const float faint[3] = {0.2f, 0.2f, 0.2f};
-    CHECK(aicopy::haloOnSnow(faint).a < h.a);  // its pulse kept: fainter light, less gold
-    const float blinding[3] = {3.0f, 3.0f, 3.0f};
-    CHECK(aicopy::haloOnSnow(blinding).a <= 1.0f);
-}
-
-// 3.0.26-beta.23 (the owner 14.12, after beta.22's light blue seen: «хотя давай золотой на снегу», «синий не очень»):
-// the halo on the snow gold again (1, 0.82, 0.38) - the core's numbers and the shader's alike (shaders.cpp shade(),
-// bit 30), the light blue gone from both
-TEST(ai_copy_halo_on_snow_is_gold) {
-    const float rim[3] = {0.85f, 0.82f, 0.7f};
-    const aicopy::Halo h = aicopy::haloOnSnow(rim);
-    CHECK_EQ(h.rgb[0], 1.0f);
-    CHECK_EQ(h.rgb[1], 0.82f);
-    CHECK_EQ(h.rgb[2], 0.38f);
-    std::ifstream f(std::string(UAGFX_SOURCE_DIR) + "/src/win/gpu/shaders.cpp", std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    CHECK(!text.empty());
-    CHECK(text.find("c = float4(1.0, 0.82, 0.38, saturate(") != std::string::npos);
-    CHECK(text.find("float4(0.26, 0.67, 1.0") == std::string::npos);
+    hlsl::Shader s;
+    const hlsl::float3 snow(0.93f, 0.94f, 0.97f);
+    // the halo's rim as the game adds it (its picture times its alpha)
+    const hlsl::float4 h = s.haloOnSnow({0.85f, 0.82f, 0.7f});
+    const hlsl::float3 over = h.sw<0, 1, 2>() * h.w + snow * (1.0f - h.w);
+    CHECK(h.w > 0.6f);
+    CHECK(snow.z - over.z > 0.25f);  // the blue down: gold on the white
+    CHECK(over.x > 0.9f);            // still bright
+    CHECK(s.haloOnSnow({0.0f, 0.0f, 0.0f}).w == 0.0f);  // its see-through texels leave the snow as it is
+    CHECK(s.haloOnSnow({0.2f, 0.2f, 0.2f}).w < h.w);    // its pulse kept: fainter light, less gold
+    CHECK(s.haloOnSnow({3.0f, 3.0f, 3.0f}).w <= 1.0f);
+    // 3.0.26-beta.23 (the owner 14.12, after beta.22's light blue seen: «хотя давай золотой на снегу», «синий не
+    // очень»): gold
+    CHECK(h.x == 1.0f && h.y == 0.82f && h.z == 0.38f);
 }

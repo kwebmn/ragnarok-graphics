@@ -60,30 +60,9 @@ bool staleNote(bool noted, float level, float top, bool mapKnown, float mapLevel
 // and 0.05; none known (no water drawn on the map yet): far below. The game's water writes no depth: under it the pass
 // saw the sea's floor, flat and facing up, and laid the snow over the water's colour
 float snowWaterLine(bool known, float top);
-// the share of the snow kept at a height `y` (the shader's twin): whole a unit and more over the line, none at it and
-// under it - the floor seen through the water, the water's own face
-float snowOverWater(float y, float line);
-// 3.0.24-beta.129 (the owner: «можно ли воду как-то сделать чтобы она была быстрее и не грузила карту и красивее?»,
-// «делай 1-5»; water_ps, the same sums): a wave's share by the pixels its length `len` spans where a pixel covers
-// `fw` world units - whole from 6, none under 2 (far off the short waves fell between the pixels: a band of stripes)
-float keepOfWave(float len, float fw);
-// the reflection's march: 28 steps growing 1.22 times at every distance (3.0.24-beta.130: .129's coarser march past 250
-// of the water's depth along the look swept the water as the view turned - a rock's reflection jumped at its line); a
-// weak card's lean water 10 growing 1.6
-void marchOf(bool lean, int& steps, float& grow);
-// 3.0.24-beta.130: the reflection's share by the water's own distance `dist` (the way's length: the same as the view
-// turns) - in the 3D view (`wide`) whole to 500, none past 700 (no march there); the top view whole
-float reflectionFarOff(bool wide, float dist);
-// whether the bed comes through `thick` units of water at its clarity (0-1) more than a fiftieth
-bool bedShows(float thick, float clarity);
-// the share of the water's picture turned and at 0.62 of its size, 0-1, at the world's (x, z): wide soft patches,
-// evened out from 300 to 900 of the water's view distance `z` (the one picture every four cells made a grid)
-float tileMix(float x, float z, float viewZ);
 // 3.0.24-beta.129 («делай 1-5», 3): the sky the water reflects drawn once a frame into a picture kSkyMapW across its
 // azimuth and kSkyMapH up its rise - from a tenth under the horizon to the zenith by the square root, more rows by the
-// horizon (water_sky_ps, skyFromMap); a way (the world's, y down) to its place on it (0-1 each) and back
+// horizon (the shaders' water_sky_ps, skyFromMap)
 constexpr int kSkyMapW = 256, kSkyMapH = 64;
-void skyMapUv(const float dir[3], float& u, float& v);
-void skyMapWay(float u, float v, float dir[3]);
 
 }  // namespace uagfx::water
