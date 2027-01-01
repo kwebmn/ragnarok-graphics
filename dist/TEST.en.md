@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.69 — what's new · 2027-01-02
+
+- A very rare crash at the moment a map opens is fixed: the game closed with its own error window. The cause was our background measuring of how long a map loads, in the driver since 3.0.2. No player ever reported it: it happened during a check of our own.
+- The same is fixed in the separate drawing process, which takes such measurements as the game starts and when the picture stands still for long.
+- The list "Checking now" is shorter: the cards of 3.0.28, already released, are gone.
+- For development: a check over MCP can now turn the wheel of the game's own camera, and the log compares the houses' light with the game's more precisely.
+
 # uaRO Graphics 3.0.29-beta.68 — what's new · 2027-01-01
 
 - The 3D view no longer changes the usual camera: after it the tilt, the zoom and the turn are as you left them. It used to stay at 45° until the next map, and the wheel in the 3D view zoomed it too.
