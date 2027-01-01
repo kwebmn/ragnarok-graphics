@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdlib>
 
 namespace uapad::remote {
 namespace {
@@ -14,6 +15,8 @@ std::atomic<uint8_t> g_mods{0};  // 1 Ctrl, 2 Shift, 4 Alt
 std::atomic<int> g_key{0};
 std::atomic<bool> g_padRead{false};
 std::atomic<bool> g_polled{false};
+std::atomic<int> g_wheel{0};
+std::atomic<bool> g_wheelTaken{false};
 
 }  // namespace
 
@@ -29,6 +32,19 @@ Mouse mouse() {
     ReleaseSRWLockShared(&g_lock);
     return m;
 }
+
+void turnWheel(int notches) { g_wheel += notches; }
+
+int takeWheel() {
+    int left = g_wheel;
+    while (left && !g_wheel.compare_exchange_weak(left, left > 0 ? left - 1 : left + 1)) {
+    }
+    return left > 0 ? 1 : left < 0 ? -1 : 0;
+}
+
+int dropWheel() { return std::abs(g_wheel.exchange(0)); }
+void noteWheelTaken() { g_wheelTaken = true; }
+bool wheelTaken() { return g_wheelTaken.exchange(false); }
 
 void setMods(bool ctrl, bool shift, bool alt) {
     g_mods = uint8_t((ctrl ? 1 : 0) | (shift ? 2 : 0) | (alt ? 4 : 0));

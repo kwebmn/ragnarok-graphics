@@ -19,6 +19,7 @@
 #include "win/log.hpp"
 #include "win/paths.hpp"
 #include "win/crash.hpp"
+#include "win/stack_read.hpp"
 #include "win/stall_watch.hpp"
 #include "win/threads.hpp"
 
@@ -595,13 +596,7 @@ void Profiler::sampleLoop() {
         bool got = false;
         if (SuspendThread(game_) != DWORD(-1)) {
             if (GetThreadContext(game_, &c)) {
-                MEMORY_BASIC_INFORMATION mbi{};
-                const auto* sp = reinterpret_cast<const uint8_t*>(uintptr_t(c.Esp));
-                if (VirtualQuery(sp, &mbi, sizeof mbi) && mbi.State == MEM_COMMIT) {
-                    const auto* end = static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize;
-                    words = std::min(kStackWords, size_t(end - sp) / 4);
-                    std::memcpy(stack, sp, words * 4);
-                }
+                words = copyStack(c.Esp, stack, sizeof stack) / 4;  // 3.0.29-beta.69: never its guard page
                 got = true;
             }
             ResumeThread(game_);

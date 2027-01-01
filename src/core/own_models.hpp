@@ -124,8 +124,10 @@ public:
     // the factors the game draws its world in this moment (camera::groundFactors - the night, a map's own darkness:
     // 0.72 in Comodo), red, green, blue; where they moved nothing learnt before stands
     void setFactors(const float rgb[3]);
-    // a triangle of the game's models: its corners in the file's places and their colours; true: one of ours
-    bool note(const float corners[3][3], const uint32_t colours[3]);
+    // a triangle of the game's models: its corners in the file's places, their colours and the factors these were made
+    // in (3.0.29-beta.69: the game draws its models before its ground, where setFactors gets a picture's - a map's
+    // first ones were held against ours in the darkness of the map before); true: one of ours
+    bool note(const float corners[3][3], const uint32_t colours[3], const float factors[3]);
     uint32_t colourOf(uint32_t vertex) const;  // a vertex of the models: learnt, else by the rule
     size_t seen() const { return seen_; }       // the game's triangles noted
     size_t matched() const { return matched_; }  // those that are ours

@@ -2,8 +2,6 @@
 
 #include <windows.h>
 
-#include <algorithm>
-#include <cstring>
 #include <string>
 #include <vector>
 
@@ -13,6 +11,7 @@
 #include "win/crash.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
+#include "win/stack_read.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::win::startwatch {
@@ -90,13 +89,7 @@ bool sample(uint32_t& at, size_t& words) {
     words = 0;
     if (SuspendThread(g_main) == DWORD(-1)) return false;
     if (GetThreadContext(g_main, &c)) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        const auto* sp = reinterpret_cast<const uint8_t*>(uintptr_t(c.Esp));
-        if (VirtualQuery(sp, &mbi, sizeof mbi) && mbi.State == MEM_COMMIT) {
-            const auto* end = static_cast<const uint8_t*>(mbi.BaseAddress) + mbi.RegionSize;
-            words = std::min(kWords, size_t(end - sp) / 4);
-            std::memcpy(g_stack, sp, words * 4);
-        }
+        words = copyStack(c.Esp, g_stack, sizeof g_stack) / 4;  // 3.0.29-beta.69: never its guard page
         at = uint32_t(c.Eip);
         got = true;
     }

@@ -18,6 +18,14 @@ struct Mouse {
 };
 void setMouse(const Mouse& m);
 Mouse mouse();
+// 3.0.29-beta.69 (the 3D view's distance could not be checked: WM_MOUSEWHEEL reaches the driver's own windows alone,
+// the game counts its device's): the wheel's notches for the game while that mouse is on, + away from the hand, - to
+// it; given one a poll. A notch a part of the driver's took by its message is not for the game
+void turnWheel(int notches);
+int takeWheel();        // the next one: 1, -1 or 0
+int dropWheel();        // those not given yet, let go; how many
+void noteWheelTaken();  // a part took its message
+bool wheelTaken();      // ... since this was asked last
 
 void setMods(bool ctrl, bool shift, bool alt);
 // 3.0.27-beta.86: the key pressed with them, while it is held (0 none) - a window the arrows walk asks Windows whether

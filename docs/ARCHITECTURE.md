@@ -219,7 +219,9 @@ computer and kept in `uaro-graphics\cache\shaders-*.bin`, each with the key of w
 The game's thread records, presents and runs the interface. The rest start through `win::startThread`
 (`win/threads.hpp`): each has a name, and what its body throws is told in the log instead of ending the program; work
 someone waits for goes through `win::attempt`. Helpers of a background thread (`gpu/helpers.hpp`) run below the normal
-priority, in half the processor's threads at the most. Locks are `win/locks.hpp`'s.
+priority, in half the processor's threads at the most. Locks are `win/locks.hpp`'s. The watches that stop a thread for
+a moment to see where it stands (`win/profiler`, `win/start_watch`, `host/*_looks`, `host/hang_watch`) copy its stack by
+`win/stack_read` alone - never its guard page - and take no lock and no memory till it runs on.
 
 ## What new code uses
 

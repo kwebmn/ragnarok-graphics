@@ -3,7 +3,6 @@
 #include <windows.h>
 #include <tlhelp32.h>
 
-#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
@@ -17,6 +16,7 @@
 #include "host/self_read.hpp"
 #include "win/log.hpp"
 #include "win/qpc.hpp"
+#include "win/stack_read.hpp"
 #include "win/threads.hpp"
 
 #ifndef CREATE_WAITABLE_TIMER_HIGH_RESOLUTION
@@ -36,7 +36,6 @@ constexpr uint64_t kThreadsMs = 5000;
 
 struct Looked {
     HANDLE thread = nullptr, stop = nullptr, timer = nullptr, watcher = nullptr;
-    uint64_t low = 0, top = 0;  // its stack
     std::vector<uint64_t> words = std::vector<uint64_t>(kWords);
     ~Looked() {
         for (HANDLE h : {thread, stop, timer, watcher})
@@ -52,13 +51,10 @@ std::atomic<bool> g_busy{false};     // 3.0.28-beta.53: in a message, not waitin
 bool look(Looked& l, CONTEXT& c, size_t& count, uint32_t& message) {
     if (SuspendThread(l.thread) == DWORD(-1)) return false;
     message = g_message.load(std::memory_order_relaxed);
-    const bool taken = GetThreadContext(l.thread, &c) && c.Rsp >= l.low && c.Rsp < l.top;
-    if (taken) {
-        count = std::min<size_t>(size_t((l.top - c.Rsp) / 8), kWords);
-        std::memcpy(l.words.data(), reinterpret_cast<const void*>(uintptr_t(c.Rsp)), count * 8);
-    }
+    // 3.0.29-beta.69: never its guard page (win/stack_read)
+    count = GetThreadContext(l.thread, &c) ? win::copyStack(c.Rsp, l.words.data(), kWords * 8) / 8 : 0;
     ResumeThread(l.thread);
-    return taken;
+    return count > 0;
 }
 
 bool waited(const Looked& l) {  // about a millisecond; false: to stop
@@ -140,10 +136,8 @@ private:
             CONTEXT c{};
             c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
             if (SuspendThread(t.handle) == DWORD(-1)) continue;
-            size_t count = 0;
-            if (GetThreadContext(t.handle, &c))
-                for (size_t n = kWords; n >= 64 && !count; n /= 2)
-                    if (selfread::readSelf(nullptr, c.Rsp, reinterpret_cast<uint8_t*>(words_.data()), n * 8)) count = n;
+            const size_t count =
+                GetThreadContext(t.handle, &c) ? win::copyStack(c.Rsp, words_.data(), kWords * 8) / 8 : 0;
             ResumeThread(t.handle);
             if (!count) continue;
             callers64::Registers r;
@@ -229,14 +223,7 @@ void set(bool on) {
         g_looked.reset();
     }
     if (!on || g_looked) return;
-    using LimitsFn = void(WINAPI*)(PULONG_PTR, PULONG_PTR);  // Windows 8 on, as Direct3D 12's
-    const auto limits = reinterpret_cast<LimitsFn>(
-        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetCurrentThreadStackLimits")));
-    if (!limits) return;
     std::unique_ptr<Looked> l(new Looked);
-    ULONG_PTR low = 0, high = 0;
-    limits(&low, &high);
-    l->low = low, l->top = high;
     l->stop = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     l->timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
     if (!l->stop || !DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &l->thread,

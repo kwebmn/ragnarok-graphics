@@ -100,11 +100,13 @@ Triangle wallAt(const terrain::Mesh& m, float x) {
     CHECK(!"no wall there");
     return Triangle{{0, 0, 0}};
 }
-// the game's draw of it in these colours
-bool drawn(own_models::Learning& l, const terrain::Mesh& m, const Triangle& t, const uint32_t colours[3]) {
+const float kFull[3] = {1.0f, 1.0f, 1.0f};
+// the game's draw of it in these colours, in the factors of that moment
+bool drawn(own_models::Learning& l, const terrain::Mesh& m, const Triangle& t, const uint32_t colours[3],
+           const float factors[3] = kFull) {
     float corners[3][3];
     for (size_t k = 0; k < 3; ++k) std::copy(m.vertices[t.v[k]].pos, m.vertices[t.v[k]].pos + 3, corners[k]);
-    return l.note(corners, colours);
+    return l.note(corners, colours, factors);
 }
 
 }  // namespace
@@ -130,20 +132,20 @@ TEST(own_models_learn_the_game_s_colours) {
     uint32_t colours[3] = {0xFF102030u, 0xFF405060u, 0xFF708090u};
     for (int k = 0; k < 3; ++k)
         for (int a = 0; a < 3; ++a) corners[k][a] = m.vertices[m.indices[k]].pos[a] + (a == 0 ? 0.04f : -0.03f);
-    CHECK(l.note(corners, colours));
+    CHECK(l.note(corners, colours, kFull));
     for (int k = 0; k < 3; ++k) CHECK_EQ(l.colourOf(m.indices[k]), colours[k]);
     CHECK(l.seen() == 1 && l.matched() == 1);
     // 3.0.4-beta.20: the same triangle again - matched, nothing learnt anew (the renderer's record drawn again then;
     // R-35N5QN: matched() grew every picture, and the record was never drawn again)
     const size_t learnt = l.changes();
     CHECK(learnt == 3);
-    CHECK(l.note(corners, colours));
+    CHECK(l.note(corners, colours, kFull));
     CHECK(l.matched() == 2 && l.changes() == learnt);
     // one where none of ours lies: not ours
     const float none[3][3] = {{0, 0, 0}, {10, 0, 0}, {0, 0, 10}};
     const uint32_t bright[3] = {0xFFC8C8C8u, 0xFFC8C8C8u, 0xFFC8C8C8u};
     const uint32_t dim[3] = {0xFF505050u, 0xFF505050u, 0xFF505050u};
-    CHECK(!l.note(none, bright));
+    CHECK(!l.note(none, bright, kFull));
     // a wall lying on its back (facing up), an upright one and two more never seen: these in the map's light
     rsw::Model lying = at, unseen = at, unseenLying = at;
     lying.pos[0] = 200.0f, lying.rot[0] = 90.0f;
@@ -247,11 +249,44 @@ TEST(own_models_learnt_colours_go_with_their_moment) {
     CHECK_EQ(l.colourOf(seen.v[0]), 0xFF3F3F3Fu);
     CHECK_EQ(l.colourOf(other.v[0]), 0xFF3F3F3Fu);
     // how far the game's colours are from ours: each corner as it is learnt, once
-    const float whole[3] = {1.0f, 1.0f, 1.0f};
-    l.reset(m, middles), l.setFactors(whole);
+    l.reset(m, middles), l.setFactors(kFull);
     CHECK(drawn(l, m, seen, odd) && drawn(l, m, seen, odd));
     CHECK(l.ruled().corners == 3 && l.ruled().apart == 1);
     CHECK(std::fabs(l.ruled().mean() - (32.0 / 3.0 + 1.0 / 3.0) / 3.0) < 1e-9);
+}
+
+// 3.0.29-beta.69 (1.01.2027, live in Geffen's tower: 410 of 1108 corners 58 of 255 off, the difference of its darkness
+// and Geffen's): the game draws its models before its ground, where a picture's factors are told - a map's first ones
+// are noted in their own all the same
+TEST(own_models_noted_in_the_factors_they_were_drawn_in) {
+    const std::vector<uint8_t> b = testfiles::rsmWall();
+    rsm::Model wall;
+    std::string error;
+    CHECK(rsm::parse(b.data(), b.size(), wall, error));
+    std::vector<rsw::Model> at(3);
+    at[1].pos[0] = 100.0f, at[2].pos[0] = 200.0f;
+    std::vector<std::string> textures;
+    const float toLight[3] = {0.0f, -1.0f, 0.0f}, ambient[3] = {0.5f, 0.5f, 0.5f}, none[3] = {0.0f, 0.0f, 0.0f};
+    const terrain::Mesh m = own_models::place(at, {&wall, &wall, &wall}, 300, 300, 10.0f, textures, nullptr, {},
+                                              lightFrom(toLight, ambient, none));
+    const own_models::Middles middles(m);
+    own_models::Learning l;
+    l.reset(m, middles);
+    const Triangle first = wallAt(m, 0.0f), second = wallAt(m, 100.0f), unseen = wallAt(m, 200.0f);
+    const float tower[3] = {0.5f, 0.5f, 0.5f}, later[3] = {0.502f, 0.5f, 0.5f}, night[3] = {0.25f, 0.25f, 0.25f};
+    const uint32_t dark[3] = {0xFF3F3F3Fu, 0xFF3F3F3Fu, 0xFF3F3F3Fu};
+    const uint32_t black[3] = {0xFF1F1F1Fu, 0xFF1F1F1Fu, 0xFF1F1F1Fu};
+    CHECK(drawn(l, m, first, dark, tower));
+    CHECK(l.ruled().corners == 3 && l.ruled().apart == 0 && l.ruled().mean() == 0.0);
+    CHECK_EQ(l.colourOf(unseen.v[0]), 0xFF3F3F3Fu);
+    // told at the ground then: the same, what was learnt stands; a hair more in the next picture too
+    const size_t changes = l.changes();
+    l.setFactors(tower);
+    CHECK(drawn(l, m, first, dark, later) && l.changes() == changes);
+    CHECK(drawn(l, m, second, dark, later) && l.changes() == changes + 3 && l.ruled().corners == 6);
+    // and darker on: nothing of the moment before is left
+    CHECK(drawn(l, m, first, black, night) && l.ruled().corners == 9 && l.ruled().mean() == 0.0);
+    CHECK_EQ(l.colourOf(second.v[0]), 0xFF1F1F1Fu);
 }
 
 // 3.0.27-beta.69 (TestHD 26.12, mjolnir_07 215,370 N): ours are drawn before the game has drawn any model of its own on
@@ -440,7 +475,7 @@ TEST(own_models_mirrored_houses_by_the_rule_as_the_game_s) {
             float corners[3][3];
             for (int c = 0; c < 3; ++c) std::copy(f.pos[c], f.pos[c] + 3, corners[c]), placing.put(corners[c]);
             const uint32_t given = gives(at[k]), colours[3] = {given, given, given};
-            CHECK(l.note(corners, colours));
+            CHECK(l.note(corners, colours, kFull));
         }
     }
     CHECK(l.ruled().corners > 150 && l.ruled().apart == 0 && l.ruled().mean() < 0.5);
@@ -508,7 +543,7 @@ TEST(own_models_find_each_of_a_great_many) {
         float corners[3][3];
         for (int c = 0; c < 3; ++c) std::copy(m.vertices[k * 3 + c].pos, m.vertices[k * 3 + c].pos + 3, corners[c]);
         const uint32_t colours[3] = {colour, colour, colour};
-        return l.note(corners, colours);
+        return l.note(corners, colours, kFull);
     };
     constexpr uint32_t kMany = 9000;
     terrain::Mesh first = some(int(kMany), -700.0f), second = some(512, 100000.0f);

@@ -400,7 +400,7 @@ mcp::CallResult drag(const Game& g, double x, double y, double x2, double y2, in
                 (told ? "" : " (the window did not answer a message in time)") + " - look with `screenshot`");
 }
 
-mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches, bool ctrl) {
+mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches, bool ctrl, bool shift) {
     const std::string inside = insideNot(g.window);
     if (!inside.empty()) return said("no wheel turned: " + inside, true);
     RECT c{};
@@ -411,23 +411,33 @@ mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches,
     g_hoverUntil = 0;
     uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, 0});
     Sleep(120);  // the game's cursor there first
-    if (ctrl) uapad::remote::setMods(true, false, false);
+    if (ctrl || shift) uapad::remote::setMods(ctrl, shift, false);
     Sleep(20);
     POINT screen{cx, cy};
     ClientToScreen(g.window, &screen);  // the wheel's place is the screen's
     const int step = notches > 0 ? 1 : -1;
+    const WORD held = WORD((ctrl ? MK_CONTROL : 0) | (shift ? MK_SHIFT : 0));
     bool told = true;
+    int games = 0;  // 3.0.29-beta.69: those none of our windows took
     for (int i = 0; i != notches; i += step) {
-        const WPARAM wp = MAKEWPARAM(ctrl ? MK_CONTROL : 0, uint16_t(int16_t(step * WHEEL_DELTA)));
+        uapad::remote::wheelTaken();
+        const WPARAM wp = MAKEWPARAM(held, uint16_t(int16_t(step * WHEEL_DELTA)));
         told = sendWait(g.window, WM_MOUSEWHEEL, wp, MAKELPARAM(screen.x, screen.y)) && told;
-        Sleep(40);
+        if (!uapad::remote::wheelTaken()) uapad::remote::turnWheel(step), ++games;
+        Sleep(40);  // the game takes one a frame
     }
-    if (ctrl) uapad::remote::setMods(false, false, false);
+    Sleep(games ? 120 : 0);
+    const int left = uapad::remote::dropWheel();
+    if (ctrl || shift) uapad::remote::setMods(false, false, false);
     uapad::remote::setMouse(uapad::remote::Mouse{});
-    LOG_INFO("mcp: wheel %+d%s inside the game at %s", notches, ctrl ? " with Ctrl" : "", pair(cx, cy).c_str());
-    return said("turned the wheel " + std::to_string(notches) + (ctrl ? " with Ctrl" : "") + " at " +
-                pair(long(x), long(y)) + (told ? "" : " (the window did not answer in time)") +
-                " - look with `screenshot`");
+    const std::string with = std::string(ctrl ? " with Ctrl" : "") + (shift ? " with Shift" : "");
+    std::string whose = "a window of the driver's took it";
+    if (games) whose = (games < notches * step ? std::to_string(games) + " of them " : "") + "given to the game";
+    LOG_INFO("mcp: wheel %+d%s inside the game at %s - %s%s", notches, with.c_str(), pair(cx, cy).c_str(),
+             whose.c_str(), left ? ", some not read" : "");
+    return said("turned the wheel " + std::to_string(notches) + with + " at " + pair(long(x), long(y)) + ": " + whose +
+                (left ? ", " + std::to_string(left) + " not read by it" : "") +
+                (told ? "" : " (the window did not answer in time)") + " - look with `screenshot`");
 }
 
 mcp::CallResult click(const Game& g, double x, double y, int width, bool right, bool twice, bool shift, int holdMs) {

@@ -351,7 +351,7 @@ void Learning::reset(const terrain::Mesh& models, const Middles& middles) {
 }
 
 void Learning::setFactors(const float rgb[3]) {
-    if (std::equal(rgb, rgb + 3, factors_)) return;
+    if (own_ground::factorsApart(rgb, factors_) <= own_ground::kFactorsSame) return;
     std::copy(rgb, rgb + 3, factors_);
     std::fill(learnt_.begin(), learnt_.end(), 0u);
     ++changes_;
@@ -383,7 +383,8 @@ const Middles::Triangle* Learning::oursAt(const float corners[3][3], int mine[3]
     return nullptr;
 }
 
-bool Learning::note(const float corners[3][3], const uint32_t colours[3]) {
+bool Learning::note(const float corners[3][3], const uint32_t colours[3], const float factors[3]) {
+    setFactors(factors);
     if (!mesh_) return false;
     ++seen_;
     int mine[3];

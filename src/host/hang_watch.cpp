@@ -16,6 +16,7 @@
 #include "host/self_read.hpp"
 #include "win/crash.hpp"
 #include "win/log.hpp"
+#include "win/stack_read.hpp"
 #include "win/threads.hpp"
 
 namespace uagfx::host::hangwatch {
@@ -33,7 +34,6 @@ constexpr size_t kMostCalls = 20, kMoreCalls = 60, kMostNewImages = 24;  // a lo
 
 HANDLE g_main = nullptr, g_thread = nullptr, g_stop = nullptr;
 DWORD g_mainId = 0;
-uint64_t g_stackLow = 0, g_stackTop = 0;  // the watched thread's stack, the whole of its room
 // 3.0.25-beta.18 (R-5CCAWA: the watch silent through 4.5 s in one CreateTexture): the look at the thread's registers
 // taken by a thread of its own - GetThreadContext waits while the thread stands inside a system call that keeps it -,
 // given up after hangpolicy::kTakeMs; the look's result (the taker's, read after its answer)
@@ -157,16 +157,12 @@ DWORD WINAPI taker(void*) {
         CONTEXT c{};
         c.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
         size_t count = 0;
-        bool taken = false;
         if (SuspendThread(g_main) != DWORD(-1)) {
-            if (GetThreadContext(g_main, &c) && c.Rsp >= g_stackLow && c.Rsp < g_stackTop) {  // its top to its start
-                count = std::min<size_t>(size_t((g_stackTop - c.Rsp) / 8), kWords);
-                std::memcpy(g_words, reinterpret_cast<const void*>(uintptr_t(c.Rsp)), count * 8);
-                taken = true;
-            }
+            // 3.0.29-beta.69: never its guard page (win/stack_read)
+            if (GetThreadContext(g_main, &c)) count = win::copyStack(c.Rsp, g_words, sizeof g_words) / 8;
             ResumeThread(g_main);
         }
-        g_context = c, g_count = count, g_lookOk = taken;
+        g_context = c, g_count = count, g_lookOk = count > 0;
         SetEvent(g_taken);  // before it is free: a free taker's answer is never a late one
         g_takerBusy.store(false);
     }
@@ -278,15 +274,6 @@ DWORD WINAPI watch(void*) {
 
 void start() {
     if (g_thread) return;
-    // the stack's room by Windows' own word (Windows 8 on; the 64-bit renderer draws by Direct3D 12)
-    using LimitsFn = void(WINAPI*)(PULONG_PTR, PULONG_PTR);
-    const auto limits = reinterpret_cast<LimitsFn>(
-        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetCurrentThreadStackLimits")));
-    if (!limits) return;
-    ULONG_PTR low = 0, high = 0;
-    limits(&low, &high);
-    if (!low || high <= low) return;
-    g_stackLow = low, g_stackTop = high;
     if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &g_main,
                          THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0)) {
         g_main = nullptr;

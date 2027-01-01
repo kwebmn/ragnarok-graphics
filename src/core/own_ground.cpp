@@ -717,6 +717,12 @@ uint32_t byFactors(uint32_t argb, const float factors[3]) {
     return out;
 }
 
+float factorsApart(const float now[3], const float before[3]) {
+    float most = 0.0f;
+    for (int k = 0; k < 3; ++k) most = std::max(most, std::fabs(now[k] - before[k]));
+    return most;
+}
+
 void WallCheck::note(const float lo[2], const float hi[2], uint32_t diffuse, const std::vector<uint32_t>& light,
                      const uint32_t* corners, int count, const float* factors) {
     if (light.size() != checked_.size()) return;

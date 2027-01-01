@@ -437,11 +437,11 @@ void Renderer11::drawOwnWorld11() {
     o.morph[0] = fineDepth * 0.75f;
     o.morph[1] = fineDepth;
     // the light: the factors the game draws its ground with, the smooth hills'
-    float now[3], moved = 0.0f;
+    float now[3];
     camera::groundFactors(now);
-    for (int k = 0; k < 3; ++k) moved = std::max(moved, std::fabs(now[k] - o.factors[k]));
+    const float moved = own_ground::factorsApart(now, o.factors);
     uint8_t stale = 1;  // 1 fresh as it is, 2 made again a few a picture, 0 at once
-    if (moved > 0.004f) {
+    if (moved > own_ground::kFactorsSame) {
         std::copy(now, now + 3, o.factors);
         o.shading.setFactors(now);
         o.learning.setFactors(now);

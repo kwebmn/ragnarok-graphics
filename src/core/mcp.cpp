@@ -227,10 +227,12 @@ const std::vector<Tool>& table() {
         // 3.0.24-beta.48: the wheel - a list scrolled, a window's scale by Ctrl and the wheel
         {"wheel",
          "The mouse wheel turned at (x, y) of a screenshot `width` wide: `notches` up (positive) or down (negative), "
-         "Ctrl held with `ctrl` (a window's scale). Given to the game from inside, as `click`.",
+         "Ctrl held with `ctrl` (a window's scale). A window of the driver's under it takes it, else the game: its "
+         "camera nearer or farther, with `shift` its tilt. Given to the game from inside, as `click`.",
          R"({"type":"object","properties":{"x":{"type":"number","minimum":0},"y":{"type":"number","minimum":0},)"
          R"("width":{"type":"integer","minimum":160,"maximum":7680},"notches":{"type":"integer","minimum":-10,)"
-         R"("maximum":10},"ctrl":{"type":"boolean"}},"required":["x","y","width","notches"]})"},
+         R"("maximum":10},"ctrl":{"type":"boolean"},"shift":{"type":"boolean"}},)"
+         R"("required":["x","y","width","notches"]})"},
         // 3.0.24-beta.53 (the owner's «делай все», item 15): the chat line tested by keys, nothing said in public
         {"type",
          "Words typed into the game as its own characters (the game's code page), as the keyboard's letters would - "
@@ -727,6 +729,7 @@ std::string checkArgs(const std::string& tool, const json::Value& args) {
             !(y.asNumber() >= 0) || !(x.asNumber() < args["width"].asNumber()) || !std::isfinite(y.asNumber()))
             return "x and y: a place of the screenshot, 0 up, x under its width";
         if (args.has("ctrl") && args["ctrl"].type() != json::Value::Bool) return "ctrl: true or false";
+        if (args.has("shift") && args["shift"].type() != json::Value::Bool) return "shift: true or false";  // .29-b.69
     } else if (tool == "drag") {  // 3.0.24-beta.46
         if (!wholeIn(args["width"], 160, 7680)) return "width: the screenshot's width the places are in, 160-7680";
         for (const char* k : {"x", "y", "x2", "y2"}) {

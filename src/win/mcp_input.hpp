@@ -34,8 +34,10 @@ mcp::CallResult hover(const Game& g, double x, double y, int width, int seconds)
 // 3.0.24-beta.46 (the audit 28.11): the left button pressed at (x, y), the cursor led to (x2, y2) in steps, let go
 // there - from inside the game only (its DirectInput mouse through uaRO Pad)
 mcp::CallResult drag(const Game& g, double x, double y, double x2, double y2, int width);
-// 3.0.24-beta.48: the wheel's notches at (x, y), Ctrl held for them when `ctrl` - from inside the game only
-mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches, bool ctrl);
+// 3.0.24-beta.48: the wheel's notches at (x, y), Ctrl or Shift held for them when asked - from inside the game only.
+// 3.0.29-beta.69: those no window of the driver's takes are the game's own (its camera: nearer, farther; with Shift its
+// tilt), as the player's wheel
+mcp::CallResult wheel(const Game& g, double x, double y, int width, int notches, bool ctrl, bool shift);
 // 3.0.24-beta.53 (item 15): UTF-8 words typed as the game's characters (`codePage`) - its window's WM_CHAR each, as
 // the keyboard's letters come after TranslateMessage; never an Enter (core/mcp checks it)
 // 3.0.29-beta.48: told by a message of our own, a WM_CHAR from the window's procedure on (win/window_switch) - Windows

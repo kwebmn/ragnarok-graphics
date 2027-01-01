@@ -16,6 +16,7 @@
 #include "core/double_click.hpp"
 #include "core/key_chars.hpp"
 #include "pad/win/game_window.hpp"
+#include "pad/win/remote.hpp"
 #include "pad/win/runtime.hpp"
 #include "win/world_mouse.hpp"
 #include "win/answer_card.hpp"
@@ -80,6 +81,7 @@ void claimed(UINT m) {
         case WM_RBUTTONDBLCLK: uapad::gamewindow::claimPress(swapped ? 1 : 2); break;
         case WM_MBUTTONDOWN:
         case WM_MBUTTONDBLCLK: uapad::gamewindow::claimPress(4); break;
+        case WM_MOUSEWHEEL: uapad::remote::noteWheelTaken(); break;  // 3.0.29-beta.69: not for the game's camera
         default: break;
     }
 }

@@ -365,6 +365,10 @@ private:
 // 3.0.20-beta.80: a colour as uaRO.exe draws its ground's (FUN_004E5E20) - each channel times its factor, cut (its
 // __ftol), 255 at most; its alpha as it is (camera::groundFactors)
 uint32_t byFactors(uint32_t argb, const float factors[3]);
+// 3.0.29-beta.69: how far the factors of the moment are from those before, the farthest channel's; up to kFactorsSame
+// they stand as they were (a darkness that comes slowly goes in such steps, not anew each picture)
+constexpr float kFactorsSame = 0.004f;
+float factorsApart(const float now[3], const float before[3]);
 class WallCheck {
 public:
     void reset(int width, int height, float zoom);

@@ -191,7 +191,8 @@ mcp::CallResult onGame(const std::string& tool, const json::Value& args) {
             return mcpinput::type(g, args["text"].asString(), seen.codePage);
         if (tool == "wheel")  // 3.0.24-beta.48
             return mcpinput::wheel(g, args["x"].asNumber(), args["y"].asNumber(), int(args["width"].asInt()),
-                                   int(args["notches"].asInt()), args["ctrl"].asBool(false));
+                                   int(args["notches"].asInt()), args["ctrl"].asBool(false),
+                                   args["shift"].asBool(false));
         if (tool == "drag")  // 3.0.24-beta.46
             return mcpinput::drag(g, args["x"].asNumber(), args["y"].asNumber(), args["x2"].asNumber(),
                                   args["y2"].asNumber(), int(args["width"].asInt()));

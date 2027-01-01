@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.69 (core/stack_words)
+        {"map_opens_29b69", "3.0.29-beta.69", "",
+         {"A map opens without a crash", "Карта відкривається без падіння", "Карта открывается без падения"},
+         {"Play as usual: enter the game, go from map to map. Until now the game could close with its own error "
+          "window just as a map came up, very rarely. A problem - the game closes while a map opens: start it again "
+          "and send a report with the map's name.",
+          "Грайте як завжди: заходьте в гру, переходьте з карти на карту. Досі гра дуже рідко могла закритися з "
+          "власним вікном помилки саме тоді, коли карта з'являлася. Проблема - гра закрилася під час відкриття "
+          "карти: запустіть її ще раз і надішліть звіт із назвою карти.",
+          "Играйте как обычно: заходите в игру, переходите с карты на карту. До сих пор игра очень редко могла "
+          "закрыться со своим окном ошибки как раз тогда, когда карта появлялась. Проблема - игра закрылась при "
+          "открытии карты: запустите её ещё раз и отправьте отчёт с названием карты."}},
         // 3.0.29-beta.68 (win/game_camera keepOwnCamera, core/view3d behindMoved)
         {"view3d_camera_29b68", "3.0.29-beta.68", "",
          {"The 3D view and the usual camera", "3D-режим і звичайна камера", "3D-режим и обычная камера"},
@@ -860,40 +872,6 @@ const std::vector<Check>& all() {
           "краю, будинки в повітрі, грі бракує пам'яті.",
           "С Direct3D 11 в 3D-режиме за краем видны соседние карты, земля и море. Проблема - тёмная полоса или дыра "
           "на краю, дома в воздухе, игре не хватает памяти."}},
-        // 3.0.29-beta.22 (the survey 30.12, 18-26: handSoil, animeWaterBody, foliage::animeLeaves)
-        {"anime_survey_29b22", "3.0.29-beta.22", "effects.anime",
-         {"Anime world: shores, meadows, cloth", "Аніме-світ: береги, луки, тканини", "Аниме-мир: берега, луга, ткани"},
-         {"Grass goes over into earth without squares, foam lies by the shore alone, Rachel's awnings keep their "
-          "colours. A problem - a canal all white, no foam by a sea, a large leaf in patches.",
-          "Трава переходить у землю без квадратів, піна лише біля берега, навіси Рахеля мають свій колір. Проблема - "
-          "канал увесь білий, біля моря немає піни, великий листок у клаптях.",
-          "Трава переходит в землю без квадратов, пена только у берега, навесы Рахеля своего цвета. Проблема - "
-          "канал весь белый, у моря нет пены, крупный лист в лоскутах."}},
-        // 3.0.29-beta.19 (the survey 30.12, 11-18: foliage::crownPicture, animepaving)
-        {"anime_survey_29b19", "3.0.29-beta.19", "effects.anime",
-         {"Anime world: trees and paving", "Аніме-світ: дерева й бруківка", "Аниме-мир: деревья и мостовая"},
-         {"Morroc's palms, Prontera's cherries, Yuno's autumn trees - drawn, not photographed; each town has a paving "
-          "of its own. A problem - a fence or a garland sways like leaves, sand or grass is laid with stones, the "
-          "paving blinks as you walk.",
-          "Пальми Морроку, вишні Пронтери, осінні дерева Юно - намальовані, не фото; у кожного міста своя бруківка. "
-          "Проблема - паркан чи гірлянда гойдається, як листя, пісок або трава вкриті камінням, бруківка блимає "
-          "під час ходьби.",
-          "Пальмы Моррока, вишни Пронтеры, осенние деревья Юно - нарисованы, не фото; у каждого города своя мостовая. "
-          "Проблема - забор или гирлянда качается, как листва, песок или трава выложены камнем, мостовая мигает "
-          "при ходьбе."}},
-        // 3.0.29-beta.18 (the survey 30.12: view3d::overcastPart, gameFogShare, night_look::shownAmount)
-        {"survey_fixes_29b18", "3.0.29-beta.18", "effects.overcast",
-         {"Rain, night and dungeons after the survey", "Дощ, ніч і підземелля після огляду",
-          "Дождь, ночь и подземелья после осмотра"},
-         {"3D view: Einbroch or Niflheim in the rain - grey clouds, no blue sky. A dungeon from above - the floor is "
-          "seen through its fog. A town at night - dark as its sky. A problem - the sky blinks, lines cut the clouds, "
-          "a dungeon's edge shows, or the night is too dark to play.",
-          "3D-режим: Айнброк або Ніфльхейм у дощ - сірі хмари, без синього неба. Підземелля згори - підлогу видно "
-          "крізь туман. Місто вночі - темне, як і небо. Проблема - небо блимає, лінії ріжуть хмари, видно край "
-          "підземелля або вночі надто темно грати.",
-          "3D-режим: Айнброк или Нифльхейм в дождь - серые тучи, без синего неба. Подземелье сверху - пол виден "
-          "сквозь туман. Город ночью - тёмный, как и небо. Проблема - небо мигает, линии режут облака, виден край "
-          "подземелья или ночью слишком темно играть."}},
         // 3.0.29-beta.13 (shaders.cpp handAt, handDrawn, handPaving; the water, the crowns since .10)
         {"anime_world_29b15", "3.0.29-beta.15", "effects.anime",
          {"The anime world drawn by hand", "Аніме-світ, намальований від руки", "Аниме-мир, нарисованный от руки"},
@@ -917,157 +895,6 @@ const std::vector<Check>& all() {
           "Съешьте блюдо на характеристику и Halohalo или выпейте зелье сопротивления: каждое стоит среди баффов со "
           "своим временем, наведите курсор - видно, что оно даёт. Проблема - ничего не появилось, время не то или "
           "значок остался после смерти."}},
-        // 3.0.28-beta.34 (uikit/hits Places)
-        {"window_places_28b34", "3.0.28-beta.34", "interface.guild",
-         {"Buttons in the windows after the speeding up", "Кнопки у вікнах після прискорення",
-          "Кнопки в окнах после ускорения"},
-         {"Open the guild's window and go through its tabs, then the bag, the equipment, the skills and the status: "
-          "press buttons, scroll lists, drag an item. A problem - a button does not answer or another one answers.",
-          "Відкрийте вікно гільдії та пройдіться вкладками, потім сумку, спорядження, навички й характеристики: "
-          "натискайте кнопки, гортайте списки, перетягніть річ. Проблема - кнопка не відповідає або спрацьовує інша.",
-          "Откройте окно гильдии и пройдитесь по вкладкам, затем сумку, снаряжение, навыки и характеристики: "
-          "нажимайте кнопки, листайте списки, перетащите вещь. Проблема - кнопка не отвечает или срабатывает другая."}},
-        // 3.0.28-beta.32 (core/light_mode, win/gpu/draw.cpp)
-        {"super_light_28b32", "3.0.28-beta.33", "quality.super_light",
-         {"Super-light mode lighter with Direct3D 12", "Супер-легкий режим ще легший на Direct3D 12",
-          "Супер-лёгкий режим ещё легче на Direct3D 12"},
-         {"Turn the mode on and walk through a town. The ground and houses get softer, the characters and the "
-          "interface stay as sharp as ever. A problem - black or missing houses, trees as solid squares, characters "
-          "blurred, or the picture not back after the mode is off.",
-          "Увімкніть режим і пройдіться містом. Земля й будинки стають м'якшими, "
-          "персонажі та інтерфейс чіткі, як завжди. Проблема - чорні чи зниклі будинки, дерева суцільними "
-          "квадратами, розмиті персонажі або картинка не повертається після вимкнення.",
-          "Включите режим и пройдитесь по городу. Земля и дома становятся мягче, "
-          "персонажи и интерфейс чёткие, как всегда. Проблема - чёрные или пропавшие дома, деревья сплошными "
-          "квадратами, размытые персонажи или картинка не возвращается после выключения."}},
-        // 3.0.28-beta.27 (core/game_models_card leafFaces)
-        {"leaf_copies_28b27", "3.0.28-beta.27", "view3d.dense_crowns",
-         {"The trees' crowns drawn at once", "Крони дерев малюються за один раз",
-          "Кроны деревьев рисуются за один раз"},
-         {"In the 3D view walk among trees and look at them from near and far: the crowns are as full as before and "
-          "sway in the wind. A problem - thin or torn crowns, leaves flying apart or blinking.",
-          "У 3D-режимі походіть серед дерев, подивіться на них зблизька та здалеку: крони такі ж густі, як були, й "
-          "гойдаються на вітрі. Проблема - крони рідкі чи рвані, листя розлітається або блимає.",
-          "В 3D-режиме походите среди деревьев, посмотрите на них вблизи и издалека: кроны такие же густые, как были, "
-          "и качаются на ветру. Проблема - кроны редкие или рваные, листья разлетаются или мигают."}},
-        // 3.0.28-beta.31 (core/item_words)
-        {"item_words_28b31", "3.0.28-beta.31", "interface.item_words",
-         {"Item descriptions in Russian and Ukrainian", "Описи предметів українською", "Описания предметов по-русски"},
-         {"With the interface in Russian or Ukrainian right-click items in the bag and open an item in the reference. "
-          "A problem - the description is in the wrong language, cut or says what the item does not do.",
-          "Натисніть правою кнопкою на речі в сумці та відкрийте предмет у довіднику. Проблема - опис не тією "
-          "мовою, обрізаний або каже те, чого предмет не робить.",
-          "Нажмите правой кнопкой на вещи в сумке и откройте предмет в справочнике. Проблема - описание не на том "
-          "языке, обрезано или говорит то, чего предмет не делает."}},
-        // 3.0.28-beta.29 (core/snow_light turfOf, weather's leaf)
-        {"turf_leaves_28b30", "3.0.28-beta.30", "effects.season_snow",
-         {"Snow on turfed banks, leaves shaped as leaves", "Сніг на трав'яних схилах, листя у формі листя",
-          "Снег на травяных откосах, листья в форме листьев"},
-         {"In Payon in the winter look at the edge of the ground the houses stand on; in another season at the leaves "
-          "in the air. A problem - bare green banks in the snow, white walls or bushes that were not white before, "
-          "round spots in place of leaves.",
-          "У Пайоні взимку подивіться на край землі, на якій стоять хати, а в іншу пору року - на листя в повітрі. "
-          "Проблема - голі зелені схили серед снігу, білі стіни чи кущі, що раніше білими не були, "
-          "круглі плями замість листя.",
-          "В Пайоне зимой посмотрите на край земли, на которой стоят дома, а в другое время года - на листья в "
-          "воздухе. Проблема - голые зелёные откосы среди снега, белые стены или кусты, что раньше белыми не были, "
-          "круглые пятна вместо листьев."}},
-        // 3.0.28-beta.28 (win/gpu/airships, core/holiday_sprites)
-        {"airships_28b28", "3.0.28-beta.28", "view3d.airships",
-         {"Airships and holiday lights worked out by less", "Дирижаблі й гірлянди рахуються ощадливіше",
-          "Дирижабли и гирлянды считаются экономнее"},
-         {"In the 3D view look at the sky and turn the camera, then look at the garlands and icicles of Payon or "
-          "Alberta. A problem - an airship vanishes at the picture's edge or is torn, lights or icicles missing.",
-          "У 3D-режимі подивіться на небо й покрутіть камеру, а потім на гірлянди та бурульки Пайона чи Альберти. "
-          "Проблема - дирижабль зникає біля краю картинки або порваний, бракує вогників чи бурульок.",
-          "В 3D-режиме посмотрите на небо и покрутите камеру, затем на гирлянды и сосульки Пайона или Альберты. "
-          "Проблема - дирижабль пропадает у края картинки или рваный, не хватает огоньков или сосулек."}},
-        // 3.0.28-beta.25, .26 (core/mirror_need)
-        {"mirror_need_28b26", "3.0.28-beta.26", "effects.world_reflections",
-         {"The reflections in the water worked out by less", "Відображення у воді рахуються ощадливіше",
-          "Отражения в воде считаются экономнее"},
-         {"Walk by the water and turn the camera, from above and in the 3D view: the houses, trees and rocks are "
-          "reflected as before. A problem - a reflection cut off, blinking, or coming up late as the camera turns.",
-          "Походіть біля води й покрутіть камеру, згори та у 3D-режимі: будинки, дерева й скелі відображаються, як "
-          "раніше. Проблема - відображення обрізане, блимає або з'являється із запізненням, коли камера повертається.",
-          "Походите у воды и покрутите камеру, сверху и в 3D-режиме: дома, деревья и скалы отражаются, как раньше. "
-          "Проблема - отражение обрезано, мигает или появляется с запозданием при повороте камеры."}},
-        // 3.0.28-beta.18 (core/reflex_pace)
-        {"reflex_yield_28b18", "3.0.28-beta.18", "frames.reflex_yield",
-         {"Reflex: more frames when they fall short", "Reflex: більше кадрів, коли їх бракує",
-          "Reflex: больше кадров, когда их не хватает"},
-         {"An NVIDIA card where the game does not reach your FPS limit: walk through a busy town with the switch on "
-          "and off, a few seconds each. On, there should be more frames. A problem - the mouse is clearly late, or the "
-          "frames jump up and down.",
-          "Для карти NVIDIA, де гра не досягає вашого обмеження FPS: пройдіться людним містом з увімкненим і вимкненим "
-          "перемикачем, по кілька секунд. З увімкненим кадрів має бути більше. Проблема — миша помітно запізнюється "
-          "або частота стрибає.",
-          "Для карты NVIDIA, где игра не достигает вашего ограничения FPS: пройдитесь по людному городу с включённым и "
-          "выключенным переключателем, по несколько секунд. С включённым кадров должно быть больше. Проблема — мышь "
-          "заметно запаздывает или частота скачет."}},
-        // 3.0.28-beta.7 (win/bridge/channel waitPresented)
-        {"portrait_28b7", "3.0.28-beta.7", "",
-         {"A Kafra's portrait without a stop", "Портрет Кафри без зупинки", "Портрет Кафры без остановки"},
-         {"Talk to a Kafra right after you enter the game: her large portrait comes at once. A problem - the picture "
-          "stands for a second or two as the talk opens.",
-          "Одразу після входу в гру поговоріть із Кафрою: великий портрет з'являється відразу. Проблема — на початку "
-          "розмови картинка завмирає на секунду-дві.",
-          "Сразу после входа в игру поговорите с Кафрой: большой портрет появляется сразу. Проблема — в начале "
-          "разговора картинка замирает на секунду-две."}},
-        // 3.0.28-beta.6 (core/smooth_camera)
-        {"camera_even_28b6", "3.0.28-beta.6", "camera.even",
-         {"The camera goes evenly", "Камера рухається рівно", "Камера движется ровно"},
-         {"Walk across a town and turn the camera: the ground goes by evenly, without small jerks. "
-          "A problem - the camera falling behind your character, or jumping.",
-          "Пройдіться містом, поверніть камеру: земля пливе рівно, без дрібних ривків. "
-          "Проблема — камера відстає від персонажа або стрибає.",
-          "Пройдитесь по городу, поверните камеру: земля плывёт ровно, без мелких рывков. "
-          "Проблема — камера отстаёт от персонажа или прыгает."}},
-        // 3.0.28-beta.3 (core/screen_rate)
-        {"by_screen_28b3", "3.0.28-beta.3", "frames.by_screen",
-         {"More frames on a fast monitor", "Більше кадрів на швидкому моніторі", "Больше кадров на быстром мониторе"},
-         {"On a monitor of more than 60 Hz switch it on: some ten seconds later the frames go up to the monitor's and "
-          "the walk is smoother. A problem - the frames jump up and down, or the card gets loud.",
-          "На моніторі понад 60 Гц увімкніть: секунд за десять кадрів стане стільки, скільки показує монітор, і ходьба "
-          "буде плавнішою. Проблема — частота стрибає вгору-вниз або відеокарта шумить.",
-          "На мониторе больше 60 Гц включите: секунд через десять кадров станет столько, сколько показывает монитор, и "
-          "ходьба будет плавнее. Проблема — частота скачет вверх-вниз или видеокарта шумит."}},
-        // 3.0.28-beta.3 (core/finer)
-        {"finer_28b4", "3.0.28-beta.4", "quality.finer",
-         {"A finer picture on a strong card", "Чіткіша картинка на потужній карті",
-          "Более чёткая картинка на мощной карте"},
-         {"Switch it on and stand still for some ten seconds: the edges and the roofs' lines get finer, the text stays "
-          "sharp. A problem - a black blink, blurred text, or fewer frames.",
-          "Увімкніть і постійте секунд десять: краї й лінії дахів тоншають, текст лишається чітким. Проблема — чорний "
-          "спалах, розмитий текст або менше кадрів.",
-          "Включите и постойте секунд десять: края и линии крыш становятся тоньше, текст остаётся чётким. Проблема — "
-          "чёрная вспышка, размытый текст или меньше кадров."}},
-        // 3.0.28-beta.1 (the look at the top view 27.12): the snow's light, the leaves' tips, the roofs' edges
-        {"snow_light_28b1", "3.0.28-beta.1", "effects.season_snow",
-         {"Winter: even snow on roofs and leaves", "Зима: рівний сніг на дахах і листі",
-          "Зима: ровный снег на крышах и листве"},
-         {"With «Winter» on, in Prontera and by Alberta's palms: the snow in a roof's shade is even, without a cloth's "
-          "weave, it ends on a roof in a ragged edge, and the palms' leaf tips are frosted. A problem - a grid, "
-          "straight cuts, bright green tips, or the snow flickering as you walk.",
-          "З увімкненою «Зимою» у Пронтері й біля пальм Альберти: сніг у тіні даху рівний, без візерунка тканини, на "
-          "даху він закінчується нерівним краєм, а кінчики пальмового листя вкриті інеєм. Проблема — сітка, рівні "
-          "зрізи, яскраво-зелені кінчики або мерехтіння снігу, коли йдете.",
-          "С включённой «Зимой» в Пронтере и у пальм Альберты: снег в тени крыши ровный, без узора ткани, на крыше он "
-          "заканчивается неровным краем, а кончики пальмовых листьев в инее. Проблема — сетка, ровные срезы, "
-          "ярко-зелёные кончики или мерцание снега, когда вы идёте."}},
-        // 3.0.28-beta.1 (core/small_world): the slider on Direct3D 12, keep_fps's last step
-        {"small_world_28b1", "3.0.28-beta.1", "quality.world_scale",
-         {"A weak card: «World resolution» with Direct3D 12 too", "Слабка карта: «Роздільність світу» і з Direct3D 12",
-          "Слабая карта: «Разрешение мира» и с Direct3D 12"},
-         {"On a weak computer without DLSS and MSAA set «World resolution» to 75 %: the ground and the houses are a "
-          "little softer, the characters, the monsters and the text sharp as before, the frames smoother. A problem - "
-          "a line round houses or trees, holes, or characters standing in the ground.",
-          "На слабкому комп'ютері без DLSS і MSAA поставте «Роздільність світу» 75 %: земля й будинки трохи м'якші, "
-          "персонажі, монстри й текст чіткі, як і були, кадри плавніші. Проблема — лінія довкола будинків чи дерев, "
-          "дірки або персонажі, що стоять у землі.",
-          "На слабом компьютере без DLSS и MSAA поставьте «Разрешение мира» 75 %: земля и дома чуть мягче, персонажи, "
-          "монстры и текст чёткие, как и были, кадры плавнее. Проблема — линия вокруг домов или деревьев, дыры или "
-          "персонажи, стоящие в земле."}},
     };
     return list;
 }

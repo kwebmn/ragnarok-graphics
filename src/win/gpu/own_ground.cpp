@@ -988,9 +988,8 @@ void Renderer::Impl::ownFactors() {
     OwnState& o = ownState;
     float now[3];
     camera::groundFactors(now);
-    float most = 0.0f;
-    for (int k = 0; k < 3; ++k) most = std::max(most, std::fabs(now[k] - o.factors[k]));
-    o.factorsMoved = most > 0.004f;
+    const float most = own_ground::factorsApart(now, o.factors);
+    o.factorsMoved = most > own_ground::kFactorsSame;
     if (!o.factorsMoved) return;
     std::copy(now, now + 3, o.factors);
     o.shading.setFactors(now);
@@ -1812,6 +1811,8 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
         out = ix[d.firstIndex + k];
         return out < d.vertexCount;
     };
+    float factors[3];  // this picture's: its ground, where ownFactors takes them, is drawn after its models
+    camera::groundFactors(factors);
     const bool strip = d.primitive == d3d7::PT_TRIANGLESTRIP;
     const uint32_t triangles = strip ? (n >= 3 ? n - 2 : 0) : n / 3;
     if (turn.passed + triangles <= turn.from) {  // 3.0.4-beta.33: before this picture's turn
@@ -1831,7 +1832,7 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
             colours[c] = v[k[c]].diffuse;
         }
         if (!ok) continue;
-        o.learning.note(corners, colours);
+        o.learning.note(corners, colours, factors);
         ++turn.noted;
     }
 }

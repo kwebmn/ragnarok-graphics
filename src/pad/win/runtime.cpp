@@ -1770,6 +1770,10 @@ void onMouseState(DWORD cb, LPVOID data) {
             const uint8_t pressed = uint8_t(rm.buttons & ~s.remoteClaimed);
             st->rgbButtons[0] = pressed & 1 ? 0x80 : 0x00;
             st->rgbButtons[1] = pressed & 2 ? 0x80 : 0x00;
+            const LONG turned = remote::takeWheel() * kWheelNotch;  // 3.0.29-beta.69: and its wheel
+            const bool ours = s.hold.on && s.hold.wheel;            // the 3D view's from the eyes, as the real one
+            if (ours) s.hold.notches += turned;
+            st->lZ = ours ? 0 : turned;
         }
     });
 }

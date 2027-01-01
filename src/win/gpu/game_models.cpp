@@ -231,7 +231,7 @@ void Renderer::Impl::noteGameModelsForFar() {
             float corners[3][3];
             uint32_t colours[3];
             gamemodels::faceForLearning(*n, f, toView ? toWorld : nullptr, sign, how, corners, colours);
-            o.learning.note(corners, colours);
+            o.learning.note(corners, colours, how.factors);
             ++turn.noted;
         }
     }
