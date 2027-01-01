@@ -1,3 +1,13 @@
+# uaRO Graphics 3.0.29-beta.67 — what's new · 2027-01-01
+
+- Out of a portal your character stands with its back to it, and in the 3D view you look ahead. The game itself turns everyone north on every map: with the portal right there, a step forward led back in. A key, a stick or the mouse button held through the portal does not walk you back either, until you let it go. To turn it off: Alt+O → "Controls" → "Camera" → "Back to the portal you came out of".
+- With "forward" held through a portal the character walks on at once. It could stand still for up to a second before.
+- Houses and walls beyond the map's edge are lit just as the game lights them. Until now every eighth thing there (in Prontera almost every fourth) was lit from the wrong side: on Direct3D 11 Prontera's south gate looked nearly black from the field.
+- The anime world in winter: the grass of the 3D view is pale and frosted instead of mustard yellow. The slopes that hold no snow (Hugel's mountains) are calmer in colour.
+- Snowed tree crowns no longer have rings and little crosses on them, in the usual look and in the anime world.
+- The new HP bars over the heads are no thinner than the plain ones: they were almost half as thick.
+- Direct3D 11: the walls and ceilings we add in caves take the haze colour of their own map. It used to stay that of the first map after entering the game.
+
 # uaRO Graphics 3.0.29-beta.66 — what's new · 2027-01-01
 
 - In winter the roads of packed snow, the trodden paths, the drifts by the walls, the wind's ripples and the broad waves of light on the snow are there with the automatic effects set too. Until now the snow lay with it as one even white sheet: the driver looked at a line of the settings file instead of the set. That is also why the waves promised in the last beta did not show.
