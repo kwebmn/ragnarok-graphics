@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.61 — what's new · 2027-01-01
+
+- Nothing changes on the screen in this beta: it puts the program's own house in order.
+- The log on Direct3D 11 names the cost of the drawn anime world; before, it wrote «(null)» there.
+- Inside the program: a new description of how it is built, and the tests without leftovers of the old interface. They are built with the same strict checks as the program itself.
+
 # uaRO Graphics 3.0.29-beta.60 — what's new · 2027-01-01
 
 - «Emotions» with the controller: A shows the emotion at once, and the chat's line stays as it was. In beta.59 A still put the command into the chat's line.
