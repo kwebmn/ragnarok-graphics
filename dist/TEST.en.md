@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.65 — what's new · 2027-01-01
+
+- A mercenary no longer switches our windows and the controller off. Before, as long as one was with you, nothing could be put on, taken off or used from our windows, and the controller did nothing until the character entered the game again.
+- The game now gets the mercenary's count of killed monsters and its attack range from the server: the count no longer goes back to zero on another map.
+- The winter's snow no longer glares, and the broad waves the wind laid in it show. In the anime world it lies in warm light with blue hollows, in the usual look it is soft and a little darker. Its colour is chosen here: Alt+O → "Picture" → "Day, night and seasons" → "Seasons on the map" → "The snow's colour"; the white of before is there too.
+- The Royal Tomb by Louyang, Arcadia by Gonryun and the volcano's island by Dewata are now under the open sky, without the vault we drew over them. Dewata's dry volcano cave no longer has bubbles as if under water.
+- The party: with the HP bars of "The party's over their heads" on, a party member has one HP bar, not two. While an invitation to a party waits for your answer, the "Friends and party" window, the chat and the character block no longer show that party as yours.
+
 # uaRO Graphics 3.0.29-beta.64 — what's new · 2027-01-01
 
 - Looking into a room from above in the 3D view: the ceiling's beams no longer hang across it as a dark bar. As the camera comes up to the ceiling they are drawn into it, and from over the ceiling they are not seen at all.
