@@ -125,6 +125,66 @@ TEST(snow_tone_waves_take_the_light) {
 }
 
 // in the anime world the waves in broad tones: what is hardly lit another way is left flatter, the sides the same
+// 3.0.29-beta.66: a light in the snow, they wait for no cells - the map's cells keep them on the ground once they come
+TEST(snow_tone_waves_lie_without_the_cells) {
+    hlsl::Shader s;
+    CHECK_EQ(s.wavesHere(0.0f, 0.0f), 1.0f);  // no cells: nothing known of the ground
+    CHECK_EQ(s.wavesHere(1.0f, 0.4f), 1.0f);  // on the ground the same all along
+    CHECK_EQ(s.wavesHere(0.0f, 1.0f), 0.0f);  // off a roof once they are in
+    CHECK_EQ(s.wavesHere(0.0f, 5.0f), 0.0f);
+    CHECK(std::fabs(s.wavesHere(0.0f, 0.5f) - 0.5f) < 1e-6f);
+}
+
+// 3.0.29-beta.66: a town's square, all packed snow, comes out within a shade of the page's colour in both looks; the
+// white snow's roads as they were
+TEST(snow_tone_a_towns_square_is_as_approved) {
+    hlsl::Shader s;
+    for (int k = 0; k < 2; ++k) {
+        const bool anime = k == 1;
+        const uint32_t tone = seasons::snowTone(seasons::kToneByLook, anime);
+        const float3 even = s.snowColour(tone, 0.0f, 1.0f) * kGrain, square = even * s.packedSnow(tone);
+        const float3 free = anime ? throughAnime(even) : even, paved = anime ? throughAnime(square) : square;
+        CHECK(free.y - paved.y > 0.01f);  // a road still
+        CHECK(free.y - paved.y < 0.04f);  // 0.05-0.07 by the white snow's
+    }
+    CHECK(apart(s.packedSnow(0u), float3(0.93f, 0.925f, 0.92f)) == 0.0f);
+}
+
+// 3.0.29-beta.66: a joint of the paving (the ground's light a third less) no darker in the anime world's snow than it
+// was in the white snow there
+TEST(snow_tone_the_paving_does_not_show_through) {
+    hlsl::Shader s;
+    const float joint = -0.3f;
+    const auto dark = [&](uint32_t tone) {
+        const float3 flat = s.snowColour(tone, 0.0f, 1.0f) * kGrain;
+        return throughAnime(flat).y - throughAnime(flat + joint * s.snowGrain(tone)).y;
+    };
+    const float white = dark(0u);
+    for (int choice : {seasons::kToneByLook, seasons::kToneSoft, seasons::kToneBluish, seasons::kToneWarm}) {
+        const float now = dark(seasons::snowTone(choice, true));
+        CHECK(now > 0.004f);  // a little of it there
+        CHECK(now < 1.25f * white);
+    }
+    CHECK_EQ(s.snowGrain(0u), 0.25f);
+    CHECK(s.snowGrain(seasons::kToneSoft) < 0.25f);
+}
+
+// 3.0.29-beta.66: the earth through a road's packed snow (a third of it at most) in the anime world: brown still, less
+// than half as yellow as it was; in the usual look the earth's own
+TEST(snow_tone_the_earth_on_a_road_is_no_yellow_stain) {
+    hlsl::Shader s;
+    const float3 earth{0.382f, 0.306f, 0.10f};  // prt_fild08's in the light, before the painting
+    CHECK(apart(s.earthShown(seasons::kToneSoft, earth), earth) == 0.0f);
+    CHECK(apart(s.earthShown(0u, earth), earth) == 0.0f);
+    const uint32_t warm = seasons::snowTone(seasons::kToneByLook, true);
+    const float3 road = s.snowColour(warm, 0.0f, 1.0f) * s.packedSnow(warm);
+    const float3 was = throughAnime(hlsl::lerp(road, earth, 0.32f));
+    const float3 is = throughAnime(hlsl::lerp(road, s.earthShown(warm, earth), 0.32f));
+    CHECK(was.x - was.z > 0.10f);
+    CHECK(is.x - is.z > 0.02f && is.x - is.z < 0.5f * (was.x - was.z));
+    CHECK(std::fabs(is.y - was.y) < 0.02f);  // as dark against the snow
+}
+
 TEST(snow_tone_waves_drawn_in_broad_tones) {
     const Snow s;
     const float3 sun(-0.5f, -0.7f, -0.5f);

@@ -2,10 +2,25 @@
 #include <cstdint>
 #include <vector>
 
+#include "core/config_choices.hpp"
 #include "core/ground_way.hpp"
 #include "core/walk_path.hpp"
 
 namespace uagfx::trodden {
+
+// 3.0.29-beta.66 (the live check of .65, 1.01: the snow an even sheet on prt_fild08 - no roads, drifts, ripples nor
+// waves in it): which of the effects are laid by a map's cells. One rule for the driver, which sends the map's warps
+// without which no cells are made, and for both renderers, which ask for them. Of the effects as they are drawn
+// (effect_groups::effective's), never as the file has them: under a set for the card the file's own are not looked at,
+// and the driver asked by them - for everyone on the automatic set the winter's roads never came
+struct CellUse {
+    bool paths = false;   // the trodden paths and the grass thinned on them (a map where grass grows)
+    bool drifts = false;  // the winter's drifts by the walls and round the posts, its roads' kind
+    bool winter = false;  // the winter's ways: its roads, paths, roofs, drifts, the snow's waves
+    bool meadow = false;  // the winter's 3D grass (the cells tell a map's grass from its roads)
+    bool any() const { return paths || winter || meadow; }
+};
+CellUse cellUse(const EffectSettings& drawn);
 
 // 3.0.25-beta.3 (Reddit 9.12 - a player's remake: «created paths connecting the map portals ... whenever there's a
 // Y-shaped intersection, I make the paths more subtle by blending them with the grass»; the owner «бери все»): the

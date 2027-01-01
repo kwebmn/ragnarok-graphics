@@ -895,13 +895,10 @@ private:
     // 3.0.25-beta.3: the trodden paths (as Direct3D 12's, impl.hpp) - their cells on the card as RG32F
     // 3.0.25-beta.4: and the winter's roads and paths under its snow (as Direct3D 12's winterWays, groundWays)
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
-        return effects_.seasons && effects_.seasonSnow && year_.snow > 0.0f && outdoors_ &&
-               (effects_.seasonRoads || effects_.seasonPaths || effects_.seasonRoofs || driftCells() || snowToneNow());
+        return trodden::cellUse(effects_).winter && year_.snow > 0.0f && outdoors_;
     }
     // 3.0.25-beta.35: the drifts' parts that need the map's cells; the posts' feet (as Direct3D 12's)
-    bool driftCells() const {
-        return effects_.seasonSnowdrifts || effects_.seasonDriftPosts || effects_.seasonRoadSnow != 0;
-    }
+    bool driftCells() const { return trodden::cellUse(effects_).drifts; }
     bool driftPostsWanted() const {
         return effects_.seasons && effects_.seasonSnow && effects_.seasonDriftPosts && year_.snow > 0.0f && outdoors_;
     }
@@ -919,7 +916,7 @@ private:
         return effects_.seasons && effects_.seasonGrass && outdoors_ ? year_.snow : 0.0f;
     }
     bool troddenWanted() const {
-        return ((effects_.troddenPaths || effects_.troddenGrass) && grass_) || winterWays() || winterMeadow() > 0.0f;
+        return (trodden::cellUse(effects_).paths && grass_) || winterWays() || winterMeadow() > 0.0f;
     }
     bool troddenMade() const { return trodden_.made() && !trodden_.made()->texels.empty() && !troddenFailed_; }
     bool troddenShown() const { return effects_.troddenPaths && grass_ && troddenMade(); }

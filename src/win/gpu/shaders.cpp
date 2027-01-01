@@ -6038,6 +6038,24 @@ float snowRelief(float2 xz, float3 toSun, bool drawn) {
     return r;
 }
 
+// 3.0.29-beta.66: how much of the waves lies at a place - on the ground alone once the map's cells tell it (onGround),
+// eased in with them (cellsIn, sourceClamp.w); till they come, and where there are none, everywhere: they are but a
+// light in the snow (.65: none at all without the cells)
+float wavesHere(float onGround, float cellsIn) { return lerp(1.0, onGround, saturate(cellsIn)); }
+// 3.0.29-beta.66 (the live check of .65 on Prontera's square against the approved page): the ground's grain through the
+// snow - the white snow lay at the top of the picture's light, where the anime world and the grading press it flat; a
+// tone lies lower, and a quarter of the grain drew every joint of the paving through it, four times as dark as before
+float snowGrain(uint tone) { return (tone & 3u) == 0u ? 0.25 : (tone & 4u) != 0u ? 0.065 : 0.18; }
+// and a road's packed snow: darker than the white snow by seven hundredths, than a tone, darker itself, by half of it -
+// a town's paving is all a road, and the page's colours were chosen on it
+float3 packedSnow(uint tone) { return (tone & 3u) == 0u ? float3(0.93, 0.925, 0.92) : float3(0.965, 0.962, 0.958); }
+// 3.0.29-beta.66 (the live check of .65, prt_fild08): the earth showing through a road's packed snow - in the anime
+// world a grey brown: its own ochre, made richer by the painting after, lay in the snow as yellow stains
+float3 earthShown(uint tone, float3 c) {
+    if ((tone & 4u) == 0u) return c;
+    return lerp(c, dot(c, float3(0.299, 0.587, 0.114)) * float3(1.02, 0.985, 0.96), 0.7);
+}
+
 float snowRag(float3 w, float often, float pixel) {
     return (valueNoise(w.xz * often + often * 13.0 + w.y * often * 0.6) - 0.5) * saturate(1.6 - pixel * often * 2.0);
 }
@@ -6403,12 +6421,12 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
                 float3 toSun = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
                 float across = 0.5 * max(length(r - l), length(d - u)) / float(apart);
                 wave = snowRelief(w.xz, toSun, (toned & 4u) != 0u) * (1.0 - smoothstep(5.0, 14.0, across)) *
-                       onGround * saturate(sourceClamp.w);
+                       wavesHere(onGround, sourceClamp.w);
                 float turned = (dot(nw.y > 0.0 ? -nw : nw, toSun) + toSun.y) / max(-toSun.y, 0.25);
                 wave += clamp(turned * 1.2, -0.4, 0.4) * roof * (1.0 - onGround);
             }
             float3 snow = snowColour(toned, wave, lit);
-            snow += (luma - soft) * 0.25;
+            snow += (luma - soft) * snowGrain(toned);
             snow *= 0.965 + 0.035 * snowNoise(w.xz * 0.12 + 2.2);
             // 3.0.25-beta.36: the snow up a wall's foot as the ground's snow under it, not grey by the wall's dark
             snow = lerp(snow, snowColour(toned, 0.0, litBelow) * 1.02, climb);
@@ -6446,7 +6464,7 @@ float4 ground_life_ps(PresentOut i) : SV_Target {
             // third through at most
             // 3.0.25-beta.17: the stone or the earth through, not the grass (the packed snow's soft edge over it)
             float showing = smoothstep(0.70, 0.86, spot) * 0.32 * (1.0 - green);
-            snow = lerp(snow, lerp(snow * float3(0.93, 0.925, 0.92), col, showing), packed);
+            snow = lerp(snow, lerp(snow * packedSnow(toned), earthShown(toned, col), showing), packed);
             if ((ways & 16u) != 0u) {  // 3.0.25-beta.35: the drifts' slopes in the sun's light, cooler in their shade
                 float3 sun = fogColor.w > 0.5 ? normalize(fogColor.xyz) : normalize(float3(0.4, -0.8, 0.45));
                 float3 sunUp = float3(sun.x, -sun.y, sun.z);  // up positive, as the slope's normal

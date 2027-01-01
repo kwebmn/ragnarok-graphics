@@ -239,6 +239,7 @@ private:
     std::string doorsOf_, nextMapSent_;
     ULONGLONG nextMapAt_ = 0;
     void tellNextMap();
+    void tellWarps();  // 3.0.29-beta.66: the map's warps to the renderer, once a map
     ULONGLONG mapLightAt_ = 0;  // 3.0.18-beta.5: when to log the light the game holds for the map (0: done)
     // 3.0.2-beta.12: a map's loading measured (watchMapLoad) - the frames over it, the bridge's times and cps.dll's
     // count at its start; 3.0.2-beta.13: its loading pictures and the game's frames apart, the ones shown, the picks

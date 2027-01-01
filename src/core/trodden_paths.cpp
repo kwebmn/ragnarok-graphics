@@ -4,7 +4,22 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "core/config.hpp"
+#include "core/seasons.hpp"
+
 namespace uagfx::trodden {
+
+CellUse cellUse(const EffectSettings& drawn) {
+    CellUse use;
+    use.paths = drawn.troddenPaths || drawn.troddenGrass;
+    use.drifts = drawn.seasonSnowdrifts || drawn.seasonDriftPosts || drawn.seasonRoadSnow != 0;
+    use.winter = drawn.seasons && drawn.seasonSnow &&
+                 (drawn.seasonRoads || drawn.seasonPaths || drawn.seasonRoofs || use.drifts ||
+                  seasons::snowTone(drawn.seasonSnowTone, drawn.anime) != 0);
+    use.meadow = drawn.seasons && drawn.seasonGrass;
+    return use;
+}
+
 namespace {
 
 // A step's cost, in hundredths of a cell's: kStep (times kRoad onto a painted road), times kDiagonal across a corner,

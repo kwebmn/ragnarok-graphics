@@ -2950,14 +2950,11 @@ struct Renderer::Impl {
     // 3.0.25-beta.4 (the owner 9.12 «делай все» - the seasons page's 2, 3): the cells under the winter's snow too -
     // its roads packed (season_roads), the paths between the warps trodden in it (season_paths); towns as well
     bool winterWays() const {  // 3.0.25-beta.6: and the roofs' (their height over the ground from the cells)
-        return effects.seasons && effects.seasonSnow && mapYear.snow > 0.0f && mapOutdoors &&
-               (effects.seasonRoads || effects.seasonPaths || effects.seasonRoofs || driftCells() || snowToneNow());
+        return trodden::cellUse(effects).winter && mapYear.snow > 0.0f && mapOutdoors;
     }
     // 3.0.25-beta.35 (the owner 11.12 on the drifts page): the drifts' parts that need the map's cells (core
     // snowdrifts: by the walls, round the posts, the roads' kind); the posts' feet read with an outdoor map in winter
-    bool driftCells() const {
-        return effects.seasonSnowdrifts || effects.seasonDriftPosts || effects.seasonRoadSnow != 0;
-    }
+    bool driftCells() const { return trodden::cellUse(effects).drifts; }
     bool driftPostsWanted() const { return driftPostsBy(mapOutdoors, mapYear); }
     bool driftPostsBy(bool open, const seasons::Look& year) const {
         return effects.seasons && effects.seasonSnow && effects.seasonDriftPosts && year.snow > 0.0f && open;
@@ -2970,7 +2967,7 @@ struct Renderer::Impl {
         return effects.seasons && effects.seasonAutumn && mapOutdoors && mapYear.snow <= 0.0f ? mapYear.dry : 0.0f;
     }
     bool troddenWanted() const {
-        return ((effects.troddenPaths || effects.troddenGrass) && mapGrass) || winterWays() || winterMeadow() > 0.0f;
+        return (trodden::cellUse(effects).paths && mapGrass) || winterWays() || winterMeadow() > 0.0f;
     }
     bool troddenMade() const { return trodden.made() && !trodden.made()->texels.empty() && !troddenFailed; }
     bool troddenShown() const { return effects.troddenPaths && mapGrass && troddenMade(); }

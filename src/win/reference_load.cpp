@@ -317,4 +317,12 @@ std::shared_ptr<const refindex::Index> index() {
     return current;
 }
 
+bool none() {
+    Loader& l = loader();
+    EnterCriticalSection(&l.lock);
+    const bool nothing = l.lookedAt != 0 && !l.busy && !l.current;
+    LeaveCriticalSection(&l.lock);
+    return nothing;
+}
+
 }  // namespace uagfx::win::reference

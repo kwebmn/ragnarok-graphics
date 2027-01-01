@@ -134,7 +134,9 @@ refresh.
   alone.
 - **Live.** The driver looks at `uaro-graphics.ini` once a second (`Context::watchSettings`, `core/live_config`).
   Every writer replaces the file whole (`writeFileAtomic`).
-- **Sets.** `core/effect_groups` turns the quality set and its groups into the switches the renderer draws.
+- **Sets.** `core/effect_groups` turns the quality set and its groups into the switches the renderer draws. The driver
+  asks them of `Context::effects()`; `config.effects` is what the file says, which a set leaves unread
+  (`tests/test_effects_in_force.cpp` finds whoever decides by it).
 - **Texts** are in `core/settings/strings.cpp`, three languages a row.
 - **Headers.** `core/config.hpp` and `core/settings/strings.hpp` change often and are included by sources that read a
   member or name a text. A header that only hands them on includes `core/config_choices.hpp` or

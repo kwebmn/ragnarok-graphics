@@ -6,6 +6,9 @@
 #include <cstdlib>
 #include <vector>
 
+#include "core/config.hpp"
+#include "core/effect_groups.hpp"
+#include "core/seasons.hpp"
 #include "core/trodden_paths.hpp"
 #include "shader_text.hpp"
 #include "test.hpp"
@@ -29,6 +32,58 @@ int rowMost(const trodden::Mask& m, int y, int x0, int x1) {
 }
 
 }  // namespace
+
+// 3.0.29-beta.66 (the live check of .65): under a set for the card the file's own switches are not looked at - the
+// winter a strong card draws on the automatic set has its roads, drifts and waves though the file has no seasons
+TEST(trodden_cells_asked_by_the_effects_in_force) {
+    EffectSettings file;
+    file.preset = EffectPreset::Auto;
+    file.seasons = false;
+    CHECK(!trodden::cellUse(file).any());  // what the driver asked by
+    const trodden::CellUse strong = trodden::cellUse(effect_groups::effective(file, 3));
+    CHECK(strong.winter && strong.meadow);
+    CHECK(!strong.paths);  // by hand only
+    CHECK(!trodden::cellUse(effect_groups::effective(file, 1)).any());  // the weak set has no seasons
+    file.preset = EffectPreset::Custom;
+    file.seasons = true;
+    CHECK(trodden::cellUse(effect_groups::effective(file, 1)).winter);  // every switch as the file has it
+}
+
+// Each of the winter's parts brings them by itself: the driver's rule knew of the roads and the paths alone
+TEST(trodden_cells_wanted_by_each_part_of_the_winter) {
+    EffectSettings none;
+    none.seasons = none.seasonSnow = true;
+    none.troddenPaths = none.troddenGrass = false;
+    none.seasonRoads = none.seasonPaths = none.seasonRoofs = false;
+    none.seasonSnowdrifts = none.seasonDriftPosts = none.seasonGrass = false;
+    none.seasonRoadSnow = 0;
+    none.seasonSnowTone = seasons::kToneWhite;
+    CHECK(!trodden::cellUse(none).any());
+    const auto with = [&](auto part) {
+        EffectSettings e = none;
+        part(e);
+        return trodden::cellUse(e);
+    };
+    CHECK(with([](EffectSettings& e) { e.seasonRoads = true; }).winter);
+    CHECK(with([](EffectSettings& e) { e.seasonPaths = true; }).winter);
+    CHECK(with([](EffectSettings& e) { e.seasonRoofs = true; }).winter);
+    CHECK(with([](EffectSettings& e) { e.seasonSnowTone = seasons::kToneSoft; }).winter);
+    const trodden::CellUse drifts = with([](EffectSettings& e) { e.seasonRoadSnow = 1; });
+    CHECK(drifts.winter && drifts.drifts);
+    CHECK(with([](EffectSettings& e) { e.seasonSnowdrifts = true; }).drifts);
+    CHECK(with([](EffectSettings& e) { e.seasonDriftPosts = true; }).drifts);
+    const trodden::CellUse meadow = with([](EffectSettings& e) { e.seasonGrass = true; });
+    CHECK(meadow.meadow && !meadow.winter && meadow.any());
+    const trodden::CellUse noSnow = with([](EffectSettings& e) { e.seasonRoads = true, e.seasonSnow = false; });
+    CHECK(!noSnow.any());
+    const trodden::CellUse noYear = with([](EffectSettings& e) {
+        e.seasonRoads = e.seasonGrass = e.seasonSnowdrifts = true;
+        e.seasons = false;
+    });
+    CHECK(!noYear.any());
+    CHECK(with([](EffectSettings& e) { e.troddenPaths = true, e.seasons = false; }).paths);
+    CHECK(with([](EffectSettings& e) { e.troddenGrass = true, e.seasons = false; }).paths);
+}
 
 TEST(trodden_paths_none_without_two_warps) {
     const walkpath::Cells c = open(20, 20);

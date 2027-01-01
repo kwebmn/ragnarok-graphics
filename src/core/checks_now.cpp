@@ -8,22 +8,27 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.65 (core/seasons snowTone, shaders snowColour)
-        {"snow_tone_29b65", "3.0.29-beta.65", "effects.season_snow_tone",
-         {"The snow no longer glares", "Сніг більше не сліпить", "Снег больше не слепит"},
-         {"On a winter map (Prontera, the fields round it) look at the snow in the usual look and in the anime "
-          "world: it is a little darker than before, with broad waves of light and hollows, and keeps to the same "
-          "colour on the ground, the roofs and the trees. Try the other colours of this setting. A problem - grey or "
-          "dirty snow, violet spots, stripes that move with the camera, or trees and roofs of another white than the "
-          "ground.",
-          "На зимовій карті (Пронтера, поля довкола) подивіться на сніг у звичайному вигляді й в аніме-світі: він "
-          "трохи темніший, ніж раніше, на ньому широкі хвилі світла й западини, і він того самого кольору на землі, "
-          "дахах і деревах. Спробуйте й інші кольори цього налаштування. Проблема - сніг сірий чи брудний, фіолетові "
-          "плями, смуги їдуть разом із камерою, або дерева й дахи іншої білизни, ніж земля.",
-          "На зимней карте (Пронтера, поля вокруг) посмотрите на снег в обычном виде и в аниме-мире: он чуть "
-          "темнее, чем раньше, на нём широкие волны света и ложбины, и он того же цвета на земле, крышах и деревьях. "
-          "Попробуйте и другие цвета этой настройки. Проблема - снег серый или грязный, фиолетовые пятна, полосы "
-          "едут вместе с камерой, или деревья и крыши другой белизны, чем земля."}},
+        // 3.0.29-beta.66 (core/trodden_paths cellUse, shaders snowColour, packedSnow)
+        {"snow_ways_29b66", "3.0.29-beta.66", "effects.season_snow_tone",
+         {"The snow: its colour, roads and drifts", "Сніг: колір, дороги й замети", "Снег: цвет, дороги и сугробы"},
+         {"On a winter map (Prontera, the fields round it) the snow no longer glares: it is a little darker, with "
+          "broad waves of light and hollows, of the same colour on the ground, the roofs and the trees. A second or "
+          "two after the map shows, packed roads, trodden paths, drifts by the walls and the wind's ripples come "
+          "softly into it - with the automatic effects set too, where they were missing. Look in the usual look and "
+          "in the anime world. A problem - grey or dirty snow, yellow or violet spots, a town's square much darker "
+          "than the snow round it, stripes that move with the camera, or no roads in the snow.",
+          "На зимовій карті (Пронтера, поля довкола) сніг більше не сліпить: він трохи темніший, із широкими "
+          "хвилями світла й западинами, того самого кольору на землі, дахах і деревах. За секунду-дві після появи "
+          "карти на ньому м'яко проступають утоптані дороги, стежки, замети біля стін і брижі від вітру - тепер і з "
+          "автоматичним набором ефектів, де їх не було. Гляньте у звичайному вигляді й в аніме-світі. Проблема - "
+          "сніг сірий чи брудний, жовті або фіолетові плями, площа міста значно темніша за сніг довкола, смуги їдуть "
+          "разом із камерою, або доріг у снігу немає.",
+          "На зимней карте (Пронтера, поля вокруг) снег больше не слепит: он чуть темнее, с широкими волнами света "
+          "и ложбинами, того же цвета на земле, крышах и деревьях. Через секунду-две после появления карты на нём "
+          "мягко проступают утоптанные дороги, тропы, сугробы у стен и рябь от ветра - теперь и с автоматическим "
+          "набором эффектов, где их не было. Посмотрите в обычном виде и в аниме-мире. Проблема - снег серый или "
+          "грязный, жёлтые или фиолетовые пятна, площадь города намного темнее снега вокруг, полосы едут вместе с "
+          "камерой, или дорог в снегу нет."}},
         // 3.0.29-beta.65 (core/packet_lengths, pad/core/proto/framer)
         {"merc_29b65", "3.0.29-beta.65", "interface.merc",
          {"Our windows with a mercenary called",

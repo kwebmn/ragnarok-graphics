@@ -9,6 +9,7 @@
 #include "core/debug_views.hpp"
 #include "core/map_load.hpp"
 #include "core/reference_index.hpp"
+#include "core/trodden_paths.hpp"
 #include "win/chat_window.hpp"
 #include "win/game_camera.hpp"
 #include "win/log.hpp"
@@ -52,23 +53,9 @@ void Context::followMap(bool waitForVblank) {
     if ((config.ai.on() && renderer->remote()) || !config.remix)
         if (const std::string map = readGameMap(); map != map_) newMap(map);
     watchNewMapTyping();  // 3.0.17-beta.20, 3.0.18-beta.186
-    // 3.0.25-beta.3 ([effects] trodden_paths, trodden_grass): the map's warps from the reference once it is read - the
-    // renderer joins them over the map's .gat into the paths trodden between them; 3.0.25-beta.4: and for the winter's
-    // roads, paths and 3D grass (the renderer knows the season and the land's winter; the cells tell the map's roads
-    // from its grass)
-    const EffectSettings& ways = config.effects;
-    const bool winterWays =
-        ways.seasons && ((ways.seasonSnow && (ways.seasonRoads || ways.seasonPaths)) || ways.seasonGrass);
-    if ((ways.troddenPaths || ways.troddenGrass || winterWays) && !map_.empty() && warpsSent_ != map_)
-        if (const std::shared_ptr<const refindex::Index> index = reference::index()) {
-            std::vector<std::pair<int, int>> warps;
-            const auto it = index->maps.find(map_);
-            if (it != index->maps.end())
-                for (const refindex::Warp& w : it->second.warps) warps.emplace_back(w.x, w.y);
-            renderer->setMapWarps(map_, warps);
-            warpsSent_ = map_;
-            LOG_INFO("trodden paths: %s's %zu warps to the renderer", map_.c_str(), warps.size());
-        }
+    // 3.0.29-beta.66: by the effects as they are drawn - by the file's own (config.effects) everyone on the automatic
+    // set had none of the winter's ways
+    if (!map_.empty() && warpsSent_ != map_ && trodden::cellUse(effects()).any()) tellWarps();
     tellNextMap();
     if (mapLightAt_ && GetTickCount64() >= mapLightAt_ && knownGameBuild()) {
         mapLightAt_ = 0;
@@ -78,6 +65,23 @@ void Context::followMap(bool waitForVblank) {
         float seen[12];
         watchMapLoad(readGameMap(), readGameCamera(seen), !waitForVblank || mapStarting());
     }
+}
+
+// 3.0.25-beta.3 ([effects] trodden_paths, trodden_grass): the map's warps from the reference once it is read - the
+// renderer joins them over the map's .gat into the paths trodden between them; 3.0.25-beta.4: and for the winter's
+// roads, paths and 3D grass (the renderer knows the season and the land's winter; the cells tell the map's roads from
+// its grass). 3.0.29-beta.66: no reference here - none of them, so that the winter's roads and drifts come all the same
+void Context::tellWarps() {
+    const std::shared_ptr<const refindex::Index> index = reference::index();
+    if (!index && !reference::none()) return;  // being read
+    std::vector<std::pair<int, int>> warps;
+    if (index)
+        if (const auto it = index->maps.find(map_); it != index->maps.end())
+            for (const refindex::Warp& w : it->second.warps) warps.emplace_back(w.x, w.y);
+    renderer->setMapWarps(map_, warps);
+    warpsSent_ = map_;
+    LOG_INFO("trodden paths: %s's %zu warps to the renderer%s", map_.c_str(), warps.size(),
+             index ? "" : " - not known, no reference here: no paths between them");
 }
 
 void Context::newMap(const std::string& map) {
