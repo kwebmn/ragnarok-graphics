@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.66 — what's new · 2027-01-01
+
+- In winter the roads of packed snow, the trodden paths, the drifts by the walls, the wind's ripples and the broad waves of light on the snow are there with the automatic effects set too. Until now the snow lay with it as one even white sheet: the driver looked at a line of the settings file instead of the set. That is also why the waves promised in the last beta did not show.
+- The snow's colour is closer to what was meant. Town squares and streets are no longer darker than the snow round them. In the anime world the joints of the paving hardly show through the snow, and the earth on packed roads is brown, not yellow.
+- The roads and drifts also come when the reference's files have not been downloaded yet.
+
 # uaRO Graphics 3.0.29-beta.65 — what's new · 2027-01-01
 
 - A mercenary no longer switches our windows and the controller off. Before, as long as one was with you, nothing could be put on, taken off or used from our windows, and the controller did nothing until the character entered the game again.
