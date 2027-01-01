@@ -1,3 +1,15 @@
+# uaRO Graphics 3.0.29-beta.58 — what's new · 2027-01-01
+
+- «Guild»: the window keeps its place between games, stands still while you pull its corner, and is given up when you let its title go outside the game's window.
+- «Guild»: its fields take Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V and Delete; a question or an open list no longer comes back with the window closed and opened again; a double click uses a skill only when both presses were on it.
+- «Homunculus» and «Mercenary»: both keep their places between games, a skill you drag shows its own picture at the cursor, a long name ends with dots, and with the controller the hints of its buttons stand in the window.
+- The menu (Esc) and the death screen can be moved like the other windows; «Keys» scrolls on a low screen with «Back» always in sight; a long line of the last hits goes on in a second line.
+- The shop of an NPC: pulling its corner now makes the whole window lower or higher, the list and the cart together, from 6 to 16 rows.
+- «Party settings»: with the controller only the rows really shown are walked, and A and B stand on the buttons.
+- Letters typed with AltGr (the «@» of a Spanish or a Swiss keyboard) come into every field of the new windows.
+- A panel dragged to the very edge of the screen stays at the edge; the little light dots at the ends of underlines are gone; «Friends» no longer counts you among your friends.
+- Inside: a good part of the windows' code is one code now instead of many copies, the controller's buttons among it. Nothing should have changed by that; if a window or a button behaves otherwise, please send a report.
+
 # uaRO Graphics 3.0.29-beta.57 — what's new · 2027-01-01
 
 - «Shop» (an NPC's): a bar beside the wares and the cart shows how much more there is and can be pulled; before, nothing told that a list goes on.
