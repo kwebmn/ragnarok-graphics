@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.64 — what's new · 2027-01-01
+
+- Looking into a room from above in the 3D view: the ceiling's beams no longer hang across it as a dark bar. As the camera comes up to the ceiling they are drawn into it, and from over the ceiling they are not seen at all.
+- Right at the camera the walls and ceilings we add darken softly instead of breaking up into dots.
+- The light of a torch at the picture's side no longer ends in a straight line (Direct3D 12).
+- The inner court of Payon's second castle is under the open sky again: the version before gave its lawn and trees a wooden ceiling.
+- The walls and ceilings of houses are worked out many times faster, so on entering a house its own ground is ready sooner than in the version before.
+
 # uaRO Graphics 3.0.29-beta.63 — what's new · 2027-01-01
 
 - In the 3D view the rooms and the dungeons have walls and ceilings of their own, made anew: every room is closed with its own pictures - its walls with their cornice and plinth go on all round, planks with beams or plaster lie overhead -, a cave gets a roof of its own rock that comes down at the walls and spreads at its pillars. All of it is in the light of the place, in the usual look and in the anime world alike. Before, the walls we added wore the map's commonest picture - in Prontera Castle the floor's tile - and the ceiling was one even tone.
