@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.60 — what's new · 2027-01-01
+
+- «Emotions» with the controller: A shows the emotion at once, and the chat's line stays as it was. In beta.59 A still put the command into the chat's line.
+- «Friends and party»: the names' fields take 23 letters, as the server does. Before, a longer name went nowhere and the button only emptied the field; now a name that could not be sent stays in it.
+- Inside the program: the checks of water, snow, grass, the horizon and the shadows now run the very text the graphics card gets, not a copy of it. The picture is as it was.
+
 # uaRO Graphics 3.0.29-beta.59 — what's new · 2027-01-01
 
 - A question of the game («Are you sure that you want to quit?» and the like): Enter and Esc were the wrong way round - Esc on «No» closed the game, Enter on «Yes» answered no. Now Enter presses the golden button, the arrows move the gold, and Esc always refuses. Where the game itself suggests «No» (deleting the homunculus, dismissing the mercenary), the gold begins on «No».
