@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.77 — what's new · 2027-01-02
+
+- Monsters killed by a skill on the ground (Storm Gust, Meteor Storm, Arrow Shower, traps) now show their experience too: each its own number, flying off it. Monsters that fall together in one pile have one number for them all.
+- The "Hunt panel", the "Collection", the chat's "Events" tab and the kills in the character's block now count what such skills kill, and the damage they do. The target card opens for a monster hit by them as well.
+
 # uaRO Graphics 3.0.29-beta.76 — what's new · 2027-01-02
 
 - The experience over a killed monster is bigger and brighter: gold and blue numbers fly off it as damage does, each in a glow with rays. This is the default look now.
