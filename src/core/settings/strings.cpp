@@ -12497,6 +12497,13 @@ constexpr Entry kTexts[] = {
      "При 100 % слова в них такие же, как во всём интерфейсе, а на высоком экране крупнее"},
     {Text::SimpleExpStrip, "Experience at the bottom", "Досвід унизу екрана", "Опыт внизу экрана"},
     {Text::CharToNext, "To level {1}: {2}", "До {1} рівня: {2}", "До {1} уровня: {2}"},
+    {Text::WhyOtherAi,
+     "The client already has another AI in its AI\\USER_AI folder; ours is not put over it. To try ours, take AI.lua "
+     "and AI_M.lua out of there and restart the game",
+     "У клієнті вже є інший ШІ, у теці AI\\USER_AI; наш поверх нього не кладеться. Щоб спробувати наш, приберіть "
+     "звідти AI.lua і AI_M.lua й перезапустіть гру",
+     "В клиенте уже есть другой ИИ, в папке AI\\USER_AI; наш поверх него не кладётся. Чтобы попробовать наш, уберите "
+     "оттуда AI.lua и AI_M.lua и перезапустите игру"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

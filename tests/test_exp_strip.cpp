@@ -170,6 +170,12 @@ TEST(exp_strip_what_a_bar_says) {
     d.jobNext = 0;
     w = charblock::expWords(d, t, true);
     CHECK(w.pct == t.expMax && w.numbers.empty() && w.toLevel.empty());
+    // 3.0.29-beta.79 (seen in the game: «+2 (0.00 %)», «To level 48: 65 461 · ~> 999 h»): a tiny gain, a slow pace
+    d = fighter();
+    d.baseNow = 4431, d.baseNext = 69892, d.basePerHour = 34;
+    d.gainBase = 2, d.gainShown = 1;
+    w = charblock::expWords(d, t, false);
+    CHECK(w.gain == "+2" && w.time.empty() && w.toLevel == "До 48 рівня: 65\xC2\xA0" "461");
 }
 
 // The words have room in their bar, none upon another, from a window 800 wide to a 4K screen, with the longest numbers

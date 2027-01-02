@@ -40,6 +40,29 @@ TEST(companion_kind_by_class) {
     CHECK(cp::kindOf(6027) == K::Swordsman && cp::kindOf(6047) == K::Swordsman);
 }
 
+// 3.0.29-beta.79: a mercenary gone from the game's sight - its window waits kBackMs of drawn frames for it, then is
+// closed, once; one back before that is waited for anew the next time; a map's loading, its frame seconds long, is no
+// waiting
+TEST(companion_a_mercenary_gone) {
+    cp::Absence a;
+    uint64_t ms = 1000;
+    const auto frames = [&](bool there, uint64_t whole) {  // how often it says so in that time, 50 frames a second
+        int over = 0;
+        for (const uint64_t end = ms + whole; ms < end;) over += a.over(there, ms += 20);
+        return over;
+    };
+    CHECK_EQ(frames(true, 60000), 0);
+    CHECK_EQ(frames(false, cp::kBackMs - 1000), 0);
+    CHECK_EQ(frames(true, 20), 0);  // back
+    CHECK_EQ(frames(false, cp::kBackMs - 1000), 0);
+    CHECK(!a.over(false, ms += 9000));  // a loading
+    CHECK_EQ(frames(false, 500), 0);
+    CHECK_EQ(frames(false, 500), 1);
+    CHECK_EQ(frames(false, 60000), 0);
+    CHECK_EQ(frames(true, 20), 0);
+    CHECK_EQ(frames(false, cp::kBackMs + 20), 1);  // another one
+}
+
 TEST(companion_buttons_are_the_games) {
     CHECK_EQ(cp::gameButton(Who::Homun, Part::Feed), 0xe0);
     CHECK_EQ(cp::gameButton(Who::Homun, Part::Remove), 0xe1);

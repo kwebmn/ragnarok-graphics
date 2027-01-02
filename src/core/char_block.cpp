@@ -93,6 +93,11 @@ std::string share(double part, char decimal) {
     return out + "\xC2\xA0%";
 }
 
+// ... after a number: « · 4,2 %»; "" when it would read as none (3.0.29-beta.79: «+3 · 0,0 %»)
+std::string andShare(double part, char decimal) {
+    return part < 0.0005 ? std::string() : " \xC2\xB7 " + share(part, decimal);
+}
+
 // Its pace: "+4,2 %/год" (under 0,1 % an hour its exp: "+12 345/год"), the time to the level after it (`time`)
 std::string pace(const Exp& e, const Texts& t, bool time) {
     if (e.perHour <= 0 || e.next <= 0) return {};
@@ -115,13 +120,8 @@ std::string expLine(const Exp& e, const Texts& t) {
 
 // The last gain and its part of the level: «+27 (0,04 %)»; "" none
 std::string gained(long long gain, long long next, char decimal) {
-    if (gain <= 0 || next <= 0) return {};
-    char buf[32];
-    const double p = double(gain) / double(next) * 100;
-    std::snprintf(buf, sizeof buf, p >= 10 ? " (%.1f\xC2\xA0%%)" : " (%.2f\xC2\xA0%%)", p);
-    for (char* c = buf; *c; ++c)
-        if (*c == '.') *c = decimal;
-    return "+" + grouped(gain) + buf;
+    return gain <= 0 || next <= 0 ? std::string()
+                                  : "+" + grouped(gain) + ofLevel(double(gain) / double(next), decimal);
 }
 
 // Pointed at an experience row: its line, what is left to the level, the pace an hour, the time to the level, this
@@ -132,17 +132,16 @@ std::vector<std::string> expTip(const Exp& e, const Texts& t) {
     if (numbers(e) && !t.toLevel.empty()) lines.push_back(replaced(t.toLevel, grouped(std::max(0LL, e.next - e.now))));
     if (e.perHour > 0 && e.next > 0) {
         if (!t.perHour.empty())
-            lines.push_back(replaced(t.perHour, grouped(std::llround(e.perHour)) + " \xC2\xB7 " +
-                                                    share(e.perHour / double(e.next), t.decimal)));
+            lines.push_back(replaced(t.perHour, grouped(std::llround(e.perHour)) +
+                                                    andShare(e.perHour / double(e.next), t.decimal)));
         const long long minutes = exprate::minutesTo(e.now, e.next, e.perHour);
         if (e.now >= 0 && minutes >= 0 && !t.levelIn.empty())
             lines.push_back(replaced(t.levelIn, duration(minutes, t.hour, t.minute)));
     }
     if (e.session > 0 && !t.session.empty())
-        lines.push_back(replaced(t.session, grouped(e.session) + (e.next > 0 ? " \xC2\xB7 " +
-                                                                               share(double(e.session) / double(e.next),
-                                                                                     t.decimal)
-                                                                             : std::string())));
+        lines.push_back(replaced(t.session, grouped(e.session) +
+                                                (e.next > 0 ? andShare(double(e.session) / double(e.next), t.decimal)
+                                                            : std::string())));
     if (e.last > 0 && !t.lastGain.empty()) lines.push_back(replaced(t.lastGain, grouped(e.last)));
     return lines;
 }
@@ -334,6 +333,17 @@ std::string percent(float share, char decimal) {
     for (char& c : out)
         if (c == '.') c = decimal;
     return out + "\xC2\xA0%";
+}
+
+std::string ofLevel(double part, char decimal) {
+    const double p = part * 100;
+    if (p < 0.005) return {};
+    char buf[32];
+    std::snprintf(buf, sizeof buf, p >= 10 ? " (%.1f\xC2\xA0%%)" : " (%.2f\xC2\xA0%%)", p);
+    std::string out = buf;
+    for (char& c : out)
+        if (c == '.') c = decimal;
+    return out;
 }
 
 std::string duration(long long minutes, const std::string& hour, const std::string& minute) {

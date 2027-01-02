@@ -47,8 +47,8 @@ double Track::perHour(uint64_t nowMs) const {
 
 long long minutesTo(long long exp, long long next, double perHour) {
     if (next <= 0 || perHour <= 0) return -1;
-    const double minutes = double(std::max(0LL, next - exp)) / perHour * 60.0;
-    return (long long)std::ceil(minutes - 1e-9);
+    const double minutes = std::ceil(double(std::max(0LL, next - exp)) / perHour * 60.0 - 1e-9);
+    return minutes > double(kMostMinutes) ? -1 : (long long)minutes;
 }
 
 }  // namespace uagfx::exprate

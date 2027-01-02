@@ -1353,6 +1353,7 @@ enum class Text : uint16_t {
     WhyExpWords,  // 3.0.29-beta.76
     InterfaceExpStrip, InterfaceExpStripHint, InterfaceExpStripThin, InterfaceExpStripRow, InterfaceExpStripTwo,
     InterfaceExpStripSize, InterfaceExpStripSizeHint, SimpleExpStrip, CharToNext,  // 3.0.29-beta.78
+    WhyOtherAi,                                                                    // 3.0.29-beta.79
     Count
 };
 

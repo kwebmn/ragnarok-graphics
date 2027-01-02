@@ -7,5 +7,6 @@ namespace uagfx::win::homunaifiles {
 // AI is or ours is, never over another one) and its choices into uaro_config.lua; the game takes it after /hoai and
 // /merai. Called each frame, writes only when the choices changed (and once at the start)
 void apply(bool on, const homunai::Choices& c);
+bool another();  // 3.0.29-beta.79: another AI stands there, ours was not put over it (known while homun_ai is on)
 
 }  // namespace uagfx::win::homunaifiles

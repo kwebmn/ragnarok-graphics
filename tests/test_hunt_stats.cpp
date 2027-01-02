@@ -29,6 +29,24 @@ TEST(hunt_stats_numbers) {
     CHECK(l[5] == "Убито 3: Orc Warrior 2 \xC2\xB7 Orc Archer 1");
 }
 
+// 3.0.29-beta.79: a slow hunt - «0 %/h» while the experience grew, a level in «2184:58:12»
+TEST(hunt_a_slow_one) {
+    CHECK(hunt::perHour(40.4, ',') == "40" && hunt::perHour(9.96, ',') == "10" && hunt::perHour(9.94, ',') == "9,9");
+    CHECK(hunt::perHour(0.32, '.') == "0.3" && hunt::perHour(0.1, ',') == "0,1" && hunt::perHour(0.04, ',') == "< 0,1");
+    CHECK(hunt::perHour(0, ',') == "0");
+    hunt::Stats h;
+    h.reset(1000);
+    h.status(47, 4428, 69892, 0, 1000);
+    h.status(47, 4431, 69892, 0, 361000);  // 3 in six minutes
+    hunt::Texts t;
+    t.exp = "Досвід {1} %/год", t.toLevel = "до рівня {1}", t.decimal = ',';
+    const auto line = [&] { return hunt::lines(h.view(361000), t, {})[3]; };
+    CHECK_EQ(line(), std::string("Досвід < 0,1 %/год"));
+    h.status(47, 4528, 69892, 0, 361000);  // 100 in six minutes: 65 hours and a half to the level
+    CHECK_EQ(line(), std::string("Досвід 1,4 %/год \xC2\xB7 до рівня 65:21:50"));
+    CHECK(h.view(1000).secondsToLevel < 0);
+}
+
 // 3.0.13-beta.14 (the owner's pick 46 of «50 идей»): each one's share of the party's damage, the most first, the
 // character's own named «ви»; none without a mate's blow
 TEST(hunt_party_damage_shares) {

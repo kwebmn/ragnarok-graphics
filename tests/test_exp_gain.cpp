@@ -58,6 +58,7 @@ TEST(exp_gain_rising_fading_and_words) {
     CHECK(expgain::text(1234, 567, ',') == "+1\xC2\xA0" "234 Base \xC2\xB7 +567 Job");
     CHECK(expgain::text(0, 567, ',') == "+567 Job");
     CHECK(expgain::text(1234, 0, ',', 0.0005) == "+1\xC2\xA0" "234 Base (0,05\xC2\xA0%)");
+    CHECK(expgain::text(2, 1, ',', 0.00003, 0.0002) == "+2 Base \xC2\xB7 +1 Job (0,02\xC2\xA0%)");  // .29-beta.79
 }
 
 // 3.0.11-beta.246 (R-Q2C54N «строка опыта появляется перед тем как моб убит»): the server deals the hit at once, the

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/exp_rate.hpp"
+
 namespace uagfx::hunt {
 namespace {
 
@@ -100,8 +102,10 @@ View Stats::view(uint64_t now) const {
     if (hours > 0.01) {
         v.levelPerHour = gained_ / hours;
         v.zenyPerHour = static_cast<long long>(double(zeny_ - zenyFrom_) / hours);
-        if (v.levelPerHour > 0.01 && next_ > 0)
-            v.secondsToLevel = static_cast<long long>((100.0 - pctOf(exp_, next_)) / v.levelPerHour * 3600.0);
+        if (v.levelPerHour > 0 && next_ > 0) {
+            const double left = (100.0 - pctOf(exp_, next_)) / v.levelPerHour * 3600.0;
+            if (left <= double(exprate::kMostMinutes * 60)) v.secondsToLevel = static_cast<long long>(left);
+        }
     }
     v.kills = kills_;
     for (const auto& [name, n] : killed_) v.killed.emplace_back(name, n);
@@ -129,6 +133,17 @@ std::string duration(long long s) {
     return buf;
 }
 
+std::string perHour(double levelPerHour, char decimal) {
+    char buf[32];
+    const bool tiny = levelPerHour > 0 && levelPerHour < 0.1;
+    std::snprintf(buf, sizeof buf, levelPerHour > 0 && levelPerHour < 9.95 ? "%.1f" : "%.0f",
+                  tiny ? 0.1 : std::max(0.0, levelPerHour));
+    std::string out = buf;
+    for (char& c : out)
+        if (c == '.') c = decimal;
+    return tiny ? "< " + out : out;
+}
+
 std::string grouped(long long v) {
     const std::string d = std::to_string(v < 0 ? -v : v);
     std::string out = v < 0 ? "\xE2\x88\x92" : "";
@@ -152,9 +167,7 @@ std::vector<std::string> lines(const View& v, const Texts& t, const std::vector<
         shares += (shares.empty() ? "" : " \xC2\xB7 ") + name + " " + std::to_string(v.skills[i].second) + " %";
     }
     out.push_back(shares.empty() ? t.none : shares);
-    char pct[16];
-    std::snprintf(pct, sizeof pct, "%.0f", v.levelPerHour);
-    std::string exp = fill(t.exp, pct);
+    std::string exp = fill(t.exp, perHour(v.levelPerHour, t.decimal));
     if (v.secondsToLevel >= 0) exp += " \xC2\xB7 " + fill(t.toLevel, duration(v.secondsToLevel));
     out.push_back(exp);
     out.push_back(fill(t.zeny, (v.zenyPerHour >= 0 ? "+" : "") + grouped(v.zenyPerHour)));

@@ -346,6 +346,7 @@ void packet(void* connection, uint16_t id, const uint8_t* data) {
         uint32_t unit = 0;
         std::memcpy(&unit, data + 2, 4);
         netsmoothwin::gone(unit);
+        companionwin::gone(unit);  // 3.0.29-beta.79
     }
     if ((id == kMove || id == kOwnMove || id == kAct) && data) {  // 3.0.11-beta.128: held by a lost packet?
         const int late = lateness(s, data, id == kMove ? 12 : id == kOwnMove ? 2 : 10);

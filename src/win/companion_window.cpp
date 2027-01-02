@@ -76,7 +76,8 @@ public:
     void frame(HWND wnd, bool now, unsigned page, double pixels, int w, int h) {
         codePage_ = page;
         turn(now, info.who == Who::Homun ? "homun: [interface] homun" : "merc: [interface] merc");
-        const Facts its = behind.hold(on) && on ? facts(info.who) : Facts{};
+        const uint32_t window = behind.hold(on);
+        const Facts its = there() && window && on ? facts(info.who) : Facts{};
         const bool up = open(its.here(), wnd, pixels, w, h);
         giveUpLost(press_);
         if (!up) return closed();
@@ -87,6 +88,18 @@ public:
             cl::fill(m, info, show, words(info), scale, live.pictures(show.sony));
         });
         if (fresh && tell()) LOG_INFO("%s: its window open - %zu skill(s)", name(), info.skills.size());
+    }
+
+    // 3.0.29-beta.79: has the game one. A homunculus gone it sees to itself; a mercenary's window waits a little for it
+    // (a warp takes it away and brings it back), then closes as the homunculus' does
+    bool there() {
+        if (info.who == Who::Homun || !inGameWorld()) return true;
+        const bool its = hired();
+        if (absence_.over(its, GetTickCount64())) {
+            const bool window = gamewnd::remove(kMercWindow), skills = gamewnd::remove(kMercSkillsWindow);
+            if (window || skills) LOG_INFO("merc: its window closed - it is gone");
+        }
+        return its;
     }
 
     void closed() {
@@ -253,6 +266,7 @@ public:
     }
 
 private:
+    cp::Absence absence_;
     unsigned codePage_ = 0;
     std::vector<int> ids_;  // the skills' in the rows' order; none of those only told of
     windrag::Press press_;  // a skill: its id

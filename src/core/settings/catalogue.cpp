@@ -837,6 +837,8 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.hotbar_sets") parts.push_back(tr(l, Text::WhyHotbarSets));
     if (r.key == "interface.edge_walk") parts.push_back(tr(l, Text::WhyEdgeWalk));  // 3.0.27-beta.16 (idea 22)
     if (r.key == "interface.next_step") parts.push_back(tr(l, Text::WhyNextStep));  // 3.0.27-beta.89
+    if (now.otherAi && (r.key == "interface.homun_ai" || r.under == "interface.homun_ai"))
+        parts.push_back(tr(l, Text::WhyOtherAi));  // 3.0.29-beta.79
     if (r.key == "view3d.near_maps_normal") parts.push_back(tr(l, Text::WhyNearMapsNormal));  // (idea 21)
     // 3.0.28-beta.1 (core/small_world): the world has a size of its own under DLSS, TAA and MSAA - Direct3D 12's all
     if ((r.key == "quality.world_scale" || r.key == "frames.keep_world") && now.direct3d12 &&

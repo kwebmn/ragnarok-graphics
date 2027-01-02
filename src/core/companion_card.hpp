@@ -69,6 +69,19 @@ uint64_t keyOf(const Show& s);
 // The controller's place a step down or up; 0: there still, the rows being others. A mercenary's rows: the usable ones
 int rowFrom(const Info& i, int row, int by);
 
+// 3.0.29-beta.79: a mercenary the game has no more - killed, its contract over, left behind by a warp. One back soon
+// (the warp's end, a walk it lagged in) finds its window as it was; else the window is closed for good, as the game
+// closes a homunculus'. Counted by the frames drawn: a map's loading draws none
+constexpr uint64_t kBackMs = 5000;
+class Absence {
+public:
+    // Each frame: does the game have it. True once - when it has been away for kBackMs
+    bool over(bool there, uint64_t nowMs);
+
+private:
+    uint64_t last_ = 0, away_ = 0;
+};
+
 struct Texts {
     std::string title, level, remove, skillsHead, skillLevel;  // level, skillLevel: «Рівень {1}»
     std::string feed, hunger, closeness, close;                // a homunculus'; close: its closeness' word

@@ -202,15 +202,7 @@ float opacity(uint64_t at, uint64_t ms, uint64_t whole, uint64_t fade) {
 }
 
 std::string text(long long base, long long job, char decimal, double baseOfLevel, double jobOfLevel) {
-    const auto part = [&](double share) -> std::string {
-        if (share < 0) return {};
-        char buf[32];
-        std::snprintf(buf, sizeof buf, share * 100 >= 10 ? " (%.1f\xC2\xA0%%)" : " (%.2f\xC2\xA0%%)", share * 100);
-        std::string out = buf;
-        for (char& c : out)
-            if (c == '.') c = decimal;
-        return out;
-    };
+    const auto part = [&](double share) { return charblock::ofLevel(share, decimal); };
     std::string out;
     if (base > 0) out += "+" + charblock::grouped(base) + " Base" + part(baseOfLevel);
     if (job > 0) out += (out.empty() ? "" : " \xC2\xB7 ") + ("+" + charblock::grouped(job) + " Job" + part(jobOfLevel));

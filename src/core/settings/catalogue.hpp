@@ -70,6 +70,7 @@ struct Now {
                            // view it needs (the entry's note says it once); in the search and «Змінені» it does
     // 3.0.25-beta.13: the computer's calendar - the holiday's parts say their days by it (0: not known, none said)
     int month = 0, day = 0;
+    bool otherAi = false;  // 3.0.29-beta.79: another AI stands where ours would be put (win/homun_ai_files)
 };
 
 // 3.0.21-beta.2 (step 2: the console's laboratory): the trials by area, in the catalogue's order; the diagnostics

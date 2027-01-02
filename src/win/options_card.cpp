@@ -34,6 +34,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_wnd.hpp"
+#include "win/homun_ai_files.hpp"
 #include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/paths.hpp"
@@ -291,6 +292,7 @@ static std::vector<SetRowView> buildRows(const State& s) {
     place.view3d = view3dwin::active();
     place.map = readGameMap();
     place.ownEntry = !searching && !offEntry;
+    place.otherAi = homunaifiles::another();
     {  // 3.0.25-beta.13: the holiday's parts say their days by the computer's calendar
         SYSTEMTIME today;
         GetLocalTime(&today);

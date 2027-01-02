@@ -31,7 +31,6 @@ namespace mb = uagfx::mercblock;
 using settings::Text;
 using uapad::gamewindow::Blocker;
 
-constexpr uint32_t kHired = 0x772F64;  // the game's «a mercenary hired» (its Ctrl+R looks at it)
 constexpr int kFirstClass = 6017, kLastClass = 6046;
 
 mb::Info infoOf(const companionwin::Facts& f, unsigned codePage) {
@@ -139,7 +138,7 @@ Block& its() {
 }  // namespace
 
 bool hired() {
-    if (!inGameWorld() || !read32(kHired)) return false;
+    if (!inGameWorld() || !companionwin::hired()) return false;
     const int cls = companionwin::facts(companion::Who::Merc).known;
     return cls >= kFirstClass && cls <= kLastClass;
 }
@@ -150,7 +149,7 @@ bool toggle() {
         LOG_INFO("merc: its window closed from the block (the game's 0x84 deleted)");
         return true;
     }
-    if (!read32(kHired)) return false;
+    if (!companionwin::hired()) return false;
     const uint32_t made = gamewnd::make(companionwin::kMercWindow);
     LOG_INFO("merc: its window opened from the block (the game's 0x84 %s)", made ? "made" : "not made");
     return made != 0;

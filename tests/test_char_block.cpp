@@ -161,6 +161,39 @@ TEST(char_block_durations) {
     CHECK(charblock::duration(768, "год", "хв") == "13 год" && charblock::duration(70000, "год", "хв") == "> 999 год");
 }
 
+// 3.0.29-beta.79 (seen in the game: «+2 (0.00 %)», «This session +3 · 0.0 %», «+34/h · ~> 999 h»): what would read as
+// nothing is not said
+TEST(char_block_nothing_that_reads_as_none) {
+    using charblock::ofLevel;
+    CHECK(ofLevel(0.0004, ',') == " (0,04\xC2\xA0%)" && ofLevel(0.123, '.') == " (12.3\xC2\xA0%)");
+    CHECK(ofLevel(0.00006, ',') == " (0,01\xC2\xA0%)" && ofLevel(0.00004, ',').empty());
+    CHECK(ofLevel(-1, ',').empty() && ofLevel(0, ',').empty());
+    charblock::Data d = sora();
+    d.baseNow = 4431, d.baseNext = 69892, d.basePerHour = 34, d.baseSession = 3, d.baseLast = 2;
+    d.jobNow = 32970, d.jobNext = 43088, d.jobPerHour = 4309, d.jobSession = 431, d.jobLast = 15;
+    const auto model = [&] {
+        return charblock::model(d, texts(), charblock::View::Full, charblock::Look::Bars, false);
+    };
+    const auto all = [](const std::vector<std::string>& lines) {
+        std::string out;
+        for (const std::string& l : lines) out += l + "|";
+        return out;
+    };
+    charblock::Model m = model();
+    CHECK_EQ(m.baseExp.right, std::string("+34/год"));  // 1 925 hours away
+    CHECK_EQ(m.jobExp.right, std::string("+10,0\xC2\xA0%/год \xC2\xB7 ~2 год 21 хв"));
+    const std::string base = all(m.baseExp.tip), job = all(m.jobExp.tip);
+    CHECK(base.find("За годину +34|") != std::string::npos && base.find("За сесію +3|") != std::string::npos);
+    CHECK(base.find("Рівень через") == std::string::npos);
+    CHECK(base.find("До рівня 65\xC2\xA0" "461|") != std::string::npos);
+    CHECK(job.find("За годину +4\xC2\xA0" "309 \xC2\xB7 10,0\xC2\xA0%|") != std::string::npos);
+    CHECK(job.find("За сесію +431 \xC2\xB7 1,0\xC2\xA0%|") != std::string::npos);
+    CHECK(job.find("Рівень через ~2 год 21 хв|") != std::string::npos);
+    d.gainBase = 2, d.gainJob = 15, d.gainShown = 1;
+    m = model();
+    CHECK(m.baseExp.right == "+2" && m.jobExp.right == "+15 (0,03\xC2\xA0%)");
+}
+
 // 3.0.24-beta.50 (the audit 28.11, item 8: «+4 очки» a word alone on its line): the free points are buttons - the
 // stats' opens «Характеристики», the skills' «Навички»; the other chips (arrows, broken things) words as before
 TEST(char_block_free_points_are_buttons) {

@@ -86,6 +86,9 @@ bool lowHp(const Data& d);  // under a quarter of the most, as the game's own ga
 const char* jobName(int job);  // the server's English (conf/msg_athena.conf 550-620); "" not known
 std::string grouped(long long n);  // "1 482 300", the thousands apart by no-break spaces
 std::string percent(float part, char decimal);  // "46,3 %"
+// What a gain is of the level, in brackets after it: « (0,04 %)», from ten per cent with one decimal; "" when it would
+// read as none (3.0.29-beta.79: «+2 (0,00 %)»)
+std::string ofLevel(double part, char decimal);
 // 3.0.11-beta.141: the time to a level, «12 год 48 хв» - minutes under an hour, hours and minutes under ten hours,
 // whole hours from ten (rounded), «> 999 год» past it; under a minute one
 std::string duration(long long minutes, const std::string& hour, const std::string& minute);

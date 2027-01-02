@@ -38,6 +38,8 @@ private:
 };
 
 // The minutes to the next level from `exp` of `next` at `perHour`, rounded up; < 0 not known (no pace, the last level)
+// or (3.0.29-beta.79) more than kMostMinutes - «~> 999 h» after the first small kill of a session told nothing
+constexpr long long kMostMinutes = 999 * 60;
 long long minutesTo(long long exp, long long next, double perHour);
 
 }  // namespace uagfx::exprate

@@ -15,7 +15,7 @@ struct View {
     double dps10 = 0, dps60 = 0;
     std::vector<std::pair<int, int>> skills;  // skill (0 an attack) and its share of the last minute's damage, %
     double levelPerHour = 0;                  // per cent of a level
-    long long secondsToLevel = -1;            // -1 not known
+    long long secondsToLevel = -1;            // -1 not known, or past exprate::kMostMinutes
     long long zenyPerHour = 0;
     long long seconds = 0;  // since it began
     int kills = 0;
@@ -59,10 +59,14 @@ private:
 struct Texts {
     std::string title, dps, attack, exp, toLevel, zeny, kills, none;
     std::string party{}, me{};  // 3.0.13-beta.14: «Група: {1}», «ви»
+    char decimal = '.';
     // «Полювання · {1}», «DPS {1} · за хв {2}», «удар», «Досвід {1} %/год», «до рівня {1}», «Зені {1}/год»,
     // «Убито {1}: {2}», «—»
 };
 std::string duration(long long seconds);  // «1:05:20», «12:34»
+// 3.0.29-beta.79: a level's per cents an hour, «41»; under ten «4,2», under 0,1 «< 0,1» - not the «0» it read as while
+// the experience grew
+std::string perHour(double levelPerHour, char decimal);
 std::string grouped(long long v);         // «45 000», «−1 200»
 // The panel's lines, top down, the title first; `skillName` a skill's words by its number
 std::vector<std::string> lines(const View& v, const Texts& t, const std::vector<std::string>& skillNames);

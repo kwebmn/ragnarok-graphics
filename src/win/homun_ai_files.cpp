@@ -12,9 +12,14 @@ namespace uagfx::win::homunaifiles {
 namespace {
 
 struct State {
-    bool done = false, wasOn = false;
+    bool done = false, wasOn = false, another = false;
     homunai::Choices last;
 };
+
+State& state() {
+    static State s;
+    return s;
+}
 
 bool same(const homunai::Choices& a, const homunai::Choices& b) {
     return a.aggressive == b.aggressive && a.defend == b.defend && a.skills == b.skills && a.follow == b.follow &&
@@ -38,11 +43,12 @@ bool put(const std::string& path, const std::string& text) {
 }  // namespace
 
 void apply(bool on, const homunai::Choices& c) {
-    static State s;
+    State& s = state();
     if (s.done && on == s.wasOn && same(c, s.last)) return;
     s.done = true;
     s.wasOn = on;
     s.last = c;
+    s.another = false;
     if (!on) return;
     const std::string ai = layout::join(gameDir(), "AI"), user = layout::join(ai, "USER_AI");
     CreateDirectoryA(ai.c_str(), nullptr);
@@ -50,6 +56,9 @@ void apply(bool on, const homunai::Choices& c) {
     const bool mine = put(layout::join(user, "AI.lua"), homunai::aiLua());
     put(layout::join(user, "AI_M.lua"), homunai::aiMLua());
     if (mine) put(layout::join(user, "uaro_config.lua"), homunai::config(c));
+    s.another = !mine;
 }
+
+bool another() { return state().another; }
 
 }  // namespace uagfx::win::homunaifiles

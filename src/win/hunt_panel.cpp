@@ -255,11 +255,12 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
         s.hoverReset = s.reset.contains(px, py);
         s.hoverClose = s.close.contains(px, py);
     }
-    const hunt::Texts t{say(settings::Text::HuntTitle),  say(settings::Text::HuntDps),
-                        say(settings::Text::RecapAttack), say(settings::Text::HuntExp),
-                        say(settings::Text::HuntToLevel), say(settings::Text::HuntZeny),
-                        say(settings::Text::HuntKills),   "\xE2\x80\x94",
-                        say(settings::Text::HuntParty),   say(settings::Text::HuntMe)};  // 3.0.13-beta.14
+    hunt::Texts t{say(settings::Text::HuntTitle),   say(settings::Text::HuntDps),
+                  say(settings::Text::RecapAttack), say(settings::Text::HuntExp),
+                  say(settings::Text::HuntToLevel), say(settings::Text::HuntZeny),
+                  say(settings::Text::HuntKills),   "\xE2\x80\x94",
+                  say(settings::Text::HuntParty),   say(settings::Text::HuntMe)};  // 3.0.13-beta.14
+    t.decimal = language() == settings::Lang::En ? '.' : ',';
     const hunt::View v = s.stats.view(now);
     std::vector<std::string> names;
     for (const auto& [skill, share] : v.skills) names.push_back(skill ? skillinfo::name(skill) : "");

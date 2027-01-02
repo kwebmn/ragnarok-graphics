@@ -95,4 +95,14 @@ int rowFrom(const Info& i, int row, int by) {
     return row;
 }
 
+bool Absence::over(bool there, uint64_t nowMs) {
+    constexpr uint64_t kFrameMs = 250;  // a longer one is a loading's
+    const uint64_t passed = nowMs > last_ ? std::min(nowMs - last_, kFrameMs) : 0;
+    last_ = nowMs;
+    if (there) return away_ = 0, false;
+    const bool before = away_ >= kBackMs;
+    away_ += passed;
+    return !before && away_ >= kBackMs;
+}
+
 }  // namespace uagfx::companion

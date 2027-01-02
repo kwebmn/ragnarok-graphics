@@ -398,6 +398,24 @@ TEST(catalogue_a_row_says_why_it_does_nothing) {
 // для этого игру то надо делать подсказку»; his log: «Пора року» five times in three seconds, the 3D view's «Кут
 // огляду» dragged in the usual view): a row says every reason known for a change not to show now - the other
 // renderer, a row it stands on, the map that has nothing of it, the next map
+// 3.0.29-beta.79: the client ships an AI of its own in AI\\USER_AI, ours is never put over another - the box and what
+// stands under it did nothing for anyone, and did not say so
+TEST(catalogue_our_ai_beside_another) {
+    const Config c;
+    catalogue::Now now;
+    for (const char* key : {"interface.homun_ai", "interface.homun_aggressive", "interface.homun_defend"}) {
+        const catalogue::Row* r = catalogue::find(key);
+        CHECK(r != nullptr);
+        if (!r) continue;
+        now.otherAi = false;
+        CHECK(catalogue::whyNot(*r, c, now, Lang::Uk).find("USER_AI") == std::string::npos);
+        now.otherAi = true;
+        CHECK(catalogue::whyNot(*r, c, now, Lang::Uk).find("USER_AI") != std::string::npos);
+    }
+    const catalogue::Row* other = catalogue::find("interface.hunt_panel");
+    CHECK(other && catalogue::whyNot(*other, c, now, Lang::En).find("USER_AI") == std::string::npos);
+}
+
 TEST(catalogue_a_row_says_why_a_change_does_not_show) {
     const Config on = parseConfig("");
     const auto why = [&](const char* key, const Config& c, const catalogue::Now& now, Lang l = Lang::Uk) {

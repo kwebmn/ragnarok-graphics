@@ -15,7 +15,7 @@ using companion::Who;
 // The game's own windows of them (the manager's place, class, SendMsg), a mercenary's number
 constexpr gamewnd::Known kHomun{gamewnd::kManager + 0x1E4, 0x6981A0, 0x467210};
 constexpr gamewnd::Known kMerc{gamewnd::kManager + 0x1EC, 0x6982D0, 0x468100};
-constexpr int kMercWindow = 0x84;
+constexpr int kMercWindow = 0x84, kMercSkillsWindow = 0x85;
 
 // 3.0.29-beta.58 (the audit 31.12, task 16): what uaRO.exe keeps of a homunculus (at 0x772E38, the server's 0x022e)
 // and of a mercenary (0x772EE0), laid out alike: the name (24 bytes), the stats (ATK MATK HIT CRIT DEF MDEF FLEE), the
@@ -35,6 +35,14 @@ enum Own : size_t {
     kLoyalty = 0, kSummons = 1, kKills = 2, kEnds = 4
 };
 Facts facts(Who w);
+
+// 3.0.29-beta.79: an actor gone from the sight (the server's 0x0080, before the game reads it). uaRO.exe FUN_0054cfc0
+// closes a homunculus' windows at that and takes its «there» back; for a mercenary the same stands under a comparison
+// with the wrong number, which never holds - one killed in a fight, or its contract over, stayed in its block and its
+// window as if alive. So it is taken back here. One seen again (a warp's end, back from out of the sight) the game
+// itself calls hired anew - its own 0x029b, or the packet it is shown by
+void gone(uint32_t unit);
+bool hired();  // the game's «a mercenary hired»: its Ctrl+R looks at it
 
 // 3.0.16-beta.31 (the owner: «делай» - the homunculus' and the mercenary's skills in the new style): their skills as
 // the game keeps them and what its own skills window (UI windows 0x72 / 0x85: class 0x69B9D0 in its kinds 1 and 2,

@@ -59,4 +59,7 @@ TEST(exp_rate_time_to_the_level) {
     CHECK(exprate::minutesTo(0, 100, 7000.0) == 1);
     CHECK(exprate::minutesTo(1000, 5000, 0.0) < 0 && exprate::minutesTo(1000, 5000, -1.0) < 0);
     CHECK(exprate::minutesTo(1000, 0, 100.0) < 0);
+    // 3.0.29-beta.79: past 999 hours nothing is told - «~> 999 h» said no more than that the first kill was a small one
+    CHECK(exprate::minutesTo(0, 999, 1.0) == exprate::kMostMinutes && exprate::minutesTo(0, 1000, 1.0) < 0);
+    CHECK(exprate::minutesTo(0, 2000000000, 1e-12) < 0);  // nor a number larger than its type holds
 }

@@ -8,6 +8,40 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.79 (core/companion_card Absence, win/companion_facts gone, win/companion_window)
+        {"merc_gone_29b79", "3.0.29-beta.79", "interface.merc",
+         {"A mercenary killed leaves the screen",
+          "Загиблий найманець зникає з екрана",
+          "Погибший наёмник исчезает с экрана"},
+         {"Call a mercenary, open its window (Ctrl+R) and let it fall in a fight, or wait for its contract to end: "
+          "its block under your character's goes at once, its window too. They used to stay till the next map, as if "
+          "it were alive. A living mercenary keeps both, over a portal and a teleport as well. A problem - the block "
+          "or the window of a living mercenary vanishes and does not come back.",
+          "Покличте найманця, відкрийте його вікно (Ctrl+R) і дайте йому загинути в бою або дочекайтеся кінця "
+          "контракту: його блок під блоком персонажа зникає одразу, вікно теж. Раніше вони лишалися до наступної "
+          "карти, ніби він живий. У живого найманця обидва на місці, зокрема після порталу й телепорту. Проблема - "
+          "блок чи вікно живого найманця зникає й не повертається.",
+          "Позовите наёмника, откройте его окно (Ctrl+R) и дайте ему погибнуть в бою или дождитесь конца контракта: "
+          "его блок под блоком персонажа исчезает сразу, окно тоже. Раньше они оставались до следующей карты, будто "
+          "он жив. У живого наёмника оба на месте, в том числе после портала и телепорта. Проблема - блок или окно "
+          "живого наёмника исчезает и не возвращается."}},
+        // 3.0.29-beta.79 (core/char_block ofLevel, core/exp_rate kMostMinutes, core/hunt_stats perHour)
+        {"exp_words_29b79", "3.0.29-beta.79", "interface.exp_bars",
+         {"No numbers that say nothing in the experience",
+          "У досвіді немає чисел, які нічого не кажуть",
+          "В опыте нет чисел, которые ничего не говорят"},
+         {"Kill a monster far weaker than you: beside what it gave there is no \"(0.00 %)\", and while the next "
+          "level is more than 999 hours away no time is shown - in the strip at the bottom, in its tip and in the "
+          "character block. The hunt panel (Ctrl+H) tells a slow pace too: 0.3 %/h, not 0. A problem - such a number "
+          "is still there, or the time is missing at a good pace.",
+          "Убийте монстра, значно слабшого за вас: поруч із досвідом за нього немає «(0,00 %)», а поки до рівня "
+          "понад 999 годин, час не показується - у смужці внизу, у її підказці та в блоці персонажа. «Панель "
+          "полювання» (Ctrl+H) каже й повільний темп: 0,3 %/год, а не 0. Проблема - таке число все ще є або часу "
+          "немає за доброго темпу.",
+          "Убейте монстра, намного слабее вас: рядом с опытом за него нет «(0,00 %)», а пока до уровня больше 999 "
+          "часов, время не показывается - в полоске внизу, в её подсказке и в блоке персонажа. «Панель охоты» "
+          "(Ctrl+H) говорит и медленный темп: 0,3 %/ч, а не 0. Проблема - такое число всё ещё есть или времени нет "
+          "при хорошем темпе."}},
         // 3.0.29-beta.78 (core/exp_strip, uikit/exp_strip_live, win/exp_bars, win/hud_edit setFoot)
         {"exp_strip_29b78", "3.0.29-beta.78", "interface.exp_bars_look",
          {"The experience at the bottom says how much and how long",
