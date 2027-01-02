@@ -73,6 +73,33 @@ body { width: 400px; height: 200px; background-color: #f6f8fc; font-family: Plex
     rmlhost::close(doc);
 }
 
+// 3.0.29-beta.81: the hunt panel's three long names ran out over its edge, nothing clipping them, and no check said
+// so - a line that never wraps and ends past the window's edge is a problem; a short one, one clipped with «…», one
+// that wraps and one whose box itself stands outside (put there) are not
+TEST(uikit_ui_check_finds_words_over_the_edge) {
+    const char* rml = R"RML(<rml><head><style>
+body { width: 200px; height: 200px; background-color: #f6f8fc; font-family: Plex; font-size: 14px; color: #181c26; }
+div { display: block; position: absolute; left: 10px; width: 180px; height: 20px; }
+.one { white-space: nowrap; }
+.right { white-space: nowrap; text-align: right; }
+.dots { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aside { white-space: nowrap; left: 210px; }
+</style></head><body><div class="one">High Priest Magaleta and Assassin Cross Eremes</div>
+<div class="one" style="top: 20px;">Lunatic</div><div class="right" style="top: 40px;">Poring</div>
+<div class="dots" style="top: 60px;">High Priest Magaleta or Assassin Cross Eremes</div>
+<div style="top: 80px;">High Priest Magaleta then Assassin Cross Eremes</div>
+<div class="aside">High Priest Magaleta beside Assassin Cross Eremes</div></body></rml>)RML";
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(rml, nullptr, 0, 0, &error);
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    rmlhost::update();
+    const std::vector<uikit::uicheck::Word> bad = uikit::uicheck::problems(doc);
+    CHECK_EQ(bad.size(), size_t(1));
+    if (bad.size() == 1) CHECK(bad[0].text.find(" and ") != std::string::npos && bad[0].beyond && !bad[0].cut);
+    rmlhost::close(doc);
+}
+
 // The live sheets' grounds are boxes of their own beside the words (the HUD's: uisheet's painted boxes), not their
 // parents: a word's ground is whatever was drawn before it under its middle
 TEST(uikit_ui_check_grounds_drawn_beside_the_words) {

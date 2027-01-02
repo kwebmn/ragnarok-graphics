@@ -7,7 +7,8 @@
 
 // 3.0.24-beta.34 (the plan 2026-11-27-mcp-full-test, task 4; R-8BCJAH): a window's words as RmlUi
 // lays and colours them - each one's box, its colour against the grounds under it (over the world's), whether its box
-// cuts it; the faint and the cut ones its problems. The MCP's ui tool in the game, the host tests alike
+// cuts it, whether it stands out of its window; the faint, the cut and the ones standing out its problems. The MCP's ui
+// tool in the game, the host tests alike
 namespace uagfx::uikit::uicheck {
 
 struct Rgbf {
@@ -19,6 +20,7 @@ struct Word {
     unsigned colour = 0, ground = 0;   // as drawn over `world`, 0xRRGGBB
     float contrast = 0;                // WCAG's, 1-21
     bool cut = false;                  // wider than its box, the box clipping it
+    bool beyond = false;               // 3.0.29-beta.81: running out over its window's edge, nothing clipping it
     bool seen = true;                  // 3.0.27-beta.84: false - scrolled out of its list's view
 };
 // 3.0.24-beta.50 (the owner's «делай все», item 2; the audit 28.11: the light theme's icons white on white were not
@@ -27,7 +29,8 @@ struct Word {
 using InkOf = std::function<bool(const std::string& src, unsigned& rgb)>;
 std::vector<Word> words(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkOf = {});
 constexpr float kLeastContrast = 3.0f;
-// The words seen that are under kLeastContrast or cut (`world` the picture under the window - mid grey for the game's)
+// The words seen that are under kLeastContrast, cut or standing out (`world` the picture under the window - mid grey
+// for the game's)
 std::vector<Word> problems(Rml::ElementDocument* doc, Rgbf world = Rgbf{0.45f, 0.45f, 0.45f},
                            const InkOf& inkOf = {});
 

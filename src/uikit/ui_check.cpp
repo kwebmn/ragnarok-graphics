@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <RmlUi/Core.h>
+#include <RmlUi/Core/ElementUtilities.h>
 
 namespace uagfx::uikit::uicheck {
 namespace {
@@ -62,6 +63,26 @@ bool clipped(Rml::Element* e) {
         if (p == e->GetOwnerDocument()) break;
     }
     return false;
+}
+
+// 3.0.29-beta.81: a line that never wraps, clipped by nothing, its box within the window and its words out over the
+// window's edge - the hunt panel's three long names
+bool standsOut(Rml::Element* e, Rml::ElementText* t, const std::string& text) {
+    const Rml::Style::WhiteSpace wraps = e->GetComputedValues().white_space();
+    if (wraps != Rml::Style::WhiteSpace::Nowrap && wraps != Rml::Style::WhiteSpace::Pre) return false;
+    Rml::ElementDocument* doc = e->GetOwnerDocument();
+    for (Rml::Element* p = e; p; p = p->GetParentNode()) {
+        if (p->GetComputedValues().overflow_x() != Rml::Style::Overflow::Visible) return false;
+        if (p == doc) break;
+    }
+    constexpr float kSlack = 1.5f;
+    const float left = doc->GetAbsoluteOffset(Rml::BoxArea::Border).x - kSlack;
+    const float right = left + doc->GetBox().GetSize(Rml::BoxArea::Border).x + 2 * kSlack;
+    const float box = e->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+    if (box < left || box + e->GetBox().GetSize(Rml::BoxArea::Border).x > right) return false;  // put there on purpose
+    const size_t from = text.find_first_not_of(" \n\t"), to = text.find_last_not_of(" \n\t");
+    const float at = t->GetAbsoluteOffset(Rml::BoxArea::Border).x;
+    return at < left || at + float(Rml::ElementUtilities::GetStringWidth(e, text.substr(from, to - from + 1))) > right;
 }
 
 // 3.0.27-beta.84: what of the screen the boxes round an element let be seen - a list shows its rows in its own box
@@ -125,6 +146,7 @@ void walk(Rml::Element* e, const View& around, Rgbf world, const std::vector<Pai
             const Rml::Style::ComputedValues& v = e->GetComputedValues();
             w.cut = (clipped(e) && v.text_overflow() == Rml::Style::TextOverflow::Clip) ||
                     v.display() == Rml::Style::Display::Flex;
+            w.beyond = !w.cut && standsOut(e, t, text);
             w.seen = around.holds(mid);
             out.push_back(std::move(w));
             continue;
@@ -155,7 +177,7 @@ std::vector<Word> words(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkO
 std::vector<Word> problems(Rml::ElementDocument* doc, Rgbf world, const InkOf& inkOf) {
     std::vector<Word> out;
     for (Word& w : words(doc, world, inkOf))
-        if (w.seen && (w.contrast < kLeastContrast || w.cut)) out.push_back(std::move(w));
+        if (w.seen && (w.contrast < kLeastContrast || w.cut || w.beyond)) out.push_back(std::move(w));
     return out;
 }
 

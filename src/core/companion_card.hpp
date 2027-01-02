@@ -72,14 +72,21 @@ int rowFrom(const Info& i, int row, int by);
 // 3.0.29-beta.79: a mercenary the game has no more - killed, its contract over, out of sight. One back soon (a walk it
 // lagged in) finds its window as it was; else the window is closed for good, as the game closes a homunculus'.
 // 3.0.29-beta.80: a map's change takes all of the game's windows away - one that was open then is opened again as its
-// companion is back, as the bag and the equipment stay. Counted by the frames drawn: a map's loading draws none
+// companion is back, as the bag and the equipment stay. Counted by the frames drawn of the map.
+// 3.0.29-beta.81: nothing is decided while the game's map start runs. uaRO.exe drops its windows before the loading
+// picture and takes its «there» back at the start's very end (0x559030, FUN_0055a5b0): in the picture's frames the
+// companion is the old map's yet, and a window opened then went away again with the start's end
 constexpr uint64_t kBackMs = 5000;
 enum class Turn : uint8_t { Stay, Open, Close };
 class Attendance {
 public:
+    struct Seen {               // what a frame finds
+        bool starting = false;  // the game's map start runs: its loading picture is what is drawn
+        bool window = false;    // the game's window of the companion is there
+        bool there = false;     // the game has the companion
+    };
     void mapChange(bool open);  // another map (or this one anew) begins: was its window open
-    // Each frame: is the game's window there, does the game have the companion. Open and Close are told once
-    Turn turn(bool window, bool there, uint64_t nowMs);
+    Turn turn(const Seen& now, uint64_t nowMs);  // each frame; Open and Close are told once
 
 private:
     uint64_t last_ = 0, away_ = 0, carriedFor_ = 0;

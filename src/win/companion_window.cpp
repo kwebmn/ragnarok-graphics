@@ -20,6 +20,7 @@
 #include "win/game_wnd.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/placed_part.hpp"
 #include "win/words.hpp"
 
@@ -95,7 +96,7 @@ public:
     bool attend(uint32_t window) {
         if (!inGameWorld()) return true;
         const bool homun = info.who == Who::Homun, its = present(info.who);
-        const cp::Turn turn = attendance_.turn(window != 0, its, GetTickCount64());
+        const cp::Turn turn = attendance_.turn({mapStarting(), window != 0, its}, GetTickCount64());
         if (turn == cp::Turn::Open) {
             const bool made = gamewnd::make(homun ? kHomunWindow : kMercWindow) != 0;
             if (tell())
@@ -106,7 +107,7 @@ public:
         }
         return homun || its;
     }
-    void mapChange() { attendance_.mapChange(on && shown); }
+    void mapChange() { attendance_.mapChange(on && its_.now() != 0); }
 
     void closed() {
         if (press_.dragging) windrag::clear();

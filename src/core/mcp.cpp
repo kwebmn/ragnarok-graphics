@@ -163,9 +163,10 @@ const std::vector<Tool>& table() {
          R"({"type":"object","properties":{"seconds":{"type":"integer","minimum":1,"maximum":60}}})"},
         {"ui",
          "The interface's open windows (uaUI) checked: each one's words too faint to read (under 3:1 against what "
-         "lies under them, the game's picture taken mid grey) or cut by their box - their text, place, colours and "
-         "contrast. `doc`: one window by its name (the windows tool lists them); `all`: every word of it, not only "
-         "the faint and the cut. `draw` instead of them, until the game ends: how the windows nothing changed in are "
+         "lies under them, the game's picture taken mid grey), cut by their box or running out over their window's "
+         "edge (beyond) - their text, place, colours and contrast. `doc`: one window by its name (the windows tool "
+         "lists them); `all`: every word of it, not only those. `draw` instead of them, until the game ends: how the "
+         "windows nothing changed in are "
          "drawn - kept (their last pictures, as built), checked (drawn and compared in every frame) or all (drawn in "
          "every frame); the answer tells the ones that changed unseen.",
          R"({"type":"object","properties":{"doc":{"type":"string","maxLength":60},"all":{"type":"boolean"},)"

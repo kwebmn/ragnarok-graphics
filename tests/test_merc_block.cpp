@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "core/merc_block.hpp"
+#include "core/settings/strings.hpp"
+#include "plex_face.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -33,6 +35,20 @@ TEST(merc_block_layout_and_hit) {
     CHECK(folded.kind.w > 150 && folded.kind.x + folded.kind.w <= folded.level.x + 0.5f);
     CHECK(folded.name.w > 120 && folded.name.x + folded.name.w <= folded.hpText.x + 0.5f);
     CHECK_EQ(mercblock::layout(0, 168, 400, 1.6f).w, 400);  // a wider one: as wide
+}
+
+// 3.0.29-beta.81: «Mercenary swordsman» lost its last letter beside the level - every kind's title and the highest
+// level of the server's mercenaries have room in each language, two pixels more: Windows sets a letter at whole ones
+TEST(merc_block_its_title_has_room) {
+    using settings::Lang;
+    using settings::Text;
+    const mercblock::Layout L = mercblock::layout(0, 0, 0, 1.0f);
+    for (const Lang l : {Lang::En, Lang::Uk, Lang::Ru}) {
+        for (const Text kind : {Text::MercArcher, Text::MercSpearman, Text::MercSwordsman})
+            CHECK(plexface::width(settings::tr(l, kind), 12, true) + 2 <= L.kind.w);
+        const std::string level = settings::fmt(settings::tr(l, Text::MercLevelShort), {"99"});
+        CHECK(plexface::width(level, 11, false) + 2 <= L.level.w);
+    }
 }
 
 TEST(merc_block_picture_and_words) {

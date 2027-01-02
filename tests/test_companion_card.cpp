@@ -48,17 +48,23 @@ struct Frames {
     uint64_t ms = 1000;
     std::string run(bool window, bool there, uint64_t whole) {
         std::string told;
-        for (const uint64_t end = ms + whole; ms < end;) told += letter(a.turn(window, there, ms += 20));
+        for (const uint64_t end = ms + whole; ms < end;) told += letter(a.turn({false, window, there}, ms += 20));
         return told;
     }
-    std::string loading(bool window, bool there) { return letter(a.turn(window, there, ms += 9000)); }
+    // A map's loading: the frames of its picture, the game's map start under way
+    std::string loading(bool window, bool there) {
+        std::string told;
+        for (int i = 0; i < 40; ++i) told += letter(a.turn({true, window, there}, ms += 200));
+        return told;
+    }
+    std::string slow(bool window, bool there) { return letter(a.turn({false, window, there}, ms += 9000)); }
     static std::string letter(cp::Turn t) { return t == cp::Turn::Open ? "o" : t == cp::Turn::Close ? "c" : ""; }
 };
 
 }  // namespace
 
 // 3.0.29-beta.79: a mercenary gone from the game's sight - its window waits kBackMs of drawn frames for it, then is
-// closed, once; one back before that is waited for anew the next time; a map's loading, its frame seconds long, is no
+// closed, once; one back before that is waited for anew the next time; a map's loading, a frame seconds long, is no
 // waiting
 TEST(companion_a_mercenary_gone) {
     Frames f;
@@ -67,6 +73,7 @@ TEST(companion_a_mercenary_gone) {
     CHECK_EQ(f.run(true, true, 20), "");  // back
     CHECK_EQ(f.run(true, false, cp::kBackMs - 1000), "");
     CHECK_EQ(f.loading(true, false), "");
+    CHECK_EQ(f.slow(true, false), "");
     CHECK_EQ(f.run(true, false, 500), "");
     CHECK_EQ(f.run(true, false, 500), "c");
     CHECK_EQ(f.run(false, false, 60000), "");
@@ -74,26 +81,32 @@ TEST(companion_a_mercenary_gone) {
     CHECK_EQ(f.run(true, false, cp::kBackMs + 20), "c");  // another one
 }
 
-// 3.0.29-beta.80: its window open as the map changes is open on the next map, as the bag's is
+// 3.0.29-beta.80: its window open as the map changes is open on the next map, as the bag's is. 3.0.29-beta.81 (on
+// another map it was not): uaRO.exe has the windows gone and the companion still there while its loading picture is
+// drawn - one opened then goes away with the start's end
 TEST(companion_its_window_over_a_map_change) {
     Frames f;
     f.run(true, true, 1000);
     f.a.mapChange(true);
     CHECK_EQ(f.run(true, true, 100), "");  // the map before is still drawn
-    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.loading(false, true), "");
     CHECK_EQ(f.run(false, false, 300), "");  // not told of yet
     CHECK_EQ(f.run(false, true, 1000), "o");
     CHECK_EQ(f.run(true, true, 1000), "");
     CHECK_EQ(f.run(false, true, 1000), "");  // closed by the player
     f.a.mapChange(false);
-    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.loading(false, true), "");
     CHECK_EQ(f.run(false, true, 1000), "");  // it was not open
     f.a.mapChange(true);
-    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.loading(false, true), "");
     f.a.mapChange(false);  // thrown on at once: not opened again yet
-    CHECK_EQ(f.loading(false, true), "o");
+    CHECK_EQ(f.loading(false, true), "");
+    CHECK_EQ(f.run(false, true, 20), "o");
+    f.a.mapChange(true);  // this map anew: the windows gone, no picture
+    CHECK_EQ(f.run(false, false, 300), "");
+    CHECK_EQ(f.run(false, true, 20), "o");
     f.a.mapChange(true);  // the contract over meanwhile: nothing to open, and no later one's window by itself
-    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.loading(false, true), "");
     CHECK_EQ(f.run(false, false, cp::kBackMs + 20), "c");
     CHECK_EQ(f.run(false, true, 1000), "");
     f.a.mapChange(true);  // the next map soon after one waited in for long: the wait begins anew

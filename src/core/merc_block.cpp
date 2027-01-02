@@ -12,6 +12,7 @@ namespace uagfx::mercblock {
 namespace {
 
 constexpr float kWidth = 220, kHeight = 84, kPad = 10;
+constexpr float kLevel = 38;  // 3.0.29-beta.81: «Рів. 99», no more - «Mercenary swordsman» lost its last letter
 constexpr uint32_t kText = 0xEEF2F8;
 constexpr uint32_t kMuted = 0x9AA3B5, kWarm = 0xE8A25B;
 constexpr int kEndingSeconds = 5 * 60;
@@ -39,8 +40,8 @@ Layout layout(int left, int top, int width, float scale) {
     L.glass = panel::Box{0, 0, w, kHeight * s};
     const float in = w - 2 * kPad * s;
     L.icon = panel::Box{kPad * s, 8 * s, 24 * s, 24 * s};
-    L.kind = panel::Box{(kPad + 32) * s, 6 * s, in - 32 * s - 50 * s, 16 * s};
-    L.level = panel::Box{w - kPad * s - 50 * s, 6 * s, 50 * s, 16 * s};
+    L.kind = panel::Box{(kPad + 32) * s, 6 * s, in - (32 + kLevel) * s, 16 * s};
+    L.level = panel::Box{w - (kPad + kLevel) * s, 6 * s, kLevel * s, 16 * s};
     L.name = panel::Box{(kPad + 32) * s, 22 * s, in - 32 * s - 80 * s, 14 * s};
     L.hpText = panel::Box{w - kPad * s - 80 * s, 22 * s, 80 * s, 14 * s};
     L.hp = panel::Box{kPad * s, 42 * s, in, 7 * s};

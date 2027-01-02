@@ -8,24 +8,36 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.80 (core/game_packets ownSide, core/hunt_stats, core/companion_card Attendance)
+        // 3.0.29-beta.81 (core/companion_card Attendance, win/companion_window)
+        {"companion_window_29b81", "3.0.29-beta.81", "interface.homun",
+         {"The window of a homunculus or mercenary stays after a portal",
+          "Вікно гомункула чи найманця лишається після порталу",
+          "Окно гомункула или наёмника остаётся после портала"},
+         {"Open the window of your homunculus (Alt+R) or mercenary (Ctrl+R) and go through a portal: on the next "
+          "map it is open again within a moment, as the bag is. In beta.80 that worked only within one map. Closed "
+          "by hand, it stays closed. A problem - it is not there on the next map, or it opens though you had closed "
+          "it.",
+          "Відкрийте вікно гомункула (Alt+R) чи найманця (Ctrl+R) і пройдіть крізь портал: на новій карті воно за "
+          "мить знову відкрите, як і сумка. У beta.80 це працювало лише в межах однієї карти. Закрите вами лишається "
+          "закритим. Проблема - на новій карті його немає або воно відкривається, хоча ви його закрили.",
+          "Откройте окно гомункула (Alt+R) или наёмника (Ctrl+R) и пройдите через портал: на новой карте оно через "
+          "мгновение снова открыто, как и сумка. В beta.80 это работало только в пределах одной карты. Закрытое вами "
+          "остаётся закрытым. Проблема - на новой карте его нет или оно открывается, хотя вы его закрыли."}},
+        // 3.0.29-beta.80 (core/game_packets ownSide, core/hunt_stats)
         {"companions_29b80", "3.0.29-beta.80", "interface.hunt_panel",
          {"Kills of your homunculus or mercenary count as yours",
           "Убиті гомункулом чи найманцем зараховуються вам",
           "Убитые гомункулом или наёмником засчитываются вам"},
          {"Turn on the hunt panel (Ctrl+H) and let your homunculus or your mercenary fight: its kills are counted "
           "there, in the collection and in the chat, and among the shares of the damage there is its own. The time "
-          "to the level there is told as in the strip at the bottom: \"level in ~34 h\". Its window (Alt+R, Ctrl+R), "
-          "if it was open, is open after a portal and a teleport too. A problem - its kills are not counted, or its "
-          "window is gone on the next map.",
+          "to the level there is told as in the strip at the bottom: \"level in ~34 h\". A problem - its kills are "
+          "not counted, or the time is not told.",
           "Увімкніть «Панель полювання» (Ctrl+H) і дайте повоювати гомункулу чи найманцю: убиті ним рахуються там, "
           "у колекції та в чаті, а серед часток урону є його власна. Час до рівня там тепер як у смужці внизу: «до "
-          "рівня ~34 год». Його вікно (Alt+R, Ctrl+R), якщо було відкрите, відкрите й після порталу та телепорту. "
-          "Проблема - убиті ним не рахуються або його вікна немає на наступній карті.",
+          "рівня ~34 год». Проблема - убиті ним не рахуються або часу немає.",
           "Включите «Панель охоты» (Ctrl+H) и дайте повоевать гомункулу или наёмнику: убитые им считаются там, в "
           "коллекции и в чате, а среди долей урона есть его собственная. Время до уровня там теперь как в полоске "
-          "внизу: «до уровня ~34 ч». Его окно (Alt+R, Ctrl+R), если было открыто, открыто и после портала и "
-          "телепорта. Проблема - убитые им не считаются или его окна нет на следующей карте."}},
+          "внизу: «до уровня ~34 ч». Проблема - убитые им не считаются или времени нет."}},
         // 3.0.29-beta.79 (core/companion_card Attendance, win/companion_facts gone, win/companion_window)
         {"merc_gone_29b79", "3.0.29-beta.79", "interface.merc",
          {"A mercenary killed leaves the screen",
