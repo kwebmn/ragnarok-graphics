@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.91 — what's new · 2027-01-02
+
+- The circle is alive now: the character in it looks aside now and then and flinches at a blow, the HP splashes, and what was lost stays a moment as a light stripe. In beta.90 it stood still unless “Smooth motion of windows and buttons” was on.
+- The low HP warning under the circle now fits its plate.
+
 # uaRO Graphics 3.0.29-beta.90 — what's new · 2027-01-02
 
 - The character block folded to a circle looks new: the HP is poured round your character, splashes at blows and goes red when little is left, the SP is a ring. Inside is the character itself with its hair and headgear: it looks aside, flinches at blows and stands half-turned in a fight.
