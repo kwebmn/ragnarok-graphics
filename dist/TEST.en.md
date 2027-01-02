@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.85 — what's new · 2027-01-02
+
+- Windows stay as they were after a portal: in the same places and in the same order, the one that was in front is in front, and Esc closes it first. Before, a portal shuffled them - the bag, the skills, the status, a mercenary's window - and moved those standing one over another. The search typed in the bag stays too.
+
 # uaRO Graphics 3.0.29-beta.84 — what's new · 2027-01-02
 
 - After a portal the window of your homunculus or mercenary has its place among the open windows again: the one that was in front is in front, and Esc closes it first. Beta.83 put it behind the others every time.
