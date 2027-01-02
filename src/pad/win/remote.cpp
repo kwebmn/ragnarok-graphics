@@ -5,11 +5,14 @@
 #include <atomic>
 #include <cstdlib>
 
+#include "pad/core/logic/mouse_gate.hpp"
+
 namespace uapad::remote {
 namespace {
 
 SRWLOCK g_lock = SRWLOCK_INIT;  // MinGW here has no std::mutex
 Mouse g_mouse;
+RemotePress g_press;
 PadState g_pad;
 std::atomic<uint8_t> g_mods{0};  // 1 Ctrl, 2 Shift, 4 Alt
 std::atomic<int> g_key{0};
@@ -26,9 +29,22 @@ void setMouse(const Mouse& m) {
     ReleaseSRWLockExclusive(&g_lock);
 }
 
+void press() {
+    AcquireSRWLockExclusive(&g_lock);
+    g_press.begin();
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
+void claim(uint8_t buttons) {
+    AcquireSRWLockExclusive(&g_lock);
+    g_press.take(buttons);
+    ReleaseSRWLockExclusive(&g_lock);
+}
+
 Mouse mouse() {
     AcquireSRWLockShared(&g_lock);
-    const Mouse m = g_mouse;
+    Mouse m = g_mouse;
+    m.buttons = g_press.shown(m.buttons);
     ReleaseSRWLockShared(&g_lock);
     return m;
 }

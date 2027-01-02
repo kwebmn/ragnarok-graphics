@@ -17,6 +17,10 @@ struct Mouse {
     uint8_t buttons = 0;  // the device's: 1 left, 2 right
 };
 void setMouse(const Mouse& m);
+// A press of it to come, before its window message; a part of the driver's took it (bit i: the device's button i) -
+// that one is not among mouse()'s buttons (uapad::RemotePress)
+void press();
+void claim(uint8_t buttons);
 Mouse mouse();
 // 3.0.29-beta.69 (the 3D view's distance could not be checked: WM_MOUSEWHEEL reaches the driver's own windows alone,
 // the game counts its device's): the wheel's notches for the game while that mouse is on, + away from the hand, - to

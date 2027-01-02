@@ -11,12 +11,14 @@
 #include "core/exp_rate.hpp"
 #include "core/exp_strip.hpp"
 #include "core/hash64.hpp"
+#include "core/hud_tip.hpp"
 #include "core/ui_style.hpp"
 #include "win/char_block.hpp"
 #include "win/chat_window.hpp"
 #include "win/exp_gain.hpp"
 #include "win/game_camera.hpp"
 #include "win/hud_edit.hpp"
+#include "win/hud_tip.hpp"
 #include "win/log.hpp"
 #include "win/uaui.hpp"
 #include "win/window_stack.hpp"
@@ -31,25 +33,6 @@ namespace live = uagfx::uikit::expbar;
 
 constexpr ULONGLONG kTipMs = 300;
 
-// 3.0.26-beta.33 (the MCP check 15.12: the tip drawn under the chat's bottom line): the tip in a document of its own on
-// the top layer - the strip's is the parts' (z 3), drawn before the chat and the windows. Over the strip, at the cursor
-const char* kTipDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
-<body class="xb" data-style-width="w + 'px'" data-style-height="h + 'px'">
-<div class="tip" data-style-left="tip_x + 'px'" data-style-bottom="sh + 'px'" data-style-width="tip_w + 'px'">
- <div class="line" data-for="l : lines">{{l}}</div>
-</div>
-</body></rml>)RML";
-
-struct Tip {
-    uaui::Doc doc;
-    bool failed = false;
-    float w = 0, h = 0, sh = 0, x = 0, width = 0;
-    std::vector<Rml::String> lines;
-    uint64_t key = 0;
-    ULONGLONG since = 0;
-    int bar = -1;  // the one pointed at
-};
-
 struct State {
     bool told = false, on = false, shown = false;
     Look look;
@@ -58,7 +41,8 @@ struct State {
     uaui::Doc doc;
     live::Model model;
     uint64_t key = 0;
-    Tip tip;
+    int pointed = -1;  // the bar pointed at, one of them since when
+    ULONGLONG since = 0;
 };
 
 State& state() {
@@ -76,9 +60,8 @@ std::string labelOf(const cb::Data& d, const cb::Texts& t, const expgain::Label&
 
 void hide(State& s) {
     s.shown = false;
-    s.tip.bar = -1;
+    s.pointed = -1;
     s.doc.show(false);
-    s.tip.doc.show(false);
     hudedit::setFoot(0);
 }
 
@@ -127,8 +110,8 @@ void drawStrip(State& s, const cb::Data& d, const cb::Texts& t, const expdigits:
     s.doc.show(true);
 }
 
-void drawTip(State& s, const cb::Data& d, const cb::Texts& t, double k, float part) {
-    Tip& u = s.tip;
+// What the bar pointed at says, over the strip at the cursor
+void sayTip(State& s, const cb::Data& d, const cb::Texts& t, double k) {
     int cx = 0, cy = 0, bar = -1;
     if (readHoverCursor(cx, cy)) {
         const float px = float(cx) * float(k), py = float(cy) * float(k);
@@ -136,44 +119,16 @@ void drawTip(State& s, const cb::Data& d, const cb::Texts& t, double k, float pa
                           chatwin::pointerOverChat() || windowstack::covers(int(px), int(py)));
     }
     const ULONGLONG now = GetTickCount64();
-    if ((bar < 0) != (u.bar < 0)) u.since = now;
-    u.bar = bar;
-    std::vector<std::string> lines;
-    if (bar >= 0 && now - u.since >= kTipMs)
-        lines = s.strip.words ? cb::expWords(d, t, s.strip.bars[size_t(bar)].job).tip : cb::stripTip(d, t);
-    if (lines.empty() || u.failed) return u.doc.show(false);
-    if (!u.doc.made()) {
-        u.doc.passive = true;
-        u.doc.top = true;  // over the chat, the windows and the panels
-        u.failed = !u.doc.make("exp bars tip", kTipDoc, [&](Rml::DataModelConstructor& m) {
-            m.RegisterArray<std::vector<Rml::String>>();
-            m.Bind("w", &u.w);
-            m.Bind("h", &u.h);
-            m.Bind("sh", &u.sh);
-            m.Bind("tip_x", &u.x);
-            m.Bind("tip_w", &u.width);
-            m.Bind("lines", &u.lines);
-        });
-        if (u.failed) return;  // the strip without its tip (the log has why)
-    }
-    const float scale = s.strip.scale;
-    float w = 0;
-    for (const std::string& l : lines) w = std::max(w, uaui::textWidth(l, 13 * scale, true));
-    const float width = std::ceil(w + 24 * scale);
-    const float x = std::clamp(std::round(float(cx) * float(k) - width / 2), 0.0f,
-                               std::max(0.0f, float(s.targetW) - width));
-    Key64 all;
-    all.all(s.targetW, s.targetH, s.strip.height, scale, x, width);
-    for (const std::string& l : lines) all.add(l);
-    if (all.value() != u.key) {
-        u.key = all.value();
-        u.w = float(s.targetW), u.h = float(s.targetH), u.sh = float(s.strip.height), u.x = x, u.width = width;
-        u.lines.assign(lines.begin(), lines.end());
-        u.doc.dirtyAll();
-    }
-    u.doc.zoom(scale / part);
-    u.doc.place(0, 0);
-    u.doc.show(true);
+    if ((bar < 0) != (s.pointed < 0)) s.since = now;
+    s.pointed = bar;
+    if (bar < 0 || now - s.since < kTipMs) return;
+    const bool job = s.strip.bars[size_t(bar)].job;
+    hudtip::Tip tip =
+        hudtip::of(s.strip.words ? cb::expWords(d, t, job).tip : cb::stripTip(d, t), s.strip.scale, true);
+    const float w = float(s.targetW), h = float(s.strip.height);
+    hudtip::under(tip, panel::Box{0, float(s.targetH) - h, w, h}, float(cx) * float(k) - tip.box.w / 2, s.targetW,
+                  s.targetH);
+    hudtipwin::say(tip);
 }
 
 }  // namespace
@@ -200,7 +155,7 @@ void frame(bool on, const Look& look, double k, int targetWidth, int targetHeigh
     if (s.strip.bars.empty()) return hide(s);  // one at its last level, the other not known yet
     hudedit::setFoot(s.strip.words ? s.strip.height : 0);
     drawStrip(s, d, t, late, part);
-    drawTip(s, d, t, k, part);
+    sayTip(s, d, t, k);
 }
 
 bool end(bool job, float& x, float& y) {

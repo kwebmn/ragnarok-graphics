@@ -109,7 +109,9 @@ refresh.
 
 - **The parts on the screen** are placed by `win/hud_edit`: where the player put each, else where its own code stands
   it. The experience's strip tells its height (`setFoot`) and the parts at the bottom stand over it (`floorOf`); a
-  part with no neighbour of its own keeps clear of the others (`placeClear`).
+  part with no neighbour of its own keeps clear of the others (`placeClear`), one that stands under another by default
+  goes over it at the screen's foot (`hudlayout::roomBy`). What a panel says of the thing pointed at is one document
+  over everything (`win/hud_tip`), and a panel lets the pointer through its empty room (`pointer-events`).
 - **The game's own windows** are found, told and hidden in one way (`win/game_wnd.hpp`): ours stand for them, answer
   as their buttons would and give them back when switched off. The game's mode — its messages and its drag — is
   `win/game_mode.hpp`.
@@ -245,6 +247,7 @@ of the interface with a switch of its own. Before writing one's own, look here:
 | a drag begun, let go, lost; the button held | `core/window_drag.hpp`, `win/held_button.hpp` |
 | one click and two; a field one types into | `core/click_twice.hpp`, `uikit/typed_field.hpp`, `win/ui_field.hpp` |
 | the place a window or panel keeps from the game's mouse | `win/window_input.hpp` `keepMouse`/`freeMouse` |
+| what a panel says of the thing pointed at | `core/hover_tip.hpp`, `core/hud_tip.hpp`, `win/hud_tip.hpp` |
 | a scroll bar, buttons' hints, a document's pictures | `core/scroll_bar.hpp`, `uikit/window_bits.hpp` |
 | a data model's lists and events | `uikit/model.hpp` |
 | the game's code page | `win/code_page.hpp` |

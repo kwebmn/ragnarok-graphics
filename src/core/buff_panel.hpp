@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/hud_tip.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::buffpanel {
@@ -107,11 +108,12 @@ struct Texts {
     std::string more;              // «ще {1}»
     std::string star, unstar;      // the tip's second line: «клік — в обрані», «клік — прибрати з обраних»
 };
-// 3.0.18-beta.20 (the RML column, win/buff_column): the tip's box and its two lines
 // 3.0.29-beta.2: an entry's words in the names' list - no room for a tip there: pointed at, what it gives instead
 const std::string& nameShown(const Entry& e, bool hovered);
-panel::Box tipText(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, std::string& first,
-                   std::string& second);
+// What the slot pointed at says, where it says it on the screen: its name and its time, what a click does with it - a
+// favourite's click off, the rest's on, a debuff none - or what the round button does. No lines: nothing said
+hudtip::Tip tipOf(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, int targetW,
+                  int targetH);
 
 // An icon's picture at `side` x `side` (premultiplied, its corners rounded) from the game's .tga pixels (ARGB; a
 // picture without alpha keys out its magenta, as the game's effects do)

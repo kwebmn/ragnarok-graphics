@@ -142,22 +142,24 @@ void build(State& s) {
     }
 }
 
-// Its place: left of the buffs' column (its glass), its top in line; else under the new minimap at the right edge
-void placeOf(const State& s, int& right, int& top) {
+// Its place, its right edge and its room: left of the buffs' column (its glass), its top in line; else under the new
+// minimap at the right edge. 3.0.29-beta.86: where that is the screen's foot, up from there
+hudlayout::Room placeOf(const State& s, int& right) {
+    const int edge = int(std::lround(10 * s.scale)), need = int(std::lround(120 * s.scale));
+    const int bottom = hudedit::floorOf(s.targetH) - int(std::lround(50 * s.k));
     int x = 0, y = 0;
     if (buffcolumn::glassBox(x, y)) {
-        right = x - int(std::lround(10 * s.scale));
-        top = y;
-        return;
+        right = x - edge;
+        if (bottom - y < need) return {edge, bottom, true};
+        return {y, bottom};
     }
     int mx = 0, my = 0, mw = 0, mh = 0;
     if (minimapproto::panelBox(mx, my, mw, mh)) {
         right = mx + mw;
-        top = my + mh + int(std::lround(8 * s.scale));
-        return;
+        return hudlayout::roomBy(my, mh, need, int(std::lround(8 * s.scale)), edge, bottom);
     }
-    right = s.targetW - int(std::lround(10 * s.scale));
-    top = int(std::lround(150 * s.k));
+    right = s.targetW - edge;
+    return {int(std::lround(150 * s.k)), bottom};
 }
 
 // 3.0.18-beta.25 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the tracker in RmlUi's
@@ -317,10 +319,10 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
         uiFrame(s);
         return;
     }
-    int right = 0, top = 0;
-    placeOf(s, right, top);
-    s.layout = tk::layout(s.entries, s.folded, right, top,
-                          hudedit::floorOf(targetHeight) - int(std::lround(50 * k)), s.scale);
+    int right = 0;
+    const hudlayout::Room room = placeOf(s, right);
+    s.layout = tk::layout(s.entries, s.folded, right, room.top, room.bottom, s.scale);
+    s.layout.y = room.at(s.layout.h);
     hudedit::place(hudlayout::Part::Tracker, float(k), targetWidth, targetHeight, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     tk::Hit hover;

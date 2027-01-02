@@ -86,6 +86,20 @@ TEST(gate_reset_forgets_held_buttons) {
     CHECK_EQ(g.filter(kLmb, true, false, 10).buttons, kLmb);
 }
 
+// 3.0.29-beta.86 (seen over the MCP, the game's window behind others: a click on the character block, and no click on
+// the ground walked any more): a press a part of the driver's took is kept from the game alone, the next is the game's
+TEST(gate_a_remote_press_a_part_took_is_that_press_alone) {
+    RemotePress p;
+    CHECK_EQ(int(p.shown(kLmb)), int(kLmb));
+    p.begin();
+    p.take(kLmb);
+    CHECK_EQ(int(p.shown(0)), 0);
+    CHECK_EQ(int(p.shown(kLmb)), 0);
+    CHECK_EQ(int(p.shown(kLmb | kRmb)), int(kRmb));  // the other button is not the part's
+    p.begin();  // the next one - whether the game looked between them or not
+    CHECK_EQ(int(p.shown(kLmb)), int(kLmb));
+}
+
 TEST(keys_a_side_button_holds_its_key) {
     MouseKeys k;
     const std::array<int, 3> keys{3, 0, 0};  // middle: F3

@@ -21,6 +21,8 @@
 #include "core/char_status.hpp"
 #include "core/exp_rate.hpp"
 #include "core/game_packets.hpp"
+#include "core/hover_tip.hpp"
+#include "core/hud_tip.hpp"
 #include "core/layout.hpp"
 #include "core/settings/strings.hpp"
 #include "core/sprite_file.hpp"
@@ -36,6 +38,7 @@
 #include "win/game_skill.hpp"
 #include "win/head_picture.hpp"
 #include "win/hud_edit.hpp"
+#include "win/hud_tip.hpp"
 #include "win/log.hpp"
 #include "win/net_predict.hpp"
 #include "win/party_panel.hpp"
@@ -78,7 +81,6 @@ constexpr int kHpEverySec = 6, kSpEverySec = 8;
 constexpr int kHpRecovery = 4, kSpRecovery = 9, kSpiritualCadence = 260, kMeditatio = 363, kNinpou = 533;
 constexpr ULONGLONG kCostMs = 4000, kCostFadeMs = 1000, kFightIdleMs = 8000;
 constexpr ULONGLONG kWarnMs = 2000;  // the low HP warning's
-constexpr ULONGLONG kTipMs = 400;  // 3.0.11-beta.51: the concept's tip
 // 3.0.11-beta.114 (the concept «Концепция окон и инвентаря», question 10 «можна»): the ammo worn running low on the
 // info line - read by win/ammo_watch (3.0.11-beta.125: shared with the hotbar's pill)
 
@@ -91,7 +93,6 @@ struct State {
     int targetW = 0, targetH = 0;
     cb::Data data;
     cb::Layout layout;
-    cb::Show show;
     bool wasLow = false;
     ULONGLONG warnUntil = 0;
     std::string portraitKey;
@@ -114,8 +115,6 @@ struct State {
     ULONGLONG levelAt = 0;
     int lastBase = 0, lastJob = 0;
     cb::View shownView = cb::View::Full;  // 3.0.11-beta.49: compact while the windows are open
-    int hoverId = 0, pressedButton = -1;  // 3.0.11-beta.51: what is pointed at since when (its tip after 0.4 s)
-    ULONGLONG hoverSince = 0, pressedUntil = 0;
     bool ammoArrows = true;  // 3.0.11-beta.114: the ammo worn arrows or other (win/ammo_watch)
     int overweightTold = -2;  // 3.0.11-beta.139: the overweight state last told the log
     // 3.0.11-beta.141 (the owner: «блок с персонажем должен работать от альт-V ... прогресбар с бейз опытом и джоб
@@ -306,7 +305,7 @@ float share(int value, int next, int level) {
 
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="cb" data-model="charblock" data-style-width="(w + extra_w) / 14 + 'rem'"
-  data-style-height="(h) / 14 + 'rem'">
+  data-style-height="(h) / 14 + 'rem'" data-event-mousedown="pressed()">
 <div class="card" data-style-width="(w) / 14 + 'rem'" data-style-height="(h) / 14 + 'rem'"
   data-if="view != 2 && !(view == 1 && look == 1)"></div>
 <div class="zone" style="left: 0; top: 0;" data-style-width="(w) / 14 + 'rem'" data-style-height="(h) / 14 + 'rem'"
@@ -332,9 +331,11 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-if="zeny_shown">{{zeny}} <span class="muted" style="font-weight: normal;">z</span></span>
  <div class="line" style="left: 5.571429rem; top: 3.857143rem;"><span class="chip" data-for="c : social"
    data-attr-class="'chip ' + c.tone">{{c.text}}</span></div>
+ <div class="zone" style="left: 5.571429rem; top: 5.071429rem; width: 20.142857rem; height: 1.142857rem;"
+   data-event-mouseover="hover(0, 3)" data-event-mouseout="unhover()" data-event-click="zone(3)"></div>
  <div class="line" style="left: 5.571429rem; top: 5.071429rem;"><span class="chip" data-for="c : points"
-   data-attr-class="'chip ' + c.tone + (c.act != '' ? ' btn' : '')"
-   data-event-click="chip(c.act)">{{c.text}}</span></div>
+   data-attr-class="'chip ' + c.tone + (c.act != '' ? ' btn' : '')" data-event-click="chip(c.act)"
+   data-event-mouseover="hover(0, 3)" data-event-mouseout="unhover()">{{c.text}}</span></div>
  <span class="label" style="left: 0.857143rem; top: 6.714286rem;">HP</span>
  <div class="track" style="left: 3.428571rem; top: 6.928571rem; width: 12.857143rem; height: 0.714286rem;"><div
    class="fill hp" data-class-low="low" data-style-width="hp_w + '%'"></div></div>
@@ -357,7 +358,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
       data-event-mouseover="hover(0, 6 + i)" data-event-mouseout="unhover()" data-event-click="zone(6 + i)">
   <span class="k">{{c.key}}</span><span class="v" data-attr-class="'v ' + c.tone">{{c.value}}</span></div>
  <div data-if="!session_shown">
-  <div data-if="base.shown" data-event-mouseover="hover(1, 0)" data-event-mouseout="unhover()">
+  <div class="says" data-if="base.shown" data-event-mouseover="hover(1, 0)" data-event-mouseout="unhover()">
    <span class="label" style="left: 0.857143rem; top: 14.285714rem;">{{base.label}}</span>
    <div class="track" style="left: 3.428571rem; top: 14.642857rem; width: 12.857143rem; height: 0.428571rem;"><div
      class="fill base" data-style-width="base.w + '%'"></div></div>
@@ -367,7 +368,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    <span class="small" style="right: 0.857143rem; top: 15.428571rem;"
      data-attr-class="'small ' + base.right_tone">{{base.right}}</span>
   </div>
-  <div data-if="job.shown" data-event-mouseover="hover(1, 1)" data-event-mouseout="unhover()">
+  <div class="says" data-if="job.shown" data-event-mouseover="hover(1, 1)" data-event-mouseout="unhover()">
    <span class="label" style="left: 0.857143rem; top: 16.714286rem;">{{job.label}}</span>
    <div class="track" style="left: 3.428571rem; top: 17.071429rem; width: 12.857143rem; height: 0.428571rem;"><div
      class="fill jobx" data-style-width="job.w + '%'"></div></div>
@@ -379,7 +380,8 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   </div>
  </div>
  <div data-if="session_shown">
-  <span class="small muted" style="left: 0.857143rem; top: 14.285714rem; font-weight: bold; font-size: 0.75rem;"
+  <span class="small muted says"
+        style="left: 0.857143rem; top: 14.285714rem; font-weight: bold; font-size: 0.75rem;"
         data-event-mouseover="hover(0, 10)" data-event-mouseout="unhover()">{{session_head}}</span>
   <div class="cell" style="top: 15.571429rem; width: 8rem; height: 2.285714rem;" data-for="c, i : session"
        data-style-left="(12 + i * 118) / 14 + 'rem'" data-event-mouseover="hover(0, 11 + i)"
@@ -392,8 +394,6 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-event-mouseover="hover(0, 1)" data-event-mouseout="unhover()"></div>
  <div class="zone" style="left: 5.571429rem; top: 3.857143rem; width: 20.142857rem; height: 1.142857rem;"
    data-event-mouseover="hover(0, 2)" data-event-mouseout="unhover()"></div>
- <div class="zone" style="left: 5.571429rem; top: 5.071429rem; width: 20.142857rem; height: 1.142857rem;"
-   data-event-mouseover="hover(0, 3)" data-event-mouseout="unhover()" data-event-click="zone(3)"></div>
  <div class="zone" style="left: 3.428571rem; top: 7.785714rem; width: 22.285714rem; height: 0.928571rem;"
    data-event-mouseover="hover(0, 4)" data-event-mouseout="unhover()"></div>
  <div class="zone" style="left: 3.428571rem; top: 10.071429rem; width: 22.285714rem; height: 0.928571rem;"
@@ -467,10 +467,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
       data-event-click="mark(i)" data-event-mouseover="hover(8, i)" data-event-mouseout="unhover()"><img
       data-attr-src="k.act == 'stats' ? stats_gold : skills_gold"/><span class="n">{{k.count}}</span></div>
 </div>
-<span class="warning away" id="warning" data-style-top="(h + 8) / 14 + 'rem'" style="left: 0;">{{low_text}}</span>
-<div class="tip" data-if="tip.size > 0" data-style-left="(tip_left) / 14 + 'rem'"
-  data-style-top="(tip_top) / 14 + 'rem'">
- <p data-for="l, i : tip" data-class-first="i == 0">{{l}}</p></div>
+<span class="warning away" id="warning" data-style-top="warn_top / 14 + 'rem'" style="left: 0;">{{low_text}}</span>
 </body></rml>)RML";
 
 struct Ui {
@@ -484,7 +481,7 @@ struct Ui {
         Rml::String label, pct, numbers, right, rightTone;
         float w = 0;
     } base, job;
-    std::vector<Rml::String> buttons, tip;
+    std::vector<Rml::String> buttons;
     // 3.0.18-beta.120 (the concept «Ігровий інтерфейс»): the second row - our windows (ownwin::row),
     // lit while open
     struct OwnV {
@@ -509,7 +506,6 @@ struct Ui {
     std::string goldSrc[2];
     Rml::String gold[2];
     Rml::String portrait, portraitSrc;
-    float tipLeft = 0, tipTop = 0;
     float ringD = 98, ringGap = 7, ringPic = 31, ringBadgeW = 32, ringBadgeH = 18, ringHpW = 5, ringSpW = 4;
     std::string key;
     int portraitGen = 0;
@@ -519,7 +515,9 @@ struct Ui {
     int iconsGen = 0;
     std::string iconSrc[cb::kButtons];
     bool warningShown = false;
-    int hoverKind = -1, hoverIndex = -1;
+    float warnTop = 320;  // the low HP warning's, from the block's top: under it or over it
+    int hoverKind = -1, hoverIndex = -1;  // what the pointer is on, by its events
+    HoverTip rested;
 };
 
 Ui& ui() {
@@ -560,6 +558,8 @@ uiicons::Icon ownIcon(closedwin::Own o) {
     }
 }
 
+int hoverCell(const Ui& u) { return u.hoverKind * 100 + u.hoverIndex; }
+
 std::string ownTip(closedwin::Own o) {
     using closedwin::Own;
     static const settings::Text kTips[size_t(Own::Count)] = {
@@ -573,9 +573,11 @@ std::string ownTip(closedwin::Own o) {
     return say(kTips[size_t(o)]) + (key.empty() ? "" : " \xC2\xB7 " + key);
 }
 
-void tipFor(int kind, int index) {  // the tip of what the mouse is over (kind: 0 zone, 1 exp row, 2 button, 3 body,
-    Ui& u = ui();                    // 4 portrait)
-    u.hoverKind = kind, u.hoverIndex = index;
+// What the thing the pointer is on says - 0 a zone, 1 an experience row, 2 a button of the game's, 3 a small view's
+// whole block, 4 the portrait, 5 and 6 a button of our windows (the full block's row, the one beside a small view), 7
+// their «…», 8 a new level's button - and how far from the block's left
+std::vector<std::string> tipOf(const Ui& u, float& left) {
+    const int kind = u.hoverKind, index = u.hoverIndex;
     std::vector<std::string> lines;
     if (kind == 0 && index >= 0 && index < cb::kZones) lines = u.m.zoneTips[index];
     else if (kind == 1) lines = index == 0 ? u.m.baseExp.tip : u.m.jobExp.tip;
@@ -586,16 +588,32 @@ void tipFor(int kind, int index) {  // the tip of what the mouse is over (kind: 
     else if (kind == 8 && index >= 0 && size_t(index) < u.m.marks.size()) lines = u.m.marks[size_t(index)].tip;
     else if (kind == 3 && u.view != 0) lines = u.m.bodyTip;
     else if (kind == 4 && !u.m.portraitTip.empty()) lines = {u.m.portraitTip};
-    u.tip.assign(lines.begin(), lines.end());
-    u.tipLeft = kind == 2 || kind == 5 ? 12 + float(index) * 38
-                : kind == 6               ? u.w + 42 + float(index) * 38
-                : kind == 7               ? u.w + 6
-                : kind == 8 && !lines.empty() ? u.w + 6 + u.m.marks[size_t(index)].left
-                                              : 0;
-    u.tipTop = u.h + 6 + (u.warningShown ? 36 : 0);
-    u.doc.dirty("tip");
-    u.doc.dirty("tip_left");
-    u.doc.dirty("tip_top");
+    left = kind == 2 || kind == 5 ? 12 + float(index) * 38
+           : kind == 6               ? u.w + 42 + float(index) * 38
+           : kind == 7               ? u.w + 6
+           : kind == 8 && !lines.empty() ? u.w + 6 + u.m.marks[size_t(index)].left
+                                         : 0;
+    return lines;
+}
+
+// The low HP warning by the block and what the thing pointed at says, by both of them: under the block, over it where
+// the picture ends there. `one` - a unit of the block's in the picture's pixels. 3.0.29-beta.86 (seen live: the
+// mercenary's block over them, folded to its bars the block said nothing but on its portrait)
+void besideBlock(const State& s, Ui& u, float one) {
+    constexpr float kWarnGap = 8, kWarnH = 30, kWarn = kWarnGap + kWarnH;
+    panel::Box by{float(s.layout.x), float(s.layout.y), u.w * one, u.h * one};
+    const bool over = by.y + by.h + kWarn * one > float(s.targetH) && by.y >= kWarn * one;
+    const float top = over ? -kWarn : u.h + kWarnGap;
+    if (top != u.warnTop) u.warnTop = top, u.doc.dirty("warn_top");
+    u.doc.raise(u.warningShown ? 4 : 3);  // over the party's panel and the mercenary's block while it shows
+    if (u.warningShown) by.h += kWarn * one, by.y -= over ? kWarn * one : 0;
+    int cx = 0, cy = 0;  // a window over the block: what lies under it says nothing
+    const bool pointed = u.hoverKind >= 0 && u.doc.hoverIn() && windowstack::hudCursor(cx, cy);
+    if (!u.rested.frame(pointed ? hoverCell(u) : -1, GetTickCount64())) return;
+    float left = 0;
+    hudtip::Tip tip = hudtip::of(tipOf(u, left), one);
+    hudtip::under(tip, by, by.x + left * one, s.targetW, s.targetH);
+    hudtipwin::say(tip);
 }
 
 bool uiMake() {
@@ -690,9 +708,7 @@ bool uiMake() {
             u.doc.dirty("own_open");
             u.key.clear();  // its width again
         });
-        m.Bind("tip", &u.tip);
-        m.Bind("tip_left", &u.tipLeft);
-        m.Bind("tip_top", &u.tipTop);
+        m.Bind("warn_top", &u.warnTop);
         m.Bind("ring_d", &u.ringD);
         m.Bind("ring_gap", &u.ringGap);
         m.Bind("ring_pic", &u.ringPic);
@@ -745,12 +761,14 @@ bool uiMake() {
                      act.c_str());
         });
         m.BindEventCallback("hover", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
-            if (a.size() >= 2) tipFor(a[0].Get<int>(), a[1].Get<int>());
+            if (a.size() >= 2) ui().hoverKind = a[0].Get<int>(), ui().hoverIndex = a[1].Get<int>();
         });
         m.BindEventCallback("unhover", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
-            Ui& u = ui();
-            u.hoverKind = u.hoverIndex = -1;
-            if (!u.tip.empty()) u.tip.clear(), u.doc.dirty("tip");
+            ui().hoverKind = ui().hoverIndex = -1;
+        });
+        // pressed: what it does is seen - its words, over every window now, not over the one it opened
+        m.BindEventCallback("pressed", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
+            ui().rested.opened(hoverCell(ui()));
         });
     });
 }
@@ -791,7 +809,6 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
         };
         exp(u.m.baseExp, u.base);
         exp(u.m.jobExp, u.job);
-        if (u.hoverKind >= 0) tipFor(u.hoverKind, u.hoverIndex);
         u.doc.dirtyAll();
     }
     {  // 3.0.18-beta.58: HP and SP glide to their shares with [interface] uaui_motion (at once without it)
@@ -871,7 +888,7 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
         }
     }
     // the low HP warning slides in and out by the theme
-    const bool warn = s.show.warning && u.m.low;
+    const bool warn = GetTickCount64() < s.warnUntil && u.m.low;
     if (warn != u.warningShown) {
         u.warningShown = warn;
         if (Rml::Element* w = u.doc.byId("warning")) w->SetClass("away", !warn);
@@ -896,6 +913,7 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
     }
     u.doc.place(s.layout.x, s.layout.y);
     u.doc.show(true);
+    besideBlock(s, u, dp * size);
     return true;
 }
 
@@ -1083,32 +1101,6 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     }
     s.lastBase = d.baseLevel;
     s.lastJob = d.jobLevel;
-    cb::Show show;
-    show.warning = now < s.warnUntil;
-    show.warningApart = true;  // 3.0.11-beta.46: its own picture
-    int cx = 0, cy = 0;
-    if (windowstack::hudCursor(cx, cy)) {
-        const cb::Hit h = cb::hitTest(s.layout, float(cx) * float(k) - float(s.layout.x),
-                                      float(cy) * float(k) - float(s.layout.y));
-        if (h.part == cb::Part::Button) show.hoverButton = h.index;
-        if (h.part == cb::Part::Exp) show.hoverExp = h.index;  // 3.0.11-beta.141: an experience row's tip
-        if (h.part == cb::Part::Zone) show.hoverZone = h.index;  // 3.0.11-beta.235: a part's tip
-        show.hoverPortrait = h.part == cb::Part::Portrait;     // 3.0.11-beta.141: Alt+V in its tip
-        show.hoverBlock = h.part != cb::Part::None;
-    }
-    const int hoverId = show.hoverButton >= 0 ? 100 + show.hoverButton
-                        : show.hoverExp >= 0  ? 200 + show.hoverExp
-                        : show.hoverZone >= 0 ? 300 + show.hoverZone
-                        : show.hoverPortrait  ? 2
-                        : show.hoverBlock     ? 1
-                                              : 0;
-    if (hoverId != s.hoverId) {
-        s.hoverId = hoverId;
-        s.hoverSince = now;
-    }
-    show.tip = hoverId != 0 && now - s.hoverSince >= kTipMs;
-    show.pressedButton = now < s.pressedUntil ? s.pressedButton : -1;
-    s.show = show;
     const std::string key =
         std::to_string(int(view)) + ';' + std::to_string(int(panelLook)) + ';' + std::to_string(scale) + ';' +
         d.name + ';' + d.job + ';' + std::to_string(d.baseLevel) + ',' + std::to_string(d.jobLevel) + ';' +
@@ -1119,21 +1111,19 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
         d.broken + '|' + std::to_string(d.pet) + ',' + std::to_string(d.homun) + ';' +  // 3.0.16-beta.13
         std::to_string(d.weightNow) + '/' + std::to_string(d.weightMost) + 'o' + std::to_string(d.overweight) + ';' +
         s.portraitKey + (d.portrait ? "p" : "") + ';' +
-        std::to_string(show.hoverButton) + (show.hoverBlock ? "h" : "") + (show.warning ? "w" : "") +
-        (show.tip ? "t" : "") + std::to_string(show.pressedButton) + ';' +
         // 3.0.11-beta.141: the experience's numbers, its pace (once a second), the gains, the rows and the portrait
         std::to_string(d.baseNow) + '/' + std::to_string(d.baseNext) + ',' + std::to_string(d.jobNow) + '/' +
         std::to_string(d.jobNext) + ';' + std::to_string(std::llround(d.basePerHour)) + ',' +
         std::to_string(std::llround(d.jobPerHour)) + ';' + std::to_string(d.baseSession) + ',' +
         std::to_string(d.jobSession) + ',' + std::to_string(d.baseLast) + ',' + std::to_string(d.jobLast) + ';' +
-        std::to_string(d.skillPoints) + 'e' + std::to_string(show.hoverExp) + (show.hoverPortrait ? "f" : "") + ';' +
-        // 3.0.11-beta.235: the social line, the regen, the battle, the session, the part pointed at
+        std::to_string(d.skillPoints) + ';' +
+        // 3.0.11-beta.235: the social line, the regen, the battle, the session
         d.guild + '|' + d.party + std::to_string(d.partyOnline) + '/' + std::to_string(d.partyTotal) + ';' +
         std::to_string(d.hpRegen) + ',' + std::to_string(d.spRegen) + ';' + std::to_string(d.atk) + ',' +
         std::to_string(d.atk2) + ',' + std::to_string(d.def) + ',' + std::to_string(d.def2) + ',' +
         std::to_string(d.flee) + ',' + std::to_string(d.flee2) + ',' + std::to_string(d.aspd) + ';' +
         std::to_string(d.sessionMinutes) + ',' + std::to_string(d.zenyGain) + ',' + std::to_string(d.kills) + ',' +
-        std::to_string(d.deaths) + 'z' + std::to_string(show.hoverZone) + ';' + (d.sitting ? "s" : "u") +
+        std::to_string(d.deaths) + ';' + (d.sitting ? "s" : "u") +
         std::to_string(d.hpSkill) + ',' + std::to_string(d.spSkill) + ',' + std::to_string(d.hpSitSkill) + ',' +
         std::to_string(d.spSitSkill) + ',' + std::to_string(int(d.hpCost * 1000)) + ',' +
         std::to_string(int(d.spCost * 1000)) + ',' + std::to_string(int(d.costShown * 20)) + ';' +

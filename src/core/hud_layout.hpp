@@ -66,6 +66,15 @@ Snapped onGrid(const Snapped& at, float step);
 // its usual place and size (the concept's at 1920 x 1080, `scale` the parts' pixels a concept pixel), to be put
 Box placeholderOf(Part p, float scale, int targetW, int targetH);
 float stepped(float size, int steps);  // the wheel's: by kSizeStep, kept within
+// 3.0.29-beta.86: the room by a panel (`top`, `tall`) for what stands under it by default, `gap` apart - the party's
+// under the character block, the buffs under the minimap. Under it, down to `floor`; or over it, up to `edge`, when
+// there is less than `need` under it and more over it: put at the screen's foot, the panel sent them out of the picture
+struct Room {
+    int top = 0, bottom = 0;
+    bool over = false;
+    int at(int height) const;  // the top of what is that high in it: beside the panel
+};
+Room roomBy(int top, int tall, int need, int gap, int edge, int floor);
 // 3.0.11-beta.77 (the owner: «некоторые окна налазят одно на другое и мешают»): a part let go over others - moved the
 // least way out of them all (`gap` apart), kept on the screen; as it is when clear, or when no place is free
 Box clearOf(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int gap);

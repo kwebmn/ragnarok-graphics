@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/hotbar_panel.hpp"
+#include "core/hud_tip.hpp"
 #include "core/pad_glyphs.hpp"
 #include "test.hpp"
 
@@ -300,4 +301,36 @@ TEST(hotbar_aside_for_windows_not_for_names) {
     CHECK(hotbar::asideFor(0x699000, 280, 200, 1600, 900));  // a window
     CHECK(!hotbar::asideFor(0x699000, 1500, 200, 1600, 900));  // a screen's own (wider than 0.9 of it)
     CHECK(!hotbar::asideFor(0x699000, 300, 600, 1600, 900));   // or taller than 0.6
+}
+
+// 3.0.29-beta.86: the tip over everything (core/hud_tip), where the bar has laid it out
+TEST(hotbar_its_tip_in_the_picture) {
+    hotbar::Texts t = texts();
+    t.wheel = "колесо — рівень (1–{1})";
+    std::vector<hotbar::Cell> cells(9);
+    cells[2].name = "Improve Concentration";
+    cells[2].level = cells[2].levelMost = 10;
+    hotbar::Layout L = hotbar::layout(hotbar::Mode::Normal, 960, 1070, 1.25f);
+    hotbar::View v = hotbar::view(L, cells, 0, hovering(2), t);
+    hudtip::Tip tip = hotbar::tipOf(L, v, 1920, 1080);
+    CHECK(tip.lines.size() == 3 && tip.scale == 1.25f);
+    CHECK(tip.box.x == float(L.x) + v.tip.x && tip.box.y == float(L.y) + v.tip.y && tip.box.w == v.tip.w);
+    for (size_t i = 0; i < tip.lines.size(); ++i) {
+        const hudtip::Line& l = tip.lines[i];
+        CHECK(inside(panel::Box{0, 0, tip.box.w, tip.box.h}, l.box) && l.text == v.tipLines[i].text);
+        CHECK(l.rgb == v.tipLines[i].rgb && l.bold == (i == 0) && l.px == (i ? 11.5f : 13.0f) * 1.25f);
+        CHECK(l.box.w >= panel::wordsWidth(l.text, l.px, l.bold) - 1e-3f);
+    }
+    hotbar::Show button;
+    button.hoverToggle = true;
+    v = hotbar::view(L, cells, 0, button, t);
+    tip = hotbar::tipOf(L, v, 1920, 1080);
+    CHECK(tip.lines.size() == 1 && tip.lines[0].text == t.battleOn && !tip.lines[0].bold);
+    CHECK(tip.box.y == float(L.y) + v.toggleTip.box.y);
+    CHECK(inside(panel::Box{0, 0, tip.box.w, tip.box.h}, tip.lines[0].box));
+    CHECK(hotbar::tipOf(L, hotbar::view(L, cells, 0, hotbar::Show{}, t), 1920, 1080).lines.empty());
+    cells[8].name = "A potion of a very long name, longer than the whole bar with its glass and with what is beside it";
+    L = hotbar::layout(hotbar::Mode::Normal, 1920 - L.w / 2, 1070, 1.25f);  // put at the screen's right edge
+    tip = hotbar::tipOf(L, hotbar::view(L, cells, 0, hovering(8), t), 1920, 1080);
+    CHECK(tip.box.w > float(L.w) && tip.box.x + tip.box.w <= 1920 && tip.box.x >= 0);
 }

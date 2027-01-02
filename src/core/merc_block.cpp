@@ -55,6 +55,20 @@ Layout layout(int left, int top, int width, float scale) {
     return L;
 }
 
+Layout beside(const hudlayout::Box& by, const hudlayout::Box& other, float scale, int targetW, int floor) {
+    const int gap = int(std::lround(8 * scale)), edge = int(std::lround(10 * scale));
+    Layout L = layout(edge, edge, by.w, scale);
+    if (by.w <= 0) return L;
+    const int y = hudlayout::roomBy(by.y, by.h, L.h, gap, edge, floor).at(L.h);
+    std::vector<hudlayout::Box> both{by};
+    if (other.w > 0) both.push_back(other);
+    const hudlayout::Box at = hudlayout::clearOf({std::clamp(by.x, 0, std::max(0, targetW - L.w)),
+                                                  std::clamp(y, 0, std::max(0, floor - L.h)), L.w, L.h},
+                                                 both, targetW, floor, gap);
+    L.x = at.x, L.y = at.y;
+    return L;
+}
+
 bool hit(const Layout& L, float x, float y) { return L.glass.contains(x, y); }
 
 std::vector<Words> words(const Layout& L, const Info& i, const Texts& t) {

@@ -139,13 +139,6 @@ bool lastLevels(const Data& d);
 // Its top left at (left, top) in the target, its sizes at `scale`
 Layout layout(View view, Look look, int left, int top, float scale, bool sessionRows = false);
 
-enum class Part : uint8_t { None, Portrait, Button, Body, Exp, Zone };
-struct Hit {
-    Part part = Part::None;
-    int index = -1;  // the button; the experience's row (0 the base, 1 the job)
-};
-Hit hitTest(const Layout& L, float x, float y);  // the picture's pixels
-
 struct Texts {
     std::string weight;            // «Вага»
     std::string points;            // «очко|очки|очок»: the free points' word by their count (one, a few, many)
@@ -170,17 +163,6 @@ struct Texts {
     std::string regenPerMin, standing, sitting, regenNatural, regenSkill, regenSitSkill, fightCost;
     std::string tipWeight, tipPoints, tipSkillPoints, tipRegen1, tipRegen2, tipAtk, tipDef, tipFlee, tipAspd, tipOpen;
     std::string tipTime, tipZeny, tipKills, tipDeaths, tipOnline;
-};
-struct Show {
-    int hoverButton = -1;
-    bool hoverBlock = false;  // the rings and the icon: their numbers in a tip
-    bool warning = false;     // the low HP warning (its first 2 seconds)
-    bool warningApart = false;  // 3.0.11-beta.46: its place kept (a tip under it), the warning drawn apart
-    bool tip = true;            // 3.0.11-beta.51: the tip (the concept's: after 0.4 s pointed at)
-    int pressedButton = -1;     // pressed: 1 px down, its backing darker
-    int hoverExp = -1;          // 3.0.11-beta.141: the full block's experience row pointed at (0 the base, 1 the job)
-    int hoverZone = -1;         // 3.0.11-beta.235: the Zone pointed at (its tip)
-    bool hoverPortrait = false;  // 3.0.11-beta.141: the portrait pointed at (its tip tells Alt+V)
 };
 enum class Align : uint8_t { Left, Right, Center };
 struct Words {

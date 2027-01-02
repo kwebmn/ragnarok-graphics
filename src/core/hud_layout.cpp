@@ -224,6 +224,14 @@ Box Aside::at(const Box& usual, const std::vector<Box>& others, int targetW, int
     return beside;
 }
 
+int Room::at(int height) const { return over ? std::max(top, bottom - height) : top; }
+
+Room roomBy(int top, int tall, int need, int gap, int edge, int floor) {
+    const Room under{top + tall + gap, floor, false}, over{edge, top - gap, true};
+    const int below = under.bottom - under.top;
+    return below >= need || below >= over.bottom - over.top ? under : over;
+}
+
 float stepped(float size, int steps) {
     const float v = std::round((size + float(steps) * kSizeStep) / kSizeStep) * kSizeStep;
     return within(v);

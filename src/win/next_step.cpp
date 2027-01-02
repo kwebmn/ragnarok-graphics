@@ -300,12 +300,14 @@ bool makeCard(State& s) {
     });
 }
 
-// Under the minimap; left of the buffs' column when there is one; under the tracker where it stands there
+// Under the minimap (over it at the screen's foot); left of the buffs' column when there is one; under the tracker
+// where it stands there
 void placeCard(State& s) {
-    const int gap = int(std::lround(8 * s.scale));
-    int right = s.targetW - int(std::lround(10 * s.scale)), top = int(std::lround(150 * s.k));
+    const int gap = int(std::lround(8 * s.scale)), edge = int(std::lround(10 * s.scale));
+    int right = s.targetW - edge, top = int(std::lround(150 * s.k));
     int mx = 0, my = 0, mw = 0, mh = 0;
-    if (minimapproto::panelBox(mx, my, mw, mh)) right = mx + mw, top = my + mh + gap;
+    if (minimapproto::panelBox(mx, my, mw, mh))
+        right = mx + mw, top = hudlayout::roomBy(my, mh, s.h, gap, edge, hudedit::floorOf(s.targetH)).at(s.h);
     int bx = 0, by = 0;
     if (buffcolumn::glassBox(bx, by)) right = bx - gap, top = by;
     s.x = right - s.w, s.y = top;

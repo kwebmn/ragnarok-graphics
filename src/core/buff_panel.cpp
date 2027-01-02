@@ -332,14 +332,14 @@ panel::Box tipBox(const Layout& L, int slot, float width) {
         const float x = std::clamp(s.frame.x + s.frame.w / 2 - w / 2, 0.0f, std::max(0.0f, float(L.w) - w));
         return panel::Box{x, L.tipRoom.y + 6 * L.s, w, h};
     }
-    const float right = (L.lines.empty() ? L.body : L.lines.back()).x - kTipGap * L.s;  // left of the columns
-    const float x = std::max(0.0f, right - w);
-    return panel::Box{x, s.frame.y + s.frame.h / 2 - h / 2, right - x, h};
+    // left of the columns, as wide as its words (3.0.29-beta.86: a long buff's were cut at the picture's edge)
+    const float right = (L.lines.empty() ? L.body : L.lines.back()).x - kTipGap * L.s;
+    return panel::Box{right - w, s.frame.y + s.frame.h / 2 - h / 2, w, h};
 }
 
 namespace {
 
-// The tip's two lines and its box: the name and the time; a favourite's click off, the rest's on; a debuff none
+// The tip's two lines and its box in the column's picture
 panel::Box tipLines(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, std::string& first,
                     std::string& second) {
     const float s = L.s;
@@ -347,7 +347,7 @@ panel::Box tipLines(const Layout& L, const std::vector<Entry>& entries, int hove
         first = L.look == Look::Names ? t.hideNames : t.names;
         second.clear();
         const float w = wordsWidth(first, 13 * s, true) + 20 * s, h = kTipLine * s;
-        return panel::Box{std::max(0.0f, L.toggle.x - kTipGap * s - w), L.toggle.y + (L.toggle.h - h) / 2, w, h};
+        return panel::Box{L.toggle.x - kTipGap * s - w, L.toggle.y + (L.toggle.h - h) / 2, w, h};
     }
     if (hover < 0 || hover >= int(L.slots.size()) || L.look == Look::Names) return panel::Box{};
     const Entry& e = entries[size_t(L.slots[size_t(hover)].entry)];
@@ -364,9 +364,29 @@ panel::Box tipLines(const Layout& L, const std::vector<Entry>& entries, int hove
 
 const std::string& nameShown(const Entry& e, bool hovered) { return hovered && !e.more.empty() ? e.more : e.name; }
 
-panel::Box tipText(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, std::string& first,
-                   std::string& second) {
-    return tipLines(L, entries, hover, t, first, second);
+hudtip::Tip tipOf(const Layout& L, const std::vector<Entry>& entries, int hover, const Texts& t, int targetW,
+                  int targetH) {
+    hudtip::Tip tip;
+    std::string first, second;
+    const panel::Box b = tipLines(L, entries, hover, t, first, second);
+    if (b.w <= 0) return tip;
+    const float s = tip.scale = L.s, w = b.w - 20 * s;
+    tip.box = panel::Box{float(L.x) + b.x, float(L.y) + b.y, b.w, b.h};
+    tip.lines.push_back({panel::Box{10 * s, 4 * s, w, 18 * s}, first, hudtip::kName, 13 * s, true});
+    if (!second.empty())
+        tip.lines.push_back({panel::Box{10 * s, 22 * s, w, 15 * s}, second, hudtip::kMore, 11.5f * s, false});
+    panel::Box by = L.hit;  // it stands by all the glasses, the button's by the button
+    if (hover == kToggleTip) {
+        by = L.toggle;
+    } else if (L.linesHit.w > 0) {
+        const float right = std::max(by.x + by.w, L.linesHit.x + L.linesHit.w);
+        const float foot = std::max(by.y + by.h, L.linesHit.y + L.linesHit.h);
+        by.x = std::min(by.x, L.linesHit.x), by.y = std::min(by.y, L.linesHit.y);
+        by.w = right - by.x, by.h = foot - by.y;
+    }
+    by.x += float(L.x), by.y += float(L.y);
+    hudtip::keep(tip, by, targetW, targetH);
+    return tip;
 }
 
 panel::Picture iconPicture(const std::vector<uint32_t>& argb, int width, int height, bool alpha, int side,

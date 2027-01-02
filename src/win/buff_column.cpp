@@ -29,6 +29,7 @@
 #include "win/game_files.hpp"
 #include "win/game_memory.hpp"
 #include "win/hud_edit.hpp"
+#include "win/hud_tip.hpp"
 #include "win/log.hpp"
 #include "win/pack_pictures.hpp"
 #include "win/minimap_proto.hpp"
@@ -373,9 +374,9 @@ void pressPart(State& s, const bp::Hit& h) {
 }
 
 // ---- 3.0.18-beta.20 (the owner: «Переписывать 73 части в разметку RmlUi вручную»): the column as an RmlUi document
-// while [interface] uaui is on - its icons, times, names, «ще N», the names' button and the tip at core buffpanel's
-// places (the target's pixels: what fits and where the others go stays its layout's), its time's sweep a <ua-ring>
-// over the whole icon; the clicks into pressPart(); its picture not painted then ----
+// while [interface] uaui is on - its icons, times, names, «ще N» and the names' button at core buffpanel's places (the
+// target's pixels: what fits and where the others go stays its layout's), its time's sweep a <ua-ring> over the whole
+// icon; the clicks into pressPart(); its picture not painted then. Its tip is the panels' (win/hud_tip) ----
 
 const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
 <body class="bc" data-model="buffs" data-style-font-size="dp + 'px'"
@@ -409,9 +410,6 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 <span class="more" data-if="more.w > 0" data-event-click="more()" data-style-left="more.x + 'px'"
       data-style-top="more.y + 'px'" data-style-width="more.w + 'px'" data-style-height="more.h + 'px'"
       data-style-line-height="more.h + 'px'">{{more_text}}</span>
-<div class="tip" data-if="tip.w > 0" data-style-left="tip.x + 'px'" data-style-top="tip.y + 'px'"
-     data-style-width="tip.w - 20 * dp + 'px'" data-style-height="tip.h - 4 * dp + 'px'">
- <span class="a">{{tip_a}}</span><span class="b" data-if="tip_b != ''">{{tip_b}}</span></div>
 </body></rml>)RML";
 
 struct BoxView {
@@ -429,8 +427,8 @@ struct Ui {
     float w = 0, h = 0, dp = 1;
     bool names = false;
     int hover = -1;
-    BoxView toggle, more, tip;
-    Rml::String moreText, tipA, tipB;
+    BoxView toggle, more;
+    Rml::String moreText;
     std::vector<SlotView> slots;
     uaui::Pictures pictures;
     std::string key;
@@ -478,10 +476,7 @@ bool uiFrame(State& s) {
             m.Bind("hover", &u.hover);
             m.Bind("toggle", &u.toggle);
             m.Bind("more", &u.more);
-            m.Bind("tip", &u.tip);
             m.Bind("more_text", &u.moreText);
-            m.Bind("tip_a", &u.tipA);
-            m.Bind("tip_b", &u.tipB);
             m.Bind("slots", &u.slots);
             m.BindEventCallback("toggle", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
                 pressPart(state(), bp::Hit{bp::Part::Toggle, -1});
@@ -494,11 +489,10 @@ bool uiFrame(State& s) {
             });
         }))
         return false;
-    const std::string key = s.shape + '|' + s.fill + '|' + std::to_string(s.tip);
+    const std::string key = s.shape + '|' + s.fill;
     if (key != u.key) {
         u.key = key;
         const bp::Layout& L = s.layout;
-        const bp::Texts t = texts();
         u.w = float(L.w), u.h = float(L.h), u.dp = L.s;
         u.names = L.look == bp::Look::Names;
         u.hover = s.hover;
@@ -506,13 +500,10 @@ bool uiFrame(State& s) {
         u.more = boxOf(L.more);
         u.moreText.clear();
         if (L.more.w > 0) {
-            u.moreText = t.more;
+            u.moreText = texts().more;
             const size_t at = u.moreText.find("{1}");
             if (at != std::string::npos) u.moreText.replace(at, 3, std::to_string(L.hidden));
         }
-        std::string first, second;
-        u.tip = boxOf(bp::tipText(L, s.entries, s.tip, t, first, second));
-        u.tipA = first, u.tipB = second;
         u.slots.clear();
         for (const bp::Slot& slot : L.slots) {
             const bp::Entry& e = s.entries[size_t(slot.entry)];
@@ -535,6 +526,7 @@ bool uiFrame(State& s) {
     u.doc.show(true);
     return true;
 }
+
 }  // namespace
 
 bool installBuffIcons() {
@@ -649,22 +641,25 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsign
         hide(s);
         return;
     }
-    // its place: under the new minimap when it shows, else where the game's own icons begin (150 of its pixels)
-    int right = targetWidth - int(std::lround(10 * scale)), top = int(std::lround(150 * k)), widest = 0;
+    // its place: under the new minimap when it shows (3.0.29-beta.86: over it where no four icons fit under it), else
+    // where the game's own icons begin (150 of its pixels)
+    const int bottom = hudedit::floorOf(targetHeight) - int(std::lround(50 * k)), edge = int(std::lround(10 * scale));
+    int right = targetWidth - edge, widest = 0;
+    hudlayout::Room room{int(std::lround(150 * k)), bottom};
     int mx = 0, my = 0, mw = 0, mh = 0;
     if (minimapproto::panelBox(mx, my, mw, mh)) {
         right = mx + mw;
-        top = my + mh + int(std::lround(8 * scale));
+        room = hudlayout::roomBy(my, mh, int(std::lround(200 * scale)), int(std::lround(8 * scale)), edge, bottom);
         widest = mw;
     }
     widest = std::max(widest, int(std::lround(300 * scale)));
-    const int bottom = hudedit::floorOf(targetHeight) - int(std::lround(50 * k));
     const bp::Look panelLook = look == BuffsLook::Row ? bp::Look::Row : s.names ? bp::Look::Names : bp::Look::Column;
     // the hovered icon: its name in a tip
     int hover = -1;
     int cx = 0, cy = 0;
-    s.layout = bp::layout(s.entries, panelLook, right, top, bottom, widest, scale,
+    s.layout = bp::layout(s.entries, panelLook, right, room.top, room.bottom, widest, scale,
                           s.overflow == BuffsOverflow::Column ? bp::Overflow::Lines : bp::Overflow::More);
+    s.layout.y = room.at(s.layout.h);
     hudedit::place(hudlayout::Part::Buffs, float(k), targetWidth, targetHeight, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     if (hudedit::movedOf(hudlayout::Part::Buffs) && s.layout.y + s.layout.h > bottom) {
@@ -692,7 +687,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsign
     s.hover = hover;
     s.tip = hover != -1 && now - s.hoverSince >= kTipMs ? hover : -1;
     std::string shape = std::to_string(int(panelLook)) + ';' + std::to_string(s.layout.w) + 'x' +
-                        std::to_string(s.layout.h) + ';' + std::to_string(hover) + ',' + std::to_string(s.tip) + ';' +
+                        std::to_string(s.layout.h) + ';' + std::to_string(hover) + ';' +
                         std::to_string(scale) + ';' +
                         std::to_string(uistyle::generation()) + ';';  // 3.0.11-beta.47: its ground's opacity
     std::string fill;
@@ -706,6 +701,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsign
         s.paintedAt = now;
     }
     s.uiShown = uiFrame(s);
+    if (s.tip != -1) hudtipwin::say(bp::tipOf(s.layout, s.entries, s.tip, texts(), targetWidth, targetHeight));
     if (!s.wantedTold) {
         s.wantedTold = true;
         LOG_INFO("buffs: the column shows %zu of the character's icons at %d,%d (%dx%d, %s)", s.layout.slots.size(),

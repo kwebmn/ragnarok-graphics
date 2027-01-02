@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.86 (core/hud_tip, win/hud_tip, core/ui_theme_css's pointer-events, core/hud_layout roomBy)
+        {"hud_tip_29b86", "3.0.29-beta.86", "",
+         {"What the panels say is seen whole", "Підказки панелей видно повністю", "Подсказки панелей видны целиком"},
+         {"Point at your character's block - unfolded and folded, Alt+V folds it -, at a buff, at a skill in the "
+          "bar: what it says comes in half a second, over the other panels and the windows, and never past the "
+          "screen's edge. A click on the ground right beside these panels walks there. A problem - the words lie "
+          "under something or are cut, or a click beside a panel does nothing.",
+          "Наведіть мишу на блок персонажа - розгорнутий і згорнутий, його згортає Alt+V, - на баф, на навичку в "
+          "панелі: підказка з'являється за пів секунди поверх інших панелей і вікон і не виходить за край екрана. "
+          "Клік по землі поруч із цими панелями веде туди персонажа. Проблема - підказка лежить під чимось чи "
+          "обрізана або клік поруч із панеллю нічого не робить.",
+          "Наведите мышь на блок персонажа - развёрнутый и свёрнутый, его сворачивает Alt+V, - на баф, на навык в "
+          "панели: подсказка появляется за полсекунды поверх других панелей и окон и не выходит за край экрана. Клик "
+          "по земле рядом с этими панелями ведёт туда персонажа. Проблема - подсказка лежит под чем-то или обрезана "
+          "либо клик рядом с панелью ничего не делает."}},
         // 3.0.29-beta.85 (core/window_stack MapChange and see's `back`, win/window_stack)
         {"windows_portal_29b85", "3.0.29-beta.85", "",
          {"Windows stay as they were after a portal",
@@ -22,7 +37,7 @@ const std::vector<Check>& all() {
           "Откройте несколько окон одно поверх другого - «Вещи» (Alt+E), «Навыки» (Alt+S), окно наёмника (Ctrl+R) - "
           "и пройдите через портал: каждое стоит там, где стояло, впереди то же самое, и Esc сначала закрывает его. "
           "Проблема - впереди другое или какое-то окно переместилось."}},
-        // 3.0.29-beta.83 (core/companion_card kindOf) - told as .85's: two betas' cards are shown, .82's with them
+        // 3.0.29-beta.83 (core/companion_card kindOf) - told as .85's: two betas' cards are shown
         {"merc_kind_29b83", "3.0.29-beta.85", "interface.merc",
          {"A mercenary's kind is named right", "Вид найманця названо правильно", "Вид наёмника назван правильно"},
          {"Hire a mercenary swordsman or spearman: the block under your character's and its window (Ctrl+R) call it "
@@ -31,8 +46,8 @@ const std::vector<Check>& all() {
           "так само, як сувій. Раніше ці двоє були переплутані. Проблема - вид названо інший.",
           "Наймите наёмника-мечника или наёмника-копейщика: блок под вашим персонажем и окно (Ctrl+R) называют его "
           "так же, как свиток. Раньше эти двое были перепутаны. Проблема - вид назван другой."}},
-        // 3.0.29-beta.82 (core/res_lock enterBeside, win/resource_lock)
-        {"freeze_29b82", "3.0.29-beta.82", "",
+        // 3.0.29-beta.82 (core/res_lock enterBeside, win/resource_lock) - told as .85's, to be shown beside .86's
+        {"freeze_29b82", "3.0.29-beta.85", "",
          {"No freeze when a window opens right after a portal",
           "Гра не зависає, коли вікно відкривається одразу після порталу",
           "Игра не зависает, когда окно открывается сразу после портала"},

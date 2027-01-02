@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/buff_panel.hpp"
+#include "core/hud_tip.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -246,3 +247,76 @@ TEST(buff_panel_mouse) {
     CHECK(buffpanel::wordsWidth("\xD1\x89\xD0\xB5 3", 12, false) < buffpanel::wordsWidth("abcdefgh", 12, false));
 }
 
+
+// 3.0.29-beta.86: the tip over everything (core/hud_tip) - beside its icon on the screen, its words in its box
+TEST(buff_panel_its_tip_in_the_picture) {
+    using K = buffpanel::Kind;
+    std::vector<buffpanel::Entry> e{entry(9, K::Buff), entry(10, K::Favourite), entry(13, K::Debuff)};
+    buffpanel::Texts t;
+    t.names = "Names", t.hideNames = "Icons", t.star = "click - a favourite", t.unstar = "click - no more";
+    for (const float s : {1.0f, 1.75f}) {
+        const buffpanel::Layout L = buffpanel::layout(e, buffpanel::Look::Column, 1900, 300, 1030, 0, s);
+        for (int i = 0; i < 3; ++i) {
+            const hudtip::Tip tip = buffpanel::tipOf(L, e, i, t, 1920, 1080);
+            const panel::Box& frame = L.slots[size_t(i)].frame;
+            CHECK_EQ(tip.lines.size(), size_t(i == 2 ? 1 : 2));  // a debuff is not clicked off
+            CHECK(tip.scale == s && tip.box.x + tip.box.w < float(L.x) + L.body.x);
+            CHECK(std::fabs(tip.box.y + tip.box.h / 2 - float(L.y) - frame.y - frame.h / 2) < 1.0f);
+            for (const hudtip::Line& l : tip.lines) {
+                CHECK(inside(panel::Box{0, 0, tip.box.w, tip.box.h}, l.box));
+                CHECK(l.box.w >= panel::wordsWidth(l.text, l.px, l.bold) - 1e-3f);
+            }
+            CHECK(tip.lines[0].bold && tip.lines[0].text.find(e[size_t(L.slots[size_t(i)].entry)].name) == 0);
+            if (tip.lines.size() > 1)
+                CHECK(!tip.lines[1].bold && tip.lines[1].box.y >= tip.lines[0].box.y + tip.lines[0].box.h - 1e-3f);
+        }
+        std::vector<buffpanel::Entry> wordy = e;  // wider than the room kept for it in the column's picture
+        for (buffpanel::Entry& w : wordy) w.more = "All stats +3, attack and magic attack +10, for thirty minutes";
+        const buffpanel::Layout W = buffpanel::layout(wordy, buffpanel::Look::Column, 1900, 300, 1030, 0, s);
+        for (int i = 0; i < 3; ++i) {
+            const hudtip::Tip tip = buffpanel::tipOf(W, wordy, i, t, 1920, 1080);
+            CHECK(!tip.lines.empty() && tip.box.w > W.tipRoom.w && tip.box.x + tip.box.w < float(W.x) + W.body.x);
+            for (const hudtip::Line& l : tip.lines)
+                CHECK(l.box.w >= panel::wordsWidth(l.text, l.px, l.bold) - 1e-3f && l.box.x + l.box.w <= tip.box.w);
+        }
+        const hudtip::Tip button = buffpanel::tipOf(L, e, buffpanel::kToggleTip, t, 1920, 1080);
+        CHECK(button.lines.size() == 1 && button.lines[0].text == "Names");
+        CHECK(button.box.x + button.box.w < float(L.x) + L.toggle.x && button.box.y >= float(L.y) - 4 * s);
+        CHECK(buffpanel::tipOf(L, e, -1, t, 1920, 1080).lines.empty());
+        CHECK(buffpanel::tipOf(L, e, 7, t, 1920, 1080).lines.empty());
+        const buffpanel::Layout names = buffpanel::layout(e, buffpanel::Look::Names, 1900, 300, 1030, 0, s);
+        CHECK(buffpanel::tipOf(names, e, 1, t, 1920, 1080).lines.empty());  // the words stand there already
+    }
+}
+
+// The column put at the screen's left edge, a row at its foot: the tip on their other side, as far from them
+TEST(buff_panel_its_tip_at_the_screens_edges) {
+    using K = buffpanel::Kind;
+    std::vector<buffpanel::Entry> e;
+    for (uint16_t i = 0; i < 5; ++i) e.push_back(entry(uint16_t(100 + i), K::Buff));
+    buffpanel::Texts t;
+    t.names = "Names", t.star = "click - a favourite";
+    for (const float s : {1.0f, 1.75f})
+        for (const auto over : {buffpanel::Overflow::More, buffpanel::Overflow::Lines}) {  // one column, two
+            const buffpanel::Layout L = buffpanel::layout(e, buffpanel::Look::Column, int(110 * s), 300,
+                                                          300 + int(150 * s), 0, s, over);
+            CHECK(over == buffpanel::Overflow::More ? L.lines.empty() : !L.lines.empty());
+            for (int i = 0; i < int(L.slots.size()); ++i) {
+                const hudtip::Tip tip = buffpanel::tipOf(L, e, i, t, 1920, 1080);
+                const float right = float(L.x) + L.body.x + L.body.w;
+                CHECK(std::fabs(tip.box.x - (right + 6 * s)) < 1e-2f);
+            }
+            for (const bool room : {true, false}) {  // the round button's: by the button, not by the glasses
+                const buffpanel::Layout at = buffpanel::layout(e, buffpanel::Look::Column, int((room ? 200 : 62) * s),
+                                                               300, 300 + int(150 * s), 0, s, over);
+                const hudtip::Tip button = buffpanel::tipOf(at, e, buffpanel::kToggleTip, t, 1920, 1080);
+                const float from = float(at.x) + at.toggle.x;
+                const float want = room ? from - 6 * s - button.box.w : from + at.toggle.w + 6 * s;
+                CHECK(at.toggle.w > 0 && std::fabs(button.box.x - want) < 1e-2f);
+            }
+            buffpanel::Layout row = buffpanel::layout(e, buffpanel::Look::Row, 1900, 300, 1030, 0, s);
+            row.y = 1080 - int(std::ceil(row.body.h));
+            const hudtip::Tip up = buffpanel::tipOf(row, e, 1, t, 1920, 1080);
+            CHECK(std::fabs(up.box.y + up.box.h - (float(row.y) - 6 * s)) < 1.5f);
+        }
+}

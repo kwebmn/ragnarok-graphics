@@ -3,6 +3,7 @@
 #include <climits>
 
 #include "pad/core/logic/mouse_gate.hpp"
+#include "pad/win/remote.hpp"
 
 namespace uapad::gamewindow {
 namespace {
@@ -183,7 +184,10 @@ void setOrder(const std::vector<Blocker>& topFirst) {
     for (const Blocker b : topFirst) g_order.push_back(static_cast<int>(b));
 }
 
-void claimPress(uint8_t buttons) { g_claimed |= buttons; }
+void claimPress(uint8_t buttons) {
+    g_claimed |= buttons;
+    remote::claim(buttons);
+}
 
 uint8_t takeClaimed() {
     const uint8_t was = g_claimed;

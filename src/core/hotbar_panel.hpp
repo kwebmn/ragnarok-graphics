@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/hotbar_bars.hpp"
+#include "core/hud_tip.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::hotbar {
@@ -233,6 +234,8 @@ struct View {
     Plate toggleTip, profile;
 };
 View view(const Layout& L, const std::vector<Cell>& cells, int row, const Show& show, const Texts& t);
+// 3.0.29-beta.86: what that view says of the cell, the button or the chip pointed at, where it says it on the screen
+hudtip::Tip tipOf(const Layout& L, const View& v, int targetW, int targetH);
 
 // 3.0.27-beta.15 (RO Classic+ idea 12: «Несколько панелей умений: до 4, всего 40 ячеек, у каждой форма и место»): up
 // to three more bars beside this one - the game's next row and its third ([interface] hotbar_next, hotbar_third: the

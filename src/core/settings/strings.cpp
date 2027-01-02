@@ -8491,7 +8491,7 @@ constexpr Entry kTexts[] = {
      "Чи доступний перехід саме вам — гра не знає.",
      "Не учтены переходы через NPC с условиями, события и закрытые проходы. "
      "Доступен ли переход именно вам — игра не знает."},
-    {Text::RefFollowOn, "✓ Lead on the minimap", "✓ Вести на міні-карті", "✓ Вести на мини-карте"},
+    {Text::RefFollowOn, "✓ Lead on the minimap", "✓ Вести на мінікарті", "✓ Вести на миникарте"},
     {Text::RefFollowOff, "Stop leading", "Не вести", "Не вести"},
     {Text::RefReset, "Reset", "Скинути", "Сбросить"},
     {Text::RefLegendRoute, "the way from where you are", "шлях від вашої позиції", "путь от вашей позиции"},
@@ -8645,7 +8645,7 @@ constexpr Entry kTexts[] = {
      "+1 и название вещи на 2 секунды над сумкой (внизу посередине экрана, когда она закрыта) вместо собственного "
      "окошка игры вверху экрана. Выключено: окошко игры, как раньше. Работает с включёнными «Вещи»."},
     // 3.0.11-beta.187 (the tester took the fan for the character's sight): the camera's fan on the minimap
-    {Text::InterfaceMinimapView, "The camera's view on the minimap", "Огляд камери на міні-карті",
+    {Text::InterfaceMinimapView, "The camera's view on the minimap", "Огляд камери на мінікарті",
      "Обзор камеры на миникарте"},
     {Text::InterfaceMinimapViewHint,
      "A light fan round the arrow: what the camera sees. The arrow shows where the character faces. Off: the arrow "
@@ -8689,9 +8689,9 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceMinimapClassicHint,
      "The minimap's and the big map's marks as round dots in the game's own colours: guild mates pink, party members "
      "blue. Off: the new marks - a guild mate's pink triangle, a party member's face.",
-     "Позначки на міні-карті й великій карті — круглими крапками в кольорах самої гри: члени гільдії рожеві, групи — "
+     "Позначки на мінікарті й великій карті — круглими крапками в кольорах самої гри: члени гільдії рожеві, групи — "
      "блакитні. Вимкнено: нові позначки — рожевий трикутник члена гільдії, обличчя учасника групи.",
-     "Отметки на мини-карте и большой карте — круглыми точками в цветах самой игры: члены гильдии розовые, группы — "
+     "Отметки на миникарте и большой карте — круглыми точками в цветах самой игры: члены гильдии розовые, группы — "
      "голубые. Выключено: новые отметки — розовый треугольник члена гильдии, лицо участника группы."},
     // 3.0.11-beta.223 (the skills concept, stage 1): the skills the server has not sent, and why
     {Text::SkillsQuest, "Quest - not learned with points", "Квест — очками не вчиться", "Квест — очками не изучается"},

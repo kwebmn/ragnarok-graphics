@@ -244,41 +244,19 @@ std::vector<std::string> zoneTip(Zone z, const Data& d, const Texts& t) {
     return lines;
 }
 
-// The tip's lines: a button's words; an experience row's (3.0.11-beta.141); the rings' numbers; the portrait's Alt+V;
-// the compact block's numbers
-std::vector<std::string> tipLines(const Layout& L, const Data& d, const Texts& t, const Show& show) {
-    if (!show.tip) return {};
-    if (L.view == View::Full && show.hoverButton >= 0 && show.hoverButton < kButtons)
-        return {t.buttons[show.hoverButton]};
-    if (L.view == View::Full && (show.hoverExp == 0 || show.hoverExp == 1))
-        return expTip(show.hoverExp == 0 ? baseOf(d) : jobOf(d), t);
-    if ((L.view == View::Full || rings(L)) && show.hoverZone >= 0 && show.hoverZone < kZones) {  // 3.0.11-beta.235
-        std::vector<std::string> lines = zoneTip(Zone(show.hoverZone), d, t);
-        if (rings(L) && show.hoverZone == int(Zone::Points) && d.statusPoints > 0)  // 3.0.11-beta.236: how many
-            lines.insert(lines.begin(), counted(t.points, d.statusPoints));
-        if (!lines.empty() || L.view == View::Full) return lines;
-    }
-    const std::string& key = L.view == View::Full ? t.fold : t.unfold;
-    const auto experience = [&](std::vector<std::string>& lines) {
-        for (const Exp& e : {baseOf(d), jobOf(d)})
-            if (const std::string line = expLine(e, t); !line.empty()) lines.push_back(line);
-    };
-    if (rings(L) && show.hoverBlock && d.hpMost > 0) {
-        std::vector<std::string> lines{"HP " + pair(d.hp, d.hpMost), "SP " + pair(d.sp, d.spMost), levels(d)};
-        experience(lines);
-        weightLines(lines, d, t);
-        if (!key.empty()) lines.push_back(key);
-        return lines;
-    }
-    if (show.hoverPortrait && !rings(L)) return key.empty() ? std::vector<std::string>{} : std::vector{key};
-    if (L.view == View::Compact && show.hoverBlock) {  // the compact block's body: what it does not show
-        std::vector<std::string> lines{levels(d)};
-        experience(lines);
-        weightLines(lines, d, t);
-        if (!key.empty()) lines.push_back(key);
-        return lines;
-    }
-    return {};
+// What a small view's whole block says: what it does not show itself (the rings and the icon no HP and SP either) and
+// Alt+V
+std::vector<std::string> bodyTip(const Layout& L, const Data& d, const Texts& t) {
+    const bool points = rings(L) && d.hpMost > 0;
+    if (!points && L.view != View::Compact) return {};
+    std::vector<std::string> lines;
+    if (points) lines = {"HP " + pair(d.hp, d.hpMost), "SP " + pair(d.sp, d.spMost)};
+    lines.push_back(levels(d));
+    for (const Exp& e : {baseOf(d), jobOf(d)})
+        if (const std::string line = expLine(e, t); !line.empty()) lines.push_back(line);
+    weightLines(lines, d, t);
+    if (!t.unfold.empty()) lines.push_back(t.unfold);
+    return lines;
 }
 
 }  // namespace
@@ -467,31 +445,6 @@ Layout layout(View view, Look look, int left, int top, float scale, bool session
     return L;
 }
 
-Hit hitTest(const Layout& L, float x, float y) {
-    const bool round = rings(L);
-    if (round) {
-        // 3.0.11-beta.236 (the owner: «точки… для чего они?» - «подсказки когда наводишь на непонятное»): the rings'
-        // dots their own - the free points', the weight's
-        const auto near = [&](const panel::Box& b) {
-            return b.w > 0 && std::hypot(x - (b.x + b.w / 2), y - (b.y + b.h / 2)) <= b.w / 2 + 3 * L.s;
-        };
-        if (near(L.pointsDot)) return Hit{Part::Zone, int(Zone::Points)};
-        if (near(L.weightDot)) return Hit{Part::Zone, int(Zone::Weight)};
-        if (std::hypot(x - L.cx, y - L.cy) <= L.hpR) return Hit{Part::Portrait, -1};  // the whole round: its button
-        return L.badge.contains(x, y) ? Hit{Part::Portrait, -1} : Hit{};
-    }
-    if (!L.block.contains(x, y)) return Hit{};
-    const panel::Box& p = L.portrait;
-    if (std::hypot(x - (p.x + p.w / 2), y - (p.y + p.h / 2)) <= p.w / 2) return Hit{Part::Portrait, -1};
-    for (int i = 0; i < kButtons; ++i)
-        if (L.buttons[i].w > 0 && L.buttons[i].contains(x, y)) return Hit{Part::Button, i};
-    if (L.baseRow.w > 0 && L.baseRow.contains(x, y)) return Hit{Part::Exp, 0};  // 3.0.11-beta.141
-    if (L.jobRow.w > 0 && L.jobRow.contains(x, y)) return Hit{Part::Exp, 1};
-    for (int i = 0; i < kZones; ++i)  // 3.0.11-beta.235
-        if (L.zones[i].w > 0 && L.zones[i].contains(x, y)) return Hit{Part::Zone, i};
-    return Hit{Part::Body, -1};
-}
-
 Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRows) {
     Model m;
     const Layout L = layout(view, look, 0, 0, 1.0f, sessionRows);
@@ -598,10 +551,7 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
         row.label = e.name;
         row.pct = e.next == 0 ? t.expMax : percent(std::max(e.share, 0.0f), t.decimal);
         row.share = std::clamp(e.share, 0.0f, 1.0f);
-        Show sh;
-        sh.hoverExp = which;
-        const Layout full = layout(View::Full, look, 0, 0, 1.0f, sessionRows);
-        row.tip = tipLines(full, d, t, sh);
+        row.tip = expTip(e, t);
         if (!numbers(e)) return;
         row.numbers = grouped(e.now) + " / " + grouped(e.next);
         const std::string gain = gained(which == 0 ? d.gainBase : d.gainJob, e.next, t.decimal);
@@ -613,14 +563,12 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
     };
     experience(baseOf(d), m.baseExp, 0);
     experience(jobOf(d), m.jobExp, 1);
-    for (int z = 0; z < kZones; ++z) {
-        Show sh;
-        sh.hoverZone = z;
-        m.zoneTips[z] = tipLines(L, d, t, sh);
+    for (int z = 0; z < kZones && (view == View::Full || rings(L)); ++z) {  // 3.0.11-beta.235
+        m.zoneTips[z] = zoneTip(Zone(z), d, t);
+        if (rings(L) && z == int(Zone::Points) && d.statusPoints > 0)  // 3.0.11-beta.236: how many
+            m.zoneTips[z].insert(m.zoneTips[z].begin(), counted(t.points, d.statusPoints));
     }
-    Show body;
-    body.hoverBlock = true;
-    m.bodyTip = tipLines(L, d, t, body);
+    m.bodyTip = bodyTip(L, d, t);
     m.portraitTip = view == View::Full ? t.fold : t.unfold;
     return m;
 }

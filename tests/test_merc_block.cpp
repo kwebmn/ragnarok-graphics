@@ -2,6 +2,7 @@
 // character block / the party's panel - its kind and level, its name, HP and SP bars, the contract's time left and its
 // loyalty; a click opens or closes its window (the game's Ctrl+R one, win/companion_window)
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -35,6 +36,40 @@ TEST(merc_block_layout_and_hit) {
     CHECK(folded.kind.w > 150 && folded.kind.x + folded.kind.w <= folded.level.x + 0.5f);
     CHECK(folded.name.w > 120 && folded.name.x + folded.name.w <= folded.hpText.x + 0.5f);
     CHECK_EQ(mercblock::layout(0, 168, 400, 1.6f).w, 400);  // a wider one: as wide
+}
+
+// 3.0.29-beta.86: it stands by the party's panel, else by the character block - under it as ever; put at the screen's
+// foot by the player, that one sent it out of the picture
+TEST(merc_block_stands_by_its_panel_on_the_screen) {
+    using hudlayout::Box;
+    const int W = 1920, floor = 1040;
+    const auto apart = [](const mercblock::Layout& L, const Box& b) {
+        return b.w <= 0 || L.x + L.w <= b.x || b.x + b.w <= L.x || L.y + L.h <= b.y || b.y + b.h <= L.y;
+    };
+    const Box none, block{10, 10, 372, 320}, party{10, 338, 230, 200};
+    for (const float s : {1.0f, 1.14f, 1.75f}) {
+        const int gap = int(std::lround(8 * s)), edge = int(std::lround(10 * s));
+        mercblock::Layout L = mercblock::beside(block, none, s, W, floor);
+        CHECK(L.x == 10 && L.y == 330 + gap && L.w == std::max(372, int(std::ceil(220 * s))));
+        L = mercblock::beside(party, block, s, W, floor);
+        CHECK(L.x == 10 && L.y == 538 + gap);
+        L = mercblock::beside(none, none, s, W, floor);  // neither of them: the corner
+        CHECK(L.x == edge && L.y == edge);
+        const Box low{10, 966, 270, 74};  // the block folded, at the foot: over it
+        L = mercblock::beside(low, none, s, W, floor);
+        CHECK(L.x == 10 && L.y + L.h == 966 - gap);
+        const Box above{10, 966 - gap - 200, 230, 200};  // the party's panel stands over it: over that one too
+        L = mercblock::beside(above, low, s, W, floor);
+        CHECK(L.x == 10 && L.y + L.h == above.y - gap);
+        const Box middle{10, 700, 270, 74}, over{10, 392, 230, 300};  // no room between the two: under both
+        L = mercblock::beside(over, middle, s, W, floor);
+        CHECK(L.x == 10 && L.y == 774 + gap);
+        L = mercblock::beside(Box{W - 93, 10, 93, 93}, none, s, W, floor);  // the icon in the right corner
+        CHECK(L.x + L.w == W && L.y == 103 + gap);
+        const Box tall{10, 338, 230, 690};  // a party down to the foot: beside it, not out of the picture
+        L = mercblock::beside(tall, block, s, W, floor);
+        CHECK(apart(L, tall) && apart(L, block) && L.y >= 0 && L.y + L.h <= floor && L.x >= 0 && L.x + L.w <= W);
+    }
 }
 
 // 3.0.29-beta.81: «Mercenary swordsman» lost its last letter beside the level - every kind's title and the highest

@@ -16,6 +16,7 @@
 #include "win/companion_facts.hpp"
 #include "win/game_memory.hpp"
 #include "win/game_wnd.hpp"
+#include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/party_panel.hpp"
 #include "win/uaui.hpp"
@@ -51,13 +52,14 @@ mb::Texts words(const mb::Info& i) {
     return t;
 }
 
-// Under the party's panel, else under the character block, else at the top left
-mb::Layout placed(float scale) {
-    int x = 0, y = 0, w = 0, h = 0;
-    if (partywin::panelBox(x, y, w, h) || charpanel::panelBox(x, y, w, h))
-        return mb::layout(x, y + h + int(std::lround(8 * scale)), w, scale);
-    const int edge = int(std::lround(10 * scale));
-    return mb::layout(edge, edge, 0, scale);
+// By the party's panel, else by the character block, else at the top left
+mb::Layout placed(float scale, int targetW, int targetH) {
+    hudlayout::Box party, block;
+    if (!partywin::panelBox(party.x, party.y, party.w, party.h)) party = {};
+    if (!charpanel::panelBox(block.x, block.y, block.w, block.h)) block = {};
+    const bool grouped = party.w > 0;
+    return mb::beside(grouped ? party : block, grouped ? block : hudlayout::Box{}, scale, targetW,
+                      hudedit::floorOf(targetH));
 }
 
 struct Block {
@@ -84,7 +86,7 @@ struct Block {
         const companionwin::Facts its = companionwin::facts(companion::Who::Merc);
         if (!std::exchange(told, true)) LOG_INFO("merc: a mercenary hired - its block shows (class %d)", its.known);
         info = infoOf(its, codePage);
-        layout = placed(uistyle::readingScale(pixels));
+        layout = placed(uistyle::readingScale(pixels), w, h);
         show.open = companionwin::kMerc.now() != 0;
         int cx = 0, cy = 0;
         show.hover = windowstack::hudCursor(cx, cy) &&

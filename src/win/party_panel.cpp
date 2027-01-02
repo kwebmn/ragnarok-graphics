@@ -239,10 +239,12 @@ void hide(State& s) {
     s.shown = false;
 }
 
-// Its top: under the character block when it shows, else under the game's own Basic Info window
-int topOf(double k, float scale) {
+// Its top, `tall` it: under the character block when it shows (3.0.29-beta.86: over it where the screen ends there),
+// else under the game's own Basic Info window
+int topOf(double k, float scale, int tall, int floor) {
     int x = 0, y = 0, w = 0, h = 0;
-    if (charpanel::panelBox(x, y, w, h)) return y + h + int(std::lround(8 * scale));
+    if (charpanel::panelBox(x, y, w, h))
+        return hudlayout::roomBy(y, h, tall, int(std::lround(8 * scale)), int(std::lround(10 * scale)), floor).at(tall);
     if (const int bottom = charpanel::gameBottom(); bottom > 0 && bottom < 400)
         return int(std::lround(double(bottom) * k)) + int(std::lround(8 * scale));
     return int(std::lround(10 * scale));
@@ -912,13 +914,13 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.scale = scale;
     s.targetW = targetWidth;
     s.targetH = targetHeight;
-    s.layout = pp::layout(pp::rowsOf(s.members), int(std::lround(10 * scale)), topOf(k, scale), scale, s.folded,
-                          s.compact);
+    s.layout = pp::layout(pp::rowsOf(s.members), int(std::lround(10 * scale)), 0, scale, s.folded, s.compact);
     uint32_t mode = 0;
     s.layout.targeting = waitingState(mode) != 0 || chosen != 0;  // 3.0.11-beta.82: a click on a member casts it there
     {  // 3.0.18-beta.49 (R-786CGH: the editor's frame narrower than the panel): uaUI's document's own size
         int w = s.layout.w, h = s.layout.h;
         uiSize(w, h);
+        s.layout.y = topOf(k, scale, h, hudedit::floorOf(targetHeight));
         hudedit::place(hudlayout::Part::Party, float(k), targetWidth, targetHeight, w, h, s.layout.x, s.layout.y);
     }
     std::string key = std::to_string(s.layout.w) + 'x' + std::to_string(s.layout.h) + ';' + std::to_string(scale) +

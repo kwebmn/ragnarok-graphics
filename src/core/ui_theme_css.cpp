@@ -141,17 +141,15 @@ select selectbox option:checked { color: #e6cb8a; }
 .cb .badge { position: absolute; border-radius: 0.642857rem; background-color: #10141c; border: 0.071429rem #c9a55b;
              text-align: center; font-weight: bold; font-size: 0.857143rem; }
 .cb .zone { position: absolute; }
-.cb .tip { position: absolute; padding: 0.285714rem 0.714286rem 0.285714rem 0.714286rem; border-radius: 0.571429rem;
-           background-color: #10141cee;
-           border: 0.071429rem #ffffff17; white-space: nowrap; font-size: 0.928571rem;
-           margin-right: -142.857143rem; }  /* 3.0.18-beta.55 (R-PWJXJ3): as wide as its longest line, past the block */
-.cb .tip p { display: block; color: #9aa3b5; line-height: 1.214286rem; }
-.cb .tip p.first { color: #eceff5; font-weight: bold; }
 .cb .warning { position: absolute; padding: 0 0.857143rem; height: 2.142857rem; line-height: 2.142857rem;
                border-radius: 0.571429rem;
                background-color: #3a1414; font-size: 0.928571rem; font-weight: bold; white-space: nowrap;
                transition: opacity transform 0.18s quadratic-out; }
 .cb .warning.away { opacity: 0; transform: translateY(-0.571429rem); }
+/* 3.0.29-beta.86: what says or does something takes the pointer, the rest lets it through - the bars and the numbers to
+   the block they are on, the warning not seen to the world */
+.cb { pointer-events: none; }
+.cb .zone, .cb .portrait, .cb .cell, .cb .button, .cb .chip.btn, .cb .says { pointer-events: auto; }
 /* 3.0.18-beta.18: the target's card (win/target_card) - the concept's target16 */
 .tc { position: absolute; font-family: Plex; color: #eceff5; text-align: center; transform-origin: 50% 0;
       transition: opacity transform 0.12s quadratic-out; }
@@ -325,7 +323,9 @@ select selectbox option:checked { color: #e6cb8a; }
 .pf .buf .secs { position: absolute; left: -3dp; bottom: -1dp; width: 23dp; text-align: center; font-size: 9dp;
                  line-height: 10dp; font-weight: bold; color: #ffffff; font-effect: outline(2px #000000d9); }
 /* 3.0.18-beta.20: the buffs' column (win/buff_column) - the concept's v19_vbuffs_ab; places in the target's pixels */
-.bc { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px; }
+.bc { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px;
+      pointer-events: none; }  /* 3.0.29-beta.86: its room beside the icons (the tip's) the world's */
+.bc .slot, .bc .toggle, .bc .more { pointer-events: auto; }
 .bc .slot { position: absolute; cursor: pointer; }
 .bc .shadow { position: absolute; background-color: #00000038; }
 .bc .outline { position: absolute; background-color: #000000b3; }
@@ -349,10 +349,6 @@ select selectbox option:checked { color: #e6cb8a; }
 .bc .toggle .ln { position: absolute; left: 50%; margin-left: -5rem; width: 10rem; height: 1.5rem; border-radius: 1rem;
                   background-color: #ffffffe6; }
 .bc .toggle.on .ln { background-color: #e6cb8ae6; }
-.bc .tip { position: absolute; padding: 4rem 10rem 0 10rem; border-radius: 8rem; border: 1rem #ffffff1f;
-           background-color: #10141cf0; white-space: nowrap; }
-.bc .tip .a { display: block; font-size: 13rem; font-weight: bold; height: 18rem; line-height: 18rem; }
-.bc .tip .b { display: block; font-size: 11.5rem; color: #9aa3b5; height: 15rem; line-height: 15rem; }
 /* 3.0.18-beta.21: the hotbar (win/hotbar) - the concept's cells; places in the target's pixels */
 .xb { position: absolute; font-family: Plex; color: #eceff5; }
 .xg { position: absolute; font-family: Plex; }
@@ -541,11 +537,12 @@ select selectbox option:checked { color: #e6cb8a; }
          color: #ffffff; white-space: nowrap; font-effect: outline(2px #000000d9); }
 .xb .w.pc { font-size: 15dp; }
 .xb .w.gn { color: #ffe08a; }
-.xb .tip { position: absolute; box-sizing: border-box; margin-bottom: 6dp; padding: 4dp 10dp;
-           background-color: #10141cf0; border: 1dp #ffffff1f; border-radius: 8dp; }
-.xb .tip .line { display: block; height: 17dp; line-height: 17dp; font-size: 13dp; font-weight: bold; color: #9aa3b5;
-                 white-space: nowrap; }
-.xb .tip .line:first-child { color: #eceff5; }
+/* 3.0.29-beta.86: what a panel says of the thing pointed at (win/hud_tip), one for all of them; a rem its scale */
+.ht { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px; }
+.ht .glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #10141cf0;
+             border: 1rem #ffffff1f; border-radius: 8rem; }
+.ht .line { position: absolute; white-space: nowrap; }
+.ht .line.bold { font-weight: bold; }
 .hb { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px; }
 .hb .a { position: absolute; }
 .hb .glass { position: absolute; border: 1rem #ffffff17; background-color: #10141ccc; }
@@ -588,11 +585,6 @@ select selectbox option:checked { color: #e6cb8a; }
 .hb .pilltext { position: absolute; font-size: 12.5rem; font-weight: bold; white-space: nowrap; }
 .hb .dot { position: absolute; background-color: #ffffff14; border: 1rem #ffffff4d; }
 .hb .dot.on { background-color: #e6cb8a; border-width: 0; }
-.hb .tip { position: absolute; border: 1rem #ffffff1f; background-color: #10141cf0; }
-.hb .tipline { position: absolute; font-size: 11.5rem; white-space: nowrap; }
-.hb .tipline.first { font-size: 13rem; font-weight: bold; }
-.hb .ttip { position: absolute; border: 1rem #ffffff1f; background-color: #10141cf0; text-align: center;
-            font-size: 12rem; white-space: nowrap; }
 /* 3.0.18-beta.61: [interface] uaui_effects - gradients, soft shadows, glows (the body's class «fx»); off: none */
 .fx.sh .glass, .fx.ig .glass, .fx.hb .glass, .fx .ua-window { decorator: ua-shadow(16dp #00000059); }
 .fx.hb .cell.ready { decorator: ua-shadow(6dp #4da3ff59); }

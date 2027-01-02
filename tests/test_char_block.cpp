@@ -127,22 +127,39 @@ TEST(char_block_compact_and_icon) {
     CHECK(icon.hpR > 0 && icon.hpR < rings.hpR && icon.block.w < rings.block.w && icon.badge.w > 0);
 }
 
-TEST(char_block_mouse) {
-    const charblock::Layout L = charblock::layout(charblock::View::Full, charblock::Look::Bars, 10, 12, 1.0f);
-    const panel::Box& p = L.portrait;
-    CHECK(charblock::hitTest(L, p.x + p.w / 2, p.y + p.h / 2).part == charblock::Part::Portrait);
-    for (int i = 0; i < charblock::kButtons; ++i) {
-        const charblock::Hit h = charblock::hitTest(L, L.buttons[i].x + 4, L.buttons[i].y + 4);
-        CHECK(h.part == charblock::Part::Button && h.index == i);
+// What each view says of what is pointed at: a small one's whole block what it does not show itself, the rings (and the
+// icon) the HP and SP too; the rings' dot the count of the points; the full block's experience rows their own words
+TEST(char_block_what_it_says) {
+    using V = charblock::View;
+    using K = charblock::Look;
+    charblock::Data d = sora();
+    d.baseNow = 463, d.baseNext = 1000, d.weightNow = 760, d.weightMost = 2000;
+    charblock::Texts t = texts();
+    t.tipPoints = "click - Status", t.tipWeight = "half the weight: no regen", t.overweight1 = "no natural regen";
+    const std::string levels = "Base 72 \xC2\xB7 Job 41", weight = "Вага 760 / 2\xC2\xA0" "000 \xC2\xB7 38\xC2\xA0%";
+    const charblock::Model bars = charblock::model(d, t, V::Compact, K::Bars, false);
+    CHECK(bars.bodyTip.size() == 5 && bars.bodyTip[0] == levels && bars.bodyTip[3] == weight);
+    CHECK(bars.bodyTip[1].find("Base") == 0 && bars.bodyTip[2].find("Job") == 0 && bars.bodyTip[4] == t.unfold);
+    CHECK(bars.portraitTip == t.unfold);
+    for (const auto& zone : bars.zoneTips) CHECK(zone.empty());  // its parts say nothing of their own
+    for (const charblock::Model& m : {charblock::model(d, t, V::Compact, K::Rings, false),
+                                      charblock::model(d, t, V::Icon, K::Bars, false)}) {
+        CHECK(m.bodyTip.size() == 7 && m.bodyTip[0].find("HP 3\xC2\xA0" "412") == 0);
+        CHECK(m.bodyTip.size() == 7 && m.bodyTip[1].find("SP 812") == 0);
+        CHECK(m.bodyTip[2] == levels && m.bodyTip[5] == weight && m.bodyTip[6] == t.unfold);
+        const std::vector<std::string>& points = m.zoneTips[int(charblock::Zone::Points)];
+        CHECK(points.size() == 2 && points[0].find("3 ") != std::string::npos && points[1] == t.tipPoints);
     }
-    CHECK(charblock::hitTest(L, L.hpBar.x + 3, L.hpBar.y + 3).part == charblock::Part::Body);
-    const charblock::Hit base = charblock::hitTest(L, L.expBar.x + 20, L.expBar.y + 1);  // 3.0.11-beta.141
-    const charblock::Hit job = charblock::hitTest(L, L.jobText.x + 20, L.jobText.y + 4);
-    CHECK(base.part == charblock::Part::Exp && base.index == 0 && job.part == charblock::Part::Exp && job.index == 1);
-    CHECK(charblock::hitTest(L, L.block.w + 5, 5).part == charblock::Part::None);
-    CHECK(charblock::hitTest(L, 5, L.under.y + 3).part == charblock::Part::None);  // the warning, the tips: not its
-    const charblock::Layout R = charblock::layout(charblock::View::Icon, charblock::Look::Rings, 0, 0, 1.0f);
-    CHECK(charblock::hitTest(R, R.cx, R.cy).part == charblock::Part::Portrait);
+    const charblock::Model full = charblock::model(d, t, V::Full, K::Bars, false);
+    CHECK(full.bodyTip.empty() && full.portraitTip == t.fold);
+    CHECK(full.zoneTips[int(charblock::Zone::Points)] == std::vector<std::string>{t.tipPoints});
+    CHECK(!full.zoneTips[int(charblock::Zone::Weight)].empty());
+    CHECK(!full.baseExp.tip.empty() && full.baseExp.tip == charblock::expWords(d, t, false).tip);
+    CHECK(!full.jobExp.tip.empty() && full.jobExp.tip == charblock::expWords(d, t, true).tip);
+    d.overweight = 1;
+    CHECK(charblock::model(d, t, V::Compact, K::Bars, false).bodyTip[4] == t.overweight1);
+    d.hpMost = 0;  // not known yet: no «0 / 0»
+    CHECK(charblock::model(d, t, V::Icon, K::Bars, false).bodyTip.empty());
 }
 
 // 3.0.11-beta.141 (the owner: «блок с персонажем должен работать от альт-V»): Alt+V as the game's Basic Info window's

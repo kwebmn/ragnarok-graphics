@@ -180,7 +180,6 @@ struct State {
     DWORD lastBarMs = 0;
     bool barRead = false;
     bool realLmb = false;      // the real left button as DirectInput last reported it
-    uint8_t remoteClaimed = 0;  // 3.0.22-beta.37: the MCP click's presses a part of the driver's took
     bool realClicked = false;  // it went down since the last tick
     bool loggedConnected = false;
     uint16_t loggedButtons = 0;
@@ -1667,10 +1666,8 @@ void onMouseState(DWORD cb, LPVOID data) {
         // poll after a click on the window carries that click.
         const uint8_t took = gamewindow::takeClaimed();  // 3.0.11-beta.33: presses the driver's parts took
         // 3.0.22-beta.37: the MCP's mouse (pad/win/remote) - its point the target, its presses the game's unless a
-        // part of the driver's took them (its window message goes first and is answered before the press: a claim
-        // kept for the whole click, whichever poll it comes with)
+        // part of the driver's took them (its window message goes first and is answered before the press)
         const remote::Mouse rm = remote::mouse();
-        s.remoteClaimed = rm.on ? uint8_t(s.remoteClaimed | took) : uint8_t(0);
         if (s.cfg.mouseFreedom) {
             const DWORD now = GetTickCount();
             s.gate.watch(GetForegroundWindow() == s.hwnd, now);
@@ -1768,9 +1765,8 @@ void onMouseState(DWORD cb, LPVOID data) {
         if (s.mouse.active && s.cfg.buttons == ButtonChannel::DirectInput)
             st->rgbButtons[0] = s.mouse.lmb ? 0x80 : 0x00;
         if (rm.on) {  // 3.0.22-beta.37: the MCP's buttons alone while it drives
-            const uint8_t pressed = uint8_t(rm.buttons & ~s.remoteClaimed);
-            st->rgbButtons[0] = pressed & 1 ? 0x80 : 0x00;
-            st->rgbButtons[1] = pressed & 2 ? 0x80 : 0x00;
+            st->rgbButtons[0] = rm.buttons & 1 ? 0x80 : 0x00;
+            st->rgbButtons[1] = rm.buttons & 2 ? 0x80 : 0x00;
             const LONG turned = remote::takeWheel() * kWheelNotch;  // 3.0.29-beta.69: and its wheel
             const bool ours = s.hold.on && s.hold.wheel;            // the 3D view's from the eyes, as the real one
             if (ours) s.hold.notches += turned;

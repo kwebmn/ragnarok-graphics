@@ -160,6 +160,7 @@ mcp::CallResult clickInside(const Game& g, double x, double y, int width, bool r
         const UINT downMsg = right ? (i ? WM_RBUTTONDBLCLK : WM_RBUTTONDOWN) : (i ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN);
         // the window's message first, answered: a part of the driver's that takes it claims the press before the
         // game's mouse shows it (then the game never sees it)
+        uapad::remote::press();
         told = sendWait(g.window, downMsg, held, at) && told;
         uapad::remote::setMouse(uapad::remote::Mouse{true, cx, cy, device});
         Sleep(DWORD(holdMs > 0 ? holdMs : 70));  // a few of the game's frames see it held
@@ -378,6 +379,7 @@ mcp::CallResult drag(const Game& g, double x, double y, double x2, double y2, in
     }
     PostMessageA(g.window, WM_MOUSEMOVE, 0, MAKELPARAM(ax, ay));
     Sleep(30);
+    uapad::remote::press();
     bool told = sendWait(g.window, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(ax, ay));
     uapad::remote::setMouse(uapad::remote::Mouse{true, ax, ay, device});
     Sleep(90);

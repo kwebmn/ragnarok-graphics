@@ -225,3 +225,22 @@ TEST(hud_layout_a_part_keeps_clear_of_the_others) {
     b = grown.at({1100, 390, 280, 200}, map(560), 1400, 755, 5, 100);
     CHECK(b.y + b.h <= 755 && (b.x + b.w <= 1170 || b.y >= 570));
 }
+
+// 3.0.29-beta.86: what stands by default under another panel - the party's under the character block, the buffs under
+// the minimap - went out of the picture once that panel was put at the screen's foot
+TEST(hud_layout_the_room_by_a_panel) {
+    const int edge = 10, floor = 1040, gap = 8;
+    hudlayout::Room r = hudlayout::roomBy(10, 74, 200, gap, edge, floor);  // the panel at the top: under it
+    CHECK(!r.over && r.top == 92 && r.bottom == floor && r.at(200) == 92 && r.at(20) == 92);
+    r = hudlayout::roomBy(966, 74, 200, gap, edge, floor);  // at the foot: over it, its foot at the panel
+    CHECK(r.over && r.top == edge && r.bottom == 958 && r.at(200) == 758 && r.at(20) == 938);
+    CHECK(r.at(5000) == edge);  // taller than that: from the picture's top down
+    r = hudlayout::roomBy(700, 74, 258, gap, edge, floor);  // just room enough under it
+    CHECK(!r.over && r.at(258) == 782);
+    r = hudlayout::roomBy(701, 74, 258, gap, edge, floor);
+    CHECK(r.over && r.at(258) == 701 - gap - 258);
+    r = hudlayout::roomBy(300, 400, 900, gap, edge, floor);  // neither has it: the larger of the two
+    CHECK(!r.over && r.top == 708);
+    r = hudlayout::roomBy(500, 400, 900, gap, edge, floor);
+    CHECK(r.over && r.bottom == 492);
+}

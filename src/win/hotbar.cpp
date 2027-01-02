@@ -43,6 +43,7 @@
 #include "core/supplies.hpp"
 #include "core/ui_chime.hpp"
 #include "win/hud_edit.hpp"
+#include "win/hud_tip.hpp"
 #include "win/skill_delay_watch.hpp"
 #include "win/sphere_watch.hpp"
 #include "win/combo_watch.hpp"
@@ -975,14 +976,6 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-style-top="d.b.y + 'px'" data-style-width="d.b.w + 'px'" data-style-height="d.b.h + 'px'"
   data-style-border-radius="d.b.h / 2 + 'px'"></div>
 </div>
-<div class="tip" data-if="tip.w > 0" data-style-left="tip.x + 'px'" data-style-top="tip.y + 'px'"
-  data-style-width="tip.w + 'px'" data-style-height="tip.h + 'px'" data-style-border-radius="8 * s + 'px'"></div>
-<span class="tipline" data-for="l, i : tiplines" data-class-first="i == 0" data-style-left="l.b.x + 'px'"
-  data-style-top="l.b.y + 'px'" data-style-width="l.b.w + 'px'" data-style-height="l.b.h + 'px'"
-  data-style-color="l.colour">{{l.text}}</span>
-<span class="ttip" data-if="ttip.on" data-style-left="ttip.b.x + 'px'" data-style-top="ttip.b.y + 'px'"
-  data-style-width="ttip.b.w + 'px'" data-style-height="ttip.b.h + 'px'"
-  data-style-line-height="ttip.b.h + 'px'" data-style-border-radius="8 * s + 'px'">{{ttip.text}}</span>
 </body></rml>)RML";
 
 struct BoxV {
@@ -1019,13 +1012,14 @@ struct PillV {
 struct Ui {
     uaui::Doc doc;
     float w = 0, h = 0, s = 1;
-    BoxV glass, rowbox, toggle, tip;
+    BoxV glass, rowbox, toggle;
     Rml::String ground = "#00000000", toggleCls, toggleIcon;  // 3.0.18-beta.65: never an empty style value
-    PlateV chip, hint, rownum, f12, profile, ttip;
-    std::vector<PlateV> labels, tiplines;
+    PlateV chip, hint, rownum, f12, profile;
+    std::vector<PlateV> labels;
     std::vector<CellV> cells;
     std::vector<PillV> pills;
     std::vector<SetV> sets;  // 3.0.27-beta.15
+    hudtip::Tip tip;         // 3.0.29-beta.86: what it says of the thing pointed at (win/hud_tip)
     std::string key;
     std::map<std::string, panel::Picture> made;  // icons drawn once: grey copies, the crossed circle, badges
     std::map<std::string, std::string> sources;
@@ -1082,7 +1076,7 @@ std::string greyOf(Ui& u, const panel::Picture* icon) {  // as the old picture's
 
 // 3.0.27-beta.15 (idea 12): any bar's - its picture, cells, row shown, what is shown and its key
 bool uiFrame(Ui& u, const hb::Layout& L, const std::vector<hb::Cell>& cells, int row, const hb::Show& show,
-             const std::string& key) {
+             const std::string& key, int targetW, int targetH) {
     if (!uaui::ready()) {
         u.doc.show(false);
         return false;
@@ -1158,15 +1152,12 @@ bool uiFrame(Ui& u, const hb::Layout& L, const std::vector<hb::Cell>& cells, int
                 m.Bind("toggle", &u.toggle);
                 m.Bind("toggle_cls", &u.toggleCls);
                 m.Bind("toggle_icon", &u.toggleIcon);
-                m.Bind("tip", &u.tip);
                 m.Bind("chip", &u.chip);
                 m.Bind("hint", &u.hint);
                 m.Bind("rownum", &u.rownum);
                 m.Bind("f12", &u.f12);
                 m.Bind("profile", &u.profile);
-                m.Bind("ttip", &u.ttip);
                 m.Bind("labels", &u.labels);
-                m.Bind("tiplines", &u.tiplines);
                 m.Bind("cells", &u.cells);
                 m.Bind("pills", &u.pills);
                 m.Bind("sets", &u.sets);
@@ -1183,12 +1174,10 @@ bool uiFrame(Ui& u, const hb::Layout& L, const std::vector<hb::Cell>& cells, int
         u.ground = hex(0x10141C, int(std::lround(uistyle::panel() * 255)));
         u.rowbox = bv(L.row);
         u.chip = pv(v.chip), u.hint = pv(v.hint), u.rownum = pv(v.row), u.f12 = pv(v.f12);
-        u.profile = pv(v.profile), u.ttip = pv(v.toggleTip);
+        u.profile = pv(v.profile);
         u.labels.clear();
         for (const hb::Plate& p : v.rowLabels) u.labels.push_back(pv(p));
-        u.tip = bv(v.tip);
-        u.tiplines.clear();
-        for (const hb::Plate& p : v.tipLines) u.tiplines.push_back(pv(p));
+        u.tip = hb::tipOf(L, v, targetW, targetH);
         const bool battle = L.mode == hb::Mode::Battle;
         u.toggle = bv(L.toggle);
         u.toggleCls = std::string("toggle") + (battle ? " battle" : "") + (show.hoverToggle ? " hot" : "");
@@ -1272,6 +1261,7 @@ bool uiFrame(Ui& u, const hb::Layout& L, const std::vector<hb::Cell>& cells, int
     }
     u.doc.place(L.x, L.y);
     u.doc.show(true);
+    hudtipwin::say(u.tip);
     return true;
 }
 
@@ -1672,7 +1662,7 @@ void moreShow(State& s, const hb::Show& main, ULONGLONG now) {
             (show.pad ? (show.sony ? "S" : "X") : "") + (show.dropping ? "D" : "") + ';' +
             std::to_string(int(show.delay * 40)) + ';' + cellsKey(m.cells, show) + '#' +
             std::to_string(uistyle::generation());
-        uiFrame(ui(bar), m.layout, m.cells, s.row, show, key);
+        uiFrame(ui(bar), m.layout, m.cells, s.row, show, key, s.targetW, s.targetH);
     }
 }
 
@@ -1914,6 +1904,7 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     }
     tellStates(s, waitingWas);
     std::string key = std::to_string(int(s.mode)) + ';' + std::to_string(s.row) + ';' + std::to_string(scale) + ';' +
+                      std::to_string(s.layout.x) + ',' + std::to_string(s.layout.y) + ';' +  // its tip's place
                       std::to_string(s.layout.w) + 'x' + std::to_string(s.layout.h) +
                       (s.layout.below ? "v" : "") + ';' + std::to_string(show.hover) +
                       ',' + std::to_string(show.pressed) + (show.tip ? "t" : "") + (show.hoverToggle ? "e" : "") +
@@ -1932,7 +1923,7 @@ void frame(HWND game, bool on, bool ownBars, bool padHints, bool ammo, bool coun
     if (const std::string drawn = key + '#' + std::to_string(uistyle::generation()); drawn != s.key) {  // its grounds
         s.key = drawn;
     }
-    s.uiShown = uiFrame(ui(0), s.layout, s.cells, s.row, show, s.key);
+    s.uiShown = uiFrame(ui(0), s.layout, s.cells, s.row, show, s.key, targetWidth, targetHeight);
     s.shown = true;
     moreShow(s, show, now);  // 3.0.27-beta.15: the more bars' pictures
     block(s, game);

@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/companion_card.hpp"
+#include "core/hud_layout.hpp"
 #include "core/window_panel.hpp"
 
 namespace uagfx::mercblock {
@@ -39,6 +40,10 @@ struct Layout {
 };
 // `width` the character block's (never narrower than its own); its top left at (left, top)
 Layout layout(int left, int top, int width, float scale);
+// Under the panel it stands by - the party's, else the character block (w 0: neither, the corner) - or over it where
+// the screen ends there (3.0.29-beta.86: put at the foot, that one sent it out of the picture), clear of `other`, the
+// one of the two it does not stand by (w 0: none); whole on the screen, down to `floor`
+Layout beside(const hudlayout::Box& by, const hudlayout::Box& other, float scale, int targetW, int floor);
 bool hit(const Layout& L, float x, float y);
 
 enum class Align : uint8_t { Left, Right, Center };

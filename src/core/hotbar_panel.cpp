@@ -504,6 +504,28 @@ View view(const Layout& L, const std::vector<Cell>& cells, int row, const Show& 
     return v;
 }
 
+hudtip::Tip tipOf(const Layout& L, const View& v, int targetW, int targetH) {
+    hudtip::Tip tip;
+    tip.scale = L.s;
+    const bool one = v.toggleTip.box.w > 0;  // the button's or a chip's: a line in the middle of its box
+    const panel::Box& b = one ? v.toggleTip.box : v.tip;
+    if (b.w <= 0) return tip;
+    const float x = float(L.x), y = float(L.y);
+    tip.box = panel::Box{x + b.x, y + b.y, b.w, b.h};
+    hudtip::keep(tip, panel::Box{x + L.glass.x, y + L.glass.y, L.glass.w, L.glass.h}, targetW, targetH);
+    if (one) {
+        tip.lines.push_back({panel::Box{10 * L.s, 0, b.w - 20 * L.s, b.h}, v.toggleTip.text, v.toggleTip.rgb, 12 * L.s,
+                             false});
+        return tip;
+    }
+    for (const Plate& p : v.tipLines) {
+        const bool name = tip.lines.empty();
+        tip.lines.push_back({panel::Box{p.box.x - b.x, p.box.y - b.y, p.box.w, p.box.h}, p.text, p.rgb,
+                             (name ? 13 : 11.5f) * L.s, name});
+    }
+    return tip;
+}
+
 size_t fillMissing(std::map<std::string, std::string>& into, const std::map<std::string, std::string>& from) {
     size_t added = 0;
     for (const auto& [key, words] : from) added += into.emplace(key, words).second ? 1 : 0;

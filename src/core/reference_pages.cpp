@@ -2472,7 +2472,7 @@ Row legend(Lang l, Text words, const char* mark) {
 constexpr size_t kPanelSteps = 8, kPanelMaps = 12, kPanelInside = 5;
 
 // The target's panel: «Шлях до …», from where, the ways to choose, the warning, the steps, what the marks mean, the
-// buttons («Вести на міні-карті», «Скинути»)
+// buttons («Вести на мінікарті», «Скинути»)
 void wayPanel(const refindex::Index& ix, Lang l, const Context& c, const std::string& code, int variant, Page& p) {
     p.name = say(l, Text::RefRouteShort);
     p.rows.push_back(styled(Style::Caption, sayf(l, Text::RefRouteTo, {mapShort(ix, code)})));
