@@ -9,6 +9,7 @@
 #include "test.hpp"
 
 using namespace uagfx;
+using packets::Companion;
 
 namespace {
 
@@ -53,7 +54,7 @@ TEST(hit_source_a_ground_skill_is_its_casters) {
     tell(s, unit(4321, kMe));
     tell(s, unit(4322, kMate));
     const packets::Hit mine = told(s, skillHit(4321, kMob)), mates = told(s, skillHit(4322, kMob));
-    CHECK(mine.source == kMe && mine.ground && !mine.companion);
+    CHECK(mine.source == kMe && mine.ground && mine.companion == Companion::None);
     CHECK(mine.target == kMob && mine.skill == 89 && mine.damage == 512);  // the rest as it came
     CHECK(mates.source == kMate && mates.ground);
     // a blow of one's own, and a unit never told of: as the packet has them
@@ -80,20 +81,24 @@ TEST(hit_source_a_unit_gone_and_its_number_again) {
 TEST(hit_source_ones_own_companions) {
     hitsource::Sources s;
     constexpr uint32_t kHomun = 110001000, kMerc = 110002000;
-    CHECK(!told(s, skillHit(kHomun, kMob)).companion && !told(s, skillHit(0, kMob)).companion);
+    const auto of = [&](uint32_t source) { return told(s, skillHit(source, kMob)).companion; };
+    CHECK(of(kHomun) == Companion::None && of(0) == Companion::None);
     tell(s, packet(0x0230, 12, {{4, kHomun}}));
     tell(s, packet(0x029b, 80, {{2, kMerc}}));
     const packets::Hit h = told(s, skillHit(kHomun, kMob));
-    CHECK(h.companion && h.source == kHomun && !h.ground);
-    CHECK(told(s, skillHit(kMerc, kMob)).companion);
-    CHECK(!told(s, skillHit(kMe, kMob)).companion && !told(s, skillHit(110003000, kMob)).companion);
+    CHECK(h.companion == Companion::Homun && h.source == kHomun && !h.ground);
+    CHECK(of(kMerc) == Companion::Merc && of(kMe) == Companion::None && of(110003000) == Companion::None);
+    // 3.0.29-beta.80: what these three kill is the character's kill, another's is not; no character yet - nobody's
+    for (const uint32_t ours : {kMe, kHomun, kMerc}) CHECK(packets::ownSide(told(s, skillHit(ours, kMob)), kMe));
+    CHECK(!packets::ownSide(told(s, skillHit(kMate, kMob)), kMe));
+    CHECK(!packets::ownSide(told(s, skillHit(0, kMob)), 0) && !packets::ownSide(h, 0));
     tell(s, unit(77, kMerc));  // a mercenary archer's Arrow Shower
     const packets::Hit shower = told(s, skillHit(77, kMob));
-    CHECK(shower.ground && shower.companion && shower.source == kMerc);
+    CHECK(shower.ground && shower.companion == Companion::Merc && shower.source == kMerc);
     tell(s, packet(0x0091, 22, {}));  // they go along to another map
-    CHECK(told(s, skillHit(kHomun, kMob)).companion);
+    CHECK(of(kHomun) == Companion::Homun && of(kMerc) == Companion::Merc);
     tell(s, packet(0x0073, 11, {}));  // another character has none of them
-    CHECK(!told(s, skillHit(kHomun, kMob)).companion && !told(s, skillHit(kMerc, kMob)).companion);
+    CHECK(of(kHomun) == Companion::None && of(kMerc) == Companion::None);
 }
 
 // A packet cut short is not read; the units known are never without end
@@ -105,7 +110,8 @@ TEST(hit_source_short_packets_and_many_units) {
     std::vector<uint8_t> homun = packet(0x0230, 12, {{4, 700}}), merc = packet(0x029b, 80, {{2, 800}});
     homun.resize(11), merc.resize(5);
     tell(s, homun), tell(s, merc);
-    CHECK(s.size() == 0 && !told(s, skillHit(700, kMob)).companion && !told(s, skillHit(800, kMob)).companion);
+    CHECK(s.size() == 0);
+    for (const uint32_t cut : {700u, 800u}) CHECK(told(s, skillHit(cut, kMob)).companion == Companion::None);
     for (uint32_t i = 0; i < 20000; ++i) {
         tell(s, unit(10 + i, kMe));
         if (i % 1000 == 0) CHECK(s.size() <= hitsource::kMostUnits && told(s, skillHit(10 + i, kMob)).ground);

@@ -263,7 +263,7 @@ void packet(const packets::Event& e) {
     const uint64_t now = GetTickCount64();
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
         // 3.0.29-beta.77: one's homunculus and mercenary too - what they kill is their master's experience
-        if ((h->source == me || h->companion) && h->target && h->target != me)
+        if (packets::ownSide(*h, me) && h->target && h->target != me)
             s.tracker.hit(h->target, now + h->delay);
     } else if (const auto* v = std::get_if<packets::Vanish>(&e)) {
         uint64_t shownAt = 0;

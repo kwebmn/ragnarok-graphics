@@ -114,7 +114,8 @@ void packet(const packets::Event& e) {
     const uint64_t now = GetTickCount64();
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
         uint32_t me = 0;
-        if (!readGame(kOwnAccount, &me, 4) || !me || h->source != me || h->target == me) return;
+        // (3.0.29-beta.80: one's homunculus' and mercenary's too)
+        if (!readGame(kOwnAccount, &me, 4) || !packets::ownSide(*h, me) || h->target == me) return;
         if (s.fought.size() > 500) s.fought.clear();
         auto& f = s.fought[h->target];
         if (!f.first) f.first = monsterOf(h->target);

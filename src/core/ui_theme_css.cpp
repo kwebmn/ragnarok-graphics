@@ -476,7 +476,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .mp .left.back { color: #8fd19e; }
 .hpn .title, .hpn .line, .hpn .reset { position: absolute; white-space: nowrap; }
 .hpn .title { font-weight: bold; color: #e6cb8a; }
-.hpn .line { color: #9aa3b5; }
+.hpn .line { color: #9aa3b5; overflow: hidden; text-overflow: ellipsis; }
 .hpn .line.first { font-weight: bold; color: #eef2f8; }
 .hpn .reset { text-align: center; font-weight: bold; color: #eef2f8; background-color: #ffffff0f; }
 .hpn .reset.hot { background-color: #ffffff29; }

@@ -30,7 +30,8 @@ void Sources::packet(uint16_t id, const uint8_t* p, size_t size) {
 
 void Sources::whose(packets::Hit& h) const {
     if (const auto it = casters_.find(h.source); it != casters_.end()) h.source = it->second, h.ground = true;
-    h.companion = h.source && (h.source == homun_ || h.source == merc_);
+    if (h.source && h.source == homun_) h.companion = packets::Companion::Homun;
+    if (h.source && h.source == merc_) h.companion = packets::Companion::Merc;
 }
 
 }  // namespace uagfx::hitsource

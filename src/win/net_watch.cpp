@@ -20,6 +20,7 @@
 #include "win/guild_card.hpp"
 #include "win/log.hpp"
 #include "win/companion_facts.hpp"
+#include "win/companion_window.hpp"
 #include "win/net_predict.hpp"
 #include "win/net_smooth.hpp"
 #include "win/packet_lengths.hpp"
@@ -332,7 +333,10 @@ void packet(void* connection, uint16_t id, const uint8_t* data) {
     // lengths as the server's packet_db has them
     if (data && guildtabs::watched(id)) guildcardwin::packet(id, data, guildtabs::lengthOf(data));
     if (data && id == 0x011A) guildcardwin::packet(id, data, 15);  // 3.0.22-beta.26: a skill used (the war skills')
-    if (id == 0x0091 || id == 0x0092) netsmoothwin::mapChange();  // 3.0.18-beta.201 (R-SHXHET): a warp - no glide on
+    if (id == 0x0091 || id == 0x0092) {
+        netsmoothwin::mapChange();  // 3.0.18-beta.201 (R-SHXHET): a warp - no glide on
+        companionwin::mapChange();  // 3.0.29-beta.80
+    }
     if (id == mercpacket::kSkills && data) {  // 3.0.11-beta.218: the mercenary's skills, for its card's list
         uint16_t len = 0;
         std::memcpy(&len, data + 2, 2);

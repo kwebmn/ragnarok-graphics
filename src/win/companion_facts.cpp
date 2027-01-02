@@ -11,7 +11,8 @@
 namespace uagfx::win::companionwin {
 namespace {
 
-constexpr uint32_t kHomunAt = 0x772E38, kMercAt = 0x772EE0, kMercId = 0x772EDC, kHired = 0x772F64;
+constexpr uint32_t kHomunAt = 0x772E38, kHomunThere = 0x772EC4;
+constexpr uint32_t kMercAt = 0x772EE0, kMercThere = 0x772F64, kMercId = 0x772EDC;
 constexpr uint32_t kHomunList = 0x771438, kMercList = 0x771444, kSession = 0x771148;
 constexpr uint32_t kHomunUses = kSession + 0x574, kMercUses = kSession + 0x584;
 constexpr int kHomunFirst = 8000, kMercFirst = 0x2008, kMostUses = 256;
@@ -52,12 +53,12 @@ Facts facts(Who w) {
     return readGame(w == Who::Homun ? kHomunAt : kMercAt, &f, sizeof f) ? f : Facts{};
 }
 
-bool hired() { return read32(kHired) != 0; }
+bool present(Who w) { return read32(w == Who::Homun ? kHomunThere : kMercThere) != 0; }
 
 void gone(uint32_t unit) {
-    if (!unit || unit != read32(kMercId) || !hired()) return;
+    if (!unit || unit != read32(kMercId) || !present(Who::Merc)) return;
     const int32_t hp = facts(Who::Merc).hp;
-    if (!write32(kHired, 0)) return;
+    if (!write32(kMercThere, 0)) return;
     static int told = 0;
     if (told++ < 5) LOG_INFO("merc: gone (the server's 0x0080, HP %d) - not hired till it is seen again", hp);
 }

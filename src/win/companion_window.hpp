@@ -33,6 +33,10 @@ struct Of {
 extern template struct Of<companion::Who::Homun>;
 extern template struct Of<companion::Who::Merc>;
 
+// 3.0.29-beta.80: another map begins (0x0091, 0x0092, told in win/net_watch) - a window of theirs open then is opened
+// again there
+void mapChange();
+
 }  // namespace companionwin
 
 using homunwin = companionwin::Of<companion::Who::Homun>;

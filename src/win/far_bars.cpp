@@ -29,7 +29,8 @@ float scaleNow() {
     if (g_told < 6 && std::fabs(scale - g_toldScale) >= 0.1f) {
         ++g_told;
         g_toldScale = scale;
-        LOG_INFO("far bars: the camera at %.0f - the HP bars at %.0f %% of the game's size", distance, scale * 100.0f);
+        LOG_INFO("far bars: the camera at %.0f - the HP bars at %.0f %% of what they are near by", distance,
+                 scale * 100.0f);
     }
     return scale;
 }

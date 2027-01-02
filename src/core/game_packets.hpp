@@ -56,6 +56,7 @@ struct SkillCast {  // 0x011a: <skill>.W <level>.W <target>.L <source>.L <result
 // 3.0.4-beta.4: a unit hurt - 0x008a (damage, endured, several hits, critical) <source>.L <target>.L .. <damage>.W
 // at 22, <type>.B at 26; a skill's 0x01de <damage>.L at 24, 0x0114 <damage>.W at 24. 3.0.7-beta.6: a miss (0, or
 // type 11 dodged by luck) an attack too - damage 0
+enum class Companion : uint8_t { None, Homun, Merc };
 struct Hit {
     uint32_t source = 0, target = 0;
     int32_t damage = 0;
@@ -66,8 +67,14 @@ struct Hit {
     uint32_t delay = 0;
     // 3.0.29-beta.77 (core/hit_source, told in the packet tap): a ground skill's damage - `source` its caster, not the
     // unit the packet names; `source` one's own homunculus or mercenary
-    bool ground = false, companion = false;
+    bool ground = false;
+    Companion companion = Companion::None;
 };
+// 3.0.29-beta.80: a blow of the character's own side - its own, its homunculus', its mercenary's. What they kill gives
+// the character its experience: a kill of its own for every counter
+inline bool ownSide(const Hit& h, uint32_t me) {
+    return me != 0 && (h.source == me || h.companion != Companion::None);
+}
 // 3.0.7-beta.6 (the user's notifications 6, 7, 8; uAthena clif.c): the party - 0x00fb its list <len>.W <party>.24B
 // {<account>.L <nick>.24B <map>.16B <leader>.B <offline>.B}.46B* from 28; 0x01e9 one joining or changed (<account>.L
 // at 2, <nick>.24B at 39); 0x0105 one gone <account>.L <nick>.24B <type>.B; 0x0106 one's HP <account>.L <hp>.W

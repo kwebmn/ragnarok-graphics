@@ -1407,8 +1407,9 @@ void packet(const packets::Event& e) {
     const uint32_t me = read32(kOwnAccount);
     if (!me) return;
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
+        // 3.0.29-beta.80: what one's homunculus or mercenary kills is told as killed too; its blows are not
+        if (packets::ownSide(*h, me) && h->target != me) s.hitAt[h->target] = GetTickCount64();
         if (h->source != me && h->target != me) return;
-        if (h->source == me && h->target != me) s.hitAt[h->target] = GetTickCount64();
         battleHit(s, *h, me);
     } else if (const auto* v = std::get_if<packets::Vanish>(&e)) {
         const auto it = s.hitAt.find(v->id);

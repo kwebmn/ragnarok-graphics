@@ -95,14 +95,25 @@ int rowFrom(const Info& i, int row, int by) {
     return row;
 }
 
-bool Absence::over(bool there, uint64_t nowMs) {
+void Attendance::mapChange(bool open) {
+    carried_ = carried_ || open;  // two warps in a row: it has not been opened again yet
+    carriedFor_ = 0;
+}
+
+Turn Attendance::turn(bool window, bool there, uint64_t nowMs) {
     constexpr uint64_t kFrameMs = 250;  // a longer one is a loading's
     const uint64_t passed = nowMs > last_ ? std::min(nowMs - last_, kFrameMs) : 0;
     last_ = nowMs;
-    if (there) return away_ = 0, false;
-    const bool before = away_ >= kBackMs;
-    away_ += passed;
-    return !before && away_ >= kBackMs;
+    if (carried_ && (carriedFor_ += passed) > kBackMs) carried_ = false;
+    if (!there) {
+        const bool before = away_ >= kBackMs;
+        away_ += passed;
+        return !before && away_ >= kBackMs ? Turn::Close : Turn::Stay;
+    }
+    away_ = 0;
+    if (!carried_ || window) return Turn::Stay;  // (the window of the map before, not taken away yet)
+    carried_ = false;
+    return Turn::Open;
 }
 
 }  // namespace uagfx::companion

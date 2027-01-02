@@ -69,17 +69,21 @@ uint64_t keyOf(const Show& s);
 // The controller's place a step down or up; 0: there still, the rows being others. A mercenary's rows: the usable ones
 int rowFrom(const Info& i, int row, int by);
 
-// 3.0.29-beta.79: a mercenary the game has no more - killed, its contract over, left behind by a warp. One back soon
-// (the warp's end, a walk it lagged in) finds its window as it was; else the window is closed for good, as the game
-// closes a homunculus'. Counted by the frames drawn: a map's loading draws none
+// 3.0.29-beta.79: a mercenary the game has no more - killed, its contract over, out of sight. One back soon (a walk it
+// lagged in) finds its window as it was; else the window is closed for good, as the game closes a homunculus'.
+// 3.0.29-beta.80: a map's change takes all of the game's windows away - one that was open then is opened again as its
+// companion is back, as the bag and the equipment stay. Counted by the frames drawn: a map's loading draws none
 constexpr uint64_t kBackMs = 5000;
-class Absence {
+enum class Turn : uint8_t { Stay, Open, Close };
+class Attendance {
 public:
-    // Each frame: does the game have it. True once - when it has been away for kBackMs
-    bool over(bool there, uint64_t nowMs);
+    void mapChange(bool open);  // another map (or this one anew) begins: was its window open
+    // Each frame: is the game's window there, does the game have the companion. Open and Close are told once
+    Turn turn(bool window, bool there, uint64_t nowMs);
 
 private:
-    uint64_t last_ = 0, away_ = 0;
+    uint64_t last_ = 0, away_ = 0, carriedFor_ = 0;
+    bool carried_ = false;
 };
 
 struct Texts {

@@ -1212,9 +1212,10 @@ void packet(const packets::Event& e) {
     if (!me) return;
     const ULONGLONG now = GetTickCount64();
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
-        if (h->source == me && h->target != me && h->target) {
+        if (packets::ownSide(*h, me) && h->target != me && h->target) {
             if (s.hit.size() > 256) s.hit.clear();
             s.hit.insert(h->target);
+            if (h->source != me) return;  // 3.0.29-beta.80: a companion's - its kill counted, no fight of one's own
             if (!s.fight || now - s.lastHitAt > kFightIdleMs) {  // 3.0.11-beta.238: a fight begins - HP and SP then
                 s.fight = true;
                 s.fightHp = s.data.hp;
@@ -1229,7 +1230,7 @@ void packet(const packets::Event& e) {
         } else if (s.hit.erase(v->id)) {
             ++s.kills;
             // 3.0.11-beta.238: what it cost; the next one's from here
-            if (s.fight && s.data.hpMost > 0 && s.data.spMost > 0) {
+            if (s.fight && now - s.lastHitAt <= kFightIdleMs && s.data.hpMost > 0 && s.data.spMost > 0) {
                 s.hpCost = float(std::max(0, s.fightHp - s.data.hp)) / float(s.data.hpMost);
                 s.spCost = float(std::max(0, s.fightSp - s.data.sp)) / float(s.data.spMost);
                 s.costAt = now;

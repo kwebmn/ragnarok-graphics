@@ -40,27 +40,70 @@ TEST(companion_kind_by_class) {
     CHECK(cp::kindOf(6027) == K::Swordsman && cp::kindOf(6047) == K::Swordsman);
 }
 
+namespace {
+
+// A window of a companion as the frames go, 50 a second; what was told in them: «o» open it, «c» close it
+struct Frames {
+    cp::Attendance a;
+    uint64_t ms = 1000;
+    std::string run(bool window, bool there, uint64_t whole) {
+        std::string told;
+        for (const uint64_t end = ms + whole; ms < end;) told += letter(a.turn(window, there, ms += 20));
+        return told;
+    }
+    std::string loading(bool window, bool there) { return letter(a.turn(window, there, ms += 9000)); }
+    static std::string letter(cp::Turn t) { return t == cp::Turn::Open ? "o" : t == cp::Turn::Close ? "c" : ""; }
+};
+
+}  // namespace
+
 // 3.0.29-beta.79: a mercenary gone from the game's sight - its window waits kBackMs of drawn frames for it, then is
 // closed, once; one back before that is waited for anew the next time; a map's loading, its frame seconds long, is no
 // waiting
 TEST(companion_a_mercenary_gone) {
-    cp::Absence a;
-    uint64_t ms = 1000;
-    const auto frames = [&](bool there, uint64_t whole) {  // how often it says so in that time, 50 frames a second
-        int over = 0;
-        for (const uint64_t end = ms + whole; ms < end;) over += a.over(there, ms += 20);
-        return over;
-    };
-    CHECK_EQ(frames(true, 60000), 0);
-    CHECK_EQ(frames(false, cp::kBackMs - 1000), 0);
-    CHECK_EQ(frames(true, 20), 0);  // back
-    CHECK_EQ(frames(false, cp::kBackMs - 1000), 0);
-    CHECK(!a.over(false, ms += 9000));  // a loading
-    CHECK_EQ(frames(false, 500), 0);
-    CHECK_EQ(frames(false, 500), 1);
-    CHECK_EQ(frames(false, 60000), 0);
-    CHECK_EQ(frames(true, 20), 0);
-    CHECK_EQ(frames(false, cp::kBackMs + 20), 1);  // another one
+    Frames f;
+    CHECK_EQ(f.run(true, true, 60000), "");
+    CHECK_EQ(f.run(true, false, cp::kBackMs - 1000), "");
+    CHECK_EQ(f.run(true, true, 20), "");  // back
+    CHECK_EQ(f.run(true, false, cp::kBackMs - 1000), "");
+    CHECK_EQ(f.loading(true, false), "");
+    CHECK_EQ(f.run(true, false, 500), "");
+    CHECK_EQ(f.run(true, false, 500), "c");
+    CHECK_EQ(f.run(false, false, 60000), "");
+    CHECK_EQ(f.run(false, true, 20), "");
+    CHECK_EQ(f.run(true, false, cp::kBackMs + 20), "c");  // another one
+}
+
+// 3.0.29-beta.80: its window open as the map changes is open on the next map, as the bag's is
+TEST(companion_its_window_over_a_map_change) {
+    Frames f;
+    f.run(true, true, 1000);
+    f.a.mapChange(true);
+    CHECK_EQ(f.run(true, true, 100), "");  // the map before is still drawn
+    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.run(false, false, 300), "");  // not told of yet
+    CHECK_EQ(f.run(false, true, 1000), "o");
+    CHECK_EQ(f.run(true, true, 1000), "");
+    CHECK_EQ(f.run(false, true, 1000), "");  // closed by the player
+    f.a.mapChange(false);
+    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.run(false, true, 1000), "");  // it was not open
+    f.a.mapChange(true);
+    CHECK_EQ(f.loading(false, false), "");
+    f.a.mapChange(false);  // thrown on at once: not opened again yet
+    CHECK_EQ(f.loading(false, true), "o");
+    f.a.mapChange(true);  // the contract over meanwhile: nothing to open, and no later one's window by itself
+    CHECK_EQ(f.loading(false, false), "");
+    CHECK_EQ(f.run(false, false, cp::kBackMs + 20), "c");
+    CHECK_EQ(f.run(false, true, 1000), "");
+    f.a.mapChange(true);  // the next map soon after one waited in for long: the wait begins anew
+    CHECK_EQ(f.run(false, false, cp::kBackMs - 1000), "");
+    f.a.mapChange(false);
+    CHECK_EQ(f.run(false, false, 2000), "c");
+    CHECK_EQ(f.run(false, true, 1000), "o");
+    f.a.mapChange(true);  // a change that took no window away: one closed later stays closed
+    CHECK_EQ(f.run(true, true, cp::kBackMs + 20), "");
+    CHECK_EQ(f.run(false, true, 1000), "");
 }
 
 TEST(companion_buttons_are_the_games) {

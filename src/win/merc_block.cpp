@@ -138,7 +138,7 @@ Block& its() {
 }  // namespace
 
 bool hired() {
-    if (!inGameWorld() || !companionwin::hired()) return false;
+    if (!inGameWorld() || !companionwin::present(companion::Who::Merc)) return false;
     const int cls = companionwin::facts(companion::Who::Merc).known;
     return cls >= kFirstClass && cls <= kLastClass;
 }
@@ -149,7 +149,7 @@ bool toggle() {
         LOG_INFO("merc: its window closed from the block (the game's 0x84 deleted)");
         return true;
     }
-    if (!companionwin::hired()) return false;
+    if (!companionwin::present(companion::Who::Merc)) return false;
     const uint32_t made = gamewnd::make(companionwin::kMercWindow);
     LOG_INFO("merc: its window opened from the block (the game's 0x84 %s)", made ? "made" : "not made");
     return made != 0;

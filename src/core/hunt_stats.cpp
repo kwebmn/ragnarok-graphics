@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "core/char_block.hpp"
 #include "core/exp_rate.hpp"
 
 namespace uagfx::hunt {
@@ -102,10 +103,7 @@ View Stats::view(uint64_t now) const {
     if (hours > 0.01) {
         v.levelPerHour = gained_ / hours;
         v.zenyPerHour = static_cast<long long>(double(zeny_ - zenyFrom_) / hours);
-        if (v.levelPerHour > 0 && next_ > 0) {
-            const double left = (100.0 - pctOf(exp_, next_)) / v.levelPerHour * 3600.0;
-            if (left <= double(exprate::kMostMinutes * 60)) v.secondsToLevel = static_cast<long long>(left);
-        }
+        v.minutesToLevel = exprate::minutesTo(exp_, next_, v.levelPerHour / 100.0 * double(next_));
     }
     v.kills = kills_;
     for (const auto& [name, n] : killed_) v.killed.emplace_back(name, n);
@@ -154,32 +152,59 @@ std::string grouped(long long v) {
     return out;
 }
 
-std::vector<std::string> lines(const View& v, const Texts& t, const std::vector<std::string>& skillNames) {
-    std::vector<std::string> out;
+namespace {
+
+// «a · b · c» in its line: parts are left out from the end while it has no room, never the one of `keep`; one stays
+template <class Line>
+std::string told(std::vector<std::string> parts, const Fits& fits, Line line, int keep = -1) {
+    const auto all = [&] {
+        std::string s;
+        for (const std::string& p : parts) s += (s.empty() ? "" : " \xC2\xB7 ") + p;
+        return line(s);
+    };
+    while (parts.size() > 1 && fits && !fits(all())) {
+        const int last = int(parts.size()) - 1, drop = last == keep ? last - 1 : last;
+        parts.erase(parts.begin() + drop);
+        if (drop < keep) --keep;
+    }
+    return all();
+}
+
+}  // namespace
+
+std::vector<std::string> lines(const View& v, const Texts& t, const std::vector<std::string>& skillNames,
+                               const Fits& fits) {
+    std::vector<std::string> out, parts;
     out.push_back(fill(t.title, duration(v.seconds)));
     out.push_back(fill(t.dps, grouped(std::llround(v.dps10)), grouped(std::llround(v.dps60))));
-    std::string shares;
     for (size_t i = 0; i < v.skills.size(); ++i) {
-        const std::string name = v.skills[i].first == 0 ? t.attack
-                                 : i < skillNames.size() && !skillNames[i].empty()
-                                     ? skillNames[i]
-                                     : "#" + std::to_string(v.skills[i].first);
-        shares += (shares.empty() ? "" : " \xC2\xB7 ") + name + " " + std::to_string(v.skills[i].second) + " %";
+        const int skill = v.skills[i].first;
+        const std::string name = skill == 0        ? t.attack
+                                 : skill == kHomun ? t.homun
+                                 : skill == kMerc  ? t.merc
+                                 : i < skillNames.size() && !skillNames[i].empty() ? skillNames[i]
+                                                                                   : "#" + std::to_string(skill);
+        parts.push_back(name + " " + std::to_string(v.skills[i].second) + " %");
     }
-    out.push_back(shares.empty() ? t.none : shares);
+    out.push_back(told(parts, fits, [&](const std::string& s) { return s.empty() ? t.none : s; }));
     std::string exp = fill(t.exp, perHour(v.levelPerHour, t.decimal));
-    if (v.secondsToLevel >= 0) exp += " \xC2\xB7 " + fill(t.toLevel, duration(v.secondsToLevel));
+    if (v.minutesToLevel >= 0)  // 3.0.29-beta.80: in the words of the strip and the block, not «220:11:12»
+        exp += " \xC2\xB7 " + fill(t.toLevel, "~" + charblock::duration(v.minutesToLevel, t.hour, t.minute));
     out.push_back(exp);
     out.push_back(fill(t.zeny, (v.zenyPerHour >= 0 ? "+" : "") + grouped(v.zenyPerHour)));
-    std::string who;
-    for (const auto& [name, n] : v.killed) who += (who.empty() ? "" : " \xC2\xB7 ") + name + " " + std::to_string(n);
-    out.push_back(fill(t.kills, std::to_string(v.kills), who.empty() ? t.none : who));
+    parts.clear();
+    for (const auto& [name, n] : v.killed) parts.push_back(name + " " + std::to_string(n));
+    out.push_back(told(parts, fits, [&](const std::string& s) {
+        return fill(t.kills, std::to_string(v.kills), s.empty() ? t.none : s);
+    }));
     if (!v.party.empty() && !t.party.empty()) {  // 3.0.13-beta.14
-        std::string each;
-        for (const auto& [name, share] : v.party)
-            each += (each.empty() ? "" : " \xC2\xB7 ") + (name.empty() ? t.me : name) + " " + std::to_string(share) +
-                    " %";
-        out.push_back(fill(t.party, each));
+        parts.clear();
+        int own = -1;
+        for (const auto& [name, share] : v.party) {
+            if (name.empty()) own = int(parts.size());
+            parts.push_back((name.empty() ? t.me : name) + " " + std::to_string(share) + " %");
+        }
+        out.push_back(told(parts, fits, [&](const std::string& s) { return fill(t.party, s); }, own));
     }
     return out;
 }

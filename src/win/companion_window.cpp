@@ -77,7 +77,7 @@ public:
         codePage_ = page;
         turn(now, info.who == Who::Homun ? "homun: [interface] homun" : "merc: [interface] merc");
         const uint32_t window = behind.hold(on);
-        const Facts its = there() && window && on ? facts(info.who) : Facts{};
+        const Facts its = attend(window) && window && on ? facts(info.who) : Facts{};
         const bool up = open(its.here(), wnd, pixels, w, h);
         giveUpLost(press_);
         if (!up) return closed();
@@ -90,17 +90,23 @@ public:
         if (fresh && tell()) LOG_INFO("%s: its window open - %zu skill(s)", name(), info.skills.size());
     }
 
-    // 3.0.29-beta.79: has the game one. A homunculus gone it sees to itself; a mercenary's window waits a little for it
-    // (a warp takes it away and brings it back), then closes as the homunculus' does
-    bool there() {
-        if (info.who == Who::Homun || !inGameWorld()) return true;
-        const bool its = hired();
-        if (absence_.over(its, GetTickCount64())) {
-            const bool window = gamewnd::remove(kMercWindow), skills = gamewnd::remove(kMercSkillsWindow);
-            if (window || skills) LOG_INFO("merc: its window closed - it is gone");
+    // 3.0.29-beta.79: has the game the companion now - and its window opened or closed by that (cp::Attendance). A
+    // homunculus gone the game sees to itself
+    bool attend(uint32_t window) {
+        if (!inGameWorld()) return true;
+        const bool homun = info.who == Who::Homun, its = present(info.who);
+        const cp::Turn turn = attendance_.turn(window != 0, its, GetTickCount64());
+        if (turn == cp::Turn::Open) {
+            const bool made = gamewnd::make(homun ? kHomunWindow : kMercWindow) != 0;
+            if (tell())
+                LOG_INFO("%s: its window %s after the map's change", name(), made ? "open again" : "NOT opened");
+        } else if (turn == cp::Turn::Close && !homun) {
+            const bool own = gamewnd::remove(kMercWindow), skills = gamewnd::remove(kMercSkillsWindow);
+            if (own || skills) LOG_INFO("merc: its window closed - it is gone");
         }
-        return its;
+        return homun || its;
     }
+    void mapChange() { attendance_.mapChange(on && shown); }
 
     void closed() {
         if (press_.dragging) windrag::clear();
@@ -266,7 +272,7 @@ public:
     }
 
 private:
-    cp::Absence absence_;
+    cp::Attendance attendance_;
     unsigned codePage_ = 0;
     std::vector<int> ids_;  // the skills' in the rows' order; none of those only told of
     windrag::Press press_;  // a skill: its id
@@ -278,6 +284,10 @@ Window& state(Who of) {
 }
 
 }  // namespace
+
+void mapChange() {
+    for (const Who w : {Who::Homun, Who::Merc}) state(w).mapChange();
+}
 
 template <Who W>
 PlacedWindow& Of<W>::window() {

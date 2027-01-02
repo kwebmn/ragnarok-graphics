@@ -12504,6 +12504,8 @@ constexpr Entry kTexts[] = {
      "звідти AI.lua і AI_M.lua й перезапустіть гру",
      "В клиенте уже есть другой ИИ, в папке AI\\USER_AI; наш поверх него не кладётся. Чтобы попробовать наш, уберите "
      "оттуда AI.lua и AI_M.lua и перезапустите игру"},
+    {Text::HuntHomun, "homunculus", "гомункул", "гомункул"},
+    {Text::HuntMerc, "mercenary", "найманець", "наёмник"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

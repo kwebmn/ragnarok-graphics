@@ -201,8 +201,9 @@ void packet(const packets::Event& e) {
             if (s.partyTold++ < 3) LOG_INFO("hunt: the party's damage counted - %s", s.party[h->source].c_str());
             return;
         }
-        if (!me || h->source != me || h->target == me) return;
-        s.stats.hit(h->damage, h->skill, now);
+        if (!packets::ownSide(*h, me) || h->target == me) return;
+        const int companion = h->companion == packets::Companion::Homun ? hunt::kHomun : hunt::kMerc;  // .80
+        s.stats.hit(h->damage, h->source == me ? int(h->skill) : companion, now);
         if (s.fought.size() > 500) s.fought.clear();
         auto& f = s.fought[h->target];
         if (f.first.empty()) f.first = monsterName(h->target);
@@ -260,17 +261,23 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
                   say(settings::Text::HuntToLevel), say(settings::Text::HuntZeny),
                   say(settings::Text::HuntKills),   "\xE2\x80\x94",
                   say(settings::Text::HuntParty),   say(settings::Text::HuntMe)};  // 3.0.13-beta.14
+    t.homun = say(settings::Text::HuntHomun), t.merc = say(settings::Text::HuntMerc);
+    t.hour = say(settings::Text::CharHour), t.minute = say(settings::Text::CharMinute);
     t.decimal = language() == settings::Lang::En ? '.' : ',';
     const hunt::View v = s.stats.view(now);
     std::vector<std::string> names;
-    for (const auto& [skill, share] : v.skills) names.push_back(skill ? skillinfo::name(skill) : "");
-    const std::vector<std::string> lines = hunt::lines(v, t, names);
+    for (const auto& [skill, share] : v.skills) names.push_back(skill > 0 ? skillinfo::name(skill) : "");
+    const std::vector<std::string> whole = hunt::lines(v, t, names);
     std::string key = std::to_string(s.w) + 'x' + std::to_string(s.h) + (s.hoverReset ? "r" : "") +
                       (s.hoverClose ? "c" : "") + '#' +
                       std::to_string(uistyle::generation());
-    for (const std::string& l : lines) key += '|' + l;
-    s.lines = lines;
-    s.viewKey = key;
+    for (const std::string& l : whole) key += '|' + l;
+    if (key != s.viewKey) {
+        s.viewKey = key;
+        s.lines = hunt::lines(v, t, names, [&](const std::string& l) {  // 3.0.29-beta.80: what has room in the panel
+            return uaui::textWidth(l, 12 * scale, false) <= float(s.w) - 20 * scale;
+        });
+    }
     s.shown = true;
     uiFrame(s);
     keepMouse(Blocker::Hunt, game, targetWidth, targetHeight, s.x, s.y, s.w, s.h);
