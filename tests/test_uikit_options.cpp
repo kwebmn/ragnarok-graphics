@@ -977,6 +977,12 @@ TEST(uikit_options_a_check_s_card_of_a_choice) {
             values[size_t(k)]->Click();
             CHECK_EQ(chosen, k);
         }
+        // the card's verdict stands apart from them: «Працює ✓», pressed for the last value, puts the card away
+        Rml::ElementList verdicts;
+        cards[0]->QuerySelectorAll(verdicts, ".sca .btn");
+        CHECK_EQ(verdicts.size(), size_t(2));
+        const float under = values[3]->GetAbsoluteTop() + values[3]->GetOffsetHeight();
+        for (Rml::Element* b : verdicts) CHECK(b->GetAbsoluteTop() - under >= 12);
     }
     rmlhost::close(doc);
 }

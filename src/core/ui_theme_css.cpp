@@ -1125,7 +1125,7 @@ ua-log { display: block; overflow-y: auto; }
 .sw .scc { display: flex; flex-direction: row; flex-wrap: wrap; }
 .sw .scc .chw { margin: 6dp 6dp 0 0; }
 /* 3.0.24-beta.3: «Перевіряємо зараз» - a check's two buttons under its steps */
-.sw .sca { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 3dp; }
+.sw .sca { display: flex; flex-direction: row; flex-wrap: wrap; margin-top: 9dp; }
 .sw .sca .btn { display: block; margin: 4dp 6dp 0 0; padding: 3dp 9dp; border-radius: 7dp; font-size: 11.5dp;
     white-space: nowrap; }
 .sw .sca .btn.ok { border: 1dp #3f7d53; color: #8cd3a0; }
