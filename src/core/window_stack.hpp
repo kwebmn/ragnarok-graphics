@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -44,8 +45,9 @@ constexpr int kWins = 42;
 
 class Stack {
 public:
-    // Each frame, each window: shown now - opened, it comes on top; closed, out. 3.0.29-beta.84: `back` - opened by the
-    // driver itself (a companion's window the game dropped at a change of map): where it was among the others
+    // Each frame, each window: shown now - opened, it comes on top; closed, out. 3.0.29-beta.84: `back` - not the
+    // player's opening, a change of map took it (MapChange, or a companion's the driver opens): where it was among the
+    // others
     void see(Win w, bool shown, bool back = false);
     // Clicked in or dragged from: on top, when shown
     void raise(Win w);
@@ -60,6 +62,30 @@ public:
 private:
     std::vector<Win> order_;  // the shown ones, the bottom first
     std::vector<Win> all_;    // ... with the closed ones between them, where they were
+};
+
+// 3.0.29-beta.85 (found live): at a change of map the game drops its windows and makes those that were open anew. Ours,
+// standing for them, went and came with them, each as just opened: a portal put them one over another in Win's order
+// and moved those lying over one another apart. A window gone while the game's map start runs and there right after it
+// is the one the player had
+class MapChange {
+public:
+    // "right after": within so many frames or so long, whichever is later - a map's first pictures may come slowly
+    static constexpr int kFrames = 10;
+    static constexpr uint64_t kMs = 1000;
+    // Each frame, before its windows: does the game's map start run in it
+    void frame(bool starting, uint64_t nowMs);
+    // ... then each window: shown in it. True: back as it was, not opened
+    bool back(Win w, bool shown);
+    bool waits(Win w) const { return gone_[size_t(w)]; }  // taken by the change, still to come
+    // The bag and `beside` it: one of them still to come - not taken apart. A storage and a trade end with the map
+    bool pairWaits(Win beside) const { return waits(Win::Items) || (beside == Win::Equip && waits(beside)); }
+
+private:
+    std::array<bool, size_t(kWins)> shown_{}, gone_{};
+    bool starting_ = false;
+    int frames_ = 0;  // since the start's end
+    uint64_t ended_ = 0;
 };
 
 // 3.0.11-beta.109 (question 4 «ок»): where a window opening at `wanted` goes - there, inside the screen, when no open

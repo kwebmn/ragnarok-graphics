@@ -98,8 +98,8 @@ refresh.
 - **Parts.** `win/interface_parts.cpp` has one table of the panels, windows and marks (`kParts`). Each part's
   `frame()` runs at the present, its `draw` at the next scene's end; each is timed (the log's «the driver's parts»).
 - **Windows.** One row a window in `win/windows_table.cpp`: its name, drawing, mouse, keys, closing. Their stack
-  (`win/window_stack`) draws bottom up, gives the mouse and the keys top down and docks two beside each other. The
-  kinds:
+  (`win/window_stack`) draws bottom up, gives the mouse and the keys top down and docks two beside each other. Those
+  the game drops at a change of map and makes anew keep their order and places (`winstack::MapChange`). The kinds:
 
   | Row | A window | Base |
   |---|---|---|

@@ -36,6 +36,21 @@ void Stack::raise(Win w) {
     toTop(order_, w), toTop(all_, w);
 }
 
+void MapChange::frame(bool starting, uint64_t nowMs) {
+    starting_ = starting;
+    if (starting) frames_ = 0, ended_ = nowMs;
+    else if (frames_ < kFrames) ++frames_;
+    else if (nowMs - ended_ > kMs) gone_ = {};
+}
+
+bool MapChange::back(Win w, bool shown) {
+    bool &was = shown_[size_t(w)], &gone = gone_[size_t(w)];
+    const bool its = shown && gone;
+    gone = !shown && (gone || (was && starting_));
+    was = shown;
+    return its;
+}
+
 std::optional<Win> Stack::top() const {
     if (order_.empty()) return std::nullopt;
     return order_.back();

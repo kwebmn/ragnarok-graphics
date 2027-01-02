@@ -39,8 +39,6 @@ TEST(window_stack_the_last_opened_or_clicked_on_top) {
     CHECK(s.topDown() == std::vector<Win>({Win::Equip, Win::Skills}));
 }
 
-// 3.0.11-beta.109 (question 4 «ок»): a window opening where another one already stands goes beside it - right of it,
-// else left, while the screen holds it - else 24 pixels down and right of it; a free place, or a sliver shared, stays
 // 3.0.29-beta.83: a mercenary's window the game dropped at a change of map came back over the bag opened after it, and
 // Esc closed the mercenary's. 3.0.29-beta.84: one the driver opens again itself has its place in the order again - .83
 // put it under all of them, the one that had been on top too
@@ -90,6 +88,104 @@ TEST(window_stack_one_back_by_itself_under_what_the_player_did_meanwhile) {
     CHECK(s.bottomUp() == Order({Win::Pet, Win::Options, Win::Items}));
 }
 
+// 3.0.29-beta.85 (found live): at a change of map the game drops its windows and makes those that were open anew; ours
+// went and came with them, each as just opened - in winstack::Win's order, those lying over one another moved apart.
+// One gone while the map's start runs and there right after it is the one the player had
+TEST(window_stack_a_window_the_map_took_is_back_not_opened) {
+    winstack::MapChange c;
+    auto frame = [&c, t = uint64_t(50000)](bool starting, bool bag, bool gear, int ms = 16) mutable {
+        c.frame(starting, t += uint64_t(ms));
+        const bool bagBack = c.back(Win::Items, bag), gearBack = c.back(Win::Equip, gear);
+        return (bagBack ? 1 : 0) + (gearBack ? 2 : 0);
+    };
+    CHECK(frame(false, true, false) == 0);  // opened: not back
+    CHECK(!c.waits(Win::Items));
+    CHECK(frame(true, false, false) == 0);  // the loading picture
+    CHECK(c.waits(Win::Items) && !c.waits(Win::Equip));
+    CHECK(frame(true, false, false, 2500) == 0 && c.waits(Win::Items));  // however long it takes
+    CHECK(frame(false, true, true) == 1);  // the gear was not open: that one is opened
+    CHECK(!c.waits(Win::Items));
+    CHECK(frame(false, true, true) == 0);  // there all along
+    CHECK(frame(false, false, true) == 0 && !c.waits(Win::Items));  // closed by the player
+    CHECK(frame(false, true, true) == 0);                           // and opened
+    CHECK(frame(true, false, false) == 0 && c.waits(Win::Items) && c.waits(Win::Equip));
+    CHECK(frame(false, false, true) == 2);
+    CHECK(frame(true, false, false) == 0);  // another map before the bag is back
+    CHECK(frame(false, true, true) == 3);
+}
+
+// ... "right after": within ten frames or a second, whichever is the longer - a map's first pictures come slowly on a
+// weak card, quickly on a strong one. Later it is the player's
+TEST(window_stack_a_window_the_map_took_is_waited_for_a_while) {
+    const auto after = [](int frames, int ms) {  // not back in so many frames of `ms` each, there in the next one
+        winstack::MapChange c;
+        uint64_t t = 7000;
+        c.frame(false, t), c.back(Win::Items, true);
+        c.frame(true, t += 300), c.back(Win::Items, false);
+        for (int i = 0; i < frames; ++i) c.frame(false, t += uint64_t(ms)), c.back(Win::Items, false);
+        c.frame(false, t += uint64_t(ms));
+        return c.back(Win::Items, true);
+    };
+    CHECK(after(0, 16) && after(9, 16) && after(40, 16));  // a second not gone by
+    CHECK(after(0, 1500) && after(3, 1500) && after(9, 1500));  // ten frames not gone by
+    CHECK(!after(10, 1500) && !after(70, 16) && !after(600, 16));
+}
+
+// The windows as they were in the live check, frame by frame: two of ours that stay through the loading, four of the
+// game's back in its first frame, the mercenary's opened by the driver a little later
+TEST(window_stack_a_portal_leaves_the_windows_as_they_were) {
+    using Order = std::vector<Win>;
+    const Order before = {Win::Skills, Win::Stats, Win::Items, Win::Quests, Win::Merc, Win::Social, Win::Reference};
+    winstack::Stack s;
+    winstack::MapChange c;
+    std::map<Win, bool> shown;
+    uint64_t t = 90000;
+    const auto frame = [&](bool starting, bool mercBack = false) {
+        c.frame(starting, t += 40);
+        for (int i = 0; i < winstack::kWins; ++i) {
+            const Win w = Win(i);
+            const bool back = c.back(w, shown[w]);
+            s.see(w, shown[w], back || (mercBack && w == Win::Merc));
+        }
+    };
+    for (const Win w : before) shown[w] = true, frame(false);
+    CHECK(s.bottomUp() == before);
+    const Order games = {Win::Skills, Win::Stats, Win::Items, Win::Social};
+    for (int portal = 0; portal < 2; ++portal) {
+        for (const Win w : games) shown[w] = false;
+        shown[Win::Merc] = false;
+        for (int i = 0; i < 5; ++i) frame(true);
+        CHECK(s.bottomUp() == Order({Win::Quests, Win::Reference}));
+        for (const Win w : games) shown[w] = true;
+        frame(false);
+        CHECK(s.bottomUp() == Order({Win::Skills, Win::Stats, Win::Items, Win::Quests, Win::Social, Win::Reference}));
+        frame(false);
+        shown[Win::Merc] = true;
+        frame(false, true);
+        CHECK(s.bottomUp() == before);
+    }
+}
+
+// The bag and the equipment beside it: one still to come after the map's change, the two are not taken apart. A storage
+// and a trade end with the map: not waited for
+TEST(window_docking_waits_for_the_two_the_map_took) {
+    winstack::MapChange c;
+    auto frame = [&c, t = uint64_t(1000)](bool starting, bool bag, bool gear, bool storage) mutable {
+        c.frame(starting, t += 20);
+        c.back(Win::Items, bag), c.back(Win::Equip, gear), c.back(Win::Storage, storage);
+    };
+    frame(false, true, true, true);
+    CHECK(!c.pairWaits(Win::Equip) && !c.pairWaits(Win::Storage));
+    frame(true, false, false, false);
+    CHECK(c.pairWaits(Win::Equip) && c.pairWaits(Win::Storage));
+    frame(false, true, false, false);
+    CHECK(c.pairWaits(Win::Equip) && !c.pairWaits(Win::Storage));
+    frame(false, true, true, false);
+    CHECK(!c.pairWaits(Win::Equip));
+}
+
+// 3.0.11-beta.109 (question 4 «ок»): a window opening where another one already stands goes beside it - right of it,
+// else left, while the screen holds it - else 24 pixels down and right of it; a free place, or a sliver shared, stays
 TEST(window_stack_a_new_window_beside_the_one_in_its_place) {
     using winstack::Box;
     const std::vector<Box> open = {Box{100, 100, 400, 300}};

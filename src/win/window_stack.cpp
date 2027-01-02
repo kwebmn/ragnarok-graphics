@@ -14,6 +14,7 @@
 #include "win/game_camera.hpp"
 #include "win/held_button.hpp"
 #include "win/log.hpp"
+#include "win/map_start.hpp"
 #include "win/paths.hpp"
 #include "win/reference_window.hpp"
 #include "win/uaui.hpp"
@@ -27,14 +28,15 @@ using windowstable::Corner;
 using windowstable::of;
 using winstack::Win;
 
-constexpr int kMostTold = 40;
+constexpr int kMostTold = 40, kMostChangesTold = 5;
 
 struct State {
     winstack::Stack stack;
     winstack::Docking docking;  // 3.0.11-beta.111: «Речі» and the one beside it
+    winstack::MapChange change;  // 3.0.29-beta.85: those the game took with the map and puts up again
     std::optional<Win> told;  // the top the log named last
     std::array<bool, size_t(winstack::kWins)> back{};  // comesBack, this frame's
-    int tells = 0;
+    int tells = 0, changesTold = 0;
 };
 
 // 3.0.18-beta.151: the windows one can size by their corner; 3.0.24-beta.48 (the audit 28.11, the owner's «сделать»:
@@ -312,19 +314,24 @@ void setCellStep(winstack::Win w, float px) {
 
 void frame(int targetWidth, int targetHeight, double k) {
     State& s = state();
+    s.change.frame(mapStarting(), GetTickCount64());
     bool pairOpened = false;  // 3.0.11-beta.111: «Речі» or the one beside it opened this frame
+    std::string again;
     for (int i = 0; i < winstack::kWins; ++i) {
         const Win w = Win(i);
-        const bool now = shown(w), back = s.back[size_t(i)];
+        const bool now = shown(w), took = s.change.back(w, now), back = took || s.back[size_t(i)];
         const auto& order = s.stack.bottomUp();
-        if (now && std::find(order.begin(), order.end(), w) == order.end()) {
+        if (now && !back && std::find(order.begin(), order.end(), w) == order.end()) {
             if (docks(w)) pairOpened = true;
-            else if (!back) placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
+            else placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
         }
         s.stack.see(w, now, back);
+        if (took) again += again.empty() ? nameOf(w) : std::string(", ") + nameOf(w);
     }
     s.back = {};
-    dockFrame(s, pairOpened, targetWidth, targetHeight);
+    if (!again.empty() && s.changesTold++ < kMostChangesTold)
+        LOG_INFO("windows: as they were before the map's change - %s", again.c_str());
+    if (!s.change.pairWaits(s.docking.partner())) dockFrame(s, pairOpened, targetWidth, targetHeight);
     std::vector<Blocker> order;
     for (const Win w : s.stack.topDown()) order.push_back(of(w).blocker);
     uapad::gamewindow::setOrder(order);
@@ -337,6 +344,8 @@ void frame(int targetWidth, int targetHeight, double k) {
 void comesBack(winstack::Win w) {
     if (size_t(w) < size_t(winstack::kWins)) state().back[size_t(w)] = true;
 }
+
+bool tookByMap(winstack::Win w) { return size_t(w) < size_t(winstack::kWins) && state().change.waits(w); }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {
     int rank = 0;  // 3.0.18-beta.43: uaUI's windows raised to their places too

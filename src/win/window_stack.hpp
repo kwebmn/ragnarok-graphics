@@ -28,6 +28,9 @@ void frame(int targetWidth, int targetHeight, double k);
 // companion's the game dropped at a change of map): where it was among the others and where it stood - not on top and
 // not beside them. Told before frame()
 void comesBack(winstack::Win w);
+// 3.0.29-beta.85: the change of map took this window and is to put it up again (core/window_stack MapChange): shown
+// now, it is as the player left it, not one they opened
+bool tookByMap(winstack::Win w);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);

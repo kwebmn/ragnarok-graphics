@@ -41,7 +41,7 @@ bool PlacedWindow::open(bool something, HWND game, double pixels, int w, int h) 
             });
     }
     if (fresh && back) windowstack::comesBack(win);
-    else if (fresh) now_ = own_, anchor_.forget();
+    else if (fresh && !windowstack::tookByMap(win)) now_ = own_, anchor_.forget();
     back = false;
     if (moving && windrag::lost(title_, buttonHeld(), GetTickCount64())) letGo();
     const uint64_t size = windowstack::sizeStamp(win);

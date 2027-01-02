@@ -8,22 +8,22 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.84 (core/window_stack see, win/placed_window back)
-        {"companion_order_29b84", "3.0.29-beta.84", "interface.homun",
+        // 3.0.29-beta.85 (core/window_stack MapChange and see's `back`, win/window_stack)
+        {"windows_portal_29b85", "3.0.29-beta.85", "",
          {"Windows stay as they were after a portal",
           "Після порталу вікна стоять, як стояли",
           "После портала окна стоят, как стояли"},
-         {"Open the bag and the window of your homunculus (Alt+R) or mercenary (Ctrl+R), one over the other, and go "
-          "through a portal: both stand where they stood, the same one is in front, and Esc closes it first. A "
-          "problem - another one is in front, or the window has moved.",
-          "Відкрийте «Речі» і вікно гомункула (Alt+R) чи найманця (Ctrl+R), одне поверх іншого, і пройдіть крізь "
-          "портал: обидва стоять там, де стояли, спереду те саме, і Esc спершу закриває його. Проблема - спереду "
-          "інше або вікно перемістилося.",
-          "Откройте «Вещи» и окно гомункула (Alt+R) или наёмника (Ctrl+R), одно поверх другого, и пройдите через "
-          "портал: оба стоят там, где стояли, впереди то же самое, и Esc сначала закрывает его. Проблема - впереди "
-          "другое или окно переместилось."}},
-        // 3.0.29-beta.83 (core/companion_card kindOf) - told as .84's: two betas' cards are shown, .82's with them
-        {"merc_kind_29b83", "3.0.29-beta.84", "interface.merc",
+         {"Open a few windows one over another - the bag (Alt+E), the skills (Alt+S), your mercenary's (Ctrl+R) - "
+          "and go through a portal: each stands where it stood, the same one is in front, and Esc closes it first. A "
+          "problem - another one is in front, or a window has moved.",
+          "Відкрийте кілька вікон одне поверх іншого - «Речі» (Alt+E), «Навички» (Alt+S), вікно найманця (Ctrl+R) - "
+          "і пройдіть крізь портал: кожне стоїть там, де стояло, спереду те саме, і Esc спершу закриває його. "
+          "Проблема - спереду інше або якесь вікно перемістилося.",
+          "Откройте несколько окон одно поверх другого - «Вещи» (Alt+E), «Навыки» (Alt+S), окно наёмника (Ctrl+R) - "
+          "и пройдите через портал: каждое стоит там, где стояло, впереди то же самое, и Esc сначала закрывает его. "
+          "Проблема - впереди другое или какое-то окно переместилось."}},
+        // 3.0.29-beta.83 (core/companion_card kindOf) - told as .85's: two betas' cards are shown, .82's with them
+        {"merc_kind_29b83", "3.0.29-beta.85", "interface.merc",
          {"A mercenary's kind is named right", "Вид найманця названо правильно", "Вид наёмника назван правильно"},
          {"Hire a mercenary swordsman or spearman: the block under your character's and its window (Ctrl+R) call it "
           "what its scroll does. The two were the wrong way round. A problem - another kind is told.",

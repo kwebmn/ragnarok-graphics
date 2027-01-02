@@ -114,6 +114,8 @@ void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int 
     turn(now, about.turned);
     const uint32_t window = behind_.hold(on);
     if (!open(on && window, game, pixels, w, h)) return gone();
+    // 3.0.29-beta.53: opened again it shows all of its things, not those searched for last
+    if (fresh && !windowstack::tookByMap(win)) show.search.clear();
 
     itemnet::frame();
     const uint64_t t = GetTickCount64();
@@ -166,7 +168,6 @@ void ThingsWindow::frame(HWND game, bool now, unsigned page, double pixels, int 
 
 void ThingsWindow::gone() {
     show.typing = false;
-    show.search.clear();  // 3.0.29-beta.53: opened again it shows all of its things, not those searched for last
     bar_.release();
     if (press_.dragging) windrag::clear();
     press_ = {};
