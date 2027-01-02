@@ -44,8 +44,9 @@ constexpr int kWins = 42;
 
 class Stack {
 public:
-    // Each frame, each window: shown now - opened, it comes on top; closed, out
-    void see(Win w, bool shown);
+    // Each frame, each window: shown now - opened, it comes on top; closed, out. 3.0.29-beta.83: `back` - opened by the
+    // driver itself (a companion's window the game dropped at a change of map): under those the player has open
+    void see(Win w, bool shown, bool back = false);
     // Clicked in or dragged from: on top, when shown
     void raise(Win w);
     std::optional<Win> top() const;

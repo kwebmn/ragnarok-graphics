@@ -24,6 +24,10 @@ namespace uagfx::win::windowstack {
 // Each frame, after the windows' own: who is shown; one opening where another stands goes beside it (question 4: the
 // target's width x height, `k` its pixels a game's)
 void frame(int targetWidth, int targetHeight, double k);
+// 3.0.29-beta.83: this window, shown since this very frame, was opened by the driver itself and not by the player (a
+// companion's the game dropped at a change of map): under the others, where it stood - not beside them. Told before
+// frame()
+void comesBack(winstack::Win w);
 void draw(FrameRecord& record, gpu::Renderer& renderer);
 bool mouse(HWND game, UINT m, WPARAM wp, LPARAM lp, LRESULT& result);
 bool key(UINT m, WPARAM wp, LPARAM lp);

@@ -33,6 +33,7 @@ struct State {
     winstack::Stack stack;
     winstack::Docking docking;  // 3.0.11-beta.111: «Речі» and the one beside it
     std::optional<Win> told;  // the top the log named last
+    std::array<bool, size_t(winstack::kWins)> back{};  // comesBack, this frame's
     int tells = 0;
 };
 
@@ -314,14 +315,15 @@ void frame(int targetWidth, int targetHeight, double k) {
     bool pairOpened = false;  // 3.0.11-beta.111: «Речі» or the one beside it opened this frame
     for (int i = 0; i < winstack::kWins; ++i) {
         const Win w = Win(i);
-        const bool now = shown(w);
+        const bool now = shown(w), back = s.back[size_t(i)];
         const auto& order = s.stack.bottomUp();
         if (now && std::find(order.begin(), order.end(), w) == order.end()) {
             if (docks(w)) pairOpened = true;
-            else placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
+            else if (!back) placeNew(s, w, targetWidth, targetHeight, k);  // the others' places before it joins them
         }
-        s.stack.see(w, now);
+        s.stack.see(w, now, back);
     }
+    s.back = {};
     dockFrame(s, pairOpened, targetWidth, targetHeight);
     std::vector<Blocker> order;
     for (const Win w : s.stack.topDown()) order.push_back(of(w).blocker);
@@ -330,6 +332,10 @@ void frame(int targetWidth, int targetHeight, double k) {
     if (t != s.told && t && s.stack.bottomUp().size() >= 2) tell(s, "on top", *t);
     s.told = t;
     sizingFrame(s, targetWidth, targetHeight, k);  // 3.0.18-beta.151
+}
+
+void comesBack(winstack::Win w) {
+    if (size_t(w) < size_t(winstack::kWins)) state().back[size_t(w)] = true;
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

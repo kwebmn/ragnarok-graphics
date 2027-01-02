@@ -41,6 +41,28 @@ TEST(window_stack_the_last_opened_or_clicked_on_top) {
 
 // 3.0.11-beta.109 (question 4 «ок»): a window opening where another one already stands goes beside it - right of it,
 // else left, while the screen holds it - else 24 pixels down and right of it; a free place, or a sliver shared, stays
+// 3.0.29-beta.83: a mercenary's window the game dropped at a change of map came back over the bag opened after it, and
+// Esc closed the mercenary's - one the driver opens again itself goes under those the player has open
+TEST(window_stack_one_back_by_itself_goes_under_the_others) {
+    winstack::Stack s;
+    s.see(Win::Merc, true);
+    s.see(Win::Items, true);
+    s.see(Win::Merc, false);  // the map's change
+    s.see(Win::Merc, true, true);
+    CHECK(s.bottomUp() == std::vector<Win>({Win::Merc, Win::Items}));
+    s.see(Win::Merc, true, true);  // there all along: where it is
+    s.see(Win::Skills, true);      // one the player opens: on top as ever
+    CHECK(s.bottomUp() == std::vector<Win>({Win::Merc, Win::Items, Win::Skills}));
+    s.raise(Win::Merc);  // a click in it
+    s.see(Win::Merc, true, true);
+    CHECK(s.top() && *s.top() == Win::Merc);
+    s.see(Win::Merc, false, true);  // closed: out
+    CHECK(s.bottomUp().size() == 2);
+    winstack::Stack alone;
+    alone.see(Win::Merc, true, true);
+    CHECK(alone.top() && *alone.top() == Win::Merc);
+}
+
 TEST(window_stack_a_new_window_beside_the_one_in_its_place) {
     using winstack::Box;
     const std::vector<Box> open = {Box{100, 100, 400, 300}};

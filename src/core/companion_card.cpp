@@ -15,8 +15,8 @@ const Skill* at(const Info& i, int row) {
 
 Kind kindOf(int cls) {
     if (cls >= 6017 && cls <= 6026) return Kind::Archer;
-    if (cls >= 6037 && cls <= 6046) return Kind::Spearman;
-    return Kind::Swordsman;
+    if (cls >= 6037 && cls <= 6046) return Kind::Swordsman;
+    return Kind::Spearman;
 }
 
 uint64_t keyOf(const Info& i) {

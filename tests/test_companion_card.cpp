@@ -32,12 +32,15 @@ TEST(companion_closeness_and_speed) {
     CHECK(cp::aspd(1500) == 50 && cp::aspd(400) == 160);
 }
 
-// A mercenary's kind as the game's title says it (FUN_00467be0)
+// A mercenary's kind as the game's title says it (FUN_00467be0: the messages 0x49D an archer's, 0x49E a swordsman's,
+// 0x49F a spearman's) and as the server's scrolls call it (Merc_Sword_Scroll_Lv1: 6037, Merc_Spear_Scroll_Lv1: 6027).
+// 3.0.29-beta.83: the last two were the wrong way round - a swordsman hired was told as a spearman
 TEST(companion_kind_by_class) {
     using K = cp::Kind;
     CHECK(cp::kindOf(6017) == K::Archer && cp::kindOf(6026) == K::Archer);
-    CHECK(cp::kindOf(6037) == K::Spearman && cp::kindOf(6046) == K::Spearman);
-    CHECK(cp::kindOf(6027) == K::Swordsman && cp::kindOf(6047) == K::Swordsman);
+    CHECK(cp::kindOf(6027) == K::Spearman && cp::kindOf(6036) == K::Spearman);
+    CHECK(cp::kindOf(6037) == K::Swordsman && cp::kindOf(6046) == K::Swordsman);
+    CHECK(cp::kindOf(6016) == K::Spearman && cp::kindOf(6047) == K::Spearman);  // the game's word for any other
 }
 
 namespace {

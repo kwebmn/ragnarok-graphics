@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.83 (core/companion_card kindOf, core/window_stack see, win/companion_window)
+        {"merc_kind_29b83", "3.0.29-beta.83", "interface.merc",
+         {"A mercenary's kind is named right", "Вид найманця названо правильно", "Вид наёмника назван правильно"},
+         {"Hire a mercenary swordsman or spearman: the block under your character's and its window (Ctrl+R) call it "
+          "what its scroll does. The two were the wrong way round. Then open the bag over that window and go through "
+          "a portal: the bag is still in front, and Esc closes the bag first. A problem - another kind is told, or "
+          "the mercenary's window comes to the front by itself.",
+          "Найміть найманця-мечника чи найманця-списника: блок під вашим персонажем і вікно (Ctrl+R) називають його "
+          "так само, як сувій. Раніше ці двоє були переплутані. Потім відкрийте «Речі» поверх цього вікна й пройдіть "
+          "крізь портал: «Речі» лишаються спереду, і Esc спершу закриває їх. Проблема - вид названо інший або вікно "
+          "найманця саме виходить наперед.",
+          "Наймите наёмника-мечника или наёмника-копейщика: блок под вашим персонажем и окно (Ctrl+R) называют его "
+          "так же, как свиток. Раньше эти двое были перепутаны. Потом откройте «Вещи» поверх этого окна и пройдите "
+          "через портал: «Вещи» остаются спереди, и Esc сначала закрывает их. Проблема - вид назван другой или окно "
+          "наёмника само выходит вперёд."}},
         // 3.0.29-beta.82 (core/res_lock enterBeside, win/resource_lock)
         {"freeze_29b82", "3.0.29-beta.82", "",
          {"No freeze when a window opens right after a portal",

@@ -5,10 +5,10 @@
 
 namespace uagfx::winstack {
 
-void Stack::see(Win w, bool shown) {
+void Stack::see(Win w, bool shown, bool back) {
     const auto it = std::find(order_.begin(), order_.end(), w);
     if (shown && it == order_.end())
-        order_.push_back(w);
+        order_.insert(back ? order_.begin() : order_.end(), w);
     else if (!shown && it != order_.end())
         order_.erase(it);
 }

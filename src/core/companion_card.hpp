@@ -16,7 +16,9 @@ namespace uagfx::companion {
 enum class Who : uint8_t { Homun, Merc };
 
 enum class Kind : uint8_t { Archer, Spearman, Swordsman };
-Kind kindOf(int cls);  // a mercenary's by its class: 6017-6026 archers, 6037-6046 spearmen, else swordsmen
+// A mercenary's by its class, as the game's own title (FUN_00467be0): 6017-6026 archers, 6037-6046 swordsmen, else
+// spearmen (6027-6036). 3.0.29-beta.83: till then the last two the wrong way round
+Kind kindOf(int cls);
 
 // 3.0.16-beta.31: what the game's own skills window (UI windows 0x72 / 0x85, class 0x69B9D0 in its kinds 1 and 2,
 // FUN_004bdd90) did for them - the level a skill is used at, chosen; a skill dragged on to the hotbar

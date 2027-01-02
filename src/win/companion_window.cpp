@@ -78,6 +78,7 @@ public:
         codePage_ = page;
         turn(now, info.who == Who::Homun ? "homun: [interface] homun" : "merc: [interface] merc");
         const uint32_t window = behind.hold(on);
+        if (!window) back = false;
         const Facts its = attend(window) && window && on ? facts(info.who) : Facts{};
         const bool up = open(its.here(), wnd, pixels, w, h);
         giveUpLost(press_);
@@ -98,9 +99,9 @@ public:
         const bool homun = info.who == Who::Homun, its = present(info.who);
         const cp::Turn turn = attendance_.turn({mapStarting(), window != 0, its}, GetTickCount64());
         if (turn == cp::Turn::Open) {
-            const bool made = gamewnd::make(homun ? kHomunWindow : kMercWindow) != 0;
+            back = gamewnd::make(homun ? kHomunWindow : kMercWindow) != 0;
             if (tell())
-                LOG_INFO("%s: its window %s after the map's change", name(), made ? "open again" : "NOT opened");
+                LOG_INFO("%s: its window %s after the map's change", name(), back ? "open again" : "NOT opened");
         } else if (turn == cp::Turn::Close && !homun) {
             const bool own = gamewnd::remove(kMercWindow), skills = gamewnd::remove(kMercSkillsWindow);
             if (own || skills) LOG_INFO("merc: its window closed - it is gone");
