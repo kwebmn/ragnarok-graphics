@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.29-beta.70 — what's new · 2027-01-02
+
+- The character no longer stands still after a talk with an NPC. It happened when the Blessing Master was not done yet and you already spoke to the Healer: Esc closed the wrong talk, the server went on waiting for an answer and let you neither walk nor use a thing until you logged in again. Now the page and the button stay with the NPC that waits for an answer, and the other's words are added to the same window.
+- If you die in the middle of a talk with an NPC and are raised on the spot, the character can walk at once.
+- The menu "You died" closes by itself once you are raised.
+- Later shields are seen in the hand. The game knows only ten old ones; with Valkyrja's Shield, Orleans's Plate, Cross Shield and others the hand was empty. Such a shield is now shown as the most alike of the game's own four. The switch: Alt+O → "Picture" → "Game fixes" → "Shields the game leaves out".
+- A crash while the server is away is gone: the message on the screen wrote "Failed to Connect to Server." many times a second until there was no memory left. The line comes once now.
+- A crash of the game itself is gone: the character's HP told before its maximum (it happens when one plays through a program in between).
+
 # uaRO Graphics 3.0.29-beta.69 — what's new · 2027-01-02
 
 - A very rare crash at the moment a map opens is fixed: the game closed with its own error window. The cause was our background measuring of how long a map loads, in the driver since 3.0.2. No player ever reported it: it happened during a check of our own.
