@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.73 — what's new · 2027-01-02
+
+- An empty place in "Equipment" can be clicked now: a list shows what of the bag goes there, and a click on a row puts it on. Under the mouse the place says so itself: "choose from the bag". Esc closes the list first, then the window. Until now only a controller opened this list (A), although the notes of beta.72 already spoke of a click.
+
 # uaRO Graphics 3.0.29-beta.72 — what's new · 2027-01-02
 
 - Arrows, bullets and other ammunition that lay in the bag when you logged in can be put on in "Equipment" again: drag them onto the place "Ammo", or press A of a controller on the empty place and choose them from the list. Before, nothing happened and the list was empty.
