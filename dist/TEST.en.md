@@ -1,3 +1,11 @@
+# uaRO Graphics 3.0.29-beta.79 — what's new · 2027-01-02
+
+- A mercenary killed no longer stays on the screen: its block under your character's goes at once, its window (Ctrl+R) closes after it. The same when its contract is over. Both used to hang there till the next map, as if it were alive.
+- No "(0.00 %)" beside a monster's experience when its share of the level is too small to show.
+- While the next level is more than 999 hours away no time is shown: "> 999 h" told nothing. So in the strip at the bottom of the screen, in its tip, in the character block and in the hunt panel.
+- The hunt panel tells a slow pace too: 0.3 %/h, say, not 0.
+- Alt+O: the row "uaRO AI for the homunculus and mercenary" says why it changes nothing when the client already has another AI.
+
 # uaRO Graphics 3.0.29-beta.78 — what's new · 2027-01-02
 
 - The experience strip at the bottom of the screen is now large and says what it is about: the level, the per cent, how much experience there is and how much is needed, what is left to the next level and how long it will take at your pace. A kill's experience shows there for a moment too.
