@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.82 — what's new · 2027-01-02
+
+- The game no longer freezes for good when a window opens in the first second or two on a new map: the settings by Alt+D, or the window of a mercenary that was open before the portal. This could happen in 3.0.28 too, and the mercenary's window made it more frequent in beta.80 and beta.81.
+
 # uaRO Graphics 3.0.29-beta.81 — what's new · 2027-01-02
 
 - The window of a homunculus (Alt+R) or of a mercenary (Ctrl+R) that was open before a portal is open again on the next map. In beta.80 this worked only for a teleport within one map.
