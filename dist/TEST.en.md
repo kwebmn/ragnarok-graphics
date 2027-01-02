@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.71 — what's new · 2027-01-02
+
+- When a game window loses its server, its card in the "Windows" panel no longer shows the character in full health. It says "No connection"; in the small icons' view there is a red cross.
+- A login whose game has lost its server is an ordinary one again on another window's login shelf, without "already in the game". A shop left by @autotrade is marked as before.
+- The hint of "Shields the game leaves out" says when a shield is seen: the game itself draws it in the hand in the fighting stance only, once a fight has begun.
+
 # uaRO Graphics 3.0.29-beta.70 — what's new · 2027-01-02
 
 - The character no longer stands still after a talk with an NPC. It happened when the Blessing Master was not done yet and you already spoke to the Healer: Esc closed the wrong talk, the server went on waiting for an answer and let you neither walk nor use a thing until you logged in again. Now the page and the button stay with the NPC that waits for an answer, and the other's words are added to the same window.
