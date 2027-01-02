@@ -46,7 +46,7 @@ charblock::Texts texts() {
     t.expMax = "макс.";
     t.hour = "год";
     t.minute = "хв";
-    t.toLevel = "До рівня {1}";
+    t.toNext = "До {1} рівня: {2}";
     t.levelIn = "Рівень через ~{1}";
     t.perHour = "За годину +{1}";
     t.session = "За сесію +{1}";
@@ -186,6 +186,7 @@ TEST(char_block_nothing_that_reads_as_none) {
     CHECK(ofLevel(0.00006, ',') == " (0,01\xC2\xA0%)" && ofLevel(0.00004, ',').empty());
     CHECK(ofLevel(-1, ',').empty() && ofLevel(0, ',').empty());
     charblock::Data d = sora();
+    d.baseLevel = 47, d.jobLevel = 33;
     d.baseNow = 4431, d.baseNext = 69892, d.basePerHour = 34, d.baseSession = 3, d.baseLast = 2;
     d.jobNow = 32970, d.jobNext = 43088, d.jobPerHour = 4309, d.jobSession = 431, d.jobLast = 15;
     const auto model = [&] {
@@ -202,7 +203,8 @@ TEST(char_block_nothing_that_reads_as_none) {
     const std::string base = all(m.baseExp.tip), job = all(m.jobExp.tip);
     CHECK(base.find("За годину +34|") != std::string::npos && base.find("За сесію +3|") != std::string::npos);
     CHECK(base.find("Рівень через") == std::string::npos);
-    CHECK(base.find("До рівня 65\xC2\xA0" "461|") != std::string::npos);
+    CHECK(base.find("|До 48 рівня: 65\xC2\xA0" "461|") != std::string::npos);  // .87: not «До рівня 65 461»
+    CHECK(job.find("|До 34 рівня: 10\xC2\xA0" "118|") != std::string::npos);
     CHECK(job.find("За годину +4\xC2\xA0" "309 \xC2\xB7 10,0\xC2\xA0%|") != std::string::npos);
     CHECK(job.find("За сесію +431 \xC2\xB7 1,0\xC2\xA0%|") != std::string::npos);
     CHECK(job.find("Рівень через ~2 год 21 хв|") != std::string::npos);

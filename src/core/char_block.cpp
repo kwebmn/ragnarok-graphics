@@ -70,17 +70,24 @@ int overweightOf(const Data& d) {
 // 3.0.11-beta.141: one of the two experiences - its share, the level's numbers, its pace and gains
 struct Exp {
     const char* name;
+    int level;
     float share;
     long long now, next;
     double perHour;
     long long session, last;
 };
 Exp baseOf(const Data& d) {
-    return Exp{"Base", d.baseExp, d.baseNow, d.baseNext, d.basePerHour, d.baseSession, d.baseLast};
+    return Exp{"Base", d.baseLevel, d.baseExp, d.baseNow, d.baseNext, d.basePerHour, d.baseSession, d.baseLast};
 }
-Exp jobOf(const Data& d) { return Exp{"Job", d.jobExp, d.jobNow, d.jobNext, d.jobPerHour, d.jobSession, d.jobLast}; }
+Exp jobOf(const Data& d) {
+    return Exp{"Job", d.jobLevel, d.jobExp, d.jobNow, d.jobNext, d.jobPerHour, d.jobSession, d.jobLast};
+}
 bool known(const Exp& e) { return e.share >= 0 || e.next >= 0; }
 bool numbers(const Exp& e) { return e.next > 0 && e.now >= 0; }
+// «До 48 рівня: 1 431 433» - the next level, what is left to it
+std::string toNext(const Exp& e, const Texts& t) {
+    return replaced2(replaced(t.toNext, std::to_string(e.level + 1)), grouped(std::max(0LL, e.next - e.now)));
+}
 
 // A per cent not held to 100 (a pace, a session's gain): "4,2 %", from 100 whole
 std::string share(double part, char decimal) {
@@ -129,7 +136,7 @@ std::string gained(long long gain, long long next, char decimal) {
 std::vector<std::string> expTip(const Exp& e, const Texts& t) {
     std::vector<std::string> lines;
     if (const std::string line = expLine(e, t); !line.empty()) lines.push_back(line);
-    if (numbers(e) && !t.toLevel.empty()) lines.push_back(replaced(t.toLevel, grouped(std::max(0LL, e.next - e.now))));
+    if (numbers(e) && !t.toNext.empty()) lines.push_back(toNext(e, t));
     if (e.perHour > 0 && e.next > 0) {
         if (!t.perHour.empty())
             lines.push_back(replaced(t.perHour, grouped(std::llround(e.perHour)) +
@@ -575,15 +582,14 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
 
 ExpWords expWords(const Data& d, const Texts& t, bool job) {
     const Exp e = job ? jobOf(d) : baseOf(d);
-    const int level = job ? d.jobLevel : d.baseLevel;
     ExpWords w;
     w.name = e.name;
-    w.level = std::to_string(level);
+    w.level = std::to_string(e.level);
     w.pct = e.next == 0 ? t.expMax : percent(std::max(e.share, 0.0f), t.decimal);
     w.tip = expTip(e, t);
     if (!numbers(e)) return w;
     w.numbers = grouped(e.now) + " / " + grouped(e.next);
-    w.toLevel = replaced2(replaced(t.toNext, std::to_string(level + 1)), grouped(std::max(0LL, e.next - e.now)));
+    w.toLevel = toNext(e, t);
     const long long minutes = exprate::minutesTo(e.now, e.next, e.perHour);
     if (minutes >= 0) w.time = "~" + duration(minutes, t.hour, t.minute);
     if (d.gainShown > 0) w.gain = gained(job ? d.gainJob : d.gainBase, e.next, t.decimal);

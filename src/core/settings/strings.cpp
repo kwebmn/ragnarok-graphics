@@ -7474,7 +7474,6 @@ constexpr Entry kTexts[] = {
     {Text::CharExpMax, "max", "макс.", "макс."},
     {Text::CharHour, "h", "год", "ч"},
     {Text::CharMinute, "min", "хв", "мин"},
-    {Text::CharToLevel, "To the level {1}", "До рівня {1}", "До уровня {1}"},
     {Text::CharLevelIn, "Level in ~{1}", "Рівень через ~{1}", "Уровень через ~{1}"},
     {Text::CharPerHour, "An hour +{1}", "За годину +{1}", "За час +{1}"},
     {Text::CharSession, "This session +{1}", "За сесію +{1}", "За сессию +{1}"},

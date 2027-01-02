@@ -30,7 +30,6 @@ charblock::Texts textsOf(settings::Lang l) {
     t.expMax = settings::tr(l, T::CharExpMax);
     t.hour = settings::tr(l, T::CharHour), t.minute = settings::tr(l, T::CharMinute);
     t.toNext = settings::tr(l, T::CharToNext);
-    t.toLevel = settings::tr(l, T::CharToLevel);
     return t;
 }
 

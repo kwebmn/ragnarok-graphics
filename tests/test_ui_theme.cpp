@@ -1,8 +1,10 @@
 #include <array>
 #include <cmath>
+#include <set>
 #include <string>
 
 #include "core/ui_theme.hpp"
+#include "core/ui_theme_css.hpp"
 #include "test.hpp"
 
 using namespace uagfx;
@@ -157,6 +159,30 @@ TEST(ui_theme_rewrites_a_style_sheet) {
     const std::string shaped = uitheme::themedCss(t, css);
     CHECK(shaped.find("border-radius: 3dp") != std::string::npos);  // 10 x 0.3
     CHECK(shaped.find("border: 1.6dp") != std::string::npos);
+}
+
+// 3.0.29-beta.87 (the owner 15.12: no see-through windows): a tip lies over a window's or a panel's own words - they
+// showed through it, the mercenary's kind between the letters of «Job 33»
+TEST(ui_theme_a_tip_lets_nothing_through) {
+    const std::string css = uitheme::builtInCss();
+    const std::string key = "background-color: #";
+    std::set<std::string> tips;
+    for (size_t from = 0, open = css.find('{'); open != std::string::npos; open = css.find('{', from)) {
+        const size_t close = css.find('}', open);
+        std::string name = css.substr(from, open - from);
+        if (const size_t note = name.rfind("*/"); note != std::string::npos) name.erase(0, note + 2);
+        name.erase(0, name.find_first_not_of(" \n"));
+        name.erase(name.find_last_not_of(" \n") + 1);
+        const std::string rule = css.substr(open, close - open);
+        from = close + 1;
+        const bool tip = name == ".ht .glass" || (name.size() > 4 && name.substr(name.size() - 4) == ".tip");
+        const size_t at = rule.find(key);
+        if (!tip || at == std::string::npos) continue;
+        tips.insert(name);
+        const size_t colour = at + key.size();
+        CHECK_EQ(name + std::to_string(rule.find_first_not_of("0123456789abcdefABCDEF", colour) - colour), name + "6");
+    }
+    CHECK(tips.size() >= 6 && tips.count(".ht .glass") && tips.count(".igl .tip") && tips.count(".trl .tip"));
 }
 
 // 3.0.24-beta.19 (task 3): each group's style sheet a file of its own - the name the markup's link gets is the one

@@ -744,7 +744,7 @@ enum class Text : uint16_t {
     OskSpace, OskSend, OskHint,  // the controller's on-screen keyboard
     // 3.0.11-beta.141: the character block's experience - the free skill points, the last level, an hour, a minute,
     // the experience's tip, the portrait's tip (Alt+V)
-    CharSkillPoints, CharExpMax, CharHour, CharMinute, CharToLevel, CharLevelIn, CharPerHour, CharSession, CharLastGain,
+    CharSkillPoints, CharExpMax, CharHour, CharMinute, CharLevelIn, CharPerHour, CharSession, CharLastGain,
     CharFold, CharUnfold,
     InterfaceSkillCells, InterfaceSkillCellsHint,  // 3.0.11-beta.142
     InterfaceMouseCell, InterfaceMouseCellHint, InterfaceSigns, InterfaceSignsHint,  // 3.0.16-beta.7

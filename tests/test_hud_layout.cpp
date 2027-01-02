@@ -226,6 +226,28 @@ TEST(hud_layout_a_part_keeps_clear_of_the_others) {
     CHECK(b.y + b.h <= 755 && (b.x + b.w <= 1170 || b.y >= 570));
 }
 
+// 3.0.29-beta.87 (seen live: the character block's corner mark in the middle of «Skills», opened over that corner)
+TEST(hud_layout_the_mark_at_a_parts_corner) {
+    const std::vector<hudlayout::Corner> parts{{7, {10, 532, 520, 192}, {525, 719, 16, 16}},     // the chat
+                                               {3, {500, 560, 200, 100}, {695, 655, 16, 16}},    // one under it
+                                               {0, {10, 10, 372, 346}, {377, 351, 16, 16}}};     // the block
+    const auto clear = [](int, int) { return false; };
+    CHECK_EQ(hudlayout::markShown(parts, 200, 200, clear), 0);
+    CHECK_EQ(hudlayout::markShown(parts, 390, 365, clear), 0);  // the mark alone, past the block's edge
+    CHECK_EQ(hudlayout::markShown(parts, 510, 600, clear), 7);  // over both: the one on top
+    CHECK_EQ(hudlayout::markShown(parts, 600, 600, clear), 3);
+    CHECK_EQ(hudlayout::markShown(parts, 900, 20, clear), -1);
+    const auto skills = [](int x, int y) { return x >= 294 && x < 714 && y >= 46 && y < 548; };
+    CHECK_EQ(hudlayout::markShown(parts, 200, 200, skills), -1);  // the pointer on the block, its corner under it
+    CHECK_EQ(hudlayout::markShown(parts, 200, 600, skills), 7);   // the chat's own corner is clear
+    const auto over = [](int x, int y) { return x >= 520 && x < 560 && y >= 700; };
+    CHECK_EQ(hudlayout::markShown(parts, 510, 600, over), -1);  // not the mark of the part under it instead
+    const auto edge = [](int x, int) { return x < 383; };  // the mercenary's block under it: the mark a little over it
+    CHECK_EQ(hudlayout::markShown(parts, 200, 200, edge), 0);
+    const auto half = [](int x, int) { return x < 388; };  // over more than half of it
+    CHECK_EQ(hudlayout::markShown(parts, 200, 200, half), -1);
+}
+
 // 3.0.29-beta.86: what stands by default under another panel - the party's under the character block, the buffs under
 // the minimap - went out of the picture once that panel was put at the screen's foot
 TEST(hud_layout_the_room_by_a_panel) {

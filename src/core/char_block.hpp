@@ -148,12 +148,11 @@ struct Texts {
     std::string buttons[kButtons];  // «Характеристики · Alt+A» ...
     char decimal = ',';
     // 3.0.11-beta.141: the experience's words - the free skill points' word by their count, the last level's, an
-    // hour's and a minute's, the tip's lines («До рівня {1}», «Рівень через ≈ {1}», «За годину +{1}», «За сесію +{1}»,
-    // «Остання здобич +{1}»), the portrait's tip («Alt+V — згорнути», «Alt+V — розгорнути»)
+    // hour's and a minute's, the tip's lines («До {1} рівня: {2}», «Рівень через ≈ {1}», «За годину +{1}», «За сесію
+    // +{1}», «Остання здобич +{1}»), the portrait's tip («Alt+V — згорнути», «Alt+V — розгорнути»)
     std::string skillPoints, expMax, hour, minute;
     std::string broken, pet, homun;  // 3.0.16-beta.13: «Зламано: {1}», «Пет», «Гомункул»
-    std::string toLevel, levelIn, perHour, session, lastGain;
-    std::string toNext;  // 3.0.29-beta.78: «До {1} рівня: {2}» - the next level, what is left to it
+    std::string toNext, levelIn, perHour, session, lastGain;
     std::string fold, unfold;
     // 3.0.11-beta.235: «Гільдія {1}», «Група {1} · {2}/{3}», «+{1} кожні {2} с», «повне», «до повного ≈ {1}», «не
     // відновлюється», «Сесія · {1}», «вбито», «смертей»; the tips' lines (the parts pointed at)

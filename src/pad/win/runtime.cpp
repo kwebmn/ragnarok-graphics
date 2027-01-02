@@ -1765,8 +1765,8 @@ void onMouseState(DWORD cb, LPVOID data) {
         if (s.mouse.active && s.cfg.buttons == ButtonChannel::DirectInput)
             st->rgbButtons[0] = s.mouse.lmb ? 0x80 : 0x00;
         if (rm.on) {  // 3.0.22-beta.37: the MCP's buttons alone while it drives
-            st->rgbButtons[0] = rm.buttons & 1 ? 0x80 : 0x00;
-            st->rgbButtons[1] = rm.buttons & 2 ? 0x80 : 0x00;
+            st->rgbButtons[0] = rm.game & 1 ? 0x80 : 0x00;
+            st->rgbButtons[1] = rm.game & 2 ? 0x80 : 0x00;
             const LONG turned = remote::takeWheel() * kWheelNotch;  // 3.0.29-beta.69: and its wheel
             const bool ours = s.hold.on && s.hold.wheel;            // the 3D view's from the eyes, as the real one
             if (ours) s.hold.notches += turned;

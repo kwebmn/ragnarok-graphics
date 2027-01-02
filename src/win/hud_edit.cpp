@@ -89,6 +89,7 @@ struct State {
     float sizeFrom = 1, reachFrom = 1;
     int gripPart = -1;
     bool gripHover = false;
+    std::vector<hudlayout::Corner> corners;  // the shown parts' this frame, the topmost first (kept for its room)
     int hover = -1;
     hudlayout::BarPart barHover = hudlayout::BarPart::None;
     hudlayout::Bar bar;
@@ -550,20 +551,15 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     if (s.drag >= 0 && pointer) follow(s, cx, cy);
     if (s.sizing >= 0 && pointer) resize(s, cx, cy);
     // the grip at the corner of the part under the pointer - 3.0.22-beta.40 (the owner over the MCP: the character
-    // block's grip over «Навички»): not where a window lies over it
+    // block's grip over «Навички»): not where a window lies over the pointer, nor (3.0.29-beta.87) over the grip
     s.gripPart = -1;
     s.gripHover = false;
     if (!s.locked && !s.on && s.drag < 0 && s.sizing < 0 && !s.held && pointer && !overPanels(s, cx, cy)) {
-        for (const Part p : kOnTop) {
-            const int i = int(p);
-            if (!shownNow(s, i)) continue;
-            const hudlayout::Box b = solidOf(s, i), g = gripOf(s, i);
-            if (inside(b, cx, cy) || inside(g, cx, cy)) {
-                s.gripPart = i;
-                s.gripHover = inside(g, cx, cy);
-                break;
-            }
-        }
+        s.corners.clear();
+        for (const Part p : kOnTop)
+            if (const int i = int(p); shownNow(s, i)) s.corners.push_back({i, solidOf(s, i), gripOf(s, i)});
+        s.gripPart = hudlayout::markShown(s.corners, cx, cy, [&](int x, int y) { return overPanels(s, x, y); });
+        s.gripHover = s.gripPart >= 0 && inside(gripOf(s, s.gripPart), cx, cy);
     }
     if (s.sizing >= 0) s.gripPart = s.sizing, s.gripHover = true;
     block(s, game, s.on || s.drag >= 0 || s.sizing >= 0);

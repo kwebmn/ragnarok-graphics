@@ -389,7 +389,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .sh .btn.main { background-color: #f3c653d9; }
 .sh .btn.main.hot { background-color: #f3c653f2; }
 .sh .thumb { background-color: #ffffff40; }
-.sh .tip { background-color: #10141cf5; border-color: #ffffff24; }
+.sh .tip { background-color: #10141c; border-color: #ffffff24; }
 .sh .slothot { background-color: #ffffff0f; }
 .sh .focus { background-color: #c9a55b14; border-color: #f3c653e6; }
 .sh .fits { background-color: #c9a55b1f; border-color: #f3c653f2; }
@@ -430,7 +430,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .ig .dropping { background-color: #c9a55b0f; border-color: #f3c653e6; }
 .ig .flash { background-color: #f3c6534d; }
 .ig .ring { border-color: #f3c653f2; }
-.ig .tip { background-color: #10141cf5; border-color: #ffffff24; }
+.ig .tip { background-color: #10141c; border-color: #ffffff24; }
 .ig .word { white-space: nowrap; overflow: hidden; }
 .ig .word.bold { font-weight: bold; }
 .ig .word.right { text-align: right; }
@@ -539,7 +539,7 @@ select selectbox option:checked { color: #e6cb8a; }
 .xb .w.gn { color: #ffe08a; }
 /* 3.0.29-beta.86: what a panel says of the thing pointed at (win/hud_tip), one for all of them; a rem its scale */
 .ht { position: absolute; font-family: Plex; color: #eceff5; font-size: 1px; }
-.ht .glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #10141cf0;
+.ht .glass { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: #10141c;
              border: 1rem #ffffff1f; border-radius: 8rem; }
 .ht .line { position: absolute; white-space: nowrap; }
 .ht .line.bold { font-weight: bold; }
@@ -1209,7 +1209,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .igl .tab img { display: block; }
 .igl .tab .tip { display: block; position: absolute; left: 2.6667rem; top: 0.4167rem; z-index: 20; height: 1.6667rem;
     line-height: 1.6667rem; padding: 0 0.6667rem; border-radius: 0.4167rem; border: 0.0833rem #ffffff1f;
-    background-color: #1b1f2af5; font-size: 1rem; font-weight: bold; color: #eef2f8; white-space: nowrap;
+    background-color: #1b1f2a; font-size: 1rem; font-weight: bold; color: #eef2f8; white-space: nowrap;
     margin-right: -30rem; }  /* 3.0.29-beta.56: as wide as its name, past the tab */
 .igl .tab .new { position: absolute; right: -0.4167rem; top: -0.3333rem; line-height: 1rem; font-size: 0.75rem;
     color: #f3c653; }
@@ -1294,7 +1294,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
 .igl .foot .z { margin-left: auto; font-weight: bold; color: #eef2f8; }
 .igl .tip { position: absolute; padding: 0.3333rem 0.9167rem 0.4167rem 0.9167rem; border-radius: 0.6667rem;
     border: 0.0833rem #ffffff2e;
-            background-color: #0b0e14f2; white-space: nowrap; }
+            background-color: #0b0e14; white-space: nowrap; }
 .igl .tip .t1 { display: block; font-size: 1.0833rem; font-weight: bold; color: #eef2f8; line-height: 1.5833rem; }
 .igl .tip .t2 { display: block; font-size: 0.9583rem; color: #9aa3b5; line-height: 1.4167rem; }
 .igl .tip .t3 { display: block; font-size: 0.9583rem; font-weight: bold; color: #f2cf7a; line-height: 1.4167rem; }
@@ -1373,7 +1373,7 @@ scrollbarvertical sliderarrowdec, scrollbarvertical sliderarrowinc { width: 0; h
              font-size: 0.9583rem; color: #7e889a; }
 .trl .tip { position: absolute; padding: 0.3333rem 0.9167rem 0.4167rem 0.9167rem; border-radius: 0.6667rem;
     border: 0.0833rem #ffffff2e;
-            background-color: #0b0e14f2; white-space: nowrap; }
+            background-color: #0b0e14; white-space: nowrap; }
 .trl .tip .t1 { display: block; font-size: 1.0833rem; font-weight: bold; color: #eef2f8; line-height: 1.5833rem; }
 .trl .tip .t2 { display: block; font-size: 0.9583rem; color: #9aa3b5; line-height: 1.4167rem; }
 /* 3.0.18-beta.96: «Спорядження» live (uikit/equip_live) - 640dp; .110 (the owner: «максимально похожем на

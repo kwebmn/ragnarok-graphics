@@ -37,15 +37,27 @@ private:
     std::optional<uint32_t> frontSinceMs_;  // the last time the window came to the front
 };
 
-// The MCP's presses (pad/win/remote) as the game's mouse shows them: one that a part of the driver's took by its
-// window message, answered before the device shows it, is kept from the game - that one alone. 3.0.29-beta.86: told by
-// the presses, not by the game's polls: behind other windows those come only while the MCP's mouse is on, and a claim
-// meant to end at a poll without it never did - after one click on a panel the ground took no click any more.
+// The MCP's mouse (pad/win/remote).
+struct RemoteMouse {
+    bool on = false;
+    int x = 0, y = 0;     // the game thread's client points (GetClientRect there)
+    uint8_t buttons = 0;  // the device's held: 1 left, 2 right - a window's own drag goes on by them (win/held_button)
+    uint8_t game = 0;     // ... those of them the game is to see (RemotePress)
+};
+
+// The MCP's presses as the game's mouse shows them: one that a part of the driver's took by its window message,
+// answered before the device shows it, is kept from the game - that one alone. 3.0.29-beta.86: told by the presses,
+// not by the game's polls: behind other windows those come only while the MCP's mouse is on, and a claim meant to end
+// at a poll without it never did - after one click on a panel the ground took no click any more. .87: kept from the
+// game, not from the part that took it: a drag of a window, a panel or a skill ended where it began.
 class RemotePress {
 public:
     void begin() { taken_ = 0; }  // a press to come, before its message
     void take(uint8_t buttons) { taken_ |= buttons; }
-    uint8_t shown(uint8_t buttons) const { return uint8_t(buttons & ~taken_); }
+    RemoteMouse of(RemoteMouse m) const {
+        m.game = uint8_t(m.buttons & ~taken_);
+        return m;
+    }
 
 private:
     uint8_t taken_ = 0;

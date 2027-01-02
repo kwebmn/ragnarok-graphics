@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 
+#include "pad/core/logic/mouse_gate.hpp"
 #include "pad/core/logic/pad.hpp"
 
 namespace uapad::remote {
@@ -11,17 +12,13 @@ namespace uapad::remote {
 // game's), Ctrl, Shift and Alt as the game asks GetAsyncKeyState; the player's own mouse and keyboard untouched. Set
 // from the MCP server's thread, read on the game's.
 
-struct Mouse {
-    bool on = false;
-    int x = 0, y = 0;     // the game thread's client points (GetClientRect there)
-    uint8_t buttons = 0;  // the device's: 1 left, 2 right
-};
+using Mouse = RemoteMouse;
 void setMouse(const Mouse& m);
 // A press of it to come, before its window message; a part of the driver's took it (bit i: the device's button i) -
-// that one is not among mouse()'s buttons (uapad::RemotePress)
+// that one is held all the same, and not the game's (uapad::RemotePress)
 void press();
 void claim(uint8_t buttons);
-Mouse mouse();
+Mouse mouse();  // what it holds, and what of it the game is to see
 // 3.0.29-beta.69 (the 3D view's distance could not be checked: WM_MOUSEWHEEL reaches the driver's own windows alone,
 // the game counts its device's): the wheel's notches for the game while that mouse is on, + away from the hand, - to
 // it; given one a poll. A notch a part of the driver's took by its message is not for the game

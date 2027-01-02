@@ -241,4 +241,12 @@ bool dragStarts(float movedPx, float k, uint64_t heldMs) {
     return heldMs >= kHoldMs && k > 0 && movedPx >= kMoveGame * k;
 }
 
+int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered) {
+    const auto in = [&](const Box& b) { return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h; };
+    for (const Corner& c : parts)
+        if (in(c.box) || in(c.mark))
+            return covered(c.mark.x + c.mark.w / 2, c.mark.y + c.mark.h / 2) ? -1 : c.part;
+    return -1;
+}
+
 }  // namespace uagfx::hudlayout

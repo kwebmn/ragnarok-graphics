@@ -43,8 +43,7 @@ void claim(uint8_t buttons) {
 
 Mouse mouse() {
     AcquireSRWLockShared(&g_lock);
-    Mouse m = g_mouse;
-    m.buttons = g_press.shown(m.buttons);
+    const Mouse m = g_press.of(g_mouse);
     ReleaseSRWLockShared(&g_lock);
     return m;
 }

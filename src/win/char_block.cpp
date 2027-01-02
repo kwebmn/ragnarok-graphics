@@ -232,8 +232,7 @@ cb::Texts texts() {
     t.expMax = say(settings::Text::CharExpMax);
     t.hour = say(settings::Text::CharHour);
     t.minute = say(settings::Text::CharMinute);
-    t.toLevel = say(settings::Text::CharToLevel);
-    t.toNext = say(settings::Text::CharToNext);  // 3.0.29-beta.78
+    t.toNext = say(settings::Text::CharToNext);
     t.levelIn = say(settings::Text::CharLevelIn);
     t.perHour = say(settings::Text::CharPerHour);
     t.session = say(settings::Text::CharSession);

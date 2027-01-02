@@ -1,4 +1,6 @@
 #include "pad/core/logic/mouse_gate.hpp"
+
+#include "core/mouse_button.hpp"
 #include "test.hpp"
 
 using namespace uapad;
@@ -90,14 +92,29 @@ TEST(gate_reset_forgets_held_buttons) {
 // the ground walked any more): a press a part of the driver's took is kept from the game alone, the next is the game's
 TEST(gate_a_remote_press_a_part_took_is_that_press_alone) {
     RemotePress p;
-    CHECK_EQ(int(p.shown(kLmb)), int(kLmb));
+    const auto game = [&](uint8_t buttons) { return int(p.of(RemoteMouse{true, 0, 0, buttons}).game); };
+    CHECK_EQ(game(kLmb), int(kLmb));
     p.begin();
     p.take(kLmb);
-    CHECK_EQ(int(p.shown(0)), 0);
-    CHECK_EQ(int(p.shown(kLmb)), 0);
-    CHECK_EQ(int(p.shown(kLmb | kRmb)), int(kRmb));  // the other button is not the part's
+    CHECK_EQ(game(0), 0);
+    CHECK_EQ(game(kLmb), 0);
+    CHECK_EQ(game(kLmb | kRmb), int(kRmb));  // the other button is not the part's
     p.begin();  // the next one - whether the game looked between them or not
-    CHECK_EQ(int(p.shown(kLmb)), int(kLmb));
+    CHECK_EQ(game(kLmb), int(kLmb));
+}
+
+// 3.0.29-beta.87: the part that took the press goes on with its drag while the button is held - the game alone does
+// not see it. In .86 a skill dragged by the MCP out of «Skills» was let go where it was taken
+TEST(gate_a_part_that_took_the_press_has_it_held) {
+    RemotePress p;
+    p.begin();
+    p.take(kLmb);
+    const RemoteMouse m = p.of(RemoteMouse{true, 10, 20, kLmb});
+    CHECK(m.on && m.x == 10 && m.y == 20);
+    CHECK_EQ(int(m.game), 0);
+    CHECK(uagfx::mousebutton::held(false, m.on, m.buttons, true, false));
+    const RemoteMouse up = p.of(RemoteMouse{true, 10, 20, 0});  // let go
+    CHECK(!uagfx::mousebutton::held(false, up.on, up.buttons, true, false));
 }
 
 TEST(keys_a_side_button_holds_its_key) {
