@@ -78,9 +78,9 @@ uint64_t keyOf(const Data& d) {
 }
 
 uint64_t keyOf(const Show& sh) {
-    const auto& [hover, focus, pad, sony, keys, picking, pickFocus, dropFits, asked] = sh;
+    const auto& [hover, focus, pad, sony, keys, picking, pickFocus, dropFits, asked, carried] = sh;
     return Key64()
-        .all(hover.part, hover.index, focus, pad, sony, keys, picking, pickFocus, dropFits, asked)
+        .all(hover.part, hover.index, focus, pad, sony, keys, picking, pickFocus, dropFits, asked, carried)
         .value();
 }
 
@@ -127,6 +127,18 @@ std::vector<PadHint> padHints(const Data& d, const Show& sh, const Texts& t) {
     return out;
 }
 
+int listAfter(const Data& d, int open, const Hit& hit, bool second) {
+    switch (hit.part) {
+        case Part::Pick:
+        case Part::List:
+        case Part::Title: return open;
+        case Part::Slot:
+            if (d.slots[hit.index].index > 0) return -1;
+            return second ? open : hit.index == open ? -1 : hit.index;
+        default: return -1;
+    }
+}
+
 int firstPick(int count, int focus) { return std::clamp(focus - kPicks / 2, 0, std::max(0, count - kPicks)); }
 
 Hit hitTest(const Layout& L, float x, float y) {
@@ -134,7 +146,7 @@ Hit hitTest(const Layout& L, float x, float y) {
     if (L.close.contains(x, y)) return Hit{Part::Close, -1};
     for (size_t i = 0; i < L.picks.size(); ++i)
         if (L.picks[i].contains(x, y)) return Hit{Part::Pick, L.firstPick + int(i)};
-    if (L.pickList.contains(x, y)) return Hit{Part::Body, -1};  // it lies over the middle: nothing under it is pressed
+    if (L.pickList.contains(x, y)) return Hit{Part::List, -1};  // it lies over the middle: nothing under it is pressed
     for (const Layout::Button& b : L.buttons)
         if (b.box.contains(x, y)) return Hit{b.part, b.index};
     for (int i = 0; i < kSlots; ++i)

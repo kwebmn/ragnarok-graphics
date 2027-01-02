@@ -77,7 +77,7 @@ ew::Texts words() {
     std::transform(std::begin(kLabels), std::end(kLabels), t.labels, [](Text label) { return say(label); });
     t.empty = "\xE2\x80\x94";
     t.cards = say(Text::EquipCards), t.drag = say(itemui::hintOf(itemui::Window::Equip));
-    t.pickNone = say(Text::EquipPickNone), t.takenBy = say(Text::EquipTakenBy);
+    t.pickNone = say(Text::EquipPickNone), t.takenBy = say(Text::EquipTakenBy), t.choose = say(Text::EquipChoose);
     t.mountOff[int(ew::Mount::Cart)] = say(Text::EquipCartOff);
     t.mountOff[int(ew::Mount::Falcon)] = say(Text::EquipFalconOff);
     t.mountOff[int(ew::Mount::Peco)] = say(Text::EquipPecoOff);
@@ -222,6 +222,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         float x = 0, y = 0;  // under the controller its own place is lit alone
         show.hover = !pad.shown && pointed(x, y) ? ew::hitTest(layout, x, y) : ew::Hit{};
         const windrag::Thing& dragged = windrag::now();
+        show.carried = dragged.kind != windrag::Kind::None;
         show.dropFits = 0;
         for (int i = 0; dragged.kind == windrag::Kind::Item && i < ew::kSlots; ++i)
             if (ew::fits(dragged.location, i)) show.dropFits |= 1u << i;
@@ -315,7 +316,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         const ew::Hit hit = ew::hitTest(layout, x - float(layout.x), y - float(layout.y));
         const bool left = m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK, right = m == WM_RBUTTONDOWN;
         if (hit.part == Part::None) {
-            if (left || right) show.asked = false, pressed_ = {};
+            if (left || right) show.asked = false, show.picking = -1, pressed_ = {};
             return false;
         }
         if (m == WM_MOUSEMOVE) return false;
@@ -331,6 +332,8 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
     void press(const ew::Hit& hit, bool second, float x, float y) {
         const bool same = std::exchange(pressed_, hit) == hit, asking = std::exchange(show.asked, false);
         if (second && !same) return;
+        const int list = ew::listAfter(data, show.picking, hit, second);
+        if (list != show.picking) list < 0 ? void(show.picking = list) : openPicks(list);
         switch (hit.part) {
             case Part::Close: return close();
             case Part::Title: return grab(x, y);
@@ -354,6 +357,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
                 if (!second) gearsets::clear(hit.index);
                 return;
             case Part::MountNo:
+            case Part::List:
             case Part::Body:
             case Part::None: return;
         }
@@ -405,7 +409,10 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
             case PadCommand::Change: return act(padglyph::Button::X);
             case PadCommand::Card: return act(padglyph::Button::Y);
             case PadCommand::Back: return act(padglyph::Button::B);
-            case PadCommand::Close: return close();
+            case PadCommand::Close:  // Esc: the list first
+                if (show.picking < 0) return close();
+                show.picking = -1;
+                return;
         }
     }
 

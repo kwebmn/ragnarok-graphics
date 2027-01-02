@@ -12443,6 +12443,7 @@ constexpr Entry kTexts[] = {
      "Серверы игры ещё не готовы — перезапуск или технические работы. Попробуйте ещё раз через несколько минут."},
     {Text::LoginStatusNotReady, "The servers are not ready yet - trying again in {1} s",
      "Сервери ще не готові — пробуємо ще раз через {1} с", "Серверы ещё не готовы — пробуем ещё раз через {1} с"},
+    {Text::EquipChoose, "choose from the bag", "вибрати із сумки", "выбрать из сумки"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

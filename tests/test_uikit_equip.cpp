@@ -30,6 +30,7 @@ ew::Texts texts() {
     t.drag = "Перетягніть річ сюди";
     t.pickNone = "Нічого не підходить";
     t.takenBy = "Зайнято: {1}";
+    t.choose = "вибрати із сумки";
     t.mountOff[int(ew::Mount::Peco)] = "Злізти з Пеко";
     t.yes = "Так", t.no = "Ні";
     t.setsTitle = "Комплекти";
@@ -236,12 +237,46 @@ TEST(uikit_equip_the_list_covers_the_middle) {
     CHECK_EQ(w.L.picks.size(), size_t(2));
     if (w.L.picks.size() != 2) return;
     CHECK((w.at(w.L.picks[1]) == ew::Hit{Part::Pick, 1}));
-    CHECK((w.at(sign) == ew::Hit{Part::Body, -1}) && (w.at(back) == ew::Hit{Part::Body, -1}));
+    CHECK((w.at(sign) == ew::Hit{Part::List, -1}) && (w.at(back) == ew::Hit{Part::List, -1}));
     CHECK(w.said(".ptw") == std::vector<std::string>{"Щит"});
     CHECK((w.said(".pn") == std::vector<std::string>{"Guard", "+4 Buckler"}));
     w.d.picks.clear();
     w.lay();
     CHECK(w.said(".pnone") == std::vector<std::string>{"Нічого не підходить"});
+}
+
+// 3.0.29-beta.73: an empty slot under the mouse says what its press does; nothing moves for it in any language, and it
+// is not said while a thing is dragged nor with its list open already
+TEST(uikit_equip_an_empty_slot_says_what_its_press_does) {
+    rmlhost::plex(true);
+    for (const settings::Lang lang : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru}) {
+        Window w(1.75f);
+        w.t.choose = settings::tr(lang, settings::Text::EquipChoose);
+        w.d.slots[ew::Weapon] = worn("Cross Bow", 6);
+        w.lay();
+        const auto before = w.L.slots;
+        const int width = w.L.w, height = w.L.h;
+        const auto said = [&w](int slot) {
+            w.sh.hover = {Part::Slot, slot};
+            w.lay();
+            int times = 0;
+            for (const std::string& name : w.said(".nm"))
+                if (name.find(w.t.choose) != std::string::npos) ++times;
+            return times;
+        };
+        for (const int slot : {int(ew::HeadTop), int(ew::HeadMid), int(ew::Shoes), int(ew::AccL), int(ew::Ammo)}) {
+            CHECK_EQ(said(slot), 1);
+            CHECK(w.L.w == width && w.L.h == height);
+            for (int i = 0; i < ew::kSlots; ++i) CHECK(w.L.slots[i].y == before[i].y && w.L.slots[i].h == before[i].h);
+        }
+        CHECK_EQ(said(ew::Weapon), 0);
+        w.sh.carried = true;
+        CHECK_EQ(said(ew::Shoes), 0);
+        w.sh.carried = false, w.sh.picking = ew::Shoes;
+        CHECK_EQ(said(ew::Shoes), 0);
+        CHECK_EQ(said(ew::AccL), 1);
+    }
+    rmlhost::plex(false);
 }
 
 // 3.0.27-beta.86 (F210): more things fit than the list has rows - the rows shown go with the one the controller

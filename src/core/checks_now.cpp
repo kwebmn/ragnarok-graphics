@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.73 (core/equip_window listAfter)
+        {"empty_place_29b73", "3.0.29-beta.73", "interface.equip",
+         {"An empty place in \"Equipment\" lists what fits it",
+          "Порожнє місце у «Спорядженні» показує, що туди підходить",
+          "Пустое место в «Снаряжении» показывает, что туда подходит"},
+         {"Open \"Equipment\" (Alt+Q) and point at an empty place: it says \"choose from the bag\". Click it: the "
+          "list shows what of the bag goes there, a click on a row puts it on. Esc, the same place again or a click "
+          "beside the list closes the list, not the window. A problem - the list does not open, shows wrong things "
+          "or stays.",
+          "Відкрийте «Спорядження» (Alt+Q) і наведіть мишу на порожнє місце: там з'явиться «вибрати із сумки». "
+          "Клацніть його: список покаже, які речі із сумки туди підходять, а клік по рядку вдягає річ. Esc, ще один "
+          "клік по тому ж місцю або клік поруч закриває список, а не вікно. Проблема - список не відкривається, "
+          "показує не ті речі або не зникає.",
+          "Откройте «Снаряжение» (Alt+Q) и наведите мышь на пустое место: там появится «выбрать из сумки». Щёлкните "
+          "его: список покажет, какие вещи из сумки туда подходят, а щелчок по строке надевает вещь. Esc, ещё один "
+          "щелчок по тому же месту или щелчок рядом закрывает список, а не окно. Проблема - список не открывается, "
+          "показывает не те вещи или не исчезает."}},
         // 3.0.29-beta.72 (core/server_status Again)
         {"login_again_29b72", "3.0.29-beta.72", "interface.login_status",
          {"The login while the server is away", "Вхід, поки сервера немає", "Вход, пока сервера нет"},

@@ -164,8 +164,28 @@ TEST(equip_window_nothing_is_pressed_under_the_list) {
     L.firstPick = 4;
     CHECK((hitTest(L, 260, 300) == Hit{Part::Pick, 5}));
     CHECK((hitTest(L, 320, 300) == Hit{Part::Pick, 5}));
-    CHECK((hitTest(L, 320, 100) == Hit{Part::Body, -1}));  // its title: nothing of what is under it
+    CHECK((hitTest(L, 320, 100) == Hit{Part::List, -1}));  // its title: nothing of what is under it
     CHECK((hitTest(L, 30, 220) == Hit{Part::Slot, Weapon}));
+}
+
+// 3.0.29-beta.73: an empty slot pressed by the mouse lists what goes there; the list is let go of by the same slot
+// pressed once more, by a thing worn and by a press beside it
+TEST(equip_window_the_mouse_opens_the_list_of_an_empty_slot) {
+    const Data d = wearing(Weapon, 1201);
+    const Hit ammo{Part::Slot, Ammo}, shoes{Part::Slot, Shoes}, weapon{Part::Slot, Weapon};
+    CHECK_EQ(listAfter(d, -1, ammo, false), int(Ammo));
+    CHECK_EQ(listAfter(d, Ammo, ammo, true), int(Ammo));  // a double click leaves it open
+    CHECK_EQ(listAfter(d, -1, ammo, true), -1);           // ... and opens none of its own
+    CHECK_EQ(listAfter(d, Ammo, ammo, false), -1);
+    CHECK_EQ(listAfter(d, Ammo, shoes, false), int(Shoes));
+    CHECK_EQ(listAfter(d, -1, weapon, false), -1);  // worn: a drag begins there
+    CHECK_EQ(listAfter(d, Ammo, weapon, false), -1);
+    CHECK_EQ(listAfter(d, Weapon, weapon, false), -1);  // the controller's «Change» of what is worn
+    for (const Part stays : {Part::Pick, Part::List, Part::Title})
+        CHECK_EQ(listAfter(d, Ammo, {stays, 0}, false), int(Ammo));
+    for (const Part away : {Part::Body, Part::SetPut, Part::TurnLeft, Part::Close})
+        CHECK_EQ(listAfter(d, Ammo, {away, 0}, false), -1);
+    for (const Part none : {Part::Body, Part::Title, Part::SetKeep}) CHECK_EQ(listAfter(d, -1, {none, 0}, false), -1);
 }
 
 TEST(equip_window_the_list_goes_with_the_chosen) {

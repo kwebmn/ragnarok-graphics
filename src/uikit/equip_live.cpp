@@ -163,7 +163,10 @@ void fill(Model& m, const ew::Data& d, const ew::Show& sh, const ew::Texts& t, f
         v.hot = over(Part::Slot, i);
         v.focus = sh.pad && i == sh.focus;
         v.fits = (sh.dropFits >> i & 1u) != 0;
-        if (w.index <= 0) return v;
+        if (w.index <= 0) {
+            if (v.hot && !sh.carried && sh.picking != i) v.name = t.choose;
+            return v;
+        }
         v.worn = true;
         v.spill = w.spill;
         v.name = named(w);
