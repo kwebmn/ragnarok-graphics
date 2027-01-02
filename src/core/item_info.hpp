@@ -13,7 +13,7 @@ namespace uagfx::iteminfo {
 constexpr size_t kSize = 0x48;
 struct Info {
     int type = 0;                    // +0x00: its kind
-    uint32_t location = 0;           // +0x04: where it can be worn
+    uint32_t location = 0;           // +0x04: where it can be worn; of the arrows kArrows always
     int index = 0;                   // +0x08: its place as the packets name it
     uint32_t worn = 0;               // +0x0C: where it is worn
     int count = 0;                   // +0x10
@@ -34,6 +34,7 @@ inline std::string refined(int refine, const std::string& name) {
 // place alone, which the server tells (0x013c): the bit the login's list gives them stays after others are worn
 constexpr int kWornPlaces = 10;
 constexpr uint32_t kArrows = 0x8000;
+constexpr bool isAmmo(int type) { return type == 10 || type == 16 || type == 17; }
 template <class Thing>
 std::vector<Thing> wornOnce(const std::vector<Thing>& places) {  // each thing worn once, in the places' order
     std::vector<Thing> out;

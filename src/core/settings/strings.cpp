@@ -12432,6 +12432,8 @@ constexpr Entry kTexts[] = {
      "пустая, как в игре."},
     // 3.0.29-beta.71: on a game window's card instead of its bars, as short as it goes
     {Text::PanelNoServer, "No connection", "Немає зв'язку", "Нет связи"},
+    {Text::ItemsUnknown, "not identified, use a Magnifier first", "не опізнано — спершу використайте Magnifier",
+     "не опознано — сначала используйте Magnifier"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

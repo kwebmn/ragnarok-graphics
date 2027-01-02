@@ -9,6 +9,7 @@
 #include "core/card_names.hpp"
 #include "core/equip_window.hpp"
 #include "core/hash64.hpp"
+#include "core/item_info.hpp"
 #include "core/item_ui.hpp"
 #include "core/layout.hpp"
 #include "core/mount_icon.hpp"
@@ -242,6 +243,10 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         gear::now();
         const gameitem::Thing* t = gear::inBag(index);
         if (!t || !t->location) return false;
+        if (!t->identified) {  // the server would refuse it with the words for a wrong class
+            itemnet::note(gameitem::name(*t, codePage) + ": " + say(Text::ItemsUnknown));
+            return false;
+        }
         const uint32_t at = slot < 0 ? t->location : ew::placeIn(t->location, slot);
         const bool sent = itemnet::equip(uint16_t(index), uint16_t(at)) == itemactions::Result::Sent;
         if (tell())
@@ -272,7 +277,7 @@ struct Window final : PlacedPart<el::Model, ew::Layout, el::rml, el::bind, el::r
         data.picks.clear();
         for (const gameitem::Thing& t : g.bag) {
             if (t.worn || !t.identified || !ew::fits(t.location, show.picking)) continue;
-            if ((show.picking == ew::Ammo) != ew::isAmmo(t.type)) continue;
+            if ((show.picking == ew::Ammo) != iteminfo::isAmmo(t.type)) continue;
             data.picks.push_back({t.index, t.id, t.refine, t.location, gameitem::name(t, codePage), icon(t.id)});
         }
     }

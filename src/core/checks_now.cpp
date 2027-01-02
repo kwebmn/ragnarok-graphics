@@ -8,6 +8,31 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.72 (core/item_info of)
+        {"ammo_place_29b72", "3.0.29-beta.72", "interface.equip",
+         {"Arrows put on in \"Equipment\"", "Стріли вдягаються у «Спорядженні»", "Стрелы надеваются в «Снаряжении»"},
+         {"Open \"Equipment\" (Alt+Q) and \"Items\" (Alt+E). Drag arrows or bullets from the bag onto the place "
+          "\"Ammo\": the place lights up and they are put on. Take them off with a double click, then click the "
+          "empty place: the list shows all the ammo of the bag. A problem - nothing happens, or the list is empty "
+          "while there are arrows in the bag.",
+          "Відкрийте «Спорядження» (Alt+Q) і «Речі» (Alt+E). Перетягніть стріли чи кулі з сумки на місце «Набої»: "
+          "воно підсвічується, і вони вдягаються. Зніміть їх подвійним кліком і клацніть порожнє місце: у списку всі "
+          "набої з сумки. Проблема - нічого не відбувається або список порожній, хоча стріли в сумці є.",
+          "Откройте «Снаряжение» (Alt+Q) и «Вещи» (Alt+E). Перетащите стрелы или пули из сумки на место «Снаряды»: "
+          "оно подсвечивается, и они надеваются. Снимите их двойным кликом и щёлкните пустое место: в списке все "
+          "снаряды из сумки. Проблема - ничего не происходит или список пуст, хотя стрелы в сумке есть."}},
+        // 3.0.29-beta.72 (core/item_window unknownGear)
+        {"not_identified_29b72", "3.0.29-beta.72", "interface.items",
+         {"A thing not identified", "Неопізнана річ", "Неопознанная вещь"},
+         {"Point at gear with a \"?\" in the bag: its tip says that it needs a Magnifier first. Double-click it or "
+          "drag it onto \"Equipment\": the window says the same. A problem - nothing is said, or an identified thing "
+          "asks for a Magnifier.",
+          "Наведіть мишу на спорядження зі знаком «?» у сумці: підказка каже, що спершу потрібен Magnifier. "
+          "Клацніть по ньому двічі або перетягніть у «Спорядження»: вікно скаже те саме. Проблема - вікно мовчить "
+          "або просить Magnifier для вже опізнаної речі.",
+          "Наведите мышь на снаряжение со знаком «?» в сумке: подсказка говорит, что сначала нужен Magnifier. "
+          "Щёлкните по нему дважды или перетащите в «Снаряжение»: окно скажет то же. Проблема - окно молчит или "
+          "просит Magnifier для уже опознанной вещи."}},
         // 3.0.29-beta.71 (core/net_trail mapLost, core/window_panel)
         {"lost_window_29b71", "3.0.29-beta.71", "panel.show",
          {"A game window without its server", "Вікно гри, що втратило сервер", "Окно игры, потерявшее сервер"},

@@ -308,6 +308,7 @@ struct State final : ThingsWindow {
             return;
         }
         asked = 0;
+        if (iw::unknownGear(*it)) itemnet::note(it->name + ": " + say(Text::ItemsUnknown));
         const char* did = useNow(*it, kind);
         if (tell()) LOG_INFO("items: %s - #%d (kind %d) %s", how, it->id, it->type, did);
         if (kind != iw::Use::None) answer(*it, kind, cell - show.scroll * layout.columns, t);
@@ -394,6 +395,7 @@ struct State final : ThingsWindow {
         t.use = by(Text::ItemsUse, Text::ItemsPadUse);
         t.wear = by(Text::ItemsWear, Text::ItemsPadWear);
         t.card = by(Text::ItemsCard, Text::ItemsPadCard);
+        t.unknown = say(Text::ItemsUnknown);
         if (storagewin::window().shown) t.all = by(Text::ItemsToStorage, Text::ItemsPadToStorage);
         else if (tradewin::window().shown) t.all = by(Text::ItemsToTrade, Text::ItemsPadToTrade);
         if (padNow) t.info = settings::fmt(say(Text::ItemsPadMore), {uapad::buttonLabel(2), uapad::buttonLabel(3)});

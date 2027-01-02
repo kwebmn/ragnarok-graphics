@@ -553,6 +553,33 @@ TEST(items_tip_of_a_thing_worn_asks_nothing) {
     CHECK_EQ(itemwin::tipSecond(arrows, t), t.worn + " \xC2\xB7 " + t.info);
 }
 
+// 3.0.29-beta.72: a dropped shirt is not identified: a double click did nothing and the tip did not say why
+TEST(items_tip_of_gear_not_identified_says_what_to_do) {
+    itemwin::Texts t;
+    t.use = "use", t.wear = "wear", t.card = "card", t.info = "info", t.unknown = "a Magnifier first";
+    itemwin::Item shirt = item(4, 2301, 5, 1, "Cotton Shirt");
+    shirt.location = 0x10, shirt.identified = false;
+    CHECK_EQ(itemwin::tipSecond(shirt, t), t.unknown + " \xC2\xB7 " + t.info);
+    CHECK(itemwin::unknownGear(shirt));
+    shirt.identified = true;
+    CHECK_EQ(itemwin::tipSecond(shirt, t), t.wear + " \xC2\xB7 " + t.info);
+    CHECK(!itemwin::unknownGear(shirt));
+    itemwin::Item pets = item(5, 10006, 8, 1, "Backpack");  // a pet's accessory has no place, the game puts it on
+    pets.location = 0, pets.identified = false;
+    CHECK_EQ(itemwin::tipSecond(pets, t), t.unknown + " \xC2\xB7 " + t.info);
+    itemwin::Item stone = item(6, 984, 3, 2, "Oridecon");  // nothing a double click would do: nothing promised
+    stone.identified = false;
+    CHECK_EQ(itemwin::tipSecond(stone, t), t.info);
+    itemwin::Item potion = item(7, 501, 0, 3, "Red Potion");  // the game drinks it, known or not
+    potion.identified = false;
+    CHECK(!itemwin::unknownGear(potion) && itemwin::tipSecond(potion, t) == t.use + " \xC2\xB7 " + t.info);
+    shirt.identified = false, t.all = "into the storage";  // beside the storage it goes there as it is
+    CHECK_EQ(itemwin::tipSecond(shirt, t), t.all + " \xC2\xB7 " + t.info);
+    itemwin::Texts other = t;  // another language: the window is laid out anew
+    other.unknown = "спершу Magnifier";
+    CHECK(itemwin::keyOf(other) != itemwin::keyOf(t));
+}
+
 // 3.0.18-beta.224 (R-5K5NRW «при спробі вдягнути ітем, до якого не вистачає лвла - пише що успіх, але не вдягається»:
 // «вдягнуто» rose over the cell at the double click, before the server answered): the word waits for the answer - the
 // thing gone from the bag (or its arrows marked worn) is worn, still there after a while is refused

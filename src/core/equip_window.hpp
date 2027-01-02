@@ -31,7 +31,6 @@ bool fits(uint32_t location, int slot);       // a thing of the bag that goes th
 // 3.0.29-beta.55: the place the server is told for a thing put into `slot` - that slot's own when it goes there: told
 // all the thing's places, the server chooses between the two rings' (and an assassin's two hands) by itself
 uint32_t placeIn(uint32_t location, int slot);
-constexpr bool isAmmo(int type) { return type == 10 || type == 16 || type == 17; }
 // Each slot what is worn fills: tell(slot, thing, whether it is shown there first - else the other place it takes)
 template <class Thing, class Tell>
 void eachSlot(const std::vector<Thing>& worn, const Tell& tell) {

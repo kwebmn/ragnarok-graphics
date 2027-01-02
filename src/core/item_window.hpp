@@ -65,6 +65,7 @@ enum class Use : uint8_t { None, Use, Confirm, Wear, Card, Ammo };  // Confirm: 
 // What a double click does with it, as the game's window (FUN_004b9a10): the items used, the gear worn (identified
 // only), a card into a slot, the arrows worn
 Use useOf(const Item& it);
+bool unknownGear(const Item& it);  // 3.0.29-beta.72: what a double click would put on, were it identified
 // The tab's items whose names hold the search's words (any case), in the bag's order: their places in `items` («Усе»
 // all of them, «★» the starred)
 std::vector<int> shownOf(const std::vector<Item>& items, Tab tab, const std::string& search);
@@ -88,6 +89,7 @@ struct Texts {
     std::string search;         // «Пошук за назвою»
     std::string weight;         // «Вага»
     std::string use, wear, card, info;  // the tip's: «двічі клік — використати», ... «ПКМ — опис»
+    std::string unknown;                // 3.0.29-beta.72: gear not identified - what to do with it first
     std::string fresh;                  // 3.0.11-beta.112: «нове»
     std::string all;  // 3.0.11-beta.115: set - every thing's tip says it («Склад»: «двічі клік — у сумку»)
     std::string worn;  // 3.0.11-beta.118: «вдягнуто»

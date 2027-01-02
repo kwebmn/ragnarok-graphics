@@ -8,7 +8,9 @@ Info of(const uint8_t raw[kSize]) {
     using bytes::rd32;
     Info i;
     i.type = int(rd32(raw, 0x00));
-    i.location = rd32(raw, 0x04);
+    // 3.0.29-beta.72: the arrows of the login's list have no place there (the packet tells only where a thing is worn),
+    // the ones picked up later have: «Спорядження» took neither a drag of the first nor showed them in its list
+    i.location = isAmmo(i.type) ? kArrows : rd32(raw, 0x04);
     i.index = int(rd32(raw, 0x08));
     i.worn = rd32(raw, 0x0C);
     i.count = int(rd32(raw, 0x10));

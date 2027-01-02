@@ -35,7 +35,9 @@ uint64_t keyOf(const Show& sh) {
 uint64_t keyOf(const Texts& t) {
     Key64 k;
     for (const std::string& tab : t.tabs) k.add(tab);
-    return k.all(t.title, t.hotkey, t.search, t.weight, t.use, t.wear, t.card, t.info, t.fresh, t.all, t.worn, t.keys)
+    return k
+        .all(t.title, t.hotkey, t.search, t.weight, t.use, t.wear, t.card, t.info, t.unknown, t.fresh, t.all, t.worn,
+             t.keys)
         .value();
 }
 
@@ -65,6 +67,7 @@ std::string tipSecondOf(const Item& it, const Texts& t) {
                     : u == Use::Use || u == Use::Confirm ? t.use
                     : u == Use::Wear || u == Use::Ammo   ? t.wear
                     : u == Use::Card                     ? t.card
+                    : unknownGear(it)                    ? t.unknown
                                                          : "";
     if (!s.empty()) s += " \xC2\xB7 ";
     if (it.worn && !t.worn.empty()) s = t.worn + " \xC2\xB7 " + s;  // 3.0.11-beta.118: the arrows worn
@@ -93,7 +96,9 @@ int kindOfServer(int serverType, int places) {
     return 3;
 }
 
-Use useOf(const Item& it) {
+namespace {
+
+Use useAs(const Item& it, bool identified) {
     if (!it.index) return Use::None;
     switch (it.type) {
         case 0:
@@ -109,11 +114,12 @@ Use useOf(const Item& it) {
         case 0xD:
         case 0xE:
         case 0xF:
-            if (it.location && it.identified) return Use::Wear;
+            if (!identified) return Use::None;
+            if (it.location) return Use::Wear;
             // 3.0.16-beta.17 (R-PTDFCY: a pet's accessory did nothing): a gear with no place on the body, numbered
             // 10001-10020 - the pets' accessories - worn as the game's own window does (uaRO.exe FUN_004b9a10: wear,
             // its place 0)
-            return it.id > 10000 && it.id < 0x2725 && it.identified ? Use::Wear : Use::None;
+            return it.id > 10000 && it.id < 0x2725 ? Use::Wear : Use::None;
         case 6: return Use::Card;
         case 10:
         case 0x10:
@@ -121,6 +127,12 @@ Use useOf(const Item& it) {
         default: return Use::None;
     }
 }
+
+}  // namespace
+
+Use useOf(const Item& it) { return useAs(it, it.identified); }
+
+bool unknownGear(const Item& it) { return !it.identified && useAs(it, true) == Use::Wear; }
 
 std::string lowered(const std::string& s) {
     std::string out;

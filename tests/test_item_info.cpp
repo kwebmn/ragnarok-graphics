@@ -3,6 +3,7 @@
 #include <cstring>
 #include <vector>
 
+#include "core/equip_window.hpp"
 #include "core/item_info.hpp"
 #include "test.hpp"
 
@@ -27,6 +28,24 @@ TEST(item_info_each_number_from_its_place) {
     CHECK(i.price == 1250000 && i.digits == 0x1234560 && i.length == 4 && i.identified);
     CHECK(i.cards[0] == 4001 && i.cards[1] == 4002 && i.cards[2] == 0 && i.cards[3] == 4003);
     CHECK(i.refine == 7 && i.refineRaw == 7);
+}
+
+// 3.0.29-beta.72 (TestHD's arrows dragged onto «Набої» were not put on, the window said nothing): the login's list
+// gives arrows, bullets and the like no place to be worn at, one picked up has it - known by their kind
+TEST(item_info_the_arrows_go_where_arrows_go) {
+    uint8_t raw[iteminfo::kSize] = {};
+    for (const int type : {10, 16, 17})
+        for (const uint32_t told : {0u, 0x8000u}) {
+            put(raw, 0x00, uint32_t(type)), put(raw, 0x04, told);
+            CHECK_EQ(iteminfo::of(raw).location, iteminfo::kArrows);
+        }
+    for (const int type : {0, 3, 4, 5, 6, 9, 11, 15, 18}) {  // the others as they are told
+        put(raw, 0x00, uint32_t(type)), put(raw, 0x04, 0);
+        CHECK_EQ(iteminfo::of(raw).location, 0u);
+        put(raw, 0x04, 0x22);
+        CHECK_EQ(iteminfo::of(raw).location, 0x22u);
+    }
+    CHECK(equipwin::fits(iteminfo::kArrows, equipwin::Ammo));
 }
 
 // 3.0.29-beta.55 (the bag's window looked for the gear worn in the bag, where the game keeps none of it): the session's
