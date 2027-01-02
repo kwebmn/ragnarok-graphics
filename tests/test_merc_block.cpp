@@ -72,6 +72,33 @@ TEST(merc_block_stands_by_its_panel_on_the_screen) {
     }
 }
 
+// 3.0.29-beta.88 (seen live): with the character block at the screen's right foot it stood over the buffs there -
+// beside its panel it keeps clear of the other parts shown, and goes back once its own place has been clear for long
+TEST(merc_block_stands_clear_of_the_other_parts) {
+    using hudlayout::Box;
+    constexpr int W = 1400, floor = 734;
+    const Box block{1064, 587, 336, 74}, none{}, buffs{1340, 480, 50, 84}, chat{10, 532, 520, 192};
+    const auto apart = [](const mercblock::Layout& a, const Box& b) {
+        return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    };
+    hudlayout::Aside aside;
+    const auto at = [&](const std::vector<Box>& shown, uint64_t ms) {
+        return mercblock::placed(aside, block, none, shown, 1.14f, W, floor, ms);
+    };
+    const mercblock::Layout own = mercblock::beside(block, none, 1.14f, W, floor);
+    CHECK(!apart(own, buffs));
+    mercblock::Layout L = at({block, chat}, 1000);  // nothing there: beside the block
+    CHECK(L.x == own.x && L.y == own.y && L.w == own.w && L.h == own.h);
+    L = at({block, chat, buffs}, 1100);
+    CHECK(apart(L, block) && apart(L, buffs) && apart(L, chat));
+    CHECK(L.x >= 0 && L.y >= 0 && L.x + L.w <= W && L.y + L.h <= floor && L.w == own.w && L.h == own.h);
+    const int x = L.x, y = L.y;
+    L = at({block, chat}, 5000);  // the buffs over: it waits, a new one is not to send it about
+    CHECK(L.x == x && L.y == y);
+    L = at({block, chat}, 11200);
+    CHECK(L.x == own.x && L.y == own.y);
+}
+
 // 3.0.29-beta.81: «Mercenary swordsman» lost its last letter beside the level - every kind's title and the highest
 // level of the server's mercenaries have room in each language, two pixels more: Windows sets a letter at whole ones
 TEST(merc_block_its_title_has_room) {

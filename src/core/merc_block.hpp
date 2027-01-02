@@ -44,6 +44,10 @@ Layout layout(int left, int top, int width, float scale);
 // the screen ends there (3.0.29-beta.86: put at the foot, that one sent it out of the picture), clear of `other`, the
 // one of the two it does not stand by (w 0: none); whole on the screen, down to `floor`
 Layout beside(const hudlayout::Box& by, const hudlayout::Box& other, float scale, int targetW, int floor);
+// ... and where one of the parts `shown` now has that place, clear of them all (hudlayout::Aside): 3.0.29-beta.88
+// (seen live) - with the character block at the screen's right foot it stood over the buffs there
+Layout placed(hudlayout::Aside& aside, const hudlayout::Box& by, const hudlayout::Box& other,
+              const std::vector<hudlayout::Box>& shown, float scale, int targetW, int floor, uint64_t ms);
 bool hit(const Layout& L, float x, float y);
 
 enum class Align : uint8_t { Left, Right, Center };

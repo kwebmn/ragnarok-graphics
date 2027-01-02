@@ -241,6 +241,29 @@ bool dragStarts(float movedPx, float k, uint64_t heldMs) {
     return heldMs >= kHoldMs && k > 0 && movedPx >= kMoveGame * k;
 }
 
+Corner cornerOf(int part, const Box& b, int side, int targetW, int targetH, std::optional<bool> held) {
+    const int over = side / 3, atRight = b.x + b.w - over, atLeft = b.x + over - side;
+    Corner c{part, b, {}, held.value_or(atRight + side > targetW && atLeft >= 0)};
+    const auto kept = [side](int v, int end) { return std::clamp(v, 0, std::max(0, end - side)); };
+    c.mark = Box{kept(c.left ? atLeft : atRight, targetW), kept(b.y + b.h - over, targetH), side, side};
+    return c;
+}
+
+static float reachOf(const Box& b, bool left, int x, int y) {
+    return std::hypot(float(x - (left ? b.x + b.w : b.x)), float(y - b.y));
+}
+
+Pull pullOf(const Box& picture, bool left, float size, int x, int y) {
+    return Pull{picture, left, size, reachOf(picture, left, x, y)};
+}
+
+Place pulled(const Pull& p, int x, int y, float k, int targetW, int targetH) {
+    const float size = stepped(p.size * reachOf(p.box, p.left, x, y) / std::max(1.0f, p.reach), 0);
+    const float grow = size / std::max(0.01f, p.size);
+    const int w = int(std::lround(float(p.box.w) * grow)), h = int(std::lround(float(p.box.h) * grow));
+    return placeOf(Box{p.left ? p.box.x + p.box.w - w : p.box.x, p.box.y, w, h}, k, targetW, targetH, size);
+}
+
 int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered) {
     const auto in = [&](const Box& b) { return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h; };
     for (const Corner& c : parts)

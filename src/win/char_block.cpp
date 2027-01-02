@@ -596,12 +596,13 @@ std::vector<std::string> tipOf(const Ui& u, float& left) {
 }
 
 // The low HP warning by the block and what the thing pointed at says, by both of them: under the block, over it where
-// the picture ends there. `one` - a unit of the block's in the picture's pixels. 3.0.29-beta.86 (seen live: the
-// mercenary's block over them, folded to its bars the block said nothing but on its portrait)
+// the picture ends there (the warning - where the strip at its foot begins). `one` - a unit of the block's in the
+// picture's pixels. 3.0.29-beta.86 (seen live: the mercenary's block over them, folded to its bars the block said
+// nothing but on its portrait)
 void besideBlock(const State& s, Ui& u, float one) {
     constexpr float kWarnGap = 8, kWarnH = 30, kWarn = kWarnGap + kWarnH;
     panel::Box by{float(s.layout.x), float(s.layout.y), u.w * one, u.h * one};
-    const bool over = by.y + by.h + kWarn * one > float(s.targetH) && by.y >= kWarn * one;
+    const bool over = by.y + by.h + kWarn * one > float(hudedit::floorOf(s.targetH)) && by.y >= kWarn * one;
     const float top = over ? -kWarn : u.h + kWarnGap;
     if (top != u.warnTop) u.warnTop = top, u.doc.dirty("warn_top");
     u.doc.raise(u.warningShown ? 4 : 3);  // over the party's panel and the mercenary's block while it shows

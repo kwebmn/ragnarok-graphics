@@ -33,6 +33,7 @@ int floorOf(int targetH);
 // ... a part with no neighbour of its own to stand by (the hunt's panel, the MVP timers): not moved by the player it
 // keeps clear of the parts shown now (hudlayout::Aside)
 void placeClear(hudlayout::Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y);
+std::vector<hudlayout::Box> shownParts();  // the parts on the screen now, for a block that is none of them
 // 3.0.29-beta.62 (win/map_title): the lowest edge of the parts shown now that stand at the screen's top between x0 and
 // x1 (the target's pixels) - one reaching further down than `deepest` is no part of the top's; 0 none
 int topEdge(int x0, int x1, int deepest);

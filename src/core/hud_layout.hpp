@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -92,13 +93,27 @@ private:
     uint64_t busyAt_ = 0;   // the usual place last taken
     uint64_t againAt_ = 0;  // no clear place was found: looked for anew then
 };
-// The corner mark a part is sized by (`mark`, the part's `box`): of the first of `parts`, the topmost first, the
-// pointer is over - the part or its mark alone; -1 none. Nor one whose own place something lies over (`covered`, by its
-// middle): 3.0.29-beta.87, the character block's stood in the middle of «Skills»
+// The corner mark a part is sized by (`mark`, `side` pixels square), most of it off the part's `box`: at its bottom
+// right corner; at the left one where the screen ends by the right (3.0.29-beta.88: a part against the screen's edge
+// had its mark past it - not to be seen, nor pulled any further out). `held`: the corner it is pulled by now, kept
 struct Corner {
     int part = -1;
     Box box, mark;
+    bool left = false;
 };
+Corner cornerOf(int part, const Box& box, int side, int targetW, int targetH, std::optional<bool> held = std::nullopt);
+// A part pulled by its mark: its picture and size as the press found them, `reach` the pointer's way from the top
+// corner across the mark's - that corner stays, the size goes by the way
+struct Pull {
+    Box box;
+    bool left = false;
+    float size = 1, reach = 1;
+};
+Pull pullOf(const Box& picture, bool left, float size, int x, int y);
+Place pulled(const Pull& p, int x, int y, float k, int targetW, int targetH);
+// Whose mark is seen: of the first of `parts`, the topmost first, the pointer is over - the part or its mark alone; -1
+// none. Nor one whose own place something lies over (`covered`, by its middle): 3.0.29-beta.87, the character block's
+// stood in the middle of «Skills»
 int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered);
 // 3.0.11-beta.147 (the owner: «иногда панель сама двигается»; R-VYV3AG 10:01:13 - a click on the hotbar whose pointer
 // slipped 6 game pixels in 148 ms dragged the whole bar away): a press held on a part drags it only once held kHoldMs

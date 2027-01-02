@@ -69,6 +69,15 @@ Layout beside(const hudlayout::Box& by, const hudlayout::Box& other, float scale
     return L;
 }
 
+Layout placed(hudlayout::Aside& aside, const hudlayout::Box& by, const hudlayout::Box& other,
+              const std::vector<hudlayout::Box>& shown, float scale, int targetW, int floor, uint64_t ms) {
+    Layout L = beside(by, other, scale, targetW, floor);
+    const hudlayout::Box at =
+        aside.at({L.x, L.y, L.w, L.h}, shown, targetW, floor, int(std::lround(4 * scale)), ms);
+    L.x = at.x, L.y = at.y;
+    return L;
+}
+
 bool hit(const Layout& L, float x, float y) { return L.glass.contains(x, y); }
 
 std::vector<Words> words(const Layout& L, const Info& i, const Texts& t) {

@@ -53,7 +53,7 @@ const Blocker kSolid[kParts] = {Blocker::Character, Blocker::Minimap, Blocker::B
                                 Blocker::Hotbar,    Blocker::Target,  Blocker::Party, Blocker::Chat,
                                 Blocker::Hunt,      Blocker::Mvp,     Blocker::Hotbar2, Blocker::Hotbar3,
                                 Blocker::HotbarOwn, Blocker::NextStep};  // 3.0.27-beta.15 (idea 12)
-constexpr float kGripGame = 14;  // the grip's side, off the part's bottom right corner
+constexpr float kGripGame = 14;  // the grip's side, off one of the part's bottom corners
 
 struct State {
     uisheet::Sheet sheet;  // 3.0.18-beta.35: the editor drawn by uaUI (said again each frame it shows)
@@ -84,9 +84,8 @@ struct State {
     UINT heldM = 0;
     WPARAM heldWp = 0;
     LPARAM heldLp = 0;
-    // sizing by the grip: the picture's top left kept, the size by the pointer's distance from it
-    int sizing = -1, topX = 0, topY = 0, picW = 0, picH = 0;
-    float sizeFrom = 1, reachFrom = 1;
+    int sizing = -1;  // the part pulled by its grip
+    hudlayout::Pull pull;
     int gripPart = -1;
     bool gripHover = false;
     std::vector<hudlayout::Corner> corners;  // the shown parts' this frame, the topmost first (kept for its room)
@@ -212,10 +211,9 @@ int partAt(const State& s, int x, int y, bool liveOnly) {
     return -1;
 }
 
-hudlayout::Box gripOf(const State& s, int i) {
-    const hudlayout::Box b = solidOf(s, i);
-    const int side = std::max(8, int(std::lround(kGripGame * s.k)));
-    return hudlayout::Box{b.x + b.w - side / 3, b.y + b.h - side / 3, side, side};
+hudlayout::Corner gripOf(const State& s, int i) {
+    return hudlayout::cornerOf(i, solidOf(s, i), std::max(8, int(std::lround(kGripGame * s.k))), s.targetW, s.targetH,
+                               s.sizing == i ? std::optional<bool>(s.pull.left) : std::nullopt);
 }
 
 bool cursor(const State& s, int& x, int& y) {
@@ -257,11 +255,11 @@ void close(State& s, const char* by) {
     LOG_INFO("interface layout: closed (%s)", by);
 }
 
-// What a part must not lie on: the others shown now, but those that go with it
+// What a part must not lie on: the others shown now, but those that go with it; -1 all of them
 std::vector<hudlayout::Box> othersThan(const State& s, int i) {
     std::vector<hudlayout::Box> others;
     for (int j = 0; j < kParts; ++j)
-        if (j != i && shownNow(s, j) && !follows(s, j, i)) others.push_back(solidOf(s, j));
+        if (j != i && shownNow(s, j) && (i < 0 || !follows(s, j, i))) others.push_back(solidOf(s, j));
     return others;
 }
 
@@ -328,16 +326,11 @@ void follow(State& s, int cx, int cy) {
     }
 }
 
-// Sizing: the pointer's distance from the picture's top left against the distance it began at
 void resize(State& s, int cx, int cy) {
-    const float reach = std::hypot(float(cx - s.topX), float(cy - s.topY));
     hudlayout::Place& p = s.layout[size_t(s.sizing)];
-    const float size = hudlayout::stepped(s.sizeFrom * reach / std::max(1.0f, s.reachFrom), 0);
-    if (std::fabs(size - p.size) < 1e-4f) return;
-    const float grow = size / std::max(0.01f, s.sizeFrom);
-    p = hudlayout::placeOf(hudlayout::Box{s.topX, s.topY, int(std::lround(float(s.picW) * grow)),
-                                          int(std::lround(float(s.picH) * grow))},
-                           s.k, s.targetW, s.targetH, size);
+    const hudlayout::Place next = hudlayout::pulled(s.pull, cx, cy, s.k, s.targetW, s.targetH);
+    if (std::fabs(next.size - p.size) < 1e-4f) return;
+    p = next;
     touch(s, Part(s.sizing));
 }
 
@@ -380,6 +373,8 @@ void placeClear(Part part, float k, int targetW, int targetH, int w, int h, int&
     }
     place(part, k, targetW, targetH, w, h, x, y);
 }
+
+std::vector<hudlayout::Box> shownParts() { return othersThan(state(), -1); }
 
 void setFoot(int px) { state().foot = std::max(0, px); }
 int floorOf(int targetH) { return std::max(0, targetH - state().foot); }
@@ -557,9 +552,9 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     if (!s.locked && !s.on && s.drag < 0 && s.sizing < 0 && !s.held && pointer && !overPanels(s, cx, cy)) {
         s.corners.clear();
         for (const Part p : kOnTop)
-            if (const int i = int(p); shownNow(s, i)) s.corners.push_back({i, solidOf(s, i), gripOf(s, i)});
+            if (const int i = int(p); shownNow(s, i)) s.corners.push_back(gripOf(s, i));
         s.gripPart = hudlayout::markShown(s.corners, cx, cy, [&](int x, int y) { return overPanels(s, x, y); });
-        s.gripHover = s.gripPart >= 0 && inside(gripOf(s, s.gripPart), cx, cy);
+        s.gripHover = s.gripPart >= 0 && inside(gripOf(s, s.gripPart).mark, cx, cy);
     }
     if (s.sizing >= 0) s.gripPart = s.sizing, s.gripHover = true;
     block(s, game, s.on || s.drag >= 0 || s.sizing >= 0);
@@ -623,15 +618,16 @@ static void fillSheet(State& s, uisheet::Content& c) {
         if (s.guideX >= 0) c.rect(c.over, panel::Box{float(s.guideX) - thin / 2, 0, thin, c.h}, 0, kAccent2, 0.8f);
         if (s.guideY >= 0) c.rect(c.over, panel::Box{0, float(s.guideY) - thin / 2, c.w, thin}, 0, kAccent2, 0.8f);
     }
-    if (s.gripPart >= 0) {  // the corner's grip: ⋰
-        const hudlayout::Box g = gripOf(s, s.gripPart);
-        const float f = float(g.w), x = float(g.x), y = float(g.y), sc = std::max(0.5f, float(s.k));
+    if (s.gripPart >= 0) {  // the corner's grip: its dots fill the half by that corner
+        const hudlayout::Corner g = gripOf(s, s.gripPart);
+        const float f = float(g.mark.w), x = float(g.mark.x), y = float(g.mark.y), sc = std::max(0.5f, float(s.k));
         c.rect(c.over, panel::Box{x, y, f, f}, f / 4, kCard, s.gripHover ? 0.95f : 0.8f, kAccent2,
                s.gripHover ? 1.0f : 0.7f, std::max(1.0f, sc));
         const float r = std::max(0.8f, 1.1f * sc);
         for (int row = 0; row < 3; ++row)
             for (int col = 2 - row; col < 3; ++col) {
-                const float cx = x + f * (0.3f + 0.2f * float(col)), cy = y + f * (0.3f + 0.2f * float(row));
+                const float cx = x + f * (0.3f + 0.2f * float(g.left ? 2 - col : col));
+                const float cy = y + f * (0.3f + 0.2f * float(row));
                 c.rect(c.over, panel::Box{cx - r, cy - r, 2 * r, 2 * r}, r, kAccent2, s.gripHover ? 1.0f : 0.8f);
             }
     }
@@ -740,22 +736,17 @@ Gate gate(HWND game, UINT m, WPARAM wp, LPARAM lp) {
     // 3.0.27-beta.86 (F211): what lies over the parts has the press - a window of ours (its head, its corner or its
     // scroll bar pulled over the chat pulled the chat: six windows were known here, of forty) or one of the game's own
     if (overPanels(s, x, y) || gamepress::pressOver(m)) return Gate::Pass;
-    if (s.gripPart >= 0 && inside(gripOf(s, s.gripPart), x, y)) {  // the grip: the part's size
-        const int i = s.gripPart;
+    const int i = s.gripPart;
+    const hudlayout::Corner grip = i >= 0 ? gripOf(s, i) : hudlayout::Corner{};
+    if (i >= 0 && inside(grip.mark, x, y)) {  // the grip: the part's size
         if (m == WM_LBUTTONDBLCLK) {  // twice: its own place and size
             s.layout[size_t(i)] = hudlayout::Place{};
             touch(s, Part(i));
             save(s, Part(i), "back (the grip twice)");
             return Gate::Take;
         }
-        const hudlayout::Box& picture = s.boxes[size_t(i)];
         s.sizing = i;
-        s.sizeFrom = s.layout[size_t(i)].size;
-        s.topX = picture.x;
-        s.topY = picture.y;
-        s.picW = picture.w;
-        s.picH = picture.h;
-        s.reachFrom = std::hypot(float(x - s.topX), float(y - s.topY));
+        s.pull = hudlayout::pullOf(s.boxes[size_t(i)], grip.left, s.layout[size_t(i)].size, x, y);
         return Gate::Take;
     }
     if (hotbarwin::ownsPress(game, lp)) return Gate::Pass;  // 3.0.11-beta.147: a cell's icon - lifted by the hotbar

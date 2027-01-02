@@ -248,6 +248,67 @@ TEST(hud_layout_the_mark_at_a_parts_corner) {
     CHECK_EQ(hudlayout::markShown(parts, 200, 200, half), -1);
 }
 
+// 3.0.29-beta.88 (seen live: the character block against the screen's right edge): most of the mark stands off the
+// part's corner - there past the screen's own edge, where no pointer can take it nor pull it further out
+TEST(hud_layout_the_mark_stays_on_the_screen) {
+    const int w = 1400, h = 755, side = 16;
+    const auto at = [&](const hudlayout::Box& b) { return hudlayout::cornerOf(5, b, side, w, h); };
+    const auto is = [](const hudlayout::Box& b, int x, int y) {
+        return b.x == x && b.y == y && b.w == 16 && b.h == 16;
+    };
+    hudlayout::Corner c = at({10, 10, 372, 346});
+    CHECK(c.part == 5 && c.box.x == 10 && c.box.w == 372 && !c.left && is(c.mark, 377, 351));
+    c = at({1064, 587, 336, 74});  // against the right edge: at its left corner
+    CHECK(c.part == 5 && c.left && is(c.mark, 1053, 656));
+    CHECK(!at({1053, 587, 336, 74}).left);  // just room enough for it
+    CHECK(at({1054, 587, 336, 74}).left);
+    c = at({10, 563, 520, 192});  // at the screen's foot, no strip there: up into the picture
+    CHECK(!c.left && is(c.mark, 525, h - side));
+    c = at({1064, 681, 336, 74});  // both
+    CHECK(c.left && is(c.mark, 1053, h - side));
+    c = at({0, 10, w, 50});  // as wide as the screen: no room at either side - over its own right corner
+    CHECK(!c.left && is(c.mark, w - side, 55));
+    c = at({6, 10, w - 6, 50});
+    CHECK(!c.left && is(c.mark, w - side, 55));
+    c = hudlayout::cornerOf(5, {1064, 587, 336, 74}, side, w, h, false);  // pulled out as far as the edge: it stays
+    CHECK(!c.left && is(c.mark, w - side, 656));                         // the corner under the pointer
+    CHECK(hudlayout::cornerOf(5, {900, 587, 336, 74}, side, w, h, true).left);
+}
+
+// The mark pulled: the size by the pointer's way from the part's top corner across it, that corner kept
+TEST(hud_layout_a_part_sized_by_its_mark) {
+    const int w = 1400, h = 755;
+    const float k = 1.25f;
+    hudlayout::Pull p = hudlayout::pullOf({100, 100, 300, 400}, false, 1.0f, 400, 500);
+    hudlayout::Place at = hudlayout::pulled(p, 430, 540, k, w, h);
+    CHECK(at.moved && std::fabs(at.size - 1.1f) < 1e-4f);
+    int x = 0, y = 0;
+    hudlayout::apply(at, k, w, h, 330, 440, x, y);
+    CHECK(std::abs(x - 100) <= 1 && std::abs(y - 100) <= 1);
+    CHECK(std::fabs(hudlayout::pulled(p, 400, 500, k, w, h).size - 1.0f) < 1e-4f);  // where it was pressed
+    p = hudlayout::pullOf({1100, 100, 300, 400}, true, 1.0f, 1100, 500);  // against the right edge, by its left corner
+    at = hudlayout::pulled(p, 1070, 540, k, w, h);
+    CHECK(std::fabs(at.size - 1.1f) < 1e-4f);  // pulled out to the left it grows
+    hudlayout::apply(at, k, w, h, 330, 440, x, y);
+    CHECK(std::abs(x - 1070) <= 1 && std::abs(y - 100) <= 1);  // its right edge kept
+    CHECK(std::fabs(hudlayout::pulled(p, 1000, 500, k, w, h).size - 1.15f) < 1e-4f);  // and straight to the left
+    CHECK(std::fabs(hudlayout::pulled(p, 1200, 500, k, w, h).size - 0.9f) < 1e-4f);   // or back
+    at = hudlayout::pulled(p, 1130, 460, k, w, h);
+    CHECK(std::fabs(at.size - 0.9f) < 1e-4f);
+    hudlayout::apply(at, k, w, h, 270, 360, x, y);
+    CHECK(std::abs(x - 1130) <= 1 && std::abs(y - 100) <= 1);
+    p = hudlayout::pullOf({1100, 100, 300, 400}, true, 1.3f, 1100, 500);  // from the size it has
+    CHECK(std::fabs(hudlayout::pulled(p, 1070, 540, k, w, h).size - 1.45f) < 1e-4f);
+    CHECK(std::fabs(hudlayout::pulled(p, 0, 755, k, w, h).size - hudlayout::kMostSize) < 1e-4f);
+    p = hudlayout::pullOf({550, 100, 300, 400}, false, 1.3f, 850, 500);  // 300 x 400 are its 130 %: in the middle
+    at = hudlayout::pulled(p, 895, 560, k, w, h);
+    CHECK(std::fabs(at.size - 1.5f) < 1e-4f);
+    hudlayout::apply(at, k, w, h, 346, 462, x, y);
+    CHECK(std::abs(x - 550) <= 1 && std::abs(y - 100) <= 1);
+    p = hudlayout::pullOf({100, 100, 300, 400}, false, 1.0f, 100, 100);  // pressed in the corner it is counted from
+    CHECK(hudlayout::pulled(p, 100, 100, k, w, h).size == hudlayout::kLeastSize);
+}
+
 // 3.0.29-beta.86: what stands by default under another panel - the party's under the character block, the buffs under
 // the minimap - went out of the picture once that panel was put at the screen's foot
 TEST(hud_layout_the_room_by_a_panel) {
