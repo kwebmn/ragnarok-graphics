@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.83 — what's new · 2027-01-02
+
+- A mercenary swordsman is called a swordsman and a spearman a spearman, in the block on the screen and in the window (Ctrl+R): the two were the wrong way round.
+- After a portal the window of your homunculus or mercenary comes back behind the windows you have open, not in front of them, so Esc closes the one you were working with.
+
 # uaRO Graphics 3.0.29-beta.82 — what's new · 2027-01-02
 
 - The game no longer freezes for good when a window opens in the first second or two on a new map: the settings by Alt+D, or the window of a mercenary that was open before the portal. This could happen in 3.0.28 too, and the mercenary's window made it more frequent in beta.80 and beta.81.
