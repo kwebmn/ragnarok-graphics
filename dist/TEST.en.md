@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.29-beta.76 — what's new · 2027-01-02
+
+- The experience over a killed monster is bigger and brighter: gold and blue numbers fly off it as damage does, each in a glow with rays. This is the default look now.
+- What stands behind the experience numbers is your choice: two stars as a critical hit's, one star, a glow with rays, a dark ribbon, or nothing. Alt+O → "Simple" → "Interface" → "Background of the experience numbers".
+- The experience numbers grow with the screen, as the game's own damage does: on a full 4K screen they are at least twice as large as before. Their size is in the "Full" mode: "Damage and experience numbers" → "Size of the experience numbers".
+- The HP bars under the characters grow with the screen too: on a full 4K screen they are at least twice as large as before.
+- The HP bars over the monsters are drawn in the same look as yours: a hit lights up white and goes out. "As in the game" keeps the old ones.
+- In the cards of "Checking now" the buttons "Works ✓" and "A problem" stand apart from the buttons of choice.
+
 # uaRO Graphics 3.0.29-beta.75 — what's new · 2027-01-02
 
 - The looks of the HP bars, of the experience for a monster and of the place's name are chosen in the "Simple" mode too: Alt+O → "Interface" → "HP bars", "Experience for a monster", "The place's name on entering it". The notes of beta.74 promised it before it was there.
