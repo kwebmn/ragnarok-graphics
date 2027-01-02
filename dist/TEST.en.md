@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.89 — what's new · 2027-01-02
+
+- Fold or move your character's block and your mercenary's goes along with it at once: in beta.88 it could stay where it was for about ten seconds.
+- The golden mark that sizes a panel can be taken where it lies over another panel too, over the skill bar for one.
+
 # uaRO Graphics 3.0.29-beta.88 — what's new · 2027-01-02
 
 - The small golden mark that sizes a panel was past the edge of the screen at a panel pressed to its right side (the buffs, for one). There it now stands at the panel's left corner: pull it to the left.
