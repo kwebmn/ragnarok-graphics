@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.88 — what's new · 2027-01-02
+
+- The small golden mark that sizes a panel was past the edge of the screen at a panel pressed to its right side (the buffs, for one). There it now stands at the panel's left corner: pull it to the left.
+- With the character block put at the bottom right, your mercenary's block no longer covers the buffs: it finds a free place beside them.
+
 # uaRO Graphics 3.0.29-beta.87 — what's new · 2027-01-02
 
 - Words that come up when you point at a panel or a thing in a window no longer let what lies under them show through.
