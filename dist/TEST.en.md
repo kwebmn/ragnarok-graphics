@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.90 — what's new · 2027-01-02
+
+- The character block folded to a circle looks new: the HP is poured round your character, splashes at blows and goes red when little is left, the SP is a ring. Inside is the character itself with its hair and headgear: it looks aside, flinches at blows and stands half-turned in a fight.
+- Alt+O → “Interface” → “Character circle” also has two other looks, “Two arcs” and “Glass”, and the one of before. “HP and SP numbers by the circle” is there too, off at first. In “Full”: the profession's portrait in place of the character, and whether headgear goes over the rim.
+- Comodo's vault with the sky over the bay is now there at once in the 3D view. On a PC where the game had not yet seen four torches, a black sky stood in its place.
+
 # uaRO Graphics 3.0.29-beta.89 — what's new · 2027-01-02
 
 - Fold or move your character's block and your mercenary's goes along with it at once: in beta.88 it could stay where it was for about ten seconds.
