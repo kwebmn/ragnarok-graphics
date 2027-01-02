@@ -8,6 +8,23 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.82 (core/res_lock enterBeside, win/resource_lock)
+        {"freeze_29b82", "3.0.29-beta.82", "",
+         {"No freeze when a window opens right after a portal",
+          "Гра не зависає, коли вікно відкривається одразу після порталу",
+          "Игра не зависает, когда окно открывается сразу после портала"},
+         {"Go through a portal and press Alt+D at once, while the new map is still loading its models: the settings "
+          "open. Try it on several maps, big towns first, and with the window of your mercenary open (Ctrl+R). The "
+          "game could stand still for good there, in 3.0.28 as well. A problem - the picture stands still and "
+          "nothing answers for more than 15 seconds.",
+          "Пройдіть крізь портал і одразу натисніть Alt+D, поки нова карта ще завантажує моделі: відкриються "
+          "налаштування. Спробуйте на кількох картах, насамперед у великих містах, і з відкритим вікном найманця "
+          "(Ctrl+R). Раніше гра могла там зависнути назавжди, у 3.0.28 теж. Проблема - картинка стоїть і гра не "
+          "відповідає понад 15 секунд.",
+          "Пройдите через портал и сразу нажмите Alt+D, пока новая карта ещё загружает модели: откроются настройки. "
+          "Попробуйте на нескольких картах, сначала в больших городах, и с открытым окном наёмника (Ctrl+R). Раньше "
+          "игра могла там зависнуть навсегда, в 3.0.28 тоже. Проблема - картинка стоит и игра не отвечает больше 15 "
+          "секунд."}},
         // 3.0.29-beta.81 (core/companion_card Attendance, win/companion_window)
         {"companion_window_29b81", "3.0.29-beta.81", "interface.homun",
          {"The window of a homunculus or mercenary stays after a portal",

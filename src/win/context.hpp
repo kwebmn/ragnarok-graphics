@@ -62,8 +62,11 @@ public:
     bool tryLock() { return TryEnterCriticalSection(&cs_) != FALSE; }  // 3.0.27-beta.50: not held by another thread now
     void unlock() { LeaveCriticalSection(&cs_); }
     // 3.0.24-beta.151: whether this thread is inside one of the driver's DirectDraw calls (holds the lock) - a
-    // game's lock is never waited for there (win/resource_lock; R-STGQE9)
+    // game's lock is never waited for with it held (win/resource_lock; R-STGQE9)
     bool heldHere() const { return uintptr_t(cs_.OwningThread) == GetCurrentThreadId(); }
+    // 3.0.29-beta.82: how many times over - given up as often for such a wait (core/res_lock enterBeside): another
+    // thread's DirectDraw calls come in between then, as they do between two of this thread's
+    int timesHeld() const { return heldHere() ? int(cs_.RecursionCount) : 0; }
 
     Config config;
     // 2.2: the effects as drawn - the set and the groups made into the switches (effect_groups::effective). 2.5.11:

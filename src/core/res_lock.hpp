@@ -11,11 +11,26 @@
 // with no lock now take the game's own lock while a loader is there (win/resource_lock).
 namespace uagfx::reslock {
 
-enum class Take : uint8_t { No, Try, Wait };
+enum class Take : uint8_t { No, Wait, GiveUp };
 // `loader`: the map's model loader made (0x74A874 set); `made`: the manager made (0x74BB84 bit 0); `inCall`: this
-// thread holds the driver's own lock (inside a DirectDraw call): never waited for there - the loader inside Get may wait
-// for the driver's lock (R-STGQE9: 3.0.18-beta.145's wait froze the game entering comodo)
+// thread holds the driver's own lock (inside a DirectDraw call): given up for the wait (enterBeside) - the loader
+// inside Get may wait for it (R-STGQE9: 3.0.18-beta.145's wait froze the game entering comodo)
 Take take(bool loader, bool made, bool inCall);
+
+// 3.0.29-beta.82 (R-HDHEGY: Alt+D pressed as prontera's models loaded; the check of .81: a mercenary's window open
+// again on a new map - the game stood for ever): a window of the game's made in the driver's frame takes its pictures
+// from the cache, the driver's lock held - while the loader had the cache and waited for the driver's lock to make a
+// texture. The game's lock for a thread that may hold the driver's: never waited for with it held. Given up as many
+// times as it was taken, taken again as often once the cache is ours - safe in that order: no thread with the driver's
+// lock waits for the cache now.
+template <class Game, class Driver>
+void enterBeside(Game& game, Driver& driver) {
+    if (game.tryEnter()) return;
+    const int held = driver.timesHeld();
+    for (int i = 0; i < held; ++i) driver.unlock();
+    game.enter();
+    for (int i = 0; i < held; ++i) driver.lock();
+}
 // Whether the n-th wait (from 1) goes to the log: the first 5, then each hundredth
 bool tell(uint32_t n);
 
@@ -32,14 +47,15 @@ const Fn* functions(size_t& count);
 
 // 3.0.24-beta.152 (the .151 log: its first five lines all prontera's «a file's check», malangdo's waits not told): the
 // waits counted for each load of a map's models (its loader's handle; none between two maps) and each function apart
-constexpr size_t kFunctions = 5;
+// - the sixth: Get itself, its waits inside a DirectDraw call alone
+constexpr size_t kTaking = 5, kFunctions = 6;
 struct Tally {
     uint32_t loader = 0;              // the load counted: its loader's handle (0: none now)
     uint32_t n[kFunctions] = {};      // each function's waits in it
 };
 // The loader seen now (0: none): true when it is another than the one counted - its counts start anew
 bool seen(Tally& t, uint32_t loader);
-// The function's wait in this load (from 1) - 0 for one past the five
+// The function's wait in this load (from 1) - 0 for one past them
 uint32_t count(Tally& t, uint32_t loader, size_t fn);
 
 // 3.0.28-beta.41 (a jerk of 125-156 ms at each entering of prontera): a town's first picture asks the cache some 45

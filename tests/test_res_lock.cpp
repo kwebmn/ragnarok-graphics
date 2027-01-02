@@ -1,3 +1,10 @@
+#include <atomic>
+#include <chrono>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
 #include "core/res_lock.hpp"
 #include "core/res_tree_exe.hpp"
 #include "test.hpp"
@@ -10,8 +17,102 @@ TEST(res_lock_taken_while_a_map_s_model_loader_is_there) {
     CHECK(rl::take(true, true, false) == rl::Take::Wait);
 }
 
-TEST(res_lock_never_waited_for_inside_a_directdraw_call) {
-    CHECK(rl::take(true, true, true) == rl::Take::Try);  // R-STGQE9: the loader may wait for the driver's lock
+TEST(res_lock_inside_a_directdraw_call_the_driver_s_is_given_up_for_it) {
+    CHECK(rl::take(true, true, true) == rl::Take::GiveUp);  // R-STGQE9: the loader may wait for the driver's lock
+    CHECK(rl::take(false, true, true) == rl::Take::No);
+    CHECK(rl::take(true, false, true) == rl::Take::No);
+}
+
+namespace {
+
+// The two locks' steps in words: the game's found busy or free, the driver's taken `held` times
+struct Steps {
+    bool free = false;
+    int held = 0;
+    std::string said;
+    struct Game {
+        Steps& s;
+        bool tryEnter() const { return s.said += "try ", s.free; }
+        void enter() const { s.said += "enter "; }
+    };
+    struct Driver {
+        Steps& s;
+        int timesHeld() const { return s.held; }
+        void unlock() const { s.said += "unlock ", --s.held; }
+        void lock() const { s.said += "lock ", ++s.held; }
+    };
+    std::string run() {
+        Game game{*this};
+        Driver driver{*this};
+        rl::enterBeside(game, driver);
+        return said;
+    }
+};
+
+// A lock a thread may take several times over, as the game's and the driver's are
+struct Again {
+    std::recursive_mutex m;
+    int times = 0;  // of its holder
+    bool tryEnter() { return m.try_lock() && ++times; }
+    void enter() { m.lock(), ++times; }
+    void leave() { --times, m.unlock(); }
+    int timesHeld() const { return times; }
+    void unlock() { leave(); }
+    void lock() { enter(); }
+};
+
+}  // namespace
+
+TEST(res_lock_the_driver_s_given_up_whole_and_taken_again_as_often) {
+    Steps busy;
+    busy.held = 2;
+    CHECK_EQ(busy.run(), std::string("try unlock unlock enter lock lock "));
+    CHECK_EQ(busy.held, 2);
+    Steps free;
+    free.free = true, free.held = 2;
+    CHECK_EQ(free.run(), std::string("try "));  // nothing to wait for: nothing given up
+    Steps outside;
+    CHECK_EQ(outside.run(), std::string("try enter "));
+}
+
+// 3.0.29-beta.82 (R-HDHEGY: Alt+D pressed as prontera's models loaded; the check of .81: a mercenary's window open
+// again on a new map): the two threads as the dumps have them - the loader has the cache and goes for the driver's
+// lock (CreateSurface), the game's thread in the driver's frame wants the cache. Each waited for the other for ever
+TEST(res_lock_a_window_made_in_the_driver_s_frame_while_the_loader_reads) {
+    struct Scene {
+        Again cache, driver;
+        std::atomic<int> step{0}, through{0};
+        std::atomic<int> heldAfter{-1};
+    };
+    const auto s = std::make_shared<Scene>();
+    const auto wait = [s](int step) {
+        while (s->step < step) std::this_thread::yield();
+    };
+    std::thread loader([s, wait] {
+        s->cache.enter();
+        s->step = 1;
+        wait(2);
+        s->driver.enter();
+        s->driver.leave();
+        s->cache.leave();
+        ++s->through;
+    });
+    std::thread game([s, wait] {
+        wait(1);
+        s->driver.enter();
+        s->driver.enter();
+        s->step = 2;
+        rl::enterBeside(s->cache, s->driver);
+        s->heldAfter = s->driver.times;
+        s->cache.leave();
+        s->driver.leave();
+        s->driver.leave();
+        ++s->through;
+    });
+    loader.detach(), game.detach();
+    for (int i = 0; i < 4000 && s->through < 2; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK_EQ(s->through.load(), 2);
+    CHECK_EQ(s->heldAfter.load(), 2);
 }
 
 TEST(res_lock_the_log_tells_the_first_waits_then_each_hundredth) {
@@ -62,7 +163,8 @@ TEST(res_lock_the_waits_counted_per_load_and_function) {
     CHECK_EQ(rl::count(t, 0x104, 1), 1u);
     CHECK(rl::seen(t, 0));                   // no loader between two maps
     CHECK_EQ(rl::count(t, 0x104, 1), 1u);   // the same handle for the next map: a new load all the same
-    CHECK_EQ(rl::count(t, 0x104, 5), 0u);   // past the five: none
+    CHECK_EQ(rl::count(t, 0x104, rl::kTaking), 1u);      // the taking of a file, told beside the five
+    CHECK_EQ(rl::count(t, 0x104, rl::kFunctions), 0u);  // past them: none
 }
 
 // 3.0.28-beta.41 (a town's first picture: 45 waits for the loader in one frame)

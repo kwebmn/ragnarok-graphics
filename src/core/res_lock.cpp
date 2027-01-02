@@ -29,7 +29,7 @@ const Fn& getter() { return kGetter; }
 
 Take take(bool loader, bool made, bool inCall) {
     if (!loader || !made) return Take::No;
-    return inCall ? Take::Try : Take::Wait;
+    return inCall ? Take::GiveUp : Take::Wait;
 }
 
 bool tell(uint32_t n) { return n >= 1 && (n <= 5 || n % 100 == 0); }
