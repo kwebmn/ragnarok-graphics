@@ -104,8 +104,8 @@ const char* numberStyleToken(NumberStyle v);
 const char* numberMotionToken(NumberMotion v);
 const char* hpBarsToken(HpBars v);
 // 3.0.29-beta.62: [interface] exp_gain_look - a kill's experience over the monster (core/exp_digits): a line of words
-// as before, the game's digits as a heal's or as a hit's
-enum class ExpGainLook : uint8_t { Words, Heal, Damage };
+// as before, the game's digits as a heal's or as a hit's; .74: into the experience's bar at the screen's foot
+enum class ExpGainLook : uint8_t { Words, Heal, Damage, Bar };
 const char* expGainLookToken(ExpGainLook v);
 // 3.0.29-beta.62: [interface] map_title - the place's name on entering it (core/map_title)
 enum class MapTitleLook : uint8_t { Off, Ribbon, Letters, Plate };

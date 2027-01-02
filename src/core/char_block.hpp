@@ -250,7 +250,15 @@ struct StripBar {
     float fill = 0, alpha = 1;
     uint32_t rgb = 0;
 };
-std::array<StripBar, 2> stripBars(const Data& d);
+// 3.0.29-beta.74: `baseLate`, `jobLate` - experience left out of them, its numbers still fly there (core/exp_digits)
+std::array<StripBar, 2> stripBars(const Data& d, double baseLate = 0, double jobLate = 0);
+// ... and where they fly to: the end of a bar's lit share, its middle, the target's pixels; never so near the screen's
+// edge that a number goes out of it
+struct Spot {
+    float x = 0, y = 0;
+};
+Spot stripEnd(float fill, bool job, int targetWidth, int targetHeight, float scale);
+float stripRow(float scale);  // a bar's height
 std::vector<std::string> stripTip(const Data& d, const Texts& t);
 // 3.0.26-beta.35 (the MCP check 15.12): the strip pointed at (its tip) - `y` the cursor's row (the target's pixels) in
 // the bottom 14 px x `scale` (the strip and a little over it) and no window there (`covered`: the chat's, the stack's -

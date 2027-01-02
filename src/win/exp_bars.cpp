@@ -40,6 +40,7 @@ struct State {
     float scale = 1;
     int stripPx = 0, tipWpx = 0;
     std::array<uagfx::charblock::StripBar, 2> bars{};
+    std::array<float, 2> lit{};  // 3.0.29-beta.74: the flash at a bar's end, a number came in
     std::string gainText;
     std::vector<std::string> tipLines;
 };
@@ -71,7 +72,9 @@ static void frameInner(State& s, bool on, double k, int targetWidth, int targetH
     const int h = cb::stripHeight(scale);
     s.scale = scale;
     s.stripPx = h;
-    s.bars = cb::stripBars(d);
+    const expdigits::Bars late = expgainwin::bars();  // 3.0.29-beta.74: what still flies to them waits
+    s.bars = cb::stripBars(d, late.base, late.job);
+    s.lit = {late.baseLit, late.jobLit};
     s.gainAlpha = 0;  // 3.0.11-beta.237: the last gain by the bars, its part of each level
     const expgain::Label g = expgainwin::label();
     if (g.ms) {
@@ -120,10 +123,12 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
  <div class="row" data-style-top="s + 'px'" data-style-height="bh + 'px'">
   <div class="fill base" data-style-width="base.f * 100 + '%'" data-style-opacity="base.a"></div>
   <div class="tick" data-for="t : ticks" data-style-left="t + '%'"></div>
+  <div class="flash" data-if="base.lit > 0" data-style-left="base.f * 100 + '%'" data-style-opacity="base.lit"></div>
  </div>
  <div class="row" data-style-top="2 * s + bh + 'px'" data-style-height="bh + 'px'">
   <div class="fill job" data-style-width="job.f * 100 + '%'" data-style-opacity="job.a"></div>
   <div class="tick" data-for="t : ticks" data-style-left="t + '%'"></div>
+  <div class="flash" data-if="job.lit > 0" data-style-left="job.f * 100 + '%'" data-style-opacity="job.lit"></div>
  </div>
 </div>
 <span class="gain" data-if="gain_on" data-style-right="12 * s + 'px'" data-style-bottom="sh + 2 * s + 'px'"
@@ -141,7 +146,7 @@ const char* kTipDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.r
 </body></rml>)RML";
 
 struct BarV {
-    float f = 0, a = 1;
+    float f = 0, a = 1, lit = 0;
 };
 
 struct Ui {
@@ -174,6 +179,7 @@ void uiFrame(State& s) {
                 if (auto b = m.RegisterStruct<BarV>()) {
                     b.RegisterMember("f", &BarV::f);
                     b.RegisterMember("a", &BarV::a);
+                    b.RegisterMember("lit", &BarV::lit);
                 }
                 m.RegisterArray<std::vector<float>>();
                 m.Bind("ticks", &u.ticks);
@@ -206,24 +212,26 @@ void uiFrame(State& s) {
             u.tipFailed = true;  // the strip without its tip (the log has why)
     }
     u.w = float(s.targetW), u.h = float(s.targetH), u.s = s.scale;
-    u.sh = float(s.stripPx), u.bh = (u.sh - 3 * s.scale) / 2;
-    u.base = BarV{s.bars[0].fill, s.bars[0].alpha}, u.job = BarV{s.bars[1].fill, s.bars[1].alpha};
+    u.sh = float(s.stripPx), u.bh = cb::stripRow(s.scale);
+    u.base = BarV{s.bars[0].fill, s.bars[0].alpha, s.lit[0]}, u.job = BarV{s.bars[1].fill, s.bars[1].alpha, s.lit[1]};
     u.gainOn = s.gainAlpha > 0 && !s.gainText.empty();
     u.gain = s.gainText;
     u.gainOp = s.gainAlpha;
     u.tipOn = s.tipShown && !s.tipLines.empty();
     u.tipX = float(s.tipX), u.tipW = float(s.tipWpx);
-    std::string key;  // everything but the label's fade (its opacity alone, each frame)
+    std::string key;  // everything but the label's fade and the flashes' (their opacity alone, each frame)
     char b[160];
-    std::snprintf(b, sizeof b, "%.0fx%.0f;%.2f;%.4f,%.2f;%.4f,%.2f;%d", u.w, u.h, u.s, u.base.f, u.base.a, u.job.f,
-                  u.job.a, int(u.gainOn));
+    std::snprintf(b, sizeof b, "%.0fx%.0f;%.2f;%.4f,%.2f,%d;%.4f,%.2f,%d;%d", u.w, u.h, u.s, u.base.f, u.base.a,
+                  int(u.base.lit > 0), u.job.f, u.job.a, int(u.job.lit > 0), int(u.gainOn));
     key = b;
     key += s.gainText;
     if (key != u.key) {
         u.key = key;
         u.doc.dirtyAll();
-    } else if (u.gainOn) {
-        u.doc.dirty("gain_op");
+    } else {
+        if (u.gainOn) u.doc.dirty("gain_op");
+        if (u.base.lit > 0) u.doc.dirty("base");
+        if (u.job.lit > 0) u.doc.dirty("job");
     }
     u.doc.place(0, 0);
     u.doc.show(true);
@@ -247,6 +255,14 @@ void frame(bool on, double k, int targetWidth, int targetHeight) {
     State& s = state();
     frameInner(s, on, k, targetWidth, targetHeight);
     uiFrame(s);
+}
+
+bool end(bool job, float& x, float& y) {
+    const State& s = state();
+    if (!s.shown) return false;
+    const cb::Spot at = cb::stripEnd(s.bars[job ? 1 : 0].fill, job, s.targetW, s.targetH, s.scale);
+    x = at.x, y = at.y;
+    return true;
 }
 
 }  // namespace uagfx::win::expbars

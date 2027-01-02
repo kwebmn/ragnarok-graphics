@@ -617,11 +617,22 @@ bool stripPointed(float y, int targetHeight, float scale, bool covered) {  // 3.
 
 int stripHeight(float scale) { return std::max(5, int(std::lround(8 * (scale > 0 ? scale : 1.0f)))); }
 
-std::array<StripBar, 2> stripBars(const Data& d) {
-    const auto one = [](const Exp& e, uint32_t rgb) {
-        return StripBar{e.next == 0 ? 1.0f : std::clamp(e.share, 0.0f, 1.0f), e.next == 0 ? 0.45f : 1.0f, rgb};
+std::array<StripBar, 2> stripBars(const Data& d, double baseLate, double jobLate) {
+    const auto one = [](const Exp& e, double late, uint32_t rgb) {
+        const float less = late > 0 && e.next > 0 ? float(late / double(e.next)) : 0;
+        return StripBar{e.next == 0 ? 1.0f : std::clamp(e.share - less, 0.0f, 1.0f), e.next == 0 ? 0.45f : 1.0f, rgb};
     };
-    return {one(baseOf(d), kBaseExp), one(jobOf(d), kJobExp)};
+    return {one(baseOf(d), baseLate, kBaseExp), one(jobOf(d), jobLate, kJobExp)};
+}
+
+float stripRow(float scale) { return (float(stripHeight(scale)) - 3 * scale) / 2; }
+
+Spot stripEnd(float fill, bool job, int targetWidth, int targetHeight, float scale) {
+    const float edge = std::min(26 * scale, float(targetWidth) / 2), row = stripRow(scale);
+    Spot s;
+    s.x = std::clamp(fill * float(targetWidth), edge, float(targetWidth) - edge);
+    s.y = float(targetHeight - stripHeight(scale)) + scale + row / 2 + (job ? scale + row : 0);
+    return s;
 }
 
 std::vector<std::string> stripTip(const Data& d, const Texts& t) {

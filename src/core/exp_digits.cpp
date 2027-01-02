@@ -50,6 +50,9 @@ float falls(float s) {
 
 // the sizes at rest in the game's pixels; the job's line under the character's
 constexpr float kBaseHigh = 18.3f, kJobHigh = 13.1f, kBaseUp = 14.9f, kJobUp = -1.1f;
+constexpr float kJobLateMs = 120;  // ... and after it
+// into the bar: how long they stand, fly; the bar's growth and its flash
+constexpr float kStandMs = 500, kFlyMs = 600, kGrowMs = 300, kFlashMs = 700;
 
 }  // namespace
 
@@ -84,10 +87,31 @@ spritefile::Image coloured(const spritefile::Image& big, uint32_t tint, int w, i
 
 float restHigh(bool job, bool alone) { return job && !alone ? kJobHigh : kBaseHigh; }
 
+uint64_t landsMs(bool job, bool alone) {
+    return kWaitMs + uint64_t((job && !alone ? kJobLateMs : 0.0f) + kStandMs + kFlyMs);
+}
+
+Bars bars(const expgain::Tracker& t, uint64_t ms) {
+    const expgain::Gain early = t.waiting();
+    Bars b;
+    b.base = double(early.base), b.job = double(early.job);
+    for (const expgain::Floater& f : t.floaters())
+        for (const bool job : {false, true}) {
+            const long long value = job ? f.job : f.base;
+            if (value <= 0) continue;
+            const float in = float(int64_t(ms - f.ms - landsMs(job, f.base <= 0 || f.job <= 0)));  // since it came in
+            const float left = 1 - clamped(in / kGrowMs);  // quick first, slowing
+            (job ? b.job : b.base) += double(value) * double(left * left * left);
+            float& lit = job ? b.jobLit : b.baseLit;
+            if (in >= 0) lit = std::max(lit, 1 - clamped(in / kFlashMs));
+        }
+    return b;
+}
+
 Moment at(ExpGainLook look, bool job, bool alone, float ms) {
     Moment m;
     ms -= float(kWaitMs);
-    const float late = alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : 120.0f;  // the job's after it
+    const float late = alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : kJobLateMs;
     const float s = (ms - late) / 1000;
     if (s < 0 || look == ExpGainLook::Words) return m;
     const float high = restHigh(job, alone);
@@ -98,6 +122,15 @@ Moment at(ExpGainLook look, bool job, bool alone, float ms) {
         m.y = -4.6f - 1.275f * (2 - n / 30) * n;
         m.high = high * std::max(1.0f, (5 - 0.24f * n) / 2.2f);
         m.opacity = 1 - clamped((n - 40) / 30);
+        return m;
+    }
+    if (look == ExpGainLook::Bar) {
+        const float t = clamped((ms - late - kStandMs) / kFlyMs), way = t * t * (3 - 2 * t);
+        if (ms - late >= kStandMs + kFlyMs) return m;  // in the bar
+        m.y = -(job && !alone ? kJobUp : kBaseUp);
+        m.high = high * falls(s) * mix(1, 0.35f, way);
+        m.opacity = std::min({1.0f, clamped(s / 0.05f), 1.1f - 0.8f * way});
+        m.across = way, m.down = way * way;  // aside first, then down
         return m;
     }
     const float stood = ms / 1000 - 0.5f, rises = stood > 0 ? 26.3f * stood / 1.3f : 0;  // the two as one

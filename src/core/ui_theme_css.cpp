@@ -521,6 +521,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .xb .fill.base { background-color: #b7a6ff; }
 .xb .fill.job { background-color: #7fd3c3; }
 .xb .tick { position: absolute; top: 0; width: 1dp; height: 100%; background-color: #00000099; }
+.xb .flash { position: absolute; top: -1dp; height: 100%; padding-bottom: 2dp; width: 22dp; margin-left: -11dp;
+             background-color: #fffff0; }
 .xb .gain { position: absolute; padding: 0 6dp; height: 20dp; line-height: 20dp; font-size: 13dp; font-weight: bold;
             color: #f3d27a; white-space: nowrap; font-effect: outline(2px #000000d9); }
 .xb .tip { position: absolute; box-sizing: border-box; padding: 4dp 10dp; background-color: #10141cf0;
@@ -581,6 +583,8 @@ select selectbox option:checked { color: #e6cb8a; }
 .fx.hb .cell.lit, .fx.hb .cell.combo { decorator: ua-shadow(6dp #e6cb8a4d); }
 .fx.cb .hp, .fx.cb .sp, .fx.tc .hpfill, .fx.xb .fill, .fx.ig .fill, .fx .ua-fill {
     decorator: linear-gradient(180deg, #ffffff38 0%, #ffffff00 55%, #00000026 100%); }
+.fx.xb .flash { width: 72dp; margin-left: -36dp; background-color: #fffff000;
+    decorator: linear-gradient(90deg, #fffff000 0%, #fffff0ff 42%, #fffff0ff 58%, #fffff000 100%); }
 .fx.sh .btn, .fx.ig .tab { decorator: linear-gradient(180deg, #ffffff14 0%, #ffffff00 100%); }
 /* 3.0.27-beta.89: «Что дальше», the newcomer's card and its window */
 .nsc { position: absolute; width: 226dp; padding: 10dp 12dp; border-radius: 10dp; border: 1dp #ffffff1c;

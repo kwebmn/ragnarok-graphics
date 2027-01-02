@@ -12352,11 +12352,14 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceExpLook, "How that experience looks", "Вигляд цього досвіду", "Вид этого опыта"},
     {Text::InterfaceExpLookHint,
      "In the game's own digits: gold is your experience, blue is your job's. As a heal: they fall into their place, "
-     "then rise and fade. As damage: they fly off in an arc",
+     "then rise and fade. As damage: they fly off in an arc. Into the experience bar: they fly down to the bars at the "
+     "bottom, and the bar flashes and grows; with those bars off they rise as a heal",
      "Цифрами самої гри: золоті — ваш досвід, блакитні — досвід професії. Як лікування: падають на місце, потім "
-     "спливають і згасають. Як урон: вилітають дугою",
+     "спливають і згасають. Як урон: вилітають дугою. У смужку досвіду: летять донизу, до смужок внизу екрана, і там "
+     "смужка спалахує й росте; якщо ці смужки вимкнено, спливають, як лікування",
      "Цифрами самой игры: золотые — ваш опыт, голубые — опыт профессии. Как лечение: падают на место, потом всплывают "
-     "и гаснут. Как урон: вылетают дугой"},
+     "и гаснут. Как урон: вылетают дугой. В полоску опыта: летят вниз, к полоскам внизу экрана, и там полоска "
+     "вспыхивает и растёт; если эти полоски выключены, всплывают, как лечение"},
     {Text::InterfaceExpLookWords, "A line, as before", "Рядком, як раніше", "Строкой, как раньше"},
     {Text::InterfaceExpLookHeal, "As a heal", "Як лікування", "Как лечение"},
     {Text::InterfaceExpLookDamage, "As damage", "Як урон", "Как урон"},
@@ -12444,6 +12447,7 @@ constexpr Entry kTexts[] = {
     {Text::LoginStatusNotReady, "The servers are not ready yet - trying again in {1} s",
      "Сервери ще не готові — пробуємо ще раз через {1} с", "Серверы ещё не готовы — пробуем ещё раз через {1} с"},
     {Text::EquipChoose, "choose from the bag", "вибрати із сумки", "выбрать из сумки"},
+    {Text::InterfaceExpLookBar, "Into the experience bar", "У смужку досвіду", "В полоску опыта"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

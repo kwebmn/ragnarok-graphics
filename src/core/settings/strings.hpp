@@ -1346,6 +1346,7 @@ enum class Text : uint16_t {
     PanelNoServer,  // 3.0.29-beta.71: a game window's card whose character has no server any more
     ItemsUnknown, DropOwnWindow, DropNotReady, LoginStatusNotReady,  // 3.0.29-beta.72
     EquipChoose,                                                     // 3.0.29-beta.73
+    InterfaceExpLookBar,                                             // 3.0.29-beta.74
     Count
 };
 

@@ -204,6 +204,26 @@ TEST(char_block_a_new_level_s_marks_beside_the_small_views) {
     CHECK(none.size() == 1 && none[0].count.empty() && none[0].width < job[0].width && none[0].tip.size() == 1);
 }
 
+// 3.0.29-beta.74: a kill's experience flies into the strip - its bar without it until then, the place it flies to
+TEST(char_block_strip_waits_for_what_flies_to_it) {
+    charblock::Data d;
+    d.baseExp = 0.5f, d.baseNow = 5000, d.baseNext = 10000;
+    d.jobExp = 0.02f, d.jobNow = 20, d.jobNext = 1000;
+    const auto whole = charblock::stripBars(d), less = charblock::stripBars(d, 250, 15);
+    CHECK(whole[0].fill == 0.5f && whole[1].fill == 0.02f);
+    CHECK(std::fabs(less[0].fill - 0.475f) < 1e-5f && std::fabs(less[1].fill - 0.005f) < 1e-5f);
+    CHECK(charblock::stripBars(d, 0, 900)[1].fill == 0);  // a new level meanwhile: never less than nothing
+    d.baseNext = 0;  // the last level
+    CHECK(charblock::stripBars(d, 250, 0)[0].fill == 1);
+    // 1920 x 1080 at 1.75: the strip 14 px, its bars 4.375 px
+    const charblock::Spot base = charblock::stripEnd(0.5f, false, 1920, 1080, 1.75f);
+    const charblock::Spot job = charblock::stripEnd(0.5f, true, 1920, 1080, 1.75f);
+    CHECK(base.x == 960 && std::fabs(base.y - (1066 + 1.75f + 4.375f / 2)) < 0.01f);
+    CHECK(job.x == 960 && std::fabs(job.y - base.y - 1.75f - 4.375f) < 0.01f && job.y < 1080);
+    CHECK(charblock::stripEnd(0, false, 1920, 1080, 1.75f).x > 40);  // a number whole on the screen at both edges
+    CHECK(charblock::stripEnd(1, false, 1920, 1080, 1.75f).x < 1880);
+}
+
 // 3.0.26-beta.35 (the MCP check 15.12 04:24: the strip's tip over the chat's whisper name field): the tip's band is the
 // strip and a little over it, but a window over that band is the window's - the chat's line docked on the strip had
 // its lowest 12 px in the band (the desktop: 1344 high, the scale 2 - the strip 16 px, the band from 1316, the line

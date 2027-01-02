@@ -39,10 +39,11 @@ struct Floater {
     long long base = 0, job = 0;
     uint64_t ms = 0;
 };
-struct Label {
+struct Gain {
     long long base = 0, job = 0;
     uint64_t ms = 0;  // 0 none
 };
+using Label = Gain;  // by the bars
 
 class Tracker {
 public:
@@ -55,16 +56,14 @@ public:
     void step(uint64_t ms);  // pairs the gains with the kills; the floaters and the label from them
     const std::vector<Floater>& floaters() const { return floaters_; }
     const Label& label() const { return label_; }
+    // 3.0.29-beta.74: known and not shown yet - its kill looked for, or the game still to show the death
+    Gain waiting() const;
     void reset();  // another character
 
 private:
     struct Kill {
         Place place;
         uint64_t ms = 0, at = 0;  // the packet's; when the game shows the death
-    };
-    struct Gain {
-        long long base = 0, job = 0;
-        uint64_t ms = 0;
     };
     std::map<uint32_t, uint64_t> hit_;  // when the game shows the last hit
     std::vector<Kill> kills_;

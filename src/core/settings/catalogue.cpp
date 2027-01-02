@@ -341,7 +341,7 @@ std::vector<Group> build() {
                         {B("interface.short_numbers"), B("interface.miss_hidden"), B("interface.number_opacity"),
                          B("interface.number_motion"),
                          B("interface.exp_gain"),  // 3.0.29-beta.62: with the other numbers that fly over a fight
-                         D("interface.exp_gain_look", "interface.exp_gain")}));
+                         B("interface.exp_gain_look").need("interface.exp_gain")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecLogin,

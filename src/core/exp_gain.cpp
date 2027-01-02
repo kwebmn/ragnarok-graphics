@@ -127,6 +127,12 @@ void Tracker::step(uint64_t ms) {
     if (label_.ms && ms - label_.ms >= kLabelMs) label_ = Label{};
 }
 
+Gain Tracker::waiting() const {
+    Gain all = gain_;
+    for (const Due& d : due_) all.base += d.gain.base, all.job += d.gain.job;
+    return all;
+}
+
 void Tracker::reset() { *this = Tracker{}; }
 
 float rise(const Floater& f, uint64_t ms) {

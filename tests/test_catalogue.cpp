@@ -106,6 +106,17 @@ TEST(catalogue_a_group_shows_seven_basic_rows_at_most) {
     }
 }
 
+// 3.0.29-beta.74 (the owner 2.01.2027: «Вид полосок, опыта и названия карты. это надо чтобы можно было выбирать в
+// настройках»): all three chosen in the simple mode too, every look of theirs
+TEST(catalogue_the_looks_he_asked_for_are_basic) {
+    for (const char* key : {"interface.hp_bars", "interface.exp_gain_look", "interface.map_title"}) {
+        const catalogue::Row* r = catalogue::find(key);
+        CHECK(r && r->level == catalogue::Level::Basic);
+        const IniSetting* s = findSetting(key);
+        CHECK(s && s->tokens.size() == 4 && s->choices.size() == 4);
+    }
+}
+
 TEST(catalogue_a_part_sits_under_a_row_of_its_group) {
     for (const catalogue::Group& g : catalogue::groups())
         for (size_t i = 0; i < g.rows.size(); ++i) {

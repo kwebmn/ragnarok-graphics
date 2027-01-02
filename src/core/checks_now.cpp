@@ -8,6 +8,21 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.74 (core/exp_digits, win/exp_gain, win/exp_bars)
+        {"exp_bar_29b74", "3.0.29-beta.74", "interface.exp_gain_look",
+         {"Experience flies into its bar", "Досвід летить у свою смужку", "Опыт летит в свою полоску"},
+         {"Kill a monster: gold and blue numbers stand over it, then fly down to the experience bars at the bottom "
+          "edge, and each bar flashes at its end and grows. The other looks are in the same setting: as a heal, as "
+          "damage, a line. With the bars at the bottom off the numbers rise as a heal. A problem - the numbers fly "
+          "past the end of the bar, a bar jumps before its number comes, or they stay hanging on the screen.",
+          "Убийте монстра: золоте й блакитне числа стоять над ним, потім летять донизу, до смужок досвіду біля "
+          "нижнього краю, і кожна смужка спалахує на кінці й росте. Інші вигляди - у цьому ж налаштуванні: як "
+          "лікування, як урон, рядком. Якщо смужки внизу вимкнено, числа спливають, як лікування. Проблема - числа "
+          "летять повз кінець смужки, смужка росте раніше, ніж долетіло число, або числа зависають на екрані.",
+          "Убейте монстра: золотое и голубое числа стоят над ним, потом летят вниз, к полоскам опыта у нижнего "
+          "края, и каждая полоска вспыхивает на конце и растёт. Другие виды - в этой же настройке: как лечение, как "
+          "урон, строкой. Если полоски внизу выключены, числа всплывают, как лечение. Проблема - числа летят мимо "
+          "конца полоски, полоска растёт раньше, чем долетело число, или числа зависают на экране."}},
         // 3.0.29-beta.73 (core/equip_window listAfter)
         {"empty_place_29b73", "3.0.29-beta.73", "interface.equip",
          {"An empty place in \"Equipment\" lists what fits it",

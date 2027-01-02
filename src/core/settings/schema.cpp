@@ -296,8 +296,9 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.237: a kill's experience over the monster
         {"interface", "exp_gain", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceExpGain,
          Text::InterfaceExpGainHint, "", &C::expGain, kNotInClassic},
-        {"interface", "exp_gain_look", Page::Interface, Control::Choice, 0, 0, 0, {"words", "heal", "damage"},
-         {Text::InterfaceExpLookWords, Text::InterfaceExpLookHeal, Text::InterfaceExpLookDamage},
+        {"interface", "exp_gain_look", Page::Interface, Control::Choice, 0, 0, 0, {"words", "heal", "damage", "bar"},
+         {Text::InterfaceExpLookWords, Text::InterfaceExpLookHeal, Text::InterfaceExpLookDamage,
+          Text::InterfaceExpLookBar},
          Text::InterfaceExpLook, Text::InterfaceExpLookHint, "", &C::expGainLook, kNotInClassic},  // 3.0.29-beta.62
         {"interface", "map_title", Page::Interface, Control::Choice, 0, 0, 0, {"off", "ribbon", "letters", "plate"},
          {Text::InterfaceMapTitleOff, Text::InterfaceMapTitleRibbon, Text::InterfaceMapTitleLetters,

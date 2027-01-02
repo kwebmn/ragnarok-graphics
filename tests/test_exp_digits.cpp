@@ -139,6 +139,93 @@ TEST(exp_digits_fly_off_as_damage) {
     CHECK(expdigits::at(ExpGainLook::Words, false, false, 300).opacity == 0);  // the line's own way: core/exp_gain
 }
 
+// 3.0.29-beta.74 (the owner 2.01.2027, of the page's three looks: «2. В»): they stand as a heal's, then fly down into
+// the experience's bar, smaller and paler as they go
+TEST(exp_digits_fly_into_the_bar) {
+    const auto fly = [](bool job, float ms, bool alone = false) {
+        return expdigits::at(ExpGainLook::Bar, job, alone, kWait + ms);
+    };
+    CHECK(fly(false, -40).opacity == 0 && fly(false, 30).high == heal(false, 30).high);
+    for (const bool job : {false, true}) {
+        const Moment stands = fly(job, 490), there = heal(job, 490);
+        CHECK(stands.across == 0 && stands.down == 0 && stands.opacity == 1);
+        CHECK(stands.y == there.y && stands.high == there.high);  // where a heal's stand
+    }
+    const Moment off = fly(false, 700), on = fly(false, 900), last = fly(false, 1095);
+    CHECK(off.across > 0.15f && off.across < 0.35f && off.down < off.across);  // aside first, then down
+    CHECK(on.across > off.across && on.down > off.down && last.across > 0.99f && last.down > 0.98f);
+    CHECK(off.high > on.high && on.high > last.high);
+    CHECK(std::fabs(last.high / expdigits::restHigh(false, false) - 0.35f) < 0.01f);
+    CHECK(off.opacity > on.opacity && std::fabs(last.opacity - 0.3f) < 0.02f);
+    CHECK(fly(false, 1101).opacity == 0);
+    // the job's after it, alone at once; each one gone the moment it comes in
+    CHECK(fly(true, 1101).opacity > 0 && fly(true, 1221).opacity == 0 && fly(true, 1101, true).opacity == 0);
+    CHECK_EQ(expdigits::landsMs(false, false), expdigits::kWaitMs + 1100);
+    CHECK_EQ(expdigits::landsMs(true, false), expdigits::kWaitMs + 1220);
+    CHECK_EQ(expdigits::landsMs(true, true), expdigits::kWaitMs + 1100);
+    CHECK(heal(false, 900).across == 0 && heal(false, 900).down == 0);
+}
+
+// ... the bars wait for them: nothing of it there from the packet on, all of it once they came in, with a flash
+TEST(exp_digits_the_bars_wait_for_the_numbers) {
+    expgain::Tracker t;
+    t.experience(1, 1000, 0), t.experience(2, 500, 0);
+    t.hit(7, 10600);
+    uint64_t shown = 0;
+    CHECK(t.died(7, &shown));
+    t.experience(1, 1250, 10000), t.experience(2, 540, 10000);
+    expdigits::Bars b = expdigits::bars(t, 10001);
+    CHECK(b.base == 250 && b.job == 40 && b.baseLit == 0 && b.jobLit == 0);  // its kill looked for
+    t.killedAt(expgain::Place{}, 10010, shown);
+    t.step(10020);
+    b = expdigits::bars(t, 10020);
+    CHECK(t.floaters().empty() && b.base == 250 && b.job == 40);  // the game has not shown the death yet
+    t.step(10600);
+    CHECK(t.floaters().size() == 1 && t.waiting().base == 0);
+    const uint64_t in = 10600 + expdigits::landsMs(false, false), jobIn = 10600 + expdigits::landsMs(true, false);
+    b = expdigits::bars(t, in - 1);
+    CHECK(b.base == 250 && b.baseLit == 0);
+    b = expdigits::bars(t, in);
+    CHECK(b.base == 250 && b.baseLit == 1 && b.job == 40 && b.jobLit == 0);  // the job's is not in yet
+    b = expdigits::bars(t, in + 100);
+    CHECK(b.base > 50 && b.base < 100 && b.baseLit > 0.8f && b.baseLit < 0.9f);  // grows, quick first
+    b = expdigits::bars(t, in + 300);
+    CHECK(b.base == 0 && b.baseLit > 0.5f);
+    b = expdigits::bars(t, jobIn + 690);
+    CHECK(b.base == 0 && b.job == 0 && b.baseLit == 0 && b.jobLit > 0);
+    t.step(jobIn + 701);
+    CHECK_EQ(t.floaters().size(), size_t(1));  // kept until the last flash is out
+    b = expdigits::bars(t, jobIn + 701);
+    CHECK(b.base == 0 && b.job == 0 && b.baseLit == 0 && b.jobLit == 0);
+    // two kills one after the other: each in its own time
+    for (const uint32_t id : {8u, 9u}) {
+        const uint64_t at = 20000 + (id - 8) * 500;
+        t.hit(id, at);
+        t.died(id);
+        t.killedAt(expgain::Place{}, at, at);
+        t.experience(1, 1250 + (id - 7) * 100, at);
+        t.step(at);
+    }
+    CHECK_EQ(t.floaters().size(), size_t(2));
+    CHECK(expdigits::bars(t, 20600).base == 200);
+    CHECK(expdigits::bars(t, 20000 + expdigits::landsMs(false, true) + 300).base == 100);
+    // the job's alone comes in as early as the character's own does
+    t.hit(10, 30000), t.died(10);
+    t.killedAt(expgain::Place{}, 30000, 30000);
+    t.experience(2, 600, 30000);
+    t.step(30000);
+    b = expdigits::bars(t, 30000 + expdigits::landsMs(true, true));
+    CHECK(b.job == 60 && b.jobLit == 1 && b.base == 0 && b.baseLit == 0);
+    // with no kill of the character's - the party's share, a quest's: there at once, no flash
+    expgain::Tracker party;
+    party.experience(1, 1000, 0);
+    party.experience(1, 1100, 5000);
+    CHECK(expdigits::bars(party, 5100).base == 100);
+    party.step(5000 + expgain::kGainWaitMs);
+    b = expdigits::bars(party, 5000 + expgain::kGainWaitMs);
+    CHECK(b.base == 0 && b.baseLit == 0 && party.label().base == 100);
+}
+
 // the number stays by the place as the camera goes on
 TEST(exp_gain_a_place_in_the_world) {
     const camera::Projection p = camera::projectionFor(1097, 617);
@@ -165,11 +252,11 @@ TEST(exp_gain_a_place_in_the_world) {
 
 TEST(exp_gain_look_is_a_choice) {
     const Config d = parseConfig("");
-    CHECK(d.expGainLook == ExpGainLook::Heal);
-    for (const ExpGainLook v : {ExpGainLook::Words, ExpGainLook::Heal, ExpGainLook::Damage}) {
+    CHECK(d.expGainLook == ExpGainLook::Bar);  // the owner 2.01.2027: «2. В»
+    for (const ExpGainLook v : {ExpGainLook::Words, ExpGainLook::Heal, ExpGainLook::Damage, ExpGainLook::Bar}) {
         const Config c = parseConfig(std::string("[interface]\nexp_gain_look = ") + expGainLookToken(v) + "\n");
         CHECK(c.expGainLook == v);
         CHECK(classicLook(c).expGainLook == ExpGainLook::Words);
-        CHECK_EQ(liveUpdate(d, c).applied.size(), size_t(v == ExpGainLook::Heal ? 0 : 1));
+        CHECK_EQ(liveUpdate(d, c).applied.size(), size_t(v == ExpGainLook::Bar ? 0 : 1));
     }
 }
