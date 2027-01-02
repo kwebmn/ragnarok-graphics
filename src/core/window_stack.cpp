@@ -2,22 +2,38 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 
 namespace uagfx::winstack {
 
+namespace {
+
+bool has(const std::vector<Win>& order, Win w) { return std::find(order.begin(), order.end(), w) != order.end(); }
+
+void toTop(std::vector<Win>& order, Win w) {
+    order.erase(std::remove(order.begin(), order.end(), w), order.end());
+    order.push_back(w);
+}
+
+}  // namespace
+
 void Stack::see(Win w, bool shown, bool back) {
-    const auto it = std::find(order_.begin(), order_.end(), w);
-    if (shown && it == order_.end())
-        order_.insert(back ? order_.begin() : order_.end(), w);
-    else if (!shown && it != order_.end())
-        order_.erase(it);
+    if (shown == has(order_, w)) return;
+    if (!shown) {
+        order_.erase(std::find(order_.begin(), order_.end(), w));
+        return;
+    }
+    if (!back) toTop(all_, w);
+    else if (!has(all_, w)) all_.insert(all_.begin(), w);
+    std::vector<Win> now;
+    for (const Win o : all_)
+        if (o == w || has(order_, o)) now.push_back(o);
+    order_ = std::move(now);
 }
 
 void Stack::raise(Win w) {
-    const auto it = std::find(order_.begin(), order_.end(), w);
-    if (it == order_.end()) return;
-    order_.erase(it);
-    order_.push_back(w);
+    if (!has(order_, w)) return;
+    toTop(order_, w), toTop(all_, w);
 }
 
 std::optional<Win> Stack::top() const {

@@ -42,25 +42,52 @@ TEST(window_stack_the_last_opened_or_clicked_on_top) {
 // 3.0.11-beta.109 (question 4 «ок»): a window opening where another one already stands goes beside it - right of it,
 // else left, while the screen holds it - else 24 pixels down and right of it; a free place, or a sliver shared, stays
 // 3.0.29-beta.83: a mercenary's window the game dropped at a change of map came back over the bag opened after it, and
-// Esc closed the mercenary's - one the driver opens again itself goes under those the player has open
-TEST(window_stack_one_back_by_itself_goes_under_the_others) {
+// Esc closed the mercenary's. 3.0.29-beta.84: one the driver opens again itself has its place in the order again - .83
+// put it under all of them, the one that had been on top too
+TEST(window_stack_one_back_by_itself_has_its_place_again) {
+    using Order = std::vector<Win>;
     winstack::Stack s;
-    s.see(Win::Merc, true);
-    s.see(Win::Items, true);
-    s.see(Win::Merc, false);  // the map's change
-    s.see(Win::Merc, true, true);
-    CHECK(s.bottomUp() == std::vector<Win>({Win::Merc, Win::Items}));
+    const auto portal = [&s](std::vector<Win> its) {  // the game drops them, the driver opens them again
+        for (const Win w : its) s.see(w, false);
+        for (const Win w : its) s.see(w, true, true);
+    };
+    for (const Win w : {Win::Merc, Win::Items}) s.see(w, true);
+    portal({Win::Merc});
+    CHECK(s.bottomUp() == Order({Win::Merc, Win::Items}));
+    s.raise(Win::Merc);  // a click in it: on top, through the next portal too
+    portal({Win::Merc});
+    CHECK(s.bottomUp() == Order({Win::Items, Win::Merc}));
+    s.see(Win::Homun, true);  // the two companions', one between them
+    s.see(Win::Skills, true);
+    s.raise(Win::Merc);
+    portal({Win::Homun, Win::Merc});
+    CHECK(s.bottomUp() == Order({Win::Items, Win::Homun, Win::Skills, Win::Merc}));
     s.see(Win::Merc, true, true);  // there all along: where it is
-    s.see(Win::Skills, true);      // one the player opens: on top as ever
-    CHECK(s.bottomUp() == std::vector<Win>({Win::Merc, Win::Items, Win::Skills}));
-    s.raise(Win::Merc);  // a click in it
+    CHECK(s.bottomUp().size() == 4 && *s.top() == Win::Merc);
+}
+
+// ... over nothing the player did meanwhile: a window opened or clicked before it is back stays over it
+TEST(window_stack_one_back_by_itself_under_what_the_player_did_meanwhile) {
+    using Order = std::vector<Win>;
+    winstack::Stack s;
+    for (const Win w : {Win::Items, Win::Merc}) s.see(w, true);
+    s.see(Win::Merc, false);
+    s.see(Win::Options, true);  // Alt+D as the map appears
     s.see(Win::Merc, true, true);
-    CHECK(s.top() && *s.top() == Win::Merc);
+    CHECK(s.bottomUp() == Order({Win::Items, Win::Merc, Win::Options}));
+    s.see(Win::Merc, false);
+    s.raise(Win::Items);
+    s.see(Win::Merc, true, true);
+    CHECK(s.bottomUp() == Order({Win::Merc, Win::Options, Win::Items}));
+    s.see(Win::Merc, false);
+    s.raise(Win::Merc);  // not open: nothing
+    CHECK(s.bottomUp() == Order({Win::Options, Win::Items}));
+    s.see(Win::Merc, true);  // the player's own: on top as ever
+    CHECK(s.bottomUp() == Order({Win::Options, Win::Items, Win::Merc}));
     s.see(Win::Merc, false, true);  // closed: out
-    CHECK(s.bottomUp().size() == 2);
-    winstack::Stack alone;
-    alone.see(Win::Merc, true, true);
-    CHECK(alone.top() && *alone.top() == Win::Merc);
+    CHECK(s.bottomUp() == Order({Win::Options, Win::Items}));
+    s.see(Win::Pet, true, true);  // never open before: the lowest
+    CHECK(s.bottomUp() == Order({Win::Pet, Win::Options, Win::Items}));
 }
 
 TEST(window_stack_a_new_window_beside_the_one_in_its_place) {

@@ -59,7 +59,7 @@ struct PlacedWindow {
     bool shown = false, fresh = false;  // it has something to show; since this very frame
     bool moving = false;                // dragged by its title now
     // 3.0.29-beta.83: opened by the driver itself, not by the player (a companion's the game dropped at a change of
-    // map): once shown it stands where it stood last, under the windows open (windowstack::comesBack)
+    // map): once shown it stands where it stood last, as it was among the windows open (windowstack::comesBack)
     bool back = false;
     float k = 0, scale = 1;             // the target's pixels a pixel of the game's; its own sizes' scale
     int targetW = 0, targetH = 0;

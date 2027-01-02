@@ -8,21 +8,29 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
-        // 3.0.29-beta.83 (core/companion_card kindOf, core/window_stack see, win/companion_window)
-        {"merc_kind_29b83", "3.0.29-beta.83", "interface.merc",
+        // 3.0.29-beta.84 (core/window_stack see, win/placed_window back)
+        {"companion_order_29b84", "3.0.29-beta.84", "interface.homun",
+         {"Windows stay as they were after a portal",
+          "Після порталу вікна стоять, як стояли",
+          "После портала окна стоят, как стояли"},
+         {"Open the bag and the window of your homunculus (Alt+R) or mercenary (Ctrl+R), one over the other, and go "
+          "through a portal: both stand where they stood, the same one is in front, and Esc closes it first. A "
+          "problem - another one is in front, or the window has moved.",
+          "Відкрийте «Речі» і вікно гомункула (Alt+R) чи найманця (Ctrl+R), одне поверх іншого, і пройдіть крізь "
+          "портал: обидва стоять там, де стояли, спереду те саме, і Esc спершу закриває його. Проблема - спереду "
+          "інше або вікно перемістилося.",
+          "Откройте «Вещи» и окно гомункула (Alt+R) или наёмника (Ctrl+R), одно поверх другого, и пройдите через "
+          "портал: оба стоят там, где стояли, впереди то же самое, и Esc сначала закрывает его. Проблема - впереди "
+          "другое или окно переместилось."}},
+        // 3.0.29-beta.83 (core/companion_card kindOf) - told as .84's: two betas' cards are shown, .82's with them
+        {"merc_kind_29b83", "3.0.29-beta.84", "interface.merc",
          {"A mercenary's kind is named right", "Вид найманця названо правильно", "Вид наёмника назван правильно"},
          {"Hire a mercenary swordsman or spearman: the block under your character's and its window (Ctrl+R) call it "
-          "what its scroll does. The two were the wrong way round. Then open the bag over that window and go through "
-          "a portal: the bag is still in front, and Esc closes the bag first. A problem - another kind is told, or "
-          "the mercenary's window comes to the front by itself.",
+          "what its scroll does. The two were the wrong way round. A problem - another kind is told.",
           "Найміть найманця-мечника чи найманця-списника: блок під вашим персонажем і вікно (Ctrl+R) називають його "
-          "так само, як сувій. Раніше ці двоє були переплутані. Потім відкрийте «Речі» поверх цього вікна й пройдіть "
-          "крізь портал: «Речі» лишаються спереду, і Esc спершу закриває їх. Проблема - вид названо інший або вікно "
-          "найманця саме виходить наперед.",
+          "так само, як сувій. Раніше ці двоє були переплутані. Проблема - вид названо інший.",
           "Наймите наёмника-мечника или наёмника-копейщика: блок под вашим персонажем и окно (Ctrl+R) называют его "
-          "так же, как свиток. Раньше эти двое были перепутаны. Потом откройте «Вещи» поверх этого окна и пройдите "
-          "через портал: «Вещи» остаются спереди, и Esc сначала закрывает их. Проблема - вид назван другой или окно "
-          "наёмника само выходит вперёд."}},
+          "так же, как свиток. Раньше эти двое были перепутаны. Проблема - вид назван другой."}},
         // 3.0.29-beta.82 (core/res_lock enterBeside, win/resource_lock)
         {"freeze_29b82", "3.0.29-beta.82", "",
          {"No freeze when a window opens right after a portal",

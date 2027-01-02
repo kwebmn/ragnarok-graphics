@@ -44,8 +44,8 @@ constexpr int kWins = 42;
 
 class Stack {
 public:
-    // Each frame, each window: shown now - opened, it comes on top; closed, out. 3.0.29-beta.83: `back` - opened by the
-    // driver itself (a companion's window the game dropped at a change of map): under those the player has open
+    // Each frame, each window: shown now - opened, it comes on top; closed, out. 3.0.29-beta.84: `back` - opened by the
+    // driver itself (a companion's window the game dropped at a change of map): where it was among the others
     void see(Win w, bool shown, bool back = false);
     // Clicked in or dragged from: on top, when shown
     void raise(Win w);
@@ -59,6 +59,7 @@ public:
 
 private:
     std::vector<Win> order_;  // the shown ones, the bottom first
+    std::vector<Win> all_;    // ... with the closed ones between them, where they were
 };
 
 // 3.0.11-beta.109 (question 4 «ок»): where a window opening at `wanted` goes - there, inside the screen, when no open
