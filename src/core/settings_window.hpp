@@ -52,6 +52,9 @@ struct Line {
     bool card = false;
     settings::Text desc = settings::Text::Count;
     int opens = -1, inside = 0;
+    // 3.0.29-beta.75 (simpleLines): a plain row's name there, where its group's does not stand over it («Вигляд
+    // смужок» - of what); Count: its setting's own
+    settings::Text name = settings::Text::Count;
 };
 // An entry's lines: each group's basic rows, then - under the small heading - its details; a group of details alone
 // has no heading
@@ -92,7 +95,14 @@ settings::Text noteOf(int entry, bool view3d);
 // возможности» - «1 да, 2 всем»): Alt+O's simple mode, everyone's at first - one page with no list: the three looks,
 // then the client's possibilities by sections (`groupName` the section, `heads` on its first line), most of them a
 // card with one switch - a group's own switch where there is one - and a way into that group in the full mode
+// 3.0.29-beta.75 (the owner of the HP bars', the experience's and the place's name's looks: «это надо чтобы можно было
+// выбирать в нстройках»): the three in one place under «Інтерфейс», everyone's page had none of them
 std::vector<Line> simpleLines();
+// 3.0.29-beta.75 (beta.74 seen live): what a check's card («Перевіряємо зараз») lets one do with the setting it names -
+// a switch has its switch, a choice its values under the steps (a switch there showed a look in force as off, and
+// pressing it chose the second value), the rest - a slider, a number, none named - the card's words alone
+enum class CardPart : uint8_t { None, Switch, Choices };
+CardPart cardPart(const std::string& key);
 // The list's entry a catalogue group lives in (-1 none)
 int entryOfGroup(int group);
 

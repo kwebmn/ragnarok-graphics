@@ -337,6 +337,33 @@ TEST(chat_panel_the_servers_lines_in_every_language) {
     CHECK(serverlines::read("") == serverlines::Line::None);
 }
 
+// 3.0.29-beta.75 (seen live: the first kill after a pause told twice - «Base EXP +2», «Job EXP +1» and the server's
+// «Досвід: Base +2 · Job +1»): the server said at the login that it tells the experience - the chat's own lines are
+// held until it says otherwise or the character leaves, however long nothing was killed
+TEST(chat_panel_the_server_tells_the_experience) {
+    using serverlines::Line;
+    serverlines::ExpTeller t;
+    CHECK(!t.tells(1000));
+    t.said(Line::ZenyOn), t.said(Line::None);
+    CHECK(!t.tells(1000));
+    t.said(Line::ExpOn);
+    CHECK(t.tells(1000) && t.tells(3600000));
+    t.gained(5000);
+    CHECK(t.tells(3600000));
+    t.said(Line::ExpOff);
+    CHECK(!t.tells(5001));  // at once, its last line just said
+    t.said(Line::ExpOn);
+    t.left();  // the next character may have it off: it says nothing then
+    CHECK(!t.tells(6000));
+    // never said on, but a gain heard: two minutes after the last
+    t.gained(10000);
+    CHECK(t.tells(10000) && t.tells(129999));
+    CHECK(!t.tells(130000));
+    t.gained(140000);
+    t.left();
+    CHECK(!t.tells(140001));
+}
+
 // 3.0.24-beta.32 (the party's invite by name): the server's «Character '%s' is not online.» in the player's words
 TEST(chat_panel_not_online_in_the_players_words) {
     chatpanel::Texts t;

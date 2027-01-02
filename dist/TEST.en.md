@@ -1,7 +1,7 @@
 # uaRO Graphics 3.0.29-beta.74 — what's new · 2027-01-02
 
 - A monster's experience now flies into its bar: the gold and the blue number stand over it, then fly down, and the experience bar at the bottom of the screen flashes at its end and grows. With those bars off the numbers rise as before.
-- How the experience, the HP bars and the map's name look is chosen in the settings, now in the simple mode too: Alt+O → "Interface" → "Damage and experience numbers" → "How that experience looks", "HP bars" → "How they look", "Names on the screen" → "The place's name on entering it". It changes at once, without starting the game again.
+- How the experience, the HP bars and the map's name look is chosen in the settings: Alt+O, the "Full" mode → "Interface" → "Damage and experience numbers" → "How that experience looks", "HP bars" → "How they look", "Names on the screen" → "The place's name on entering it". It changes at once, without starting the game again.
 
 # uaRO Graphics 3.0.29-beta.73 — what's new · 2027-01-02
 

@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "core/built_once.hpp"
+#include "core/checks_now.hpp"
 #include "core/effect_groups.hpp"
 #include "core/live_config.hpp"
 #include "core/settings/catalogue.hpp"
@@ -341,7 +342,7 @@ TEST(settings_window_simple_page_of_possibilities) {
     using namespace uagfx::settingswin;
     namespace cat = uagfx::settings::catalogue;
     const std::vector<Line> s = simpleLines();
-    CHECK_EQ(s.size(), size_t(39));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
+    CHECK_EQ(s.size(), size_t(42));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
     const auto theme = std::find_if(s.begin(), s.end(), [](const Line& l) { return l.key == "interface.theme"; });
     CHECK(theme != s.end() && !theme->card && theme->heads);
     CHECK(s[0].key == "picture.0" && s[0].heads && s[0].kind == Kind::Picture);
@@ -369,6 +370,51 @@ TEST(settings_window_simple_page_of_possibilities) {
     // the new interface's card: all of «Інтерфейс» behind it
     const auto ui = std::find_if(s.begin(), s.end(), [](const Line& l) { return l.key == "interface.minimap"; });
     CHECK(ui != s.end() && ui->card && ui->opens < 0 && ui->entry > 0 && ui->inside > 100);
+}
+
+// 3.0.29-beta.75 (the owner of the looks of the HP bars, the experience and the place's name: «это надо чтобы можно
+// было выбирать в нстройках»): everyone's page has the three, one under another, each a choice by a name that says of
+// what
+TEST(settings_window_simple_page_has_the_three_looks) {
+    using uagfx::settings::Text;
+    const std::vector<settingswin::Line> s = settingswin::simpleLines();
+    const std::pair<const char*, Text> want[] = {{"interface.hp_bars", Text::InterfaceSecHeadBars},
+                                                 {"interface.exp_gain_look", Text::SimpleExpLook},
+                                                 {"interface.map_title", Text::Count}};
+    size_t at = 0;
+    while (at < s.size() && s[at].key != want[0].first) ++at;
+    for (const auto& w : want) {
+        CHECK(at < s.size());
+        if (at >= s.size()) return;
+        const settingswin::Line& l = s[at++];
+        CHECK_EQ(l.key, std::string(w.first));
+        CHECK(!l.card && !l.heads && l.groupName == Text::ViewInterface && l.name == w.second);
+        const settings::IniSetting* st = settings::findSetting(l.key);
+        CHECK(st && st->control == settings::Control::Choice && st->tokens.size() == 4);
+    }
+    for (const settingswin::Line& l : s)  // the others by their settings' own names
+        if (l.key != want[0].first && l.key != want[1].first) CHECK(l.name == Text::Count);
+}
+
+// 3.0.29-beta.75 (beta.74 seen live: the card of the experience's look, a choice of four, had a switch - off, with the
+// look in force; pressed, it would have chosen the second): what a check's card does with its setting
+TEST(settings_window_a_check_s_card_by_its_setting) {
+    using settingswin::CardPart;
+    CHECK(settingswin::cardPart("interface.exp_gain_look") == CardPart::Choices);
+    CHECK(settingswin::cardPart("interface.equip") == CardPart::Switch);
+    CHECK(settingswin::cardPart("effects.grade_brightness") == CardPart::None);  // a slider: its row in the settings
+    CHECK(settingswin::cardPart("") == CardPart::None);
+    CHECK(settingswin::cardPart("interface.no_such") == CardPart::None);
+    int choices = 0;
+    for (const checksnow::Check& c : checksnow::all()) {
+        const settings::IniSetting* st = *c.key ? settings::findSetting(c.key) : nullptr;
+        const CardPart part = settingswin::cardPart(c.key);
+        if (part == CardPart::Switch) CHECK(st && st->control == settings::Control::Check && st->tokens.size() == 2);
+        if (!st || st->control != settings::Control::Choice) continue;
+        CHECK(part == CardPart::Choices);
+        ++choices;
+    }
+    CHECK(choices > 1);
 }
 
 // 3.0.24-beta.5 (the owner: «нету кнопки с альт-о сбросить настройки в по умолчанию»): every row of the window off

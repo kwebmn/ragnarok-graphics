@@ -30,7 +30,9 @@ const char* kRml = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
    data-if="r.reset != ''" data-event-click="set_reset(i)">{{r.reset}}</span></div><div class="ssub"
    data-if="r.subhead">{{r.label}}</div><div class="scw" data-for="c, j : r.cards"><div class="scard"
    data-class-off="!c.on"><div class="scb"><span class="scn">{{c.label}}</span><span
-   class="scd">{{c.desc}}</span><span class="scm ctl" data-if="c.more != ''"
+   class="scd">{{c.desc}}</span><div class="scc"><span class="chw" data-for="v, k : c.choices"><span class="ch ctl"
+   data-class-on="v.on" data-event-click="card_choice(i, j, k)">{{v.label}}</span></span></div><span
+   class="scm ctl" data-if="c.more != ''"
    data-event-click="card_more(i, j)">{{c.more}}</span><div class="sca" data-if="c.check"><span class="btn ok ctl"
    data-event-click="check_ok(i, j)">{{c.ok}}</span><span class="btn bad ctl"
    data-event-click="check_bad(i, j)">{{c.bad}}</span></div></div><span class="tg ctl" data-if="c.toggle"
@@ -146,6 +148,7 @@ void bind(Rml::DataModelConstructor& c, Model& m) {
         v.RegisterMember("check", &CardView::check);
         v.RegisterMember("ok", &CardView::ok);
         v.RegisterMember("bad", &CardView::bad);
+        v.RegisterMember("choices", &CardView::choices);  // 3.0.29-beta.75
     }
     c.RegisterArray<std::vector<CardView>>();
     if (auto v = c.RegisterStruct<RowView>()) {

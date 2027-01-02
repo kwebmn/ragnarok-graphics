@@ -8,21 +8,36 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.75 (core/settings_window simpleLines, cardPart)
+        {"three_looks_29b75", "3.0.29-beta.75", "interface.map_title",
+         {"The looks of the HP bars, the experience and the place's name, all in \"Simple\"",
+          "Вигляд смужок HP, досвіду й назви місця - разом у режимі «Просто»",
+          "Вид полосок HP, опыта и названия места - вместе в режиме «Просто»"},
+         {"Open Alt+O in the \"Simple\" mode, the section \"Interface\": \"HP bars\", \"Experience for a monster\" "
+          "and \"The place's name on entering it\" stand together, and a look changes at once. The buttons in this "
+          "card choose the look of the place's name: go through a portal to another map to see it. A problem - a row "
+          "is missing, or a button does not change the look.",
+          "Відкрийте Alt+O в режимі «Просто», розділ «Інтерфейс»: «Смужки HP», «Досвід за монстра» і «Назва місця "
+          "при вході» стоять разом, і вигляд змінюється одразу. Кнопки в цій картці міняють вигляд назви місця: "
+          "пройдіть порталом на іншу карту, щоб побачити. Проблема - рядка немає або кнопка не міняє вигляд.",
+          "Откройте Alt+O в режиме «Просто», раздел «Интерфейс»: «Полоски HP», «Опыт за монстра» и «Название места "
+          "при входе» стоят вместе, и вид меняется сразу. Кнопки в этой карточке меняют вид названия места: пройдите "
+          "через портал на другую карту, чтобы увидеть. Проблема - строки нет или кнопка не меняет вид."}},
         // 3.0.29-beta.74 (core/exp_digits, win/exp_gain, win/exp_bars)
         {"exp_bar_29b74", "3.0.29-beta.74", "interface.exp_gain_look",
          {"Experience flies into its bar", "Досвід летить у свою смужку", "Опыт летит в свою полоску"},
          {"Kill a monster: gold and blue numbers stand over it, then fly down to the experience bars at the bottom "
-          "edge, and each bar flashes at its end and grows. The other looks are in the same setting: as a heal, as "
+          "edge, and each bar flashes at its end and grows. The other looks are the buttons below: as a heal, as "
           "damage, a line. With the bars at the bottom off the numbers rise as a heal. A problem - the numbers fly "
           "past the end of the bar, a bar jumps before its number comes, or they stay hanging on the screen.",
           "Убийте монстра: золоте й блакитне числа стоять над ним, потім летять донизу, до смужок досвіду біля "
-          "нижнього краю, і кожна смужка спалахує на кінці й росте. Інші вигляди - у цьому ж налаштуванні: як "
-          "лікування, як урон, рядком. Якщо смужки внизу вимкнено, числа спливають, як лікування. Проблема - числа "
-          "летять повз кінець смужки, смужка росте раніше, ніж долетіло число, або числа зависають на екрані.",
+          "нижнього краю, і кожна смужка спалахує на кінці й росте. Інші вигляди - кнопками нижче: як лікування, як "
+          "урон, рядком. Якщо смужки внизу вимкнено, числа спливають, як лікування. Проблема - числа летять повз "
+          "кінець смужки, смужка росте раніше, ніж долетіло число, або числа зависають на екрані.",
           "Убейте монстра: золотое и голубое числа стоят над ним, потом летят вниз, к полоскам опыта у нижнего "
-          "края, и каждая полоска вспыхивает на конце и растёт. Другие виды - в этой же настройке: как лечение, как "
-          "урон, строкой. Если полоски внизу выключены, числа всплывают, как лечение. Проблема - числа летят мимо "
-          "конца полоски, полоска растёт раньше, чем долетело число, или числа зависают на экране."}},
+          "края, и каждая полоска вспыхивает на конце и растёт. Другие виды - кнопками ниже: как лечение, как урон, "
+          "строкой. Если полоски внизу выключены, числа всплывают, как лечение. Проблема - числа летят мимо конца "
+          "полоски, полоска растёт раньше, чем долетело число, или числа зависают на экране."}},
         // 3.0.29-beta.73 (core/equip_window listAfter)
         {"empty_place_29b73", "3.0.29-beta.73", "interface.equip",
          {"An empty place in \"Equipment\" lists what fits it",

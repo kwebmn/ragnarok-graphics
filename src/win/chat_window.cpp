@@ -96,7 +96,6 @@ using SetTextFn = void(__attribute__((thiscall)) *)(uint32_t edit, const char* t
 
 constexpr size_t kMostLines = 400, kMostBattle = 300, kMostPending = 512;
 constexpr ULONGLONG kBlinkMs = 530, kKillExpMs = 2500, kHitKeepMs = 20000;
-constexpr ULONGLONG kServerExpMs = 120000;  // 3.0.12-beta.3
 
 struct Raw {
     std::string text;
@@ -151,9 +150,7 @@ struct State {
     uint32_t exp[3] = {0, 0, 0};
     bool expKnown[3] = {false, false, false};
     cp::Line* killLine = nullptr;
-    // 3.0.12-beta.3 (a player's screenshot: «Досвід: Base +19 950 · Job +25 110» and then «Base EXP +19 950», «Job
-    // EXP +25 110»): the server tells the experience itself (@showexp) - when it last did; ours not added meanwhile
-    ULONGLONG serverExpAt = 0;
+    serverlines::ExpTeller serverExp;  // 3.0.12-beta.3: the server tells the experience itself - ours not added
     bool log = false;  // 3.0.13-beta.3: [interface] chat_log
     bool longLines = true;  // 3.0.13-beta.12: [interface] long_chat
     int longTold = 0;
@@ -478,14 +475,11 @@ void take(State& s) {
         }
         const std::string words = utf8(s, r.text);
         const serverlines::Line told = serverlines::read(words);  // 3.0.27-beta.53: whatever language it says it in
-        if (words.find("Experience Gained Base:") != std::string::npos ||
-            told == serverlines::Line::ExpOn) {  // 3.0.12-beta.3
-            if (!s.serverExpAt && s.serverExpTold++ < 3)
-                LOG_INFO("chat: the server tells the experience - the chat's own lines of it held");
-            s.serverExpAt = GetTickCount64();
-        } else if (told == serverlines::Line::ExpOff) {
-            s.serverExpAt = 0;
-        }
+        const bool held = s.serverExp.tells(GetTickCount64());  // 3.0.12-beta.3
+        s.serverExp.said(told);
+        if (words.find("Experience Gained Base:") != std::string::npos) s.serverExp.gained(GetTickCount64());
+        if (!held && s.serverExp.tells(GetTickCount64()) && s.serverExpTold++ < 3)
+            LOG_INFO("chat: the server tells the experience - the chat's own lines of it held");
         // 3.0.26-beta.4 (way B, stage 3 - events): an experience of nothing; the game's echo of a pick-up already told
         if (chatmatch::emptyExp(words)) {
             if (s.emptyExpTold++ < 3) LOG_INFO("chat: the server's experience line of 0 and 0 - not shown");
@@ -921,7 +915,7 @@ void experience(State& s, uint16_t type, uint32_t value) {
     const long long grew = (long long)value - (long long)s.exp[type];
     s.exp[type] = value;
     if (grew <= 0) return;  // a level up starts it over
-    if (s.serverExpAt && GetTickCount64() - s.serverExpAt < kServerExpMs) return;  // 3.0.12-beta.3: told by it
+    if (s.serverExp.tells(GetTickCount64())) return;  // 3.0.12-beta.3: told by it
     const std::string words = (type == 1 ? "Base EXP +" : "Job EXP +") + cp::grouped(grew);
     const uint32_t rgb = type == 1 ? cp::kBaseExp : cp::kJobExp;
     if (s.killLine && GetTickCount64() - s.killAt < kKillExpMs) {
@@ -1450,6 +1444,7 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         LOG_INFO("chat: [interface] chat = %d", on ? 1 : 0);
     }
     const bool world = inGameWorld();
+    if (!world) s.serverExp.left();  // 3.0.29-beta.75: the next character's own choice
     if (const unsigned a = arrivals(); a != s.arrivalsSeen) {  // 3.0.26-beta.7: a new map, a teleport
         s.arrivalsSeen = a;
         const bool was = s.engaged;

@@ -1347,6 +1347,7 @@ enum class Text : uint16_t {
     ItemsUnknown, DropOwnWindow, DropNotReady, LoginStatusNotReady,  // 3.0.29-beta.72
     EquipChoose,                                                     // 3.0.29-beta.73
     InterfaceExpLookBar,                                             // 3.0.29-beta.74
+    SimpleExpLook,                                                   // 3.0.29-beta.75
     Count
 };
 

@@ -39,6 +39,8 @@ struct CardView {
     // «Є проблема — звіт» (`ok`, `bad`) under its steps; `id` not shown
     bool toggle = true, check = false;
     Rml::String ok{}, bad{}, id{};
+    // 3.0.29-beta.75: a check of a choice - its values under the steps, the one in force lit (settingswin::cardPart)
+    std::vector<ChoiceView> choices{};
 };
 struct RowView {
     Rml::String key, group, label, hint, vtext;  // group: the group's name over this row (its first), "" none
@@ -125,7 +127,8 @@ const char* rml();
 constexpr const char* kWalked = ".ctl:not([type=range])";
 // The window's variables. Its events are the caller's: sec_go(i), set_toggle(i), set_slider(i), set_step(i, by),
 // set_choice(i, j), set_reset(i), open_layout(), open_console(), opt_close(); 3.0.24-beta.2: set_mode(0 simple /
-// 1 full), card_toggle(i, j), card_more(i, j); 3.0.24-beta.3: check_ok(i, j), check_bad(i, j); 3.0.24-beta.5:
+// 1 full), card_toggle(i, j), card_more(i, j); 3.0.29-beta.75: card_choice(i, j, k) (the card's value k);
+// 3.0.24-beta.3: check_ok(i, j), check_bad(i, j); 3.0.24-beta.5:
 // reset_all(); 3.0.24-beta.19: set_choice(i, j) from the pictures and the accent's chips too, set_colour(i, k) (the
 // palette's cell k of row i), set_own_hex(); 3.0.27-beta.14: set_role_hex()
 void bind(Rml::DataModelConstructor& c, Model& m);

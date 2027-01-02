@@ -12448,6 +12448,7 @@ constexpr Entry kTexts[] = {
      "Сервери ще не готові — пробуємо ще раз через {1} с", "Серверы ещё не готовы — пробуем ещё раз через {1} с"},
     {Text::EquipChoose, "choose from the bag", "вибрати із сумки", "выбрать из сумки"},
     {Text::InterfaceExpLookBar, "Into the experience bar", "У смужку досвіду", "В полоску опыта"},
+    {Text::SimpleExpLook, "Experience for a monster", "Досвід за монстра", "Опыт за монстра"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

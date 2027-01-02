@@ -310,9 +310,16 @@ static std::vector<SetRowView> buildRows(const State& s) {
             v.ok = say(settings::Text::ChecksOk);
             v.bad = say(settings::Text::ChecksBad);
             v.key = c->key;
-            const settings::IniSetting* st = *c->key ? settings::findSetting(c->key) : nullptr;
-            v.toggle = st && st->tokens.size() > 1;
-            v.on = v.toggle && s.config && settings::tokenOf(*st, shown) == st->tokens[1];
+            // 3.0.29-beta.75: a switch's own switch, a choice's values; no switch - not greyed as one that is off
+            const sw::CardPart part = sw::cardPart(c->key);
+            const settings::IniSetting* st = part != sw::CardPart::None ? settings::findSetting(c->key) : nullptr;
+            const std::string now = st && s.config ? settings::tokenOf(*st, shown) : "";
+            v.toggle = part == sw::CardPart::Switch;
+            v.on = !v.toggle || now == st->tokens[1];
+            if (part == sw::CardPart::Choices)
+                for (size_t k = 0; k < st->tokens.size(); ++k)
+                    v.choices.push_back(ChoiceView{settings::choiceWord(lang, *st, k, Context::get().cardLevel()),
+                                                   now == st->tokens[k]});
             if (out.empty() || out.back().ncards != 1) {
                 SetRowView r;
                 r.key = std::string("checks.") + c->id;
@@ -382,7 +389,7 @@ static std::vector<SetRowView> buildRows(const State& s) {
             for (int v = 0; v < settings::presets::variants(c); ++v)
                 r.choices.push_back(ChoiceView{say(settings::presets::nameOf(c, v)), v == now});
         } else if (const settings::IniSetting* st = settings::findSetting(f.key)) {
-            r.label = say(st->label);
+            r.label = say(f.name != settings::Text::Count ? f.name : st->label);
             // a row, not a page: its hint's first sentence (the whole of it stays the settings app's)
             r.hint = consoletiles::gist(settings::tr(lang, st->hint), 130);
             // 3.0.21-beta.4: what keeps it from doing anything now (Direct3D 12, the 3D view, a row it needs);
@@ -466,7 +473,10 @@ static std::string rowsKeyOf(const std::vector<SetRowView>& rows) {
         for (const ChoiceView& c : r.swatches) k += c.on ? 'S' : 's';  // 3.0.24-beta.19
         for (const ChoiceView& c : r.accents) k += (c.on ? "A" : "a") + c.dot;
         for (const ChoiceView& c : r.cells) k += c.on ? 'P' : 'p';
-        for (const uikit::options::CardView& c : r.cards) k += c.key + (c.on ? "+" : "-");  // 3.0.24-beta.2
+        for (const uikit::options::CardView& c : r.cards) {  // 3.0.24-beta.2
+            k += c.key + (c.on ? "+" : "-");
+            for (const ChoiceView& v : c.choices) k += v.on ? '1' : '0';
+        }
         k += '|';
     }
     return k;
@@ -799,6 +809,19 @@ static void liveFrame(State& s) {
             st.changed = st.changed || wrote;
             st.hotUntil = GetTickCount64() + 700;
             if (st.told++ < 40) LOG_INFO("options: the simple page's card «%s» %s", c.key.c_str(), c.on ? "off" : "on");
+        });
+        // 3.0.29-beta.75: a check's card of a choice - the value pressed
+        m.BindEventCallback("card_choice", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
+            State& st = state();
+            const uikit::options::CardView* c = cardAt(st, a);
+            const settings::IniSetting* set = c && a.size() > 2 ? settings::findSetting(c->key) : nullptr;
+            const int k = set ? a[2].Get<int>() : -1;
+            if (k < 0 || size_t(k) >= set->tokens.size() || !st.config || st.iniPath.empty()) return;
+            const std::string& token = set->tokens[size_t(k)];
+            const bool wrote = settingedit::set(st.iniPath, *st.config, c->key, token);
+            st.changed = st.changed || wrote;
+            st.hotUntil = GetTickCount64() + 700;
+            if (st.told++ < 40) LOG_INFO("options: the check's card «%s» = %s", c->key.c_str(), token.c_str());
         });
         // 3.0.24-beta.3: «Працює ✓» - the check marked done here ([utility] checks_done) and the mark sent to the owner
         // (the settings app, a report of the reason «check» with the logs); «Є проблема — звіт» - a report as the

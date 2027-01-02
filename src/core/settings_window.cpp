@@ -260,7 +260,8 @@ std::vector<Line> simpleLines() {
     struct Item {
         Text section;
         const char* key;
-        Text desc;  // Text::Count: a plain row
+        Text desc;                // Text::Count: a plain row
+        Text name = Text::Count;  // a plain row's name here, Count: its setting's
     };
     static const Item kItems[] = {
         {Text::LookHead, "picture.0", Text::Count}, {Text::LookHead, "picture.1", Text::Count},
@@ -287,6 +288,9 @@ std::vector<Line> simpleLines() {
         {Text::View3dHeading, "view3d.grass", Text::SimpleGrass3d},
         {Text::View3dHeading, "view3d.stars", Text::SimpleStars},
         {Text::ViewInterface, "interface.theme", Text::Count},  // 3.0.24-beta.19: dark or light
+        {Text::ViewInterface, "interface.hp_bars", Text::Count, Text::InterfaceSecHeadBars},  // 3.0.29-beta.75
+        {Text::ViewInterface, "interface.exp_gain_look", Text::Count, Text::SimpleExpLook},
+        {Text::ViewInterface, "interface.map_title", Text::Count},
         {Text::ViewInterface, "interface.minimap", Text::SimpleNewUi},
         {Text::ViewInterface, "interface.reference", Text::SimpleReference},
         {Text::SimpleSmooth, "frames.fps_limit", Text::Count},
@@ -307,6 +311,7 @@ std::vector<Line> simpleLines() {
                           : key.rfind("game.", 0) == 0  ? Kind::Game
                                                         : Kind::Keys;
         Line l = row(kind, key, kLookGroup, 0, it.section);
+        l.name = it.name;
         l.heads = out.empty() || out.back().groupName != it.section;
         if (it.desc != Text::Count) {
             l.card = true;
@@ -328,6 +333,13 @@ std::vector<Line> simpleLines() {
         out.push_back(std::move(l));
     }
     return out;
+}
+
+CardPart cardPart(const std::string& key) {
+    const settings::IniSetting* s = settings::findSetting(key);
+    if (!s) return CardPart::None;
+    if (s->control == settings::Control::Check) return CardPart::Switch;
+    return s->control == settings::Control::Choice ? CardPart::Choices : CardPart::None;
 }
 
 }  // namespace uagfx::settingswin

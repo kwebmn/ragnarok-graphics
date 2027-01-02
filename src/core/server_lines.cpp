@@ -54,4 +54,18 @@ Line read(const std::string& utf8, std::string* rate) {
     return Line::None;
 }
 
+void ExpTeller::said(Line line) {
+    if (line == Line::ExpOn) on_ = true;
+    if (line == Line::ExpOff) left();
+}
+
+void ExpTeller::gained(uint64_t ms) { at_ = ms; }
+
+void ExpTeller::left() { on_ = false, at_ = 0; }
+
+bool ExpTeller::tells(uint64_t ms) const {
+    constexpr uint64_t kHeardMs = 120000;
+    return on_ || (at_ && ms - at_ < kHeardMs);
+}
+
 }  // namespace uagfx::serverlines

@@ -921,6 +921,66 @@ TEST(uikit_options_a_check_s_card_and_its_buttons) {
     rmlhost::close(doc);
 }
 
+// 3.0.29-beta.75 (beta.74 seen live: the card of a look - one of four - had a switch that said off): the values of the
+// card's setting under its steps, the one in force lit, all inside the card; pressed, each tells its card and its place
+TEST(uikit_options_a_check_s_card_of_a_choice) {
+    static ol::Model m;
+    m = ol::Model{};
+    m.simple = true;
+    ol::RowView r;
+    r.key = "checks.exp";
+    r.group = "Перевіряємо зараз";
+    ol::CardView c{"Досвід летить у свою смужку", "Убийте монстра: числа летять донизу", "", true, "exp"};
+    c.check = true, c.toggle = false, c.ok = "Працює ✓", c.bad = "Є проблема — звіт", c.id = "exp";
+    for (const char* w : {"Рядком, як раніше", "Як лікування", "Як урон", "У смужку досвіду"})
+        c.choices.push_back(ol::ChoiceView{w, c.choices.size() == 3});
+    ol::CardView plain = c;  // beside it: a card of a switch has none of them
+    plain.choices.clear(), plain.toggle = true;
+    r.cards = {c, plain};
+    r.ncards = 2;
+    m.rows.push_back(r);
+    ol::fit(m.rows);
+    m.shownRows = 1;
+    int chosen = -1;
+    std::string error;
+    Rml::ElementDocument* doc = rmlhost::load(
+        ol::rml(),
+        [&](Rml::DataModelConstructor& k) {
+            ol::bind(k, m);
+            const auto none = [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {};
+            for (const char* e : {"sec_go", "set_slider", "set_step", "set_choice", "set_toggle", "set_reset",
+                                  "open_console", "open_layout", "opt_close", "set_mode", "card_toggle", "card_more",
+                                  "check_ok", "check_bad"})
+                k.BindEventCallback(e, none);
+            k.BindEventCallback("card_choice", [&](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList& a) {
+                chosen = a.size() > 2 ? a[0].Get<int>() * 100 + a[1].Get<int>() * 10 + a[2].Get<int>() : -2;
+            });
+        },
+        100, 60, &error);
+    CHECK_EQ(error, std::string());
+    CHECK(doc != nullptr);
+    if (!doc) return;
+    CHECK_EQ(shownOf(doc, ".scard"), 2);
+    CHECK_EQ(shownOf(doc, ".scard .tg"), 1);
+    Rml::ElementList cards, values;
+    doc->QuerySelectorAll(cards, ".scard");
+    doc->QuerySelectorAll(values, ".scc .ch");
+    CHECK_EQ(values.size(), size_t(4));
+    if (values.size() == 4 && cards.size() == 2) {
+        const float left = cards[0]->GetAbsoluteLeft(), right = left + cards[0]->GetOffsetWidth();
+        const float foot = cards[0]->GetAbsoluteTop() + cards[0]->GetOffsetHeight();
+        for (int k = 0; k < 4; ++k) {
+            CHECK(values[size_t(k)]->IsClassSet("on") == (k == 3));
+            const float x = values[size_t(k)]->GetAbsoluteLeft(), y = values[size_t(k)]->GetAbsoluteTop();
+            CHECK(x > left && x + values[size_t(k)]->GetOffsetWidth() < right);
+            CHECK(y > cards[0]->GetAbsoluteTop() && y + values[size_t(k)]->GetOffsetHeight() < foot);
+            values[size_t(k)]->Click();
+            CHECK_EQ(chosen, k);
+        }
+    }
+    rmlhost::close(doc);
+}
+
 // 3.0.24-beta.19 (the plan 2026-11-27-interface-themes, task 4): the theme as two pictures of a
 // window, the accent's chips with their dots, «свій колір»'s palette and field under them - each a list of its own,
 // made only in its row (a row of chips makes none of them)
