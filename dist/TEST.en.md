@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.86 — what's new · 2027-01-02
+
+- What the panels say is seen whole: the character's block, the buffs, the skill bar and the experience bars have one tip between them, drawn over the other panels and windows and never past the screen's edge. Before, a mercenary's block lay over the words of the folded character's block, and long buffs' names were cut.
+- The folded character's block tells of itself wherever you point at it, not on the portrait alone.
+- Clicks beside the panels reach the game: under the character's block and left of the buffs there were unseen places that took them. The «+1» button of free skill points opens «Skills», not «Status».
+- With the character's block or the minimap put at the very foot of the screen, the panels that usually stand under them - the party, the mercenary, the buffs, the tracking - stand over them instead of going past the edge.
+
 # uaRO Graphics 3.0.29-beta.85 — what's new · 2027-01-02
 
 - Windows stay as they were after a portal: in the same places and in the same order, the one that was in front is in front, and Esc closes it first. Before, a portal shuffled them - the bag, the skills, the status, a mercenary's window - and moved those standing one over another. The search typed in the bag stays too.
