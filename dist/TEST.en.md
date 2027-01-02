@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.80 — what's new · 2027-01-02
+
+- What your homunculus or your mercenary kills counts as killed by you: in the hunt panel (Ctrl+H), in the collection, in the character block and in the chat. The hunt panel used to say "Killed 0" while their kills gave you experience. Their share of the damage is there too, by the name "homunculus" or "mercenary".
+- The hunt panel tells the time to the next level as the strip at the bottom does: "level in ~34 h", not "34:12:50".
+- The hunt panel's lines no longer run out over its edge: with long names of skills or monsters, as many are told as have room.
+- The window of a homunculus (Alt+R) or of a mercenary (Ctrl+R) that was open is open after a portal and a teleport too. The game used to close it at every change of map.
+
 # uaRO Graphics 3.0.29-beta.79 — what's new · 2027-01-02
 
 - A mercenary killed no longer stays on the screen: its block under your character's goes at once, its window (Ctrl+R) closes after it. The same when its contract is over. Both used to hang there till the next map, as if it were alive.
