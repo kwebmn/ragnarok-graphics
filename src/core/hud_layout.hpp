@@ -86,10 +86,14 @@ Box clearOf(const Box& moving, const std::vector<Box>& others, int targetW, int 
 class Aside {
 public:
     Box at(const Box& usual, const std::vector<Box>& others, int targetW, int targetH, int gap, uint64_t ms);
+    // The panel it stands by, each time before `at`: that one moved, folded or grown, the part goes along at once - the
+    // place beside the others was for where it stood (3.0.29-beta.89: it was kept for those ten seconds)
+    void standsBy(const Box& panel);
 
 private:
     bool aside_ = false;
     int x_ = 0, y_ = 0;
+    Box by_;
     uint64_t busyAt_ = 0;   // the usual place last taken
     uint64_t againAt_ = 0;  // no clear place was found: looked for anew then
 };
@@ -113,8 +117,10 @@ Pull pullOf(const Box& picture, bool left, float size, int x, int y);
 Place pulled(const Pull& p, int x, int y, float k, int targetW, int targetH);
 // Whose mark is seen: of the first of `parts`, the topmost first, the pointer is over - the part or its mark alone; -1
 // none. Nor one whose own place something lies over (`covered`, by its middle): 3.0.29-beta.87, the character block's
-// stood in the middle of «Skills»
-int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered);
+// stood in the middle of «Skills». `now`: the one seen now, kept while the pointer is on the mark itself, whatever part
+// lies there (3.0.29-beta.89: over the skill bar it was seen, and a pull of it dragged the bar)
+int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered,
+              int now = -1);
 // 3.0.11-beta.147 (the owner: «иногда панель сама двигается»; R-VYV3AG 10:01:13 - a click on the hotbar whose pointer
 // slipped 6 game pixels in 148 ms dragged the whole bar away): a press held on a part drags it only once held kHoldMs
 // and moved kMoveGame game pixels (`movedPx` the target's, k of them a game pixel); a quicker one stays the part's

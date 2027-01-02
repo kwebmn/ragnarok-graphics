@@ -72,8 +72,12 @@ Layout beside(const hudlayout::Box& by, const hudlayout::Box& other, float scale
 Layout placed(hudlayout::Aside& aside, const hudlayout::Box& by, const hudlayout::Box& other,
               const std::vector<hudlayout::Box>& shown, float scale, int targetW, int floor, uint64_t ms) {
     Layout L = beside(by, other, scale, targetW, floor);
+    std::vector<hudlayout::Box> others = shown;
+    for (const hudlayout::Box& b : {by, other})
+        if (b.w > 0) others.push_back(b);
+    aside.standsBy(by);
     const hudlayout::Box at =
-        aside.at({L.x, L.y, L.w, L.h}, shown, targetW, floor, int(std::lround(4 * scale)), ms);
+        aside.at({L.x, L.y, L.w, L.h}, others, targetW, floor, int(std::lround(4 * scale)), ms);
     L.x = at.x, L.y = at.y;
     return L;
 }

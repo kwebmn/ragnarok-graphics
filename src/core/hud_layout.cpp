@@ -224,6 +224,13 @@ Box Aside::at(const Box& usual, const std::vector<Box>& others, int targetW, int
     return beside;
 }
 
+void Aside::standsBy(const Box& p) {
+    if (p.x == by_.x && p.y == by_.y && p.w == by_.w && p.h == by_.h) return;
+    by_ = p;
+    aside_ = false;
+    againAt_ = 0;
+}
+
 int Room::at(int height) const { return over ? std::max(top, bottom - height) : top; }
 
 Room roomBy(int top, int tall, int need, int gap, int edge, int floor) {
@@ -264,11 +271,16 @@ Place pulled(const Pull& p, int x, int y, float k, int targetW, int targetH) {
     return placeOf(Box{p.left ? p.box.x + p.box.w - w : p.box.x, p.box.y, w, h}, k, targetW, targetH, size);
 }
 
-int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered) {
+int markShown(const std::vector<Corner>& parts, int x, int y, const std::function<bool(int x, int y)>& covered,
+              int now) {
     const auto in = [&](const Box& b) { return x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h; };
+    const auto seen = [&](const Corner& c) {
+        return covered(c.mark.x + c.mark.w / 2, c.mark.y + c.mark.h / 2) ? -1 : c.part;
+    };
     for (const Corner& c : parts)
-        if (in(c.box) || in(c.mark))
-            return covered(c.mark.x + c.mark.w / 2, c.mark.y + c.mark.h / 2) ? -1 : c.part;
+        if (c.part == now && in(c.mark)) return seen(c);
+    for (const Corner& c : parts)
+        if (in(c.box) || in(c.mark)) return seen(c);
     return -1;
 }
 

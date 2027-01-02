@@ -248,6 +248,22 @@ TEST(hud_layout_the_mark_at_a_parts_corner) {
     CHECK_EQ(hudlayout::markShown(parts, 200, 200, half), -1);
 }
 
+// 3.0.29-beta.89 (seen live: the block made larger by its left corner, that corner over the skill bar - the mark was
+// seen, yet a pull of it dragged the bar away): a mark that is seen is taken, whatever part lies under it
+TEST(hud_layout_a_mark_over_another_part_is_taken) {
+    const std::vector<hudlayout::Corner> parts{{1, {538, 618, 550, 108}, {1083, 721, 16, 16}},   // the skill bar
+                                               {0, {980, 588, 420, 93}, {969, 676, 16, 16}}};    // the block over it
+    const auto clear = [](int, int) { return false; };
+    CHECK_EQ(hudlayout::markShown(parts, 1200, 600, clear), 0);     // on the block: its mark is seen
+    CHECK_EQ(hudlayout::markShown(parts, 975, 680, clear, 0), 0);   // onto the mark: still
+    CHECK_EQ(hudlayout::markShown(parts, 975, 680, clear), 1);      // straight from the bar: its own is seen
+    CHECK_EQ(hudlayout::markShown(parts, 975, 680, clear, 1), 1);
+    CHECK_EQ(hudlayout::markShown(parts, 900, 680, clear, 0), 1);   // off the mark: the bar's
+    CHECK_EQ(hudlayout::markShown(parts, 1000, 660, clear, 0), 1);  // on the block where the bar lies over it
+    CHECK_EQ(hudlayout::markShown(parts, 975, 680, [](int, int) { return true; }, 0), -1);  // a window over it
+    CHECK_EQ(hudlayout::markShown({parts[0]}, 975, 680, clear, 0), 1);  // the block gone meanwhile
+}
+
 // 3.0.29-beta.88 (seen live: the character block against the screen's right edge): most of the mark stands off the
 // part's corner - there past the screen's own edge, where no pointer can take it nor pull it further out
 TEST(hud_layout_the_mark_stays_on_the_screen) {

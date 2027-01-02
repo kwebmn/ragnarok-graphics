@@ -58,8 +58,9 @@ mb::Layout placed(hudlayout::Aside& aside, float scale, int targetW, int targetH
     if (!partywin::panelBox(party.x, party.y, party.w, party.h)) party = {};
     if (!charpanel::panelBox(block.x, block.y, block.w, block.h)) block = {};
     const bool grouped = party.w > 0;
-    return mb::placed(aside, grouped ? party : block, grouped ? block : hudlayout::Box{}, hudedit::shownParts(), scale,
-                      targetW, hudedit::floorOf(targetH), GetTickCount64());
+    return mb::placed(aside, grouped ? party : block, grouped ? block : hudlayout::Box{},
+                      hudedit::shownParts({hudlayout::Part::Character, hudlayout::Part::Party}), scale, targetW,
+                      hudedit::floorOf(targetH), GetTickCount64());
 }
 
 struct Block {

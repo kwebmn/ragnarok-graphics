@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/hud_layout_panel.hpp"
@@ -255,11 +256,11 @@ void close(State& s, const char* by) {
     LOG_INFO("interface layout: closed (%s)", by);
 }
 
-// What a part must not lie on: the others shown now, but those that go with it; -1 all of them
+// What a part must not lie on: the others shown now, but those that go with it
 std::vector<hudlayout::Box> othersThan(const State& s, int i) {
     std::vector<hudlayout::Box> others;
     for (int j = 0; j < kParts; ++j)
-        if (j != i && shownNow(s, j) && (i < 0 || !follows(s, j, i))) others.push_back(solidOf(s, j));
+        if (j != i && shownNow(s, j) && !follows(s, j, i)) others.push_back(solidOf(s, j));
     return others;
 }
 
@@ -374,7 +375,13 @@ void placeClear(Part part, float k, int targetW, int targetH, int w, int h, int&
     place(part, k, targetW, targetH, w, h, x, y);
 }
 
-std::vector<hudlayout::Box> shownParts() { return othersThan(state(), -1); }
+std::vector<hudlayout::Box> shownParts(std::initializer_list<Part> but) {
+    const State& s = state();
+    std::vector<hudlayout::Box> shown;
+    for (int i = 0; i < kParts; ++i)
+        if (shownNow(s, i) && std::find(but.begin(), but.end(), Part(i)) == but.end()) shown.push_back(solidOf(s, i));
+    return shown;
+}
 
 void setFoot(int px) { state().foot = std::max(0, px); }
 int floorOf(int targetH) { return std::max(0, targetH - state().foot); }
@@ -546,14 +553,15 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
     if (s.drag >= 0 && pointer) follow(s, cx, cy);
     if (s.sizing >= 0 && pointer) resize(s, cx, cy);
     // the grip at the corner of the part under the pointer - 3.0.22-beta.40 (the owner over the MCP: the character
-    // block's grip over «Навички»): not where a window lies over the pointer, nor (3.0.29-beta.87) over the grip
-    s.gripPart = -1;
+    // block's grip over «Навички»): not where a window lies over the pointer, nor (3.0.29-beta.87) over the grip; the
+    // one seen stays under the pointer, over another part too (.89)
+    const int seen = std::exchange(s.gripPart, -1);
     s.gripHover = false;
     if (!s.locked && !s.on && s.drag < 0 && s.sizing < 0 && !s.held && pointer && !overPanels(s, cx, cy)) {
         s.corners.clear();
         for (const Part p : kOnTop)
             if (const int i = int(p); shownNow(s, i)) s.corners.push_back(gripOf(s, i));
-        s.gripPart = hudlayout::markShown(s.corners, cx, cy, [&](int x, int y) { return overPanels(s, x, y); });
+        s.gripPart = hudlayout::markShown(s.corners, cx, cy, [&](int x, int y) { return overPanels(s, x, y); }, seen);
         s.gripHover = s.gripPart >= 0 && inside(gripOf(s, s.gripPart).mark, cx, cy);
     }
     if (s.sizing >= 0) s.gripPart = s.sizing, s.gripHover = true;

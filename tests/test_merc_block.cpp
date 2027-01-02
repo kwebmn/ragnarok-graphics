@@ -99,6 +99,54 @@ TEST(merc_block_stands_clear_of_the_other_parts) {
     CHECK(L.x == own.x && L.y == own.y);
 }
 
+// 3.0.29-beta.89 (seen live on beta.88): folded or dragged away, the character block left the mercenary's where it had
+// been for ten seconds, at the other side of the screen - it goes along with the panel it stands by, at once
+TEST(merc_block_goes_along_with_its_panel) {
+    using hudlayout::Box;
+    constexpr int W = 1400, floor = 734;
+    const Box folded{10, 10, 336, 74}, unfolded{10, 10, 372, 346}, foot{1064, 587, 336, 74}, none{};
+    const Box buffs{1340, 480, 50, 84}, chat{10, 532, 520, 192};
+    const auto apart = [](const mercblock::Layout& a, const Box& b) {
+        return a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+    };
+    hudlayout::Aside aside;
+    uint64_t ms = 1000;
+    const auto at = [&](const Box& by) {
+        return mercblock::placed(aside, by, none, {buffs, chat}, 1.14f, W, floor, ms += 16);
+    };
+    const auto usual = [&](const Box& by) {
+        const mercblock::Layout L = at(by), own = mercblock::beside(by, none, 1.14f, W, floor);
+        return L.x == own.x && L.y == own.y && L.w == own.w && L.h == own.h;
+    };
+    CHECK(usual(unfolded) && usual(folded) && usual(unfolded));
+    mercblock::Layout L = at(foot);
+    CHECK(apart(L, buffs) && apart(L, foot));
+    CHECK(usual(folded));  // dragged home: with it
+    for (int x = 1064; x > 700; x -= 7) {  // dragged along the foot: by it all the way, clear of the others
+        const Box by{x, 587, 336, 74};
+        L = at(by);
+        CHECK(apart(L, buffs) && apart(L, by) && L.y < by.y && std::abs(L.x - x) <= 336);
+    }
+    CHECK(usual(Box{700, 587, 336, 74}));
+    hudlayout::Aside full;  // no clear place by it, and none to be looked for a while - but with the panel moved
+    L = mercblock::placed(full, foot, none, {Box{0, 0, W, floor}}, 1.14f, W, floor, 1000);
+    CHECK(!apart(L, buffs));
+    L = mercblock::placed(full, Box{1063, 587, 336, 74}, none, {buffs, chat}, 1.14f, W, floor, 1016);
+    CHECK(apart(L, buffs));
+    hudlayout::Aside fold;  // the panel's corner where it was, its size another
+    L = mercblock::placed(fold, unfolded, none, {Box{10, 360, 372, 170}}, 1.14f, W, floor, 1000);
+    CHECK(apart(L, Box{10, 360, 372, 170}));
+    L = mercblock::placed(fold, folded, none, {Box{10, 360, 372, 170}}, 1.14f, W, floor, 1016);
+    CHECK(L.x == 10 && L.y == mercblock::beside(folded, none, 1.14f, W, floor).y);
+    hudlayout::Aside under;  // moved out of another's way, not over the panel it stands by: that is none of `shown`
+    const Box list{10, 150, 372, 300};
+    L = mercblock::placed(under, folded, none, {list}, 1.14f, W, floor, 1000);
+    CHECK(apart(L, folded) && apart(L, list));
+    const Box party{10, 10, 372, 100}, block{400, 90, 336, 120};  // nor over the other of the two
+    L = mercblock::placed(under, party, block, {Box{10, 130, 372, 600}}, 1.14f, W, floor, 2000);
+    CHECK(apart(L, party) && apart(L, block) && apart(L, Box{10, 130, 372, 600}));
+}
+
 // 3.0.29-beta.81: «Mercenary swordsman» lost its last letter beside the level - every kind's title and the highest
 // level of the server's mercenaries have room in each language, two pixels more: Windows sets a letter at whole ones
 TEST(merc_block_its_title_has_room) {
