@@ -1,3 +1,9 @@
+# uaRO Graphics 3.0.29-beta.87 — what's new · 2027-01-02
+
+- Words that come up when you point at a panel or a thing in a window no longer let what lies under them show through.
+- The small golden mark at a panel's corner, which changes the panel's size, no longer shows through a window opened over it.
+- Point at the experience, and it says how much is left in the same words as the bar at the bottom of the screen: «To level 48: 64 443», not «To the level 64 443».
+
 # uaRO Graphics 3.0.29-beta.86 — what's new · 2027-01-02
 
 - What the panels say is seen whole: the character's block, the buffs, the skill bar and the experience bars have one tip between them, drawn over the other panels and windows and never past the screen's edge. Before, a mercenary's block lay over the words of the folded character's block, and long buffs' names were cut.
