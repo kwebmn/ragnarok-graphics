@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.75 — what's new · 2027-01-02
+
+- The looks of the HP bars, of the experience for a monster and of the place's name are chosen in the "Simple" mode too: Alt+O → "Interface" → "HP bars", "Experience for a monster", "The place's name on entering it". The notes of beta.74 promised it before it was there.
+- The flash at the end of the experience bar is soft now: it was a white rectangle.
+- The cards of "Checking now" give buttons when a setting has several looks. A switch stood there and said "off" while the look was on.
+- After a pause in a fight the experience for the first monster is no longer written in the chat twice.
+
 # uaRO Graphics 3.0.29-beta.74 — what's new · 2027-01-02
 
 - A monster's experience now flies into its bar: the gold and the blue number stand over it, then fly down, and the experience bar at the bottom of the screen flashes at its end and grows. With those bars off the numbers rise as before.
