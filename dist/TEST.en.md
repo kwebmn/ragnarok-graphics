@@ -1,3 +1,12 @@
+# uaRO Graphics 3.0.29-beta.78 — what's new · 2027-01-02
+
+- The experience strip at the bottom of the screen is now large and says what it is about: the level, the per cent, how much experience there is and how much is needed, what is left to the next level and how long it will take at your pace. A kill's experience shows there for a moment too.
+- Its look is your choice: Alt+O → "Simple" → "Interface" → "Experience at the bottom": one row with numbers, two rows with numbers, or two thin lines as before. Its size is in the "Full" mode: "Panels on the screen" → "Size of these bars".
+- The chat, the skill bar and the other panels at the bottom edge stand over this strip, not under it.
+- The experience now shows over the first monster killed after entering the game and over the one that brings a new level.
+- When several monsters fall side by side, their experience numbers no longer lie on each other: they get one number in the middle.
+- The "Hunt panel" and the "Boss timers" no longer cover the minimap's list of monsters, and the party's and the mercenary's blocks no longer cover the lower row of buttons in the character block.
+
 # uaRO Graphics 3.0.29-beta.77 — what's new · 2027-01-02
 
 - Monsters killed by a skill on the ground (Storm Gust, Meteor Storm, Arrow Shower, traps) now show their experience too: each its own number, flying off it. Monsters that fall together in one pile have one number for them all.
