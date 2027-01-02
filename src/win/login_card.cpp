@@ -21,6 +21,7 @@
 #include "core/shelf_toast.hpp"
 #include "core/login_hints.hpp"
 #include "core/login_snow.hpp"
+#include "core/net_reconnect.hpp"
 #include "core/settings/strings.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/game_window.hpp"
@@ -35,6 +36,7 @@
 #include "win/log.hpp"
 #include "win/map_entry_hook.hpp"
 #include "win/msg_box.hpp"
+#include "win/net_trail.hpp"
 #include "win/game_logins.hpp"
 #include "win/login_continue.hpp"
 #include "win/login_refusal.hpp"
@@ -72,7 +74,6 @@ constexpr uint32_t kFirstField = 0x60, kSecondField = 0x64, kMaskAt = 0x50, kRem
 // 3.0.11-beta.173: the game's chosen login server (FUN_004F3A10 from sclientinfo's connection): its address and port
 // words
 constexpr uint32_t kServerAddress = 0x6BD370, kServerPort = 0x6BD374;
-constexpr ULONGLONG kRetryForMs = 10 * 60 * 1000;  // a login not answered tried again for 10 minutes at most
 const wchar_t kRegister[] = L"https://uaro.kiev.ua/account/register";
 const wchar_t kForgot[] = L"https://uaro.kiev.ua/account/forgot";  // 3.0.11-beta.172: a refused password's action
 using LengthFn = int(__attribute__((thiscall)) *)(uint32_t edit);
@@ -129,8 +130,9 @@ struct State {
     bool status = true;
     std::string seenAccount, seenPassword;  // the game's fields' words as last seen (its code page) - never logged
     std::string tryAccount, tryPassword;    // the login sent (the window gone since)
-    bool hadWindow = false, connectFailed = false;
-    ULONGLONG failedAt = 0, firstFailAt = 0, probeAt = 0;
+    bool hadWindow = false;
+    srvstatus::Again again;  // 3.0.29-beta.72: its rules in the core
+    ULONGLONG probeAt = 0;
     loginchrome::Layout chrome;
     loginchrome::Show chromeShow;
     std::string chromeKey;
@@ -160,6 +162,7 @@ struct State {
     std::string dropKey;
     std::string toast, toastLogin;  // «kweb додано на полицю», the login «Скасувати» takes off
     ULONGLONG toastUntil = 0;
+    uint32_t backTold = 0;  // 3.0.29-beta.72: the notice (its time) whose words the toast said last
     float toastK = 0, toastScale = 1;
     int toastW = 0, toastH = 0;
     shelftoast::Layout toastLayout;
@@ -292,21 +295,66 @@ void caretOf(State& s) {
     s.fields.caretAt = s.caret.at, s.fields.caretFrom = s.caret.anchor;
 }
 
-// 3.0.11-beta.173: the login the server could not be reached for, sent again - its words put back into the game's
-// fields (none focused meanwhile: the focused field's words would come from the keys' buffer) and its Enter
-// The game's login window's fields set (its own SetText: the keys go on as typed), the focus off them
-void putFields(const State& s, uint32_t window, const std::string& account, const std::string& password) {
+// The game's login window's fields set (its own SetText: the keys go on as typed), the focus off them (the focused
+// field's words would come from the keys' buffer). 3.0.29-beta.72: what they hold is known from here on - a login sent
+// at once takes the window away before the next frame reads them (one sent again lost its password so, and its second
+// try was the last: 15 of the 21 in the players' reports)
+void putFields(State& s, uint32_t window, const std::string& account, const std::string& password) {
     gamewnd::unfocus();
     gameedit::set(read32(window + s.places.account), account);
     gameedit::set(read32(window + s.places.password), password);
+    s.seenAccount = account;
+    s.seenPassword = password;
 }
 
 void pressEnter(uint32_t window) { gamewnd::press(window, lc::gameButton(lc::Part::Enter)); }
 
+// 3.0.29-beta.72: the game's login window gone - the login on its way is what its fields held
+void wentOut(State& s) {
+    if (s.seenAccount != s.tryAccount) s.again.stop();  // another one: a row of its own
+    s.again.sent();
+    s.tryAccount = s.seenAccount;
+    s.tryPassword = s.seenPassword;
+    s.hadWindow = false;
+}
+
+// 3.0.11-beta.203: on to the map by itself - the veil over the way in
+void raiseVeil(State& s, const std::string& name, const std::string& line, const char* why) {
+    Veil& v = s.veil;
+    v.on = true;
+    v.since = GetTickCount64();
+    v.texts.title = say(settings::Text::EnterVeilTitle);
+    v.texts.name = name;  // UTF-8, as the shelf keeps it
+    v.texts.line = line;
+    LOG_INFO("login: the veil «%s» over the way into the game (%s)", v.texts.title.c_str(), why);
+}
+
+// 3.0.11-beta.173: the login the server could not be reached for, sent again - its words put back into the game's
+// fields and its Enter
 void sendAgain(State& s, uint32_t window) {
     putFields(s, window, s.tryAccount, s.tryPassword);
-    LOG_INFO("login: the server did not answer - the login sent again");
+    LOG_INFO("login: the server %s - the login sent again",
+             s.again.why() == srvstatus::State::NotReady ? "was not ready" : "did not answer");
+    if (!s.autoName.empty())
+        raiseVeil(s, s.autoName, s.veil.texts.name == s.autoName ? std::string(s.veil.texts.line) : "", "once more");
     pressEnter(window);
+}
+
+// 3.0.29-beta.72: the login taken, its character chosen, the map server away - the way in again from the login on: the
+// shelf's password and the same character, past the select by itself. False: nothing to do it with
+bool enterAgain(State& s) {
+    if (!s.recordPending || s.loggedIn.empty()) return false;
+    const accounts::LastChar c = charselectwin::entered();
+    const uint64_t hash = accounts::loginHash(s.loggedIn);
+    for (const accounts::Account& a : accountsstore::shelf().list) {
+        if (accounts::loginHash(a.login) != hash) continue;
+        if (c.slot < 0 || c.name.empty() || !accounts::planFor(a, false, false).enterAtOnce) return false;
+        s.tryAccount = s.oneClick = a.login;
+        s.tryPassword = a.password;
+        s.autoName = c.name;
+        return true;
+    }
+    return false;
 }
 
 // The game's chosen login server: its address and port (after the server select; before it the exe's own)
@@ -343,10 +391,8 @@ srvstatus::Line statusLine(State& s) {
     const serverprobe::Result r = serverprobe::result();
     const auto online = reference::online();
     const int players = online && reflive::fresh(*online, (long long)(std::time(nullptr))) ? online->online : -1;
-    const int since = int((now - s.failedAt) / 1000);
-    const int retryIn = s.connectFailed ? std::max(1, srvstatus::kProbeSec - since) : 0;
-    return srvstatus::line(s.connectFailed ? srvstatus::State::Down : r.state, r.pingMs, players, retryIn,
-                           language());
+    return srvstatus::line(s.again.waits() ? s.again.why() : r.state, r.pingMs, players,
+                           s.again.waits() ? s.again.left(now) : 0, language());
 }
 
 // 3.0.11-beta.173: the strip at the screen's foot - the server's status; 3.0.11-beta.174: the language's «УКР / РУС /
@@ -469,6 +515,22 @@ void recordEntered(State& s, const std::string& map) {
     LOG_INFO("login: the shelf's %016llx entered with the character in slot %d on %s%s",
              (unsigned long long)accounts::loginHash(s.loggedIn), c.slot, map.c_str(), saved ? "" : " - not saved");
 }
+
+// 3.0.29-beta.72: @autotrade ends the game by notice 15 (uAthena's atcommand.c; a game master's @kick sends 0x018B),
+// which has no box of its own (core/net_reconnect withoutBox) - back at the login without a word: said here, till the
+// next login
+void sayWhyBack(State& s) {
+    nettrail::Drop d;
+    if (!nettrailwin::lastDrop(nettrail::kNoticeJoinMs, d) || !reconnect::withoutBox(d) || d.ms == s.backTold) return;
+    s.backTold = d.ms;
+    s.toast = reconnect::words(d, language());
+    s.toastLogin.clear();
+    s.toastUntil = GetTickCount64() + shelftoast::kWordsMs;
+    LOG_INFO("login: the game left the map without a box of its own - %s", s.toast.c_str());
+}
+
+// «Скасувати» beside a login just put on the shelf; the words of sayWhyBack() have nothing to undo
+std::string undoWord(const State& s) { return s.toastLogin.empty() ? std::string() : say(settings::Text::ShelfUndo); }
 
 // 3.0.11-beta.175: «Скасувати» - the login just put on the shelf taken off again
 void undoShelf(State& s) {
@@ -727,6 +789,7 @@ void shelfFrame(State& s, HWND game, double k, int targetWidth, int targetHeight
     if (s.recordPending && !selectUp)
         if (const std::string map = readGameMap(); !map.empty()) {
             s.recordPending = false;
+            s.again.stop();
             recordEntered(s, map);
         }
     s.toastK = float(k);
@@ -736,7 +799,7 @@ void shelfFrame(State& s, HWND game, double k, int targetWidth, int targetHeight
     const bool showing = !s.toast.empty() && GetTickCount64() < s.toastUntil && k > 0 && targetWidth > 0;
     if (showing && game) {
         s.toastLayout =
-            shelftoast::layout(targetWidth, targetHeight, s.toastScale, s.toast, say(settings::Text::ShelfUndo));
+            shelftoast::layout(targetWidth, targetHeight, s.toastScale, s.toast, undoWord(s));
         const shelftoast::Layout& L = s.toastLayout;
         keepMouse(Blocker::ShelfToast, game, targetWidth, targetHeight, L.x, L.y, L.w, L.h);
         s.toastBlocked = true;
@@ -796,7 +859,7 @@ void shelfFrame(State& s, HWND game, double k, int targetWidth, int targetHeight
             const shelftoast::Layout& L = s.toastLayout;
             c.w = float(L.w), c.h = float(L.h), c.op = fade;
             c.rect(c.under, L.pill, L.pill.h / 2, 0x10141C, 0.94f, 0xC9A55B, s.toastHot ? 0.75f : 0.55f, L.s);
-            for (const shelftoast::Words& w : shelftoast::words(L, s.toast, say(settings::Text::ShelfUndo), s.toastHot))
+            for (const shelftoast::Words& w : shelftoast::words(L, s.toast, undoWord(s), s.toastHot))
                 c.words.push_back(uisheet::Word{w.box.x, w.box.y, w.box.w, w.box.h, w.px, w.box.h, w.text,
                                                 c.rgba(w.rgb, 1), w.bold ? "word bold" : "word"});
         });
@@ -850,13 +913,13 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
     }
     const uint32_t window = kLogin.now();
     if (s.hadWindow && !window) {  // 3.0.11-beta.173: the window gone - the login sent (or the game left it)
-        s.tryAccount = s.seenAccount;
-        s.tryPassword = s.seenPassword;
+        wentOut(s);
         s.pendingShelf = s.tookLast && !s.tryAccount.empty();  // 3.0.11-beta.175: waits for the character select
         loginshelfwin::classic(false);  // 3.0.11-beta.176: the next login screen the shelf again
+        if (s.toastLogin.empty()) s.toastUntil = 0;  // 3.0.29-beta.72: a new login - the last one's end said enough
     }
     if (window && !s.hadWindow) {  // the window back: refused, not reached, or back from the game
-        s.pendingShelf = false;
+        s.pendingShelf = s.recordPending = false;
         s.makeCharAfter = false;
         if (!s.loggedIn.empty()) {  // 3.0.11-beta.178: this game plays no login now
             gamelogins::left();
@@ -864,6 +927,7 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
         }
     }
     s.hadWindow = window != 0;
+    if (on) sayWhyBack(s);
     shelfFrame(s, game, k, targetWidth, targetHeight);
     s.places = window ? placesOf(window) : lc::FieldPlaces{};
     if (on && window && !s.places.known() && !s.toldUnknown) {
@@ -876,7 +940,10 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
                  unsigned(s.places.account), unsigned(s.places.password));
     }
     const bool take = on && s.places.known();
-    if (!on) s.tookLast = false;
+    if (!on) {
+        s.tookLast = false;
+        s.again.stop();
+    }
     if (take && window) s.tookLast = true;
     s.game.hold(window, take, kLoginWindow);
     if (!take || !window || !game || k <= 0 || targetWidth <= 0 || targetHeight <= 0) {
@@ -894,19 +961,27 @@ static void frameInner(HWND game, bool on, bool status, bool news, loginview::Vi
     s.fields.addShelf = accountsstore::shelf().addAfterLogin;  // 3.0.11-beta.175
     s.seenAccount = gameedit::raw(read32(window + s.places.account));
     s.seenPassword = gameedit::raw(read32(window + s.places.password));
-    if (s.connectFailed) {  // 3.0.11-beta.173: the server not reached - its login tried again every 8 s
-        const ULONGLONG now = GetTickCount64();
-        const bool retyped = !s.seenAccount.empty() && s.seenAccount != s.tryAccount;
-        if (retyped || now - s.firstFailAt > kRetryForMs || s.tryAccount.empty() || s.tryPassword.empty()) {
-            s.connectFailed = false;
-            LOG_INFO("login: the login not tried again any more (%s)", retyped ? "typed anew" : "given up");
-        } else if (srvstatus::retryLogin(true, true, int((now - s.failedAt) / 1000))) {
-            s.connectFailed = false;
+    if (s.again.waits()) {  // 3.0.11-beta.173: the server not reached - its login tried again every 8 s
+        const uint64_t now = GetTickCount64();
+        const bool retyped = (!s.seenAccount.empty() && s.seenAccount != s.tryAccount) ||
+                             (!s.seenPassword.empty() && s.seenPassword != s.tryPassword);
+        const bool elsewhere =  // ... meanwhile: sent again it would throw that window out
+            ::uagfx::gamelogins::windowOf(gamelogins::others(), accounts::loginHash(s.tryAccount)) != 0;
+        if (retyped || elsewhere || s.again.over(now) || s.tryAccount.empty() || s.tryPassword.empty()) {
+            s.again.stop();
+            wipe(s.tryPassword);
+            s.oneClick.clear();
+            s.autoName.clear();
+            LOG_INFO("login: the login not tried again any more (%s)",
+                     retyped ? "typed anew" : elsewhere ? "played in another game window" : "given up");
+        } else if (s.again.due(now, serverprobe::result().state)) {
+            s.again.sent();
             sendAgain(s, window);
             return;
         }
     }
     if (const auto seen = loginrefusal::take()) {  // 3.0.11-beta.172: the server's refusal - under its field
+        s.again.stop();
         const loginerr::Refusal r = loginerr::refusal(seen->code);
         // 3.0.11-beta.176: a shelf row's password refused - not sent again by itself until a login goes through
         if (r.field == loginerr::Field::Password && !s.oneClick.empty() &&
@@ -1268,8 +1343,6 @@ bool loginWith(const accounts::Account& a, bool stopAtSelect, const std::string&
     for (const auto& b : gamelogins::others()) busy = busy || b.login == hash;
     const accounts::Plan p = accounts::planFor(a, stopAtSelect || GetKeyState(VK_SHIFT) < 0, busy);
     putFields(s, window, a.login, p.fillPassword ? a.password : std::string());
-    s.seenAccount = a.login;  // the window may go before the next frame reads them
-    s.seenPassword = p.fillPassword ? a.password : std::string();
     s.key.clear();
     if (!p.enterAtOnce) {  // the card shows it: its password to type, or «Увійти» pressed knowingly (another window)
         loginshelfwin::classic(true);
@@ -1287,17 +1360,12 @@ bool loginWith(const accounts::Account& a, bool stopAtSelect, const std::string&
                                               : p.autoCharacter     ? a.last.name
                                                                     : std::string();
     LOG_INFO("login: the shelf's %016llx sent with one click%s", hash, p.autoCharacter ? " («Одразу в гру»)" : "");
-    if (!s.autoName.empty()) {  // 3.0.11-beta.203: on to the map by itself - under the veil
-        Veil& v = s.veil;
-        v.on = true;
-        v.since = GetTickCount64();
-        v.texts.title = say(settings::Text::EnterVeilTitle);
-        v.texts.name = s.autoName;  // UTF-8, as the shelf keeps it
-        v.texts.line = s.autoName == a.last.name
-                           ? a.last.job + (a.last.level > 0 ? " \xC2\xB7 " + std::to_string(a.last.level) : "")
-                           : std::string();
-        LOG_INFO("login: the veil «%s» over the way into the game", v.texts.title.c_str());
-    }
+    if (!s.autoName.empty())  // 3.0.11-beta.203: on to the map by itself - under the veil
+        raiseVeil(s, s.autoName,
+                  s.autoName == a.last.name
+                      ? a.last.job + (a.last.level > 0 ? " \xC2\xB7 " + std::to_string(a.last.level) : "")
+                      : std::string(),
+                  "«Одразу в гру»");
     pressEnter(window);
     return true;
 }
@@ -1306,15 +1374,7 @@ bool veilOn() { return state().veil.on; }
 
 void veilOver(const std::string& name, const std::string& line) {
     State& s = state();
-    if (!s.on) return;  // the login's new look off: the game's own way in
-    Veil& v = s.veil;
-    v.on = true;
-    v.since = GetTickCount64();
-    v.texts.title = say(settings::Text::EnterVeilTitle);
-    v.texts.name = name;
-    v.texts.line = line;
-    LOG_INFO("login: the veil «%s» over the way into the game («Увійти» in the character select)",
-             v.texts.title.c_str());
+    if (s.on) raiseVeil(s, name, line, "«Увійти» in the character select");  // ... off: the game's own way in
 }
 
 bool active() {
@@ -1322,15 +1382,20 @@ bool active() {
     return s.on && s.tookLast;
 }
 
+std::string sending() { return state().tookLast ? state().seenAccount : std::string(); }
+
 void relogin() { state().reloginAt = GetTickCount64(); }
 
-void connectFailed() {
+bool connectFailed(srvstatus::State why) {
     State& s = state();
-    const ULONGLONG now = GetTickCount64();
-    if (!s.connectFailed && (s.firstFailAt == 0 || now - s.failedAt > kRetryForMs)) s.firstFailAt = now;
-    s.connectFailed = true;
-    s.failedAt = now;
-    LOG_INFO("login: the server could not be reached - tried again in %d s", srvstatus::kProbeSec);
+    if (!active() || !s.status) return false;
+    const bool early = why == srvstatus::State::NotReady;
+    if (s.hadWindow) wentOut(s);  // answered before the next frame has seen the window gone
+    else if (!s.pendingShelf && !(early && enterAgain(s))) return false;
+    s.again.failed(GetTickCount64(), why);
+    LOG_INFO("login: the server %s - tried again in %d s", early ? "is not ready yet" : "could not be reached",
+             srvstatus::kProbeSec);
+    return true;
 }
 
 const std::string& account() { return state().lastTyped; }

@@ -123,6 +123,52 @@ TEST(trail_a_notice_and_the_end_after_it_are_one_drop) {
     CHECK(!t.dropPending(1200 + nettrail::kNoticeJoinMs));
 }
 
+// 3.0.29-beta.72: the game shows «Someone has Logged in with this ID.» at the notice itself - what it was is asked for
+// then, not three seconds later when the drop is told
+TEST(trail_a_notice_is_there_to_ask_for_before_it_is_told) {
+    const uint8_t notice[3] = {0x81, 0x00, 2};
+    nettrail::Trail t;
+    login(t, 0, 100);
+    CHECK(!t.untold());
+    t.ownShop(true);
+    t.packet(1000, Mode::Game, 0x0081, notice, sizeof notice);
+    CHECK(!t.dropPending(1000));  // its connection's end is waited for
+    const nettrail::Drop* d = t.untold();
+    CHECK(d != nullptr);
+    if (!d) return;
+    CHECK_EQ(int(d->ms), 1000);
+    CHECK(d->notice && d->vending);
+    CHECK_EQ(d->noticeCode, 2);
+    CHECK_EQ(int(d->mode), int(Mode::Game));
+    CHECK_EQ(int(d->role), int(Role::Zone));
+    CHECK(d->ageMs > 0);
+    t.received(1200, 108, 0, 0);
+    t.closed(1200, 108, Closer::AfterRecv);
+    t.polled(1200, Mode::Game, false);
+    d = t.untold();
+    CHECK(d != nullptr && d->noticeCode == 2 && d->ms == 1000);  // joined with its end: the same one
+    t.takeDrop();
+    CHECK(!t.untold());
+}
+
+// 3.0.29-beta.72: at the login it is the server asked last that answers - the account server before the characters'
+TEST(trail_a_notice_at_the_login_is_of_the_server_asked_last) {
+    const uint8_t closed[3] = {0x81, 0x00, 1};
+    nettrail::Trail t;
+    t.connected(1000, 100, kIp, 6900, Role::Account, true, 0);
+    t.packet(1030, Mode::Login, 0x0081, closed, sizeof closed);
+    const nettrail::Drop* d = t.untold();
+    CHECK(d && d->notice && d->noticeCode == nettrail::kNoticeClosed);
+    CHECK(d && d->mode == Mode::Login && d->role == Role::Account && d->ms == 1030);
+    nettrail::Trail u;
+    u.connected(1000, 100, kIp, 6900, Role::Account, true, 0);
+    u.closed(1100, 100, Closer::Game);
+    u.connected(1110, 104, kIp, 6121, Role::Char, true, 0);
+    u.packet(1300, Mode::Login, 0x0081, closed, sizeof closed);
+    d = u.untold();
+    CHECK(d && d->notice && d->role == Role::Char);
+}
+
 TEST(trail_the_players_own_leaving_is_no_drop) {
     nettrail::Trail t;
     login(t, 0, 100);

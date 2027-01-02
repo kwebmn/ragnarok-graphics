@@ -10383,12 +10383,9 @@ constexpr Entry kTexts[] = {
     {Text::DropGm, "A game master disconnected you.", "Вас від'єднав ігровий майстер.", "Вас отключил игровой мастер."},
     // 3.0.25-beta.19 (R-TWJ76D, R-KQNW22): the server's @autotrade - notice 15 with one's own shop open
     {Text::DropAutotrade,
-     "Your shop trades on without you (@autotrade): the server closed the game's connection, as it does for every "
-     "shop left to itself. A new login to this account closes the shop.",
-     "Ваша лавка торгує далі без вас (@autotrade): сервер закрив з'єднання гри, як і для кожної лавки, залишеної "
-     "самій собі. Новий вхід у цей акаунт закриє лавку.",
-     "Ваша лавка торгует дальше без вас (@autotrade): сервер закрыл соединение игры, как и для каждой лавки, "
-     "оставленной самой себе. Новый вход в этот аккаунт закроет лавку."},
+     "Your shop trades on without you (@autotrade). Logging in to this account again closes it.",
+     "Ваша лавка торгує далі без вас (@autotrade). Новий вхід у цей акаунт закриє її.",
+     "Ваша лавка торгует дальше без вас (@autotrade). Новый вход в этот аккаунт закроет её."},
     {Text::DropStillOnline, "The server still remembered your last login - log in again in a few seconds.",
      "Сервер ще пам'ятав попередній вхід — увійдіть ще раз за кілька секунд.",
      "Сервер ещё помнил прошлый вход — войдите ещё раз через несколько секунд."},
@@ -12434,6 +12431,18 @@ constexpr Entry kTexts[] = {
     {Text::PanelNoServer, "No connection", "Немає зв'язку", "Нет связи"},
     {Text::ItemsUnknown, "not identified, use a Magnifier first", "не опізнано — спершу використайте Magnifier",
      "не опознано — сначала используйте Magnifier"},
+    // 3.0.29-beta.72 (core/net_reconnect): this login taken by the player's own other game window; the account or the
+    // character server while the one behind it is not up
+    {Text::DropOwnWindow,
+     "You logged in with this account in game window {1} of this computer - the server keeps only one of them.",
+     "Ви увійшли цим логіном у вікні гри {1} на цьому комп'ютері — сервер залишає лише один вхід.",
+     "Вы вошли этим логином в окне игры {1} на этом компьютере — сервер оставляет только один вход."},
+    {Text::DropNotReady,
+     "The game's servers are not ready yet - a restart or maintenance. Try again in a few minutes.",
+     "Сервери гри ще не готові — перезапуск або технічні роботи. Спробуйте ще раз за кілька хвилин.",
+     "Серверы игры ещё не готовы — перезапуск или технические работы. Попробуйте ещё раз через несколько минут."},
+    {Text::LoginStatusNotReady, "The servers are not ready yet - trying again in {1} s",
+     "Сервери ще не готові — пробуємо ще раз через {1} с", "Серверы ещё не готовы — пробуем ещё раз через {1} с"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

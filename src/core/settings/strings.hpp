@@ -1344,7 +1344,7 @@ enum class Text : uint16_t {
     CameraPortalBehind, CameraPortalBehindHint,  // 3.0.29-beta.67
     FxFixShields, FxFixShieldsHint,  // 3.0.29-beta.70: [effects] fix_shields
     PanelNoServer,  // 3.0.29-beta.71: a game window's card whose character has no server any more
-    ItemsUnknown,   // 3.0.29-beta.72
+    ItemsUnknown, DropOwnWindow, DropNotReady, LoginStatusNotReady,  // 3.0.29-beta.72
     Count
 };
 

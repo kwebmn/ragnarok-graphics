@@ -38,6 +38,9 @@ constexpr uint16_t kNoticeId = 0x0081, kRestartAck = 0x00B3, kQuitAck = 0x018B;
 // window when it took the login (core/game_logins takenBy) within kOwnWindowMs of it: not a drop to report
 constexpr int kNoticeOtherLogin = 2;
 constexpr uint32_t kOwnWindowMs = 15000;
+// 3.0.29-beta.72: 1 - the account or the character server while the server behind it is not up (uAthena's login.c,
+// char.c), or the map server's daily play-time limit (core/play_limit); 15 - a game master's or @autotrade's
+constexpr int kNoticeClosed = 1, kNoticeLeave = 15;
 
 struct Event {
     uint32_t ms = 0;  // the game's clock (GetTickCount)
@@ -107,6 +110,9 @@ struct Drop {
     // (core/net_reconnect nightlyRestart, Cause::NightlyRestart)
     uint32_t ip = 0;
     bool nightly = false;
+    // 3.0.29-beta.72: the player's own other game window that took this login (core/game_logins takenBy) - told by the
+    // caller; 0 none
+    int ownWindow = 0;
 };
 
 // 3.0.27-beta.7 (R-NVPVTJ, R-MVAQD7, R-4J8WS6; the owner's «делай» 16.12): the dropped connection went to this
@@ -143,6 +149,10 @@ public:
     // 3.0.25-beta.19: whether the character's own shop is open - told by the caller before a notice's packet
     void ownShop(bool open) { shop_ = open; }
     Drop takeDrop();
+    // 3.0.29-beta.72: the drop not taken yet, null - none. A notice is told kNoticeJoinMs later, once its connection's
+    // end has come - the game shows its box at the notice itself: the cause under it came too late, never seen in the
+    // players' reports for «Someone has Logged in with this ID.» and the play limit's «Server Closed.»
+    const Drop* untold() const { return pending_ ? &drop_ : nullptr; }
     // 3.0.29-beta.71: the map server's connection ended - lost, or by the server's notice - and no new one was begun:
     // the character stands in a world no server answers for, whatever the game's window still shows
     bool mapLost() const { return mapLost_; }

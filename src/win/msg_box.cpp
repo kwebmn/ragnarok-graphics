@@ -43,8 +43,8 @@ constexpr uint32_t kErrorClass = 0x697940, kWaitClass = 0x6978A8, kEnterAnswer =
 // 3.0.11-beta.172: the words the game asks with to open ragnarok.co.kr (FUN_005A40C0); the answers ErrorMsg returns
 constexpr uintptr_t kKoreanSiteAsk = 0x6D8258, kKoreanSiteAsk2 = 0x6D8210;
 constexpr int kOkAnswer = 0x76, kNoAnswer = 0x77;
-// 3.0.11-beta.173: msgstringtable's «Failed to Connect» line
-constexpr int kNoServerLine = 1;
+// 3.0.11-beta.173: msgstringtable's «Failed to Connect» line; 3.0.29-beta.72: its «Server Closed.»
+constexpr int kNoServerLine = 1, kClosedLine = 4;
 // 3.0.11-beta.196 (the tester: «віконечко пліс вейт, теж треба в загальний стиль переробити» - and the ones «при зміні
 // на "інший персонаж"»): the game's own «Please wait...» - UI window 6 (class 0x698370, MakeWindow puts it in the
 // manager's list + 0x38 with no field of its own; its words msgstringtable's 0x79) - as the wait's card too
@@ -118,11 +118,20 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
         return kNoAnswer;
     }
     // 3.0.11-beta.173: «Failed to Connect to Server.» for a login the new card took - answered unseen, the card's
-    // status line says it and the login is sent again by itself
-    if (loginwin::active() && !read32(kBoxAt) && text == gamewnd::message(kNoServerLine)) {
-        if (s.told++ < 30) LOG_INFO("messages: «Failed to Connect to Server.» for the login - on the card's line");
-        loginwin::connectFailed();
-        return kOkAnswer;
+    // status line says it and the login is sent again by itself. 3.0.29-beta.72: «Server Closed.» on the way in too -
+    // the servers behind the one asked are not up yet, the next try finds them
+    if (loginwin::active() && !read32(kBoxAt)) {
+        nettrail::Drop d;
+        const bool silent = text == gamewnd::message(kNoServerLine);
+        const bool early = text == gamewnd::message(kClosedLine) && nettrailwin::lastDrop(reconnect::kOwnBoxMs, d) &&
+                           reconnect::tryLater(d);
+        if ((silent || early) &&
+            loginwin::connectFailed(silent ? srvstatus::State::Down : srvstatus::State::NotReady)) {
+            if (s.told++ < 30)
+                LOG_INFO("messages: «%s» for the login - on the card's line",
+                         silent ? "Failed to Connect to Server." : "Server Closed.");
+            return kOkAnswer;
+        }
     }
     // 3.0.11-beta.172: the server's refusal of a login the new login card shows in words - its box answered unseen;
     // the others in the card's words
@@ -173,7 +182,9 @@ int __attribute__((thiscall)) errorMsg(uint32_t manager, const char* text, int k
         // down to a re-login
         nettrail::Drop d;
         s.reloginAt = 0;
-        if (s.kind == ac::Kind::Message && nettrailwin::lastDrop(3000, d)) {
+        // 3.0.29-beta.72: a server's notice too, whose own box comes at once (ownBox)
+        if (s.kind == ac::Kind::Message && nettrailwin::lastDrop(3000, d) &&
+            reconnect::ownBox(d, GetTickCount() - d.ms)) {
             // 3.0.24-beta.31: the server's daily play-time limit's kick in its words (win/play_limit)
             playlimit::Notice limit;
             int pastMin = 0;

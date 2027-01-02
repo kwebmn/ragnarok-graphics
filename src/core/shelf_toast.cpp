@@ -20,14 +20,14 @@ Layout layout(int targetW, int targetH, float scale, const std::string& text, co
     L.s = s;
     const float t = panel::wordsWidth(text, kPx * s, false), u = panel::wordsWidth(undo, kPx * s, true);
     const float dot = panel::wordsWidth("·", kPx * s, false);
-    const float w = kPad * s + t + 2 * kDotGap * s + dot + u + kPad * s;
+    const float w = kPad * s + t + (undo.empty() ? 0 : 2 * kDotGap * s + dot + u) + kPad * s;
     L.w = int(std::ceil(w));
     L.h = int(std::ceil(kH * s));
     L.x = std::max(0, targetW / 2 - L.w / 2);
     L.y = int(std::round(kTop * s));
     L.pill = panel::Box{0, 0, float(L.w), float(L.h)};
     L.text = panel::Box{kPad * s, 0, t + 1, float(L.h)};
-    L.undo = panel::Box{kPad * s + t + 2 * kDotGap * s + dot, 0, u + 2, float(L.h)};
+    if (!undo.empty()) L.undo = panel::Box{kPad * s + t + 2 * kDotGap * s + dot, 0, u + 2, float(L.h)};
     return L;
 }
 
@@ -38,6 +38,7 @@ bool overUndo(const Layout& L, float x, float y) {
 
 std::vector<Words> words(const Layout& L, const std::string& text, const std::string& undo, bool hot) {
     const float px = kPx * L.s;
+    if (L.undo.w <= 0) return {Words{L.text, text, kWords, px, false}};
     const panel::Box dot{L.text.x + L.text.w, 0, L.undo.x - (L.text.x + L.text.w), float(L.h)};
     return {Words{L.text, text, kWords, px, false}, Words{dot, "·", kMuted, px, false},
             Words{L.undo, undo, hot ? kLinkHot : kLink, px, true}};

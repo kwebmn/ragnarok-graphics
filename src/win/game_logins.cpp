@@ -56,26 +56,38 @@ bool alive(uint32_t pid) {
     return running;
 }
 
+int ownWindow() { return wlog::slot() > 0 ? wlog::slot() : 1; }
+
+// 3.0.21-beta.5 (R-KQRYFF): another running game plays this login - the server throws it out now; a line for it to read
+// that it was the player's own other window. With the block held
+void tellTaken(Shared& s, uint64_t hash) {
+    for (const gl::Entry& e : s.table->e)  // the games gone: their entries free
+        if (e.pid && !alive(e.pid)) gl::take(*s.table, e.pid);
+    int other = 0;
+    for (const gl::Entry& e : s.table->e)
+        if (e.pid && e.pid != GetCurrentProcessId() && e.login == hash) other = int(e.seq);
+    if (!other || !s.taken) return;
+    gl::putTaken(*s.taken, hash, uint32_t(ownWindow()), GetCurrentProcessId(), GetTickCount64());
+    LOG_INFO("login: game window %d plays this login - told that this one takes it (the server throws it out there)",
+             other);
+}
+
 }  // namespace
+
+void asking(const std::string& login) {
+    Shared& s = shared();
+    if (!s.table || login.empty()) return;
+    const Held held(s.lock);
+    tellTaken(s, accounts::loginHash(login));
+}
 
 void accepted(const std::string& login) {
     Shared& s = shared();
     if (!s.table) return;
     const Held held(s.lock);
-    for (const gl::Entry& e : s.table->e)  // the games gone: their entries free
-        if (e.pid && !alive(e.pid)) gl::take(*s.table, e.pid);
-    const int window = wlog::slot() > 0 ? wlog::slot() : 1;
     const uint64_t hash = accounts::loginHash(login);
-    // 3.0.21-beta.5 (R-KQRYFF): another running game plays this login - the server throws it out now; a line for it
-    // to read that it was the player's own other window
-    int other = 0;
-    for (const gl::Entry& e : s.table->e)
-        if (e.pid && e.pid != GetCurrentProcessId() && e.login == hash) other = int(e.seq);
-    if (other && s.taken) {
-        gl::putTaken(*s.taken, hash, uint32_t(window), GetCurrentProcessId(), GetTickCount64());
-        LOG_INFO("login: this login was played in game window %d - the server throws it out there (told it that "
-                 "this window took it)", other);
-    }
+    tellTaken(s, hash);
+    const int window = ownWindow();
     s.mine = hash;
     const int at = gl::put(*s.table, GetCurrentProcessId(), window, hash);
     if (at < 0) LOG_INFO("login: the games' shared logins block is full");

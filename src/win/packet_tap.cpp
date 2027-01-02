@@ -26,6 +26,7 @@
 #include <cstring>
 
 #include "core/game_packets.hpp"
+#include "core/net_trail.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/char_block.hpp"
 #include "win/exp_gain.hpp"
@@ -188,6 +189,12 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     // 3.0.29-beta.70 (R-9F5ZP6): of two NPCs at once the one that waits keeps the window
     const bool shown = npcturnswin::packet(id, const_cast<uint8_t*>(packet));
     nettrailwin::packet(nettrail::Mode::Game, id, packet, 4);  // 3.0.20-beta.60: the connections' trail
+    // 3.0.29-beta.72: the server's own notice ends the connection too - the game shuts its socket by itself then and
+    // polls it as fine (poll above), so a kick was never told from behind; not the player's own other window's login
+    if (id == nettrail::kNoticeId) {
+        nettrail::Drop d;
+        if (nettrailwin::lastDrop(1000, d) && !d.ownWindow) notifier::disconnected();
+    }
     netwatchwin::packet(connection, id, packet);  // 3.0.11-beta.122: the connection watched, the position fixes
     groundunitswin::packet(id, packet);           // 3.0.11-beta.143: the own walls and pillars standing
     groundwin::packet(id, packet);  // 3.0.11-beta.283: the items on the ground

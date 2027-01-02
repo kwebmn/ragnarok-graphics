@@ -7,6 +7,7 @@
 
 #include "core/accounts.hpp"
 #include "core/login_view.hpp"
+#include "core/server_status.hpp"
 #include "pad/core/logic/npc_hint.hpp"
 #include "core/frame.hpp"
 
@@ -31,10 +32,15 @@ void frame(HWND game, bool on, bool status, bool news, loginview::View view, uns
            int targetWidth, int targetHeight);
 // 3.0.11-beta.172: the card holds the game's login now (on, the window there, its fields known by their mask)
 bool active();
+// 3.0.29-beta.72: the login the game sends now, as its window showed it last ("" not the card's)
+std::string sending();
 // 3.0.11-beta.172: the login typed into the game's field the last time the card saw it (UTF-8)
 const std::string& account();
-// 3.0.11-beta.173: the game's «Failed to Connect to Server.» for the login (win/msg_box answered it unseen)
-void connectFailed();
+// 3.0.11-beta.173: the game's «Failed to Connect to Server.» for the login (Down); 3.0.29-beta.72: or «Server Closed.»
+// on the way in (NotReady; the character chosen already: the shelf's password and the same character again). True: told
+// on the card's status line, the login sent again by itself - the game's box answered unseen (win/msg_box); false: the
+// box is the player's only word of it (the line off, no login of the card's on its way, no password for it)
+bool connectFailed(srvstatus::State why);
 // 3.0.22-beta.3 (idea 2, core/net_reconnect): the game back at its login after a network drop - the login played last
 // logged in again with «Одразу в гру» once its window shows (a minute at most), if «Полиця» keeps its password
 void relogin();

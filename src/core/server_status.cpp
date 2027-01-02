@@ -1,5 +1,7 @@
 #include "core/server_status.hpp"
 
+#include <algorithm>
+
 #include "core/settings/strings.hpp"
 
 namespace uagfx::srvstatus {
@@ -22,6 +24,11 @@ Line line(State s, int pingMs, int online, int retryIn, settings::Lang lang) {
                              : settings::tr(lang, Text::LoginStatusDownIdle);
         return l;
     }
+    if (s == State::NotReady) {
+        l.rgb = kDown;
+        l.text = settings::fmt(settings::tr(lang, Text::LoginStatusNotReady), {std::to_string(retryIn)});
+        return l;
+    }
     l.rgb = kUp;
     if (online >= 0 && pingMs >= 0)
         l.text = settings::fmt(settings::tr(lang, Text::LoginStatusUp),
@@ -34,8 +41,28 @@ Line line(State s, int pingMs, int online, int retryIn, settings::Lang lang) {
     return l;
 }
 
-bool retryLogin(bool lastFailedToConnect, bool playerPressed, int secsSinceFail) {
-    return lastFailedToConnect && playerPressed && secsSinceFail >= kProbeSec;
+void Again::failed(uint64_t nowMs, State why) {
+    if (!first_ || nowMs - at_ > kForMs) first_ = nowMs;
+    waits_ = true;
+    nobody_ = false;
+    why_ = why;
+    at_ = nowMs;
 }
+
+int Again::left(uint64_t nowMs) const { return std::max(1, kProbeSec - int((nowMs - at_) / 1000)); }
+
+bool Again::due(uint64_t nowMs, State probed) {
+    if (!waits_) return false;
+    const bool there = nobody_ && probed == State::Up;  // back since the last look
+    nobody_ = probed == State::Down;
+    if (there) return true;
+    if (nowMs - at_ < uint64_t(kProbeSec) * 1000) return false;
+    if (!nobody_) return true;
+    why_ = State::Down;
+    at_ = nowMs;
+    return false;
+}
+
+bool Again::over(uint64_t nowMs) const { return waits_ && nowMs - first_ > kForMs; }
 
 }  // namespace uagfx::srvstatus

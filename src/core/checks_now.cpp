@@ -8,6 +8,36 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.72 (core/server_status Again)
+        {"login_again_29b72", "3.0.29-beta.72", "interface.login_status",
+         {"The login while the server is away", "Вхід, поки сервера немає", "Вход, пока сервера нет"},
+         {"During a restart (every night about 03:00 Kyiv time) choose your login on the shelf. The line at the "
+          "screen's foot says that the server does not answer or is not ready yet and counts down; when the server "
+          "is up, you are logged in by yourself, within ten minutes. A problem - the line is gone and nobody logs "
+          "in, or a box \"Server Closed.\" stops the login.",
+          "Під час перезапуску (щоночі близько 03:00 за Києвом) виберіть свій логін на полиці. Рядок унизу екрана "
+          "каже, що сервер не відповідає або ще не готовий, і відлічує секунди; щойно сервер запрацює, вхід "
+          "відбудеться сам, протягом десяти хвилин. Проблема - рядок зник, а входу немає, або вхід зупиняє вікно "
+          "«Server Closed.».",
+          "Во время перезапуска (каждую ночь около 03:00 по Киеву) выберите свой логин на полке. Строка внизу "
+          "экрана говорит, что сервер не отвечает или ещё не готов, и отсчитывает секунды; как только сервер "
+          "заработает, вход произойдёт сам, в течение десяти минут. Проблема - строка исчезла, а входа нет, или вход "
+          "останавливает окно «Server Closed.»."}},
+        // 3.0.29-beta.72 (core/net_trail untold, core/net_reconnect)
+        {"notice_cause_29b72", "3.0.29-beta.72", "interface.messages",
+         {"The reason under the server's message",
+          "Причина під повідомленням сервера",
+          "Причина под сообщением сервера"},
+         {"Log in with this window's login in a second game window: the server throws this one out, and under its "
+          "words stands at once that you logged in in game window 2. After @autotrade the login screen says at its "
+          "top that your shop trades on. A problem - the server's words without a reason, or nothing said after "
+          "@autotrade.",
+          "Увійдіть з логіном цього вікна в другому вікні гри: сервер викине це вікно, і під його словами одразу "
+          "стоїть, що ви увійшли у вікні гри 2. Після @autotrade екран входу вгорі каже, що ваша лавка торгує далі. "
+          "Проблема - слова сервера без причини або після @autotrade нічого не сказано.",
+          "Войдите с логином этого окна во втором окне игры: сервер выбросит это окно, и под его словами сразу "
+          "стоит, что вы вошли в окне игры 2. После @autotrade экран входа вверху говорит, что ваша лавка торгует "
+          "дальше. Проблема - слова сервера без причины или после @autotrade ничего не сказано."}},
         // 3.0.29-beta.72 (core/item_info of)
         {"ammo_place_29b72", "3.0.29-beta.72", "interface.equip",
          {"Arrows put on in \"Equipment\"", "Стріли вдягаються у «Спорядженні»", "Стрелы надеваются в «Снаряжении»"},

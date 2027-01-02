@@ -112,6 +112,116 @@ TEST(net_reconnect_autotrade_is_not_a_game_master) {
     CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
 }
 
+// 3.0.29-beta.72: notice 15 takes the game back to its login without a box of its own - its words are the login
+// screen's, one line there, and no other box that comes within seconds of it gets them
+TEST(net_reconnect_a_notice_without_a_box_of_its_own) {
+    nettrail::Drop d = mapDrop();
+    d.notice = true;
+    d.noticeCode = 15;
+    CHECK(reconnect::withoutBox(d));
+    d.vending = true;
+    CHECK(reconnect::withoutBox(d));
+    for (const settings::Lang l : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru}) {
+        const std::string w = reconnect::words(d, l);
+        CHECK(!w.empty() && w.size() < 180 && w.find('\n') == std::string::npos);
+    }
+    for (const int code : {0, 1, 2, 3, 8, 10}) {
+        d.noticeCode = code;
+        CHECK(!reconnect::withoutBox(d));
+    }
+    d = mapDrop();
+    d.error = 10054;
+    CHECK(!reconnect::withoutBox(d));
+    d = mapDrop();
+    d.notice = true;
+    d.noticeCode = 15;
+    d.mode = nettrail::Mode::Login;  // the login screens' handler 0x5A4BE0 has a box for every code
+    CHECK(!reconnect::withoutBox(d));
+}
+
+// 3.0.29-beta.72: a notice's words belong under the box the game asks for in that very moment, not under another one
+// seconds later; a connection's end is learnt of together with its box, whenever it was told
+TEST(net_reconnect_a_notices_words_are_its_own_boxs_alone) {
+    nettrail::Drop d = mapDrop();
+    d.notice = true;
+    d.noticeCode = 2;
+    CHECK(reconnect::ownBox(d, 0));
+    CHECK(reconnect::ownBox(d, 500));
+    CHECK(!reconnect::ownBox(d, 501));
+    d.noticeCode = 15;  // no box of its own at all
+    CHECK(!reconnect::ownBox(d, 0));
+    d = mapDrop();
+    d.closedByServer = true;
+    CHECK(reconnect::ownBox(d, 2900));
+}
+
+// 3.0.29-beta.72: the player's own second window took the login - not «from another place», which reads as a theft
+TEST(net_reconnect_the_players_own_other_window_is_named) {
+    nettrail::Drop d = mapDrop();
+    d.notice = true;
+    d.noticeCode = nettrail::kNoticeOtherLogin;
+    d.ownWindow = 2;
+    CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
+    CHECK_EQ(reconnect::words(d, settings::Lang::Ru),
+             std::string("Вы вошли этим логином в окне игры 2 на этом компьютере — сервер оставляет только один "
+                         "вход."));
+    d.ownWindow = 0;
+    CHECK(reconnect::words(d, settings::Lang::Ru).find("из другого места") != std::string::npos);
+}
+
+// 3.0.29-beta.72: «Server Closed.» of the account and the character servers - the one behind them is not up yet; the
+// map server's own code 1 is the daily play-time limit's (core/play_limit) or not known
+TEST(net_reconnect_the_servers_not_ready_at_the_login) {
+    nettrail::Drop d;
+    d.mode = nettrail::Mode::Login;
+    d.role = nettrail::Role::Account;
+    d.notice = true;
+    d.noticeCode = 1;
+    CHECK(reconnect::causeOf(d) == Cause::NotReady);
+    d.role = nettrail::Role::Char;
+    CHECK(reconnect::causeOf(d) == Cause::NotReady);
+    CHECK(!reconnect::worthy(d));
+    CHECK_EQ(reconnect::words(d, settings::Lang::Uk),
+             std::string("Сервери гри ще не готові — перезапуск або технічні роботи. Спробуйте ще раз за кілька "
+                         "хвилин."));
+    d.nightly = true;
+    CHECK(reconnect::causeOf(d) == Cause::NightlyRestart);
+    d.nightly = false;
+    d.noticeCode = 2;
+    CHECK(reconnect::causeOf(d) == Cause::OtherLogin);
+    d.noticeCode = 4;  // too many players: the game's box says it itself
+    CHECK(reconnect::causeOf(d) == Cause::ServerNotice);
+    d = mapDrop();
+    d.notice = true;
+    d.noticeCode = 1;
+    CHECK(reconnect::causeOf(d) == Cause::ServerNotice);
+}
+
+// 3.0.29-beta.72: «Server Closed.» before the map is no answer yet - the account server's (no character server behind
+// it) and the character server's (no map server): tried again like a server that does not answer at all
+TEST(net_reconnect_closed_on_the_way_in_is_tried_again) {
+    nettrail::Drop d;
+    d.mode = nettrail::Mode::Login;
+    d.role = nettrail::Role::Account;
+    d.notice = true;
+    d.noticeCode = 1;
+    CHECK(reconnect::tryLater(d));
+    d.nightly = true;
+    CHECK(reconnect::tryLater(d));
+    d.role = nettrail::Role::Char;
+    CHECK(reconnect::tryLater(d));
+    for (const int code : {0, 2, 4, 8, 15}) {  // answers: too many players, the login still held ...
+        d.noticeCode = code;
+        CHECK(!reconnect::tryLater(d));
+    }
+    d.noticeCode = 1;
+    d.notice = false;
+    CHECK(!reconnect::tryLater(d));
+    d.notice = true;
+    d.mode = nettrail::Mode::Game;
+    CHECK(!reconnect::tryLater(d));
+}
+
 // 3.0.27-beta.7 (R-D5SUK7 and 13 more of 5 computers since 17.11; the owner's «делай» 16.12): the server restarts
 // every night at 03:00 Kyiv time (its cron on Europe/Kyiv) - Kyiv's clock from UTC, winter and summer
 TEST(net_reconnect_kyiv_clock_winter_and_summer) {

@@ -14,6 +14,7 @@
 #include "win/game_logins.hpp"
 #include "win/iat.hpp"
 #include "win/log.hpp"
+#include "win/login_card.hpp"
 #include "win/my_shop.hpp"
 #include "win/net_watch.hpp"
 #include "win/play_limit.hpp"
@@ -231,6 +232,17 @@ std::string endOf(const std::string& path, long most) {
     return out;
 }
 
+// What the trail does not know of a drop: the server's nightly restart's minutes by Kyiv's clock, from Windows' UTC
+// (3.0.27-beta.7: the box's words then); 3.0.21-beta.5 (R-KQRYFF): «another one logged in with this account» when
+// another game window of this computer entered with this window's login
+void learn(nettrail::Drop& d) {
+    SYSTEMTIME utc;
+    GetSystemTime(&utc);
+    d.nightly = reconnect::nightlyRestart(reconnect::Utc{utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute});
+    if (d.notice && d.noticeCode == nettrail::kNoticeOtherLogin)
+        d.ownWindow = gamelogins::takenOver(GetTickCount64() - uint64_t(GetTickCount() - d.ms), nettrail::kOwnWindowMs);
+}
+
 // a drop: its file written (the summary first, then the trail) and the settings app asked to send it
 void tell(State& st, const nettrail::Drop& dropped) {
     nettrail::Drop d = dropped;
@@ -258,10 +270,7 @@ void tell(State& st, const nettrail::Drop& dropped) {
                  double(d.gapMs) / 1000.0, slept.c_str(), whole.c_str(),
                  d.stoodAt.empty() ? "(not known)" : d.stoodAt.c_str());
     }
-    // 3.0.27-beta.7: the server's nightly restart's minutes by Kyiv's clock, from Windows' UTC - the box's words then
-    SYSTEMTIME utc;
-    GetSystemTime(&utc);
-    d.nightly = reconnect::nightlyRestart(reconnect::Utc{utc.wYear, utc.wMonth, utc.wDay, utc.wHour, utc.wMinute});
+    learn(d);
     st.last = d;  // 3.0.22-beta.3 (ideas 1, 2)
     st.lastAt = GetTickCount64();
     std::vector<std::string> facts;
@@ -306,14 +315,10 @@ void tell(State& st, const nettrail::Drop& dropped) {
                       : d.error ? (std::string(", error ") + std::to_string(d.error)).c_str() : "",
              double(d.ageMs) / 1000.0, static_cast<unsigned long long>(d.in), static_cast<unsigned long long>(d.out),
              d.ofRole, d.restarts);
-    // 3.0.21-beta.5 (R-KQRYFF): «another one logged in with this account» when another game window of this computer
-    // entered with this window's login - the player's own second window, nothing for the developers
-    if (d.notice && d.noticeCode == nettrail::kNoticeOtherLogin) {
-        const uint64_t at = now - uint64_t(GetTickCount() - d.ms);
-        if (const int by = gamelogins::takenOver(at, nettrail::kOwnWindowMs)) {
-            LOG_INFO("net trail: not sent - game window %d of this computer entered with this window's login", by);
-            return;
-        }
+    // 3.0.21-beta.5 (R-KQRYFF): the player's own second window - nothing for the developers
+    if (d.ownWindow) {
+        LOG_INFO("net trail: not sent - game window %d of this computer entered with this window's login", d.ownWindow);
+        return;
     }
     // 3.0.24-beta.31 (R-MWNRVM and four more of one laptop): the server's daily play-time limit kicked the character
     // - its words came before (win/play_limit): nothing for the developers
@@ -341,6 +346,11 @@ void tell(State& st, const nettrail::Drop& dropped) {
     // nightly restart - its words under the box (core/net_reconnect)
     if (reconnect::causeOf(d) == reconnect::Cause::NightlyRestart) {
         LOG_INFO("net trail: not sent - the server's nightly restart (03:00-03:04 Kyiv time)");
+        return;
+    }
+    // 3.0.29-beta.72: «Server Closed.» at the login screens - the servers were not up yet, nothing of the game's
+    if (reconnect::causeOf(d) == reconnect::Cause::NotReady) {
+        LOG_INFO("net trail: not sent - the servers behind the login were not up (a restart or maintenance)");
         return;
     }
     // 3.0.27-beta.40 (R-ZX92TD, the reports 20.12; the owner's «делай»): the server's notice «another one logged in
@@ -387,8 +397,10 @@ void check(State& st) {
     }
     tell(st, d);
     // 3.0.29-beta.71: this window plays its login no more - the other windows' shelves offer it again without «вже в
-    // грі» (not @autotrade's: the character's shop stands on, a login would close it)
-    if (d.mode == nettrail::Mode::Game && reconnect::causeOf(d) != reconnect::Cause::Autotrade) gamelogins::left();
+    // грі», though the box stands and the login's window is not back yet (win/login_card takes it away then).
+    // 3.0.29-beta.72: a notice's at the notice itself (packet below) - told three seconds later, it took away the login
+    // the player had entered with meanwhile
+    if (d.mode == nettrail::Mode::Game && !d.notice) gamelogins::left();
 }
 
 }  // namespace
@@ -469,14 +481,19 @@ void connected(void* connection, const char* address, nettrail::Role role, bool 
     }
     LOG_INFO("net trail: connection %d - the %s server %s:%u%s", number, nettrail::roleName(role),
              nettrail::ipText(ip).c_str(), unsigned(port), ok ? "" : ", the connect did not start");
+    if (role == nettrail::Role::Account && ok) gamelogins::asking(loginwin::sending());  // 3.0.29-beta.72
 }
 
 void packet(nettrail::Mode mode, uint16_t id, const uint8_t* data, size_t readable) {
     State& st = state();
     if (!st.sameExe) return;
-    Locked l(st);
-    if (id == nettrail::kNoticeId) st.trail.ownShop(myshopwin::open());  // 3.0.25-beta.19: @autotrade's notice
-    st.trail.packet(GetTickCount(), mode, id, data, readable);
+    const bool notice = id == nettrail::kNoticeId;
+    {
+        Locked l(st);
+        if (notice) st.trail.ownShop(myshopwin::open());  // 3.0.25-beta.19: @autotrade's notice
+        st.trail.packet(GetTickCount(), mode, id, data, readable);
+    }
+    if (notice && mode == nettrail::Mode::Game) gamelogins::left();  // 3.0.29-beta.72 (check above)
 }
 
 void polled(nettrail::Mode mode, bool fine) {
@@ -506,7 +523,18 @@ bool mapLost() {
 }
 
 bool lastDrop(unsigned long long withinMs, nettrail::Drop& out) {
-    const State& st = state();
+    State& st = state();
+    bool waits = false;
+    {
+        Locked l(st);
+        const nettrail::Drop* d = st.trail.untold();
+        waits = d && GetTickCount() - d->ms <= withinMs;
+        if (waits) out = *d;
+    }
+    if (waits) {
+        learn(out);
+        return true;
+    }
     if (!st.lastAt || GetTickCount64() - st.lastAt > withinMs) return false;
     out = st.last;
     return true;

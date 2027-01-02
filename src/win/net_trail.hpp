@@ -24,7 +24,8 @@ void beforePoll();  // a mode's loop is about to ask its connection: the reads a
 void polled(nettrail::Mode mode, bool fine);
 // each present: [report] disconnects, the map and whether the game's window is in front - a drop told then
 void frame(bool on, const std::string& map, bool foreground);
-// 3.0.22-beta.3 (ideas 1, 2): the last drop told, if within `withinMs` of now - the game's «Disconnected» box says it
+// 3.0.22-beta.3 (ideas 1, 2): the last drop, if within `withinMs` of now - the game's «Disconnected» box says it;
+// 3.0.29-beta.72: a server's notice from the moment it came, not only once it is told (core Trail::untold)
 bool lastDrop(unsigned long long withinMs, nettrail::Drop& out);
 bool mapLost();  // 3.0.29-beta.71: the character's map server is gone and no new connection begun (core Trail::mapLost)
 

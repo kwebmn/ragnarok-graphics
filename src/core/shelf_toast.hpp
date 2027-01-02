@@ -11,6 +11,9 @@ namespace uagfx::shelftoast {
 // middle for kShowMs after a login was put on the shelf by itself; «Скасувати» takes it off again. The parts that
 // need no Windows; the words by GDI (win/login_card).
 constexpr int kShowMs = 6000;
+// 3.0.29-beta.72: words alone, `undo` empty - why the game is back at its login (core/net_reconnect withoutBox): till
+// the next login, this long at most
+constexpr int kWordsMs = 600000;
 struct Layout {
     float s = 1;
     int x = 0, y = 0, w = 0, h = 0;  // the pill in the target's pixels

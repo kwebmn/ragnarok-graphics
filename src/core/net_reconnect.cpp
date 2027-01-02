@@ -7,14 +7,28 @@ namespace uagfx::reconnect {
 Cause causeOf(const nettrail::Drop& d) {
     if (d.notice) {
         if (d.noticeCode == nettrail::kNoticeOtherLogin) return Cause::OtherLogin;
-        if (d.noticeCode == 15) return d.vending ? Cause::Autotrade : Cause::Gm;
+        if (d.noticeCode == nettrail::kNoticeLeave) return d.vending ? Cause::Autotrade : Cause::Gm;
         if (d.noticeCode == 8) return Cause::StillOnline;
-        return d.nightly ? Cause::NightlyRestart : Cause::ServerNotice;
+        if (d.nightly) return Cause::NightlyRestart;
+        const bool atLogin = d.noticeCode == nettrail::kNoticeClosed && d.mode == nettrail::Mode::Login;
+        return atLogin ? Cause::NotReady : Cause::ServerNotice;
     }
     if (d.nightly) return Cause::NightlyRestart;  // 3.0.27-beta.7: the server's or the network's, in its minutes
     if (d.closedByServer) return Cause::ServerClosed;
     if (d.error) return Cause::Network;
     return Cause::Unknown;
+}
+
+bool tryLater(const nettrail::Drop& d) {
+    return d.notice && d.noticeCode == nettrail::kNoticeClosed && d.mode == nettrail::Mode::Login;
+}
+
+bool withoutBox(const nettrail::Drop& d) {
+    return d.notice && d.noticeCode == nettrail::kNoticeLeave && d.mode == nettrail::Mode::Game;
+}
+
+bool ownBox(const nettrail::Drop& d, uint32_t sinceMs) {
+    return !withoutBox(d) && (!d.notice || sinceMs <= kOwnBoxMs);
 }
 
 namespace {
@@ -73,7 +87,9 @@ void Tries::tried(uint64_t nowMs) {
 std::string words(const nettrail::Drop& d, settings::Lang l) {
     using settings::Text;
     switch (causeOf(d)) {
-        case Cause::OtherLogin: return settings::tr(l, Text::DropOtherLogin);
+        case Cause::OtherLogin:
+            return d.ownWindow > 0 ? settings::fmt(settings::tr(l, Text::DropOwnWindow), {std::to_string(d.ownWindow)})
+                                   : settings::tr(l, Text::DropOtherLogin);
         case Cause::Gm: return settings::tr(l, Text::DropGm);
         case Cause::Autotrade: return settings::tr(l, Text::DropAutotrade);
         case Cause::StillOnline: return settings::tr(l, Text::DropStillOnline);
@@ -82,6 +98,7 @@ std::string words(const nettrail::Drop& d, settings::Lang l) {
         case Cause::ServerClosed: return settings::tr(l, Text::DropServerClosed);
         case Cause::Network: return settings::fmt(settings::tr(l, Text::DropNetwork), {std::to_string(d.error)});
         case Cause::NightlyRestart: return settings::tr(l, Text::DropNightlyRestart);
+        case Cause::NotReady: return settings::tr(l, Text::DropNotReady);
         case Cause::Unknown: break;
     }
     return {};
