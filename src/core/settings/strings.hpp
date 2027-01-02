@@ -1343,6 +1343,7 @@ enum class Text : uint16_t {
     FxSnowToneWhite,  // 3.0.29-beta.65
     CameraPortalBehind, CameraPortalBehindHint,  // 3.0.29-beta.67
     FxFixShields, FxFixShieldsHint,  // 3.0.29-beta.70: [effects] fix_shields
+    PanelNoServer,  // 3.0.29-beta.71: a game window's card whose character has no server any more
     Count
 };
 

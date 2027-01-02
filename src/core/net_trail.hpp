@@ -143,6 +143,9 @@ public:
     // 3.0.25-beta.19: whether the character's own shop is open - told by the caller before a notice's packet
     void ownShop(bool open) { shop_ = open; }
     Drop takeDrop();
+    // 3.0.29-beta.71: the map server's connection ended - lost, or by the server's notice - and no new one was begun:
+    // the character stands in a world no server answers for, whatever the game's window still shows
+    bool mapLost() const { return mapLost_; }
     const std::vector<Link>& links() const { return links_; }
     const std::deque<Event>& events() const { return events_; }
     // the drop in Ukrainian for the report's first words: what, how, when, what was before
@@ -163,6 +166,7 @@ private:
     int numbers_ = 0, restarts_ = 0;
     int roles_[4] = {0, 0, 0, 0};
     bool pending_ = false, ready_ = false, lastPolled_[2] = {false, false}, shop_ = false;
+    bool mapLost_ = false;  // 3.0.29-beta.71
     Drop drop_;
     uint32_t lastPollMs_[2] = {0, 0};
     uint32_t lastAwakeMs_[2] = {kNoClock, kNoClock};  // 3.0.26-beta.26

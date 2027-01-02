@@ -38,6 +38,7 @@
 #include "win/chat_window.hpp"
 #include "win/item_window.hpp"
 #include "win/login_card.hpp"
+#include "win/net_trail.hpp"
 #include "win/pad_assign.hpp"
 #include "win/pad_tiles.hpp"
 #include "win/npc_talk.hpp"
@@ -424,6 +425,8 @@ void WindowSwitch::check(HWND window, bool foreground, const std::string& name, 
     if (mine_.number == 0) mine_.number = uint32_t(wlog::slot() > 0 ? wlog::slot() : shared_.claim());
     if (mine_.number == 0) return;  // eight games run: no place for a ninth
     mine_.flags = fullScreen_ ? 0 : gamewindows::kDrawsBehind;  // on its full screen the game draws only in front
+    // 3.0.29-beta.71: thrown out or cut off, the game stands in its world behind its box - its card says so
+    if (!name.empty() && nettrailwin::mapLost()) mine_.flags |= gamewindows::kNoServer;
     gamewindows::putName(mine_, utf8Of(widened(name, gameCodePage(config))));
     charstatus::Status s;
     gamewindows::putStatus(mine_, !name.empty() && readOwnStatus(s) ? &s : nullptr);

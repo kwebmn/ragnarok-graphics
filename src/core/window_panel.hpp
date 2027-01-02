@@ -35,6 +35,7 @@ struct Standing {
 struct CardBoxes {
     Box plate, name, levels, hp, sp;  // levels w 0: narrowed, no room for them; name and levels w 0 too: icons
     Box number;                       // the window's number: its badge; an icon's upper part
+    Box words;  // 3.0.29-beta.71: where the bars are - what stands there instead of them (Card::noServer)
     float badgeX = 0, badgeY = 0, badgeR = 0;
 };
 struct Geometry {
@@ -81,6 +82,9 @@ struct Card {
     // 3.0.4-beta.4: its character fallen (a red card), hit (orange), whispered to (a blue dot in its corner) -
     // core/game_windows marks()
     bool died = false, hit = false, whisper = false;
+    // 3.0.29-beta.71: its map server is gone - no bars (they would show the last numbers as if it played on), not
+    // fallen nor hit: the words in the bars' place (win/window_panel), an icon's tile a red cross there
+    bool noServer = false;
 };
 struct Picture {
     int width = 0, height = 0;
@@ -237,5 +241,6 @@ inline float baselineDrop(float bigPx, float smallPx) { return 0.375f * (bigPx -
 // A bar's colour (0xRRGGBB): red under 25 % as the game's own gauges (0x4490d0); else green HP, blue SP
 uint32_t barColour(int percent, bool hp);
 constexpr uint32_t kText = 0xECEFF5, kMuted = 0x969EAE, kOnBadge = 0x0F172A;  // the words' colours
+constexpr uint32_t kLost = 0xF87171;  // 3.0.29-beta.71: «no connection» - the bars' red
 
 }  // namespace uagfx::panel

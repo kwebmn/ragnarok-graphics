@@ -194,9 +194,9 @@ void line(Picture& p, float ax, float ay, float bx, float by, float r, uint32_t 
 
 // 3.0.4-beta.4: a card's marks over its plate - fallen: red, hit: orange, whispered to: a blue dot in its corner
 void marks(Picture& p, const Box& plate, float radius, const Card& c, float s, float edge) {
-    if (c.died)
+    if (c.died && !c.noServer)
         roundRect(p, plate, radius, kRed, 50.0f / 255, kRed, 1.0f, edge);
-    else if (c.hit)
+    else if (c.hit && !c.noServer)
         roundRect(p, plate, radius, kOrange, 36.0f / 255, kOrange, 1.0f, edge);
     if (c.whisper) circle(p, plate.x + plate.w - 5 * s, plate.y + 5 * s, 3 * s, kBlue, 1.0f);
 }
@@ -243,6 +243,7 @@ Geometry geometry(int count, Layout layout, float s, int roomWidth) {
             c.badgeY = (y + 10) * s;
             c.hp = Box{(x + 5) * s, (y + 20) * s, (kIcon - 10) * s, 3 * s};
             c.sp = Box{(x + 5) * s, (y + 25) * s, (kIcon - 10) * s, 3 * s};
+            c.words = Box{(x + 5) * s, (y + 19) * s, (kIcon - 10) * s, 9 * s};
             g.cards.push_back(c);
         }
         cornerBox(g);
@@ -282,6 +283,7 @@ Geometry geometry(int count, Layout layout, float s, int roomWidth) {
         c.name = Box{(x + 31) * s, (y + middle - 10) * s, (cw - 41 - (levels > 0 ? levels + 4 : 0)) * s, 20 * s};
         c.hp = Box{(x + 10) * s, (y + bars) * s, (cw - 20) * s, kBar * s};
         c.sp = Box{(x + 10) * s, (y + bars + 8) * s, (cw - 20) * s, kBar * s};
+        c.words = Box{(x + 10) * s, (y + bars - 2) * s, (cw - 20) * s, 17 * s};
         g.cards.push_back(c);
     }
     cornerBox(g);
@@ -632,6 +634,12 @@ void paint(Picture& out, const Geometry& g, const std::vector<Card>& cards, Part
                 roundRect(out, b.plate, 7 * s, kWhite, (c.hover ? 30.0f : 14.0f) / 255, kWhite,
                           (c.hover ? 70.0f : 30.0f) / 255, edge);
             marks(out, b.plate, 7 * s, c, s, edge);
+            if (c.noServer) {  // 3.0.29-beta.71: no room for words - a red cross
+                const float mx = b.words.x + b.words.w / 2, my = b.words.y + b.words.h / 2, arm = 3.2f * s;
+                line(out, mx - arm, my - arm, mx + arm, my + arm, 0.9f * s, kRed, 1.0f);
+                line(out, mx - arm, my + arm, mx + arm, my - arm, 0.9f * s, kRed, 1.0f);
+                continue;
+            }
             bar(out, b.hp, c.hp, true);
             bar(out, b.sp, c.sp, false);
         }
@@ -662,6 +670,7 @@ void paint(Picture& out, const Geometry& g, const std::vector<Card>& cards, Part
                       (c.hover ? 60.0f : 26.0f) / 255, edge);
         marks(out, b.plate, kCardRadius * s, c, s, edge);
         circle(out, b.badgeX, b.badgeY, b.badgeR, c.current ? kCurrentEdge : kWhite, c.current ? 1.0f : 46.0f / 255);
+        if (c.noServer) continue;  // 3.0.29-beta.71: the words in their place
         bar(out, b.hp, c.hp, true);
         bar(out, b.sp, c.sp, false);
     }

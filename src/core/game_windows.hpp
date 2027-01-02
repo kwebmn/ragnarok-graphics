@@ -37,6 +37,7 @@ static_assert(sizeof(Entry) == 96, "the shared block's layout is every game's");
 // The game draws while its window is not active - in a window; on its full screen uaRO.exe draws nothing then
 // (0x6ebfec, 0x6e4bdc): a summon would only wait
 constexpr uint8_t kDrawsBehind = 1;
+constexpr uint8_t kNoServer = 2;  // 3.0.29-beta.71: its character's map server is gone (core/net_trail mapLost)
 struct Table {
     int32_t summonPid;     // 3.0.3-beta.9: the game asked to get its picture whole (written by the window in front)
     int32_t summonSerial;  // and the ask's number
@@ -58,6 +59,7 @@ struct Window {  // a live one, as the keys and the panel see it
     int baseLevel = 0, jobLevel = 0, hp = -1, sp = -1;
     uint32_t ready = 0;
     bool drawsBehind = false;
+    bool noServer = false;  // 3.0.29-beta.71
     uint32_t diedAt = 0, hitAt = 0, whisperAt = 0;  // 3.0.4-beta.4
 };
 using Alive = std::function<bool(const Entry&)>;  // its game still runs and the window is still its own

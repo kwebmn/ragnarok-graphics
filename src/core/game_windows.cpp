@@ -50,6 +50,7 @@ std::vector<Window> windows(const Table& t, const Alive& alive) {
         w.sp = e.sp;
         w.ready = e.ready;
         w.drawsBehind = (e.flags & kDrawsBehind) != 0;
+        w.noServer = (e.flags & kNoServer) != 0;
         w.diedAt = e.diedAt;
         w.hitAt = e.hitAt;
         w.whisperAt = e.whisperAt;

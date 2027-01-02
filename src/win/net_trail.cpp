@@ -386,6 +386,9 @@ void check(State& st) {
         d = st.trail.takeDrop();
     }
     tell(st, d);
+    // 3.0.29-beta.71: this window plays its login no more - the other windows' shelves offer it again without «вже в
+    // грі» (not @autotrade's: the character's shop stands on, a login would close it)
+    if (d.mode == nettrail::Mode::Game && reconnect::causeOf(d) != reconnect::Cause::Autotrade) gamelogins::left();
 }
 
 }  // namespace
@@ -493,6 +496,13 @@ void frame(bool on, const std::string& map, bool foreground) {
     st.map = map;
     st.foreground = foreground;
     if (st.sameExe) check(st);  // a notice's drop waits for its connection's end
+}
+
+bool mapLost() {
+    State& st = state();
+    if (!st.sameExe) return false;
+    Locked l(st);
+    return st.trail.mapLost();
 }
 
 bool lastDrop(unsigned long long withinMs, nettrail::Drop& out) {

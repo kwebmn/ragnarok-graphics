@@ -322,6 +322,7 @@ void Trail::connected(uint32_t ms, uint32_t socket, uint32_t ip, uint16_t port, 
     l.open = l.started = ok;
     links_.push_back(l);
     if (links_.size() > kMostLinks) links_.erase(links_.begin());
+    if (ok && role == Role::Zone) mapLost_ = false;  // 3.0.29-beta.71
     note(ms, ok ? What::Connect : What::ConnectFailed, l.number, socket, uint32_t(error));
 }
 
@@ -445,6 +446,7 @@ void Trail::fill(Drop& d, uint32_t ms, const Link* l) const {
 }
 
 void Trail::drop(uint32_t ms, Mode mode, const Link* l, bool notice, int code) {
+    if (mode == Mode::Game) mapLost_ = true;  // 3.0.29-beta.71
     if (pending_ && drop_.notice && !notice && ms - drop_.ms <= kNoticeJoinMs) {
         Drop joined;  // the notice's connection ended: one drop, the notice its cause
         joined.ms = drop_.ms, joined.mode = mode;

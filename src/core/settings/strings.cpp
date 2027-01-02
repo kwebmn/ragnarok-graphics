@@ -12417,16 +12417,21 @@ constexpr Entry kTexts[] = {
     {Text::FxFixShieldsHint,
      "The game knows the look of ten old shields: with Valkyrja's Shield, Orleans's Plate or Cross Shield the hand "
      "stays empty. With this on, such a shield is shown as the most alike of the game's own four: a round one as the "
-     "Buckler, a long one as the Shield or the Mirror Shield; a class with no such picture shows the Guard. It changes "
-     "as the shield is put on, or with the next map. Off: the hand is empty, as in the game.",
+     "Buckler, a long one as the Shield or the Mirror Shield; a class with no such picture shows the Guard. Like every "
+     "shield in the game it is seen in the fighting stance only. It changes as the shield is put on, or with the next "
+     "map. Off: the hand is empty, as in the game.",
      "Гра знає вигляд десяти старих щитів: із Valkyrja's Shield, Orleans's Plate чи Cross Shield рука лишається "
      "порожньою. Коли ввімкнено, такий щит показано як найсхожіший із чотирьох щитів самої гри: круглий — як Buckler, "
-     "довгий — як Shield чи Mirror Shield; якщо для класу такої картинки немає — як Guard. Змінюється, коли щит "
-     "вдягають, або з наступної карти. Вимкнено — рука порожня, як у грі.",
+     "довгий — як Shield чи Mirror Shield; якщо для класу такої картинки немає — як Guard. Видно його, як і всі щити "
+     "в грі, лише в бойовій стійці. Змінюється, коли щит вдягають, або з наступної карти. Вимкнено — рука порожня, як "
+     "у грі.",
      "Игра знает вид десяти старых щитов: с Valkyrja's Shield, Orleans's Plate или Cross Shield рука остаётся "
      "пустой. Когда включено, такой щит показан как самый похожий из четырёх щитов самой игры: круглый — как Buckler, "
-     "длинный — как Shield или Mirror Shield; если для класса такой картинки нет — как Guard. Меняется, когда щит "
-     "надевают, или со следующей карты. Выключено — рука пустая, как в игре."},
+     "длинный — как Shield или Mirror Shield; если для класса такой картинки нет — как Guard. Виден он, как и все "
+     "щиты в игре, только в боевой стойке. Меняется, когда щит надевают, или со следующей карты. Выключено — рука "
+     "пустая, как в игре."},
+    // 3.0.29-beta.71: on a game window's card instead of its bars, as short as it goes
+    {Text::PanelNoServer, "No connection", "Немає зв'язку", "Нет связи"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

@@ -58,7 +58,8 @@ void WindowPanel::update(const std::vector<gamewindows::Window>& all, uint32_t s
         const gamewindows::Marks& m = marks_[i];
         data += std::to_string(w.number) + '|' + w.name + '|' + std::to_string(w.baseLevel) + '/' +
                 std::to_string(w.jobLevel) + '|' + std::to_string(w.hp) + '|' + std::to_string(w.sp) + '|' +
-                (w.pid == self_ ? "*" : "") + (m.died ? "d" : "") + (m.hit ? "h" : "") + (m.whisper ? "w" : "") + ';';
+                (w.pid == self_ ? "*" : "") + (m.died ? "d" : "") + (m.hit ? "h" : "") + (m.whisper ? "w" : "") +
+                (w.noServer ? "x" : "") + ';';
     }
     if (data != shownData_) {
         shownData_ = data;
@@ -159,6 +160,7 @@ void WindowPanel::render() {
         c.hover = int(i) == hover_ && !c.current;
         c.hp = w.hp;
         c.sp = w.sp;
+        c.noServer = w.noServer;  // 3.0.29-beta.71
         if (i < marks_.size()) {  // 3.0.4-beta.4
             c.died = marks_[i].died;
             c.hit = marks_[i].hit;
@@ -173,7 +175,11 @@ void WindowPanel::render() {
         const std::string unnamed =  // the login, the character select, another build: «window 2»
             settings::fmt(settings::tr(lang, settings::Text::PanelWindow), {std::to_string(w.number)});
         const std::wstring name = utf8Wide(named ? w.name : unnamed);
-        words.push_back(Words{b.name, name, named ? panel::kText : panel::kMuted, 13 * s, c.current, DT_LEFT});
+        words.push_back(Words{b.name, name, named && !w.noServer ? panel::kText : panel::kMuted, 13 * s, c.current,
+                              DT_LEFT});
+        if (w.noServer)
+            words.push_back(Words{b.words, utf8Wide(settings::tr(lang, settings::Text::PanelNoServer)), panel::kLost,
+                                  11 * s, false, DT_LEFT});
         if (b.levels.w > 0) words.push_back(Words{b.levels, levelsOf(w), panel::kMuted, 11 * s, false, DT_RIGHT});
     }
     panel::paint(picture_, geometry_, cards, hoverPart_, layout_);
@@ -227,7 +233,9 @@ void WindowPanel::renderTip() {
     const std::wstring name = utf8Wide(
         w.name.empty() ? settings::fmt(settings::tr(lang, settings::Text::PanelWindow), {std::to_string(w.number)})
                        : w.name);
-    const std::wstring levels = levelsOf(w);
+    // 3.0.29-beta.71: without its server - so in its levels' place (an icon has no other words)
+    const std::wstring levels =
+        w.noServer ? utf8Wide(settings::tr(lang, settings::Text::PanelNoServer)) : levelsOf(w);
     const float namePx = 12.5f * s, levelsPx = 11 * s, pad = 8 * s, gap = 6 * s;
     const int nameW = wordsWidth(name, namePx, true) + 2;
     const int levelsW = levels.empty() ? 0 : wordsWidth(levels, levelsPx, false) + 2;
@@ -238,7 +246,7 @@ void WindowPanel::renderTip() {
                                    DT_LEFT}};
     if (levelsW)
         words.push_back(Words{panel::Box{pad + float(nameW) + gap, 0, float(levelsW), float(h)}, levels,
-                              panel::kMuted, levelsPx, false, DT_LEFT});
+                              w.noServer ? panel::kLost : panel::kMuted, levelsPx, false, DT_LEFT});
     drawWords(tipPicture_, words);
     tipUpload_ = true;
 }

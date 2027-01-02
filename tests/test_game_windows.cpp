@@ -203,6 +203,19 @@ TEST(game_windows_tell_whether_they_draw_behind) {
     t.entries[1].flags = gamewindows::kDrawsBehind;
     const auto all = gamewindows::windows(t, [](const gamewindows::Entry&) { return true; });
     CHECK(all.size() == 2 && !all[0].drawsBehind && all[1].drawsBehind);
+    CHECK(all.size() == 2 && !all[0].noServer && !all[1].noServer);
+}
+
+// 3.0.29-beta.71
+TEST(game_windows_tell_whether_their_server_is_gone) {
+    gamewindows::Table t{};
+    t.entries[0] = entry(10, 1, 0, "Lena");
+    t.entries[0].flags = gamewindows::kNoServer;
+    t.entries[1] = entry(20, 2, 0, "Prist");
+    t.entries[1].flags = gamewindows::kDrawsBehind | gamewindows::kNoServer;
+    const auto all = gamewindows::windows(t, [](const gamewindows::Entry&) { return true; });
+    CHECK(all.size() == 2 && all[0].noServer && all[1].noServer);
+    CHECK(all.size() == 2 && !all[0].drawsBehind && all[1].drawsBehind);
 }
 
 TEST(game_windows_a_summon_is_taken_once) {

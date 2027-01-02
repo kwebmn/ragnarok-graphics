@@ -26,5 +26,6 @@ void polled(nettrail::Mode mode, bool fine);
 void frame(bool on, const std::string& map, bool foreground);
 // 3.0.22-beta.3 (ideas 1, 2): the last drop told, if within `withinMs` of now - the game's «Disconnected» box says it
 bool lastDrop(unsigned long long withinMs, nettrail::Drop& out);
+bool mapLost();  // 3.0.29-beta.71: the character's map server is gone and no new connection begun (core Trail::mapLost)
 
 }  // namespace uagfx::win::nettrailwin

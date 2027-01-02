@@ -131,6 +131,44 @@ TEST(trail_the_players_own_leaving_is_no_drop) {
     t.closed(5010, 108, Closer::Game);
     t.polled(5100, Mode::Game, true);
     CHECK(!t.dropPending(5100 + nettrail::kNoticeJoinMs));
+    CHECK(!t.mapLost());
+}
+
+// 3.0.29-beta.71: TestHD's second window took its login; the first one, thrown out, stood behind the server's box and
+// its card in the windows' panel showed the character whole, as if it played on
+TEST(trail_a_character_without_its_map_server_is_told_till_the_next_map_connection) {
+    const uint8_t notice[3] = {0x81, 0x00, 2};
+    nettrail::Trail byNotice;
+    CHECK(!byNotice.mapLost());
+    login(byNotice, 0, 100);
+    byNotice.polled(900, Mode::Game, true);
+    CHECK(!byNotice.mapLost());
+    byNotice.packet(1000, Mode::Game, 0x0081, notice, sizeof notice);
+    CHECK(byNotice.mapLost());  // at the notice: the box is up, its connection's end may come seconds later
+    byNotice.takeDrop();
+    CHECK(byNotice.mapLost());  // told or not
+
+    nettrail::Trail byEnd;
+    login(byEnd, 0, 100);
+    byEnd.received(1200, 108, 0, 0);
+    byEnd.closed(1200, 108, Closer::AfterRecv);
+    byEnd.polled(1200, Mode::Game, false);
+    CHECK(byEnd.mapLost());
+    // back through the login: the account's and the character's servers are not the map's
+    byEnd.connected(5000, 112, kIp, 6900, Role::Account, true, 0);
+    byEnd.connected(5100, 116, kIp, 6121, Role::Char, true, 0);
+    CHECK(byEnd.mapLost());
+    byEnd.connected(5200, 120, kIp, 5121, Role::Zone, false, 10061);  // did not start
+    CHECK(byEnd.mapLost());
+    byEnd.connected(5300, 124, kIp, 5121, Role::Zone, true, 0);
+    CHECK(!byEnd.mapLost());
+
+    nettrail::Trail atTheCharacters;  // the character list's own server lost: no character in a world
+    atTheCharacters.connected(0, 104, kIp, 6121, Role::Char, true, 0);
+    atTheCharacters.received(400, 104, 0, 0);
+    atTheCharacters.closed(400, 104, Closer::AfterRecv);
+    atTheCharacters.polled(400, Mode::Login, false);
+    CHECK(!atTheCharacters.mapLost());
 }
 
 TEST(trail_a_read_that_would_block_ends_nothing) {

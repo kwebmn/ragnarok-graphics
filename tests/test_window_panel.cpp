@@ -10,6 +10,7 @@
 #include "core/d3d7.hpp"
 #include "core/frame.hpp"
 #include "core/settings/lang.hpp"
+#include "core/settings/strings.hpp"
 #include "core/states.hpp"
 #include "core/window_panel.hpp"
 #include "test.hpp"
@@ -476,6 +477,62 @@ TEST(window_panel_marks_a_card) {
         const uint32_t orange = at(pic, hurt.x + hurt.w / 2, hurt.y + 0.6f);
         CHECK(redOf(orange) > blueOf(orange) + 80 && greenOf(orange) > blueOf(orange) + 30);
     }
+}
+
+// 3.0.29-beta.71: a character whose map server is gone - its last HP and SP are no bars any more: room for the words
+// there, a red cross on an icon's small tile; not red or orange as one fallen or hit, a whisper unread still marked
+TEST(window_panel_a_card_without_its_server_has_no_bars) {
+    for (panel::Layout layout : {panel::Layout::Row, panel::Layout::Column, panel::Layout::Icons}) {
+        for (int count : {2, 6}) {  // six in a row: narrow cards
+            const panel::Geometry g = panel::geometry(count, layout, 1.0f, 1024);
+            std::vector<panel::Card> cards(static_cast<size_t>(count));
+            for (panel::Card& c : cards) c.hp = c.sp = 100;
+            cards[1].noServer = cards[1].died = cards[1].hit = cards[1].whisper = true;
+            std::vector<panel::Card> bare(static_cast<size_t>(count));
+            bare[1].whisper = true;
+            panel::Picture pic, none;
+            panel::paint(pic, g, cards, panel::Part::None, layout);
+            panel::paint(none, g, bare, panel::Part::None, layout);
+            CHECK_EQ(pic.px.size(), size_t(g.width) * size_t(g.height));
+            if (pic.px.size() != none.px.size() || pic.px.empty()) continue;
+            const panel::CardBoxes& b = g.cards[1];
+            // its words' place holds both bars and stays inside the card
+            CHECK(b.words.x <= b.hp.x && b.words.y <= b.hp.y && b.words.x + b.words.w >= b.sp.x + b.sp.w);
+            CHECK(b.words.y + b.words.h >= b.sp.y + b.sp.h - 0.01f);
+            CHECK(b.words.y + b.words.h <= b.plate.y + b.plate.h && b.words.x + b.words.w <= b.plate.x + b.plate.w);
+            size_t apart = 0, outside = 0, red = 0, bars = 0;
+            for (int y = int(b.plate.y); y < int(b.plate.y + b.plate.h); ++y)
+                for (int x = int(b.plate.x); x < int(b.plate.x + b.plate.w); ++x) {
+                    const uint32_t a = at(pic, float(x), float(y)), c = at(none, float(x), float(y));
+                    if (a == c) continue;
+                    ++apart;
+                    if (!b.words.contains(float(x) + 0.5f, float(y) + 0.5f)) ++outside;
+                    if (redOf(a) > greenOf(a) + 60 && redOf(a) > blueOf(a) + 60) ++red;
+                    if (greenOf(a) > redOf(a) + 60 || blueOf(a) > redOf(a) + 60) ++bars;
+                }
+            CHECK_EQ(outside, size_t(0));
+            CHECK_EQ(bars, size_t(0));
+            if (layout == panel::Layout::Icons)
+                CHECK(red >= 8);  // the cross
+            else
+                CHECK_EQ(apart, size_t(0));  // the card as one not known, its words written over it later
+            const uint32_t green = at(pic, g.cards[0].hp.x + 4, g.cards[0].hp.y + 1);  // the others' bars stand
+            CHECK(greenOf(green) > redOf(green) + 60);
+        }
+    }
+}
+
+// the words fit their place at every layout, in every language
+TEST(window_panel_the_words_of_a_lost_server_fit_the_card) {
+    for (panel::Layout layout : {panel::Layout::Row, panel::Layout::Column})
+        for (int count : {1, 6})
+            for (float s : {0.8f, 1.0f, 1.75f}) {
+                const panel::Geometry g = panel::geometry(count, layout, s, 1024);
+                for (settings::Lang lang : {settings::Lang::En, settings::Lang::Uk, settings::Lang::Ru}) {
+                    const std::string words = settings::tr(lang, settings::Text::PanelNoServer);
+                    CHECK(panel::wordsWidth(words, 11 * s, false) + 2 <= g.cards[0].words.w);
+                }
+            }
 }
 
 namespace {

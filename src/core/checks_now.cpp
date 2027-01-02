@@ -8,6 +8,18 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.71 (core/net_trail mapLost, core/window_panel)
+        {"lost_window_29b71", "3.0.29-beta.71", "panel.show",
+         {"A game window without its server", "Вікно гри, що втратило сервер", "Окно игры, потерявшее сервер"},
+         {"With two game windows open, enter in the second one with the first one's login: the server throws the "
+          "first one out. In the \"Windows\" panel its card says \"No connection\" instead of the HP and SP bars. A "
+          "problem - the card still shows the bars, or a window that plays says \"No connection\".",
+          "Відкрийте два вікна гри й увійдіть у другому з логіном першого: сервер викине перше. У панелі «Вікна» на "
+          "його картці замість смужок HP і SP написано «Немає зв'язку». Проблема - картка далі показує смужки, або "
+          "«Немає зв'язку» написано на вікні, яке грає.",
+          "Откройте два окна игры и войдите во втором с логином первого: сервер выбросит первое. В панели «Окна» на "
+          "его карточке вместо полосок HP и SP написано «Нет связи». Проблема - карточка всё ещё показывает полоски, "
+          "или «Нет связи» написано на окне, которое играет."}},
         // 3.0.29-beta.70 (core/npc_turns, win/npc_turns)
         {"npc_two_29b70", "3.0.29-beta.70", "",
          {"Two NPCs at once", "Два NPC одночасно", "Два NPC одновременно"},
@@ -39,17 +51,20 @@ const std::vector<Check>& all() {
         {"shields_29b70", "3.0.29-beta.70", "effects.fix_shields",
          {"Every shield in the hand", "Кожен щит видно в руці", "Каждый щит виден в руке"},
          {"Put on a shield that used to be invisible: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
-          "Mission with a slot or another late one. It is seen in the hand: a round one as the Buckler, a long one "
-          "as the Shield or the Mirror Shield; mages, archers and others with no such picture hold the Guard. Look "
-          "at the other players too. A problem - the hand is still empty: write the shield's name.",
+          "Mission with a slot or another late one, and hit a monster: the game shows shields in the fighting stance "
+          "only. It is in the hand then: a round one as the Buckler, a long one as the Shield or the Mirror Shield; "
+          "mages, archers and others with no such picture hold the Guard. Look at the other players too. A problem - "
+          "the hand is still empty: write the shield's name.",
           "Вдягніть щит, якого раніше не було видно: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
-          "Mission зі слотом чи інший новіший. Його видно в руці: круглий - як Buckler, довгий - як Shield або "
-          "Mirror Shield; маги, лучники та інші, для кого такої картинки немає, тримають Guard. Гляньте й на інших "
-          "гравців. Проблема - рука досі порожня: напишіть назву щита.",
+          "Mission зі слотом чи інший новіший, і вдарте монстра: гра показує щити лише в бойовій стійці. Тоді він у "
+          "руці: круглий - як Buckler, довгий - як Shield або Mirror Shield; маги, лучники та інші, для кого такої "
+          "картинки немає, тримають Guard. Гляньте й на інших гравців. Проблема - рука досі порожня: напишіть назву "
+          "щита.",
           "Наденьте щит, которого раньше не было видно: Valkyrja's Shield, Orleans's Plate, Cross Shield, Sacred "
-          "Mission со слотом или другой более новый. Его видно в руке: круглый - как Buckler, длинный - как Shield "
-          "или Mirror Shield; маги, лучники и другие, для кого такой картинки нет, держат Guard. Посмотрите и на "
-          "других игроков. Проблема - рука всё ещё пустая: напишите название щита."}},
+          "Mission со слотом или другой более новый, и ударьте монстра: игра показывает щиты только в боевой стойке. "
+          "Тогда он в руке: круглый - как Buckler, длинный - как Shield или Mirror Shield; маги, лучники и другие, "
+          "для кого такой картинки нет, держат Guard. Посмотрите и на других игроков. Проблема - рука всё ещё "
+          "пустая: напишите название щита."}},
         // 3.0.29-beta.70 (core/ask_card boxHas, win/msg_box)
         {"box_29b70", "3.0.29-beta.70", "interface.messages",
          {"The server is away: a short message",
