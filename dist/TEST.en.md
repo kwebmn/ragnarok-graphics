@@ -1,3 +1,10 @@
+# uaRO Graphics 3.0.29-beta.72 — what's new · 2027-01-02
+
+- Arrows, bullets and other ammunition that lay in the bag when you logged in can be put on in "Equipment" again: drag them onto the place "Ammo", or click the empty place and choose them from the list. Before, nothing happened and the list was empty.
+- Gear that is not identified says what it needs: "not identified, use a Magnifier first". You see it in the tip, after a double click and when you drag the thing onto "Equipment".
+- When the server itself ends the connection, the reason stands under its message at once: someone logged in with the same account (or you did, in your other game window), the servers are restarting, the day's play time is used up. Before, it almost always came too late. After @autotrade the login screen says that your shop trades on. The notification "The connection to the server lost" comes in these cases too when the game's window is behind.
+- A login made while the servers restart or the network is down is tried again by itself for up to ten minutes, and goes through as soon as they are back. It used to give up after the second try, or stop at "Server Closed.". The line at the login screen's foot says what it waits for.
+
 # uaRO Graphics 3.0.29-beta.71 — what's new · 2027-01-02
 
 - When a game window loses its server, its card in the "Windows" panel no longer shows the character in full health. It says "No connection"; in the small icons' view there is a red cross.
