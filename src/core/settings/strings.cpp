@@ -7792,13 +7792,14 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceAnimations, "Interface motion", "Анімації інтерфейсу", "Анимации интерфейса"},
     {Text::InterfaceAnimationsHint,
      "The new interface moves a little: the target's card shows and goes smoothly, the character block changes its "
-     "look smoothly, its edge flares gold at a new level, the low HP warning slides in from above. Off: everything at "
-     "once.",
+     "look smoothly, the character in its circle looks round and flinches at a blow, its edge flares gold at a new "
+     "level, the low HP warning slides in from above. Off: everything at once.",
      "Новий інтерфейс трохи рухається: картка цілі з'являється й зникає плавно, блок персонажа плавно змінює вигляд, "
-     "на новому рівні його край спалахує золотом, попередження про мало HP виїжджає згори. Вимкнено — усе одразу.",
+     "персонаж у кружку поглядає вбік і здригається від удару, на новому рівні край блока спалахує золотом, "
+     "попередження про мало HP виїжджає згори. Вимкнено — усе одразу.",
      "Новый интерфейс немного двигается: карточка цели появляется и исчезает плавно, блок персонажа плавно меняет "
-     "вид, на новом уровне его край вспыхивает золотом, предупреждение о малом HP выезжает сверху. Выключено — всё "
-     "сразу."},
+     "вид, персонаж в кружке посматривает в сторону и вздрагивает от удара, на новом уровне край блока вспыхивает "
+     "золотом, предупреждение о малом HP выезжает сверху. Выключено — всё сразу."},
     // 3.0.11-beta.47: the new interface's grounds
     {Text::InterfacePanelOpacity, "Panels' opacity", "Непрозорість панелей", "Непрозрачность панелей"},
     {Text::InterfacePanelOpacityHint,

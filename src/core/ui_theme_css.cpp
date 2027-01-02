@@ -141,7 +141,10 @@ select selectbox option:checked { color: #e6cb8a; }
 .cb .badge { position: absolute; border-radius: 0.642857rem; background-color: #10141c; border: 0.071429rem #c9a55b;
              text-align: center; font-weight: bold; font-size: 0.857143rem; }
 .cb .zone { position: absolute; }
-.cb .warning { position: absolute; padding: 0 0.857143rem; height: 2.142857rem; line-height: 2.142857rem;
+/* 3.0.29-beta.91 (seen live): a room of its own for its words - the block folded to its circle is narrower than them,
+   and their end stood past their plate */
+.cb .warnroom { display: flex; position: absolute; left: 0; width: 26.571429rem; height: 2.142857rem; }
+.cb .warning { padding: 0 0.857143rem; height: 2.142857rem; line-height: 2.142857rem;
                border-radius: 0.571429rem;
                background-color: #3a1414; font-size: 0.928571rem; font-weight: bold; white-space: nowrap;
                transition: opacity transform 0.18s quadratic-out; }

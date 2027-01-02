@@ -11,6 +11,7 @@
 
 #include "core/circle_draw.hpp"
 #include "core/hero_bust.hpp"
+#include "core/ui_motion.hpp"
 #include "core/xbr.hpp"
 #include "win/class_pictures.hpp"
 #include "win/game_camera.hpp"
@@ -359,7 +360,8 @@ bool frame(const Look& look, const Place& at, const cb::Data& d) {
     static const hc::Figures kNobody;
     const hc::Figures& figures = s.figures ? *s.figures : kNobody;
     n.pictures = figures.counts;
-    const hc::Shown& shown = s.life.step(n, now, uaui::motion());
+    // 3.0.29-beta.91 (seen live): by [interface] animations, which is on - by uaui_motion, off at first, it stood still
+    const hc::Shown& shown = s.life.step(n, now, motion::on());
 
     const auto say = [&](auto& was, const auto& is, const char* variable) {
         if (was != is) was = is, s.doc.dirty(variable);

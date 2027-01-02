@@ -472,7 +472,8 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
       data-event-click="mark(i)" data-event-mouseover="hover(8, i)" data-event-mouseout="unhover()"><img
       data-attr-src="k.act == 'stats' ? stats_gold : skills_gold"/><span class="n">{{k.count}}</span></div>
 </div>
-<span class="warning away" id="warning" data-style-top="warn_top / 14 + 'rem'" style="left: 0;">{{low_text}}</span>
+<div class="warnroom" data-style-top="warn_top / 14 + 'rem'"
+ ><span class="warning away" id="warning">{{low_text}}</span></div>
 </body></rml>)RML";
 
 struct Ui {

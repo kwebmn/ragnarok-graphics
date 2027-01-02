@@ -126,7 +126,7 @@ TEST(uikit_character_block_what_takes_the_pointer) {
     CHECK(zones.size() == 8 && chips.size() == 2);
     if (zones.size() != 8 || chips.size() != 2) return rmlhost::close(d, true);
     put(zones[0], {{"width", "372px"}, {"height", "312px"}});  // the whole block's
-    put(d->GetElementById("warning"), {{"top", "320px"}});
+    put(d->QuerySelector(".warnroom"), {{"top", "320px"}});
     chips[1]->SetClass("btn", true);  // «+1 skill point»
     rmlhost::update();
     const Rml::Vector2f chip = middle(chips[1]);
@@ -140,5 +140,26 @@ TEST(uikit_character_block_what_takes_the_pointer) {
     put(zones[7], {{"width", "98px"}, {"height", "98px"}});
     rmlhost::update();
     for (const float at : {31.0f, 49.0f, 80.0f}) CHECK(under(at, at) == zones[7]);
+    rmlhost::close(d, true);
+}
+
+// 3.0.29-beta.91 (seen live: «! Low HP · 19 %» stood out of its plate under the block folded to its circle)
+TEST(uikit_character_block_the_low_hp_words_within_their_plate) {
+    Rml::ElementDocument* d = real("char_block");
+    if (!d) return;
+    Rml::Element* warning = d->GetElementById("warning");
+    CHECK(warning != nullptr);
+    if (!warning) return rmlhost::close(d, true);
+    for (const char* width : {"62px", "98px", "372px"})
+        for (const char* words : {"! Low HP \xC2\xB7 9 %", "! \xD0\x9C\xD0\xB0\xD0\xBB\xD0\xBE HP \xC2\xB7 24 %"}) {
+            put(d, {{"width", width}, {"height", "63px"}, {"font-size", "14px"}});
+            warning->SetInnerRML(words);
+            rmlhost::update();
+            const Rml::Box& box = warning->GetBox();
+            const float long_ = float(Rml::ElementUtilities::GetStringWidth(warning, Rml::String(words)));
+            CHECK(long_ > 60 && box.GetSize(Rml::BoxArea::Content).x >= long_ - 0.5f);
+            CHECK(box.GetSize(Rml::BoxArea::Border).x < long_ + 30);  // and no wider than they need
+            CHECK(box.GetSize(Rml::BoxArea::Border).y == 30);
+        }
     rmlhost::close(d, true);
 }
