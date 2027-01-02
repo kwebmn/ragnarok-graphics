@@ -1,3 +1,8 @@
+# uaRO Graphics 3.0.29-beta.81 — what's new · 2027-01-02
+
+- The window of a homunculus (Alt+R) or of a mercenary (Ctrl+R) that was open before a portal is open again on the next map. In beta.80 this worked only for a teleport within one map.
+- The mercenary's block under your character's shows the whole name of its kind in English: "Mercenary swordsman" lost its last letter.
+
 # uaRO Graphics 3.0.29-beta.80 — what's new · 2027-01-02
 
 - What your homunculus or your mercenary kills counts as killed by you: in the hunt panel (Ctrl+H), in the collection, in the character block and in the chat. The hunt panel used to say "Killed 0" while their kills gave you experience. Their share of the damage is there too, by the name "homunculus" or "mercenary".
