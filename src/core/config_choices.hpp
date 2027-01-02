@@ -71,6 +71,11 @@ enum class BuffsOverflow : uint8_t { More, Column };
 // 3.0.11-beta.36: [interface] character - the game's own Basic Info window (off), the character block with bars, with
 // rings
 enum class CharacterLook : uint8_t { Off, Bars, Rings };
+// 3.0.29-beta.90: [interface] circle_look - the character's circle, the block folded (core/circle_sheet): the plain
+// rings as before, its HP a liquid in a ball of glass with the SP round it, the two as arcs in a gold rim, the two as
+// tubes one in the other; circle_inside - who looks out of it: the character as it is now, its class' portrait
+enum class CircleLook : uint8_t { Plain, Orb, Arcs, Glass };
+enum class CircleInside : uint8_t { Hero, Art };
 // [display] window_art (0.41): how crisp text enlarges the windows' buttons, frames and labels - xBR (core/xbr.hpp),
 // the AI (with [ai] ui_pieces) or as the game's pixels.
 enum class WindowArt { Xbr, Ai, Pixels };
@@ -123,6 +128,8 @@ const char* wayOnGroundToken(WayOnGround v);
 const char* buffsLookToken(BuffsLook v);
 const char* buffsOverflowToken(BuffsOverflow v);
 const char* characterLookToken(CharacterLook v);
+const char* circleLookToken(CircleLook v);
+const char* circleInsideToken(CircleInside v);
 const char* panelLayoutToken(PanelLayout v);
 const char* dpiAwareToken(DpiAware v);
 

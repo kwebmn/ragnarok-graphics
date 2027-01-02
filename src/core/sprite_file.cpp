@@ -228,10 +228,13 @@ bool compose(const std::vector<Part>& parts, Image& out, int& footX, int& footY,
         const uint32_t tint = p.ly->tint;
         const float ta = float(tint >> 24) / 255, tr = float((tint >> 16) & 0xFF) / 255,
                     tg = float((tint >> 8) & 0xFF) / 255, tb = float(tint & 0xFF) / 255;
-        for (int y = 0; y < o.h; ++y) {
+        // its own box of the picture, a pixel over
+        const int x0 = std::max(0, int(p.x0 - left) - 1), x1 = std::min(o.w, int(p.x0 - left + p.w) + 2);
+        const int y0 = std::max(0, int(p.y0 - top) - 1), y1 = std::min(o.h, int(p.y0 - top + p.h) + 2);
+        for (int y = y0; y < y1; ++y) {
             const float sy = (float(y) + 0.5f + top - p.y0) / p.h * float(im.h);
             if (sy < 0 || sy >= float(im.h)) continue;
-            for (int x = 0; x < o.w; ++x) {
+            for (int x = x0; x < x1; ++x) {
                 float sx = (float(x) + 0.5f + left - p.x0) / p.w * float(im.w);
                 if (sx < 0 || sx >= float(im.w)) continue;
                 if (p.ly->mirror) sx = float(im.w) - sx;
@@ -252,6 +255,12 @@ bool compose(const std::vector<Part>& parts, Image& out, int& footX, int& footY,
     footX = int(std::lround(-left));
     footY = int(std::lround(-top));
     out = std::move(o);
+    return true;
+}
+
+bool dye(std::string& spr, const std::string& pal) {
+    if (pal.size() < 1024 || spr.size() <= 1024) return false;
+    spr.replace(spr.size() - 1024, 1024, pal, 0, 1024);
     return true;
 }
 

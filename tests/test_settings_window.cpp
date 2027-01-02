@@ -342,7 +342,7 @@ TEST(settings_window_simple_page_of_possibilities) {
     using namespace uagfx::settingswin;
     namespace cat = uagfx::settings::catalogue;
     const std::vector<Line> s = simpleLines();
-    CHECK_EQ(s.size(), size_t(44));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
+    CHECK_EQ(s.size(), size_t(46));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
     const auto theme = std::find_if(s.begin(), s.end(), [](const Line& l) { return l.key == "interface.theme"; });
     CHECK(theme != s.end() && !theme->card && theme->heads);
     CHECK(s[0].key == "picture.0" && s[0].heads && s[0].kind == Kind::Picture);
@@ -398,6 +398,20 @@ TEST(settings_window_simple_page_has_the_three_looks) {
     }
     for (const settingswin::Line& l : s)  // the others by their settings' own names
         if (l.key != want[0].first && l.key != want[1].first && l.key != want[2].first) CHECK(l.name == Text::Count);
+}
+
+// 3.0.29-beta.90 (the owner of the circle's figures: «отдельной настройкой, сначала выключенной»): everyone's page has
+// its look and its figures, right before the looks of the bars
+TEST(settings_window_simple_page_has_the_circle) {
+    const std::vector<settingswin::Line> s = settingswin::simpleLines();
+    size_t at = 0;
+    while (at < s.size() && s[at].key != "interface.circle_look") ++at;
+    CHECK(at + 2 < s.size());
+    if (at + 2 >= s.size()) return;
+    CHECK(s[at + 1].key == "interface.circle_numbers" && s[at + 2].key == "interface.hp_bars");
+    for (size_t i = at; i < at + 2; ++i) CHECK(!s[i].card && s[i].groupName == uagfx::settings::Text::ViewInterface);
+    CHECK(settingswin::cardPart("interface.circle_look") == settingswin::CardPart::Choices);
+    CHECK(settingswin::cardPart("interface.circle_numbers") == settingswin::CardPart::Switch);
 }
 
 // 3.0.29-beta.75 (beta.74 seen live: the card of the experience's look, a choice of four, had a switch - off, with the

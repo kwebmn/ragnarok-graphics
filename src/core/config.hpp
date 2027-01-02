@@ -1106,6 +1106,13 @@ struct Config {
     // 3.0.11-beta.36: [interface] character - the character block at the top left (core/char_block), the game's Basic
     // Info window hidden; its compact look bars or rings (the owner: «кольца или полоски на выбор»)
     CharacterLook character = CharacterLook::Off;
+    // 3.0.29-beta.90 (the owner 2.01.2027 of the page with the looks: «В. «Шар»», «Персонаж», the hat over the ring,
+    // the figures «отдельной настройкой, сначала выключенной»): [interface] circle_look, circle_inside, circle_hat,
+    // circle_numbers - the block folded to its circle (win/hero_circle)
+    CircleLook circleLook = CircleLook::Orb;
+    CircleInside circleInside = CircleInside::Hero;
+    bool circleHat = true;
+    bool circleNumbers = false;
     // 3.0.11-beta.38: [interface] target - the target's card at the top middle (core/target_card): the monster the
     // character fights, its element and what hurts it; its card in «Довідник» by a click
     bool targetCard = false;

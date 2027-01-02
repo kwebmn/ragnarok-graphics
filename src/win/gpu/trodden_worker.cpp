@@ -182,7 +182,7 @@ void TroddenWorker::poll(bool wanted, const MapWorld& world) {
         ++serial_;
     }
     // 3.0.25-beta.35: the posts' heaps once the map's posts are read and its axes known (their feet the file's places)
-    if (!postsPut_ && world.driftFeetRead() && world.axes().known()) putPosts(world);
+    if (!postsPut_ && world.driftFeetRead()) putPosts(world);
 }
 
 void TroddenWorker::putPosts(const MapWorld& world) {

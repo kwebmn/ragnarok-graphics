@@ -288,6 +288,8 @@ std::vector<Line> simpleLines() {
         {Text::View3dHeading, "view3d.grass", Text::SimpleGrass3d},
         {Text::View3dHeading, "view3d.stars", Text::SimpleStars},
         {Text::ViewInterface, "interface.theme", Text::Count},  // 3.0.24-beta.19: dark or light
+        {Text::ViewInterface, "interface.circle_look", Text::Count},  // 3.0.29-beta.90
+        {Text::ViewInterface, "interface.circle_numbers", Text::Count},
         {Text::ViewInterface, "interface.hp_bars", Text::Count, Text::InterfaceSecHeadBars},  // 3.0.29-beta.75
         {Text::ViewInterface, "interface.exp_bars_look", Text::Count, Text::SimpleExpStrip},  // 3.0.29-beta.78
         {Text::ViewInterface, "interface.exp_gain_look", Text::Count, Text::SimpleExpLook},

@@ -223,7 +223,9 @@ void switches(const Frame& f) {
 
 void character(const Frame& f) {
     switches(f);
-    charpanel::frame(f.window, f.ui.character, f.ui.levelMarks, f.codePage, f.k, f.width, f.height);
+    charpanel::frame(f.window, f.ui.character,
+                     {f.ui.circleLook, f.ui.circleInside, f.ui.circleHat, f.ui.circleNumbers}, f.ui.levelMarks,
+                     f.codePage, f.k, f.width, f.height);
 }
 
 void diary(const Frame& f) { chardiarywin::frame(f.codePage); }

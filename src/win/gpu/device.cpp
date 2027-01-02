@@ -4042,7 +4042,7 @@ void Renderer::present(HWND window, int outputWidth, int outputHeight, const Rec
     m.renderStarted = false;
     m.upscaledNow = false;
     if (m.gameModelsNow.frame().dump) {  // 3.0.20-beta.22: «Записати моделі навколо» - the frame's nodes near you
-        const map::Axes axes = m.mapWorld.axes().known() ? m.mapWorld.axes() : map::Axes{1, 1, 1};
+        const map::Axes axes = m.mapWorld.axes();
         dumpModelsAround(
             m.gameModelsNow.frame(),
             [&m](uint32_t id) -> const gamemodels::Node* {

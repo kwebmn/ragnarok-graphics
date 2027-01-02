@@ -844,6 +844,17 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.27-beta.86: a new level's buttons beside the block in place of the game's «UP» pictures
         {"interface", "level_marks", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceLevelMarks, Text::InterfaceLevelMarksHint, "", &C::levelMarks, kNotInClassic},
+        // 3.0.29-beta.90: the block folded to its circle
+        {"interface", "circle_look", Page::Interface, Control::Choice, 0, 0, 0, {"plain", "orb", "arcs", "glass"},
+         {Text::InterfaceCirclePlain, Text::InterfaceCircleOrb, Text::InterfaceCircleArcs, Text::InterfaceCircleGlass},
+         Text::InterfaceCircle, Text::InterfaceCircleHint, "", &C::circleLook, kNotInClassic},
+        {"interface", "circle_inside", Page::Interface, Control::Choice, 0, 0, 0, {"hero", "art"},
+         {Text::InterfaceCircleHero, Text::InterfaceCircleArt}, Text::InterfaceCircleInside,
+         Text::InterfaceCircleInsideHint, "", &C::circleInside, kNotInClassic},
+        {"interface", "circle_hat", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceCircleHat, Text::InterfaceCircleHatHint, "", &C::circleHat, kNotInClassic},
+        {"interface", "circle_numbers", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
+         Text::InterfaceCircleNumbers, Text::InterfaceCircleNumbersHint, "", &C::circleNumbers, kNotInClassic},
         // 3.0.27-beta.89: «Что дальше», the newcomer's card
         {"interface", "next_step", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},
          Text::InterfaceNextStep, Text::InterfaceNextStepHint, "", &C::nextStep, kNotInClassic},

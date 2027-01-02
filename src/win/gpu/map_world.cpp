@@ -37,16 +37,6 @@ void MapWorld::setGameDir(const std::string& dir) {
     EnterCriticalSection(&shared_->lock);
     shared_->gameDir = dir;
     LeaveCriticalSection(&shared_->lock);
-    // The axes found in an earlier run.
-    std::vector<uint8_t> b;
-    if (win::gamefiles::readWhole(dir + "\\uaro-graphics\\map-axes.txt", b)) {
-        int x = 0, z = 0;
-        const std::string text(b.begin(), b.end());
-        if (std::sscanf(text.c_str(), "x %d z %d", &x, &z) == 2 && (x == 1 || x == -1) && (z == 1 || z == -1)) {
-            axes_ = map::Axes{int8_t(x), 1, int8_t(z)};
-            LOG_INFO("map objects: the maps' axes x %+d, z %+d (uaro-graphics\\map-axes.txt)", x, z);
-        }
-    }
 }
 
 void MapWorld::setMap(const std::string& name) {
@@ -55,9 +45,7 @@ void MapWorld::setMap(const std::string& name) {
     ready_ = false;
     letGo(std::make_unique<Read>(std::move(read_)));
     read_ = Read{};
-    placed_.clear();
     lamps_.clear();
-    seen_.clear();
     ask(name);
     if (!name.empty()) expect("", Season{});  // 3.0.27-beta.69: a way off the map before ("": between two maps)
 }
@@ -257,13 +245,10 @@ void MapWorld::poll() {
         ask(shown_);
     }
     if (!ready_) return;
-    placed_.clear();
     std::vector<map::Point> torches;  // the game's and those it does not show (red, green, purple)
-    for (const rsw::Effect& e : read_.world.effects) {
-        if (e.id == 47) placed_.push_back(map::Point{e.pos[0], e.pos[1], e.pos[2]});
+    for (const rsw::Effect& e : read_.world.effects)
         if (e.id == 47 || e.id == 690 || e.id == 691 || e.id == 696)
             torches.push_back(map::Point{e.pos[0], e.pos[1], e.pos[2]});
-    }
     lamps_.clear();
     for (const rsw::Light& l : read_.world.lights) {
         bool onTorch = false;
@@ -271,60 +256,35 @@ void MapWorld::poll() {
             onTorch = onTorch || std::hypot(l.pos[0] - t.x, l.pos[2] - t.z) < 20.0f;
         if (!onTorch) lamps_.push_back(l);
     }
-    tryAxes();
 }
 
 bool MapWorld::groundAt(float x, float z, float& y) const {
     const ground_heights::Ground* g = ground();
-    if (!g || !axes_.known()) return false;
-    const map::Point at = map::toWorld(axes_, map::Point{x, 0.0f, z});  // the signs: the file's place, and back
+    if (!g) return false;
+    const map::Point at = map::toWorld(axes(), map::Point{x, 0.0f, z});  // the signs: the file's place, and back
     float h = 0.0f;
     if (!ground_heights::heightAt(*g, at.x, at.z, h)) return false;
-    y = float(axes_.y) * h;
+    y = float(axes().y) * h;
     return true;
 }
 
 bool MapWorld::laidAt(float x, float z) const {
     const ground_heights::Ground* g = ground();
-    if (!g || !axes_.known()) return false;
-    const map::Point at = map::toWorld(axes_, map::Point{x, 0.0f, z});
+    if (!g) return false;
+    const map::Point at = map::toWorld(axes(), map::Point{x, 0.0f, z});
     return ground_heights::laidAt(*g, at.x, at.z);
 }
 
 bool MapWorld::insideAt(float x, float z) const {
     if (!hallsKnown()) return false;
-    const map::Point at = map::toWorld(axes_, map::Point{x, 0.0f, z});
+    const map::Point at = map::toWorld(axes(), map::Point{x, 0.0f, z});
     return ground_heights::insideAt(read_.ground, at.x, at.z);
 }
 
 bool MapWorld::bareAt(float x, float z) const {
     if (!bareKnown()) return false;
-    const map::Point at = map::toWorld(axes_.known() ? axes_ : map::Axes{1, 1, 1}, map::Point{x, 0.0f, z});
+    const map::Point at = map::toWorld(axes(), map::Point{x, 0.0f, z});
     return ground_heights::bareAt(read_.ground, at.x, at.z);
-}
-
-void MapWorld::noteTorch(const map::Point& world) {
-    if (axes_.known() || seen_.size() >= 64) return;
-    for (const map::Point& s : seen_)  // the same torch again
-        if (std::fabs(s.x - world.x) < 3.0f && std::fabs(s.z - world.z) < 3.0f) return;
-    seen_.push_back(world);
-    tryAxes();
-}
-
-void MapWorld::tryAxes() {
-    if (axes_.known() || placed_.size() < 3 || seen_.size() < 4) return;
-    float spread = 0.0f;
-    const map::Axes a = map::fitAxes(placed_, seen_, &spread);
-    if (!a.known()) return;
-    axes_ = a;
-    LOG_INFO("map objects: the maps' axes found on %s: x %+d, z %+d (%u torches, %.1f units off)", shown_.c_str(),
-             int(a.x), int(a.z), unsigned(seen_.size()), spread);
-    seen_.clear();
-    std::FILE* f = std::fopen((gameDir_ + "\\uaro-graphics\\map-axes.txt").c_str(), "wb");
-    if (f) {
-        std::fprintf(f, "x %d z %d\r\n", int(a.x), int(a.z));
-        std::fclose(f);
-    }
 }
 
 DWORD WINAPI MapWorld::threadMain(void* self) {

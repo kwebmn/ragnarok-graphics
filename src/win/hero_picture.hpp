@@ -22,6 +22,12 @@ struct Looks {
 };
 Looks own();  // the player's character now (the game's session)
 int shownJob(int job, uint32_t options);  // FUN_0063b080's: the riding one's
+// 3.0.29-beta.90: the files its body, head and headgears are in - a sprite's name without its ending, a palette's
+// whole, "" for none - for a thread that reads them itself; the names are the game's session's: on its thread
+struct Files {
+    std::string body, cloth, head, hair, low, middle, top, imf;
+};
+Files filesOf(const Looks& l);
 // The standing frame facing `direction` (0 down, 1 down-left ... 7 down-right: the game's) put together, cut to what
 // shows. `from` what it was made of, or why not (for the log); `times` how many times the game's own size it is (4 -
 // of the AI pack's frames, 1 - the game's own pixels)

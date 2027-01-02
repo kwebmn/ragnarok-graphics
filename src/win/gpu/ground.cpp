@@ -300,7 +300,7 @@ void Renderer::Impl::useOwnCells() {
     if (!(ownState.decided && ownState.frame && camera::wideView())) return;  // the game's ground is noted
     const OwnGround* g = mapWorld.ownGround();
     if (!g || g->serial != ownState.serial || g->wallsOnly || g->nearOnly) return;  // .23-b6; .24-b62 the game's
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const int axesKey = (axes.x < 0 ? 1 : 0) | (axes.y < 0 ? 2 : 0) | (axes.z < 0 ? 4 : 0) | 8;
     // 3.0.25-beta.3: the trodden paths made since (their grass thinned) - the cells again
     const unsigned troddenKey = effects.troddenGrass && mapGrass && trodden.made() ? trodden.serial() : 0;

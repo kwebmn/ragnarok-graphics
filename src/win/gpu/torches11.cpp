@@ -193,16 +193,7 @@ bool Renderer11::noteTorch(const FrameRecord& rec, const DrawCmd& d) {
     torch::Flame f;
     if (d.vertexOffset + 4 * stride > v.size() || !torch::flameOfQuad(v.data() + d.vertexOffset, stride, f))
         return true;
-    if (!torch::take(flames_, f, kMaxTorches)) return false;
-    if (cameraValid_ && !mapWorld_.axes().known()) {  // 2.5.1: where it stands, for the map file's axes (torches.cpp)
-        const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
-        const float vz = 1.0f / f.rhw, vx = (f.baseX - p.cx) * vz / p.f0, vy = (f.baseY - p.cy) * vz / p.f1;
-        const float* m = viewToWorld_;
-        mapWorld_.noteTorch(map::Point{vx * m[0] + vy * m[3] + vz * m[6] + m[9],
-                                       vx * m[1] + vy * m[4] + vz * m[7] + m[10],
-                                       vx * m[2] + vy * m[5] + vz * m[8] + m[11]});
-    }
-    return true;
+    return torch::take(flames_, f, kMaxTorches);
 }
 
 void Renderer11::noteCritterFlame(const FrameRecord& rec, const DrawCmd& d) {
@@ -231,7 +222,7 @@ bool Renderer11::takeTorch(const FrameRecord& rec, const DrawCmd& d) {
 void Renderer11::applyTorchLight() {
     EffectSpan span(*this, kTimeLight11);  // 0.89
     lightDone_ = true;
-    const bool placed = cameraValid_ && mapWorld_.axes().known();  // the map file's places known in the world
+    const bool placed = cameraValid_;  // the map file's places known in the world
     const rsw::World* layout = placed ? mapWorld_.world() : nullptr;
     const bool torches = torchesWanted() && !flames_.empty();
     const bool lampsOn = effects_.lamps && effects_.lampsLight > 0 && torchLightPs_ && placed &&

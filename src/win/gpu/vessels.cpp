@@ -99,7 +99,7 @@ bool Renderer::Impl::drawVessels() {
     }
     const float dt = float(std::clamp(seconds - vesselClock, 0.0, 0.25));
     vesselClock = seconds;
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};
     const float sight = camera::sightNow();

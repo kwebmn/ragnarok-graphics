@@ -90,6 +90,10 @@ const EffectNeed kEffectNeeds[] = {
     // 3.0.21-beta.12: the 3D view's icons stand on the character block
     {"interface.view3d_buttons", "interface.character"},
     {"interface.level_marks", "interface.character"},  // 3.0.27-beta.86: beside the block's small views
+    {"interface.circle_look", "interface.character"},  // 3.0.29-beta.90: the block folded
+    {"interface.circle_inside", "interface.character"},
+    {"interface.circle_hat", "interface.character"},
+    {"interface.circle_numbers", "interface.character"},
     {"interface.party_buffs", "interface.party"},  // 3.0.25-beta.24: the buffs stand on the party panel
     {"interface.party_frames", "interface.party"},  // 3.0.27-beta.13: the frames put out of the party panel
     {"interface.colour_role", "interface.own_colours"},  // 3.0.27-beta.14 (idea 13): the own colours' palette
@@ -272,6 +276,10 @@ std::vector<Group> build() {
     out.push_back(group(Area::Interface, Text::InterfaceSecPanels,
                         {B("interface.character"), D("interface.view3d_buttons", "interface.character"),
                          D("interface.level_marks", "interface.character"),  // 3.0.27-beta.86
+                         D("interface.circle_look", "interface.character"),  // 3.0.29-beta.90
+                         D("interface.circle_inside", "interface.character").need("interface.circle_look"),
+                         D("interface.circle_hat", "interface.character").need("interface.circle_look"),
+                         D("interface.circle_numbers", "interface.character").need("interface.circle_look"),
                          B("interface.target"), B("interface.party"),
                          D("interface.party_buffs", "interface.party"),  // 3.0.25-beta.24
                          D("interface.party_frames", "interface.party"),  // 3.0.27-beta.13 (idea 16)

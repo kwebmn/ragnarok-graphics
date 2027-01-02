@@ -244,7 +244,7 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
     if (!effects.worldBend || !camera::wideView() || !mapOutdoors || !viewToWorldValid || !g ||
         g->serial != ownState.serial || g->wallsOnly || view3d::hungMap(mapName) || g->outskirts.chunks.empty())
         return {};  // a map hung in the sky keeps its edge over the sky (no land round it to bend)
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};
     float groundWorld = 0.0f;
@@ -256,7 +256,7 @@ own_ground::Bend Renderer::Impl::farBendNow() const {
 void Renderer::Impl::seaLevelsTo(float out[3]) const {
     out[0] = waterLevel, out[1] = out[2] = 0.0f;
     if (!viewToWorldValid || !ownState.seaPast) return;
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     float toWorld[12], at[3];
     for (int k = 0; k < 12; ++k) toWorld[k] = viewToWorld[k] * sign[k % 3];  // the file's places
@@ -736,7 +736,7 @@ uint64_t Renderer::Impl::groundMarkOf(const FrameRecord& rec) {
     groundOf = &rec;
     const OwnGround* g = mapWorld.ownGround();
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float seen[] = {p.f0, p.f1, p.cx, p.cy, float(axes.x), float(axes.y), float(axes.z)};
     const uint64_t from = bytesMark(seen, sizeof seen, bytesMark(viewToWorld, sizeof viewToWorld, g ? g->serial : 0));
     const bool stands = from == groundFrom;
@@ -779,7 +779,7 @@ void Renderer::Impl::flushOwnNotes(LONGLONG* outer) {
     CpuTimeWithin t(cpuPartTicks[kCpuOwnGroundNotes], outer ? *outer : none);
     const FrameRecord& rec = *o.notesRec;
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const OwnGround* g = o.wallsTold ? nullptr : mapWorld.ownGround();
     const bool walls = g && g->serial == o.serial;
     const std::vector<uint8_t>& vb = rec.vertexBytes();
@@ -861,7 +861,7 @@ void Renderer::Impl::findBand(const FrameRecord& rec) {
     if (bandOf && bandOf == lastOf) return;
     bandFaces.clear();
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const std::vector<DrawCmd>& draws = rec.draws();
     const std::vector<uint8_t>& vb = rec.vertexBytes();
     const size_t n = draws.size(), chunks = std::min<size_t>(n, 64);
@@ -1238,7 +1238,7 @@ bool Renderer::Impl::drawOwnGround() {
     LARGE_INTEGER start;
     QueryPerformanceCounter(&start);
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     farBend = farBendNow();  // 3.0.24-beta.78: this picture's bend of the far land
     ownFactors();            // before the notes: the file's colours in them told from the game's own
     flushOwnNotes(&cpuPartTicks[kCpuOwnGround]);  // 3.0.20-beta.38: the game's ground noted so far, worked out
@@ -1791,7 +1791,7 @@ void Renderer::Impl::noteOwnModels(const FrameRecord& rec, const DrawCmd& d) {
     const own_ground::Tl1* v = reinterpret_cast<const own_ground::Tl1*>(vb.data() + d.vertexOffset);
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
     const float* m = viewToWorld;
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const auto file = [&](const own_ground::Tl1& t, float out[3]) {
         if (t.rhw <= 0.0f) return false;
         const float vz = 1.0f / t.rhw, vx = (t.x - p.cx) * vz / p.f0, vy = (t.y - p.cy) * vz / p.f1;
@@ -2157,7 +2157,7 @@ bool Renderer::Impl::noteOwnWater(const FrameRecord& rec, const DrawCmd& d) {
     if (g->waveHeight != 0.0f && viewToWorldValid) {
         const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
         const float* m = viewToWorld;
-        const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+        const map::Axes axes = mapWorld.axes();
         int gx[4], gy[4];
         float h[4];
         bool seen = true;
@@ -2248,7 +2248,7 @@ bool Renderer::Impl::drawOwnWater() {
     // view's sight on - the game draws its world to it alone (trees went missing between it and the far plane);
     // 3.0.24-beta.156: a map with no ring's far reach as well
     const float from = farReachDrawn() ? std::min(own_ground::ownFrom(p), camera::sightNow()) : own_ground::ownFrom(p);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const bool fogged = o.shading.fogged();
     const uint32_t plain = o.shading.specularAt(0.0f);

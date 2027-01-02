@@ -1159,7 +1159,7 @@ bool Renderer::Impl::applyGroundLife() {
         // snow to measure that line on the land as it lies (the shaders' unbentY) - its k by the axes' y, the
         // world's places the shader's (targetSize: none of ground_life_ps's own)
         if (farBend.k > 0.0f && camera::wideView()) {  // (set as the own ground is made: kept from the 3D view)
-            const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+            const map::Axes axes = mapWorld.axes();
             c.targetSize[0] = farBend.from;
             c.targetSize[1] = farBend.k * float(axes.y);
         }

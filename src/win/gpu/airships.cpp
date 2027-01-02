@@ -64,7 +64,7 @@ bool Renderer::Impl::drawAirships() {
         LOG_INFO("airships: the model's pictures up - %u of %u", made, unsigned(model->pictures.size()));
     }
     const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     // the eye in the file's places and the ground under it (none read: the eye's own height less a body's)
     const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};

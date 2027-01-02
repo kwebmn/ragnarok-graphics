@@ -41,7 +41,6 @@ using com::drop;
 
 double msBetween(const LARGE_INTEGER& a, const LARGE_INTEGER& b) { return qpc::msOf(b.QuadPart - a.QuadPart); }
 
-map::Axes axesOf(const MapWorld& w) { return w.axes().known() ? w.axes() : map::Axes{1, 1, 1}; }
 
 }  // namespace
 
@@ -320,7 +319,7 @@ void Renderer11::putUpOwnWorld(const OwnGround& g) {
 // (3.0.29-beta.68: Comodo's far houses were a third brighter than the near ones), once those before are up
 void Renderer11::putModelColours(const OwnGround& g) {
     OwnWorld11& o = own_;
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     const trees::Season season = crownsShown();
     const uint64_t key = (effects_.treeTints ? 1u : 0u) | uint64_t(uint8_t(season)) << 2 |
                          uint64_t(axes.x < 0) << 10 | uint64_t(axes.z < 0) << 11;
@@ -368,7 +367,7 @@ own_ground::Bend Renderer11::farBendNow() const {
     if (!g || g->wallsOnly || !effects_.worldBend || !camera::wideView() || !cameraValid_ || view3d::hungMap(map_) ||
         g->outskirts.chunks.empty())
         return {};
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     const float eye[3] = {viewToWorld_[9] * float(axes.x), viewToWorld_[10] * float(axes.y),
                           viewToWorld_[11] * float(axes.z)};
     float world = 0.0f;
@@ -380,7 +379,7 @@ own_ground::Bend Renderer11::farBendNow() const {
 void Renderer11::seaLevelsTo(float out[3]) const {
     out[0] = waterLevel_, out[1] = out[2] = 0.0f;
     if (!cameraValid_ || !own_.seaPast) return;
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     float toWorld[12], at[3];
     for (int k = 0; k < 12; ++k) toWorld[k] = viewToWorld_[k] * sign[k % 3];  // the file's places
@@ -407,7 +406,7 @@ const std::vector<uint8_t>& Renderer11::withoutBand(const FrameRecord& rec) {
     const std::vector<uint8_t>& all = rec.vertexBytes();
     const OwnGround* g = ownShown();
     if (!g || g->bandCells.empty() || !cameraValid_) return all;
-    ownsea::bandFaces(*g, rec, camera::projectionFor(gameWidth_, gameHeight_), viewToWorld_, axesOf(mapWorld_),
+    ownsea::bandFaces(*g, rec, camera::projectionFor(gameWidth_, gameHeight_), viewToWorld_, mapWorld_.axes(),
                       own_.bandFaces);
     if (own_.bandFaces.empty()) return all;
     bandVertices_ = all;
@@ -429,7 +428,7 @@ void Renderer11::drawOwnWorld11() {
     if (!g || !cameraValid_ || !o.likeKnown || !own_ground::viewOf(viewToWorld_, view)) return;
     const bool wide = camera::wideView();
     const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     o.bend = farBendNow();
     const float from = own_ground::ownFrom(p), sight = camera::sightNow(), mostDepth = ownMostDepth();
@@ -665,7 +664,7 @@ bool Renderer11::noteOwnWater11(const OwnGround& g, const FrameRecord& rec, cons
     o.waterLike = rec.states()[d.state];
     if (g.waveHeight == 0.0f) return true;
     const camera::Projection p = camera::projectionFor(gameWidth_, gameHeight_);
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     const float* m = viewToWorld_;
     int gx[4], gy[4];
     float h[4];
@@ -723,7 +722,7 @@ void Renderer11::drawOwnWater11(const FrameRecord& rec, size_t from) {
         o.waterLikeKnown = true;
     }
     const bool lava = g->waterType == 4;
-    const map::Axes axes = axesOf(mapWorld_);
+    const map::Axes axes = mapWorld_.axes();
     ownsea::Look look;
     look.view = view;
     look.p = camera::projectionFor(gameWidth_, gameHeight_);

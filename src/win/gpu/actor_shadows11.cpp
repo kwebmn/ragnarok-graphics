@@ -169,7 +169,7 @@ void Renderer11::applyActorShadows(const FrameRecord& rec, size_t from) {
     // 0.74: the sun's way and the shadows' length by the time of day (core/daylight.hpp)
     const daylight::Light sun = daylight::at(effects_.dayCycle ? effects_.dayNow : -1);
     // 2.6.14: and the map's torches and lamps under the ground and at night, as Direct3D 12's
-    const rsw::World* layout = cameraValid_ && mapWorld_.axes().known() ? mapWorld_.world() : nullptr;
+    const rsw::World* layout = cameraValid_ ? mapWorld_.world() : nullptr;
     std::vector<actor_shadows::Light> lights;
     if (layout) lights = actor_shadows::lightsOf(*layout, mapWorld_.lamps(), mapWorld_.axes());
     // 3.0.16-beta.35 (actor_shadows.cpp): the lights with shadows of their own cast none of these as well

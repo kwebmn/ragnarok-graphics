@@ -1577,6 +1577,29 @@ TEST(config_interface_level_marks) {
     CHECK(u.applied.size() == 1 && u.applied[0] == "level_marks 1 -> 0");
 }
 
+// 3.0.29-beta.90 (the owner 2.01.2027: «В. «Шар» / Персонаж», the hat over the ring, the figures «отдельной настройкой,
+// сначала выключенной»): the character's circle; its look of before stays a choice
+TEST(config_interface_circle) {
+    const Config now = noUi("");
+    CHECK(now.circleLook == CircleLook::Orb && now.circleInside == CircleInside::Hero);
+    CHECK(now.circleHat && !now.circleNumbers);
+    const Config all = noUi("circle_look = glass\ncircle_inside = art\ncircle_hat = 0\ncircle_numbers = 1\n");
+    CHECK(all.circleLook == CircleLook::Glass && all.circleInside == CircleInside::Art);
+    CHECK(!all.circleHat && all.circleNumbers);
+    CHECK(noUi("circle_look = plain\n").circleLook == CircleLook::Plain);
+    CHECK(noUi("circle_look = arcs\n").circleLook == CircleLook::Arcs);
+    CHECK(noUi("circle_look = round\n").circleLook == CircleLook::Orb);  // none of its words: as at first
+    for (const CircleLook v : {CircleLook::Plain, CircleLook::Orb, CircleLook::Arcs, CircleLook::Glass})
+        CHECK(noUi("circle_look = " + std::string(circleLookToken(v)) + "\n").circleLook == v);
+    CHECK_EQ(std::string(circleInsideToken(CircleInside::Art)), std::string("art"));
+    for (const char* key : {"interface.circle_look", "interface.circle_inside", "interface.circle_hat",
+                            "interface.circle_numbers"})
+        CHECK(appliesNow(key));
+    const LiveUpdate u = liveUpdate(noUi(""), noUi("circle_look = plain\ncircle_numbers = 1\n"));
+    CHECK(u.waiting.empty() && u.applied.size() == 2);
+    CHECK(u.next.circleLook == CircleLook::Plain && u.next.circleNumbers);
+}
+
 // 3.0.11-beta.125 (the owner: «когда играю арчером ... не видно сколько осталось»): [interface] hotbar_ammo - the ammo
 // worn and how many left on a pill over the hotbar; on at first, a box of «Інтерфейс», at once
 TEST(config_interface_hotbar_ammo) {

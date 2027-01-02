@@ -33,7 +33,7 @@ bool readFile(const std::string& entry, std::string& out) {
     return true;
 }
 
-bool headFiles(int sex, int head, int colour, std::string& spr, std::string& act, std::string* from) {
+Names namesOf(int sex, int head, int colour) {
     sex = sex != 0 ? 1 : 0;  // as FUN_0062e7b0: not 0 - a man
     if (head <= 0) head = 1;  // FUN_00639900's for none
     std::string folder = readWords(read32(read32(kFolders) + 4 * uint32_t(sex)));
@@ -44,16 +44,19 @@ bool headFiles(int sex, int head, int colour, std::string& spr, std::string& act
         name = std::to_string(head);
         ending = "_" + folder;
     }
-    const std::string base = "data\\sprite\\" + kHuman + folder + "\\" + name + ending;
+    std::string dye;
+    if (colour > 0) dye = "data\\palette\\" + kHairPalettes + name + ending + "_" + std::to_string(colour) + ".pal";
+    return {"data\\sprite\\" + kHuman + folder + "\\" + name + ending, dye};
+}
+
+bool headFiles(int sex, int head, int colour, std::string& spr, std::string& act, std::string* from) {
+    const auto [base, palette] = namesOf(sex, head, colour);
     if (!readFile(base + ".spr", spr) || !readFile(base + ".act", act)) {
         if (from) *from = "no head sprite " + base + ".spr";
         return false;
     }
     std::string pal;
-    const std::string palName =
-        "data\\palette\\" + kHairPalettes + name + ending + "_" + std::to_string(colour) + ".pal";
-    if (colour > 0 && readFile(palName, pal) && pal.size() >= 1024 && spr.size() > 1024)
-        spr.replace(spr.size() - 1024, 1024, pal, 0, 1024);  // the hair colour in the sprite's palette, as the game
+    if (!palette.empty() && readFile(palette, pal)) spritefile::dye(spr, pal);  // the hair's colour, as the game
     if (from) *from = base + ".spr" + (pal.empty() ? "" : ", the hair colour " + std::to_string(colour));
     return true;
 }

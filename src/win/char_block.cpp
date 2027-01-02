@@ -37,6 +37,7 @@
 #include "win/game_camera.hpp"
 #include "win/game_skill.hpp"
 #include "win/head_picture.hpp"
+#include "win/hero_circle.hpp"
 #include "win/hud_edit.hpp"
 #include "win/hud_tip.hpp"
 #include "win/log.hpp"
@@ -127,6 +128,7 @@ struct State {
     double basePerHour = -1, jobPerHour = -1;
     int keysLogged = 0;
     bool uiShown = false;  // 3.0.18-beta.17: drawn by uaUI this frame
+    herocirclewin::Look circle;  // 3.0.29-beta.90: what it is folded to
     bool levelMarks = true;  // 3.0.27-beta.86
 };
 
@@ -290,6 +292,7 @@ void block(const State& s, HWND game) {  // the mouse's clicks over it are its o
 void hide(State& s) {
     if (s.shown) freeMouse(uapad::gamewindow::Blocker::Character);
     s.shown = false;
+    herocirclewin::hide();
 }
 
 float share(int value, int next, int level) {
@@ -426,7 +429,10 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
  <div class="track" style="left: 0.714286rem; top: 4.785714rem; width: 20rem; height: 0.214286rem;"><div
    class="fill jobx" data-style-width="job.w + '%'"></div></div>
 </div>
-<div data-if="view == 2 || (view == 1 && look == 1)">
+<div class="zone circle" style="left: 0; top: 0;" data-if="living" data-style-width="(ring_d) / 14 + 'rem'"
+  data-style-height="(ring_d) / 14 + 'rem'" data-event-click="portrait()" data-event-mouseover="hover(3, 0)"
+  data-event-mouseout="unhover()"></div>
+<div data-if="!living && (view == 2 || (view == 1 && look == 1))">
  <div class="abs" style="left: 0; top: 0; border-radius: 999px; background-color: #00000080;"
       data-style-width="(ring_d) / 14 + 'rem'" data-style-height="(ring_d) / 14 + 'rem'"></div>
  <ua-ring class="abs" style="left: 0; top: 0;" data-style-width="(ring_d) / 14 + 'rem'"
@@ -452,16 +458,16 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
 </div>
 <div data-if="view != 0 && own.size > 0">
  <div class="button own more" style="width: 2.142857rem; height: 1.857143rem; top: 0;"
-   data-style-left="(w + 6) / 14 + 'rem'"
+   data-style-left="(beside + 6) / 14 + 'rem'"
       data-class-lit="own_open" data-event-click="own_more()" data-event-mouseover="hover(7, 0)"
       data-event-mouseout="unhover()"><span class="dots">&#x2026;</span></div>
  <div class="button own" style="width: 2.285714rem; height: 1.857143rem; top: 0;" data-if="own_open"
    data-for="b, i : own"
-      data-style-left="(w + 42 + i * 38) / 14 + 'rem'" data-class-lit="b.lit" data-event-click="own(i)"
+      data-style-left="(beside + 42 + i * 38) / 14 + 'rem'" data-class-lit="b.lit" data-event-click="own(i)"
       data-event-mouseover="hover(6, i)" data-event-mouseout="unhover()"><img data-attr-src="b.icon"/></div>
 </div>
 <div data-if="view != 0">
- <div class="button mark" data-for="k, i : marks" data-style-left="(w + 6 + k.left) / 14 + 'rem'"
+ <div class="button mark" data-for="k, i : marks" data-style-left="(beside + 6 + k.left) / 14 + 'rem'"
       data-style-top="(own.size > 0 ? 32 : 0) / 14 + 'rem'" data-style-width="(k.width) / 14 + 'rem'"
       data-event-click="mark(i)" data-event-mouseover="hover(8, i)" data-event-mouseout="unhover()"><img
       data-attr-src="k.act == 'stats' ? stats_gold : skills_gold"/><span class="n">{{k.count}}</span></div>
@@ -495,6 +501,10 @@ struct Ui {
     // body that much wider (its blocker takes their clicks)
     bool ownOpen = false;
     float extraW = 0;
+    // 3.0.29-beta.90: folded to the circle that lives (win/hero_circle) - its own document has it, here its press; what
+    // stands beside the block from here on (its edge, or the circle's figures')
+    bool living = false;
+    float beside = 372;
     panel::Picture ownIcons[size_t(closedwin::Own::Count)];
     std::string ownSrc[size_t(closedwin::Own::Count)];
     float ownPx = 0;
@@ -588,9 +598,9 @@ std::vector<std::string> tipOf(const Ui& u, float& left) {
     else if (kind == 3 && u.view != 0) lines = u.m.bodyTip;
     else if (kind == 4 && !u.m.portraitTip.empty()) lines = {u.m.portraitTip};
     left = kind == 2 || kind == 5 ? 12 + float(index) * 38
-           : kind == 6               ? u.w + 42 + float(index) * 38
-           : kind == 7               ? u.w + 6
-           : kind == 8 && !lines.empty() ? u.w + 6 + u.m.marks[size_t(index)].left
+           : kind == 6               ? u.beside + 42 + float(index) * 38
+           : kind == 7               ? u.beside + 6
+           : kind == 8 && !lines.empty() ? u.beside + 6 + u.m.marks[size_t(index)].left
                                          : 0;
     return lines;
 }
@@ -702,6 +712,8 @@ bool uiMake() {
         m.Bind("own_step", &u.ownStep);
         m.Bind("own_open", &u.ownOpen);
         m.Bind("extra_w", &u.extraW);
+        m.Bind("living", &u.living);
+        m.Bind("beside", &u.beside);
         m.BindEventCallback("own_more", [](Rml::DataModelHandle, Rml::Event&, const Rml::VariantList&) {
             Ui& u = ui();
             u.ownOpen = !u.ownOpen;
@@ -811,6 +823,17 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
         exp(u.m.jobExp, u.job);
         u.doc.dirtyAll();
     }
+    float figures = 0;
+    {  // 3.0.29-beta.90: folded to the circle
+        const bool folded = view == cb::View::Icon || (view == cb::View::Compact && look == cb::Look::Rings);
+        const float one = dp * size;
+        if (!folded) herocirclewin::hide();
+        const bool living =
+            folded && herocirclewin::frame(s.circle, {s.layout.x, s.layout.y, u.ringD * one, one}, s.data);
+        if (living) figures = herocirclewin::figuresWide(s.circle, s.data, one);
+        if (living != u.living) u.living = living, u.doc.dirty("living");
+        if (u.w + figures != u.beside) u.beside = u.w + figures, u.doc.dirty("beside");
+    }
     {  // 3.0.18-beta.58: HP and SP glide to their shares with [interface] uaui_motion (at once without it)
         const uint64_t now = GetTickCount64();
         const float hp = u.hpGlide.step(u.m.hpShare * 100, now, uaui::motion());
@@ -876,6 +899,7 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
         float extra = u.view == 0 || kinds.empty() ? 0.0f
                                                    : 36.0f + (u.ownOpen ? 38.0f * float(kinds.size()) : 0.0f);
         if (!u.m.marks.empty()) extra = std::max(extra, 8 + u.m.marks.back().left + u.m.marks.back().width);
+        extra += figures;
         if (extra != u.extraW) u.extraW = extra, u.doc.dirty("extra_w");
         if (changed) {
             u.ownKinds = kinds;
@@ -919,10 +943,11 @@ bool uiFrame(State& s, const cb::View view, const cb::Look look, const std::stri
 
 }  // namespace
 
-void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, double k, int targetWidth,
-           int targetHeight) {
+void frame(HWND game, CharacterLook look, const herocirclewin::Look& circle, bool levelMarks, unsigned codePage,
+           double k, int targetWidth, int targetHeight) {
     State& s = state();
     s.levelMarks = levelMarks;
+    s.circle = circle;
     if (look != s.look) {
         LOG_INFO("character: [interface] character = %s", characterLookToken(look));
         s.look = look;
@@ -1096,6 +1121,7 @@ void frame(HWND game, CharacterLook look, bool levelMarks, unsigned codePage, do
     s.wasLow = low;
     if (s.lastBase > 0 && (d.baseLevel > s.lastBase || d.jobLevel > s.lastJob)) {  // a new level: the gold edge
         s.levelAt = now;
+        herocirclewin::level();
         LOG_INFO("character: a new level - Base %d, Job %d%s", d.baseLevel, d.jobLevel,
                  motion::on() ? ": the block's edge flares" : "");
     }
@@ -1200,6 +1226,7 @@ void packet(const packets::Event& e) {
     State& s = state();
     const uint32_t me = read32(kOwnAccount);
     if (!me) return;
+    herocirclewin::packet(e);
     const ULONGLONG now = GetTickCount64();
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
         if (packets::ownSide(*h, me) && h->target != me && h->target) {

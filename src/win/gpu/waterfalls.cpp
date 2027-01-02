@@ -70,7 +70,7 @@ ID3D12PipelineState* Renderer::Impl::waterfallPipeline(UINT n) {
 
 bool Renderer::Impl::applyWaterfalls() {
     waterfallsDone = true;
-    const rsw::World* layout = viewToWorldValid && mapWorld.axes().known() ? mapWorld.world() : nullptr;
+    const rsw::World* layout = viewToWorldValid ? mapWorld.world() : nullptr;
     if (!layout) return true;
     crumb("waterfalls");  // 3.0.5-beta.8: a span of their own
     const map::Axes axes = mapWorld.axes();

@@ -61,7 +61,7 @@ refresh.
   (`map_files`), its own ground, the maps round it, their models, the land and the waters past them; under a roof, in
   place of those, the walls, ceilings and roofs of its rooms and caves. The map the player is walking to is read
   ahead. What the settings ask of a read is `core/map_wishes`; which wish must still be looked at, and when, is
-  `core/map_reads`.
+  `core/map_reads`. The file's places are the game's world's, its axes too (`core/map_axes`).
 - **Own ground** (`core/own_ground`, `core/terrain`; `gpu/own_ground.cpp`, `own_world11.cpp`): the ground drawn by the
   card in place of the game's cells, on past the game's far plane. Both renderers tell its shader by one function
   (`gpu/draw_constants.hpp` `tellGround`). Its third mesh is what the map itself has not: the land past the edges
@@ -112,6 +112,11 @@ refresh.
   part with no neighbour of its own keeps clear of the others (`placeClear`), one that stands under another by default
   goes over it at the screen's foot (`hudlayout::roomBy`). What a panel says of the thing pointed at is one document
   over everything (`win/hud_tip`), and a panel lets the pointer through its empty room (`pointer-events`).
+- **The character's circle** (`win/hero_circle`, the block folded): three layers of triangles in a document of its own
+  under the block's - what lies under the character, the character, what lies over it. What stands still is painted
+  once for its size (`core/circle_sheet`) and the character cut from the game's sprites (`core/hero_bust`) on a thread
+  of its own; each frame `core/circle_life` says how far the HP has flowed and which picture of it shows, and
+  `core/circle_draw` lays the triangles. Till both are ready, or switched back, the block draws its plain rings.
 - **The game's own windows** are found, told and hidden in one way (`win/game_wnd.hpp`): ours stand for them, answer
   as their buttons would and give them back when switched off. The game's mode — its messages and its drag — is
   `win/game_mode.hpp`.
@@ -250,6 +255,7 @@ of the interface with a switch of its own. Before writing one's own, look here:
 | what a panel says of the thing pointed at | `core/hover_tip.hpp`, `core/hud_tip.hpp`, `win/hud_tip.hpp` |
 | a scroll bar, buttons' hints, a document's pictures | `core/scroll_bar.hpp`, `uikit/window_bits.hpp` |
 | a data model's lists and events | `uikit/model.hpp` |
+| shapes of one's own in a document, anew each frame | `core/uaui_mesh.hpp`, `uikit/triangles.hpp` |
 | the game's code page | `win/code_page.hpp` |
 | what both renderers decide alike | a module of its own in `win/gpu`, as `own_sea` and `room_seen` |
 | COM objects, times, files | `win/com_drop.hpp`, `win/qpc.hpp`, `win/paths.hpp`, `win/game_files.hpp` |

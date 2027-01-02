@@ -156,6 +156,26 @@ TEST(catalogue_the_experience_at_the_foot) {
     CHECK(bars && !catalogue::whyNot(*bars, alone, catalogue::Now{}, Lang::Uk).empty());
 }
 
+// 3.0.29-beta.90: the character's circle - four rows under the block's own; what is in it idle while it is as before,
+// all of them while the block is off
+TEST(catalogue_the_character_s_circle) {
+    const IniSetting* look = findSetting("interface.circle_look");
+    CHECK(look && look->tokens.size() == 4 && look->choices.size() == 4 && look->tokens[0] == std::string("plain"));
+    const Config before = parseConfig("[interface]\ncircle_look = plain\n");
+    const Config off = parseConfig("[interface]\ncharacter = off\n");
+    for (const char* key : {"interface.circle_look", "interface.circle_inside", "interface.circle_hat",
+                            "interface.circle_numbers"}) {
+        const catalogue::Row* r = catalogue::find(key);
+        CHECK(r && r->level == catalogue::Level::Detail && r->under == "interface.character");
+        if (!r) continue;
+        CHECK(catalogue::groupOf(key) == catalogue::groupOf("interface.character"));
+        CHECK(catalogue::whyNot(*r, parseConfig(""), catalogue::Now{}, Lang::Uk).empty());
+        CHECK(!catalogue::whyNot(*r, off, catalogue::Now{}, Lang::Uk).empty());
+        const std::string why = catalogue::whyNot(*r, before, catalogue::Now{}, Lang::Uk);
+        CHECK(why.empty() == (r->key == "interface.circle_look"));
+    }
+}
+
 TEST(catalogue_a_part_sits_under_a_row_of_its_group) {
     for (const catalogue::Group& g : catalogue::groups())
         for (size_t i = 0; i < g.rows.size(); ++i) {

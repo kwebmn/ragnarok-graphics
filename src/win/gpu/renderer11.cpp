@@ -3205,7 +3205,7 @@ void Renderer11::present(HWND window, int outputWidth, int outputHeight, const R
     modelFog_.beginFrame();
     modelFogVertices_ = 0;
     if (modelsNow_.frame().dump) {  // 3.0.20-beta.22: «Записати моделі навколо» - this frame's nodes near the player
-        const map::Axes axes = mapWorld_.axes().known() ? mapWorld_.axes() : map::Axes{1, 1, 1};
+        const map::Axes axes = mapWorld_.axes();
         dumpModelsAround(
             modelsNow_.frame(), [this](uint32_t id) { return modelCards_.node(id); },
             [this](uint32_t id) {
@@ -3959,7 +3959,7 @@ void Renderer11::applyGroundLife() {
         c.sourceRect[1] = water::snowWaterLine(waterLevelKnown_, waterTop_);
         if (own_.bend.k > 0.0f) {  // 3.0.29-beta.27 (ao.cpp's): that line on the far land as it lies unbent
             c.targetSize[0] = own_.bend.from;
-            c.targetSize[1] = own_.bend.k * float(mapWorld_.axes().known() ? mapWorld_.axes().y : 1);
+            c.targetSize[1] = own_.bend.k * float(mapWorld_.axes().y);
         }
         if (waterLevelKnown_ && snowLineToldFor_ != map_) {
             snowLineToldFor_ = map_;

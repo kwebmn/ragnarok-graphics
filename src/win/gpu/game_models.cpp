@@ -207,7 +207,7 @@ void Renderer::Impl::noteGameModelsForFar() {
     if (!g || g->serial != o.serial || !effects.ownFarModels || frame.empty() || !viewToWorldValid) return;
     own_models::NotingTurn& turn = o.modelsTurn;
     if (turn.noted >= turn.limit) return;
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const modelcensus::Colouring how = gamemodels::colouringOf(frame);
     const bool leavesApart = leavesOwnWay();

@@ -116,29 +116,41 @@ Looks own() {
     return l;
 }
 
+Files filesOf(const Looks& l) {
+    Files f;
+    const int sex = l.sex != 0 ? 1 : 0, job = shownJob(l.job, l.options);
+    const std::string folder = nameAt(kFolders, sex), ending = nameAt(kEndings, sex);
+    const std::string body = nameAt(kBodies, job), dye = nameAt(kBodyPalettes, job), imf = nameAt(kImfs, job);
+    if (!folder.empty() && !body.empty()) f.body = "data\\sprite\\" + kBody + folder + "\\" + body + ending;
+    if (l.cloth > 0 && l.cloth < 1000 && !dye.empty())
+        f.cloth = "data\\palette\\" + kBodyPal + dye + ending + "_" + std::to_string(l.cloth) + ".pal";
+    if (!imf.empty()) f.imf = "data\\imf\\" + imf + ending + ".imf";
+    const headpicture::Names head = headpicture::namesOf(sex, l.head, l.colour);
+    f.head = head.base, f.hair = head.palette;
+    const auto gear = [&](int view) -> std::string {
+        const std::string name = view > 0 && view <= kMostView ? nameAt(kAccessories, view) : "";
+        return name.empty() ? "" : "data\\sprite\\" + kAccessory + folder + "\\" + folder + name;
+    };
+    f.low = gear(l.low), f.middle = gear(l.middle), f.top = gear(l.top);
+    return f;
+}
+
 bool figure(const Looks& l, int direction, spritefile::Image& out, std::string* from, int* times) {
     out = spritefile::Image{};
     const int dir = ((direction % 8) + 8) % 8;
     const int sex = l.sex != 0 ? 1 : 0;
-    const std::string folder = nameAt(kFolders, sex), ending = nameAt(kEndings, sex);
-    const std::string bodyName = nameAt(kBodies, shownJob(l.job, l.options));
-    if (folder.empty() || bodyName.empty()) {
+    const std::string ending = nameAt(kEndings, sex);
+    const Files files = filesOf(l);
+    const std::string& bodyBase = files.body;
+    if (bodyBase.empty()) {
         if (from) *from = "no body name for job " + std::to_string(l.job);
         return false;
     }
-    const std::string bodyBase = "data\\sprite\\" + kBody + folder + "\\" + bodyName + ending;
     Loaded body;
     {  // 3.0.18-beta.126: the clothes' dye in the body's palette, as the game
-        std::string act;
+        std::string act, pal;
         body.ok = headpicture::readFile(bodyBase + ".spr", body.spr) && headpicture::readFile(bodyBase + ".act", act);
-        const std::string palName = nameAt(kBodyPalettes, shownJob(l.job, l.options));
-        std::string pal;
-        if (body.ok && l.cloth > 0 && l.cloth < 1000 && !palName.empty() &&
-            headpicture::readFile("data\\palette\\" + kBodyPal + palName + ending + "_" + std::to_string(l.cloth) +
-                                      ".pal",
-                                  pal) &&
-            pal.size() >= 1024 && body.spr.size() > 1024)
-            body.spr.replace(body.spr.size() - 1024, 1024, pal, 0, 1024);
+        if (body.ok && !files.cloth.empty() && headpicture::readFile(files.cloth, pal)) spritefile::dye(body.spr, pal);
         body.ok = body.ok && spritefile::readSpr(body.spr, body.sprite) && spritefile::readAct(act, body.act);
     }
     if (!body.ok) {
@@ -154,11 +166,9 @@ bool figure(const Looks& l, int direction, spritefile::Image& out, std::string* 
     Loaded gear[3];  // the low, the middle, the top headgear (the game's order over the head)
     int gears = 0;
     for (int i = 0; i < 3; ++i) {
-        const int view = i == 0 ? l.low : i == 1 ? l.middle : l.top;
-        if (view <= 0 || view > kMostView) continue;
-        const std::string acc = nameAt(kAccessories, view);
-        if (acc.empty()) continue;
-        gear[i] = load("data\\sprite\\" + kAccessory + folder + "\\" + folder + acc);
+        const std::string& base = i == 0 ? files.low : i == 1 ? files.middle : files.top;
+        if (base.empty()) continue;
+        gear[i] = load(base);
         if (gear[i].ok) ++gears;
     }
     // the cart behind (0x08 the first, 0x80 0x100 0x200 0x400 the others), the falcon over (0x10)
@@ -216,11 +226,9 @@ bool figure(const Looks& l, int direction, spritefile::Image& out, std::string* 
     // (the body's priority 0, the head's 1 - .126 had it the other way: the body's neck over the mouth)
     bool bodyOver = false;
     {
-        const std::string imfName = nameAt(kImfs, shownJob(l.job, l.options));
         std::string bytes;
         spritefile::Imf imf;
-        if (!imfName.empty() && headpicture::readFile("data\\imf\\" + imfName + ending + ".imf", bytes) &&
-            spritefile::readImf(bytes, imf))
+        if (!files.imf.empty() && headpicture::readFile(files.imf, bytes) && spritefile::readImf(bytes, imf))
             bodyOver = spritefile::bodyOverHead(imf, size_t(dir), 0);
     }
     std::vector<spritefile::Part> parts;  // under to over: spritefile::heroLayers

@@ -13,6 +13,12 @@ namespace uagfx::win::headpicture {
 bool make(int sex, int head, int colour, int side, panel::Picture& out, std::string* from = nullptr);
 // 3.0.18-beta.111: the head's .spr (in its hair colour's palette) and .act as make() reads them; `from` what it read
 bool headFiles(int sex, int head, int colour, std::string& spr, std::string& act, std::string* from = nullptr);
+// 3.0.29-beta.90: ... their names - the sprite's without its ending, its hair colour's palette ("" the sprite's own) -
+// for a thread that reads them itself
+struct Names {
+    std::string base, palette;
+};
+Names namesOf(int sex, int head, int colour);
 // A file of the game's (as it finds it: its archives, the updates, its folder)
 bool readFile(const std::string& entry, std::string& out);
 // 3.0.11-beta.196 (the tester: «треба додати портрет кафри якийсь як іконку»): an NPC's face - its sprite's

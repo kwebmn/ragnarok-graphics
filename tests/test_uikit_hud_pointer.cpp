@@ -123,8 +123,8 @@ TEST(uikit_character_block_what_takes_the_pointer) {
     Rml::ElementList zones, chips;
     d->QuerySelectorAll(zones, ".zone");
     d->QuerySelectorAll(chips, ".chip");
-    CHECK(zones.size() == 7 && chips.size() == 2);
-    if (zones.size() != 7 || chips.size() != 2) return rmlhost::close(d, true);
+    CHECK(zones.size() == 8 && chips.size() == 2);
+    if (zones.size() != 8 || chips.size() != 2) return rmlhost::close(d, true);
     put(zones[0], {{"width", "372px"}, {"height", "312px"}});  // the whole block's
     put(d->GetElementById("warning"), {{"top", "320px"}});
     chips[1]->SetClass("btn", true);  // «+1 skill point»
@@ -135,5 +135,10 @@ TEST(uikit_character_block_what_takes_the_pointer) {
     CHECK(line && line->IsClassSet("zone") && line != zones[0]);
     CHECK(under(168, 19) == zones[0]);  // the small view's HP bar: the block's tip comes there too
     CHECK(under(10, 330) == nullptr);   // under the block, where the low HP warning waits unseen
+    // folded to the living circle, which lets everything through: the block's zone over it, all of its round
+    CHECK(zones[7]->IsClassSet("circle"));
+    put(zones[7], {{"width", "98px"}, {"height", "98px"}});
+    rmlhost::update();
+    for (const float at : {31.0f, 49.0f, 80.0f}) CHECK(under(at, at) == zones[7]);
     rmlhost::close(d, true);
 }

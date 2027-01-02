@@ -42,6 +42,10 @@ struct Act {
 };
 bool readAct(const std::string& bytes, Act& out);
 
+// 3.0.29-beta.90: a palette's file (.pal, 1024 bytes) in place of a .spr's own, its last 1024 - a hair's, a cloth's
+// colour; false: not one, the sprite as it was
+bool dye(std::string& spr, const std::string& pal);
+
 // An action's frame put together (its layers in order, over each other) and cut to what it shows; false: nothing
 bool frameImage(const Sprite& s, const Act& a, size_t action, size_t frame, Image& out);
 // 3.0.18-beta.111 (the owner: the character in «Спорядження» from the game's sprites): parts put together in order,

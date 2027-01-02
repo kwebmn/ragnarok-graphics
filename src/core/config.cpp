@@ -321,6 +321,8 @@ const char* wayOnGroundToken(WayOnGround v) { return settings::choiceToken("inte
 const char* buffsLookToken(BuffsLook v) { return settings::choiceToken("interface.buffs", int(v)); }
 const char* buffsOverflowToken(BuffsOverflow v) { return settings::choiceToken("interface.buffs_overflow", int(v)); }
 const char* characterLookToken(CharacterLook v) { return settings::choiceToken("interface.character", int(v)); }
+const char* circleLookToken(CircleLook v) { return settings::choiceToken("interface.circle_look", int(v)); }
+const char* circleInsideToken(CircleInside v) { return settings::choiceToken("interface.circle_inside", int(v)); }
 const char* panelLayoutToken(PanelLayout v) { return settings::choiceToken("panel.layout", int(v)); }
 const char* dpiAwareToken(DpiAware v) { return settings::choiceToken("display.dpi_aware", int(v)); }
 

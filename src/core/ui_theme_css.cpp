@@ -150,6 +150,21 @@ select selectbox option:checked { color: #e6cb8a; }
    the block they are on, the warning not seen to the world */
 .cb { pointer-events: none; }
 .cb .zone, .cb .portrait, .cb .cell, .cb .button, .cb .chip.btn, .cb .says { pointer-events: auto; }
+.cb .circle { cursor: pointer; }
+/* 3.0.29-beta.90: the character's circle (win/hero_circle) under the block folded to it - HP and SP in figures out from
+   behind it, its level on its plate (that one's ground is a picture, dark in the light theme too: its colour's own) */
+.herocircle { position: absolute; font-family: Plex; color: #eceff5; pointer-events: none; }
+.herocircle .figures { position: absolute; height: 2.142857rem; border: 0.071429rem #ffffff1a;
+                       background-color: #10141cd6; border-radius: 0 0.571429rem 0.571429rem 0; }
+.herocircle .row { position: absolute; line-height: 1rem; font-size: 0.857143rem; font-weight: bold;
+                   white-space: nowrap; }
+.herocircle .hp { top: 0.071429rem; }
+.herocircle .sp { top: 1rem; color: #a9c8ff; }
+.herocircle .hp.low { color: #ff8a7f; }
+.herocircle.light .sp { color: #2f5fd0; }
+.herocircle.light .hp.low { color: #c8321f; }
+.herocircle .most { margin-left: 0.214286rem; font-size: 0.678571rem; font-weight: normal; color: #9aa3b5; }
+.herocircle .level { position: absolute; text-align: center; font-weight: bold; white-space: nowrap; }
 /* 3.0.18-beta.18: the target's card (win/target_card) - the concept's target16 */
 .tc { position: absolute; font-family: Plex; color: #eceff5; text-align: center; transform-origin: 50% 0;
       transition: opacity transform 0.12s quadratic-out; }

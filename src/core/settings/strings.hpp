@@ -1355,6 +1355,10 @@ enum class Text : uint16_t {
     InterfaceExpStripSize, InterfaceExpStripSizeHint, SimpleExpStrip, CharToNext,  // 3.0.29-beta.78
     WhyOtherAi,                                                                    // 3.0.29-beta.79
     HuntHomun, HuntMerc,                                                           // 3.0.29-beta.80
+    InterfaceCircle, InterfaceCircleHint, InterfaceCirclePlain, InterfaceCircleOrb, InterfaceCircleArcs,
+    InterfaceCircleGlass, InterfaceCircleInside, InterfaceCircleInsideHint, InterfaceCircleHero, InterfaceCircleArt,
+    InterfaceCircleHat, InterfaceCircleHatHint, InterfaceCircleNumbers,
+    InterfaceCircleNumbersHint,                                                    // 3.0.29-beta.90
     Count
 };
 

@@ -394,7 +394,7 @@ bool Renderer::Impl::applySunShadows() {
         device->CreateDepthStencilView(sunMap, &dv, dsvHandle(kDsvSun));
     }
     // the box round the eye, in the map file's places (the world's by the axes' signs)
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     float eye[3], ahead[3], focus[3];
     for (int k = 0; k < 3; ++k) {

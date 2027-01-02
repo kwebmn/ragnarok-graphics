@@ -23,7 +23,7 @@ namespace uagfx::gpu {
 // 0.25: the map the game shows, as its .rsw describes it - the lamps' lights its makers placed and its effects (the
 // game shows effect ids up to 629 only) - read in the background from the client's data: the data folder, then the
 // archives DATA.INI lists, in their order (zips and GRFs). And the axes that put the file's places into the game's
-// world (core/map_axes.hpp), found from the torches seen and kept in uaro-graphics\map-axes.txt for the next runs.
+// world (core/map_axes.hpp).
 class MapWorld {
 public:
     MapWorld();
@@ -31,7 +31,7 @@ public:
     MapWorld(const MapWorld&) = delete;
     MapWorld& operator=(const MapWorld&) = delete;
 
-    void setGameDir(const std::string& dir);  // the game's folder: its data and the axes file
+    void setGameDir(const std::string& dir);  // the game's folder: its data
     void setMap(const std::string& name);     // "prontera"; "" none
     void poll();                              // the render thread, each frame: takes a finished read
     // 3.0.27-beta.69 (F168; core/next_map, core/map_reads): the map the player walks to, "" none - read before they
@@ -45,38 +45,31 @@ public:
     // 0.25.2: its lights but those on a torch - the makers put one on many torches to bake its glow into the ground,
     // and the torch lights that place itself.
     const std::vector<rsw::Light>& lamps() const { return lamps_; }
-    map::Axes axes() const { return axes_; }
+    map::Axes axes() const { return map::kGameAxes; }
     // 2.6.18: its ground's heights (its .gnd, read with the .rsw) - where its walls stand; none not read
     const ground_heights::Ground* ground() const {
         return ready_ && !read_.ground.corners.empty() ? &read_.ground : nullptr;
     }
-    // 2.7.34: the ground's height (the world's y) at the world's x and z - false with no .gnd read, the axes not found
-    // or off the map
+    // 2.7.34: the ground's height (the world's y) at the world's x and z - false with no .gnd read or off the map
     bool groundAt(float x, float z, float& y) const;
     // 2.7.57: whether the ground at the world's x and z lies in a patch its makers laid by hand (ground_heights::
-    // laidPatches) - false not known; laidKey() changes as what it says does (another read, the axes found), 0 never
+    // laidPatches) - false not known; laidKey() changes as what it says does (another read), 0 none read
     bool laidAt(float x, float z) const;
     // 3.0.18-beta.252 (R-9UNG8S «в замке трава плоская с отражением»): whether the ground at the world's x and z is a
     // hall's floor (ground_heights::interiorTexture: a castle's carpet, its green tiles) - false not known; known
-    // once the .gnd is read and the axes found
+    // once the .gnd is read
     bool insideAt(float x, float z) const;
-    bool hallsKnown() const { return ground() && axes_.known() && !read_.ground.inside.empty(); }
+    bool hallsKnown() const { return ground() && !read_.ground.inside.empty(); }
     // 3.0.20-beta.46 (R-HGTAKK «в пронте мигает трава, но по идее ее на асфальте быть не должно»): whether the ground
     // at the world's x and z is of a texture that is not green (ground_cells::grassyCells: paving, sand, rock) - no
-    // grass's ground; false not known (the map's pictures are read with the own ground alone). The axes not found
-    // yet: the file's own, as the own ground is drawn till then
+    // grass's ground; false not known (the map's pictures are read with the own ground alone)
     bool bareAt(float x, float z) const;
     bool bareKnown() const { return ground() && !read_.ground.bare.empty(); }
-    uint64_t laidKey() const {
-        return ground() && axes_.known() ? uint64_t(reads_) << 8 | uint64_t(axes_.x + 1) << 4 | uint64_t(axes_.z + 1)
-                                         : 0;
-    }
-    // The base of a torch's flame seen this frame, in the game's world: the axes are found from them.
-    void noteTorch(const map::Point& world);
+    uint64_t laidKey() const { return ground() ? uint64_t(reads_) + 1 : 0; }
     // 3.0.1-beta.3: the tops of its flower beds (core/grass_beds.hpp) in the game's world - the grass's ground too;
-    // none not read or before the axes are known
+    // none not read
     std::vector<grass_beds::Box> beds() const {
-        return ready_ ? grass_beds::inWorld(read_.beds, axes_) : std::vector<grass_beds::Box>{};
+        return ready_ ? grass_beds::inWorld(read_.beds, axes()) : std::vector<grass_beds::Box>{};
     }
     // 3.0.20-beta.46 (R-3T9MZC «колоны как будто в воздухе»): a dungeon's posts (cave_vault::postOf of its models:
     // tall, wide-topped), the map file's places - the 3D view's vault comes down to them; none not read, no dungeon
@@ -179,7 +172,6 @@ private:
     struct OwnMaking;
     static DWORD WINAPI threadMain(void* self);
     void loop();
-    void tryAxes();
     void ask(const std::string& name);  // the loader's thread reads it
     void askFor(mapreads::Look at);     // 3.0.27-beta.48: the map shown, for a wish told just now
     void tell();                        // the wishes to the thread
@@ -194,10 +186,7 @@ private:
     Read read_;
     bool ready_ = false;
     uint32_t reads_ = 0;  // 2.7.57: the maps read so far (laidKey)
-    map::Axes axes_;
-    std::vector<map::Point> placed_;  // the file's torches (effect 47)
     std::vector<rsw::Light> lamps_;
-    std::vector<map::Point> seen_;    // where torches were seen, until the axes are known
     uint32_t asked_ = 0, taken_ = 0;  // 3.0.6-beta.3: the reads' numbers - the last asked for, the last taken
     uint32_t ownSerial_ = 0;
     std::shared_ptr<const AirshipModel> airship_;  // 3.0.24-beta.74

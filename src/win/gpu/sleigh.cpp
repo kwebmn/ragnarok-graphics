@@ -79,7 +79,7 @@ bool Renderer::Impl::drawSleigh() {
     // 3.0.25-beta.48: its clock shifted by Ctrl+Shift+S (the game process's, the bells' alike)
     const int64_t number = sleigh::passAt(seconds + double(effects.sleighShift) / 1000.0, along);
     if (number < 0) return true;  // an empty sky between two passes
-    const map::Axes axes = mapWorld.axes().known() ? mapWorld.axes() : map::Axes{1, 1, 1};
+    const map::Axes axes = mapWorld.axes();
     const float sign[3] = {float(axes.x), float(axes.y), float(axes.z)};
     const float eye[3] = {viewToWorld[9] * sign[0], viewToWorld[10] * sign[1], viewToWorld[11] * sign[2]};
     // a pass begun: ahead of the eye as it looks now; met mid-way faded in

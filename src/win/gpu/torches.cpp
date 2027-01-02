@@ -64,14 +64,6 @@ bool Renderer::Impl::takeTorch(const FrameRecord& rec, const DrawCmd& d) {
         LOG_INFO("torches: a torch's second effect (the game burns each twice) taken as the same torch");
         torchesMergedLogged = true;
     }
-    if (viewToWorldValid && !mapWorld.axes().known()) {  // 0.25: where it stands, for the map file's axes
-        const camera::Projection p = camera::projectionFor(gameWidth, gameHeight);
-        const float vz = 1.0f / f.rhw, vx = (f.baseX - p.cx) * vz / p.f0, vy = (f.baseY - p.cy) * vz / p.f1;
-        const float* m = viewToWorld;
-        mapWorld.noteTorch(map::Point{vx * m[0] + vy * m[3] + vz * m[6] + m[9],
-                                      vx * m[1] + vy * m[4] + vz * m[7] + m[10],
-                                      vx * m[2] + vy * m[5] + vz * m[8] + m[11]});
-    }
     if (!torchesLogged) LOG_INFO("torches: the map's torches drawn anew");
     torchesLogged = true;
     return effects.torchFlame;  // 0.23.2: off - the game's own flame, the new glow and light around it
@@ -521,7 +513,7 @@ bool Renderer::Impl::applyTorches() {
     // 2.6.18: each of these stands for the game's two effects of its torch (torch::take) - lit, hot and drawn as the
     // two were (torch::kGameEffects); the torches the game does not show, added after them, are one each
     const size_t gameFlames = flames.size();
-    const rsw::World* layout = viewToWorldValid && mapWorld.axes().known() ? mapWorld.world() : nullptr;
+    const rsw::World* layout = viewToWorldValid ? mapWorld.world() : nullptr;
     const map::Axes axes = mapWorld.axes();
     // Off the screen by more than this (game pixels) a flame or a lamp's middle is not drawn nor lit from.
     const float margin = float(std::max(gameWidth, gameHeight)) * 0.25f;

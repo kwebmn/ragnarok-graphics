@@ -370,7 +370,7 @@ Group groupOf(const std::string& docName) {
     // the names uaUI's documents are made with (uaui::Doc::make, uisheet::Sheet::frame, itemgridui::Ui::frame)
     static const std::unordered_map<std::string, Group> groups = [] {
         std::unordered_map<std::string, Group> m;
-        for (const char* n : {"buffs", "charblock", "exp bars", "exp gain", "exp digits",
+        for (const char* n : {"buffs", "charblock", "herocircle", "exp bars", "exp gain", "exp digits",
                               "exp digits flying", "hotbar", "hud tip", "hunt",
                               "item toast", "low hp edge", "minimap", "mvp", "recap", "target", "threat", "tracker",
                               "cursor",

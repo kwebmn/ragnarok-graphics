@@ -12505,6 +12505,46 @@ constexpr Entry kTexts[] = {
      "оттуда AI.lua и AI_M.lua и перезапустите игру"},
     {Text::HuntHomun, "homunculus", "гомункул", "гомункул"},
     {Text::HuntMerc, "mercenary", "найманець", "наёмник"},
+    // 3.0.29-beta.90: the character block folded to its circle
+    {Text::InterfaceCircle, "Character circle", "Кружок персонажа", "Кружок персонажа"},
+    {Text::InterfaceCircleHint,
+     "What the character block looks like folded to a circle: a click on the portrait or Alt+V folds it. Orb: the HP "
+     "is poured round the character and splashes at blows, the SP is a ring. Two arcs: a gold rim, HP on the left and "
+     "SP on the right. Glass: HP in the outer tube, SP in the inner one. As before: flat rings and the head alone.",
+     "Який вигляд має блок персонажа, згорнутий у кружок: його згортає клік по портрету або Alt+V. Куля: HP налито "
+     "навколо персонажа й хлюпає від ударів, SP — кільцем. Дві дуги: золота оправа, HP ліворуч, SP праворуч. Скло: HP "
+     "у зовнішній трубці, SP у внутрішній. Як раніше: пласкі кільця й сама голова.",
+     "Как выглядит блок персонажа, свёрнутый в кружок: его сворачивает клик по портрету или Alt+V. Шар: HP налито "
+     "вокруг персонажа и плещется от ударов, SP — кольцом. Две дуги: золотая оправа, HP слева, SP справа. Стекло: HP "
+     "во внешней трубке, SP во внутренней. Как раньше: плоские кольца и одна голова."},
+    {Text::InterfaceCirclePlain, "As before", "Як раніше", "Как раньше"},
+    {Text::InterfaceCircleOrb, "Orb", "Куля", "Шар"},
+    {Text::InterfaceCircleArcs, "Two arcs", "Дві дуги", "Две дуги"},
+    {Text::InterfaceCircleGlass, "Glass", "Скло", "Стекло"},
+    {Text::InterfaceCircleInside, "Inside the circle", "Усередині кружка", "Внутри кружка"},
+    {Text::InterfaceCircleInsideHint,
+     "Your character as it is now, with its hair and the headgear it wears: it looks aside, flinches at blows and "
+     "stands half-turned in a fight. Or its profession's painted portrait; novices and the first professions have "
+     "none, so there it is the character.",
+     "Ваш персонаж, яким він є зараз, із зачіскою та вдягненими капелюхами: поглядає вбік, здригається від ударів, у "
+     "бою стоїть упівоберта. Або намальований портрет професії; у новачків і перших професій його немає, тож у них — "
+     "персонаж.",
+     "Ваш персонаж, каким он есть сейчас, с причёской и надетыми шапками: посматривает в сторону, вздрагивает от "
+     "ударов, в бою стоит вполоборота. Или нарисованный портрет профессии; у новичков и первых профессий его нет, "
+     "поэтому у них — персонаж."},
+    {Text::InterfaceCircleHero, "The character", "Персонаж", "Персонаж"},
+    {Text::InterfaceCircleArt, "The profession's portrait", "Портрет професії", "Портрет профессии"},
+    {Text::InterfaceCircleHat, "Headgear over the rim", "Капелюх поверх кільця", "Шапка поверх кольца"},
+    {Text::InterfaceCircleHatHint,
+     "A tall hat goes a little over the circle's rim. Off: the rim cuts it.",
+     "Високий капелюх трохи виходить за кільце. Вимкнено: кільце його обрізає.",
+     "Высокая шапка немного выходит за кольцо. Выключено: кольцо её обрезает."},
+    {Text::InterfaceCircleNumbers,
+     "HP and SP numbers by the circle", "Цифри HP і SP біля кружка", "Цифры HP и SP у кружка"},
+    {Text::InterfaceCircleNumbersHint,
+     "Two lines beside the circle: how much HP and SP there is now and how much there can be.",
+     "Два рядки поруч із кружком: скільки HP і SP є зараз і скільки може бути.",
+     "Две строки рядом с кружком: сколько HP и SP есть сейчас и сколько может быть."},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

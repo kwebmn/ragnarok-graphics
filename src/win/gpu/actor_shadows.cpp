@@ -325,7 +325,7 @@ bool Renderer::Impl::applyActorShadows(const FrameRecord& rec, size_t from) {
     // 2.6.14: each character's shadows - the sun's under the open sky by day; under the ground, and as the night
     // darkens the world, the map's two nearest torches or lamps', longer the farther off, fainter as their light
     // fades, trembling with a flame (core/actor_shadows.hpp castsFor)
-    const rsw::World* layout = viewToWorldValid && mapWorld.axes().known() ? mapWorld.world() : nullptr;
+    const rsw::World* layout = viewToWorldValid ? mapWorld.world() : nullptr;
     std::vector<actor_shadows::Light> lights;
     if (layout) lights = actor_shadows::lightsOf(*layout, mapWorld.lamps(), mapWorld.axes());
     // 3.0.16-beta.20: a light with a real shadow ([effects] torch_shadows) has the characters' already

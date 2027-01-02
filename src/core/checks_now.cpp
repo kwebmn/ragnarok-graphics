@@ -8,6 +8,33 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.90 (core/circle_*, core/hero_bust, win/hero_circle)
+        {"circle_29b90", "3.0.29-beta.90", "interface.circle_look",
+         {"Your character in the circle", "Ваш персонаж у кружку", "Ваш персонаж в кружке"},
+         {"Fold the character block to its circle: Alt+V, once more if it is still unfolded. Your character looks "
+          "out of it with its own hair and headgear, the HP poured round it, the SP a ring. Under a blow the HP "
+          "splashes and what was lost flows away, under a quarter it is red. Other looks: Alt+O → “Interface” → "
+          "“Character circle”. A problem - the head is cut or is not yours, or the circle blinks.",
+          "Згорніть блок персонажа до кружка: Alt+V, ще раз, якщо він не згорнувся до кінця. З кружка дивиться ваш "
+          "персонаж зі своєю зачіскою та капелюхами, HP налито навколо нього, SP — кільцем. Від удару HP хлюпає, а "
+          "втрачене стікає; коли лишилося менше чверті, воно червоне. Інші вигляди: Alt+O → «Інтерфейс» → «Кружок "
+          "персонажа». Проблема - голова обрізана чи не ваша або кружок блимає.",
+          "Сверните блок персонажа до кружка: Alt+V, ещё раз, если он свернулся не до конца. Из кружка смотрит ваш "
+          "персонаж со своей причёской и шапками, HP налито вокруг него, SP — кольцом. От удара HP плещется, а "
+          "потерянное стекает; когда осталось меньше четверти, оно красное. Другие виды: Alt+O → «Интерфейс» → "
+          "«Кружок персонажа». Проблема - голова обрезана или не ваша либо кружок мигает."}},
+        // 3.0.29-beta.90 (core/map_axes kGameAxes)
+        {"vaults_29b90", "3.0.29-beta.90", "view3d.cave_rift",
+         {"Comodo's vault at once", "Склепіння Комодо одразу", "Свод Комодо сразу"},
+         {"Turn on the 3D view (Ctrl+Shift+V) and enter Comodo: the rock's vault with the sky over the bay is there "
+          "at once. On a PC where the game had not seen four torches a black sky stood in its place. A problem - "
+          "there is no vault over Comodo.",
+          "Увімкніть 3D-режим (Ctrl+Shift+V) і зайдіть у Комодо: склепіння зі скелі з небом над бухтою видно "
+          "одразу. На комп'ютері, де гра ще не побачила чотирьох факелів, замість нього стояло чорне небо. Проблема "
+          "- над Комодо немає склепіння.",
+          "Включите 3D-режим (Ctrl+Shift+V) и зайдите в Комодо: скальный свод с небом над бухтой виден сразу. На "
+          "компьютере, где игра ещё не видела четырёх факелов, вместо него стояло чёрное небо. Проблема - над Комодо "
+          "нет свода."}},
         // 3.0.29-beta.86 (core/hud_tip, win/hud_tip, core/ui_theme_css's pointer-events, core/hud_layout roomBy)
         {"hud_tip_29b86", "3.0.29-beta.86", "",
          {"What the panels say is seen whole", "Підказки панелей видно повністю", "Подсказки панелей видны целиком"},
