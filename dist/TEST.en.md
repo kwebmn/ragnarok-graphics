@@ -1,3 +1,7 @@
+# uaRO Graphics 3.0.29-beta.84 — what's new · 2027-01-02
+
+- After a portal the window of your homunculus or mercenary has its place among the open windows again: the one that was in front is in front, and Esc closes it first. Beta.83 put it behind the others every time.
+
 # uaRO Graphics 3.0.29-beta.83 — what's new · 2027-01-02
 
 - A mercenary swordsman is called a swordsman and a spearman a spearman, in the block on the screen and in the window (Ctrl+R): the two were the wrong way round.
