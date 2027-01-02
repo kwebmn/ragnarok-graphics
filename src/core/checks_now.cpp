@@ -8,6 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.76 (core/exp_digits, core/exp_back, core/exp_sheet, win/exp_gain)
+        {"exp_burst_29b76", "3.0.29-beta.76", "interface.exp_gain_back",
+         {"Experience over a monster: bigger, brighter, with rays",
+          "Досвід над монстром: більший, яскравіший, із променями",
+          "Опыт над монстром: крупнее, ярче, с лучами"},
+         {"Kill a monster: gold and blue numbers fly off it as damage does, each in a glow with slowly turning "
+          "rays. They take the same part of the picture on a full screen as in a window. The buttons below choose "
+          "what stands behind them: two stars, one star, rays, a dark ribbon, nothing. How they fly is \"Experience "
+          "for a monster\" in the section \"Interface\", their size is in the \"Full\" mode. A problem - the numbers "
+          "cover each other or the fight, a background is left without its number, or the game stutters at a kill.",
+          "Убийте монстра: золоте й блакитне числа розлітаються з нього, як урон, кожне в сяйві з повільними "
+          "променями. На повному екрані вони займають таку саму частину картинки, як у вікні. Кнопки нижче "
+          "вибирають, що стоїть за ними: дві зірки, одна зірка, промені, темна стрічка, нічого. Як вони летять - "
+          "«Досвід за монстра» в розділі «Інтерфейс», розмір - у режимі «Повністю». Проблема - числа закривають одне "
+          "одного або бій, фон лишається без числа чи гра смикається при вбивстві.",
+          "Убейте монстра: золотое и голубое числа разлетаются от него, как урон, каждое в сиянии с медленными "
+          "лучами. На полном экране они занимают такую же часть картинки, как в окне. Кнопки ниже выбирают, что "
+          "стоит за ними: две звезды, одна звезда, лучи, тёмная лента, ничего. Как они летят - «Опыт за монстра» в "
+          "разделе «Интерфейс», размер - в режиме «Полностью». Проблема - числа закрывают друг друга или бой, фон "
+          "остаётся без числа либо игра дёргается при убийстве."}},
+        // 3.0.29-beta.76 (core/hp_bar, core/gauge_scale byPicture, win/hp_bars, win/mob_hp)
+        {"hp_bars_29b76", "3.0.29-beta.76", "interface.hp_bars",
+         {"HP bars grow with the screen, the monsters' in the same look",
+          "Смужки HP ростуть з екраном, над монстрами - той самий вигляд",
+          "Полоски HP растут с экраном, над монстрами - тот же вид"},
+         {"The HP bar under your character takes the same part of the picture on a full screen as in a window: on a "
+          "4K screen it is twice as large as before. So are the party's, the homunculus' and the mercenary's. The "
+          "bars over the monsters are drawn in the look chosen below too: a hit lights up white and goes out. A "
+          "problem - a bar covers a name, stands away from its monster, or a hit is not seen on it.",
+          "Смужка HP під вашим персонажем займає на повному екрані таку саму частину картинки, як у вікні: на "
+          "екрані 4K вона вдвічі більша, ніж була. Так само смужки групи, гомункула й найманця. Смужки над монстрами "
+          "теж намальовано у вигляді, вибраному нижче: удар спалахує білим і згасає. Проблема - смужка закриває "
+          "ім'я, стоїть осторонь від монстра або на ній не видно удару.",
+          "Полоска HP под вашим персонажем занимает на полном экране такую же часть картинки, как в окне: на экране "
+          "4K она вдвое больше прежней. Так же полоски группы, гомункула и наёмника. Полоски над монстрами тоже "
+          "нарисованы в виде, выбранном ниже: удар вспыхивает белым и гаснет. Проблема - полоска закрывает имя, "
+          "стоит в стороне от монстра или на ней не виден удар."}},
         // 3.0.29-beta.75 (core/settings_window simpleLines, cardPart)
         {"three_looks_29b75", "3.0.29-beta.75", "interface.map_title",
          {"The looks of the HP bars, the experience and the place's name, all in \"Simple\"",

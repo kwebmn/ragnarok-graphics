@@ -107,6 +107,10 @@ const char* hpBarsToken(HpBars v);
 // as before, the game's digits as a heal's or as a hit's; .74: into the experience's bar at the screen's foot
 enum class ExpGainLook : uint8_t { Words, Heal, Damage, Bar };
 const char* expGainLookToken(ExpGainLook v);
+// 3.0.29-beta.76: [interface] exp_gain_back - what stands behind these numbers (core/exp_back): nothing, a star each as
+// a critical hit's, one star behind both, a light with rays each, a dark ribbon
+enum class ExpGainBack : uint8_t { None, Stars, Star, Rays, Ribbon };
+const char* expGainBackToken(ExpGainBack v);
 // 3.0.29-beta.62: [interface] map_title - the place's name on entering it (core/map_title)
 enum class MapTitleLook : uint8_t { Off, Ribbon, Letters, Plate };
 const char* mapTitleToken(MapTitleLook v);

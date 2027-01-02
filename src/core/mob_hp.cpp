@@ -96,11 +96,13 @@ Bar ranked(Bar b, Rank rank) {
     return b;
 }
 
-Bar barOver(const float box[4], bool target, int screenHeight) {
+static float highOf(bool target, bool drawn) { return drawn ? (target ? 6.5f : 5.0f) : target ? 5.0f : 4.0f; }
+
+Bar barOver(const float box[4], bool target, int screenHeight, bool drawn) {
     const float k = std::max(0.6f, float(screenHeight) / 1080.0f);
     Bar b;
-    b.w = (target ? 54.0f : 38.0f) * k;
-    b.h = (target ? 5.0f : 4.0f) * k;
+    b.w = (drawn ? (target ? 64.0f : 46.0f) : target ? 54.0f : 38.0f) * k;
+    b.h = highOf(target, drawn) * k;
     b.x = (box[0] + box[2]) / 2 - b.w / 2;
     b.y = box[1] - 5.0f * k - b.h;
     return b;
@@ -117,15 +119,15 @@ void keepTall(Tall& t, float now, uint32_t nowMs) {
     t.fedMs = nowMs ? nowMs : 1;
 }
 
-Bar barOverFeet(float feetX, float feetY, float tall, bool target, int screenHeight) {
+Bar barOverFeet(float feetX, float feetY, float tall, bool target, int screenHeight, bool drawn) {
     const float box[4] = {feetX, feetY - tall, feetX, feetY};
-    return barOver(box, target, screenHeight);
+    return barOver(box, target, screenHeight, drawn);
 }
 
-Bar barUnderFeet(float feetX, float feetY, bool target, int screenHeight) {
+Bar barUnderFeet(float feetX, float feetY, bool target, int screenHeight, bool drawn) {
     const float k = std::max(0.6f, float(screenHeight) / 1080.0f);
-    const float box[4] = {feetX, feetY + 5.0f * k + (target ? 5.0f : 4.0f) * k + 3.0f * k, feetX, feetY};
-    return barOver(box, target, screenHeight);  // its top 3 px (at 1080) under the feet
+    const float box[4] = {feetX, feetY + (5.0f + highOf(target, drawn) + 3.0f) * k, feetX, feetY};
+    return barOver(box, target, screenHeight, drawn);  // its top 3 px (at 1080) under the feet
 }
 
 std::string percentText(int hp) { return std::to_string(hp) + "%"; }

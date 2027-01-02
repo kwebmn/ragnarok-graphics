@@ -43,6 +43,15 @@ TEST(gauge_scale_the_game_s_size_up_to_its_own_views_then_smaller) {
     CHECK_EQ(gaugescale::scaleAt(std::nanf("")), 1.0f);
 }
 
+// 3.0.29-beta.76: our bars grow with the picture, from the window they were chosen in on
+TEST(gauge_scale_our_bars_grow_with_the_picture) {
+    CHECK_EQ(gaugescale::byPicture(617.0f), 1.0f);
+    CHECK_EQ(gaugescale::byPicture(480.0f), 1.0f);  // never smaller than the game's own
+    CHECK(std::fabs(gaugescale::byPicture(1234.0f) - 2.0f) < 1e-5f);
+    CHECK(std::fabs(gaugescale::byPicture(1080.0f) - 1.75f) < 1e-3f);
+    CHECK_EQ(gaugescale::byPicture(std::nanf("")), 1.0f);
+}
+
 TEST(gauge_scale_a_bar_shrinks_toward_its_top_middle) {
     std::vector<uint8_t> v = quad(100.0f, 200.0f, 160.0f, 209.0f);
     gaugescale::scaleVertices(v.data(), 4, 32, 130.0f, 200.0f, 0.5f);
@@ -63,7 +72,7 @@ TEST(gauge_scale_a_face_goes_with_the_gauge_whose_box_holds_it) {
 }
 
 TEST(gauge_scale_a_stack_of_gauges_shrinks_toward_its_top) {
-    // an actor's HP/SP gauge and its cast's under it: one anchor, the top middle of the first; another actor's apart
+    // one gauge right under another: one anchor, the top middle of the first; another actor's apart
     const std::vector<std::array<int, 4>> boxes = {{100, 210, 60, 6}, {300, 250, 60, 5}, {100, 200, 60, 9}};
     const std::vector<std::array<float, 2>> a = gaugescale::anchors(boxes);
     CHECK_EQ(a.size(), size_t(3));

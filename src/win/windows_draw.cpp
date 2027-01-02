@@ -203,7 +203,7 @@ bool interfaceList(uint32_t list[2]) {
            list[1] >= list[0] && (list[1] - list[0]) % 8 == 0 && (list[1] - list[0]) / 8 <= 100000;
 }
 
-// `boxes`: those held out of that pass (win/hp_bars) - a cast's gauge under one stands by it all the same
+// `boxes`: those held out of that pass (win/hp_bars) - one right under such a one stands by it all the same
 void shrinkGauges(uint32_t manager, size_t from, std::vector<std::array<int, 4>> boxes) {
     const float scale = farbars::scaleNow();
     if (!(scale < 1.0f)) return;

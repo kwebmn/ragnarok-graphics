@@ -12335,12 +12335,15 @@ constexpr Entry kTexts[] = {
     // 3.0.29-beta.62: the HP bars' look
     {Text::InterfaceHpBars, "How they look", "Вигляд смужок", "Вид полосок"},
     {Text::InterfaceHpBarsHint,
-     "The HP bars under the characters: yours, the party's, your homunculus' and your mercenary's. Every hit is seen, "
-     "the weakest too: the part it took lights up white and goes out; what was healed lights up too",
-     "Смужки HP під персонажами: ваша, групи, вашого гомункула й найманця. Видно кожен удар, навіть найслабший: "
-     "втрачена частина спалахує білим і згасає; вилікуване теж підсвічується",
-     "Полоски HP под персонажами: ваша, группы, вашего гомункула и наёмника. Виден каждый удар, даже самый слабый: "
-     "потерянная часть вспыхивает белым и гаснет; вылеченное тоже подсвечивается"},
+     "The HP bars under the characters - yours, the party's, your homunculus' and your mercenary's - and over the "
+     "monsters. They grow with the screen. Every hit is seen, the weakest too: the part it took lights up white and "
+     "goes out; what was healed lights up too",
+     "Смужки HP під персонажами — ваша, групи, вашого гомункула й найманця — і над монстрами. Вони ростуть разом з "
+     "екраном. Видно кожен удар, навіть найслабший: втрачена частина спалахує білим і згасає; вилікуване теж "
+     "підсвічується",
+     "Полоски HP под персонажами — ваша, группы, вашего гомункула и наёмника — и над монстрами. Они растут вместе с "
+     "экраном. Виден каждый удар, даже самый слабый: потерянная часть вспыхивает белым и гаснет; вылеченное тоже "
+     "подсвечивается"},
     {Text::InterfaceHpBarsGame, "As in the game", "Як у грі", "Как в игре"},
     {Text::InterfaceHpBarsClean, "As before, but clean", "Як раніше, але чисті", "Как раньше, но чистые"},
     {Text::InterfaceHpBarsGold, "A gold frame", "Золота рамка", "Золотая рамка"},
@@ -12449,6 +12452,28 @@ constexpr Entry kTexts[] = {
     {Text::EquipChoose, "choose from the bag", "вибрати із сумки", "выбрать из сумки"},
     {Text::InterfaceExpLookBar, "Into the experience bar", "У смужку досвіду", "В полоску опыта"},
     {Text::SimpleExpLook, "Experience for a monster", "Досвід за монстра", "Опыт за монстра"},
+    // 3.0.29-beta.76: what is behind a kill's numbers, their size
+    {Text::InterfaceExpBack, "Background of the experience numbers", "Фон за цифрами досвіду", "Фон за цифрами опыта"},
+    {Text::InterfaceExpBackHint,
+     "It bursts behind the numbers as they come down and is out before them: two stars, as a critical hit's; one star "
+     "for both; a glow with slowly turning rays; or a dark ribbon with gold edges",
+     "Спалахує за цифрами, коли вони падають на місце, і згасає раніше за них: дві зірки, як у критичного удару; одна "
+     "зірка на обидва числа; сяйво з променями, що повільно обертаються; або темна стрічка із золотими краями",
+     "Вспыхивает за цифрами, когда они падают на место, и гаснет раньше них: две звезды, как у критического удара; "
+     "одна звезда на оба числа; сияние с медленно вращающимися лучами; или тёмная лента с золотыми краями"},
+    {Text::InterfaceExpBackNone, "None", "Без фону", "Без фона"},
+    {Text::InterfaceExpBackStars, "Two stars", "Дві зірки", "Две звезды"},
+    {Text::InterfaceExpBackStar, "One star", "Одна зірка", "Одна звезда"},
+    {Text::InterfaceExpBackRays, "Glow with rays", "Сяйво з променями", "Сияние с лучами"},
+    {Text::InterfaceExpBackRibbon, "Dark ribbon", "Темна стрічка", "Тёмная лента"},
+    {Text::InterfaceExpSize, "Size of the experience numbers", "Розмір цифр досвіду", "Размер цифр опыта"},
+    {Text::InterfaceExpSizeHint,
+     "They grow with the game's window, as its own damage numbers do: at 100% they are about 3% of its height",
+     "Ростуть разом із вікном гри, як цифри урону в самій грі: при 100 % це приблизно 3 % його висоти",
+     "Растут вместе с окном игры, как цифры урона в самой игре: при 100 % это примерно 3 % его высоты"},
+    {Text::WhyExpWords, "With the look «{1}» this does nothing: it is for the game's digits",
+     "З виглядом «{1}» це не діє: воно лише для цифр самої гри",
+     "При виде «{1}» это не действует: оно только для цифр самой игры"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

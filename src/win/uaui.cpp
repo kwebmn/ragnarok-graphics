@@ -44,6 +44,7 @@
 #include "uikit/laid_out.hpp"
 #include "uikit/restyle.hpp"
 #include "uikit/talk_log.hpp"
+#include "uikit/triangles.hpp"
 #include "uikit/typed_field.hpp"
 #include "uikit/ui_check.hpp"
 #include "win/paths.hpp"
@@ -1236,6 +1237,7 @@ bool start(State& s) {
     Rml::Factory::RegisterElementInstancer("ua-ring", &g_ringInstancer);  // 3.0.18-beta.17
     ::uagfx::uikit::registerFills();  // 3.0.27-beta.57: <ua-fills>, many plain boxes in one element
     ::uagfx::uikit::registerMap();    // 3.0.29-beta.45: <ua-map>, a map's square
+    ::uagfx::uikit::registerTriangles();   // 3.0.29-beta.76: <ua-mesh>, a part's own triangles
     ::uagfx::uikit::registerTypedField();  // 3.0.27-beta.84: <ua-field>, what one types and its caret seen
     ::uagfx::uikit::registerTalkLog();     // 3.0.27-beta.85: <ua-log>, a talk that stands at its end
     static ShadowInstancer shadow;  // 3.0.18-beta.61

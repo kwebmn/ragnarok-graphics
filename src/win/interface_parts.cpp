@@ -229,7 +229,7 @@ void character(const Frame& f) {
 void diary(const Frame& f) { chardiarywin::frame(f.codePage); }
 
 void gain(const Frame& f) {
-    expgainwin::frame(f.ui.expGain, f.ui.expGainLook, f.k, f.width, f.height);
+    expgainwin::frame(f.ui.expGain, {f.ui.expGainLook, f.ui.expGainBack, f.ui.expGainSize}, f.k, f.width, f.height);
     threatarcwin::labels(f.k, f.width, f.height);  // 3.0.19-beta.37: the threat's arcs' distances
 }
 
@@ -309,7 +309,7 @@ void mobHp(const Frame& f) {
     mobhpwin::setPercent(f.config.mobHpPercent);
     mobhpwin::setBossBars(f.ui.bossBars);
     mobhpwin::setWhoHits(f.ui.whoHits);
-    mobhpwin::frame(f.window, f.ui.mobHp, f.k, f.width, f.height);
+    mobhpwin::frame(f.window, f.ui.mobHp, f.ui.hpBars, f.k, f.width, f.height);
 }
 
 void signs(const Frame& f) { worldsigns::frame(f.ui.worldSigns, f.codePage, f.k, f.width, f.height); }

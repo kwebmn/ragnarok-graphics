@@ -6,6 +6,7 @@
 
 #include "core/char_status.hpp"
 #include "core/config.hpp"
+#include "core/gauge_scale.hpp"
 #include "core/hp_bar.hpp"
 #include "core/ui_style.hpp"
 #include "win/companion_facts.hpp"
@@ -20,8 +21,9 @@ namespace {
 
 // uaRO.exe's gauges: the manager's windows too. 60 x 9 (FUN_0044a770), HP over SP read from the session - whose at
 // + 0x90: 0 yours, 1 the homunculus', 2 the mercenary's; 60 x 5 (FUN_0044a3b0), the numbers its own, the server's
-// 0x0106: + 0x90 SP too, + 0x94 HP, its most, SP, its most; the cast's, 60 x 6, right under
-constexpr uint32_t kOwnGauge = 0x696D4C, kPartyGauge = 0x696CB4, kCastGauge = 0x696C18, kKind = 0x90;
+// 0x0106: + 0x90 SP too, + 0x94 HP, its most, SP, its most. Both stand 12/480 of the picture's height under the feet,
+// the name 20/480: the room under them grows with the picture, so may a bar
+constexpr uint32_t kOwnGauge = 0x696D4C, kPartyGauge = 0x696CB4, kKind = 0x90;
 
 struct State {
     uisheet::Sheet sheet;
@@ -29,7 +31,6 @@ struct State {
     bool told = false, on = false;
     HpBars look = HpBars::Game;
     std::vector<hpbar::Gauge> gauges;     // as the game's last draw of its windows had them
-    std::vector<std::array<int, 4>> casts;
     int missed = 0;  // frames since that draw
     hpbar::Motions motions;
     std::vector<hpbar::Piece> pieces;
@@ -65,16 +66,12 @@ bool numbersOf(uint32_t at, uint32_t cls, hpbar::Gauge& g) {
     return true;
 }
 
-// Its numbers under it ([interface] head_bar_numbers), under the cast's gauge when there is one
+// Its numbers under it ([interface] head_bar_numbers): words, they grow less than the bar
 uisheet::Word numbersUnder(const State& s, const hpbar::Gauge& g, const hpbar::Bar& b, float k) {
-    float top = b.top + float(hpbar::height(s.look, b.unit, g.withSp));
-    for (const std::array<int, 4>& c : s.casts)
-        if (std::abs(2 * c[0] + c[2] - 2 * g.x - g.w) <= 4 && c[1] >= g.y && c[1] <= g.y + g.h + 3)
-            top = std::max(top, b.top + float(c[1] + c[3] - g.y) * b.unit);
-    const float w = 140 * b.unit, h = 13 * b.unit;
-    const float px = 11 * uistyle::partScale(k) * b.unit / k;
-    return uisheet::Word{b.middle - w / 2, top, w, h, px, h, headbars::numbers(g.hp, g.most), "#ffffff",
-                         "word outline centre"};
+    const float grown = std::min(b.unit / k, 1.3f);
+    const float top = b.top + float(hpbar::height(s.look, b.unit, g.withSp)), w = 140 * k * grown, h = 13 * k * grown;
+    return uisheet::Word{b.middle - w / 2, top, w, h, 11 * uistyle::partScale(k) * grown, h,
+                         headbars::numbers(g.hp, g.most), "#ffffff", "word outline centre"};
 }
 
 }  // namespace
@@ -91,7 +88,8 @@ void frame(HpBars look, const headbars::Switches& on, double k, int targetWidth,
     std::vector<hpbar::Piece> pieces;
     std::vector<uisheet::Word> words;
     const uint64_t ms = GetTickCount64();
-    const float kk = float(k), scale = farbars::scaleNow();
+    const float kk = float(k);
+    const float scale = s.on ? farbars::scaleNow() * gaugescale::byPicture(float(targetHeight) / kk) : 1.0f;
     for (const hpbar::Gauge& g : s.gauges) {
         const hpbar::Motion& motion = s.motions.step(g.whose, g.hp, g.most, ms);
         if (on.hideFull && hpbar::full(g)) continue;
@@ -119,29 +117,25 @@ void frame(HpBars look, const headbars::Switches& on, double k, int targetWidth,
         const char* whose = g.whose == 0 ? "yours" : g.whose == 1 ? "the homunculus'" : "another's";
         if (g.whose == 2) whose = "the mercenary's";
         LOG_INFO("hp bars: %zu of the game's bar(s) under the characters drawn anew - the first (%s) %d x %d at "
-                 "%d, %d, HP %d of %d, %zu box(es) in all", s.gauges.size(), whose, g.w, g.h, g.x, g.y, g.hp, g.most,
-                 s.pieces.size());
+                 "%d, %d, HP %d of %d, %zu box(es) in all, %.0f %% of the game's size",
+                 s.gauges.size(), whose, g.w, g.h, g.x, g.y, g.hp, g.most, s.pieces.size(), scale * 100.0f);
     }
 }
 
 std::vector<std::array<int, 4>> take(std::vector<std::pair<uint32_t, int32_t>>& held) {
     State& s = state();
     std::vector<std::array<int, 4>> boxes;
-    s.gauges.clear(), s.casts.clear();
+    s.gauges.clear();
     s.missed = 0;
     if (!s.on) return boxes;
     gamewnd::each([&](uint32_t at) {
         const uint32_t cls = read32(at);
-        if (cls != kOwnGauge && cls != kPartyGauge && cls != kCastGauge) return false;
+        if (cls != kOwnGauge && cls != kPartyGauge) return false;
         const uint32_t shown = read32(at + gamewnd::kShown);
         std::array<int, 4> box{};
         if (!shown || !readGame(at + gamewnd::kRect, box.data(), sizeof box) || box[2] <= 0 || box[3] <= 0 ||
             box[2] > 512 || box[3] > 64)
             return false;
-        if (cls == kCastGauge) {
-            s.casts.push_back(box);
-            return false;
-        }
         hpbar::Gauge g;
         g.x = box[0], g.y = box[1], g.w = box[2], g.h = box[3];
         if (!numbersOf(at, cls, g)) return false;

@@ -6,6 +6,7 @@
 
 #include "core/pad_glyphs.hpp"
 #include "core/class_art.hpp"
+#include "uikit/triangles.hpp"
 #include "win/code_page.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_edit.hpp"
@@ -21,6 +22,7 @@ const char* kDoc = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss
   data-style-width="glass.w + 'px'" data-style-height="glass.h + 'px'" data-style-border-radius="glass.r + 'px'"
   data-style-border-width="glass.e + 'px'" data-style-background-color="ground"></div>
 <ua-fills class="a" data-attr-boxes="fills"></ua-fills>
+<ua-mesh id="mesh" class="a"></ua-mesh>
 <div class="a" data-for="b : under">
  <div data-if="!b.paint" data-attr-class="b.cls" data-style-left="b.x + 'px'" data-style-top="b.y + 'px'"
    data-style-width="b.w + 'px'" data-style-height="b.h + 'px'" data-style-border-radius="b.r + 'px'"
@@ -339,6 +341,10 @@ bool Sheet::frame(const char* name, bool on, bool window, int x, int y, int gen,
         changed("ground", c_.ground, next.ground);
         Rml::String fills = uikit::fillsText(next.fills);
         changed("fills", fills_, fills);
+        if (const bool any = !next.mesh.indices.empty(); any || meshed_) {
+            uikit::showTriangles(doc_.byId("mesh"), "", next.mesh);
+            meshed_ = any;
+        }
         changed("under", c_.under, next.under);
         changed("icons", c_.icons, next.icons);
         changed("over", c_.over, next.over);

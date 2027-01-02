@@ -18,6 +18,11 @@ float scaleAt(float distance) {
     return std::max(kLeast, kFullAt / distance);
 }
 
+float byPicture(float gameHeight) {
+    constexpr float kChosenIn = 617.0f;
+    return std::isfinite(gameHeight) ? std::max(1.0f, gameHeight / kChosenIn) : 1.0f;
+}
+
 void scaleVertices(uint8_t* vertices, uint32_t count, size_t stride, float ax, float ay, float scale) {
     if (!vertices || stride < 8) return;
     for (uint32_t i = 0; i < count; ++i) {

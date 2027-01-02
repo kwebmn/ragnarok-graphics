@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "core/game_camera.hpp"
+#include "core/hp_bar.hpp"
 #include "core/mob_hp.hpp"
 #include "core/own_ground.hpp"
 #include "core/reference_index.hpp"
@@ -50,6 +51,8 @@ struct State {
     int pctW = 0, pctH = 0, countWide = 0, countHigh = 0, uiTargetW = 0, uiTargetH = 0;
     float uiScale = 1;
     MobHp mode = MobHp::All;
+    HpBars look = HpBars::Game;  // 3.0.29-beta.76: what they are painted in
+    hpbar::Motions motions;      // ... a blow's light, by the monster's id
     bool modeTold = false;
     bool percent = false;  // 3.0.11-beta.293: [interface] mob_hp_percent
     bool bossBars = false;  // 3.0.13-beta.3: [interface] boss_bars
@@ -276,6 +279,7 @@ static void frameInner(HWND game, MobHp mode, double k, int targetWidth, int tar
     const uint32_t nowMs = GetTickCount();
     int steady = 0;
     const float barsScale = farbars::scaleNow();  // 3.0.20-beta.84 (R-7WTVBF): [interface] far_bars
+    const bool drawn = s.look != HpBars::Game;
     for (const mobhp::Shown& m : list) {
         const auto it = s.boxes.find(m.id);
         if (it == s.boxes.end()) continue;  // not on the screen now
@@ -306,13 +310,13 @@ static void frameInner(HWND game, MobHp mode, double k, int targetWidth, int tar
                     told = true;
                     LOG_INFO("monsters' bars (3D view): under the feet, as the hero's own");
                 }
-                b = mobhp::barUnderFeet(feet.x, feet.y, m.target, gameHeight);
+                b = mobhp::barUnderFeet(feet.x, feet.y, m.target, gameHeight, drawn);
             } else {
-                b = mobhp::barOverFeet(feet.x, feet.y, tall.px, m.target, gameHeight);
+                b = mobhp::barOverFeet(feet.x, feet.y, tall.px, m.target, gameHeight, drawn);
             }
             ++steady;
         } else {
-            b = mobhp::barOver(it->second.data(), m.target, gameHeight);
+            b = mobhp::barOver(it->second.data(), m.target, gameHeight, drawn);
         }
         mobhp::Rank rank = mobhp::Rank::Normal;  // 3.0.13-beta.3
         if (s.bossBars)
@@ -347,15 +351,25 @@ static void frameInner(HWND game, MobHp mode, double k, int targetWidth, int tar
     }
 }
 
-// 3.0.18-beta.53 (the plan 2026-11-09-uaui-migration - by hand): the target's per cent and «⚔ N» in
-// RmlUi's markup - a dark pill with its words by the target's bar, a red one over the character; over the world, under
-// the game's own windows (uaUI's world layer). The bars stay the driver's fills
-static void fillSheet(State& s, uisheet::Content& c) {
-    c.w = float(s.uiTargetW), c.h = float(s.uiTargetH);
-    const float sc = s.uiScale;
-    // 3.0.18-beta.69 (the big six, B): the bars too - a dark frame, the fill by its share, a red frame on one hitting us
-    // 3.0.27-beta.57 (R-YEHSBF): one element for them all, not rows evaluated and laid out each frame (4 ms in a crowd)
-    const float edge = std::max(1.0f, s.k * 0.75f);
+// 3.0.29-beta.76: the bars in the look of the characters' own, their share and what a blow took moving as there
+static void paintBars(State& s, uisheet::Content& c, float edge) {
+    const uint64_t ms = GetTickCount64();
+    std::vector<hpbar::Piece> pieces;
+    for (const Bar& b : s.bars) {
+        hpbar::Bar to = hpbar::inPlaceOf(s.look, b.x, b.y, b.w, b.h, edge);
+        to.hp = s.motions.step(b.id, std::clamp(b.hp, 0, 100), 100, ms).now(ms);
+        to.low = b.hp < 25;
+        to.tone = b.rank == mobhp::Rank::Mvp        ? hpbar::Tone::Gold
+                  : b.rank == mobhp::Rank::MiniBoss ? hpbar::Tone::Violet
+                                                    : hpbar::Tone::Green;
+        to.hitting = b.hitting;
+        hpbar::paint(pieces, s.look, to);
+    }
+    hpbar::meshOf(c.mesh, pieces);
+}
+
+// 3.0.18-beta.69 (the big six, B): the plain ones - a dark frame, the fill by its share, a red frame on one hitting us
+static void plainBars(const State& s, uisheet::Content& c, float edge) {
     for (const Bar& b : s.bars) {
         if (b.hitting) {
             const float red = 2.0f * edge;
@@ -367,6 +381,18 @@ static void fillSheet(State& s, uisheet::Content& c) {
         c.fill(panel::Box{b.x, b.y, b.w * float(std::clamp(b.hp, 0, 100)) / 100.0f, b.h}, fill & 0xFFFFFF,
                float(fill >> 24) / 255);
     }
+}
+
+// 3.0.18-beta.53 (the plan 2026-11-09-uaui-migration - by hand): the target's per cent and «⚔ N» in
+// RmlUi's markup - a dark pill with its words by the target's bar, a red one over the character; over the world, under
+// the game's own windows (uaUI's world layer)
+static void fillSheet(State& s, uisheet::Content& c) {
+    c.w = float(s.uiTargetW), c.h = float(s.uiTargetH);
+    const float sc = s.uiScale;
+    // 3.0.27-beta.57 (R-YEHSBF): one element for them all, not rows evaluated and laid out each frame (4 ms in a crowd)
+    const float edge = std::max(1.0f, s.k * 0.75f);
+    if (s.look == HpBars::Game) plainBars(s, c, edge);
+    else paintBars(s, c, edge);
     if (s.text && s.pctW > 0) {
         const panel::Box b{float(s.textX), float(s.textY), float(s.pctW), float(s.pctH)};
         c.rect(c.under, b, b.h / 2, 0x000000, 0.5f);
@@ -380,14 +406,16 @@ static void fillSheet(State& s, uisheet::Content& c) {
     }
 }
 
-void frame(HWND game, MobHp mode, double k, int targetWidth, int targetHeight) {
-    frameInner(game, mode, k, targetWidth, targetHeight);
+void frame(HWND game, MobHp mode, HpBars look, double k, int targetWidth, int targetHeight) {
     State& s = state();
+    s.look = look;
+    frameInner(game, mode, k, targetWidth, targetHeight);
     s.uiTargetW = targetWidth, s.uiTargetH = targetHeight, s.uiScale = uistyle::partScale(k);
     s.sheet.world = true;
     s.sheetShown = s.sheet.frame("mob hp", (s.text || s.countShown > 0 || !s.bars.empty()) && k > 0, false, 0, 0,
                                  ++s.sheetGen,
                                  [&](uisheet::Content& c) { fillSheet(s, c); });
+    s.motions.sweep(GetTickCount64());
 }
 
 void draw(FrameRecord& record, gpu::Renderer& renderer) {

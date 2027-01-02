@@ -341,7 +341,9 @@ std::vector<Group> build() {
                         {B("interface.short_numbers"), B("interface.miss_hidden"), B("interface.number_opacity"),
                          B("interface.number_motion"),
                          B("interface.exp_gain"),  // 3.0.29-beta.62: with the other numbers that fly over a fight
-                         B("interface.exp_gain_look").need("interface.exp_gain")}));
+                         B("interface.exp_gain_look").need("interface.exp_gain"),
+                         B("interface.exp_gain_back").need("interface.exp_gain"),  // 3.0.29-beta.76
+                         D("interface.exp_gain_size", "interface.exp_gain")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecGround,
                         {B("interface.drop_names"), B("interface.drop_highlight"), B("interface.signs")}));
     out.push_back(group(Area::Interface, Text::InterfaceSecLogin,
@@ -816,6 +818,9 @@ std::string whyNot(const Row& r, const Config& shown, const Now& now, Lang l) {
     if (r.key == "interface.short_numbers" || r.key == "interface.miss_hidden" ||
         r.key == "interface.number_opacity" || r.key == "interface.number_motion")
         parts.push_back(tr(l, Text::WhyDamageNumbers));  // 3.0.27-beta.12 (idea 15)
+    if ((r.key == "interface.exp_gain_back" || r.key == "interface.exp_gain_size") &&
+        shown.expGainLook == ExpGainLook::Words)  // 3.0.29-beta.76
+        parts.push_back(fmt(tr(l, Text::WhyExpWords), {tr(l, Text::InterfaceExpLookWords)}));
     if (r.key == "interface.corner_clock") parts.push_back(tr(l, Text::WhyCornerClock));        // 3.0.27-beta.11
     if (r.key == "interface.server_position") parts.push_back(tr(l, Text::WhyServerPosition));  // 3.0.27-beta.11
     if (r.key == "camera.smooth") parts.push_back(tr(l, Text::WhyCameraSmooth));                // 3.0.27-beta.11

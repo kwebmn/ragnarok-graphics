@@ -8,56 +8,76 @@
 #include <string>
 #include <vector>
 
+#include "core/exp_back.hpp"
 #include "core/exp_digits.hpp"
+#include "core/exp_sheet.hpp"
 #include "core/ui_style.hpp"
 #include "win/exp_bars.hpp"
 #include "win/game_camera.hpp"
 #include "win/game_memory.hpp"
 #include "win/head_picture.hpp"
 #include "win/log.hpp"
-#include "win/ui_sheet.hpp"
 #include "win/uaui.hpp"
+#include "uikit/triangles.hpp"
 
 namespace uagfx::win::expgainwin {
 namespace {
 
 constexpr uint32_t kOwnAccount = 0x771F7C, kActorFeet = 4;  // an actor's place in the world: x, y (down), z
 
-// The digits' pictures (core/exp_digits): the game's own file read once in the world, then one glyph a frame made
-// large - all of them there before a monster can die
-struct Glyphs {
-    bool asked = false, ok = false;
-    size_t made = 0;
-    std::array<spritefile::Image, expdigits::kGlyphs> small, big;
-    expdigits::Dots dots{};
+// 3.0.29-beta.76: the numbers and what is behind them drawn by the card - two lots of triangles a document: colours
+// alone, and over them what comes from the one picture (core/exp_sheet)
+const char* kDigits = R"RML(<rml><head><link type="text/rcss" href="uaui:theme.rcss"/></head>
+<body class="xg"><ua-mesh id="plain" style="position: absolute; left: 0px; top: 0px;"></ua-mesh>
+<ua-mesh id="pictured" style="position: absolute; left: 0px; top: 0px;"></ua-mesh></body></rml>)RML";
 
-    bool ready() const { return ok && made == big.size(); }
-    void step();
+struct Layer {
+    uaui::Doc doc;
+    uagfx::uaui::Triangles plain, pictured;
 };
 
-void Glyphs::step() {
-    if (!asked) {
-        asked = true;
-        std::string file;
+// The digits' picture: the game's own files read once in the world, then one glyph a frame made as large as it is
+// shown - all of it there before a monster can die
+struct Digits {
+    bool asked = false, ok = false;
+    float unit = 0;  // the target's pixels to one of core/exp_digits' laws
+    expsheet::Sheet sheet;
+    Layer over, flying;  // flying, 3.0.29-beta.74: on their way to the bars - over the panels and the chat
+
+    bool ready() const { return ok && sheet.whole(); }
+    void step(float size, bool stars);
+    void read();
+};
+
+void Digits::read() {
+    const auto frames = [](const char* file, size_t least) {
+        std::string bytes;
         spritefile::Sprite sprite;
-        const bool read = headpicture::readFile("data\\sprite\\\xC0\xCC\xC6\xD1\xC6\xAE\\\xBC\xFD\xC0\xDA.spr", file) &&
-                          spritefile::readSpr(file, sprite);  // data\sprite\이팩트\숫자.spr
-        const std::vector<spritefile::Image>& digits = sprite.palette.size() >= 10 ? sprite.palette
-                                                                                   : sprite.truecolour;
-        ok = read && digits.size() >= 10;
-        for (int g = 0; g < expdigits::kGlyphs && ok; ++g) {
-            small[size_t(g)] = g < 10 ? digits[size_t(g)] : expdigits::sign(g);
-            const spritefile::Image& s = small[size_t(g)];
-            dots[size_t(g)] = {s.w, s.h};
-            ok = s.w > 2 && s.h > 2 && s.w <= 32 && s.h <= 32;
-        }
-        LOG_INFO("experience gains: %s", ok ? "over the monsters in the game's own digits ([interface] exp_gain_look)"
-                                            : "the game's digits not read - a line of words over the monsters");
-    } else if (ok && made < big.size()) {
-        big[made] = expdigits::enlarged(small[made]);
-        ok = big[made].w > 0;
-        ++made;
+        if (!headpicture::readFile(file, bytes) || !spritefile::readSpr(bytes, sprite)) sprite = {};
+        return sprite.palette.size() >= least ? sprite.palette : sprite.truecolour;
+    };
+    const std::vector<spritefile::Image> digits =
+        frames("data\\sprite\\\xC0\xCC\xC6\xD1\xC6\xAE\\\xBC\xFD\xC0\xDA.spr", 10);  // data\sprite\이팩트\숫자.spr
+    const std::vector<spritefile::Image> marks =
+        frames("data\\sprite\\\xC0\xCC\xC6\xD1\xC6\xAE\\msg.spr", 4);  // ... msg.spr: the fourth a critical hit's star
+    expsheet::Sheet::Glyphs glyphs;
+    ok = digits.size() >= 10;
+    for (int g = 0; g < expdigits::kGlyphs && ok; ++g) {
+        spritefile::Image& to = glyphs[size_t(g)];
+        to = g < 10 ? digits[size_t(g)] : expdigits::sign(g);
+        ok = to.w > 2 && to.h > 2 && to.w <= 32 && to.h <= 32;
     }
+    const bool star = marks.size() >= 4 && marks[3].w > 20 && marks[3].h > 20 && marks[3].w <= 128 && marks[3].h <= 128;
+    if (ok) sheet.give(std::move(glyphs), star ? marks[3] : spritefile::Image{});
+    LOG_INFO("experience gains: %s%s", ok ? "over the monsters in the game's own digits ([interface] exp_gain_look)"
+                                          : "the game's digits not read - a line of words over the monsters",
+             star ? "" : "; no critical hit's star read");
+}
+
+void Digits::step(float size, bool stars) {
+    unit = size;
+    if (!asked) asked = true, read();
+    else if (ok) sheet.make(unit, stars);
 }
 
 // 3.0.18-beta.24 (the plan 2026-11-09-uaui-migration, stage 4 - by hand): the gains over the monsters
@@ -81,7 +101,7 @@ struct Ui {
 
 struct State {
     bool on = true, told = false;
-    ExpGainLook look = ExpGainLook::Words;
+    Look look;
     expgain::Tracker tracker;
     uint32_t me = 0;
     float k = 0;
@@ -92,10 +112,7 @@ struct State {
     uint64_t toldAt = 0;
     int gainsTold = 0;
     Ui words;
-    Glyphs glyphs;
-    uisheet::Sheet digits;
-    uisheet::Sheet flying;  // 3.0.29-beta.74: on their way to the bars - over the panels and the chat
-    int gen = 0;
+    Digits digits;
 };
 
 State& state() {
@@ -106,8 +123,8 @@ State& state() {
 // The look in force: no digits before they are read, and none to the bars while there are no bars
 ExpGainLook lookNow(const State& s) {
     float x = 0, y = 0;
-    if (!s.glyphs.ready()) return ExpGainLook::Words;
-    return s.look == ExpGainLook::Bar && !expbars::end(false, x, y) ? ExpGainLook::Heal : s.look;
+    if (!s.digits.ready()) return ExpGainLook::Words;
+    return s.look.look == ExpGainLook::Bar && !expbars::end(false, x, y) ? ExpGainLook::Heal : s.look.look;
 }
 
 // Where a number starts on the screen now, the target's pixels; false: behind the eye
@@ -161,72 +178,51 @@ void drawWords(State& s, bool on, uint64_t now) {
     u.doc.show(true);
 }
 
-// One number as it is now: how it looks, its middle on the screen
-struct Number {
-    long long value = 0;
-    bool job = false;
-    expdigits::Moment at;
-    float x = 0, y = 0, rest = 0;  // rest: its digits' height where it stands
-};
-
-Number numberNow(const State& s, ExpGainLook look, const expgain::Floater& f, bool job, float x, float y,
-                 uint64_t now) {
-    Number n;
-    const bool alone = f.base <= 0 || f.job <= 0;
-    const float scale = uistyle::partScale(s.k);
-    n.value = job ? f.job : f.base, n.job = job;
-    n.at = expdigits::at(look, job, alone, float(now - f.ms));
-    n.rest = expdigits::restHigh(job, alone) * scale;
-    n.x = x + n.at.x * scale, n.y = y + n.at.y * scale;
-    float endX = 0, endY = 0;
-    if (n.at.across > 0 && expbars::end(job, endX, endY))
-        n.x += (endX - n.x) * n.at.across, n.y += (endY - n.y) * n.at.down;
-    return n;
-}
-
-// ... its digits: each glyph's picture made as large as it stands, a falling one's twice that, a shrinking one's half
-void drawNumber(State& s, uisheet::Sheet& sheet, uisheet::Content& c, const Number& n) {
-    const expdigits::Moment& m = n.at;
-    const float rest = n.rest, high = m.high * uistyle::partScale(s.k);
-    const bool job = n.job, still = std::fabs(high - rest) < 0.5f;
-    const float size = still || (m.across > 0 && high > 0.6f * rest) ? rest : m.across > 0 ? rest / 2 : 2 * rest;
-    const std::vector<expdigits::Placed> at = expdigits::row(n.value, job, n.x, n.y, still ? rest : high,
-                                                             s.glyphs.dots);
-    const std::vector<expdigits::Placed> made = still ? at : expdigits::row(n.value, job, 0, 0, size, s.glyphs.dots);
-    for (size_t i = 0; i < at.size(); ++i) {
-        const expdigits::Placed& p = at[i];
-        const int w = made[i].w, h = made[i].h;
-        const std::string key = std::to_string(p.glyph) + (job ? "b" : "g") + std::to_string(w) + "x" +
-                                std::to_string(h);
-        const std::string source = sheet.made(key, w, h, [&](panel::Picture& to) {
-            to.px = expdigits::coloured(s.glyphs.big[size_t(p.glyph)], job ? expdigits::kBlue : expdigits::kGold,
-                                        to.width, to.height).argb;
-        });
-        c.icons.push_back(uisheet::Icon{float(p.x), float(p.y), float(p.w), float(p.h), m.opacity, source});
+void showLayer(State& s, Layer& l, const char* name, bool world) {
+    if (!uaui::ready() || (l.plain.indices.empty() && l.pictured.indices.empty())) {
+        l.doc.show(false);
+        return;
     }
+    if (!l.doc.made()) {
+        l.doc.passive = true;
+        l.doc.world = world;
+        if (!l.doc.make(name, kDigits, {})) return;
+        if (!world) l.doc.raise(4);  // the panels' are at 3
+    }
+    uikit::showTriangles(l.doc.byId("plain"), "", l.plain);
+    uikit::showTriangles(l.doc.byId("pictured"), uaui::live(s.digits.sheet.picture()), l.pictured);
+    l.doc.prop("width", std::to_string(s.targetW) + "px");
+    l.doc.prop("height", std::to_string(s.targetH) + "px");
+    l.doc.place(0, 0);
+    l.doc.show(true);
 }
 
 void drawDigits(State& s, ExpGainLook look, uint64_t now) {
-    std::vector<Number> over, flying;  // over the monsters; off to the bars
+    Digits& d = s.digits;
+    for (Layer* l : {&d.over, &d.flying}) l->plain.clear(), l->pictured.clear();
+    std::vector<std::array<expdigits::Number, 2>> kills;
+    std::vector<expback::Place> places;
     if (look != ExpGainLook::Words)
         for (const expgain::Floater& f : s.tracker.floaters()) {
             float x = 0, y = 0;
             if (now < f.ms || !placeNow(s, f, x, y)) continue;
-            for (const bool job : {false, true}) {
-                const Number n = numberNow(s, look, f, job, x, y, now);
-                if (n.value > 0 && n.at.opacity > 0) (n.at.across > 0 ? flying : over).push_back(n);
+            kills.push_back(expdigits::numbers(look, f.base, f.job, float(now - f.ms), x, y, d.unit, d.sheet.dots()));
+            places.push_back({x, y, (kills.back()[0].value > 0 ? kills.back()[0] : kills.back()[1]).since});
+            for (expdigits::Number& n : kills.back()) {
+                float endX = 0, endY = 0;
+                if (n.across > 0 && expbars::end(n.job, endX, endY))
+                    n.x += (endX - n.x) * n.across, n.y += (endY - n.y) * n.down;
             }
         }
-    const auto draw = [&](uisheet::Sheet& sheet, const char* name, const std::vector<Number>& all) {
-        const bool on = !all.empty();
-        return sheet.frame(name, on, false, 0, 0, on ? ++s.gen : s.gen, [&](uisheet::Content& c) {
-            c.w = float(s.targetW), c.h = float(s.targetH);
-            for (const Number& n : all) drawNumber(s, sheet, c, n);
-        });
-    };
-    s.digits.world = true;
-    draw(s.digits, "exp digits", over);
-    if (draw(s.flying, "exp digits flying", flying)) s.flying.doc().raise(4);  // the panels' are at 3
+    const std::array<expback::Star, 2> stars = d.sheet.stars();
+    for (size_t i = 0; i < kills.size(); ++i)
+        expback::behind(s.look.back, look, kills[i], expback::dimmed(places, i, expback::kApart * d.unit), stars,
+                        d.over.plain, d.over.pictured);
+    for (const std::array<expdigits::Number, 2>& kill : kills)
+        for (const expdigits::Number& n : kill)
+            if (n.value > 0) d.sheet.draw((n.across > 0 ? d.flying : d.over).pictured, n);
+    showLayer(s, d.over, "exp digits", true);
+    showLayer(s, d.flying, "exp digits flying", false);
 }
 
 // Where it died: over its head, and its feet in the world
@@ -264,12 +260,13 @@ void packet(const packets::Event& e) {
     }
 }
 
-void frame(bool on, ExpGainLook look, double k, int targetWidth, int targetHeight) {
+void frame(bool on, const Look& look, double k, int targetWidth, int targetHeight) {
     State& s = state();
-    if (on != s.on || look != s.look || !s.told) {
+    if (on != s.on || look.look != s.look.look || look.back != s.look.back || look.size != s.look.size || !s.told) {
         s.told = true;
         s.on = on, s.look = look;
-        LOG_INFO("experience gains: [interface] exp_gain = %d, exp_gain_look = %s", on ? 1 : 0, expGainLookToken(look));
+        LOG_INFO("experience gains: [interface] exp_gain = %d, exp_gain_look = %s, exp_gain_back = %s, "
+                 "exp_gain_size = %d", on ? 1 : 0, expGainLookToken(look.look), expGainBackToken(look.back), look.size);
     }
     const uint64_t now = GetTickCount64();
     s.tracker.step(now);
@@ -278,7 +275,9 @@ void frame(bool on, ExpGainLook look, double k, int targetWidth, int targetHeigh
         s.k = float(k), s.targetW = targetWidth, s.targetH = targetHeight;
         s.eye = camera::projectionFor(int(std::lround(double(targetWidth) / k)),
                                       int(std::lround(double(targetHeight) / k)));
-        if (look != ExpGainLook::Words) s.glyphs.step();
+        if (look.look != ExpGainLook::Words)
+            s.digits.step(expdigits::unitOf(targetHeight, look.size),
+                          look.back == ExpGainBack::Stars || look.back == ExpGainBack::Star);
         const std::vector<expgain::Floater>& all = s.tracker.floaters();
         s.camera = !all.empty() && readGameCamera(s.view);
         if (!all.empty() && all.back().ms > s.toldAt && s.gainsTold < 10) {

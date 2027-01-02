@@ -90,11 +90,12 @@ enum class Rank : uint8_t { Normal, MiniBoss, Mvp };
 Rank rankOf(bool boss, bool mvpReward);
 uint32_t fillColour(int hp, Rank rank);
 
-// The bar over a sprite's box (left, top, right, bottom in the game's pixels, the game `screenHeight` pixels high)
+// The bar over a sprite's box (left, top, right, bottom in the game's pixels, the game `screenHeight` pixels high).
+// 3.0.29-beta.76: a little larger than the plain one when it is drawn in the look of [interface] hp_bars (core/hp_bar)
 struct Bar {
     float x = 0, y = 0, w = 0, h = 0;
 };
-Bar barOver(const float box[4], bool target, int screenHeight);
+Bar barOver(const float box[4], bool target, int screenHeight, bool drawn = false);
 // 3.0.13-beta.3: a boss's bar - wider and taller about the same middle, its bottom where it was
 // 3.0.20-beta.84 (R-7WTVBF): a bar `scale` times its size, its bottom middle kept ([interface] far_bars)
 Bar scaled(Bar b, float scale);
@@ -111,9 +112,9 @@ struct Tall {
     uint32_t fedMs = 0;   // the last frame's time (0 none yet)
 };
 void keepTall(Tall& t, float now, uint32_t nowMs);
-Bar barOverFeet(float feetX, float feetY, float tall, bool target, int screenHeight);
+Bar barOverFeet(float feetX, float feetY, float tall, bool target, int screenHeight, bool drawn = false);
 // 3.0.22-beta.45 (R-UBVJCX, the 3D view): the bar just under the feet, as the hero's own
-Bar barUnderFeet(float feetX, float feetY, bool target, int screenHeight);
+Bar barUnderFeet(float feetX, float feetY, bool target, int screenHeight, bool drawn = false);
 std::string percentText(int hp);  // «57%»
 
 }  // namespace uagfx::mobhp

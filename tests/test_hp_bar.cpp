@@ -2,9 +2,11 @@
 // полоску более красивее но под стиль старой»): [interface] hp_bars - the HP bars under the characters in our look.
 // The game's moves by whole pixels of 60: a blow under 1.7 % of the HP could leave it as it was.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
+#include "core/gauge_scale.hpp"
 #include "core/head_bars.hpp"
 #include "core/hp_bar.hpp"
 #include "test.hpp"
@@ -173,6 +175,21 @@ TEST(hp_bar_for_a_gauge_of_the_games) {
     CHECK(hpbar::full(g) && hpbar::barOf(g, now, 1, 1).sp < 0);
 }
 
+// 3.0.29-beta.76: on the owner's whole 4K screen (2194 x 1234 of the game's pixels) as large to the picture as in the
+// window the look was chosen in, and still over the name
+TEST(hp_bar_as_large_to_the_picture_on_every_screen) {
+    hpbar::Gauge g;
+    g.x = 1067, g.y = 640, g.w = 60, g.h = 9, g.hp = g.most = g.sp = g.spMost = 100, g.withSp = true;
+    for (const float high : {617.0f, 768.0f, 1080.0f, 1234.0f, 1440.0f, 2160.0f}) {
+        const hpbar::Bar b = hpbar::barOf(g, hpbar::Now{1}, 1.75f, gaugescale::byPicture(high));
+        const Bounds at = boundsOf(painted(HpBars::Clean, b));
+        CHECK(std::fabs(float(at.x1 - at.x0) / (high * 1.75f) - 105.0f / 1080) < 0.0025f);
+        CHECK(std::fabs(float(at.x0 + at.x1) / 2 - 1097 * 1.75f) <= 1 && std::abs(at.y0 - int(640 * 1.75f)) <= 1);
+        // the game's gauge stands 12/480 of the picture under the feet, the name 20/480
+        CHECK(float(at.y1) < 640 * 1.75f + high * 1.75f * 8 / 480 + 1);
+    }
+}
+
 TEST(hp_bar_every_blow_is_seen) {
     // 1 HP of 20000 at any fill: the game's own bar stays as it was (0.005 % of 58 pixels)
     for (const HpBars look : kLooks)
@@ -288,6 +305,94 @@ TEST(hp_bar_ticks_each_tenth) {
         b.ticks = true;
         CHECK_EQ(painted(look, b).size(), plain + 9);
     }
+}
+
+// 3.0.29-beta.76 (the owner 2.01.2027: «с полосками хп чтото не получилось, старые»): the monsters' bars in the same
+// looks - each in the plain one's place, its strip no thinner, its foot where that one's was
+TEST(hp_bar_in_a_plain_one_s_place) {
+    // a monster's, the target's, a boss', an MVP's: in a small window, on a whole full-HD and a 4K screen
+    const std::array<float, 2> kSizes[] = {{27.6f, 3}, {48.3f, 5.3f},  {92, 10},
+                                           {128, 13},  {124.2f, 13}, {217.6f, 20.8f}};
+    for (const HpBars look : kLooks)
+        for (const auto& [w, h] : kSizes)
+            for (const float y : {200.0f, 200.4f, 200.8f}) {
+                const float edge = 1.3f;
+                hpbar::Bar b = hpbar::inPlaceOf(look, 300 - w / 2, y, w, h, edge);
+                b.hp.share = 1;
+                const std::vector<Piece> p = painted(look, b);
+                const Bounds at = boundsOf(p);
+                CHECK_EQ(at.y1, int(std::lround(y + h + edge)));
+                CHECK(std::fabs(float(at.x0 + at.x1) / 2 - 300) <= 1);
+                CHECK(std::fabs(float(at.x1 - at.x0) - (w + 2 * edge)) <= 4 + 2 * b.unit);
+                CHECK(float(at.y1 - at.y0) < h + 2 * edge + 3 + 2 * b.unit);
+                int green = 0;
+                for (int i = at.y0; i < at.y1; ++i) {
+                    const uint32_t c = pixel(p, 300, i);
+                    green += int(c >> 8 & 255) > int(c >> 16) + 40 && int(c >> 8 & 255) > int(c & 255) + 40;
+                }
+                CHECK(float(green) > h - 1);
+            }
+}
+
+TEST(hp_bar_a_boss_s_and_an_mvp_s_by_their_colour) {
+    for (const HpBars look : kLooks) {
+        hpbar::Bar b = barAt(1.75f, false);
+        b.hp.share = 1;
+        const auto middle = [&](hpbar::Tone tone, bool low) {
+            b.tone = tone, b.low = low;
+            const uint32_t c = pixel(painted(look, b), 300, 204);
+            return std::array<int, 3>{int(c >> 16), int(c >> 8 & 255), int(c & 255)};
+        };
+        const auto green = middle(hpbar::Tone::Green, false), gold = middle(hpbar::Tone::Gold, false);
+        const auto violet = middle(hpbar::Tone::Violet, false);
+        CHECK(green[1] > green[0] + 60 && green[1] > green[2] + 60);
+        CHECK(gold[0] > 200 && gold[1] > 140 && gold[2] < gold[1] - 40);
+        CHECK(violet[2] > violet[0] + 30 && violet[0] > violet[1] + 20);
+        CHECK(middle(hpbar::Tone::Gold, true) == middle(hpbar::Tone::Green, true));  // low: red, whoever it is
+        CHECK(middle(hpbar::Tone::Violet, true)[0] > middle(hpbar::Tone::Violet, true)[1] + 80);
+    }
+}
+
+TEST(hp_bar_of_one_that_hits_you_has_a_red_edge) {
+    for (const HpBars look : kLooks)
+        for (const float unit : {0.8f, 1.6f, 2.2f, 3.7f}) {
+            hpbar::Bar b = barAt(unit, false);
+            const std::vector<Piece> plain = painted(look, b);
+            b.hitting = true;
+            const std::vector<Piece> red = painted(look, b);
+            const Bounds was = boundsOf(plain), is = boundsOf(red);
+            const int wide = was.x0 - is.x0;
+            CHECK(wide >= 2 && wide <= 2 + int(2 * unit));
+            CHECK(was.y0 - is.y0 == wide && is.x1 - was.x1 == wide && is.y1 - was.y1 == wide);  // the same all round
+            const uint32_t over = pixel(red, 300, is.y0 + wide / 2), under = pixel(red, 300, is.y1 - 1 - wide / 2);
+            for (const uint32_t c : {over, under})
+                CHECK(int(c >> 16) > 180 && int(c >> 8 & 255) < 110 && int(c & 255) < 110);
+            for (int x = int(300 - 24 * unit); x < int(300 + 24 * unit); x += 5)  // within: as it was
+                for (int y = was.y0; y < was.y1; ++y) {
+                    const uint32_t a = pixel(red, x, y), c = pixel(plain, x, y);
+                    for (const int shift : {0, 8, 16})  // (a smooth one's edge lets a twentieth of it through)
+                        CHECK(std::abs(int(a >> shift & 255) - int(c >> shift & 255)) < 15);
+                }
+        }
+}
+
+// a crowd's bars as triangles for the card: the same boxes, their colours premultiplied
+TEST(hp_bar_as_triangles) {
+    const std::vector<Piece> p{{10, 20, 30, 4, 0xFF8040FF, 0x20406080}, {5, 6, 1, 1, 0xFFFFFF00, 0xFFFFFF00}};
+    uaui::Triangles t;
+    hpbar::meshOf(t, p);
+    CHECK_EQ(t.points.size(), size_t(8));
+    CHECK_EQ(t.indices.size(), size_t(12));
+    if (t.points.size() != 8 || t.indices.size() != 12) return;
+    CHECK(t.points[0].x == 10 && t.points[0].y == 20 && t.points[3].x == 40 && t.points[3].y == 24);
+    CHECK_EQ(t.points[0].argb, 0xFFFF8040u);
+    CHECK_EQ(t.points[1].argb, t.points[0].argb);
+    CHECK_EQ(t.points[2].argb, 0x80102030u);  // half see-through
+    CHECK_EQ(t.points[4].argb, 0u);
+    for (size_t i = 0; i < 12; ++i) CHECK(t.indices[i] >= int(i / 6 * 4) && t.indices[i] < int(i / 6 * 4 + 4));
+    hpbar::meshOf(t, p);  // the next one's beside them
+    CHECK_EQ(t.points.size(), size_t(16));
+    CHECK_EQ(t.indices.back(), 14);
 }
 
 TEST(hp_bar_the_games_look_paints_nothing) { CHECK(painted(HpBars::Game, barAt(1.75f, true)).empty()); }

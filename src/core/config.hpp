@@ -896,10 +896,14 @@ struct Config {
     // exp_bars - the base's and the job's experience as thin bars along the screen's bottom (win/exp_bars)
     bool expBars = true;
     // 3.0.11-beta.237 (the owner: «над мобом было типа + столько то опыта»): [interface] exp_gain - a kill's experience
-    // rising over the monster, and its label by the bars (win/exp_gain); 3.0.29-beta.62: exp_gain_look, .74 (the owner
-    // 2.01.2027: «2. В»): into the bar
+    // rising over the monster, and its label by the bars (win/exp_gain); 3.0.29-beta.62: exp_gain_look, .76 (the owner
+    // 2.01.2027: «поставь по умолчанию в настройках как урон») as damage; exp_gain_back what is behind its numbers
+    // («с фоном, по умолчанию сделай сияния с лучами»); exp_gain_size their size, in per cent (they grow with the
+    // picture by themselves)
     bool expGain = true;
-    ExpGainLook expGainLook = ExpGainLook::Bar;
+    ExpGainLook expGainLook = ExpGainLook::Damage;
+    ExpGainBack expGainBack = ExpGainBack::Rays;
+    int expGainSize = 100;
     // 3.0.29-beta.62 (the owner: «когда заходишь на карту там по центру вверху пишется на какую карту ты зашел»):
     // [interface] map_title - the place's name for four seconds on entering it (win/map_title)
     MapTitleLook mapTitle = MapTitleLook::Ribbon;

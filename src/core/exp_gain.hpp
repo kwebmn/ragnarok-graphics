@@ -16,7 +16,7 @@ namespace uagfx::expgain {
 constexpr uint64_t kPairMs = 1500;   // a kill and a gain this close are one
 constexpr uint64_t kGainWaitMs = 400;  // a gain waits for its kill this long before it shows alone
 constexpr uint64_t kFloatMs = 1600, kFadeMs = 600;  // over the monster: rising this long, fading its last part
-constexpr uint64_t kKeptMs = 2250;  // 3.0.29-beta.62: known this long (core/exp_digits' way is the longer)
+constexpr uint64_t kKeptMs = 2500;  // 3.0.29-beta.62: known this long (core/exp_digits' way is the longer)
 constexpr uint64_t kLabelMs = 3000;  // by the bars
 constexpr uint64_t kSwingMostMs = 2000;  // 3.0.11-beta.246: a hit's swing taken at most this long
 constexpr float kRise = 36;          // game pixels risen over kFloatMs

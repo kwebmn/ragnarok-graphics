@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "core/config_choices.hpp"
+#include "core/uaui_mesh.hpp"
 
 namespace uagfx::hpbar {
 
@@ -12,6 +13,9 @@ namespace uagfx::hpbar {
 // the game's own places (win/hp_bars): yours, the homunculus', the mercenary's (HP over SP) and the party's (HP). The
 // game's is 60 pixels wide and moves by whole ones - a blow under 1.7 % of the HP moves it by one or not at all. Here
 // what a blow took lights white, turns amber and draws in, two pixels wide at least: every blow is seen.
+// 3.0.29-beta.76 (the owner 2.01.2027: «с полосками хп чтото не получилось, старые»): as large to the picture as in the
+// window they were chosen in - on a whole 4K screen they were the game's own small ones (core/gauge_scale byPicture) -
+// and the monsters' (win/mob_hp) in the same look.
 
 // What a bar tells at a moment (Motion::now): shares of its width, and how far its last change has gone
 struct Now {
@@ -45,20 +49,27 @@ struct Piece {
 inline bool operator==(const Piece& a, const Piece& b) {
     return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h && a.top == b.top && a.bottom == b.bottom;
 }
+enum class Tone : uint8_t { Green, Violet, Gold };  // of the HP that is not low: everyone's, a boss', an MVP's
 struct Bar {
     float middle = 0, top = 0;  // the game's gauge: its top's middle, the target's pixels
     float unit = 1;             // the target's pixels in one of the gauge's (60 x 9, HP alone 60 x 5)
     Now hp;
     float sp = -1;      // its share; below 0: HP alone
     bool low = false;   // HP red
-    bool ticks = false;  // [interface] head_bar_ticks - a mark each tenth
+    Tone tone = Tone::Green;
+    bool ticks = false;    // [interface] head_bar_ticks - a mark each tenth
+    bool hitting = false;  // a monster that hits you ([interface] who_hits): a red edge round it all
     // 3.0.29-beta.67 (the check of .66 over the MCP: over the heads the new bars half as thick as the plain ones): HP's
     // strip at least so many of the target's pixels tall, SP's three fifths of it; 0 the gauge's own height
     float tall = 0;
 };
 void paint(std::vector<Piece>& to, HpBars look, const Bar& b);
+void meshOf(uaui::Triangles& to, const std::vector<Piece>& pieces);  // ... for the card (uikit/triangles): a crowd's
 int height(HpBars look, float unit, bool sp, float tall = 0);  // the target's pixels, its frame with it
 float topOver(HpBars look, float bottom, float unit, bool sp, float tall = 0);  // Bar::top: it ends at `bottom`
+// A plain bar's box (HP's strip alone, a dark edge of `edge` round it) in a look: as wide with its frame, its strip no
+// thinner, its foot where that one's was
+Bar inPlaceOf(HpBars look, float x, float y, float w, float h, float edge);
 
 // red under a quarter, as the game's own counts its whole per cent
 bool low(int hp, int most);

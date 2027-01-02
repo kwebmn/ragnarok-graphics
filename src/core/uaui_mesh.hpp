@@ -15,6 +15,13 @@ struct Point {
     uint32_t argb = 0;
     float u = 0, v = 0;
 };
+// 3.0.29-beta.76: triangles a part gives as they are (uikit/triangles shows them) - a map's square (core/minimap_draw),
+// a kill's experience (core/exp_back, core/exp_sheet)
+struct Triangles {
+    std::vector<Point> points;
+    std::vector<int> indices;
+    void clear() { points.clear(), indices.clear(); }
+};
 // The scissor in the target's pixels: [x0, x1) x [y0, y1)
 struct ClipBox {
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;

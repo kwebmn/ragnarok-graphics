@@ -13,11 +13,7 @@
 // The minimap's square, the big map and the reference's map the same way (uikit/map_square shows them)
 namespace uagfx::minimap {
 
-struct Mesh {  // in the square's pixels: the colours premultiplied, uv in the sheet
-    std::vector<uaui::Point> points;
-    std::vector<int> indices;
-    void clear() { points.clear(), indices.clear(); }
-};
+using Mesh = uaui::Triangles;  // in the square's pixels: the colours premultiplied, uv in the sheet
 
 // The picture the triangles are drawn from
 class Sheet {

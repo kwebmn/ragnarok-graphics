@@ -290,6 +290,7 @@ std::vector<Line> simpleLines() {
         {Text::ViewInterface, "interface.theme", Text::Count},  // 3.0.24-beta.19: dark or light
         {Text::ViewInterface, "interface.hp_bars", Text::Count, Text::InterfaceSecHeadBars},  // 3.0.29-beta.75
         {Text::ViewInterface, "interface.exp_gain_look", Text::Count, Text::SimpleExpLook},
+        {Text::ViewInterface, "interface.exp_gain_back", Text::Count},  // 3.0.29-beta.76
         {Text::ViewInterface, "interface.map_title", Text::Count},
         {Text::ViewInterface, "interface.minimap", Text::SimpleNewUi},
         {Text::ViewInterface, "interface.reference", Text::SimpleReference},

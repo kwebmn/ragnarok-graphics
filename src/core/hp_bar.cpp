@@ -34,6 +34,8 @@ struct Tones {
 };
 constexpr Tones kHp{rgb(0xA6FFAC), rgb(0x2FE63C), rgb(0x0F9A20)};
 constexpr Tones kLow{rgb(0xFFB0A6), rgb(0xF03A30), rgb(0x9B1212)};
+constexpr Tones kViolet{rgb(0xE4D0FF), rgb(0xA768FF), rgb(0x5C2EA8)};
+constexpr Tones kGold{rgb(0xFFF3B8), rgb(0xFFC22E), rgb(0xA86A08)};
 constexpr Tones kSp{rgb(0x9CC6FF), rgb(0x3A7DF0), rgb(0x1B459F)};
 constexpr Rgba kGroundTop = rgb(0x14161D), kGroundFoot = rgb(0x343844);
 constexpr float kBodyAt = 0.38f;  // the body's tone this far down
@@ -261,13 +263,24 @@ float topOver(HpBars look, float bottom, float unit, bool sp, float tall) {
     return float(whole(bottom) - height(look, unit, sp, tall) + over);
 }
 
+Bar inPlaceOf(HpBars look, float x, float y, float w, float h, float edge) {
+    Bar b;
+    b.middle = x + w / 2, b.unit = (w + 2 * edge) / 60, b.tall = h;
+    b.top = topOver(look, y + h + edge, b.unit, false, b.tall);
+    return b;
+}
+
 void paint(std::vector<Piece>& to, HpBars look, const Bar& b) {
     if (look == HpBars::Game) return;
     const Shape s = shapeOf(look, b);
     const float flash = std::clamp(b.hp.flash, 0.0f, 1.0f);
     const int line = lineOf(std::max(0.4f, b.unit));
     const Rgba white = rgb(0xFFFFFF);
-    const Tones& hp = b.low ? kLow : kHp;
+    const Tones& hp = b.low ? kLow : b.tone == Tone::Violet ? kViolet : b.tone == Tone::Gold ? kGold : kHp;
+    if (b.hitting) {
+        const int wide = std::max(2, whole(1.9f * b.unit));
+        fill(to, inside(s.frame, -wide), s.frameRound + float(wide), rgb(0xFF5A4E), rgb(0xE02A22));
+    }
     if (look == HpBars::Smooth) {
         const Rgba edge = mix(rgb(0x06080C, 0.95f), white, flash);
         if (b.sp >= 0) {
@@ -294,6 +307,22 @@ void paint(std::vector<Piece>& to, HpBars look, const Bar& b) {
     strip(to, s.hp, 0, b.hp.share, hp, &b.hp);
     if (b.sp >= 0) strip(to, s.sp, 0, b.sp, kSp, nullptr);
     if (b.ticks) ticks(to, s.hp);
+}
+
+void meshOf(uaui::Triangles& to, const std::vector<Piece>& pieces) {
+    const auto premultiplied = [](uint32_t rgba) {
+        const uint32_t a = rgba & 255;
+        const auto part = [&](int shift) { return ((rgba >> shift & 255) * a + 127) / 255; };
+        return a << 24 | part(24) << 16 | part(16) << 8 | part(8);
+    };
+    for (const Piece& p : pieces) {
+        const int first = int(to.points.size());
+        const uint32_t top = premultiplied(p.top), bottom = premultiplied(p.bottom);
+        for (const int i : {0, 1, 2, 3})
+            to.points.push_back(
+                {float(p.x + (i & 1 ? p.w : 0)), float(p.y + (i & 2 ? p.h : 0)), i & 2 ? bottom : top, 0, 0});
+        to.indices.insert(to.indices.end(), {first, first + 1, first + 2, first + 1, first + 3, first + 2});
+    }
 }
 
 const Motion& Motions::step(uint32_t whose, int hp, int most, uint64_t ms) {

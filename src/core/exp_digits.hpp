@@ -23,11 +23,17 @@ enum Glyph : int { kPlus = 10, kExp = 11, kJob = 12, kGlyphs = 13 };
 // A sign dot for dot (straight ARGB): white shaded downwards, a black rim - as the digits of the file are
 spritefile::Image sign(int glyph);
 constexpr int kDigitDots = 13;  // a digit's height in the file, its rim with it (the lower ones stand in its middle)
-constexpr uint32_t kGold = 0xFFCE46, kBlue = 0x78CDFF;  // the texel times it, as the game colours its digits
 
-// A glyph as large as it is shown: 8 times the file's (`big`), `tint` in, shrunk to w x h; premultiplied
-spritefile::Image coloured(const spritefile::Image& big, uint32_t tint, int w, int h);
 spritefile::Image enlarged(const spritefile::Image& dots);  // 8 times, xBR; empty: nothing to enlarge
+// 3.0.29-beta.76 (the owner 2.01.2027: «побольше ... и както поярче»): a glyph as it is shown, 8 pixels to a dot of the
+// file's: its face light above and deep below - gold, the job's blue - and a thick dark rim of that colour round it,
+// kRimDots of the file's dots beyond the glyph on every side. Straight ARGB; empty: nothing to draw
+constexpr float kRimDots = 1.5f;
+spritefile::Image bright(const spritefile::Image& dots, bool job);
+// The laws' pixels are those of a picture 617 of them high: the numbers grow with the picture, as the game's own
+// damage does (on a whole 4K screen they stood half as large to it as in a window). The target's pixels in one of them;
+// `percent` [interface] exp_gain_size
+float unitOf(int targetHeight, int percent);
 
 // Where a number is `ms` after it came: its middle from the head of the monster that died, the game's pixels (down
 // positive), its digits' height; opacity 0 - not there (yet)
@@ -51,13 +57,28 @@ struct Bars {
 uint64_t landsMs(bool job, bool alone);  // a number comes into its bar so long after it came
 Bars bars(const expgain::Tracker& t, uint64_t ms);
 
-// The glyphs of «+1234 EXP»: each one's box in whole pixels, the number's middle at (x, y), its digits `high`; five
-// figures and more by threes. `dots`: the glyphs' sizes in the file
+// The glyphs of «+1234 EXP»: each one's box in whole pixels, its rim (kRimDots) with it, the number's middle at (x, y),
+// its digits `high`; five figures and more by threes. `dots`: the glyphs' sizes in the file
 struct Placed {
     int glyph = 0;
     int x = 0, y = 0, w = 0, h = 0;
 };
 using Dots = std::array<std::array<int, 2>, kGlyphs>;
 std::vector<Placed> row(long long value, bool job, float x, float y, float high, const Dots& dots);
+std::array<int, 2> sizeOf(int glyph, float high, const Dots& dots);  // a glyph's box in such a row
+
+// 3.0.29-beta.76: one number on the screen now, the target's pixels: its middle, its digits' height, and where and how
+// large it stands at rest (what is behind it stays there as it leaves for its bar)
+struct Number {
+    long long value = 0;  // 0: none
+    bool job = false;
+    float x = 0, y = 0, high = 0, opacity = 0;
+    float restX = 0, restY = 0, rest = 0, wide = 0;
+    float since = -1;           // seconds in sight; below 0 not yet
+    float across = 0, down = 0;  // as Moment's
+};
+// ... a kill's (base, job) `ms` after it came, over the place (x, y); `unit` unitOf's
+std::array<Number, 2> numbers(ExpGainLook look, long long base, long long job, float ms, float x, float y, float unit,
+                              const Dots& dots);
 
 }  // namespace uagfx::expdigits

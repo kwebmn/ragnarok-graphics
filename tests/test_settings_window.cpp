@@ -342,7 +342,7 @@ TEST(settings_window_simple_page_of_possibilities) {
     using namespace uagfx::settingswin;
     namespace cat = uagfx::settings::catalogue;
     const std::vector<Line> s = simpleLines();
-    CHECK_EQ(s.size(), size_t(42));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
+    CHECK_EQ(s.size(), size_t(43));  // 3.0.24-beta.19: the theme (a plain row) first under «Інтерфейс»
     const auto theme = std::find_if(s.begin(), s.end(), [](const Line& l) { return l.key == "interface.theme"; });
     CHECK(theme != s.end() && !theme->card && theme->heads);
     CHECK(s[0].key == "picture.0" && s[0].heads && s[0].kind == Kind::Picture);
@@ -380,6 +380,7 @@ TEST(settings_window_simple_page_has_the_three_looks) {
     const std::vector<settingswin::Line> s = settingswin::simpleLines();
     const std::pair<const char*, Text> want[] = {{"interface.hp_bars", Text::InterfaceSecHeadBars},
                                                  {"interface.exp_gain_look", Text::SimpleExpLook},
+                                                 {"interface.exp_gain_back", Text::Count},  // 3.0.29-beta.76
                                                  {"interface.map_title", Text::Count}};
     size_t at = 0;
     while (at < s.size() && s[at].key != want[0].first) ++at;
@@ -390,7 +391,8 @@ TEST(settings_window_simple_page_has_the_three_looks) {
         CHECK_EQ(l.key, std::string(w.first));
         CHECK(!l.card && !l.heads && l.groupName == Text::ViewInterface && l.name == w.second);
         const settings::IniSetting* st = settings::findSetting(l.key);
-        CHECK(st && st->control == settings::Control::Choice && st->tokens.size() == 4);
+        CHECK(st && st->control == settings::Control::Choice);
+        CHECK(st && st->tokens.size() == (l.key == "interface.exp_gain_back" ? 5u : 4u));
     }
     for (const settingswin::Line& l : s)  // the others by their settings' own names
         if (l.key != want[0].first && l.key != want[1].first) CHECK(l.name == Text::Count);

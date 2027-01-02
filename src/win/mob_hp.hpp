@@ -23,7 +23,8 @@ namespace uagfx::win::mobhpwin {
 // monster under its cursor (win/world_mouse), else the one the character fights whether the target's card is on or
 // not; the bars go where the world ends - under the game's own windows, names and cursor.
 void packet(const packets::Event& e);
-void frame(HWND game, MobHp mode, double k, int targetWidth, int targetHeight);
+// 3.0.29-beta.76: `look` [interface] hp_bars - theirs as the characters' own (core/hp_bar); `game`: the plain ones
+void frame(HWND game, MobHp mode, HpBars look, double k, int targetWidth, int targetHeight);
 // 3.0.11-beta.293: [interface] mob_hp_percent - the per cent's plate by the target's bar
 void setPercent(bool on);
 // 3.0.13-beta.3: [interface] boss_bars - an MVP's bar wider and gold, another boss's violet

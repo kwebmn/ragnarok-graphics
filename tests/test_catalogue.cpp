@@ -115,6 +115,22 @@ TEST(catalogue_the_looks_he_asked_for_are_basic) {
         const IniSetting* s = findSetting(key);
         CHECK(s && s->tokens.size() == 4 && s->choices.size() == 4);
     }
+    // 3.0.29-beta.76 (the same day: «сделай возможность выбора режимов отображения, с фоном»)
+    const catalogue::Row* back = catalogue::find("interface.exp_gain_back");
+    const catalogue::Row* size = catalogue::find("interface.exp_gain_size");
+    CHECK(back && back->level == catalogue::Level::Basic);
+    CHECK(size && size->level == catalogue::Level::Detail && size->under == "interface.exp_gain");
+    const IniSetting* s = findSetting("interface.exp_gain_back");
+    CHECK(s && s->tokens.size() == 5 && s->choices.size() == 5);
+    for (const catalogue::Row* r : {back, size}) {
+        if (!r) continue;
+        CHECK(catalogue::whyNot(*r, parseConfig(""), catalogue::Now{}, Lang::Uk).empty());
+        const Config words = parseConfig("[interface]\nexp_gain_look = words\n");  // plain words: nothing behind them
+        const std::string why = catalogue::whyNot(*r, words, catalogue::Now{}, Lang::Uk);
+        CHECK(why.find(tr(Lang::Uk, Text::InterfaceExpLookWords)) != std::string::npos);
+    }
+    const Config off = parseConfig("[interface]\nexp_gain = 0\n");
+    if (back) CHECK(!catalogue::whyNot(*back, off, catalogue::Now{}, Lang::Uk).empty());
 }
 
 TEST(catalogue_a_part_sits_under_a_row_of_its_group) {

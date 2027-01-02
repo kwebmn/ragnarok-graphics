@@ -300,6 +300,14 @@ const std::vector<IniSetting>& iniSettings() {
          {Text::InterfaceExpLookWords, Text::InterfaceExpLookHeal, Text::InterfaceExpLookDamage,
           Text::InterfaceExpLookBar},
          Text::InterfaceExpLook, Text::InterfaceExpLookHint, "", &C::expGainLook, kNotInClassic},  // 3.0.29-beta.62
+        // 3.0.29-beta.76: what is behind its numbers, their size
+        {"interface", "exp_gain_back", Page::Interface, Control::Choice, 0, 0, 0,
+         {"none", "stars", "star", "rays", "ribbon"},
+         {Text::InterfaceExpBackNone, Text::InterfaceExpBackStars, Text::InterfaceExpBackStar,
+          Text::InterfaceExpBackRays, Text::InterfaceExpBackRibbon},
+         Text::InterfaceExpBack, Text::InterfaceExpBackHint, "", &C::expGainBack, kNotInClassic},
+        {"interface", "exp_gain_size", Page::Interface, Control::Slider, 50, 200, 10, {}, {}, Text::InterfaceExpSize,
+         Text::InterfaceExpSizeHint, " %", &C::expGainSize, kClamp},
         {"interface", "map_title", Page::Interface, Control::Choice, 0, 0, 0, {"off", "ribbon", "letters", "plate"},
          {Text::InterfaceMapTitleOff, Text::InterfaceMapTitleRibbon, Text::InterfaceMapTitleLetters,
           Text::InterfaceMapTitlePlate},

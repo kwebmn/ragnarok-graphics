@@ -1348,6 +1348,9 @@ enum class Text : uint16_t {
     EquipChoose,                                                     // 3.0.29-beta.73
     InterfaceExpLookBar,                                             // 3.0.29-beta.74
     SimpleExpLook,                                                   // 3.0.29-beta.75
+    InterfaceExpBack, InterfaceExpBackHint, InterfaceExpBackNone, InterfaceExpBackStars, InterfaceExpBackStar,
+    InterfaceExpBackRays, InterfaceExpBackRibbon, InterfaceExpSize, InterfaceExpSizeHint,
+    WhyExpWords,  // 3.0.29-beta.76
     Count
 };
 

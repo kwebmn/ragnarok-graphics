@@ -6,6 +6,7 @@
 #include <iterator>
 #include <string>
 
+#include "core/ease.hpp"
 #include "core/sharp_frames.hpp"
 
 namespace uagfx::expdigits {
@@ -44,15 +45,33 @@ float clamped(float v) { return std::clamp(v, 0.0f, 1.0f); }
 
 // falls into its place a little too deep, then is its size
 float falls(float s) {
-    if (s < 0.24f) return mix(2.5f, 0.9f, (s / 0.24f) * (s / 0.24f));
+    if (s < 0.24f) return mix(1.9f, 0.9f, (s / 0.24f) * (s / 0.24f));
     return s < 0.36f ? mix(0.9f, 1.0f, (s - 0.24f) / 0.12f) : 1.0f;
 }
 
-// the sizes at rest in the game's pixels; the job's line under the character's
-constexpr float kBaseHigh = 18.3f, kJobHigh = 13.1f, kBaseUp = 14.9f, kJobUp = -1.1f;
+// the sizes at rest; the job's line under the character's. 3.0.29-beta.76: on the monster's own place, not over its
+// head - the number of the blow that killed flies over them, in sight
+constexpr float kBaseHigh = 18.3f, kJobHigh = 13.1f, kBaseUp = 4, kJobUp = -13;
 constexpr float kJobLateMs = 120;  // ... and after it
 // into the bar: how long they stand, fly; the bar's growth and its flash
-constexpr float kStandMs = 500, kFlyMs = 600, kGrowMs = 300, kFlashMs = 700;
+constexpr float kStandMs = 750, kFlyMs = 600, kGrowMs = 300, kFlashMs = 700;
+
+// a glyph's face from its top down, its rim: gold, blue
+struct Face {
+    float at;
+    float r, g, b;
+};
+constexpr Face kGoldFace[] = {{0, 255, 255, 240}, {0.34f, 255, 240, 130}, {0.62f, 255, 206, 44}, {1, 255, 150, 10}};
+constexpr Face kBlueFace[] = {{0, 250, 255, 255}, {0.34f, 176, 238, 255}, {0.62f, 96, 204, 255}, {1, 34, 140, 255}};
+constexpr Face kGoldRim{0, 74, 30, 0}, kBlueRim{0, 4, 26, 84};
+
+Face faceAt(const Face (&all)[4], float y) {
+    size_t i = 1;
+    while (i < 3 && y > all[i].at) ++i;
+    const float t = clamped((y - all[i - 1].at) / (all[i].at - all[i - 1].at));
+    const Face &a = all[i - 1], &b = all[i];
+    return Face{y, mix(a.r, b.r, t), mix(a.g, b.g, t), mix(a.b, b.b, t)};
+}
 
 }  // namespace
 
@@ -76,13 +95,58 @@ spritefile::Image enlarged(const spritefile::Image& dots) {
     return out;
 }
 
-spritefile::Image coloured(const spritefile::Image& big, uint32_t tint, int w, int h) {
-    spritefile::Image out = spritefile::filled(big, w, h);
-    const uint32_t r = tint >> 16 & 255, g = tint >> 8 & 255, b = tint & 255;
-    for (uint32_t& c : out.argb)
-        c = (c & 0xFF000000u) | ((c >> 16 & 255) * r / 255) << 16 | ((c >> 8 & 255) * g / 255) << 8 |
-            (c & 255) * b / 255;
+spritefile::Image bright(const spritefile::Image& dots, bool job) {
+    spritefile::Image out;
+    const spritefile::Image big = enlarged(dots);
+    if (big.w <= 0) return out;
+    const float dot = float(big.w) / float(dots.w);
+    const int pad = int(std::lround(kRimDots * dot));
+    out.w = big.w + 2 * pad, out.h = big.h + 2 * pad;
+    out.argb.assign(size_t(out.w) * size_t(out.h), 0);
+    // the rim: the glyph's shape grown by seven eighths of a dot, its edge a pixel soft
+    const float grown = 0.875f * dot;
+    const int reach = int(std::ceil(grown + 1));
+    std::vector<float> away(out.argb.size(), float(reach + 1) * float(reach + 1));  // squared, from the nearest of it
+    for (int y = 0; y < big.h; ++y)
+        for (int x = 0; x < big.w; ++x) {
+            const auto solid = [&](int i, int j) {
+                return i >= 0 && j >= 0 && i < big.w && j < big.h &&
+                       big.argb[size_t(j) * size_t(big.w) + size_t(i)] >> 31;
+            };
+            // its edge alone: what is within lies under it
+            if (!solid(x, y) || (solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1))) continue;
+            for (int j = std::max(0, y + pad - reach); j <= std::min(out.h - 1, y + pad + reach); ++j)
+                for (int i = std::max(0, x + pad - reach); i <= std::min(out.w - 1, x + pad + reach); ++i) {
+                    const float dx = float(i - x - pad), dy = float(j - y - pad);
+                    float& to = away[size_t(j) * size_t(out.w) + size_t(i)];
+                    to = std::min(to, dx * dx + dy * dy);
+                }
+        }
+    const Face rim = job ? kBlueRim : kGoldRim;
+    for (int y = 0; y < out.h; ++y) {
+        const float down = clamped((float(y - pad) + 0.5f - dot) / std::max(1.0f, float(big.h) - 2 * dot));
+        const Face face = faceAt(job ? kBlueFace : kGoldFace, down);
+        for (int x = 0; x < out.w; ++x) {
+            const size_t at = size_t(y) * size_t(out.w) + size_t(x);
+            const int bx = x - pad, by = y - pad;
+            const bool within = bx >= 0 && by >= 0 && bx < big.w && by < big.h;
+            const uint32_t c = within ? big.argb[size_t(by) * size_t(big.w) + size_t(bx)] : 0;
+            const float own = float(c >> 24) / 255;
+            // the face is what of the glyph is light: the file's digits are white with a black rim
+            const float light = float((c >> 16 & 255) + (c >> 8 & 255) + (c & 255)) / 765;
+            const float ink = clamped((light - 0.3f) / 0.35f) * own;
+            const float round = clamped(grown + 0.5f - std::sqrt(away[at])), a = std::max(own, round);
+            const auto byte = [](float v) { return uint32_t(std::clamp(v + 0.5f, 0.0f, 255.0f)); };
+            out.argb[at] = byte(a * 255) << 24 | byte(mix(rim.r, face.r, ink)) << 16 |
+                           byte(mix(rim.g, face.g, ink)) << 8 | byte(mix(rim.b, face.b, ink));
+        }
+    }
     return out;
+}
+
+float unitOf(int targetHeight, int percent) {
+    constexpr float kPictureHigh = 617;  // of the window they were tuned in, 1097 x 617
+    return float(std::max(0, targetHeight)) / kPictureHigh * float(percent) / 100;
 }
 
 float restHigh(bool job, bool alone) { return job && !alone ? kJobHigh : kBaseHigh; }
@@ -108,10 +172,14 @@ Bars bars(const expgain::Tracker& t, uint64_t ms) {
     return b;
 }
 
+static float lateOf(ExpGainLook look, bool job, bool alone) {
+    return alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : kJobLateMs;
+}
+
 Moment at(ExpGainLook look, bool job, bool alone, float ms) {
     Moment m;
     ms -= float(kWaitMs);
-    const float late = alone || !job ? 0.0f : look == ExpGainLook::Damage ? 200.0f : kJobLateMs;
+    const float late = lateOf(look, job, alone);
     const float s = (ms - late) / 1000;
     if (s < 0 || look == ExpGainLook::Words) return m;
     const float high = restHigh(job, alone);
@@ -120,7 +188,8 @@ Moment at(ExpGainLook look, bool job, bool alone, float ms) {
         if (n > 70) return m;
         m.x = (job ? -1.0f : 1.0f) * (5.7f + 0.857f * n);
         m.y = -4.6f - 1.275f * (2 - n / 30) * n;
-        m.high = high * std::max(1.0f, (5 - 0.24f * n) / 2.2f);
+        // 3.0.29-beta.76: from 1.7 times, not the game's 2.3 - larger than its damage they hid the place
+        m.high = high * mix(1, std::max(1.0f, (5 - 0.24f * n) / 2.2f), 0.55f);
         m.opacity = 1 - clamped((n - 40) / 30);
         return m;
     }
@@ -140,35 +209,71 @@ Moment at(ExpGainLook look, bool job, bool alone, float ms) {
     return m;
 }
 
+static float scaleOf(int glyph) { return glyph == kExp || glyph == kJob ? 0.8f : 1.0f; }
+
+std::array<int, 2> sizeOf(int glyph, float high, const Dots& dots) {
+    const float dot = high / float(kDigitDots) * scaleOf(glyph);
+    const auto side = [&](int of) { return std::max(1, int(std::lround((float(of) + 2 * kRimDots) * dot))); };
+    return {side(dots[size_t(glyph)][0]), side(dots[size_t(glyph)][1])};
+}
+
 std::vector<Placed> row(long long value, bool job, float x, float y, float high, const Dots& dots) {
     std::vector<Placed> out;
     if (value <= 0 || high <= 0) return out;
     const std::string figures = std::to_string(value);
-    const float dot = high / float(kDigitDots), lap = -0.75f * dot, thousands = figures.size() > 4 ? 2.5f * dot : 0;
+    // 3.0.29-beta.76: further apart than the file's own digits - none's rim over its neighbour's face
+    const float dot = high / float(kDigitDots), lap = -0.15f * dot, thousands = figures.size() > 4 ? 2.5f * dot : 0;
     struct One {
         int glyph;
-        float scale, gap;  // the gap before it
+        float gap;  // before it
     };
-    std::vector<One> all{{kPlus, 1, 0}};
+    std::vector<One> all{{kPlus, 0}};
     for (size_t i = 0; i < figures.size(); ++i)
-        all.push_back({figures[i] - '0', 1, lap + (i && (figures.size() - i) % 3 == 0 ? thousands : 0)});
-    all.push_back({job ? kJob : kExp, 0.8f, 0.4f * dot});
+        all.push_back({figures[i] - '0', lap + (i && (figures.size() - i) % 3 == 0 ? thousands : 0)});
+    all.push_back({job ? kJob : kExp, 0.4f * dot});
     float wide = 0;
-    for (const One& o : all) wide += o.gap + float(dots[size_t(o.glyph)][0]) * o.scale * dot;
+    for (const One& o : all) wide += o.gap + float(dots[size_t(o.glyph)][0]) * scaleOf(o.glyph) * dot;
     // whole pixels, each by itself from the number's own corner: it goes up as one
     const float left = std::round(x - wide / 2), top = std::round(y - high / 2);
     float at = 0;
     for (const One& o : all) {
-        const float w = float(dots[size_t(o.glyph)][0]) * o.scale * dot;
-        const float h = float(dots[size_t(o.glyph)][1]) * o.scale * dot;
+        const float scale = scaleOf(o.glyph), rim = kRimDots * scale * dot;
+        const float w = float(dots[size_t(o.glyph)][0]) * scale * dot;
+        const float h = float(dots[size_t(o.glyph)][1]) * scale * dot;
         at += o.gap;
-        const float down = o.scale < 1 ? high - h - 0.4f * dot : (high - h) / 2;  // the word at the digits' foot
+        const float down = scale < 1 ? high - h - 0.4f * dot : (high - h) / 2;  // the word at the digits' foot
         Placed p;
         p.glyph = o.glyph;
-        p.x = int(left + std::round(at)), p.y = int(top + std::round(down));
-        p.w = std::max(1, int(std::lround(w))), p.h = std::max(1, int(std::lround(h)));
+        p.x = int(left + std::round(at - rim)), p.y = int(top + std::round(down - rim));
+        const std::array<int, 2> box = sizeOf(o.glyph, high, dots);
+        p.w = box[0], p.h = box[1];
         out.push_back(p);
         at += w;
+    }
+    return out;
+}
+
+std::array<Number, 2> numbers(ExpGainLook look, long long base, long long job, float ms, float x, float y, float unit,
+                              const Dots& dots) {
+    std::array<Number, 2> out;
+    const bool alone = base <= 0 || job <= 0;
+    for (Number& n : out) {
+        n.job = &n != &out[0];
+        n.value = std::max(0LL, n.job ? job : base);
+        if (n.value <= 0) continue;
+        const Moment m = at(look, n.job, alone, ms);
+        n.rest = restHigh(n.job, alone) * unit, n.high = m.high * unit;
+        n.x = x + m.x * unit, n.y = y + m.y * unit;
+        n.opacity = m.opacity, n.across = m.across, n.down = m.down;
+        n.restX = x, n.restY = y - (n.job && !alone ? kJobUp : kBaseUp) * unit;
+        n.since = (ms - float(kWaitMs) - lateOf(look, n.job, alone)) / 1000;
+        const std::vector<Placed> placed = row(n.value, n.job, 0, 0, n.rest, dots);
+        n.wide = placed.empty() ? 0 : float(placed.back().x + placed.back().w - placed.front().x);
+        if (look == ExpGainLook::Damage && !alone) {  // two wide numbers out of one place: aside by their own widths
+            const float aside = 0.35f * n.wide * ease::smooth(n.since / 0.3f);
+            n.x += n.job ? -aside : aside;
+            if (n.job) n.y += 0.55f * restHigh(false, false) * unit;
+        }
     }
     return out;
 }

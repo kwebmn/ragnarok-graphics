@@ -179,6 +179,24 @@ TEST(mob_hp_a_bar_smaller_with_a_far_camera) {
     CHECK_EQ(same.y, 50.0f);
 }
 
+// 3.0.29-beta.76: drawn in the look of [interface] hp_bars a little larger than the plain one, the gap to the head (or
+// the feet) the same
+TEST(mob_hp_a_drawn_bar_larger_in_the_same_place) {
+    const float box[4] = {900, 400, 960, 480};
+    for (const int high : {617, 1080, 1234})
+        for (const bool target : {false, true}) {
+            const mobhp::Bar plain = mobhp::barOver(box, target, high), drawn = mobhp::barOver(box, target, high, true);
+            CHECK(drawn.w > 1.1f * plain.w && drawn.w < 1.3f * plain.w && drawn.h > 1.2f * plain.h);
+            CHECK(std::fabs(drawn.x + drawn.w / 2 - 930) < 0.01f);
+            CHECK(std::fabs(drawn.y + drawn.h - plain.y - plain.h) < 0.01f);
+            const mobhp::Bar feet = mobhp::barOverFeet(930, 480, 80, target, high, true);
+            CHECK(std::fabs(feet.x - drawn.x) < 0.01f && std::fabs(feet.y - drawn.y) < 0.01f && feet.w == drawn.w);
+            const mobhp::Bar under = mobhp::barUnderFeet(930, 480, target, high, true);
+            CHECK(std::fabs(under.y - mobhp::barUnderFeet(930, 480, target, high).y) < 0.01f && under.y > 480);
+        }
+    CHECK(mobhp::barOver(box, true, 1080, true).w > 1.3f * mobhp::barOver(box, false, 1080, true).w);
+}
+
 // 3.0.22-beta.45 (R-UBVJCX «полоски хп очень высоко над мобами», the third time - a poring's bar a man's height over
 // it): in the 3D view under the feet, as the hero's own bar - no height to guess
 TEST(mob_hp_bar_under_feet) {

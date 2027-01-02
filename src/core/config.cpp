@@ -313,6 +313,7 @@ const char* numberStyleToken(NumberStyle v) { return settings::choiceToken("disp
 const char* numberMotionToken(NumberMotion v) { return settings::choiceToken("interface.number_motion", int(v)); }
 const char* hpBarsToken(HpBars v) { return settings::choiceToken("interface.hp_bars", int(v)); }
 const char* expGainLookToken(ExpGainLook v) { return settings::choiceToken("interface.exp_gain_look", int(v)); }
+const char* expGainBackToken(ExpGainBack v) { return settings::choiceToken("interface.exp_gain_back", int(v)); }
 const char* mapTitleToken(MapTitleLook v) { return settings::choiceToken("interface.map_title", int(v)); }
 const char* mobHpToken(MobHp v) { return settings::choiceToken("interface.mob_hp", int(v)); }
 const char* wayOnGroundToken(WayOnGround v) { return settings::choiceToken("interface.minimap_way", int(v)); }

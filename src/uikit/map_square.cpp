@@ -3,6 +3,7 @@
 #include <RmlUi/Core.h>
 
 #include "core/minimap_draw.hpp"
+#include "uikit/triangles.hpp"
 
 namespace uagfx::uikit {
 namespace {
@@ -29,7 +30,10 @@ protected:
         const float opacity = GetComputedValues().opacity();
         const Rml::Vector2f at = GetAbsoluteOffset(Rml::BoxArea::Border).Round();  // its pixels on the screen's
         for (Layer* l : {&still_, &turning_}) {
-            if (l->dirty || l->opacity != opacity) build(*l, *rm, opacity);
+            if (l->dirty || l->opacity != opacity) {
+                l->dirty = false, l->opacity = opacity;
+                geometryOf(l->geometry, *rm, l->mesh, opacity);
+            }
             if (l->geometry) l->geometry.Render(at, texture_);
         }
     }
@@ -48,24 +52,6 @@ private:
         l.made = made;
         l.dirty = true;
         MarkChanged();
-    }
-    static void build(Layer& l, Rml::RenderManager& rm, float opacity) {
-        l.dirty = false;
-        l.opacity = opacity;
-        Rml::Mesh mesh = l.geometry.Release(Rml::Geometry::ReleaseMode::ClearMesh);
-        const auto part = [&](uint32_t c, int shift) {
-            return Rml::byte(float((c >> shift) & 0xFF) * opacity + 0.5f);
-        };
-        mesh.vertices.reserve(l.mesh.points.size());
-        for (const uaui::Point& p : l.mesh.points) {
-            Rml::Vertex v;
-            v.position = {p.x, p.y};
-            v.colour = Rml::ColourbPremultiplied(part(p.argb, 16), part(p.argb, 8), part(p.argb, 0), part(p.argb, 24));
-            v.tex_coord = {p.u, p.v};
-            mesh.vertices.push_back(v);
-        }
-        mesh.indices.assign(l.mesh.indices.begin(), l.mesh.indices.end());
-        if (mesh) l.geometry = rm.MakeGeometry(std::move(mesh));
     }
 
     std::string source_;

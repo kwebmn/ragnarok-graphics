@@ -15,8 +15,7 @@ namespace uagfx::win::hpbarswin {
 // places itself each frame, in the 3D view too. The game's thread.
 void frame(HpBars look, const headbars::Switches& on, double k, int targetWidth, int targetHeight);
 // Within the game's draw of its windows (win/windows_draw): each shown gauge noted - its place, its numbers - and held
-// out of that draw (its shown flag at 0, kept in `held` to put back). Their boxes: the cast's gauges under them stand
-// by them (core/gauge_scale)
+// out of that draw (its shown flag at 0, kept in `held` to put back). Their boxes, for core/gauge_scale
 std::vector<std::array<int, 4>> take(std::vector<std::pair<uint32_t, int32_t>>& held);
 
 }  // namespace uagfx::win::hpbarswin

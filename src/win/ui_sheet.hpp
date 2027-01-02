@@ -7,6 +7,7 @@
 
 #include "core/game_field.hpp"
 #include "core/pad_glyphs.hpp"
+#include "core/uaui_mesh.hpp"
 #include "core/ui_sheet_model.hpp"
 #include "core/ui_theme.hpp"
 #include "core/ui_icons.hpp"
@@ -71,6 +72,7 @@ struct Content {
     Rml::String ground = "#00000000";  // 3.0.18-beta.86: never an empty style value, even before the first fill
     // 3.0.27-beta.57: the plain boxes that move every frame (fill()) - one element for them all, under everything
     std::vector<uikit::Fill> fills;
+    uagfx::uaui::Triangles mesh;  // 3.0.29-beta.76: triangles of its own over them, colours alone (uikit/triangles)
     std::vector<Box> under, over;
     Box map;  // 3.0.29-beta.45: a map's square (<ua-map id="map">, uikit/map_square) under `icons`; w 0 none
     std::vector<Icon> icons;
@@ -211,6 +213,7 @@ private:
     uaui::Doc doc_;
     Content c_;
     Rml::String fills_;  // 3.0.27-beta.57: c_.fills as their element reads them (uikit/fills)
+    bool meshed_ = false;  // triangles are up (Content::mesh)
     gamefield::Caret caret_;  // 3.0.27-beta.84: c_.typed's
     int gen_ = -1;
     std::map<std::string, panel::Picture> made_;
