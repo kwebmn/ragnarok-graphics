@@ -118,3 +118,13 @@ TEST(target_card_level_says_the_taming_chance) {
     t.taming.clear();  // no words for it: not said
     CHECK_EQ(targetcard::levelText(d, t), lv + " \xC2\xB7 вбито 7");
 }
+
+// 3.0.29-beta.77: a Storm Gust strikes ten, time and again: the card stays with the one the character fights
+TEST(target_card_a_ground_skill_leaves_the_one_fought) {
+    CHECK(targetcard::takesCard(false, 7, 5, true, true));   // a blow of one's own: its target the card's
+    CHECK(!targetcard::takesCard(true, 7, 5, true, true));   // the storm's on another
+    CHECK(targetcard::takesCard(true, 5, 5, true, true));    // on the same: the fight goes on
+    CHECK(targetcard::takesCard(true, 7, 0, true, true));    // none yet
+    CHECK(targetcard::takesCard(true, 7, 5, false, true));   // the card's only hits the character
+    CHECK(targetcard::takesCard(true, 7, 5, true, false));   // left alone for long
+}

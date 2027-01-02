@@ -8,6 +8,24 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.77 (core/hit_source, core/exp_gain, win/packet_tap)
+        {"ground_kills_29b77", "3.0.29-beta.77", "interface.exp_gain",
+         {"Ground skills count as yours: experience, hunt, collection",
+          "Навички по площі рахуються вашими: досвід, полювання, колекція",
+          "Навыки по площади считаются вашими: опыт, охота, коллекция"},
+         {"Kill several monsters at once with a skill on the ground: Storm Gust, Meteor Storm, Arrow Shower, a "
+          "trap. The experience of each flies off it; a pile that falls together has one number for them all. \"Hunt "
+          "panel\", \"Collection\" and the chat's \"Events\" tab count these kills and this damage too. A problem - "
+          "a monster killed so has no number over it, or the numbers do not agree with the line by the bars at the "
+          "bottom.",
+          "Убийте одразу кількох монстрів навичкою по площі: Storm Gust, Meteor Storm, Arrow Shower, пасткою. "
+          "Досвід за кожного розлітається з нього, а купа, що впала разом, має одне спільне число. «Панель "
+          "полювання», «Колекція» і вкладка чату «Події» теж рахують ці вбивства й цей урон. Проблема - над убитим "
+          "так монстром немає числа, або числа не збігаються з рядком біля смужок унизу.",
+          "Убейте сразу нескольких монстров навыком по площади: Storm Gust, Meteor Storm, Arrow Shower, ловушкой. "
+          "Опыт за каждого разлетается от него, а у кучи, упавшей разом, одно общее число. «Панель охоты», "
+          "«Коллекция» и вкладка чата «События» тоже считают эти убийства и этот урон. Проблема - над убитым так "
+          "монстром нет числа, либо числа не сходятся со строкой у полосок внизу."}},
         // 3.0.29-beta.76 (core/exp_digits, core/exp_back, core/exp_sheet, win/exp_gain)
         {"exp_burst_29b76", "3.0.29-beta.76", "interface.exp_gain_back",
          {"Experience over a monster: bigger, brighter, with rays",

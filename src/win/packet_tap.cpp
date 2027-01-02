@@ -1,5 +1,6 @@
 #include "win/item_net.hpp"
 #include "win/context.hpp"
+#include "win/log.hpp"
 #include "win/map_start.hpp"
 #include "win/social_card.hpp"
 #include "win/death_recap_watch.hpp"
@@ -26,6 +27,7 @@
 #include <cstring>
 
 #include "core/game_packets.hpp"
+#include "core/hit_source.hpp"
 #include "core/net_trail.hpp"
 #include "win/buff_overlay.hpp"
 #include "win/char_block.hpp"
@@ -73,6 +75,26 @@ constexpr uint16_t kNothing = 0x0075;
 
 using TakeFn = uint16_t(__attribute__((thiscall)) *)(void* connection, const uint8_t* packet);
 TakeFn g_take = nullptr;
+
+// 3.0.29-beta.77: whose each blow is, for every watcher alike (core/hit_source). On the game's thread
+hitsource::Sources& sources() {
+    static hitsource::Sources s;
+    return s;
+}
+
+packets::Event parsed(const uint8_t* packet) {
+    packets::Event e = packets::parse(packet, kReadable);
+    if (auto* h = std::get_if<packets::Hit>(&e)) {
+        sources().whose(*h);
+        static int told = 0;
+        if (h->ground && told < 5) {
+            ++told;
+            LOG_INFO("blows: the ground skill %u's damage told as its caster's (%zu units known)", unsigned(h->skill),
+                     sources().size());
+        }
+    }
+    return e;
+}
 bool g_on = false;
 
 // 3.0.7-beta.6 (the user's notification 9): the game mode's loop polls its connection first (`call 0x418c60` at
@@ -169,6 +191,7 @@ uint16_t __attribute__((thiscall)) takeLogin(void* connection, const uint8_t* pa
         // 3.0.27-beta.50 (R-B3ECCR: «на снайпері показує Гомункула»): and the others that keep what is a character's
         // own - the server tells the next one what it has, never that it has none (a party, spheres, walls standing)
         groundunitswin::packet(id, packet);
+        sources().packet(id, packet, kReadable);  // 3.0.29-beta.77
         spherewatch::packet(id, packet);
         npcturnswin::packet(id, const_cast<uint8_t*>(packet));  // 3.0.29-beta.70
         const packets::Event in = packets::LetIn{};
@@ -197,6 +220,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     }
     netwatchwin::packet(connection, id, packet);  // 3.0.11-beta.122: the connection watched, the position fixes
     groundunitswin::packet(id, packet);           // 3.0.11-beta.143: the own walls and pillars standing
+    sources().packet(id, packet, kReadable);      // 3.0.29-beta.77: whose each blow is
     groundwin::packet(id, packet);  // 3.0.11-beta.283: the items on the ground
     framerecent::packet(id, packet, kReadable);   // 3.0.28-beta.38: what came before a jerk
     skilldelaywin::packet(id, packet);            // 3.0.11-beta.276: the delay after the own skills
@@ -211,7 +235,7 @@ uint16_t __attribute__((thiscall)) take(void* connection, const uint8_t* packet)
     socialcardwin::rawPacket(id, packet);         // 3.0.24-beta.27: the friends' accounts (the party's invite)
     playlimitwin::packet(id, packet);             // 3.0.24-beta.31: the server's daily play-time limit
     menuwin::packet(id, packet);                  // 3.0.29-beta.70: raised - no death window
-    const packets::Event e = packets::parse(packet, kReadable);
+    const packets::Event e = parsed(packet);
     if (!std::holds_alternative<std::monostate>(e)) {
         notifier::packet(e);
         buffoverlay::packet(e);  // 3.0.4-beta.6

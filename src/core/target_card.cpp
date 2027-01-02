@@ -143,6 +143,10 @@ void Hits::forget(uint32_t id) { last_.erase(id); }
 
 void Hits::clear() { last_.clear(); }
 
+bool takesCard(bool ground, uint32_t struck, uint32_t held, bool mine, bool fresh) {
+    return !ground || !held || held == struck || !mine || !fresh;
+}
+
 int cellsApart(int ax, int ay, int bx, int by) { return std::max(std::abs(ax - bx), std::abs(ay - by)); }
 
 uint32_t bossToShow(const std::vector<Seen>& seen) {

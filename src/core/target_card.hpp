@@ -110,6 +110,10 @@ public:
 private:
     std::unordered_map<uint32_t, std::pair<uint32_t, uint64_t>> last_;  // source: its target, when
 };
+// 3.0.29-beta.77: whether the character's blow on `struck` makes it the card's (`held` the one there now, `mine` the
+// character's own, `fresh` a blow of late). A ground skill strikes everyone round it, time and again: it begins the
+// card, and takes it from no monster the character still fights
+bool takesCard(bool ground, uint32_t struck, uint32_t held, bool mine, bool fresh);
 // The cells between two, as the server counts a reach: the longer of the two sides
 int cellsApart(int ax, int ay, int bx, int by);
 // 3.0.27-beta.12 («рамка босса»): the one in sight the card shows with no target of its own - an MVP before a boss,

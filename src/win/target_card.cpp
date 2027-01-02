@@ -458,6 +458,7 @@ void packet(const packets::Event& e) {
     const ULONGLONG now = GetTickCount64();
     if (const auto* h = std::get_if<packets::Hit>(&e)) {
         if (h->source == me && h->target != me && h->target) {  // the character hits it: its target
+            if (!tc::takesCard(h->ground, h->target, s.target, s.mine, now - s.lastAt <= kForgetMs)) return;
             if (h->target != s.target) s.mob = 0;
             s.target = h->target;
             s.mine = true;

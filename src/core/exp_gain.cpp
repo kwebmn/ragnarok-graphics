@@ -10,6 +10,8 @@
 namespace uagfx::expgain {
 namespace {
 
+constexpr size_t kMostWaiting = 64;  // the gains and the kills not paired yet
+
 // The feet on the screen of this view; false: behind the eye
 bool onScreen(const float feet[3], const float view[12], const camera::Projection& p, own_ground::Tl2& out) {
     const float c[3] = {feet[0] * view[0] + feet[1] * view[3] + feet[2] * view[6] + view[9],
@@ -29,6 +31,11 @@ Place placeOf(const float feet[3], float x, float y, const float view[12], const
     std::copy(feet, feet + 3, at.feet);
     at.dx = x - on.x, at.dy = y - on.y, at.rhw = on.rhw;
     return at;
+}
+
+bool onePile(const Place& a, const Place& b) {
+    if (a.world && b.world) return std::hypot(a.feet[0] - b.feet[0], a.feet[2] - b.feet[2]) <= kPileReach;
+    return std::fabs(a.x - b.x) <= 40 && std::fabs(a.y - b.y) <= 25;  // about the same on the screen
 }
 
 bool seenAt(const Place& at, const float view[12], const camera::Projection& p, float& x, float& y) {
@@ -56,8 +63,8 @@ bool Tracker::died(uint32_t id, uint64_t* shownAt) {
 }
 
 void Tracker::killedAt(const Place& at, uint64_t ms, uint64_t shownAt) {
-    kills_.push_back(Kill{at, ms, std::clamp(shownAt, ms, ms + kSwingMostMs)});
-    if (kills_.size() > 16) kills_.erase(kills_.begin());
+    kills_.push_back(Kill{at, ms, std::clamp(shownAt, ms, ms + kSwingMostMs), killTurn_ = ++turn_});
+    if (kills_.size() > kMostWaiting) kills_.erase(kills_.begin());
 }
 
 void Tracker::experience(int type, uint32_t value, uint64_t ms) {
@@ -70,14 +77,24 @@ void Tracker::experience(int type, uint32_t value, uint64_t ms) {
     const long long grew = (long long)value - (long long)last_[type];
     last_[type] = value;
     if (grew <= 0) return;  // a new level starts it over
-    if (gain_.ms == 0) gain_.ms = ms;
-    (type == 1 ? gain_.base : gain_.job) += grew;
+    // 3.0.29-beta.77: the server says a kill's base, its job, then its death (uAthena status.c: mob_dead before the
+    // 0x0080) - after a death, or with this kind told already, another kill's begins
+    const bool another = gains_.empty() || gains_.back().has[type - 1] || gains_.back().turn < killTurn_;
+    if (another && gains_.size() < kMostWaiting) gains_.push_back(Heard{Gain{0, 0, ms}, {}, ++turn_});
+    Heard& h = gains_.back();
+    h.has[type - 1] = true;
+    (type == 1 ? h.gain.base : h.gain.job) += grew;
 }
 
 void Tracker::show(const Gain& g, const Kill* k) {
     if (k) {
-        floaters_.push_back(Floater{k->place, g.base, g.job, g.ms});  // g.ms: when it shows
-        if (floaters_.size() > 8) floaters_.erase(floaters_.begin());
+        // 3.0.29-beta.77: a whole pile dead of one skill - the number of them all, told before it comes into sight
+        const auto same = std::find_if(floaters_.begin(), floaters_.end(), [&](const Floater& f) {
+            return (g.ms > f.ms ? g.ms - f.ms : f.ms - g.ms) <= kPileMs && onePile(f.at, k->place);
+        });
+        if (same != floaters_.end()) same->base += g.base, same->job += g.job;
+        else floaters_.push_back(Floater{k->place, g.base, g.job, g.ms});  // g.ms: when it shows
+        if (floaters_.size() > kMostShown) floaters_.erase(floaters_.begin());
     }
     if (label_.ms && g.ms - label_.ms < 600) {  // one more right after: added up
         label_.base += g.base;
@@ -88,26 +105,41 @@ void Tracker::show(const Gain& g, const Kill* k) {
     }
 }
 
+// The gains and their kills, the nearest in time first. Of those that came together the order tells: a death comes
+// right after its experience (a mate's share told before it has no death of its own here)
+void Tracker::pair() {
+    for (;;) {
+        size_t gain = 0, kill = 0;
+        uint64_t least = ~0ull;
+        for (size_t g = 0; g < gains_.size(); ++g)
+            for (size_t k = 0; k < kills_.size(); ++k) {
+                const Heard& a = gains_[g];
+                const Kill& b = kills_[k];
+                const uint64_t gap = b.ms > a.gain.ms ? b.ms - a.gain.ms : a.gain.ms - b.ms;
+                if (gap > kPairMs) continue;
+                const bool after = b.turn > a.turn;
+                const uint64_t apart = (gap <= kAtOnceMs ? 0 : gap) << 33 | uint64_t(!after) << 32 |
+                                       (after ? b.turn - a.turn : a.turn - b.turn);
+                if (apart < least) least = apart, gain = g, kill = k;
+            }
+        if (least == ~0ull) return;
+        const Gain& g = gains_[gain].gain;
+        due_.push_back(Due{g, kills_[kill], true, std::max(g.ms, kills_[kill].at)});
+        gains_.erase(gains_.begin() + long(gain));
+        kills_.erase(kills_.begin() + long(kill));
+    }
+}
+
 void Tracker::step(uint64_t ms) {
-    if (gain_.ms) {
-        const Kill* best = nullptr;  // the kill nearest the gain in time
-        uint64_t bestGap = kPairMs + 1;
-        for (const Kill& k : kills_) {
-            const uint64_t gap = k.ms > gain_.ms ? k.ms - gain_.ms : gain_.ms - k.ms;
-            if (gap <= kPairMs && gap < bestGap) {
-                best = &k;
-                bestGap = gap;
-            }
+    pair();
+    for (size_t i = 0; i < gains_.size();) {  // no kill of the character's: alone
+        const Gain g = gains_[i].gain;
+        if (ms - g.ms < kGainWaitMs) {
+            ++i;
+            continue;
         }
-        if (best || ms - gain_.ms >= kGainWaitMs) {
-            Due d{gain_, best ? *best : Kill{}, best != nullptr, gain_.ms};
-            if (best) {
-                d.at = std::max(d.at, best->at);
-                kills_.erase(kills_.begin() + (best - kills_.data()));
-            }
-            due_.push_back(d);
-            gain_ = Gain{};
-        }
+        due_.push_back(Due{g, Kill{}, false, g.ms});
+        gains_.erase(gains_.begin() + long(i));
     }
     for (size_t i = 0; i < due_.size();) {  // 3.0.11-beta.246: when the game shows the death
         if (ms < due_[i].at) {
@@ -128,7 +160,8 @@ void Tracker::step(uint64_t ms) {
 }
 
 Gain Tracker::waiting() const {
-    Gain all = gain_;
+    Gain all;
+    for (const Heard& h : gains_) all.base += h.gain.base, all.job += h.gain.job;
     for (const Due& d : due_) all.base += d.gain.base, all.job += d.gain.job;
     return all;
 }

@@ -64,6 +64,9 @@ struct Hit {
     // after the packet (0x008a <sDelay>.L at 14, 0x01de and 0x0114 at 16); uaRO's server deals it at once
     // (delay_battle_damage: no)
     uint32_t delay = 0;
+    // 3.0.29-beta.77 (core/hit_source, told in the packet tap): a ground skill's damage - `source` its caster, not the
+    // unit the packet names; `source` one's own homunculus or mercenary
+    bool ground = false, companion = false;
 };
 // 3.0.7-beta.6 (the user's notifications 6, 7, 8; uAthena clif.c): the party - 0x00fb its list <len>.W <party>.24B
 // {<account>.L <nick>.24B <map>.16B <leader>.B <offline>.B}.46B* from 28; 0x01e9 one joining or changed (<account>.L
