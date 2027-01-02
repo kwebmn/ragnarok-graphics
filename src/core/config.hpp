@@ -893,8 +893,12 @@ struct Config {
     // minimap's marks as round dots in the game's colours (core/minimap_proto Scene::classicMarks)
     bool minimapClassic = false;
     // 3.0.11-beta.236 (the concept «Блок персонажа»: «внизу экрана показывать опыт… включить»): [interface]
-    // exp_bars - the base's and the job's experience as thin bars along the screen's bottom (win/exp_bars)
+    // exp_bars - the base's and the job's experience along the screen's bottom (win/exp_bars). 3.0.29-beta.78 (the
+    // owner 2.01.2027: «такая маленькая что вообще не понятно что там, не информативно»): exp_bars_look - with words in
+    // the bars, or the thin lines they were; exp_bars_size their size, in per cent
     bool expBars = true;
+    ExpBarsLook expBarsLook = ExpBarsLook::Row;
+    int expBarsSize = 100;
     // 3.0.11-beta.237 (the owner: «над мобом было типа + столько то опыта»): [interface] exp_gain - a kill's experience
     // rising over the monster, and its label by the bars (win/exp_gain); 3.0.29-beta.62: exp_gain_look, .76 (the owner
     // 2.01.2027: «поставь по умолчанию в настройках как урон») as damage; exp_gain_back what is behind its numbers

@@ -22,7 +22,6 @@ constexpr float kRingHp = 46, kRingHpW = 5, kRingSp = 39, kRingSpW = 4, kRingPor
 constexpr float kIconHp = 28, kIconHpW = 4, kIconSp = 23, kIconSpW = 3, kIconPortrait = 18;
 // under the block: the low HP warning, then a tip of up to 8 lines (3.0.11-beta.141: the experience's in them)
 constexpr float kUnderW = 300, kWarnH = 30, kTipH = 144, kGap = 8;
-constexpr uint32_t kBaseExp = 0xB7A6FF, kJobExp = 0x7FD3C3;  // 3.0.11-beta.141: the concept's experience colours
 
 float part(int value, int most) { return most > 0 ? std::clamp(float(value) / float(most), 0.0f, 1.0f) : 0.0f; }
 
@@ -112,6 +111,17 @@ std::string expLine(const Exp& e, const Texts& t) {
         std::string(e.name) + " " + (e.next == 0 ? t.expMax : percent(std::max(e.share, 0.0f), t.decimal));
     if (numbers(e)) out += " \xC2\xB7 " + grouped(e.now) + " / " + grouped(e.next);
     return out;
+}
+
+// The last gain and its part of the level: «+27 (0,04 %)»; "" none
+std::string gained(long long gain, long long next, char decimal) {
+    if (gain <= 0 || next <= 0) return {};
+    char buf[32];
+    const double p = double(gain) / double(next) * 100;
+    std::snprintf(buf, sizeof buf, p >= 10 ? " (%.1f\xC2\xA0%%)" : " (%.2f\xC2\xA0%%)", p);
+    for (char* c = buf; *c; ++c)
+        if (*c == '.') *c = decimal;
+    return "+" + grouped(gain) + buf;
 }
 
 // Pointed at an experience row: its line, what is left to the level, the pace an hour, the time to the level, this
@@ -584,15 +594,9 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
         row.tip = tipLines(full, d, t, sh);
         if (!numbers(e)) return;
         row.numbers = grouped(e.now) + " / " + grouped(e.next);
-        const long long gain = which == 0 ? d.gainBase : d.gainJob;
-        if (gain > 0 && d.gainShown > 0 && e.next > 0) {
-            char buf[32];
-            const double p = double(gain) / double(e.next) * 100;
-            std::snprintf(buf, sizeof buf, p >= 10 ? " (%.1f\xC2\xA0%%)" : " (%.2f\xC2\xA0%%)", p);
-            std::string g = "+" + grouped(gain) + buf;
-            for (char& c : g)
-                if (c == '.') c = t.decimal;
-            row.right = g, row.rightTone = "fight";
+        const std::string gain = gained(which == 0 ? d.gainBase : d.gainJob, e.next, t.decimal);
+        if (!gain.empty() && d.gainShown > 0) {
+            row.right = gain, row.rightTone = "fight";
             return;
         }
         row.right = pace(e, t, true), row.rightTone = "muted";
@@ -611,28 +615,31 @@ Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRow
     return m;
 }
 
-bool stripPointed(float y, int targetHeight, float scale, bool covered) {  // 3.0.26-beta.35
-    return !covered && y >= float(targetHeight) - 14.0f * scale;
+ExpWords expWords(const Data& d, const Texts& t, bool job) {
+    const Exp e = job ? jobOf(d) : baseOf(d);
+    const int level = job ? d.jobLevel : d.baseLevel;
+    ExpWords w;
+    w.name = e.name;
+    w.level = std::to_string(level);
+    w.pct = e.next == 0 ? t.expMax : percent(std::max(e.share, 0.0f), t.decimal);
+    w.tip = expTip(e, t);
+    if (!numbers(e)) return w;
+    w.numbers = grouped(e.now) + " / " + grouped(e.next);
+    w.toLevel = replaced2(replaced(t.toNext, std::to_string(level + 1)), grouped(std::max(0LL, e.next - e.now)));
+    const long long minutes = exprate::minutesTo(e.now, e.next, e.perHour);
+    if (minutes >= 0) w.time = "~" + duration(minutes, t.hour, t.minute);
+    if (d.gainShown > 0) w.gain = gained(job ? d.gainJob : d.gainBase, e.next, t.decimal);
+    return w;
 }
 
-int stripHeight(float scale) { return std::max(5, int(std::lround(8 * (scale > 0 ? scale : 1.0f)))); }
-
-std::array<StripBar, 2> stripBars(const Data& d, double baseLate, double jobLate) {
-    const auto one = [](const Exp& e, double late, uint32_t rgb) {
-        const float less = late > 0 && e.next > 0 ? float(late / double(e.next)) : 0;
-        return StripBar{e.next == 0 ? 1.0f : std::clamp(e.share - less, 0.0f, 1.0f), e.next == 0 ? 0.45f : 1.0f, rgb};
+void withhold(Data& d, double baseLate, double jobLate) {
+    const auto one = [](long long& now, float& share, long long next, double late) {
+        if (late <= 0 || next <= 0) return;
+        if (now >= 0) now = std::max(0LL, now - std::llround(late));  // a new level meanwhile: nothing of it yet
+        share = std::max(0.0f, share - float(late / double(next)));
     };
-    return {one(baseOf(d), baseLate, kBaseExp), one(jobOf(d), jobLate, kJobExp)};
-}
-
-float stripRow(float scale) { return (float(stripHeight(scale)) - 3 * scale) / 2; }
-
-Spot stripEnd(float fill, bool job, int targetWidth, int targetHeight, float scale) {
-    const float edge = std::min(26 * scale, float(targetWidth) / 2), row = stripRow(scale);
-    Spot s;
-    s.x = std::clamp(fill * float(targetWidth), edge, float(targetWidth) - edge);
-    s.y = float(targetHeight - stripHeight(scale)) + scale + row / 2 + (job ? scale + row : 0);
-    return s;
+    one(d.baseNow, d.baseExp, d.baseNext, baseLate);
+    one(d.jobNow, d.jobExp, d.jobNext, jobLate);
 }
 
 std::vector<std::string> stripTip(const Data& d, const Texts& t) {

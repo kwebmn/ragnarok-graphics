@@ -234,6 +234,7 @@ cb::Texts texts() {
     t.hour = say(settings::Text::CharHour);
     t.minute = say(settings::Text::CharMinute);
     t.toLevel = say(settings::Text::CharToLevel);
+    t.toNext = say(settings::Text::CharToNext);  // 3.0.29-beta.78
     t.levelIn = say(settings::Text::CharLevelIn);
     t.perHour = say(settings::Text::CharPerHour);
     t.session = say(settings::Text::CharSession);
@@ -1155,6 +1156,10 @@ bool panelBox(int& x, int& y, int& w, int& h) {
     y = s.layout.y + int(s.layout.block.y);
     w = int(std::ceil(s.layout.block.w));
     h = int(std::ceil(s.layout.block.h));
+    // 3.0.29-beta.78 (seen live: the mercenary's block over its second row of buttons): as high as uaUI draws it
+    int drawnW = 0, drawnH = 0;
+    uiSize(drawnW, drawnH);
+    if (drawnH > 0) h = drawnH - int(s.layout.block.y);
     return true;
 }
 

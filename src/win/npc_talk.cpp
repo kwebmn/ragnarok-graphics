@@ -24,6 +24,7 @@
 #include "win/game_memory.hpp"
 #include "win/game_mode.hpp"
 #include "win/game_wnd.hpp"
+#include "win/hud_edit.hpp"
 #include "win/live_card.hpp"
 #include "win/log.hpp"
 #include "win/npc_windows.hpp"
@@ -138,7 +139,7 @@ std::vector<std::string> tokens(const std::string& text) {  // as the game's str
 }
 
 // The talk's lower edge: 200 dp over the screen's
-int footOf(const State& s) { return s.targetH - int(std::lround(200 * s.scale)); }
+int footOf(const State& s) { return hudedit::floorOf(s.targetH) - int(std::lround(200 * s.scale)); }
 
 // 3.0.11-beta.255: uaro-graphics\npc-choices-<the name's bytes in hex>.txt
 std::string choicesPath(const std::string& name) {

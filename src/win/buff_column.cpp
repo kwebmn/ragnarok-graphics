@@ -658,7 +658,7 @@ void frame(HWND game, BuffsLook look, BuffsOverflow overflow, bool eaten, unsign
         widest = mw;
     }
     widest = std::max(widest, int(std::lround(300 * scale)));
-    const int bottom = targetHeight - int(std::lround(50 * k));
+    const int bottom = hudedit::floorOf(targetHeight) - int(std::lround(50 * k));
     const bp::Look panelLook = look == BuffsLook::Row ? bp::Look::Row : s.names ? bp::Look::Names : bp::Look::Column;
     // the hovered icon: its name in a tip
     int hover = -1;

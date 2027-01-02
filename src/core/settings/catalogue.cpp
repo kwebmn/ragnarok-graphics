@@ -279,7 +279,9 @@ std::vector<Group> build() {
                          D("interface.buffs_overflow", "interface.buffs"), D("buffs.timers", "interface.buffs"),
                          D("buffs.eaten", "interface.buffs"),  // 3.0.29-beta.1
                          B("interface.tracker"),
-                         B("interface.cast"), B("interface.exp_bars"),
+                         B("interface.cast"), B("interface.exp_bars").need("interface.character"),
+                         D("interface.exp_bars_look", "interface.exp_bars").need("interface.exp_bars"),  // .29-beta.78
+                         D("interface.exp_bars_size", "interface.exp_bars").need("interface.exp_bars"),
                          D("interface.item_toast"), D("interface.hunt_panel"),
                          D("interface.mvp_timers"), D("interface.collection"), D("interface.broken_gear"),
                          D("interface.pet_hunger")}));

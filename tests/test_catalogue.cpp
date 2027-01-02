@@ -133,6 +133,29 @@ TEST(catalogue_the_looks_he_asked_for_are_basic) {
     if (back) CHECK(!catalogue::whyNot(*back, off, catalogue::Now{}, Lang::Uk).empty());
 }
 
+// 3.0.29-beta.78 (the same day: «полоска внизу с опытом такая маленькая что вообще не понятно что там»): its looks and
+// its size under it, idle while it is off or the character block, whose numbers it has, is
+TEST(catalogue_the_experience_at_the_foot) {
+    const IniSetting* s = findSetting("interface.exp_bars_look");
+    CHECK(s && s->tokens.size() == 3 && s->choices.size() == 3 && s->tokens[1] == std::string("row"));
+    CHECK(parseConfig("").expBarsLook == ExpBarsLook::Row && parseConfig("").expBarsSize == 100);
+    const Config all = parseConfig("[interface]\nexp_bars_look = two\nexp_bars_size = 130\n");
+    CHECK(all.expBarsLook == ExpBarsLook::Two && all.expBarsSize == 130);
+    CHECK(parseConfig("[interface]\nexp_bars_look = thin\nexp_bars_size = 20\n").expBarsSize == 70);
+    const Config off = parseConfig("[interface]\nexp_bars = 0\n");
+    const Config alone = parseConfig("[interface]\ncharacter = off\n");
+    for (const char* key : {"interface.exp_bars_look", "interface.exp_bars_size"}) {
+        const catalogue::Row* r = catalogue::find(key);
+        CHECK(r && r->level == catalogue::Level::Detail && r->under == "interface.exp_bars");
+        if (!r) continue;
+        CHECK(catalogue::whyNot(*r, parseConfig(""), catalogue::Now{}, Lang::Uk).empty());
+        CHECK(!catalogue::whyNot(*r, off, catalogue::Now{}, Lang::Uk).empty());
+    }
+    const catalogue::Row* bars = catalogue::find("interface.exp_bars");
+    CHECK(bars && catalogue::whyNot(*bars, parseConfig(""), catalogue::Now{}, Lang::Uk).empty());
+    CHECK(bars && !catalogue::whyNot(*bars, alone, catalogue::Now{}, Lang::Uk).empty());
+}
+
 TEST(catalogue_a_part_sits_under_a_row_of_its_group) {
     for (const catalogue::Group& g : catalogue::groups())
         for (size_t i = 0; i < g.rows.size(); ++i) {

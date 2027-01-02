@@ -313,7 +313,7 @@ void placeCard(State& s) {
     if (trackerwin::box(tx, ty, tw, th) && tx < s.x + s.w && s.x < tx + tw && ty < s.y + s.h && s.y < ty + th)
         s.y = ty + th + gap;
     s.x = std::clamp(s.x, 0, std::max(0, s.targetW - s.w));
-    s.y = std::clamp(s.y, 0, std::max(0, s.targetH - s.h));
+    s.y = std::clamp(s.y, 0, std::max(0, hudedit::floorOf(s.targetH) - s.h));
     hudedit::place(hudlayout::Part::NextStep, s.k, s.targetW, s.targetH, s.w, s.h, s.x, s.y);
 }
 

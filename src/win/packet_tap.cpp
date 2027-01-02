@@ -1,4 +1,5 @@
 #include "win/item_net.hpp"
+#include "core/exp_count.hpp"
 #include "win/context.hpp"
 #include "win/log.hpp"
 #include "win/map_start.hpp"
@@ -84,6 +85,11 @@ hitsource::Sources& sources() {
 
 packets::Event parsed(const uint8_t* packet) {
     packets::Event e = packets::parse(packet, kReadable);
+    if (std::holds_alternative<packets::Status>(e) || std::holds_alternative<packets::StatusLong>(e)) {
+        static expcount::Counter counter;  // 3.0.29-beta.78: what each kill gives, for every watcher alike
+        charstatus::Status own;
+        if (readOwnStatus(own)) counter.packet(e, own, GetTickCount64());
+    }
     if (auto* h = std::get_if<packets::Hit>(&e)) {
         sources().whose(*h);
         static int told = 0;

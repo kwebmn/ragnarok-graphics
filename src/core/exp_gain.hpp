@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -17,8 +18,7 @@ namespace uagfx::expgain {
 constexpr uint64_t kPairMs = 1500;   // a kill and a gain this close are one
 constexpr uint64_t kAtOnceMs = 50;   // these came together: whose is whose by their order
 constexpr size_t kMostShown = 24;    // over the monsters at once, the last ones
-constexpr uint64_t kPileMs = 150;    // fallen on one spot this close in time: one number for them all
-constexpr float kPileReach = 7.5f;   // ... a cell and a half
+constexpr uint64_t kPileMs = 300;    // fallen near one another this close in time: one number for them all (Room)
 constexpr uint64_t kGainWaitMs = 400;  // a gain waits for its kill this long before it shows alone
 constexpr uint64_t kFloatMs = 1600, kFadeMs = 600;  // over the monster: rising this long, fading its last part
 constexpr uint64_t kKeptMs = 2500;  // 3.0.29-beta.62: known this long (core/exp_digits' way is the longer)
@@ -36,8 +36,6 @@ struct Place {
     float dx = 0, dy = 0, rhw = 0;
 };
 Place placeOf(const float feet[3], float x, float y, const float view[12], const camera::Projection& p);
-// 3.0.29-beta.77: on one spot - their numbers would stand one upon another
-bool onePile(const Place& a, const Place& b);
 // ... on the screen of this view; false: behind the eye
 bool seenAt(const Place& at, const float view[12], const camera::Projection& p, float& x, float& y);
 
@@ -45,7 +43,15 @@ struct Floater {
     Place at;
     long long base = 0, job = 0;
     uint64_t ms = 0;
+    int kills = 1;  // 3.0.29-beta.78: of so many monsters, `at` the middle of them
 };
+// 3.0.29-beta.78 (seen live: two monsters a cell apart, one's numbers over the other's): how far apart two kills'
+// places must be for the numbers of both to be read, the game's pixels - for a gain and one like it; of two unlike ones
+// the mean. Nearer ones are one number
+struct Room {
+    float across = 40, down = 25;
+};
+using RoomOf = std::function<Room(long long base, long long job)>;
 struct Gain {
     long long base = 0, job = 0;
     uint64_t ms = 0;  // 0 none
@@ -59,8 +65,9 @@ public:
     void hit(uint32_t target, uint64_t shownAt = 0);  // the character hit it, or its companion
     bool died(uint32_t id, uint64_t* shownAt = nullptr);  // true: one it hit (its place next, by killedAt)
     void killedAt(const Place& at, uint64_t ms, uint64_t shownAt = 0);
-    void experience(int type, uint32_t value, uint64_t ms);    // 0x00b1 1 base, 2 job: the whole, as sent
-    void step(uint64_t ms);  // pairs the gains with the kills; the floaters and the label from them
+    void gained(bool job, uint32_t value, uint64_t ms);  // 0x00b1: what it gave (core/exp_count), 0 nothing
+    // Pairs the gains with the kills; the floaters and the label from them. `room` as the numbers look now
+    void step(uint64_t ms, const RoomOf& room = {});
     const std::vector<Floater>& floaters() const { return floaters_; }
     const Label& label() const { return label_; }
     // 3.0.29-beta.74: known and not shown yet - its kill looked for, or the game still to show the death
@@ -82,8 +89,6 @@ private:
     std::vector<Kill> kills_;
     std::vector<Heard> gains_;
     uint32_t turn_ = 0, killTurn_ = 0;  // the last one's, the last kill's
-    bool known_[3] = {};
-    uint32_t last_[3] = {};
     std::vector<Floater> floaters_;
     Label label_;
     struct Due {  // paired, waiting for the game to show the death
@@ -95,6 +100,7 @@ private:
     std::vector<Due> due_;
     void pair();
     void show(const Gain& g, const Kill* k);
+    void gather(const RoomOf& room);
 };
 
 // Rising and fading: its offset up (game pixels) and its opacity at `ms`; opacity 0 gone

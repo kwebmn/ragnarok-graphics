@@ -8771,12 +8771,12 @@ constexpr Entry kTexts[] = {
     {Text::InterfaceExpBars, "Experience bars at the bottom", "Смужки досвіду внизу екрана",
      "Полоски опыта внизу экрана"},
     {Text::InterfaceExpBarsHint,
-     "Two thin bars along the screen's bottom edge: the base's experience over the job's. Point at them for the per "
-     "cent, the numbers, the pace and the time to the level. Gone at the last levels.",
-     "Дві тонкі смужки вздовж нижнього краю екрана: досвід Base над досвідом Job. Наведіть — відсоток, числа, темп і "
+     "The base's experience and the job's along the screen's bottom edge, in the look chosen under this. Point at one "
+     "for its numbers, the pace and the time to the level. Gone at the last levels.",
+     "Досвід Base і Job уздовж нижнього краю екрана, у вигляді, вибраному нижче. Наведіть на смужку — числа, темп і "
      "час до рівня. На максимальних рівнях зникають.",
-     "Две тонкие полоски вдоль нижнего края экрана: опыт Base над опытом Job. Наведите — процент, числа, темп и время "
-     "до уровня. На максимальных уровнях исчезают."},
+     "Опыт Base и Job вдоль нижнего края экрана, в виде, выбранном ниже. Наведите на полоску — числа, темп и время до "
+     "уровня. На максимальных уровнях исчезают."},
     // 3.0.11-beta.237 (the owner: «над мобом было типа + столько то опыта»)
     {Text::InterfaceExpGain, "Experience over a killed monster", "Досвід над убитим монстром",
      "Опыт над убитым монстром"},
@@ -12474,6 +12474,29 @@ constexpr Entry kTexts[] = {
     {Text::WhyExpWords, "With the look «{1}» this does nothing: it is for the game's digits",
      "З виглядом «{1}» це не діє: воно лише для цифр самої гри",
      "При виде «{1}» это не действует: оно только для цифр самой игры"},
+    // 3.0.29-beta.78 (the owner 2.01.2027: «полоска внизу с опытом такая маленькая что вообще не понятно что там»)
+    {Text::InterfaceExpStrip, "Look of these bars", "Вигляд цих смужок", "Вид этих полосок"},
+    {Text::InterfaceExpStripHint,
+     "With numbers: the level, its per cent, the experience you have and need, what is left to the next level and how "
+     "long that takes at your pace; a killed monster's experience shows there for a moment. In one row the base and "
+     "the job stand side by side, in two one under the other. Thin lines: as before, without words. The panels at the "
+     "bottom of the screen stand above them",
+     "З цифрами: рівень, відсоток, скільки досвіду є і скільки треба, скільки лишилося до наступного рівня та за який "
+     "час за вашого темпу; досвід за вбитого монстра ненадовго з'являється там само. В один рядок Base і Job стоять "
+     "поруч, у два — один під одним. Тонкі лінії — як раніше, без слів. Панелі внизу екрана стають над ними",
+     "С цифрами: уровень, процент, сколько опыта есть и сколько нужно, сколько осталось до следующего уровня и за "
+     "какое время при вашем темпе; опыт за убитого монстра ненадолго появляется там же. В одну строку Base и Job "
+     "стоят рядом, в две — одна под другой. Тонкие линии — как раньше, без слов. Панели внизу экрана встают над ними"},
+    {Text::InterfaceExpStripThin, "Two thin lines", "Дві тонкі лінії", "Две тонкие линии"},
+    {Text::InterfaceExpStripRow, "One row with numbers", "Один рядок із цифрами", "Одна строка с цифрами"},
+    {Text::InterfaceExpStripTwo, "Two rows with numbers", "Два рядки з цифрами", "Две строки с цифрами"},
+    {Text::InterfaceExpStripSize, "Size of these bars", "Розмір цих смужок", "Размер этих полосок"},
+    {Text::InterfaceExpStripSizeHint,
+     "At 100% their words are as large as the interface's own, and larger on a tall screen",
+     "При 100 % слова в них такі самі, як в усьому інтерфейсі, а на високому екрані більші",
+     "При 100 % слова в них такие же, как во всём интерфейсе, а на высоком экране крупнее"},
+    {Text::SimpleExpStrip, "Experience at the bottom", "Досвід унизу екрана", "Опыт внизу экрана"},
+    {Text::CharToNext, "To level {1}: {2}", "До {1} рівня: {2}", "До {1} уровня: {2}"},
 };
 static_assert(sizeof(kTexts) / sizeof(kTexts[0]) == size_t(Text::Count), "a text for every Text");
 

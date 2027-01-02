@@ -312,6 +312,7 @@ const char* partyBuffsToken(PartyBuffs v) { return settings::choiceToken("interf
 const char* numberStyleToken(NumberStyle v) { return settings::choiceToken("display.number_style", int(v)); }
 const char* numberMotionToken(NumberMotion v) { return settings::choiceToken("interface.number_motion", int(v)); }
 const char* hpBarsToken(HpBars v) { return settings::choiceToken("interface.hp_bars", int(v)); }
+const char* expBarsLookToken(ExpBarsLook v) { return settings::choiceToken("interface.exp_bars_look", int(v)); }
 const char* expGainLookToken(ExpGainLook v) { return settings::choiceToken("interface.exp_gain_look", int(v)); }
 const char* expGainBackToken(ExpGainBack v) { return settings::choiceToken("interface.exp_gain_back", int(v)); }
 const char* mapTitleToken(MapTitleLook v) { return settings::choiceToken("interface.map_title", int(v)); }

@@ -98,6 +98,8 @@ struct State {
     bool placeholders = false, padSide = false;
     std::array<bool, kParts> placeholder{};
     std::array<bool, kParts> off{};  // 3.0.27-beta.15: switched off in the settings (no placeholder: the more bars)
+    int foot = 0;  // 3.0.29-beta.78: the strip along the screen's bottom edge, its height
+    std::array<hudlayout::Aside, kParts> aside;  // ... and the parts that keep clear of the others
 };
 
 State& state() {
@@ -254,16 +256,21 @@ void close(State& s, const char* by) {
     LOG_INFO("interface layout: closed (%s)", by);
 }
 
+// What a part must not lie on: the others shown now, but those that go with it
+std::vector<hudlayout::Box> othersThan(const State& s, int i) {
+    std::vector<hudlayout::Box> others;
+    for (int j = 0; j < kParts; ++j)
+        if (j != i && shownNow(s, j) && !follows(s, j, i)) others.push_back(solidOf(s, j));
+    return others;
+}
+
 // A drag let go: clear of the other parts (3.0.11-beta.77: «налазят одно на другое и мешают»), then kept
 void drop(State& s, const char* what) {
     const int i = s.drag;
     s.drag = -1;
     s.guideX = s.guideY = -1;
     if (i < 0) return;
-    std::vector<hudlayout::Box> others;
-    for (int j = 0; j < kParts; ++j)
-        if (j != i && shownNow(s, j) && !follows(s, j, i)) others.push_back(solidOf(s, j));
-    const hudlayout::Box clear = hudlayout::clearOf(s.dropAt, others, s.targetW, s.targetH,
+    const hudlayout::Box clear = hudlayout::clearOf(s.dropAt, othersThan(s, i), s.targetW, s.targetH - s.foot,
                                                     int(std::lround(4 * s.k)));
     hudlayout::Place& p = s.layout[size_t(i)];
     if (clear.x != s.dropAt.x || clear.y != s.dropAt.y) {
@@ -297,10 +304,11 @@ void follow(State& s, int cx, int cy) {
             others.push_back(solidOf(s, i));
     // 3.0.11-beta.79: 6 of the game's pixels (it was 10 of the parts' scaled ones - 23 on a 4K screen, a jump)
     // 3.0.27-beta.14 (idea 11): on the grid's lines while arranging, where no edge took it
-    const hudlayout::Snapped at = hudlayout::onGrid(
+    hudlayout::Snapped at = hudlayout::onGrid(
         hudlayout::snap(hudlayout::Box{cx - s.grabX, cy - s.grabY, was.w, was.h}, others, s.targetW, s.targetH,
-                        std::max(2, int(std::lround(6 * s.k)))),
+                        std::max(2, int(std::lround(6 * s.k))), s.foot),
         s.on ? float(s.gridStep) * s.k : 0.0f);
+    if (s.foot) at.y = std::min(at.y, std::max(0, s.targetH - s.foot - was.h));  // never on the strip
     s.guideX = at.guideX;
     s.guideY = at.guideY;
     s.dropAt = hudlayout::Box{at.x, at.y, was.w, was.h};
@@ -356,10 +364,24 @@ void place(Part part, float k, int targetW, int targetH, int w, int h, int& x, i
     State& s = state();
     readLayout(s);
     if (int(part) >= kParts) return;
-    hudlayout::apply(s.layout[size_t(part)], k, targetW, targetH, w, h, x, y);
+    hudlayout::apply(s.layout[size_t(part)], k, targetW, targetH, w, h, x, y, s.foot);
     s.boxes[size_t(part)] = hudlayout::Box{x, y, w, h};
     s.seen[size_t(part)] = s.frameNo;
 }
+
+void placeClear(Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y) {
+    State& s = state();
+    if (size_t(part) < size_t(kParts) && !movedOf(part)) {
+        const hudlayout::Box at =
+            s.aside[size_t(part)].at(hudlayout::Box{x, y, w, h}, othersThan(s, int(part)), targetW, floorOf(targetH),
+                                     int(std::lround(4 * k)), GetTickCount64());
+        x = at.x, y = at.y;
+    }
+    place(part, k, targetW, targetH, w, h, x, y);
+}
+
+void setFoot(int px) { state().foot = std::max(0, px); }
+int floorOf(int targetH) { return std::max(0, targetH - state().foot); }
 
 bool movedOf(Part part) {
     State& s = state();
@@ -498,9 +520,9 @@ static void frameInner(HWND game, double k, int targetW, int targetH) {
         s.placeholder[size_t(i)] = s.on && s.placeholders && s.seen[size_t(i)] == 0 && !s.off[size_t(i)];
         if (!s.placeholder[size_t(i)] || s.drag == i) continue;
         const hudlayout::Box b =
-            hudlayout::placeholderOf(Part(i), scale * s.layout[size_t(i)].size, targetW, targetH);
+            hudlayout::placeholderOf(Part(i), scale * s.layout[size_t(i)].size, targetW, floorOf(targetH));
         int x = b.x, y = b.y;
-        hudlayout::apply(s.layout[size_t(i)], s.k, targetW, targetH, b.w, b.h, x, y);
+        hudlayout::apply(s.layout[size_t(i)], s.k, targetW, targetH, b.w, b.h, x, y, s.foot);
         s.boxes[size_t(i)] = hudlayout::Box{x, y, b.w, b.h};
     }
     int cx = 0, cy = 0;

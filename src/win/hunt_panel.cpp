@@ -245,7 +245,7 @@ void frame(HWND game, bool on, unsigned codePage, double k, int targetWidth, int
     s.h = int(std::lround((2 * kPad + kTitleH + float(rows) * kLineH) * scale));
     s.x = targetWidth - s.w - int(std::lround(12 * scale));
     s.y = int(targetHeight * 0.52f);
-    hudedit::place(hudlayout::Part::Hunt, float(k), targetWidth, targetHeight, s.w, s.h, s.x, s.y);
+    hudedit::placeClear(hudlayout::Part::Hunt, float(k), targetWidth, targetHeight, s.w, s.h, s.x, s.y);
     s.close = panel::Box{float(s.w) - (kPad + 22) * scale, kPad * scale, 22 * scale, 20 * scale};
     s.reset = panel::Box{float(s.w) - (kPad + 48) * scale, kPad * scale, 22 * scale, 20 * scale};
     s.hoverReset = s.hoverClose = false;

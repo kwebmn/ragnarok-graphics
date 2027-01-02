@@ -11,6 +11,7 @@
 #include "core/ui_style.hpp"
 #include "win/cart_window.hpp"
 #include "win/chat_window.hpp"
+#include "win/hud_edit.hpp"
 #include "win/item_window.hpp"
 #include "win/log.hpp"
 #include "win/map_start.hpp"
@@ -163,7 +164,8 @@ void frame(HWND game, const Config& config, double k, int targetWidth, int targe
             s.parts = kh::partsOf(m, n, language());
             const float scale = uistyle::partScale(k);
             // over the skill bar where the controller's line stands; over that line when it shows
-            const int bottom = targetHeight - int(std::lround((padhintwin::shown() ? 150 : 104) * scale));
+            const int bottom =
+                hudedit::floorOf(targetHeight) - int(std::lround((padhintwin::shown() ? 150 : 104) * scale));
             s.layout = kh::layout(s.parts, targetWidth / 2, bottom, scale);
             kh::standClear(s.layout, windowstack::boxes());  // 3.0.27-beta.67: not on a window's own lines
             std::string key = std::to_string(s.layout.w) + '#' + std::to_string(s.layout.y);

@@ -103,6 +103,10 @@ const char* partyBuffsToken(PartyBuffs v);
 const char* numberStyleToken(NumberStyle v);
 const char* numberMotionToken(NumberMotion v);
 const char* hpBarsToken(HpBars v);
+// 3.0.29-beta.78: [interface] exp_bars_look - the experience along the screen's bottom edge (core/exp_strip): two thin
+// lines as before; the base's bar and the job's side by side, or one under the other, each with its words in it
+enum class ExpBarsLook : uint8_t { Thin, Row, Two };
+const char* expBarsLookToken(ExpBarsLook v);
 // 3.0.29-beta.62: [interface] exp_gain_look - a kill's experience over the monster (core/exp_digits): a line of words
 // as before, the game's digits as a heal's or as a hit's; .74: into the experience's bar at the screen's foot
 enum class ExpGainLook : uint8_t { Words, Heal, Damage, Bar };

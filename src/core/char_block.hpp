@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -158,6 +157,7 @@ struct Texts {
     std::string skillPoints, expMax, hour, minute;
     std::string broken, pet, homun;  // 3.0.16-beta.13: «Зламано: {1}», «Пет», «Гомункул»
     std::string toLevel, levelIn, perHour, session, lastGain;
+    std::string toNext;  // 3.0.29-beta.78: «До {1} рівня: {2}» - the next level, what is left to it
     std::string fold, unfold;
     // 3.0.11-beta.235: «Гільдія {1}», «Група {1} · {2}/{3}», «+{1} кожні {2} с», «повне», «до повного ≈ {1}», «не
     // відновлюється», «Сесія · {1}», «вбито», «смертей»; the tips' lines (the parts pointed at)
@@ -240,29 +240,17 @@ struct Model {
 Model model(const Data& d, const Texts& t, View view, Look look, bool sessionRows);
   // paintWarning's
 
-// 3.0.11-beta.236 (the concept «Блок персонажа»: «внизу экрана показывать опыт бейз/джоб полосками» - «включить»): the
-// experience's strip at the screen's bottom edge - its height at `scale`, its picture (`out` as wide as the screen and
-// that high: the base's bar over the job's on a dark band), its tip's lines (each experience's per cent and numbers,
-// its pace and the time to the level)
-int stripHeight(float scale);
-// 3.0.18-beta.23: the strip's two bars (the base's, the job's): each one's lit share, colour and opacity
-struct StripBar {
-    float fill = 0, alpha = 1;
-    uint32_t rgb = 0;
+// 3.0.29-beta.78: one of the two experiences in words, for the strip at the screen's foot (core/exp_strip) - «Base»,
+// its level, «46,3 %», «1 234 567 / 2 666 000», «До 48 рівня: 1 431 433», «~27 год» ("" no pace yet), the last gain
+// «+27 (0,04 %)» while it shows (Data::gainShown; "" none), its tip's lines
+struct ExpWords {
+    std::string name, level, pct, numbers, toLevel, time, gain;
+    std::vector<std::string> tip;
 };
-// 3.0.29-beta.74: `baseLate`, `jobLate` - experience left out of them, its numbers still fly there (core/exp_digits)
-std::array<StripBar, 2> stripBars(const Data& d, double baseLate = 0, double jobLate = 0);
-// ... and where they fly to: the end of a bar's lit share, its middle, the target's pixels; never so near the screen's
-// edge that a number goes out of it
-struct Spot {
-    float x = 0, y = 0;
-};
-Spot stripEnd(float fill, bool job, int targetWidth, int targetHeight, float scale);
-float stripRow(float scale);  // a bar's height
+ExpWords expWords(const Data& d, const Texts& t, bool job);
+// 3.0.29-beta.74: experience left out of them, its numbers still fly to the strip (core/exp_digits)
+void withhold(Data& d, double baseLate, double jobLate);
+// 3.0.11-beta.236: the two in a line each - the per cent and the numbers, the pace and the time to the level
 std::vector<std::string> stripTip(const Data& d, const Texts& t);
-// 3.0.26-beta.35 (the MCP check 15.12): the strip pointed at (its tip) - `y` the cursor's row (the target's pixels) in
-// the bottom 14 px x `scale` (the strip and a little over it) and no window there (`covered`: the chat's, the stack's -
-// since .33 the tip is drawn over them all, and the chat's line docked on the strip had its lowest rows in the band)
-bool stripPointed(float y, int targetHeight, float scale, bool covered);
 
 }  // namespace uagfx::charblock

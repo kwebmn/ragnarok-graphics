@@ -319,7 +319,8 @@ void frame(HWND game, bool on, double k, int targetWidth, int targetHeight) {
     }
     int right = 0, top = 0;
     placeOf(s, right, top);
-    s.layout = tk::layout(s.entries, s.folded, right, top, targetHeight - int(std::lround(50 * k)), s.scale);
+    s.layout = tk::layout(s.entries, s.folded, right, top,
+                          hudedit::floorOf(targetHeight) - int(std::lround(50 * k)), s.scale);
     hudedit::place(hudlayout::Part::Tracker, float(k), targetWidth, targetHeight, s.layout.w, s.layout.h, s.layout.x,
                    s.layout.y);  // 3.0.11-beta.75: where the player put it
     tk::Hit hover;

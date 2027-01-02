@@ -11,6 +11,7 @@
 #include "core/pad_hint.hpp"
 #include "core/ui_style.hpp"
 #include "pad/win/runtime.hpp"
+#include "win/hud_edit.hpp"
 #include "win/log.hpp"
 #include "win/picture_draw.hpp"
 #include "win/uaui.hpp"
@@ -62,7 +63,8 @@ static void frameInner(HWND game, bool on, double k, int targetWidth, int target
     }
     const float scale = uistyle::partScale(k);
     s.k = float(k);
-    s.layout = ph::layout(s.parts, targetWidth / 2, targetHeight - int(std::lround(104 * scale)), scale);
+    s.layout = ph::layout(s.parts, targetWidth / 2, hudedit::floorOf(targetHeight) - int(std::lround(104 * scale)),
+                          scale);
     const bool sony = uapad::runtime::look().sony;
     std::string key = std::to_string(s.layout.w) + (sony ? "S" : "X");
     for (const ph::Part& p : s.parts) {

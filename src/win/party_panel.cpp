@@ -970,6 +970,9 @@ bool panelBox(int& x, int& y, int& w, int& h) {
     y = s.layout.y + int(s.layout.glass.y);
     w = int(s.layout.glass.w);
     h = int(s.layout.glass.h);
+    int drawnW = 0, drawnH = 0;  // 3.0.29-beta.78: as high as uaUI draws it
+    uiSize(drawnW, drawnH);
+    if (drawnH > 0) h = drawnH - int(s.layout.glass.y);
     return true;
 }
 

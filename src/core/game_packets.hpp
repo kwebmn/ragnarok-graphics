@@ -159,6 +159,7 @@ struct Pickup {
 struct StatusLong {
     uint16_t type = 0;
     uint32_t value = 0;
+    uint32_t gained = 0;  // 3.0.29-beta.78: the experience (types 1, 2) - what this one gave (core/exp_count)
 };
 
 // 3.0.11-beta.48 (the cast's label over the hero): a skill's cast begun - 0x013e <source>.L <target>.L <x>.W <y>.W

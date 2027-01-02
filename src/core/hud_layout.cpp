@@ -109,7 +109,7 @@ std::string text(const Layout& layout) {
     return out;
 }
 
-void apply(const Place& p, float k, int targetW, int targetH, int w, int h, int& x, int& y) {
+void apply(const Place& p, float k, int targetW, int targetH, int w, int h, int& x, int& y, int foot) {
     if (!p.moved || k <= 0) return;
     const bool topKept = p.anchor >= 9;  // 3.0.11-beta.261: the middle row by the part's top
     const float fx = float(p.anchor % 3) * 0.5f, fy = topKept ? 0.5f : float(p.anchor / 3) * 0.5f;
@@ -117,7 +117,7 @@ void apply(const Place& p, float k, int targetW, int targetH, int w, int h, int&
     x = int(std::lround(fx * float(targetW) + p.dx * k - fx * float(w)));
     y = int(std::lround(fy * float(targetH) + p.dy * k - own * float(h)));
     x = std::clamp(x, 0, std::max(0, targetW - w));
-    y = std::clamp(y, 0, std::max(0, targetH - h));
+    y = std::clamp(y, 0, std::max(0, targetH - foot - h));
 }
 
 Place placeOf(const Box& b, float k, int targetW, int targetH, float size) {
@@ -142,13 +142,13 @@ Box solidIn(const Box& b, const Box& picture, float k) {
                std::max(1, edge(b.y + b.h, picture.y + picture.h) - y)};
 }
 
-Snapped snap(const Box& m, const std::vector<Box>& others, int targetW, int targetH, int within) {
+Snapped snap(const Box& m, const std::vector<Box>& others, int targetW, int targetH, int within, int foot) {
     Best bx{0, -1, within}, by{0, -1, within};
     bx.take(m.x, 0);
     bx.take(m.x + m.w, targetW);
     bx.take(m.x + m.w / 2, targetW / 2);
     by.take(m.y, 0);
-    by.take(m.y + m.h, targetH);
+    by.take(m.y + m.h, targetH - foot);
     by.take(m.y + m.h / 2, targetH / 2);
     for (const Box& o : others) {
         for (const int edge : {o.x, o.x + o.w}) bx.take(m.x, edge);
@@ -159,12 +159,14 @@ Snapped snap(const Box& m, const std::vector<Box>& others, int targetW, int targ
     return Snapped{m.x + (bx.line >= 0 ? bx.shift : 0), m.y + (by.line >= 0 ? by.shift : 0), bx.line, by.line};
 }
 
+static bool meets(const Box& b, const std::vector<Box>& others) {
+    for (const Box& o : others)
+        if (b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y) return true;
+    return false;
+}
+
 Box clearOf(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int gap) {
-    const auto overlaps = [&](const Box& b) {
-        for (const Box& o : others)
-            if (b.x < o.x + o.w && b.x + b.w > o.x && b.y < o.y + o.h && b.y + b.h > o.y) return true;
-        return false;
-    };
+    const auto overlaps = [&](const Box& b) { return meets(b, others); };
     if (!overlaps(moving)) return moving;
     const auto kept = [&](Box b) {
         b.x = std::clamp(b.x, 0, std::max(0, targetW - b.w));
@@ -199,6 +201,27 @@ Box clearOf(const Box& moving, const std::vector<Box>& others, int targetW, int 
         tried = std::move(next);
     }
     return best;
+}
+
+Box Aside::at(const Box& usual, const std::vector<Box>& others, int targetW, int targetH, int gap, uint64_t ms) {
+    constexpr uint64_t kBackMs = 10000, kAgainMs = 500;
+    const bool clear = !meets(usual, others);
+    if (!clear) busyAt_ = ms;
+    if (clear && (!aside_ || ms - busyAt_ >= kBackMs)) {
+        aside_ = false;
+        return usual;
+    }
+    const Box stood{x_, y_, usual.w, usual.h};
+    if (aside_ && x_ + usual.w <= targetW && y_ + usual.h <= targetH && !meets(stood, others)) return stood;
+    aside_ = false;
+    if (ms < againAt_) return usual;
+    const Box beside = clearOf(usual, others, targetW, targetH, gap);
+    if (meets(beside, others)) {
+        againAt_ = ms + kAgainMs;
+        return usual;
+    }
+    aside_ = true, x_ = beside.x, y_ = beside.y;
+    return beside;
 }
 
 float stepped(float size, int steps) {

@@ -127,6 +127,19 @@ ExpGainLook lookNow(const State& s) {
     return s.look.look == ExpGainLook::Bar && !expbars::end(false, x, y) ? ExpGainLook::Heal : s.look.look;
 }
 
+// 3.0.29-beta.78: how near one another two of these numbers can start, the game's pixels
+expgain::Room roomNow(const State& s, long long base, long long job) {
+    if (s.k <= 0) return {};
+    const ExpGainLook look = lookNow(s);
+    if (look != ExpGainLook::Words) {
+        const expgain::Room room = expdigits::roomOf(look, base, job, s.digits.unit, s.digits.sheet.dots());
+        return {room.across / s.k, room.down / s.k};
+    }
+    const float scale = uistyle::partScale(s.k);
+    const float wide = uaui::textWidth(expgain::text(base, job, ','), 15 * scale, true);
+    return {std::max(0.0f, wide) / s.k, 20 * scale / s.k};
+}
+
 // Where a number starts on the screen now, the target's pixels; false: behind the eye
 bool placeNow(const State& s, const expgain::Floater& f, float& x, float& y) {
     if (!s.camera) x = f.at.x, y = f.at.y;
@@ -258,7 +271,7 @@ void packet(const packets::Event& e) {
         float box[4] = {};
         if (readActorBox(v->id, box)) s.tracker.killedAt(placeOfDeath(s, v->id, box), now, shownAt);
     } else if (const auto* x = std::get_if<packets::StatusLong>(&e)) {
-        if (x->type == 1 || x->type == 2) s.tracker.experience(x->type, x->value, now);
+        if (x->type == 1 || x->type == 2) s.tracker.gained(x->type == 2, x->gained, now);
     }
 }
 
@@ -271,7 +284,6 @@ void frame(bool on, const Look& look, double k, int targetWidth, int targetHeigh
                  "exp_gain_size = %d", on ? 1 : 0, expGainLookToken(look.look), expGainBackToken(look.back), look.size);
     }
     const uint64_t now = GetTickCount64();
-    s.tracker.step(now);
     const bool world = on && k > 0 && targetWidth > 0 && targetHeight > 0 && inGameWorld();
     if (world) {
         s.k = float(k), s.targetW = targetWidth, s.targetH = targetHeight;
@@ -280,13 +292,16 @@ void frame(bool on, const Look& look, double k, int targetWidth, int targetHeigh
         if (look.look != ExpGainLook::Words)
             s.digits.step(expdigits::unitOf(targetHeight, look.size),
                           look.back == ExpGainBack::Stars || look.back == ExpGainBack::Star);
+    }
+    s.tracker.step(now, [&](long long base, long long job) { return roomNow(s, base, job); });
+    if (world) {
         const std::vector<expgain::Floater>& all = s.tracker.floaters();
         s.camera = !all.empty() && readGameCamera(s.view);
         if (!all.empty() && all.back().ms > s.toldAt && s.gainsTold < 30) {
             ++s.gainsTold;
             s.toldAt = all.back().ms;
-            LOG_INFO("experience gains: %s over the monster (%zu in sight)",
-                     expgain::text(all.back().base, all.back().job, ',').c_str(), all.size());
+            LOG_INFO("experience gains: %s over the monster (%zu in sight, this one of %d)",
+                     expgain::text(all.back().base, all.back().job, ',').c_str(), all.size(), all.back().kills);
         }
     }
     const ExpGainLook shown = lookNow(s);

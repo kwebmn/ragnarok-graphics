@@ -259,6 +259,12 @@ const std::vector<IniSetting>& iniSettings() {
         // 3.0.11-beta.236: the experience's bars at the screen's bottom
         {"interface", "exp_bars", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {}, Text::InterfaceExpBars,
          Text::InterfaceExpBarsHint, "", &C::expBars, kNotInClassic},
+        // 3.0.29-beta.78: with words in them, or the thin lines they were; their size
+        {"interface", "exp_bars_look", Page::Interface, Control::Choice, 0, 0, 0, {"thin", "row", "two"},
+         {Text::InterfaceExpStripThin, Text::InterfaceExpStripRow, Text::InterfaceExpStripTwo}, Text::InterfaceExpStrip,
+         Text::InterfaceExpStripHint, "", &C::expBarsLook, kNotInClassic},
+        {"interface", "exp_bars_size", Page::Interface, Control::Slider, 70, 160, 10, {}, {},
+         Text::InterfaceExpStripSize, Text::InterfaceExpStripSizeHint, " %", &C::expBarsSize, kClamp},
         {"interface", "long_chat", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.13-beta.12
          Text::InterfaceLongChat, Text::InterfaceLongChatHint, "", &C::longChat},
         {"interface", "chat_own_line", Page::Interface, Control::Check, 0, 1, 1, {"0", "1"}, {},  // 3.0.26-beta.3

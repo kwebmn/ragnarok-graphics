@@ -80,5 +80,7 @@ struct Number {
 // ... a kill's (base, job) `ms` after it came, over the place (x, y); `unit` unitOf's
 std::array<Number, 2> numbers(ExpGainLook look, long long base, long long job, float ms, float x, float y, float unit,
                               const Dots& dots);
+// 3.0.29-beta.78: how far from it one like it must start for both to be read, the target's pixels
+expgain::Room roomOf(ExpGainLook look, long long base, long long job, float unit, const Dots& dots);
 
 }  // namespace uagfx::expdigits

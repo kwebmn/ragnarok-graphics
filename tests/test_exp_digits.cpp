@@ -240,11 +240,10 @@ TEST(exp_digits_two_numbers_of_a_kill) {
 // ... the bars wait for them: nothing of it there from the packet on, all of it once they came in, with a flash
 TEST(exp_digits_the_bars_wait_for_the_numbers) {
     expgain::Tracker t;
-    t.experience(1, 1000, 0), t.experience(2, 500, 0);
     t.hit(7, 10600);
     uint64_t shown = 0;
     CHECK(t.died(7, &shown));
-    t.experience(1, 1250, 10000), t.experience(2, 540, 10000);
+    t.gained(false, 250, 10000), t.gained(true, 40, 10000);
     expdigits::Bars b = expdigits::bars(t, 10001);
     CHECK(b.base == 250 && b.job == 40 && b.baseLit == 0 && b.jobLit == 0);  // its kill looked for
     t.killedAt(expgain::Place{}, 10010, shown);
@@ -274,7 +273,7 @@ TEST(exp_digits_the_bars_wait_for_the_numbers) {
         t.hit(id, at);
         t.died(id);
         t.killedAt(expgain::Place{}, at, at);
-        t.experience(1, 1250 + (id - 7) * 100, at);
+        t.gained(false, 100, at);
         t.step(at);
     }
     CHECK_EQ(t.floaters().size(), size_t(2));
@@ -283,14 +282,13 @@ TEST(exp_digits_the_bars_wait_for_the_numbers) {
     // the job's alone comes in as early as the character's own does
     t.hit(10, 30000), t.died(10);
     t.killedAt(expgain::Place{}, 30000, 30000);
-    t.experience(2, 600, 30000);
+    t.gained(true, 60, 30000);
     t.step(30000);
     b = expdigits::bars(t, 30000 + expdigits::landsMs(true, true));
     CHECK(b.job == 60 && b.jobLit == 1 && b.base == 0 && b.baseLit == 0);
     // with no kill of the character's - the party's share, a quest's: there at once, no flash
     expgain::Tracker party;
-    party.experience(1, 1000, 0);
-    party.experience(1, 1100, 5000);
+    party.gained(false, 100, 5000);
     CHECK(expdigits::bars(party, 5100).base == 100);
     party.step(5000 + expgain::kGainWaitMs);
     b = expdigits::bars(party, 5000 + expgain::kGainWaitMs);
@@ -352,4 +350,46 @@ TEST(exp_gain_back_is_a_choice) {
     CHECK_EQ(parseConfig("[interface]\nexp_gain_size = 500\n").expGainSize, 200);
     CHECK_EQ(parseConfig("[interface]\nexp_gain_size = 10\n").expGainSize, 50);
     CHECK_EQ(liveUpdate(d, parseConfig("[interface]\nexp_gain_size = 150\n")).applied.size(), size_t(1));
+}
+
+// 3.0.29-beta.78 (seen live: +27 and +77 one upon the other): two kills' numbers as near as the room says lie one upon
+// another for most of the time; further apart than that each can be read
+TEST(exp_digits_the_room_two_of_them_need) {
+    const expdigits::Dots dots = expglyphs::dots();
+    const auto lies = [&](ExpGainLook look, long long base, long long job, float dx, float dy, float unit) {
+        int over = 0, seen = 0;
+        for (float ms = float(expdigits::kWaitMs); ms < float(expdigits::kLifeMs); ms += 50) {
+            const auto a = expdigits::numbers(look, base, job, ms, 0, 0, unit, dots);
+            const auto b = expdigits::numbers(look, base, job, ms, dx, dy, unit, dots);
+            bool is = false, any = false;
+            for (const expdigits::Number& p : a)
+                for (const expdigits::Number& q : b) {
+                    if (p.value <= 0 || q.value <= 0 || std::min(p.opacity, q.opacity) < 0.3f) continue;
+                    if (p.across > 0.15f || q.across > 0.15f) continue;  // on its way to the bar
+                    any = true;
+                    const float high = 0.84f * (p.high + q.high) / 2, wide = (p.wide * p.high / p.rest +
+                                                                              q.wide * q.high / q.rest) / 2;
+                    const float w = wide - std::fabs(p.x - q.x), h = high - std::fabs(p.y - q.y);
+                    is |= w > 0.15f * wide && h > 0.25f * high;
+                }
+            seen += any, over += is;
+        }
+        return float(over) / float(std::max(1, seen));
+    };
+    const long long values[][2] = {{5, 1}, {27, 15}, {777, 444}, {12345, 9876}, {1234567, 987654}, {777, 0}, {0, 44}};
+    for (const ExpGainLook look : {ExpGainLook::Damage, ExpGainLook::Heal, ExpGainLook::Bar})
+        for (const auto& v : values)
+            for (const float unit : {1.0f, 3.5f}) {
+                const expgain::Room room = expdigits::roomOf(look, v[0], v[1], unit, dots);
+                CHECK(room.across > 20 * unit && room.down > 10 * unit);
+                CHECK(lies(look, v[0], v[1], room.across * 0.7f, 0, unit) > 0.8f);
+                CHECK(lies(look, v[0], v[1], 0, room.down * 0.7f, unit) > 0.5f);
+                CHECK(lies(look, v[0], v[1], 0, room.down, unit) < 0.25f);
+                // those that fly aside cross half-way at most
+                CHECK(lies(look, v[0], v[1], room.across, 0, unit) < (look == ExpGainLook::Damage ? 0.55f : 0.25f));
+            }
+    const expgain::Room small = expdigits::roomOf(ExpGainLook::Damage, 5, 1, 1, dots);
+    const expgain::Room wide = expdigits::roomOf(ExpGainLook::Damage, 1234567, 5, 1, dots);
+    CHECK(wide.across > 2 * small.across && wide.down == small.down);
+    CHECK(expdigits::roomOf(ExpGainLook::Heal, 5, 1, 1, dots).down > small.down);  // two lines
 }

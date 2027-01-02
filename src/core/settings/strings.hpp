@@ -1351,6 +1351,8 @@ enum class Text : uint16_t {
     InterfaceExpBack, InterfaceExpBackHint, InterfaceExpBackNone, InterfaceExpBackStars, InterfaceExpBackStar,
     InterfaceExpBackRays, InterfaceExpBackRibbon, InterfaceExpSize, InterfaceExpSizeHint,
     WhyExpWords,  // 3.0.29-beta.76
+    InterfaceExpStrip, InterfaceExpStripHint, InterfaceExpStripThin, InterfaceExpStripRow, InterfaceExpStripTwo,
+    InterfaceExpStripSize, InterfaceExpStripSizeHint, SimpleExpStrip, CharToNext,  // 3.0.29-beta.78
     Count
 };
 

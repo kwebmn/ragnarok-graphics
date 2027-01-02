@@ -25,6 +25,14 @@ namespace uagfx::win::hudedit {
 float sizeOf(hudlayout::Part part);
 void place(hudlayout::Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y);
 bool movedOf(hudlayout::Part part);  // 3.0.11-beta.79: put elsewhere by the player
+// 3.0.29-beta.78: the experience's strip along the screen's bottom edge (win/exp_bars), its height in the target's
+// pixels, each frame; 0 none that the parts keep off. They stand over it: one the player moved is kept over it, those
+// at their usual places count from floorOf - the bottom edge left to them
+void setFoot(int px);
+int floorOf(int targetH);
+// ... a part with no neighbour of its own to stand by (the hunt's panel, the MVP timers): not moved by the player it
+// keeps clear of the parts shown now (hudlayout::Aside)
+void placeClear(hudlayout::Part part, float k, int targetW, int targetH, int w, int h, int& x, int& y);
 // 3.0.29-beta.62 (win/map_title): the lowest edge of the parts shown now that stand at the screen's top between x0 and
 // x1 (the target's pixels) - one reaching further down than `deepest` is no part of the top's; 0 none
 int topEdge(int x0, int x1, int deepest);

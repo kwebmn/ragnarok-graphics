@@ -43,8 +43,9 @@ std::string fileText(const Layout& layout);
 struct Box {
     int x = 0, y = 0, w = 0, h = 0;
 };
-// A part's top left in the picture (k its pixels a game pixel): its own (x, y) unless moved; kept on the screen
-void apply(const Place& p, float k, int targetW, int targetH, int w, int h, int& x, int& y);
+// A part's top left in the picture (k its pixels a game pixel): its own (x, y) unless moved; kept on the screen.
+// 3.0.29-beta.78: and over what stands along the screen's bottom edge, `foot` pixels high (the experience's strip)
+void apply(const Place& p, float k, int targetW, int targetH, int w, int h, int& x, int& y, int foot = 0);
 // The place of a part at `b` now: kept to the screen's ninth its middle is in
 Place placeOf(const Box& b, float k, int targetW, int targetH, float size);
 // A box being dragged snapped - its edges or middle to the screen's edges or middle, or its edges to the others'
@@ -57,7 +58,7 @@ struct Snapped {
 // the game's, k of the picture's each, so up to two off the part's own edge: an edge within one of them of the
 // picture's is that edge. Dragged to the top of the screen the hotbar stood two pixels under it
 Box solidIn(const Box& blocked, const Box& picture, float k);
-Snapped snap(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int within);
+Snapped snap(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int within, int foot = 0);
 // 3.0.27-beta.14 (RO Classic+ idea 11: «сетка и прилипание»): [interface] layout_grid - the box's top left on the
 // grid's nearest lines `step` pixels apart (0: none) where it snapped to no edge; those lines its guides
 Snapped onGrid(const Snapped& at, float step);
@@ -68,6 +69,19 @@ float stepped(float size, int steps);  // the wheel's: by kSizeStep, kept within
 // 3.0.11-beta.77 (the owner: «некоторые окна налазят одно на другое и мешают»): a part let go over others - moved the
 // least way out of them all (`gap` apart), kept on the screen; as it is when clear, or when no place is free
 Box clearOf(const Box& moving, const std::vector<Box>& others, int targetW, int targetH, int gap);
+// 3.0.29-beta.78 (seen live: the hunt's panel over the minimap's list of monsters): where a part the player has not
+// moved stands while others take its usual place - beside them, the nearest clear place. It stays there as long as that
+// is clear, and goes back once the usual one has been clear for a while: the minimap's list grows and shrinks
+class Aside {
+public:
+    Box at(const Box& usual, const std::vector<Box>& others, int targetW, int targetH, int gap, uint64_t ms);
+
+private:
+    bool aside_ = false;
+    int x_ = 0, y_ = 0;
+    uint64_t busyAt_ = 0;   // the usual place last taken
+    uint64_t againAt_ = 0;  // no clear place was found: looked for anew then
+};
 // 3.0.11-beta.147 (the owner: «иногда панель сама двигается»; R-VYV3AG 10:01:13 - a click on the hotbar whose pointer
 // slipped 6 game pixels in 148 ms dragged the whole bar away): a press held on a part drags it only once held kHoldMs
 // and moved kMoveGame game pixels (`movedPx` the target's, k of them a game pixel); a quicker one stays the part's

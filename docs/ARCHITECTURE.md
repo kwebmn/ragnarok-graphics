@@ -107,15 +107,19 @@ refresh.
   | `PLACED` | placed, sized and kept by the player | `win/placed_window.hpp`, `win/placed_part.hpp` |
   | `things<…>` | of things: the bag, the storage, the cart | `win/things_window.hpp` |
 
+- **The parts on the screen** are placed by `win/hud_edit`: where the player put each, else where its own code stands
+  it. The experience's strip tells its height (`setFoot`) and the parts at the bottom stand over it (`floorOf`); a
+  part with no neighbour of its own keeps clear of the others (`placeClear`).
 - **The game's own windows** are found, told and hidden in one way (`win/game_wnd.hpp`): ours stand for them, answer
   as their buttons would and give them back when switched off. The game's mode — its messages and its drag — is
   `win/game_mode.hpp`.
 - **Packets.** `win/packet_tap` shows each packet to the driver before the game takes it. Whose a blow is, one place
-  says for every watcher (`core/hit_source`): the damage of a skill on the ground comes from the skill's own unit,
-  not from its caster. The bag, the storage, the cart, deals and trades are kept from them (`core/item_state`); an
-  action of ours is a packet with its answer waited for (`core/item_actions`, `win/item_net`). An NPC's talk is the
-  one the driver steps into (`core/npc_turns`): the server waits for one NPC a player, the game has one window for
-  all - the one that waits keeps it.
+  says for every watcher (`core/hit_source`): the damage of a skill on the ground comes from the skill's own unit, not
+  from its caster. What a packet of the experience gives is counted in one place too (`core/exp_count`), over a new
+  level as well. The bag, the storage, the cart, deals and trades are kept from them (`core/item_state`); an action of
+  ours is a packet with its answer waited for (`core/item_actions`, `win/item_net`). An NPC's talk is the one the
+  driver steps into (`core/npc_turns`): the server waits for one NPC a player, the game has one window for all - the
+  one that waits keeps it.
 - **Reading the client** goes through a guarded copy (`win/safe_read`). What is read has one reader: things
   (`win/game_item`), skills (`win/game_skill`), worn gear (`win/gear`), the guild (`win/guild_facts`), the homunculus
   and the mercenary (`win/companion_facts`), names and icons (`win/client_tables`).

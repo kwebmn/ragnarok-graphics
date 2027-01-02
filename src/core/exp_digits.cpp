@@ -278,4 +278,15 @@ std::array<Number, 2> numbers(ExpGainLook look, long long base, long long job, f
     return out;
 }
 
+// Side by side they touch at a number's width; one over another they are apart by its figures' height, in the looks
+// that stand by both lines'. Nearer, one lies upon the other for most of its time in sight (measured in every look,
+// values of one figure to seven); further apart those of `damage` still meet as they fly aside, as the game's own
+// damage does
+expgain::Room roomOf(ExpGainLook look, long long base, long long job, float unit, const Dots& dots) {
+    static_assert(expgain::kPileMs <= kWaitMs, "a pile's number is whole before it comes into sight");
+    const std::array<Number, 2> n = numbers(look, base, job, 0, 0, 0, unit, dots);
+    const bool lines = look != ExpGainLook::Damage && base > 0 && job > 0;  // the job's stays under the character's
+    return {std::max(n[0].wide, n[1].wide), (lines ? 27.0f : 15.0f) * unit};
+}
+
 }  // namespace uagfx::expdigits

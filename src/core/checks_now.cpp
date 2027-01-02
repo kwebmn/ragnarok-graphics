@@ -8,6 +8,43 @@ namespace uagfx::checksnow {
 
 const std::vector<Check>& all() {
     static const std::vector<Check> list = {
+        // 3.0.29-beta.78 (core/exp_strip, uikit/exp_strip_live, win/exp_bars, win/hud_edit setFoot)
+        {"exp_strip_29b78", "3.0.29-beta.78", "interface.exp_bars_look",
+         {"The experience at the bottom says how much and how long",
+          "Досвід унизу екрана каже, скільки й за який час",
+          "Опыт внизу экрана говорит, сколько и за какое время"},
+         {"Look at the strip along the bottom edge: Base and Job, each with its level, the per cent, the experience "
+          "there is and needed, what is left to the next level and the time at your pace. Kill a monster: what it "
+          "gave shows there for a moment. The buttons below choose the look: one row, two rows, two thin lines as "
+          "before. The size is in the \"Full\" mode: \"Panels on the screen\". A problem - a word is cut or lies on "
+          "another, the strip covers the chat or the skill bar, or the numbers are not those of the character block.",
+          "Подивіться на смужку вздовж нижнього краю: Base і Job, у кожної рівень, відсоток, скільки досвіду є і "
+          "скільки треба, скільки лишилося до наступного рівня та за який час за вашого темпу. Убийте монстра: "
+          "досвід за нього ненадовго з'явиться там само. Кнопки нижче вибирають вигляд: один рядок, два рядки, дві "
+          "тонкі лінії, як раніше. Розмір - у режимі «Повністю»: «Панелі на екрані». Проблема - слово обрізане або "
+          "лежить на іншому, смужка закриває чат чи панель навичок або числа не такі, як у блоці персонажа.",
+          "Посмотрите на полоску вдоль нижнего края: Base и Job, у каждой уровень, процент, сколько опыта есть и "
+          "сколько нужно, сколько осталось до следующего уровня и за какое время при вашем темпе. Убейте монстра: "
+          "опыт за него ненадолго появится там же. Кнопки ниже выбирают вид: одна строка, две строки, две тонкие "
+          "линии, как раньше. Размер - в режиме «Полностью»: «Панели на экране». Проблема - слово обрезано или лежит "
+          "на другом, полоска закрывает чат или панель навыков либо числа не такие, как в блоке персонажа."}},
+        // 3.0.29-beta.78 (core/exp_count, core/exp_gain gather)
+        {"exp_first_kill_29b78", "3.0.29-beta.78", "interface.exp_gain",
+         {"Experience over every monster, the first and those side by side",
+          "Досвід над кожним монстром: над першим і над сусідніми",
+          "Опыт над каждым монстром: над первым и над соседними"},
+         {"Enter the game and kill a monster: its experience flies off it at once, not from the second one on. So "
+          "does that of the monster that brings a new level. Kill two or three standing side by side: when their "
+          "numbers would lie on each other they are one number in the middle. A problem - no number over the first "
+          "monster or at a new level, or two numbers lie on each other.",
+          "Увійдіть у гру й убийте монстра: досвід розлітається з нього одразу, а не з другого. Так само з монстра, "
+          "за якого персонаж отримав новий рівень. Убийте двох-трьох, що стоять поруч: якщо їхні числа лягли б одне "
+          "на одне, буде одне число посередині. Проблема - над першим монстром або при новому рівні числа немає чи "
+          "два числа лежать одне на одному.",
+          "Войдите в игру и убейте монстра: опыт разлетается от него сразу, а не со второго. Так же и от монстра, "
+          "за которого персонаж получил новый уровень. Убейте двух-трёх, стоящих рядом: если их числа легли бы друг "
+          "на друга, будет одно число посередине. Проблема - над первым монстром или при новом уровне числа нет либо "
+          "два числа лежат друг на друге."}},
         // 3.0.29-beta.77 (core/hit_source, core/exp_gain, win/packet_tap)
         {"ground_kills_29b77", "3.0.29-beta.77", "interface.exp_gain",
          {"Ground skills count as yours: experience, hunt, collection",

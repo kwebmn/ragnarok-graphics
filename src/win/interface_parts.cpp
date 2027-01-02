@@ -233,7 +233,9 @@ void gain(const Frame& f) {
     threatarcwin::labels(f.k, f.width, f.height);  // 3.0.19-beta.37: the threat's arcs' distances
 }
 
-void experience(const Frame& f) { expbars::frame(f.ui.expBars, f.k, f.width, f.height); }
+void experience(const Frame& f) {
+    expbars::frame(f.ui.expBars, {f.ui.expBarsLook, f.ui.expBarsSize}, f.k, f.width, f.height);
+}
 
 void target(const Frame& f) {
     targetpanel::frame(f.window, f.ui.targetCard, f.ui.padHints, f.ui.targetOfTarget, f.ui.bossFrame, f.codePage, f.k,

@@ -147,8 +147,6 @@ struct State {
     std::string rowsTab;  // 3.0.26-beta.6: the rows' tab (the view kept only within one)
     int anchorTold = 0;
     std::map<uint32_t, ULONGLONG> hitAt;  // the monsters the character hit, when
-    uint32_t exp[3] = {0, 0, 0};
-    bool expKnown[3] = {false, false, false};
     cp::Line* killLine = nullptr;
     serverlines::ExpTeller serverExp;  // 3.0.12-beta.3: the server tells the experience itself - ours not added
     bool log = false;  // 3.0.13-beta.3: [interface] chat_log
@@ -906,18 +904,10 @@ void picked(State& s, const packets::Pickup& p) {
 }
 
 // The experience's growth: onto the kill just before it (· Base EXP +6 · Job EXP +2), else a line of its own
-void experience(State& s, uint16_t type, uint32_t value) {
-    if (!s.expKnown[type]) {
-        s.expKnown[type] = true;
-        s.exp[type] = value;
-        return;
-    }
-    const long long grew = (long long)value - (long long)s.exp[type];
-    s.exp[type] = value;
-    if (grew <= 0) return;  // a level up starts it over
-    if (s.serverExp.tells(GetTickCount64())) return;  // 3.0.12-beta.3: told by it
-    const std::string words = (type == 1 ? "Base EXP +" : "Job EXP +") + cp::grouped(grew);
-    const uint32_t rgb = type == 1 ? cp::kBaseExp : cp::kJobExp;
+void experience(State& s, bool job, uint32_t gained) {
+    if (!gained || s.serverExp.tells(GetTickCount64())) return;  // 3.0.12-beta.3: told by it
+    const std::string words = (job ? "Job EXP +" : "Base EXP +") + cp::grouped(gained);
+    const uint32_t rgb = job ? cp::kJobExp : cp::kBaseExp;
     if (s.killLine && GetTickCount64() - s.killAt < kKillExpMs) {
         s.killLine->spans.push_back(cp::Span{" \xC2\xB7 ", cp::kMuted, false, false});
         s.killLine->spans.push_back(cp::Span{words, rgb, true, false});
@@ -1429,7 +1419,7 @@ void packet(const packets::Event& e) {
     } else if (const auto* p = std::get_if<packets::Pickup>(&e)) {
         if (p->ok && p->amount > 0) picked(s, *p);
     } else if (const auto* x = std::get_if<packets::StatusLong>(&e)) {
-        if (x->type == 1 || x->type == 2) experience(s, x->type, x->value);
+        if (x->type == 1 || x->type == 2) experience(s, x->type == 2, x->gained);
     }
 }
 
@@ -1566,7 +1556,8 @@ static void frameInner(HWND game, bool on, unsigned codePage, double k, int targ
         if (s.show.popupTab < 0) s.show.popup = 0;
     }
     s.show.hoverGrip = hit.part == cp::Part::Grip || s.sizing;
-    s.layout = cp::layout(int(std::lround(10 * scale)), targetHeight - int(std::lround(10 * scale)), scale,
+    s.layout = cp::layout(int(std::lround(10 * scale)),
+                          hudedit::floorOf(targetHeight) - int(std::lround(10 * scale)), scale,
                           s.customRows > 0 ? s.customRows : cp::kHeights[s.height % cp::kHeightCount],
                           quiet && !s.sizing, s.show,
                           s.input, texts(), measure, cp::fitWidth(s.width, scale, targetWidth));  // .26-beta.3

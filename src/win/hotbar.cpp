@@ -816,7 +816,8 @@ bool windowsOver(const State& s, float x0, float y0, float x1, float y1, float& 
 // in the screen's lower part (else over them)
 void place(State& s) {
     const float s8 = 8 * s.scale;
-    hb::Layout L = hb::layout(s.mode, s.targetW / 2, s.targetH - int(s8), s.scale, s.setsOn);  // .27-beta.15
+    const int foot = hudedit::floorOf(s.targetH) - int(s8);  // 3.0.29-beta.78: over the experience's strip
+    hb::Layout L = hb::layout(s.mode, s.targetW / 2, foot, s.scale, s.setsOn);  // .27-beta.15
     const float x0 = float(L.x) + L.glass.x, y0 = float(L.y) + L.glass.y;
     float right = 0, top = 0;
     std::string what;
@@ -829,7 +830,7 @@ void place(State& s) {
         s.overWhat = what;
         const float shift = right + s8 - x0;
         if (x0 + shift + L.glass.w <= float(s.targetW) - s8)
-            L = hb::layout(s.mode, s.targetW / 2 + int(std::lround(shift)), s.targetH - int(s8), s.scale, s.setsOn);
+            L = hb::layout(s.mode, s.targetW / 2 + int(std::lround(shift)), foot, s.scale, s.setsOn);
         else if (top - s8 - L.glass.h >= 0.55f * float(s.targetH))
             L = hb::layout(s.mode, s.targetW / 2, int(std::lround(top - s8)), s.scale, s.setsOn);
     }
@@ -1611,7 +1612,7 @@ void moreFrame(State& s, unsigned codePage, P padOf) {
         hb::Layout L = hb::moreLayout(m.shape, int(m.slots.size()), scale);
         const panel::Box prev{float(before->x) + before->glass.x, float(before->y) + before->glass.y, before->glass.w,
                               before->glass.h};
-        hb::besideOf(L, m.shape, prev, s.targetW, s.targetH, L.x, L.y);
+        hb::besideOf(L, m.shape, prev, s.targetW, hudedit::floorOf(s.targetH), L.x, L.y);
         hudedit::place(part, s.k, s.targetW, s.targetH, L.w, L.h, L.x, L.y);
         hb::tipsBy(L, m.shape, s.targetW, s.targetH);
         m.layout = L;

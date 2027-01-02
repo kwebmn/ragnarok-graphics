@@ -172,3 +172,56 @@ TEST(hud_layout_a_quick_click_drags_nothing) {
     CHECK(!hudlayout::dragStarts(10.0f, 1.75f, 2000));  // under 6 game pixels: held still
     CHECK(hudlayout::dragStarts(10.5f, 1.75f, 2000));
 }
+
+// 3.0.29-beta.78: the experience's strip stands along the bottom edge - the parts over it: one moved down there is kept
+// off it, one dragged snaps to its top as it did to the screen's edge; the other edges and the middle as they were
+TEST(hud_layout_over_the_strip_at_the_foot) {
+    hudlayout::Place p = hudlayout::placeOf({500, 980, 400, 100}, 1, 1920, 1080, 1);  // at the very bottom
+    int x = 0, y = 0;
+    hudlayout::apply(p, 1, 1920, 1080, 400, 100, x, y);
+    CHECK(x == 500 && y == 980);
+    hudlayout::apply(p, 1, 1920, 1080, 400, 100, x, y, 40);
+    CHECK(x == 500 && y == 940);
+    hudlayout::apply(hudlayout::Place{}, 1, 1920, 1080, 400, 100, x = 10, y = 980, 40);  // not moved: its own matter
+    CHECK(x == 10 && y == 980);
+    p = hudlayout::placeOf({500, 300, 400, 100}, 1, 1920, 1080, 1);
+    hudlayout::apply(p, 1, 1920, 1080, 400, 100, x, y, 40);
+    CHECK(x == 500 && y == 300);
+
+    hudlayout::Snapped s = hudlayout::snap({500, 933, 200, 100}, {}, 1920, 1080, 10, 40);
+    CHECK(s.y == 940 && s.guideY == 1040);
+    s = hudlayout::snap({500, 985, 200, 100}, {}, 1920, 1080, 10, 40);
+    CHECK(s.y == 985);
+    s = hudlayout::snap({500, 494, 200, 100}, {}, 1920, 1080, 10, 40);
+    CHECK(s.y == 490);  // the screen's middle
+}
+
+// 3.0.29-beta.78 (seen live: «Hunt» over the minimap's list): a part at its usual place beside what lies there; it
+// does not jump to and fro as the list grows and shrinks
+TEST(hud_layout_a_part_keeps_clear_of_the_others) {
+    const hudlayout::Box usual{1100, 390, 280, 130};
+    const auto map = [](int high) { return std::vector<hudlayout::Box>{{1170, 10, 220, high}, {10, 10, 300, 350}}; };
+    hudlayout::Aside a;
+    const auto at = [&](int high, uint64_t ms) { return a.at(usual, map(high), 1400, 755, 5, ms); };
+    CHECK(at(300, 0).y == 390 && at(300, 10).x == 1100);  // nothing there
+    hudlayout::Box b = at(450, 1000);
+    CHECK(b.x == 1100 && b.y == 465);  // the nearest: under the list
+    CHECK(at(440, 1100).y == 465 && at(300, 2000).y == 465);  // the list shorter: it stays
+    CHECK(at(450, 9000).y == 465);
+    CHECK(at(300, 10000).y == 465 && at(300, 18999).y == 465);
+    CHECK(at(300, 19000).y == 390);  // ten seconds clear: back
+    b = at(480, 20000);
+    CHECK(b.y == 495);
+    CHECK(at(520, 20100).y == 535);  // longer yet: on
+    b = at(650, 20200);              // no room under it: beside
+    CHECK(b.x == 1170 - 5 - 280 && b.y == 390);
+    hudlayout::Aside full;  // no clear place anywhere: where it always stood, looked for anew twice a second
+    b = full.at(usual, {{0, 0, 1400, 755}}, 1400, 755, 5, 1000);
+    CHECK(b.x == usual.x && b.y == usual.y);
+    CHECK(full.at(usual, map(450), 1400, 755, 5, 1499).y == 390);
+    CHECK(full.at(usual, map(450), 1400, 755, 5, 1500).y == 465);
+    hudlayout::Aside grown;  // one grown since where it stands: out of the screen's edge
+    CHECK(grown.at(usual, map(560), 1400, 755, 5, 0).y == 575);
+    b = grown.at({1100, 390, 280, 200}, map(560), 1400, 755, 5, 100);
+    CHECK(b.y + b.h <= 755 && (b.x + b.w <= 1170 || b.y >= 570));
+}

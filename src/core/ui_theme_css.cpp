@@ -516,18 +516,33 @@ select selectbox option:checked { color: #e6cb8a; }
 .ta .far { position: absolute; width: 120dp; height: 22dp; line-height: 22dp; text-align: center; font-size: 15dp;
            font-weight: bold; color: #ff8a7a; white-space: nowrap; font-effect: outline(2px #000000d9); }
 .xb .band { position: absolute; left: 0; width: 100%; background-color: #0000008c; }
-.xb .row { position: absolute; left: 0; width: 100%; }
+.xb .bar { position: absolute; }
 .xb .fill { position: absolute; left: 0; top: 0; height: 100%; }
 .xb .fill.base { background-color: #b7a6ff; }
 .xb .fill.job { background-color: #7fd3c3; }
+.xb .fill.last { opacity: 0.45; }
 .xb .tick { position: absolute; top: 0; width: 1dp; height: 100%; background-color: #00000099; }
 /* 3.0.29-beta.75 (beta.74 seen live: a plain block of white): a streak of light, gone towards its ends */
 .xb .flash { position: absolute; top: -1dp; height: 100%; padding-bottom: 2dp; width: 72dp; margin-left: -36dp;
              decorator: linear-gradient(90deg, #fffff000 0%, #fffff0ff 42%, #fffff0ff 58%, #fffff000 100%); }
-.xb .gain { position: absolute; padding: 0 6dp; height: 20dp; line-height: 20dp; font-size: 13dp; font-weight: bold;
-            color: #f3d27a; white-space: nowrap; font-effect: outline(2px #000000d9); }
-.xb .tip { position: absolute; box-sizing: border-box; padding: 4dp 10dp; background-color: #10141cf0;
-           border: 1dp #ffffff1f; border-radius: 8dp; }
+.xb .gain { position: absolute; right: 12dp; margin-bottom: 2dp; padding: 0 6dp; height: 20dp; line-height: 20dp;
+            font-size: 13dp; font-weight: bold; color: #f3d27a; white-space: nowrap;
+            font-effect: outline(2px #000000d9); }
+/* 3.0.29-beta.78 (the owner: «такая маленькая что вообще не понятно что там»): the looks with words in the bars
+   (core/exp_strip) - deep fills, a light edge along their top, the words white in a dark outline on both */
+.xb .band.words { background-color: #10141ceb; }
+.xb .words .bar { overflow: hidden; background-color: #ffffff12; }
+.xb .words .fill.base { background-color: #00000000;
+   decorator: linear-gradient(180deg, #c3b5ff 0%, #c3b5ff 7%, #8570e4 7%, #5340ae 100%); }
+.xb .words .fill.job { background-color: #00000000;
+   decorator: linear-gradient(180deg, #93e2d2 0%, #93e2d2 7%, #38a08e 7%, #1b6b5f 100%); }
+.xb .words .tick { background-color: #00000047; }
+.xb .w { position: absolute; top: 0; height: 17dp; line-height: 17dp; font-size: 13dp; font-weight: bold;
+         color: #ffffff; white-space: nowrap; font-effect: outline(2px #000000d9); }
+.xb .w.pc { font-size: 15dp; }
+.xb .w.gn { color: #ffe08a; }
+.xb .tip { position: absolute; box-sizing: border-box; margin-bottom: 6dp; padding: 4dp 10dp;
+           background-color: #10141cf0; border: 1dp #ffffff1f; border-radius: 8dp; }
 .xb .tip .line { display: block; height: 17dp; line-height: 17dp; font-size: 13dp; font-weight: bold; color: #9aa3b5;
                  white-space: nowrap; }
 .xb .tip .line:first-child { color: #eceff5; }
